@@ -1,0 +1,66 @@
+config_version=5
+
+[application]
+config/name="Ultra Sim World"
+config/description="A Persona-styled open-world life sim set in a faded British seaside town."
+config/version="0.1.0"
+run/main_scene="res://src/main.tscn"
+config/features=PackedStringArray("4.6", "Mobile")
+boot_splash/bg_color=Color(0.043, 0.063, 0.16, 1)
+boot_splash/show_image=false
+config/icon="res://assets/icon.png"
+config/quit_on_go_back=false
+
+[autoload]
+G="*res://src/core/game.gd"
+Au="*res://src/core/audio.gd"
+UI="*res://src/ui/ui.gd"
+
+[debug]
+gdscript/warnings/enable=false
+
+[display]
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+window/size/resizable=true
+
+[input_devices]
+pointing/emulate_touch_from_mouse=true
+pointing/emulate_mouse_from_touch=true
+pointing/android/enable_long_press_as_right_click=false
+
+[layer_names]
+3d_physics/layer_1="world"
+3d_physics/layer_2="actors"
+
+[physics]
+common/physics_ticks_per_second=60
+common/physics_interpolation=false
+
+[rendering]
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true
+lights_and_shadows/directional_shadow/size=2048
+lights_and_shadows/directional_shadow/size.mobile=2048
+lights_and_shadows/directional_shadow/soft_shadow_filter_quality.mobile=1
+anti_aliasing/quality/msaa_3d=1
+anti_aliasing/quality/msaa_3d.mobile=1
+scaling_3d/mode.mobile=0
+environment/defaults/default_clear_color=Color(0.043, 0.063, 0.16, 1)
+
+[shader_globals]
+night={
+"type": "float",
+"value": 0.0
+}
+wet={
+"type": "float",
+"value": 0.0
+}
+sun_dir={
+"type": "vec3",
+"value": Vector3(0.4, 0.7, 0.3)
+}

@@ -1,0 +1,31 @@
+class_name Mats
+extends RefCounted
+static var _c := {}
+
+static func shader(n: String) -> Shader:
+	return load("res://src/gfx/%s.gdshader" % n)
+
+static func toon(outline := 0.0) -> ShaderMaterial:
+	var k := "toon%s" % outline
+	if not _c.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = shader("toon")
+		if outline > 0.0: m.next_pass = ink(outline)
+		_c[k] = m
+	return _c[k]
+
+static func ink(w: float) -> ShaderMaterial:
+	var k := "ink%s" % w
+	if not _c.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = shader("outline")
+		m.set_shader_parameter("width", w)
+		_c[k] = m
+	return _c[k]
+
+static func named(n: String) -> ShaderMaterial:
+	if not _c.has(n):
+		var m := ShaderMaterial.new()
+		m.shader = shader(n)
+		_c[n] = m
+	return _c[n]
