@@ -13,6 +13,7 @@ const EW_N := ["Gallows Lane", "Station Road", "Queen Street", "King Street", "M
 const BRICK := ["a4553e", "8f4a3a", "b5684a", "97604a", "7f4538"]
 const PASTEL := ["f3e3c3", "f6c9b8", "bfe0dc", "f7e08e", "d9c8ec", "f2f0e6", "a9d3ea", "f4a9a0", "cfe3b0"]
 const DRAB := ["b9ad98", "a7a498", "c2b8a8", "a39788", "b3a9a0"]
+const SHUT := ["2f6f7a", "a8323e", "3d5a8a", "4f7a4a", "e0a63a"]
 const SHOPC := ["b3202f", "2a3560", "2d6f5a", "15151f", "d9772f", "6b2350", "19808a", "8a5a2a"]
 
 var ch := {}          # chunk key -> {f, g, t, l}
@@ -26,6 +27,10 @@ var blocks := []      # pavement loops for pedestrians
 var sbody: StaticBody3D
 var rng := RandomNumberGenerator.new()
 var signs: Node3D
+var kit: Kit
+var r2 := RandomNumberGenerator.new() # looks only, so prices and plots never change
+var kx := Transform3D.IDENTITY
+var nowin := 0 # windows start at this floor
 var num := {}
 var _fi := 0
 
@@ -60,11 +65,12 @@ static func height(x: float, z: float) -> float:
 
 func c(p: Vector3) -> Dictionary:
 	var k := Vector2i(floori(p.x / 100.0), floori(p.z / 100.0))
-	if not ch.has(k): ch[k] = {f = MK.new(), g = MK.new(), t = MK.new(), l = MK.new()}
+	if not ch.has(k): ch[k] = {f = MK.new(), g = MK.new(), t = MK.new(), l = MK.new(), s = MK.new()}; ch[k].f.metres = true
 	return ch[k]
 
 func build() -> void:
-	rng.seed = 1953
+	rng.seed = 1953; r2.seed = 77
+	kit = Kit.new(); add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
 	_roads(); _blocks(); _seafront(); _harbour(); _outskirts()
@@ -76,7 +82,9 @@ func build() -> void:
 		if e.l.V.size() > 0:
 			var lm := MeshInstance3D.new(); lm.mesh = e.l.commit(Mats.named("glow")); add_child(lm)
 			lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lm.visibility_range_end = 260.0
-	ch.clear()
+		if e.s.V.size() > 0:
+			var sm := MeshInstance3D.new(); sm.mesh = e.s.commit(Mats.named("shadow")); add_child(sm); sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sm.visibility_range_end = 170.0
+	ch.clear(); kit.flush()
 
 # ------------------------------------------------------------- primitives
 func col_box(center: Vector3, size: Vector3, rot := 0.0, tilt := 0.0) -> void:
@@ -90,11 +98,48 @@ func gquad(x0: float, z0: float, x1: float, z1: float, y: float, style: int, col
 	m.kind = style; m.noline = wide
 	m.quad(Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0), Vector3(x0, y, z0), Color(col), uv)
 
-func wall(m: MK, a: Vector3, b: Vector3, h: float, style: int, col: Color, sd: float, h2 := -1.0) -> void:
+func wall(m: MK, a: Vector3, b: Vector3, h: float, style: int, col: Color, sd: float, h2 := -1.0, seam := false) -> void:
 	var L := Vector2(a.x - b.x, a.z - b.z).length()
-	m.kind = style + clampf(sd, .01, .98); m.noline = L
+	m.kind = style + clampf(sd, .01, .98); m.noline = -L if seam else L
 	var hb := h if h2 < 0 else h2
-	m.quad(a, b, b + Vector3(0, hb, 0), a + Vector3(0, h, 0), col, [Vector2(0, 0), Vector2(L, 0), Vector2(L, hb), Vector2(0, h)])
+	var cc := col; cc.a = (minf(roundf(h * 2.0), 62.0) * 4.0 + mini(nowin, 3)) / 255.0
+	m.quad(a, b, b + Vector3(0, hb, 0), a + Vector3(0, h, 0), cc, [Vector2(0, 0), Vector2(L, 0), Vector2(L, hb), Vector2(0, h)])
+	_wins(m.xf, a, b, L, h, style, col)
+
+## Modelled windows, on exactly the grid the wall shader draws for the distance.
+func _wins(xf: Transform3D, a: Vector3, b: Vector3, L: float, h: float, style: int, col: Color) -> void:
+	if style in [0, 8] or L < .9: return
+	var cw: float = {5: 2.0, 3: 3.6, 2: 2.5}.get(style, 2.9); var n := maxi(1, int((L - .6) / cw)); var cell := L / n
+	var dir := (b - a) / L; var out := dir.cross(Vector3.UP).normalized()
+	var bs := Basis(Vector3.UP.cross(-out), Vector3.UP, -out)
+	var trim := Color("d9cdb6") if col.r - col.b > .22 and col.g < .45 else (col.lightened(.28) if style in [2, 4, 7] else Color("e3dccd"))
+	for fl in range(nowin, int(h / 3.0 + .1)):
+		if style == 4 and fl == 0: continue
+		var nm := "win_sash"; var cy := 1.65; var hw := .52; var sc := Vector3.ONE; var y := fl * 3.0
+		match style:
+			2:
+				nm = "win_geo"; cy = 1.62; hw = .5
+				if fl > 2: nm = "win_geo2"; cy = 1.4
+			3: nm = "win_upvc"; cy = 1.75; hw = 1.05
+			5: nm = "win_wall"; cy = 1.5; hw = cell * .46; sc = Vector3(cell, 1, 1)
+			6:
+				if fl != 1 or h < 5.0: continue
+				nm = "win_unit"; cy = 1.2; hw = cell * .4; sc = Vector3(cell * .8, 1, 1)
+			7: nm = "win_cott"; cy = 1.6; hw = .46
+		var hc := cell * .5 - .15
+		if hw > hc and not style in [5, 6]: sc.x = hc / hw
+		if y + cy + .5 > h - .5: continue
+		for i in n: kit.put(nm, xf * Transform3D(bs * Basis.from_scale(sc), a + dir * (i + .5) * cell + Vector3(0, y + cy, 0) + out * .03), trim if style != 7 else SHUT[int(absf(a.x + xf.origin.x) * 3.0) % 5], r2.randf())
+
+## A copy of a kit part in the current plot's space.
+func k(nm: String, p: Vector3, tint := Color.WHITE, sd := -1.0, sc := Vector3.ONE, ry := 0.0) -> void:
+	kit.put(nm, kx * Transform3D(Basis(Vector3.UP, ry) * Basis.from_scale(sc), p), tint, r2.randf() if sd < 0 else sd)
+
+func shade(xf: Transform3D, p: Vector3, w: float, d: float, dark := .75, blob := false) -> void:
+	var m: MK = c(xf * p).s; m.kind = 1 if blob else 0; m.xf = xf; var x := w * .5; var cc := Color(dark, dark, dark)
+	if blob: m.quad(p + Vector3(-x, 0, d * .5), p + Vector3(x, 0, d * .5), p + Vector3(x, 0, -d * .5), p + Vector3(-x, 0, -d * .5), cc)
+	else: m.quad(p + Vector3(-x, 0, 0), p + Vector3(x, 0, 0), p + Vector3(x, 0, -d), p + Vector3(-x, 0, -d), cc, [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	m.xf = Transform3D.IDENTITY
 
 func out_xf(pos: Vector3, out: Vector3) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), pos)
 
@@ -126,9 +171,9 @@ func _road(a: Vector3, b: Vector3, hwid := HW, trim0 := HW, trim1 := HW) -> void
 	var L := p.distance_to(q); var n := maxi(1, int(L / 40.0))
 	for i in n:
 		var u := p.lerp(q, float(i) / n); var v := p.lerp(q, float(i + 1) / n)
-		var m: MK = c((u + v) * .5).g; m.kind = 1; m.noline = hwid
+		var m: MK = c((u + v) * .5).g; m.kind = 13 if L < 120 and trim0 > 0 and trim1 > 0 and (absf(a.x) + absf(b.x) < 230 or absf(a.z - 60) < 1) else 1; m.noline = hwid
 		var y := Vector3(0, -.12, 0)
-		m.quad(u - s + y, v - s + y, v + s + y, u + s + y, Color("565a68"), [Vector2(-hwid, L * i / n), Vector2(-hwid, L * (i + 1) / n), Vector2(hwid, L * (i + 1) / n), Vector2(hwid, L * i / n)], Vector3.UP)
+		m.quad(u - s + y, v - s + y, v + s + y, u + s + y, Color("565a68"), [Vector2(-hwid, L * i / n), Vector2(-hwid, L * (i + 1) / n), Vector2(hwid, L * (i + 1) / n), Vector2(hwid, L * i / n)], Vector3.UP); m.C.resize(m.C.size() - 4); var rc := Color("565a68").srgb_to_linear(); rc.a = L / 255.0 if trim0 > 0 and trim1 > 0 else 1.0; m.C.append_array([rc, rc, rc, rc])
 
 func _roads() -> void:
 	var ex := func(r: int) -> Vector3: return Vector3(esp(ZS[r]), 0, ZS[r])
@@ -169,19 +214,12 @@ func _kerb_lamps(a: Vector3, b: Vector3) -> void:
 		i += 1; t += 24.0
 
 func _lamp(p: Vector3, inward: Vector3, fancy := false) -> void:
-	var e := c(p); var m: MK = e.t
-	m.kind = 0; var dk := Color("2b3350") if not fancy else Color("1d4a5c")
-	m.cyl(p, p + Vector3(0, .7, 0), .11, .09, 6, dk); m.cyl(p + Vector3(0, .7, 0), p + Vector3(0, 5.6, 0), .06, .045, 6, dk)
+	var e := c(p); var lx := out_xf(p, inward)
 	if fancy:
-		for sd: float in [-1.0, 1.0]:
-			m.cyl(p + Vector3(0, 5.1, 0), p + Vector3(0, 5.3, .7 * sd), .035, .03, 5, dk)
-			m.kind = 4; m.ball(p + Vector3(0, 5.15, .75 * sd), Vector3.ONE * .20, Color("ffe2a8"), 8, 5); m.kind = 0
-		var fl := inward * .12
-		var fm := Color(["ff4f5e", "ffd23f", "19b3b8"][absi(int(p.z)) % 3])
-		m.box(p + Vector3(0, 3.9, -.42), Vector3(.03, 1.1, .7), fm)
-	else:
-		m.cyl(p + Vector3(0, 5.55, 0), p + inward * 1.2 + Vector3(0, 5.75, 0), .04, .035, 5, dk)
-		m.kind = 4; m.box(p + inward * 1.35 + Vector3(0, 5.7, 0), Vector3(.5, .10, .5), Color("ffc878")); m.kind = 0
+		kit.put("lamp_vic", lx)
+		kit.put("banner", lx * Transform3D(Basis(Vector3.UP, PI / 2), Vector3.ZERO), Color(["ff4f5e", "ffd23f", "19b3b8"][absi(int(p.z)) % 3]))
+	else: kit.put("lamp", lx)
+	shade(Transform3D.IDENTITY, p + Vector3(0, .012, 0), .9, .9, .9, true)
 	lamps.append(p + inward * 1.3 + Vector3(0, 5.3, 0))
 	var g: MK = e.l; var q := p + inward * 1.4 + Vector3(0, .03 if not on_road(p.x + inward.x * 1.4, p.z + inward.z * 1.4) else -.06, 0); var r := 5.2
 	g.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("ff9a4a").darkened(.35))
@@ -218,18 +256,22 @@ func roof(m: MK, w: float, d: float, h: float, z0: float, rh: float, kind: Strin
 		m.kind = 11 + sd; m.noline = 999
 		m.quad(Vector3(-x, h, z0 + d), Vector3(x, h, z0 + d), Vector3(x, h, z0), Vector3(-x, h, z0), Color("6d7080"), [Vector2(0, 0), Vector2(w, 0), Vector2(w, d), Vector2(0, d)])
 
-func shell(m: MK, w: float, d: float, h: float, z0: float, style: int, side: int, col: Color, sd: float) -> void:
+func shell(m: MK, w: float, d: float, h: float, z0: float, style: int, side: int, col: Color, sd: float, split := 0.0, f_l := 0, f_r := 0) -> void:
 	var x := w * .5
-	wall(m, Vector3(x, 0, z0), Vector3(-x, 0, z0), h, style, col, sd)
+	if split > 0.0: # right-hand strip holds the front door
+		nowin = f_r; wall(m, Vector3(x, 0, z0), Vector3(x - split, 0, z0), h, style, col, sd, -1.0, true)
+		nowin = f_l; wall(m, Vector3(x - split, 0, z0), Vector3(-x, 0, z0), h, style, col, fmod(sd + .11, .97), -1.0, true); nowin = 0
+	else: wall(m, Vector3(x, 0, z0), Vector3(-x, 0, z0), h, style, col, sd)
+	shade(kx, Vector3(0, .02, z0), w + .5, 1.3, .9)
 	wall(m, Vector3(-x, 0, z0 + d), Vector3(x, 0, z0 + d), h, 1 if style == 4 else style, col, fmod(sd + .37, 1.0))
 	wall(m, Vector3(-x, 0, z0), Vector3(-x, 0, z0 + d), h, side, col, fmod(sd + .61, 1.0))
 	wall(m, Vector3(x, 0, z0 + d), Vector3(x, 0, z0), h, side, col, fmod(sd + .83, 1.0))
 
 ## Generic plot. Returns the building record.
 func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictionary:
-	var xf := out_xf(pos, out)
+	var xf := out_xf(pos, out); kx = xf
 	var e := c(pos); var f: MK = e.f; var t: MK = e.t
-	f.xf = xf; t.xf = xf; t.kind = 0
+	f.xf = xf; t.xf = xf; t.kind = 0; var dq := r2.randf()
 	var sd := rng.randf_range(.02, .97)
 	var dodgy: bool = o.get("dodgy", false)
 	var h := 6.0; var d := 9.0; var z0 := 0.0; var price := 30000; var tier := 1
@@ -239,45 +281,50 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 			z0 = 2.2; d = 8.5; h = 5.8
 			var col := Color(BRICK[rng.randi() % 5]) if rng.randf() < .7 else Color((DRAB if dodgy else PASTEL)[rng.randi() % 5])
 			var st := 1 if col.r < .75 and not (col.to_html(false) in DRAB) else 0
-			shell(f, w, d, h, z0, 1 if st == 1 else 7 if false else 1, 8 if st == 1 else 0, col, sd)
+			shell(f, w, d, h, z0, 1 if st == 1 else 2, 8 if st == 1 else 0, col, sd, 2.2, 0 if dodgy else 1, 1)
+			_trim(w, h, z0, col, sd, dodgy); if st == 1: k("band", Vector3(0, 3.0, z0), Color("d9cdb6"), .5, Vector3(w, 1, 1))
 			roof(f, w, d, h, z0, 2.5, "gable", 9, Color("5d6274") if rng.randf() < .7 else Color("9a4a35"), sd, col, 1)
 			_chimney(t, Vector3(w * .5 - .1, h + 2.2, z0 + d * .5), col)
 			if not dodgy: _bay(f, t, -w * .5 + 1.75, z0, 2.5, 3.0, col, sd)
 			f.kind = 8.0 + sd; f.noline = w - 1.3
 			f.box(Vector3(-.55, .42, .12), Vector3(w - 1.3, .84, .22), col.darkened(.12)); col_box(xf * Vector3(-.55, .42, .12), Vector3(w - 1.3, .84, .25), xf.basis.get_euler().y)
+			k("wheelie", Vector3(-w * .5 + .55, 0, z0 - 1.0), Color(["2d6f5a", "3f4452", "3f63c9", "6b4a38"][r2.randi() % 4]), .5, Vector3.ONE, r2.randf_range(-.3, .3)); shade(kx, Vector3(-w * .5 + .55, .02, z0 - 1.0), 1.0, 1.1, .9, true)
 			if dodgy and rng.randf() < .55: _junk(t, Vector3(-w * .5 + 1.6, 0, 1.2))
 			price = int(lerpf(17000, 26000, sd)) if dodgy else int(lerpf(30000, 42000, sd))
 		"semi":
 			z0 = 5.5; d = 8.5; h = 5.6; var col := Color((DRAB if dodgy else PASTEL)[rng.randi() % 5])
-			shell(f, w, d, h, z0, 3, 0, col, sd)
+			shell(f, w, d, h, z0, 3, 0, col, sd); _trim(w, h, z0, col, sd, dodgy)
 			roof(f, w, d, h, z0, 2.6, "hip", 10, Color("9a4a35") if rng.randf() < .6 else Color("6a4438"), sd, col, 0)
 			_chimney(t, Vector3(0, h + 2.3, z0 + d * .5), Color("97604a"))
 			_garden(t, f, w, z0, sd, dodgy); tier = 2
 			price = int(lerpf(34000, 52000, sd) * (.75 if dodgy else 1.0))
 		"geo":
 			z0 = 1.8; d = 12.0; h = 12.0 if sd < .7 else 9.0; var col := Color(PASTEL[int(sd * 97) % 9])
-			shell(f, w, d, h, z0, 2, 0, col, sd)
+			shell(f, w, d, h, z0, 2, 0, col, sd, 2.4, 3 if h > 10 else 2, 1)
 			roof(f, w, d, h, z0, 0, "flat", 11, col, sd, col, 0)
 			f.kind = 0.0 + sd; f.noline = 999
 			f.box(Vector3(0, h + .12, z0 + d * .5), Vector3(w + .3, .30, d + .4), col.lightened(.3))
 			f.box(Vector3(0, h + .55, z0 + .15), Vector3(w, .7, .3), col.lightened(.12))
 			f.box(Vector3(0, 3.02, z0 - .12), Vector3(w, .16, .30), col.lightened(.25))
 			_bay(f, t, -w * .5 + 2.1, z0, 2.9, h - 3.0, col, sd, 2)
-			for q in 9: # wrought balcony
-				t.box(Vector3(-w * .5 + 3.8 + q * (w - 4.4) / 8.0, 3.55, z0 - .75), Vector3(.03, .9, .03), Color("15151f"))
-			t.box(Vector3(w * .5 - (w - 4.4) * .5 - .5, 4.0, z0 - .75), Vector3(w - 4.3, .05, .05), Color("15151f")); t.box(Vector3(w * .5 - (w - 4.4) * .5 - .5, 3.08, z0 - .40), Vector3(w - 4.3, .08, .8), col.lightened(.2))
+			var tc := col.lightened(.28)
+			for q in 6: k("balcony", Vector3(w * .5 - .45 - q * .1 * 0 - (q + .5) * (w - 3.4) / 6.0 + .35, 3.02 if h > 10 else 3.02, z0), tc, .5, Vector3((w - 3.4) / 6.0, 1, 1)) if q < 3 else null
+			for q in int(w): k("parapet", Vector3(-w * .5 + (q + .5) * w / int(w), h + .02, z0), tc, .5, Vector3(w / int(w), 1, 1))
+			k("band", Vector3(0, 6.0, z0), tc, .5, Vector3(w, 1, 1)); k("band", Vector3(0, .5, z0), col.darkened(.12), .5, Vector3(w, 1.6, .7)); if h > 10: k("band", Vector3(0, 9.0, z0), tc, .5, Vector3(w, 1, 1))
+			k("pipe", Vector3(-w * .5 + .12, 0, z0), Color.WHITE, .5, Vector3(1, h - .4, 1)); k("stack", Vector3(w * .5 - .4, h + 1.2, z0 + d * .5), Color("97604a"))
 			_railing(t, w, .15); tier = 4
 			price = int(lerpf(96000, 165000, sd))
 		"cott":
 			z0 = .9; d = 7.5; h = 5.4; var col := Color(PASTEL[int(sd * 131) % 9])
-			shell(f, w, d, h, z0, 7, 0, col, sd)
+			shell(f, w, d, h, z0, 7, 0, col, sd, 2.3, 0, 1); _trim(w, h, z0, col, sd, false)
 			roof(f, w, d, h, z0, 2.6, "gable", 9, Color("4f5468"), sd, col, 0)
 			_chimney(t, Vector3(-w * .5 + .4, h + 2.2, z0 + d * .5), Color("97604a")); tier = 3
-			for q in 2: _pot(t, Vector3(w * .5 - 1.9 - q * 2.2, 0, .55))
+			k("basket", Vector3(w * .5 - 2.0, 2.35, z0)); k("planter", Vector3(-w * .5 + 1.6, 0, z0 - .42), Color.WHITE, .5, Vector3(.9, .9, .9))
 			price = int(lerpf(52000, 78000, sd))
 		"villa":
 			z0 = 9.0; d = 10.0; h = 6.4; var col := Color(["f6f3ea", "f3e3c3", "e9f0f2", "fdfaf0"][rng.randi() % 4])
-			shell(f, w, d, h, z0, 5 if sd > .6 else 2, 0, col, sd)
+			shell(f, w, d, h, z0, 5 if sd > .6 else 2, 0, col, sd); k("band", Vector3(0, 3.1, z0), col.lightened(.3), .5, Vector3(w, 1, 1))
+			if sd <= .6: _trim(w, h, z0, col, sd, false)
 			if sd > .6: roof(f, w, d, h, z0, 0, "flat", 11, col, sd, col, 0)
 			else: roof(f, w, d, h, z0, 3.0, "hip", 9, Color("4f5468"), sd, col, 0)
 			_garden(t, f, w + 5, z0, sd, false)
@@ -289,14 +336,19 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 			shell(f, w, d, h, z0, 4, 8 if up.r < .72 else 0, up, sd)
 			roof(f, w, d, h, z0, 2.2, "gable", 9, Color("5d6274"), sd, up, 1)
 			f.kind = 0.0 + sd; f.noline = 999
-			f.box(Vector3(0, 3.0, -.10), Vector3(w - .15, .72, .30), sc); f.box(Vector3(0, 3.42, -.16), Vector3(w - .1, .12, .45), sc.lightened(.25))
-			f.box(Vector3(0, .2, -.04), Vector3(w - .1, .4, .12), sc.darkened(.25))
-			for s: float in [-1.0, 1.0]: f.box(Vector3(s * (w * .5 - .14), 1.4, -.08), Vector3(.24, 2.8, .22), sc.darkened(.1))
-			if o.has("name"): sign3(o.name.to_upper(), xf, Vector3(0, 3.0, -.27), .52, Color(o.get("ink", "ffffff")), w - .6)
-			if kind == "shop" and sd > .35 and not o.get("noawn", false): _awning(t, w - .5, sc)
+			f.box(Vector3(0, 3.02, -.10), Vector3(w - .6, .66, .22), sc)
+			for s: float in [-1.0, 1.0]:
+				k("pilaster", Vector3(s * (w * .5 - .17), 0, 0), sc); var bl := w * .5 - .34 - .62; var bn := maxi(1, roundi(bl / 1.05))
+				for q in bn: k("shop_bay", Vector3(s * (.62 + (q + .5) * bl / bn), 0, -.02), sc, 1.0 + fmod(sd * 9.1 + .003, .97), Vector3(bl / bn, 1, 1))
+			for q in int(w): k("cornice", Vector3(-w * .5 + (q + .5) * w / int(w), 0, 0), sc, .5, Vector3(w / int(w), 1, 1))
+			_trim(w, h, z0, up, sd, false, true); k("alarm", Vector3(w * .5 - .5, 5.2 if h > 8 else 4.2, 0), sc)
+			if kind == "shop": _shoptrade(w, sd, sc)
+			if o.has("name"): sign3(o.name.to_upper(), xf, Vector3(0, 3.03, -.225), .50, Color(o.get("ink", "ffffff")), w - 1.0)
+			if kind == "shop" and sd > .35 and not o.get("noawn", false): for q in int(w - .4): k("awning", Vector3(-w * .5 + .3 + (q + .5) * (w - .6) / int(w - .4), 0, -.14), sc, .5, Vector3((w - .6) / int(w - .4), 1, 1))
 			if kind == "pub":
 				t.box(Vector3(w * .5 - .1, 4.6, -.75), Vector3(.05, .05, 1.4), Color("15151f")); t.box(Vector3(w * .5 - .1, 4.05, -1.0), Vector3(.06, .95, .75), Color("ffd23f"))
-				for q in 3: _pot(t, Vector3(-w * .3 + q * w * .3, 0, -.45), true)
+				for q in 3: k("basket", Vector3(-w * .34 + q * w * .34, 3.2, -.25))
+				for q in 2: k("cafeset", Vector3(-w * .28 + q * w * .56, 0, -1.0), Color.WHITE)
 			door.x = 0; tier = 0; price = 0; dc = sc.darkened(.35)
 		"big":
 			z0 = 0.0; d = o.d; h = o.h; var col := Color(o.col)
@@ -313,9 +365,9 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	# door
 	if kind != "big" or not o.get("nodoor", false):
 		var dw := 1.0 if kind != "big" else 2.6
-		t.box(Vector3(door.x, 1.12, z0 - .02), Vector3(dw + .24, 2.36, .10), Color("efe9da")); t.box(Vector3(door.x, 1.06, z0 - .06), Vector3(dw, 2.12, .10), dc)
-		t.kind = 4; t.box(Vector3(door.x, 1.72, z0 - .115), Vector3(dw * .55, .42, .03), Color("ffd89a") if tier > 0 else Color("fff0c8")); t.kind = 0
-		t.box(Vector3(door.x, .06, z0 - .30), Vector3(dw + .4, .14, .55), Color("a9a9b4"))
+		t.box(Vector3(door.x, 1.12, z0), Vector3(dw + .1, 2.24, .03), Color("efe9da")); t.box(Vector3(door.x, 1.06, z0), Vector3(dw - .1, 2.05, .05), dc)
+		var dk: String = "door_big" if kind == "big" else ("door_shop" if kind in ["shop", "pub"] else "door_house")
+		k(dk, Vector3(door.x, 0, z0 - .005), dc if kind != "big" else Color(o.get("scol", "b3202f")), 1.0 + sd * .9 if dk != "door_house" else sd, Vector3(1.12, 1.08, 1) if kind in ["geo", "villa"] else Vector3.ONE)
 	col_box(xf * Vector3(0, h * .5, z0 + d * .5), Vector3(w, h, d), xf.basis.get_euler().y)
 	f.xf = Transform3D.IDENTITY; t.xf = Transform3D.IDENTITY
 	var street: String = o.get("street", "")
@@ -326,13 +378,16 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	return b
 
 func _chimney(t: MK, p: Vector3, col: Color) -> void:
-	t.box(p, Vector3(.55, 1.7, 1.0), col.darkened(.1)); t.box(p + Vector3(0, .85, 0), Vector3(.68, .12, 1.12), col.darkened(.3))
-	for q in 3: t.cyl(p + Vector3(0, .9, -.3 + q * .3), p + Vector3(0, 1.3, -.3 + q * .3), .10, .08, 6, Color("b5684a"))
+	t.box(p, Vector3(.55, 1.7, 1.0), col.darkened(.1)); t.box(p + Vector3(0, .85, 0), Vector3(.62, .08, 1.06), col.darkened(.3))
+	k("stack", p, col); if r2.randf() < .5: k("aerial", p + Vector3(.2, .9, -.45), Color.WHITE, .5, Vector3.ONE, r2.randf() * TAU)
 
 func _bay(f: MK, t: MK, x: float, z: float, w: float, h: float, col: Color, sd: float, style := 1) -> void:
 	var a := Vector3(x + w * .5, 0, z); var b := Vector3(x + w * .5 - .6, 0, z - .8); var c2 := Vector3(x - w * .5 + .6, 0, z - .8); var d := Vector3(x - w * .5, 0, z)
 	wall(f, a, b, h, style, col.lightened(.05), sd); wall(f, b, c2, h, style, col.lightened(.05), fmod(sd + .2, 1.0)); wall(f, c2, d, h, style, col.lightened(.05), fmod(sd + .4, 1.0))
-	var up := Vector3(0, h, 0); var ap := Vector3(x, h + .55, z)
+	var up := Vector3(0, h, 0); var ap := Vector3(x, h + .55, z); var tr := Color("d9cdb6") if col.r - col.b > .22 and col.g < .45 else col.lightened(.28)
+	for q in [[a, b], [b, c2], [c2, d]]:
+		var o2: Vector3 = (q[1] - q[0]).cross(Vector3.UP).normalized(); var ln: float = q[0].distance_to(q[1])
+		for y in int(h / 3.0 + .1): kit.put("band", kx * Transform3D(Basis(Vector3.UP.cross(-o2), Vector3.UP, -o2) * Basis.from_scale(Vector3(ln + .12, 1.3, 1)), (q[0] + q[1]) * .5 + Vector3(0, (y + 1) * 3.0 - .05, 0)), tr)
 	t.kind = 0
 	for q in [[a, b], [b, c2], [c2, d]]: t.tri(q[0] + up, q[1] + up, ap, Color("4f5468") if style == 1 else col.lightened(.25))
 
@@ -342,16 +397,32 @@ func _garden(t: MK, f: MK, w: float, z0: float, sd: float, dodgy: bool) -> void:
 		for s: float in [-1.0, 1.0]:
 			var L := w * .5 - 1.0
 			if s > 0: L -= .8
-			t.box(Vector3(s * (w * .25 + .4), .5, .25), Vector3(L, 1.0, .6), hc, Vector2(.97, .8), hc.lightened(.15))
+			for q in int(L): k("hedge", Vector3(s * (w * .25 + .4) - L * .5 + (q + .5) * L / int(L), 0, .3), hc, r2.randf(), Vector3(L / int(L), r2.randf_range(.92, 1.06), 1))
+			shade(kx, Vector3(s * (w * .25 + .4), .02, .1), L + .4, .7, .9)
+	for q in 5: k("shrub", Vector3(r2.randf_range(-w * .45, w * .2), 0, z0 - r2.randf_range(.5, 1.0)), Color.WHITE, r2.randf(), Vector3.ONE * r2.randf_range(.6, 1.0), r2.randf() * TAU)
+	k("wheelie", Vector3(w * .5 - .4, 0, z0 - .8), Color(["2d6f5a", "3f4452", "3f63c9"][r2.randi() % 3]))
+	for q in 12: k("tuft", Vector3(r2.randf_range(-w * .5, w * .25), 0, r2.randf_range(.9, z0 - .3)), Color.WHITE, r2.randf(), Vector3.ONE, r2.randf() * TAU)
 	if not dodgy: _tree(t, Vector3(-w * .5 + 1.2, 0, z0 * .5), .65)
 	t.box(Vector3(w * .5 - 1.1, .02, z0 * .5), Vector3(1.2, .05, z0), Color("b8b3a8"))
 
 func _railing(t: MK, w: float, z: float) -> void:
-	var n := int(w / .32)
-	for q in n:
-		if absf(-w * .5 + q * .32 - (w * .5 - 1.1)) < .7: continue
-		t.box(Vector3(-w * .5 + q * .32, .5, z), Vector3(.035, 1.0, .035), Color("15151f"))
-	t.box(Vector3(-.9, .95, z), Vector3(w - 1.8, .05, .05), Color("15151f"))
+	var x1 := w * .5 - 1.75; var L := x1 + w * .5; var n := int(L)
+	for q in n: k("rail", Vector3(-w * .5 + (q + .5) * L / n, 0, z), Color.WHITE, .5, Vector3(L / n, 1, 1))
+	k("rail", Vector3(w * .5 - .2, 0, z), Color.WHITE, .5, Vector3(.4, 1, 1))
+
+func _trim(w: float, h: float, z0: float, col: Color, sd: float, dodgy: bool, shop := false) -> void:
+	k("gutter", Vector3(0, h - .12, z0 - .24), Color.WHITE, .5, Vector3(w, 1, 1))
+	k("pipe", Vector3(-w * .5 + .14, 3.6 if shop else 0.0, z0), Color.WHITE, .5, Vector3(1, h - .2 - (3.6 if shop else 0.0), 1))
+	if r2.randf() < (.6 if dodgy else .2): k("dish", Vector3(-w * .5 + .55, h - .75, z0))
+	if r2.randf() < .25: k("alarm", Vector3(w * .5 - .4, h - .9, z0), Color(["ffd23f", "3f63c9", "ff4f5e"][r2.randi() % 3]))
+
+func _shoptrade(w: float, sd: float, sc: Color) -> void:
+	var i := int(sd * 61.0) % 5
+	if i < 3: k("aboard", Vector3(w * .5 - .9, 0, -.85), Color.WHITE, .5, Vector3.ONE, PI / 2 * 0 + r2.randf_range(-.3, .3)); shade(kx, Vector3(w * .5 - .9, .02, -.85), 1.0, .9, .9, true)
+	if i == 0: k("newsbox", Vector3(-w * .5 + .8, 0, -.45), sc)
+	if i == 1: k("planter", Vector3(-w * .5 + 1.2, 0, -.45), Color.WHITE, .5, Vector3(.85, .85, .8))
+	if i == 3: k("cafeset", Vector3(-w * .5 + 1.5, 0, -.85)); shade(kx, Vector3(-w * .5 + 1.5, .02, -.85), 2.2, 1.0, .8, true)
+	if i == 4: k("bags", Vector3(-w * .5 + .8, 0, -.4))
 
 func _awning(t: MK, w: float, col: Color) -> void:
 	var n := maxi(4, int(w / .6)); var sw := w / n
@@ -376,10 +447,10 @@ func _junk(t: MK, p: Vector3) -> void:
 func _tree(t: MK, p: Vector3, s := 1.0) -> void:
 	var gp := t.xf * p; trees.append(gp)
 	var g := Color(["3f8a50", "57994a", "2f7550", "7aa845"][rng.randi() % 4])
-	t.kind = 0; t.cyl(p, p + Vector3(0, 2.2 * s, 0), .17 * s, .12 * s, 6, Color("6b4a38"))
-	for q in 4:
-		var a := q * 1.7 + p.x; var r := (1.25 - q * .16) * s
-		t.ball(p + Vector3(cos(a) * .7 * s * float(q > 0), (2.6 + q * .5) * s, sin(a) * .7 * s * float(q > 0)), Vector3(r, r * .85, r), g.lightened(q * .06), 8, 6)
+	var nm: String = ["tree_a", "tree_a", "tree_b", "tree_d"][["3f8a50", "57994a", "2f7550", "7aa845"].find(g.to_html(false))]
+	if nm == "tree_a" and r2.randf() < .22: nm = "tree_c"
+	kit.put(nm, Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * s * r2.randf_range(.92, 1.08)), gp), Color.WHITE, r2.randf())
+	shade(Transform3D.IDENTITY, gp + Vector3(0, .02, 0), 2.6 * s, 2.6 * s, .8, true)
 
 # ------------------------------------------------------------- blocks
 func _street(side: String, k: int, r: int) -> String:
@@ -487,21 +558,45 @@ func _yard(rc: Rect2) -> void:
 	_tree(c(p).t, p, rng.randf_range(.9, 1.4)); col_box(p + Vector3(0, 1, 0), Vector3(.4, 2, .4))
 
 func _street_bits(rc: Rect2) -> void:
-	var t: MK = c(Vector3(rc.position.x, 0, rc.position.y)).t; t.kind = 0
-	var p := Vector3(rc.position.x - PW + .7, 0, rc.position.y + 9)
-	match rng.randi() % 4:
-		0: # phone box
-			t.box(p + Vector3(0, 1.15, 0), Vector3(.9, 2.3, .9), Color("c4202f")); t.box(p + Vector3(0, 2.4, 0), Vector3(1.0, .25, 1.0), Color("c4202f"), Vector2(.8, .8))
-			t.kind = 4
-			for a in 4: t.box(p + Basis(Vector3.UP, a * PI / 2) * Vector3(0, 1.2, .455), Vector3(.62, 1.7, .01) if a % 2 == 0 else Vector3(.01, 1.7, .62), Color("bfe3ea"))
-			t.kind = 0; col_box(p + Vector3(0, 1.15, 0), Vector3(.9, 2.3, .9))
-		1: t.cyl(p, p + Vector3(0, 1.3, 0), .25, .25, 10, Color("c4202f")); t.cyl(p + Vector3(0, 1.3, 0), p + Vector3(0, 1.42, 0), .30, .22, 10, Color("a01828")); t.box(p + Vector3(-.24, 1.1, 0), Vector3(.05, .06, .28), Color("15151f")); col_box(p + Vector3(0, .7, 0), Vector3(.5, 1.4, .5))
-		2: t.cyl(p, p + Vector3(0, .95, 0), .26, .30, 8, Color("1f3a30")); t.cyl(p + Vector3(0, .95, 0), p + Vector3(0, 1.1, 0), .32, .2, 8, Color("15151f"))
-		3: t.box(p + Vector3(0, .45, 0), Vector3(.45, .08, 1.6), Color("8a5a3a")); t.box(p + Vector3(.2, .75, 0), Vector3(.08, .45, 1.6), Color("8a5a3a")); t.box(p + Vector3(0, .22, .6), Vector3(.4, .4, .08), Color("15151f")); t.box(p + Vector3(0, .22, -.6), Vector3(.4, .4, .08), Color("15151f"))
-	var p2 := Vector3(rc.end.x + PW - .8, 0, rc.end.y - 14)
-	var t2: MK = c(p2).t; t2.kind = 0
-	for q in 5: t2.box(p2 + Vector3(0, .5, q * 1.5), Vector3(.05, 1.0, .05), Color("8d929f"))
-	t2.box(p2 + Vector3(0, .95, 3), Vector3(.05, .06, 6), Color("8d929f")); t2.box(p2 + Vector3(0, .5, 3), Vector3(.05, .05, 6), Color("8d929f"))
+	rng.randi()
+	# walk each kerb and drop furniture between the lamps, always facing the road or the shops
+	var x0 := rc.position.x - PW; var x1 := rc.end.x + PW; var z0 := rc.position.y - PW; var z1 := rc.end.y + PW
+	var side := 0
+	for e: Array in [[Vector3(x0, 0, z0), Vector3(x1, 0, z0), Vector3(0, 0, -1)], [Vector3(x0, 0, z1), Vector3(x1, 0, z1), Vector3(0, 0, 1)], [Vector3(x0, 0, z0), Vector3(x0, 0, z1), Vector3(-1, 0, 0)], [Vector3(x1, 0, z0), Vector3(x1, 0, z1), Vector3(1, 0, 0)]]:
+		var a: Vector3 = e[0]; var d: Vector3 = (e[1] - a).normalized(); var out: Vector3 = e[2]; var L: float = a.distance_to(e[1]); side += 1
+		if L < 40.0 or (side == 4 and x1 > 150.0): continue
+		for s: float in [0.0, 1.0]: # corners: bollards and a sign
+			for q in 3: _prop("bollard", a + d * (L * s + (1.6 + q * 1.35) * (1.0 - 2.0 * s)) - out * .42, out, .12)
+		_prop(["sign_20", "sign_no", "sign_way", "signal"][r2.randi() % 4], a + d * 6.4 - out * .5, d if r2.randf() < .5 else out, .1)
+		var t := 10.5 + r2.randf() * 3.0; var bus := false
+		while t < L - 10.0:
+			var p := a + d * t - out * .62; var r := r2.randf(); var step := 5.5
+			var near := false
+			for l in lamps: if Vector2(l.x - p.x, l.z - p.z).length_squared() < 4.4: near = true; break
+			if near: t += 2.2; continue
+			if r < .10 and not bus and rc.size.x > 50: bus = true; _prop("shelter", p + d * .6, -out if false else out, 1.8, Vector3(1, 1, .72)); step = 9.0
+			elif r < .20: _prop("bin_", p, out, .25)
+			elif r < .32: _prop("bench", p - out * .05, -out, .8); 
+			elif r < .38: _prop("postbox", p, -out, .3)
+			elif r < .43: _prop("phonebox", p - out * .12, -out, .45)
+			elif r < .50: _prop("cabinet", p, -out, .5)
+			elif r < .58: _prop("bikes", p, d, 1.0, Vector3(1, 1, .8)); step = 7.0
+			elif r < .66: _prop("meter", p, -out, .15)
+			elif r < .74: _prop("planter", p, -out, .7)
+			elif r < .80:
+				for q in 3: _prop("cone", p + d * (q * 1.2) + out * .1, out, 0.0)
+			elif r < .92: _streettree(p - out * .08)
+			t += step + r2.randf() * 4.0
+
+func _prop(nm: String, p: Vector3, face: Vector3, rad: float, sc := Vector3.ONE) -> void:
+	var xf := out_xf(p, face); kit.put(nm, xf * Transform3D(Basis.from_scale(sc), Vector3.ZERO), Color.WHITE, r2.randf() if nm != "phonebox" else .02)
+	var w := maxf(rad * 2.2, .5); shade(xf, Vector3(0, .016, 0), w + .35, minf(w + .35, 1.3), .85, true)
+	if rad > 0.0: var h := 2.4 if rad > 1.5 else 1.1; col_box(p + Vector3(0, h * .5, 0), Vector3(rad * 1.9, h, minf(rad * 1.9, .6) if nm != "shelter" else 1.0), xf.basis.get_euler().y)
+
+func _streettree(p: Vector3) -> void:
+	kit.put(["tree_b", "tree_c", "tree_a"][r2.randi() % 3], Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * r2.randf_range(.78, .95)), p), Color.WHITE, r2.randf())
+	var m: MK = c(p).g; m.kind = 8; m.noline = 1; var q := p + Vector3(0, .014, 0); m.quad(q + Vector3(-.5, 0, .5), q + Vector3(.5, 0, .5), q + Vector3(.5, 0, -.5), q + Vector3(-.5, 0, -.5), Color("4a3a30"))
+	shade(Transform3D.IDENTITY, q + Vector3(0, .008, 0), 1.6, 1.6, .7, true); col_box(p + Vector3(0, 1, 0), Vector3(.35, 2, .35)); trees.append(p)
 
 func _pave(k: int, r: int, x0: float, x1: float, z0: float, z1: float) -> void:
 	var pc := "b9b4ac" if r != 3 else "c9b9a4"
@@ -511,8 +606,11 @@ func _pave(k: int, r: int, x0: float, x1: float, z0: float, z1: float) -> void:
 		var m: MK = c(Vector3(x0 + 20, 0, a + 3)).g; m.kind = 2; m.noline = 1
 		var xa := x1 if k < 4 else esp(a) - HW; var xb := x1 if k < 4 else esp(b) - HW
 		m.quad(Vector3(x0, 0, b), Vector3(xb, 0, b), Vector3(xa, 0, a), Vector3(x0, 0, a), Color(pc))
-		m.kind = 2
-		var dn := Vector3(0, -.13, 0); var kc := Color("8f8b86")
+		m.kind = 14
+		var dn := Vector3(0, -.13, 0); var kc := Color("a7a199"); var ku := Vector3(0, .012, 0); var kw := .26
+		m.quad(Vector3(x0, 0, b) + ku, Vector3(x0 + kw, 0, b) + ku, Vector3(x0 + kw, 0, a) + ku, Vector3(x0, 0, a) + ku, kc, [Vector2(0, b), Vector2(1, b), Vector2(1, a), Vector2(0, a)]); m.quad(Vector3(xb - kw, 0, b) + ku, Vector3(xb, 0, b) + ku, Vector3(xa, 0, a) + ku, Vector3(xa - kw, 0, a) + ku, kc, [Vector2(1, b), Vector2(0, b), Vector2(0, a), Vector2(1, a)])
+		if i == 0: m.quad(Vector3(x0, 0, a + kw) + ku, Vector3(xa, 0, a + kw) + ku, Vector3(xa, 0, a) + ku, Vector3(x0, 0, a) + ku, kc, [Vector2(1, x0), Vector2(1, xa), Vector2(0, xa), Vector2(0, x0)])
+		if i == n - 1: m.quad(Vector3(x0, 0, b) + ku, Vector3(xb, 0, b) + ku, Vector3(xb, 0, b - kw) + ku, Vector3(x0, 0, b - kw) + ku, kc, [Vector2(0, x0), Vector2(0, xb), Vector2(1, xb), Vector2(1, x0)])
 		m.quad(Vector3(x0, 0, a) + dn, Vector3(x0, 0, b) + dn, Vector3(x0, 0, b), Vector3(x0, 0, a), kc); m.quad(Vector3(xb, 0, b) + dn, Vector3(xa, 0, a) + dn, Vector3(xa, 0, a), Vector3(xb, 0, b), kc)
 		if i == 0: m.quad(Vector3(xa, 0, a) + dn, Vector3(x0, 0, a) + dn, Vector3(x0, 0, a), Vector3(xa, 0, a), kc)
 		if i == n - 1: m.quad(Vector3(x0, 0, b) + dn, Vector3(xb, 0, b) + dn, Vector3(xb, 0, b), Vector3(x0, 0, b), kc)
@@ -565,7 +663,9 @@ func _park(rc: Rect2) -> void:
 		var a := rng.randf() * TAU; var r := rng.randf_range(14, 38); var g := p + Vector3(cos(a) * r, 0, sin(a) * r)
 		if absf(g.x - p.x) < 4 or absf(g.z - p.z) < 4 or Vector2((g.x - p.x + 22) / 20, (g.z - p.z - 22) / 16).length() < 1.0: continue
 		_tree(t, g, rng.randf_range(1.0, 1.7)); col_box(g + Vector3(0, 1, 0), Vector3(.5, 2, .5))
-	for q in 6: var b := p + Vector3(10 if q % 2 else -10, 0, -14 + q * 5.5); t.kind = 0; t.box(b + Vector3(0, .45, 0), Vector3(.5, .08, 1.7), Color("8a5a3a")); t.box(b + Vector3(.22, .75, 0), Vector3(.07, .45, 1.7), Color("8a5a3a")); t.box(b + Vector3(0, .22, 0), Vector3(.4, .42, 1.2), Color("15151f"))
+	for q in 6: var b := p + Vector3(10 if q % 2 else -10, 0, -14 + q * 5.5); _prop("bench", b, Vector3(-1 if q % 2 else 1, 0, 0), .8)
+	for q in 60: var g2 := p + Vector3(r2.randf_range(-40, 40), 0, r2.randf_range(-40, 40)); kit.put("tuft" if q % 4 else "shrub", Transform3D(Basis(Vector3.UP, r2.randf() * TAU), g2), Color.WHITE, r2.randf()) if absf(g2.x - p.x) > 3 and absf(g2.z - p.z) > 3 and Vector2((g2.x - p.x + 22) / 19, (g2.z - p.z - 22) / 15).length() > 1.0 else null
+	for q in 4: _prop("bin_", p + Vector3([-3, 3, -3, 3][q], 0, [-12, -12, 12, 12][q]), Vector3(0, 0, 1), .25)
 
 func _gull_court(pos: Vector3) -> void:
 	# deck-access council block; the player's flat is 2B on the first deck
@@ -623,15 +723,15 @@ func _seafront() -> void:
 			t.cyl(Vector3(a + 11.6, 1.0, z), Vector3(b + 11.6, 1.0, z1), .045, .045, 5, Color("19808a")); t.cyl(Vector3(a + 11.6, .55, z), Vector3(b + 11.6, .55, z1), .03, .03, 5, Color("19808a"))
 			col_box(Vector3((a + b) * .5 + 11.6, .5, z + 5), Vector3(.1, 1.1, 10))
 		if int(z) % 20 == 4 and absf(z + 60) > 14: # shelters/benches
-			t.box(Vector3(a + 9.5, .45, z + 5), Vector3(.5, .08, 1.8), Color("8a5a3a")); t.box(Vector3(a + 9.3, .75, z + 5), Vector3(.07, .45, 1.8), Color("8a5a3a")); t.box(Vector3(a + 9.5, .22, z + 5), Vector3(.4, .42, 1.3), Color("19808a"))
+			_prop("bench", Vector3(a + 9.5, 0, z + 5), Vector3(1, 0, 0), .8); _prop("bin_", Vector3(a + 9.7, 0, z + 7.2), Vector3(-1, 0, 0), .25)
+		if int(z) % 60 == 4 and absf(z + 60) > 20: _prop("planter", Vector3(a + 6.0, 0, z + 2), Vector3(-1, 0, 0), .7); _prop("sign_way" if int(z) % 120 == 4 else "cafeset", Vector3(a + 8.0, 0, z + 9), Vector3(-1, 0, 0), .3)
+		if absf(z + 60) > 8 and r2.randf() < .5: kit.put("gull", Transform3D(Basis(Vector3.UP, r2.randf() * TAU), Vector3(a + r2.randf_range(6, 11) if r2.randf() < .4 else a + 11.6, 0.0 if false else 1.04, z + r2.randf() * 9)) if r2.randf() < .5 else Transform3D(Basis(Vector3.UP, r2.randf() * TAU), Vector3(a + 14 + r2.randf() * 20, height(a + 24, z) + .02, z + r2.randf() * 9)))
 		z = z1
 	# beach huts
 	var hc := ["ff4f5e", "ffd23f", "19b3b8", "f4f1ea", "3f63c9", "ff9ecb", "8fc63f"]
 	for q in 24:
 		var hz := -318.0 + q * 4.0; var p := Vector3(esp(hz) + 17.0, -.75, hz); var m: MK = c(p).t; m.kind = 0; m.xf = out_xf(p, Vector3(1, 0, 0)); var cc := Color(hc[q % 7])
-		m.box(Vector3(0, 1.15, 1.2), Vector3(2.4, 2.3, 2.4), cc); m.box(Vector3(0, 1.05, -.02), Vector3(1.1, 1.9, .06), Color("f4f1ea") if q % 7 != 3 else Color("3f63c9"))
-		for s: float in [-1.0, 1.0]: m.quad(Vector3(1.4 * s, 2.2, -.3 if s > 0 else 2.7), Vector3(1.4 * s, 2.2, 2.7 if s > 0 else -.3), Vector3(0, 3.2, 2.7 if s > 0 else -.3), Vector3(0, 3.2, -.3 if s > 0 else 2.7), Color("5d6274"), [], Vector3(s, 1.4, 0))
-		m.tri(Vector3(1.2, 2.3, 0), Vector3(-1.2, 2.3, 0), Vector3(0, 3.15, 0), cc); m.tri(Vector3(-1.2, 2.3, 2.4), Vector3(1.2, 2.3, 2.4), Vector3(0, 3.15, 2.4), cc)
+		kit.put("hut", m.xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, 1.25)), cc, .5); shade(m.xf, Vector3(0, .05, 1.2), 3.6, 4.2, .9, true)
 		m.xf = Transform3D.IDENTITY; col_box(p + Vector3(-1.2, 1.2, 0), Vector3(2.4, 2.4, 2.4))
 	# deckchairs, windbreaks, Punch & Judy
 	for q in 46:
@@ -639,11 +739,13 @@ func _seafront() -> void:
 		var dd := rng.randf_range(18, 42); var p := Vector3(esp(dz) + dd, 0, dz); p.y = height(p.x, p.z); var m: MK = c(p).t; m.kind = 0
 		var cc := Color(hc[q % 7]); m.xf = Transform3D(Basis(Vector3.UP, rng.randf_range(-.6, .6) + PI / 2), p)
 		if q % 3 < 2:
-			for s in 4: var x := -.27 + s * .18; m.quad(Vector3(x + .18, .95, .45), Vector3(x, .95, .45), Vector3(x, .25, -.35), Vector3(x + .18, .25, -.35), cc if s % 2 == 0 else Color("f4f1ea"))
-			for s: float in [-1.0, 1.0]: m.cyl(Vector3(.3 * s, .0, -.6), Vector3(.3 * s, 1.0, .5), .025, .025, 4, Color("c9a06a")); m.cyl(Vector3(.3 * s, .0, .5), Vector3(.3 * s, .6, -.3), .025, .025, 4, Color("c9a06a"))
+			kit.put("deckchair", m.xf, cc); shade(m.xf, Vector3(0, .02, 0), 1.0, 1.2, .8, true)
+			if q % 5 == 0: kit.put("parasol", m.xf * Transform3D(Basis.IDENTITY, Vector3(1.1, 0, .3)), cc)
 		else:
 			for s in 6: m.box(Vector3(-1.5 + s * .5, .55, 0), Vector3(.5, .9, .03), cc if s % 2 == 0 else Color("f4f1ea"))
 		m.xf = Transform3D.IDENTITY
+	for q: float in [-150.0, 30.0, 100.0]: kit.put("kiosk", out_xf(Vector3(esp(q) + 9.6, 0, q), Vector3(-1, 0, 0)), Color(["ff9ecb", "19b3b8", "ffd23f"][int(q + 150) % 3])); col_box(Vector3(esp(q) + 9.6, 1.2, q), Vector3(2.0, 2.4, 2.8)); shade(Transform3D.IDENTITY, Vector3(esp(q) + 9.6, .02, q), 3.4, 4.0, .9, true)
+	for q: float in [-120.0, 80.0]: var lp := Vector3(esp(q) + 30, 0, q); lp.y = height(lp.x, lp.z); kit.put("lifeguard", out_xf(lp, Vector3(1, 0, 0))); col_box(lp + Vector3(0, 1, 0), Vector3(2, 3, 2))
 	# clock tower
 	var ct := Vector3(esp(20) + 8.4, 0, 20); var m2: MK = c(ct).t; m2.kind = 0
 	m2.box(ct + Vector3(0, .5, 0), Vector3(2.4, 1.0, 2.4), Color("d8c7a4")); m2.box(ct + Vector3(0, 3.6, 0), Vector3(1.3, 5.4, 1.3), Color("2a5fae"), Vector2(.85, .85)); m2.box(ct + Vector3(0, 7.2, 0), Vector3(1.9, 1.9, 1.9), Color("c4202f"))
@@ -694,6 +796,10 @@ func _harbour() -> void:
 			if absf(x) < 9: continue
 			var t: MK = c(Vector3(x, 0, zz)).t; t.kind = 0; t.cyl(Vector3(x, 0, zz - s * .6), Vector3(x, .6, zz - s * .6), .16, .22, 7, Color("15151f"))
 			t.cyl(Vector3(x, 1.0, zz - s * .15), Vector3(x + 15, 1.0, zz - s * .15), .03, .03, 4, Color("8d929f")); t.box(Vector3(x, .5, zz - s * .15), Vector3(.06, 1.0, .06), Color("8d929f"))
+	for q in 16:
+		var bx := -320.0 + q * 30.0; if absf(bx) < 20 or bx > 165: continue
+		_prop(["pots", "bench", "pots", "bin_"][q % 4], Vector3(bx, 0, 163.0), Vector3(0, 0, 1) if q % 4 != 1 else Vector3(0, 0, 1), .6)
+		kit.put("boat", Transform3D(Basis(Vector3.UP, PI / 2 + r2.randf_range(-.15, .15)), Vector3(bx + 8, SEA - .16, 168.6 if q % 2 else 211.6)), Color(["3f63c9", "ff4f5e", "f4f1ea", "2d6f5a", "ffd23f"][q % 5]))
 	# lifting bridge
 	var t: MK = c(Vector3(0, 0, 190)).t; t.kind = 0
 	for s: float in [-1.0, 1.0]:

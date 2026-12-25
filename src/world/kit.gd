@@ -1,0 +1,53 @@
+class_name Kit
+extends Node3D
+## Places copies of the modelled town parts (assets/town/kit.bin) as instanced cells that switch off with distance.
+
+const CELL := 50.0
+const FAR := {lamp = 170.0, lamp_vic = 190.0, tree_a = 62.0, tree_b = 62.0, tree_c = 62.0, tree_d = 62.0, hut = 170.0, kiosk = 150.0, boat = 130.0, shelter = 130.0, phonebox = 110.0, stack = 110.0, deckchair = 95.0, lifeguard = 170.0, parapet = 110.0, win_geo = 95.0, flag = 120.0}
+const SHADOW := ["lamp", "lamp_vic", "tree_a", "tree_b", "tree_c", "tree_d", "hut", "kiosk", "shelter", "phonebox", "postbox", "bench", "awning", "stack", "balcony", "parasol", "deckchair", "boat", "cafeset", "bin_", "wheelie", "lifeguard", "planter", "cornice", "banner", "door_house", "signal", "sign_way", "bikes", "aboard", "rail", "cabinet"]
+static var man := {}
+static var _base := 0
+static var _m := {}
+var q := {} # [cell, part] -> list of [transform, tint, seed]
+
+static func _open() -> FileAccess:
+	var f := FileAccess.open("res://assets/town/kit.bin", FileAccess.READ)
+	if man.is_empty():
+		var n := f.get_32(); man = JSON.parse_string(f.get_buffer(n).get_string_from_utf8()); _base = 4 + n
+	return f
+
+static func mesh(nm: String) -> ArrayMesh:
+	if _m.has(nm): return _m[nm]
+	var f := _open(); var e: Dictionary = man[nm]; f.seek(_base + int(e.o))
+	var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
+	var g := func(k: String) -> PackedByteArray: return raw.slice(int(e.a[k][0]), int(e.a[k][0]) + int(e.a[k][1]))
+	var a := []; a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = g.call("V").to_vector3_array(); a[Mesh.ARRAY_NORMAL] = g.call("N").to_vector3_array(); a[Mesh.ARRAY_COLOR] = g.call("C").to_color_array()
+	a[Mesh.ARRAY_TEX_UV] = g.call("U").to_vector2_array(); a[Mesh.ARRAY_TEX_UV2] = g.call("K").to_vector2_array(); a[Mesh.ARRAY_INDEX] = g.call("I").to_int32_array()
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(0, Mats.named("kit")); _m[nm] = m
+	return m
+
+func put(nm: String, xf: Transform3D, tint := Color.WHITE, sd := .5) -> void:
+	var k := [Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)), nm]
+	if not q.has(k): q[k] = []
+	q[k].append([xf, tint, sd])
+
+func flush() -> void:
+	for k in q:
+		var nm: String = k[1]; var rows: Array = q[k]
+		_mm(nm, rows, FAR.get(nm, 72.0), 0.0)
+		if nm.begins_with("tree_"): _mm(nm + "_lo", rows, 0.0, FAR[nm])
+	q.clear()
+
+func _mm(nm: String, rows: Array, to: float, from: float) -> void:
+	var c := Vector3.ZERO
+	for r in rows: c += r[0].origin
+	c /= rows.size()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh(nm); mm.instance_count = rows.size()
+	for i in rows.size():
+		var x: Transform3D = rows[i][0]; x.origin -= c; mm.set_instance_transform(i, x)
+		var t: Color = rows[i][1].srgb_to_linear(); mm.set_instance_custom_data(i, Color(t.r, t.g, t.b, rows[i][2]))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c
+	mi.visibility_range_end = to; mi.visibility_range_begin = from
+	if not (nm in SHADOW or nm.ends_with("_lo")): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)

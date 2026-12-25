@@ -15,6 +15,7 @@ var bone := 0
 var kind := 0.0
 var noline := 0.0
 var xf := Transform3D.IDENTITY
+var metres := false # boxes get UVs in metres, for tiling surfaces
 
 func _init(skin := false) -> void:
 	skinned = skin
@@ -58,12 +59,16 @@ func box(c: Vector3, s: Vector3, col: Color, taper := Vector2.ONE, top := Color(
 		var sz := (1.0 if (i & 2) else -1.0) * h.z * (taper.y if t else 1.0) + (shift.y if t else 0.0)
 		p.append(c + Vector3(sx, h.y if t else -h.y, sz))
 	var tc := top if top.a > 0.0 else col
-	quad(p[2], p[3], p[7], p[6], col)
-	quad(p[1], p[0], p[4], p[5], col)
-	quad(p[3], p[1], p[5], p[7], col)
-	quad(p[0], p[2], p[6], p[4], col)
-	quad(p[6], p[7], p[5], p[4], tc)
-	quad(p[0], p[1], p[3], p[2], col)
+	var ux := []; var uz := []; var uy := []
+	if metres:
+		var fu := func(a: float, b: float) -> Array: return [Vector2(0, 0), Vector2(a, 0), Vector2(a, b), Vector2(0, b)]
+		ux = fu.call(s.x, s.y); uz = fu.call(s.z, s.y); uy = fu.call(s.x, s.z)
+	quad(p[2], p[3], p[7], p[6], col, ux)
+	quad(p[1], p[0], p[4], p[5], col, ux)
+	quad(p[3], p[1], p[5], p[7], col, uz)
+	quad(p[0], p[2], p[6], p[4], col, uz)
+	quad(p[6], p[7], p[5], p[4], tc, uy)
+	quad(p[0], p[1], p[3], p[2], col, uy)
 
 func cyl(a: Vector3, b: Vector3, r0: float, r1: float, n: int, col: Color, caps := true) -> void:
 	var ax := (b - a).normalized()

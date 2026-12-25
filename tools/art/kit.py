@@ -271,11 +271,13 @@ def basket(m): m.tube([(0, 0, 0), (0, .02, -.52)], .014, INK, 5); m.tube([(0, -.
 def leaves(m, blobs, n, sz, cols, seed):
     r = np.random.default_rng(seed); V, N, F, C, tot = [], [], [], [], sum(b[1] ** 2 for b in blobs); cen = np.mean([b[0] for b in blobs], 0)
     for c, rad_ in blobs:
-        m.kind = 7; m.ball(c, rad_ * .80, cols[0], 9, 6, .62)
+        m.kind = 7; m.ball(c, rad_ * .70, cols[0], 9, 6, .60)
         for i in range(int(n * rad_ ** 2 / tot)):
-            d = r.normal(size=3); d[1] = d[1] * .9 + .12; d /= np.linalg.norm(d); p = np.array(c) + d * rad_ * r.uniform(.76, 1.02); a = np.cross(d, r.normal(size=3)); a /= np.linalg.norm(a); b = np.cross(d, a); s = sz * r.uniform(.7, 1.25); tilt = d * s * .30; soft = p - cen; soft = soft / np.linalg.norm(soft) * .55 + d * .45; soft /= np.linalg.norm(soft); k = r.uniform(.86, 1.12) * (.80 + .30 * np.clip((p[1] - c[1]) / rad_ * .5 + .5, 0, 1)); q = len(V); V += [p - a * s, p + b * s * .48 + tilt, p + a * s * 1.1 - tilt * .3, p - b * s * .48 + tilt]; N += [soft] * 4; F += [(q, q + 1, q + 2), (q, q + 2, q + 3)]; C += [np.r_[lin(cols[r.integers(len(cols))]) * k, 1.]] * 4
+            d = r.normal(size=3); d[1] = d[1] * .9 + .12; d /= np.linalg.norm(d); p = np.array(c) + d * rad_ * r.uniform(.70, .98); a = np.cross(d, r.normal(size=3)); a /= np.linalg.norm(a); b = np.cross(d, a); s = sz * r.uniform(.7, 1.25); tilt = d * s * .42; soft = p - cen; soft = soft / np.linalg.norm(soft) * .55 + d * .45; soft /= np.linalg.norm(soft); k = r.uniform(.86, 1.12) * (.80 + .30 * np.clip((p[1] - c[1]) / rad_ * .5 + .5, 0, 1)); q = len(V); V += [p - a * s, p + b * s * .48 + tilt, p + a * s * 1.1 - tilt * .3, p - b * s * .48 + tilt]; N += [soft] * 4; F += [(q, q + 1, q + 2), (q, q + 2, q + 3)]; C += [np.r_[lin(cols[r.integers(len(cols))]) * k, 1.]] * 4
     V, N, F, C = map(np.array, (V, N, F, C)); m.kind = 7; m.add(V, F, cols[0], N); m.C[-1] = C
-def tree(m, h, blobs, cols, seed, trunk='6b4a38', n=620, sz=.24):
+LO = {}
+def tree(m, h, blobs, cols, seed, trunk='6b4a38', n=760, sz=.33):
+    LO[seed] = (h, blobs, cols, trunk)
     m.kind = 8; m.tube([(0, 0, 0), (.03, h * .3, .02), (-.02, h * .62, -.02), (.02, h * .95, 0)], [.20, .135, .11, .06], trunk, 8); [m.tube([(0, h * f, 0), (np.cos(a) * .42, h * f + .45, np.sin(a) * .42), (np.cos(a) * .75, h * f + .95, np.sin(a) * .75)], [.07, .05, .025], trunk, 5) for f, a in ((.52, .4), (.60, 2.5), (.66, 4.4))]; leaves(m, blobs, n, sz, cols, seed); m.kind = 0
 @part
 def tree_a(m): tree(m, 3.0, [((0, 4.0, 0), 1.25), ((.85, 3.3, .3), .85), ((-.80, 3.45, -.35), .90), ((.1, 3.2, -.85), .75), ((-.15, 3.25, .9), .78), ((.2, 5.0, .1), .80)], ['3a7a45', '4f9a4c', '6db552'], 1)
@@ -298,6 +300,8 @@ def tuft(m): # grass tuft
     r = np.random.default_rng(7); V, N, F, C = [], [], [], []; m.kind = 7
     for i in range(16): a = r.uniform(0, 6.28); p = np.array([r.uniform(-.14, .14), 0, r.uniform(-.14, .14)]); h = r.uniform(.12, .30); o = np.array([np.cos(a), 0, np.sin(a)]); s = np.array([-o[2], 0, o[0]]) * .014; q = len(V); V += [p - s, p + s, p + o * h * .45 + [0, h, 0]]; N += [[0, 1, 0]] * 3; F.append((q, q + 1, q + 2)); c = lin(['5f9a4c', '7ab552', '4f8c46'][i % 3]); C += [np.r_[c * .6, 1.]] * 2 + [np.r_[c * 1.15, 1.]]
     V, N, F, C = map(np.array, (V, N, F, C)); m.add(V, F, '3a7a45', N); m.C[-1] = C
+for i_, nm in ((1, 'tree_a'), (2, 'tree_b'), (3, 'tree_c'), (4, 'tree_d')):
+    m = M(); h, bl, cols, tk = LO[i_]; m.kind = 8; m.tube([(0, 0, 0), (0, h, 0)], [.18, .09], tk, 5); m.kind = 7; [m.ball(c, r * 1.0, cols[1], 8, 5, 1.0) for c, r in bl]; K[nm + '_lo'] = m
 # ------------------------------------------------------------------ seaside
 @part
 def deckchair(m):
@@ -348,7 +352,7 @@ def bake(m):
                 if hit[0] is not None: h += 1 - hit[3] / R
             memo[k] = 1 - .85 * h / len(rr)
         A[i] = memo[k]
-    C[:, :3] *= (A ** 1.1)[:, None]; return dict(V=V, N=N, C=C, U=U, K=np.c_[K_, np.zeros(len(V))], I=F[:, ::-1])
+    C[:, :3] = np.sqrt(np.clip(C[:, :3] * (A ** 1.1)[:, None] / 1.5, 0, 1)); return dict(V=V, N=N, C=C, U=U, K=np.c_[K_, np.zeros(len(V))], I=F[:, ::-1])
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
     only = sys.argv[1:]; names = list(K); 

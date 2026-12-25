@@ -36,5 +36,6 @@ static func named(n: String) -> ShaderMaterial:
 	if not _c.has(n):
 		var m := ShaderMaterial.new()
 		m.shader = shader(n)
+		if n in ["facade", "ground"]: m.set_shader_parameter("surf", load("res://assets/town/surf.png"))
 		_c[n] = m
 	return _c[n]

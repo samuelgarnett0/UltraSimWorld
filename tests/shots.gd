@@ -53,3 +53,13 @@ func s_front(w: World) -> void: w.start(false); w.place(w.town.places.clock.pos 
 func s_fold(w: World) -> void:
 	await street(w); w.acts.run("phone", null); await get_tree().create_timer(1).timeout
 	get_window().size = Vector2i(1600, 680); for i in 10: await get_tree().process_frame
+## Free camera on the nth building of a kind (KEY=terr12) or at a named place (KEY=pier).
+func s_look(w: World) -> void:
+	w.start(false); var key := OS.get_environment("KEY"); var kd := key.rstrip("0123456789"); var n := int(key.trim_prefix(kd)); var b := {}
+	if w.town.places.has(kd): b = w.town.places[kd].duplicate(); b.door = b.pos
+	else:
+		for x in w.town.buildings: if x.kind == kd: b = x; n -= 1; if n < 0: break
+	var s: Vector3 = b.out.cross(Vector3.UP); var bk: float = float(OS.get_environment("BK")) if OS.has_environment("BK") else 9.0
+	w.place(b.door + b.out * (bk - 3.0) + s * 14.0); await get_tree().process_frame
+	var c := Camera3D.new(); add_child(c); c.fov = 55; c.position = b.door + b.out * bk + s * 5.0 + Vector3(0, 1.9, 0); c.look_at(b.door - s * 2.0 + Vector3(0, 2.6, 0)); c.current = true; UI.hud.visible = false if UI.get("hud") else true
+	for i in 30: c.current = true; await get_tree().process_frame
