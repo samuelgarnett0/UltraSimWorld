@@ -163,7 +163,7 @@ func enter_traffic(tw: Town, a: int, b: int, tt: float) -> void:
 	town = tw; mode = "traffic"; node_a = a; node_b = b; elen = town.nodes[a].distance_to(town.nodes[b]); t = tt * elen; cruise = randf_range(7.5, 11.5); _lane()
 
 func _lane() -> void:
-	var a: Vector3 = town.nodes[node_a]; var b: Vector3 = town.nodes[node_b]; var d := (b - a).normalized(); var l := Vector3(d.z, 0, -d.x) * 2.0
+	var a: Vector3 = town.nodes[node_a]; var b: Vector3 = town.nodes[node_b]; var d := (b - a).normalized(); var l := Vector3(d.z, 0, -d.x) * 1.6
 	var p := a + d * t + l; p.y = Town.height(p.x, p.z); global_position = p; rotation.y = atan2(-d.x, -d.z)
 
 func traffic_step(dt: float, blockers: Array) -> void:
@@ -182,7 +182,7 @@ func traffic_step(dt: float, blockers: Array) -> void:
 		if opts.is_empty(): opts = [node_a]
 		var nx: int = opts.pick_random(); node_a = node_b; node_b = nx; elen = town.nodes[node_a].distance_to(town.nodes[node_b]); t = 3.0
 		a = town.nodes[node_a]; b = town.nodes[node_b]; d = (b - a).normalized()
-	var l := Vector3(d.z, 0, -d.x) * 2.0; var p := a + d * t + l
+	var l := Vector3(d.z, 0, -d.x) * 1.6; var p := a + d * t + l
 	var pos := global_position.lerp(p, 1.0 - exp(-dt * 7.0)); pos.y = Town.height(pos.x, pos.z)
 	var mv := pos - global_position; global_position = pos
 	if mv.length() > .004: rotation.y = lerp_angle(rotation.y, atan2(-mv.x, -mv.z), 1.0 - exp(-dt * 6.0))

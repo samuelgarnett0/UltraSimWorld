@@ -87,7 +87,7 @@ static func pose(n: String, t: float) -> Dictionary:
 			if n == "read": add(p, {5: v(.5, 0, -.12), 6: v(.7), 8: v(.5, 0, .12), 9: v(.7), 4: v(-.42, s * .08, 0), 1: v(-.10)}, 1)
 			return p
 		"talk": return add(pose("idle", t), {5: v(.45 + s * .22, 0, .05), 6: v(1.0 + c * .35, 0, -.2), 8: v(.15 + c * .1), 9: v(.35), 4: v(s * .06, c * .08, 0), 2: v(0, s * .06, 0)}, 1)
-		"phone": return add(pose("idle", t), {8: v(.72, 0, .16), 9: v(1.45), 4: v(-.38 + s * .02), 3: v(-.12)}, 1)
+		"phone": return add(pose("idle", t), {5: v(.72, 0, -.16), 6: v(1.45), 4: v(-.38 + s * .02), 3: v(-.12)}, 1)
 		"scan": return add(pose("idle", 0), {0: v(0, s * .10, 0), 2: v(-.10, s * .22, 0), 4: v(-.22, s * .1, 0), 5: v(.75 - c * .2, 0, .10 + s * .25), 6: v(.95 + c * .15), 8: v(.75 + c * .2, 0, -.10 + s * .25), 9: v(.95 - c * .15)}, 1)
 		"dance":
 			var b2 := absf(sin(w * 2))

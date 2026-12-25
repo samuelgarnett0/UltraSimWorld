@@ -44,6 +44,7 @@ func _flash() -> void:
 func tick(dt: float) -> void:
 	st += dt; cd -= dt; stun -= dt; var pl: Player = w.player; var pp := pl.global_position; var to := pp - global_position; to.y = 0; var d := to.length()
 	match state:
+		"off": return
 		"down": if st > 1.0 and h.cur == "down": h.play("dead")
 		"dead": if st > 1.0 and h.cur == "down": h.play("dead")
 		"static": if d < 4.0: face(to, 4, dt)

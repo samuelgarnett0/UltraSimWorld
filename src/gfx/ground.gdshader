@@ -50,6 +50,8 @@ void fragment() {
 		float b = floor(p.x / 0.28); c *= 0.8 + 0.3 * h21(vec2(b, floor(p.y / 3.0 + h21(vec2(b, 1.0)))));
 		c = mix(c, c * 0.35, smoothstep(0.46 - a, 0.5, abs(fract(p.x / 0.28) - 0.5)) * (1.0 - far)); gloss = 0.4;
 	} else if (style == 10.0) { c *= 0.94 + 0.08 * h21(floor(w.xz * 20.0));
+		vec2 dq = abs(fract(vec2(w.x + w.z, w.x - w.z) * 0.42) - 0.5); float dm = max(dq.x, dq.y);
+		c = mix(c, c * 1.55 + vec3(0.03, 0.02, 0.0), smoothstep(0.42, 0.44, dm) * 0.55); c = mix(c, c * 0.62, 1.0 - smoothstep(0.13, 0.15, dq.x + dq.y));
 	} else if (style == 11.0) {
 		float b = floor(w.x / 0.16); c *= 0.82 + 0.26 * h21(vec2(b, floor(w.z / 1.4 + h21(vec2(b, 3.0)))));
 		c = mix(c, c * 0.5, smoothstep(0.44, 0.5, abs(fract(w.x / 0.16) - 0.5)) * (1.0 - far));

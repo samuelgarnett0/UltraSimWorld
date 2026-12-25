@@ -1,5 +1,58 @@
 extends Node
-func play(_n: String, _p := 1.0, _v := 0.0) -> void: pass
-func music(_n: String) -> void: pass
-func vol() -> void: pass
-func scene(_w) -> void: pass
+## Music crossfades, sound effects and ambience. Everything is synthesised by tools/synth.py.
+
+var fx := {}; var pool := []; var pi := 0; var ma: AudioStreamPlayer; var mb: AudioStreamPlayer; var cur := ""; var loops := {}; var step_t := 0.0; var gull_t := 8.0; var tw: Tween
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for n in ["Music", "Sfx"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
+	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), AudioEffectLowPassFilter.new()); AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0, false)
+	for k in ["tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "step", "alarm", "horn", "crash", "cuffs", "gull"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
+	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Sfx"; add_child(p); pool.append(p)
+	ma = _mp("Music"); mb = _mp("Music")
+	for k in ["sea", "rain", "engine", "siren"]:
+		var p := _mp("Sfx"); var s: AudioStreamOggVorbis = load("res://assets/audio/l_%s.ogg" % k); s.loop = true; p.stream = s; p.volume_db = -80; loops[k] = p
+	vol.call_deferred()
+func _mp(b: String) -> AudioStreamPlayer: var p := AudioStreamPlayer.new(); p.bus = b; add_child(p); return p
+func vol() -> void:
+	var g := get_node_or_null("/root/G")
+	if not g: return
+	for q in [["Music", g.settings.music * .75], ["Sfx", g.settings.sfx]]: var i := AudioServer.get_bus_index(q[0]); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(.0001, q[1]))); AudioServer.set_bus_mute(i, q[1] < .01)
+
+func play(n: String, pitch := 1.0, v := 0.0) -> void:
+	if not fx.has(n): return
+	var p: AudioStreamPlayer = pool[pi]; pi = (pi + 1) % pool.size(); p.stream = fx[n]; p.pitch_scale = maxf(.1, pitch * (randf_range(.93, 1.07) if n in ["hit", "whoosh", "step", "shot", "hurt", "jump", "fall", "crash"] else 1.0)); p.volume_db = v; p.play()
+
+func music(n: String) -> void:
+	if n == cur: return
+	cur = n; var o := ma; ma = mb; mb = o
+	if tw: tw.kill()
+	tw = create_tween().set_parallel(); tw.tween_property(mb, "volume_db", -60.0, 1.4); tw.chain().tween_callback(mb.stop)
+	if n == "": return
+	var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; ma.stream = s; ma.volume_db = -30; ma.play(); create_tween().tween_property(ma, "volume_db", -5.0 if n != "chase" else -3.0, 1.0)
+
+func _loop(k: String, v: float, pitch := 1.0) -> void:
+	var p: AudioStreamPlayer = loops[k]
+	if v < .01:
+		if p.playing: p.stop()
+		return
+	if not p.playing: p.play()
+	p.volume_db = lerpf(p.volume_db, linear_to_db(v), .15) if p.volume_db > -60 else linear_to_db(v); p.pitch_scale = clampf(pitch, .2, 4)
+
+func scene(w: World) -> void: ## called every frame while the world is live
+	var g := get_node("/root/G"); var out := w.inside == null
+	if g.stars() >= 2 and out: music("chase")
+	elif w.inside and w.in_key in ["casino", "club", "pub"]: music("casino")
+	elif g.is_night(): music("night")
+	else: music("day")
+	var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(Town.esp(p.z) + 30 - p.x) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
+	var c := w.player.car; _loop("engine", .34 + clampf(absf(c.speed) / 60.0, 0, .3) if c else 0.0, .55 + (fmod(absf(c.speed), 11.0) * .075 + absf(c.speed) * .018 if c else 0.0))
+	var near := 999.0
+	for q in w.pcars: if q.visible and out: near = minf(near, q.global_position.distance_to(p))
+	_loop("siren", clampf(1.0 - near / 95.0, 0, 1) * .5)
+	var d := get_process_delta_time(); gull_t -= d
+	if gull_t < 0: gull_t = randf_range(6, 22); if out and not g.is_night() and p.x > 60: play("gull", randf_range(.85, 1.15), -9)
+	var v := Vector2(w.player.velocity.x, w.player.velocity.z).length()
+	if v > .6 and not c and w.player.grounded and not w.blocked():
+		step_t -= d * (v / 1.9 + .8)
+		if step_t < 0: step_t = 1.0; play("step", 1.0, -12 if w.player.sneaking else -4)

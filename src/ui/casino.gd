@@ -119,7 +119,7 @@ func _draw() -> void:
 		"roulette":
 			var o := Vector2(s.x * .29, s.y * .50); var R := minf(s.y * .29, s.x * .24); draw_circle(o, R + 20, Color("7a4a22")); draw_circle(o, R + 6, Color("ffc83a"))
 			for i in 37:
-				var n: int = WHEEL[i]; var a := wheel + TAU * i / 37.0 - PI / 2; var h := TAU / 74.0; draw_colored_polygon(PackedVector2Array([o, o + Vector2.from_angle(a - h) * R, o + Vector2.from_angle(a + h) * R]), Color("1f8a4a") if n == 0 else (Color("d3253f") if n in REDS else UI.INK)); draw_set_transform(o + Vector2.from_angle(a) * R * .87, a + PI / 2); draw_string(UI.F_BOLD, Vector2(-9, 6), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.PAPER)
+				var n: int = WHEEL[i]; var a := wheel + TAU * i / 37.0 - PI / 2; var h := TAU / 74.0; draw_set_transform(Vector2.ZERO); draw_colored_polygon(PackedVector2Array([o, o + Vector2.from_angle(a - h) * R, o + Vector2.from_angle(a + h) * R]), Color("1f8a4a") if n == 0 else (Color("d3253f") if n in REDS else UI.INK)); draw_set_transform(o + Vector2.from_angle(a) * R * .87, a + PI / 2); draw_string(UI.F_BOLD, Vector2(-9, 6), str(n), HORIZONTAL_ALIGNMENT_LEFT, -1, 17, UI.PAPER)
 			draw_set_transform(Vector2.ZERO); draw_circle(o, R * .55, Color("7a4a22")); UI.star(self, o, R * .4, Color("ffc83a"), wheel, 8, .5); draw_circle(o + Vector2(0, -R * .70), 9, Color.WHITE)
 		"blackjack":
 			for q in [[them, c.y - 130, "HOUSE"], [you, c.y + 60, "YOU"]]:

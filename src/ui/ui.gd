@@ -153,7 +153,19 @@ func close_wipe(d := .42) -> void:
 func open_wipe(d := .42) -> void:
 	wipe.closing = false; var tw := create_tween(); tw.tween_method(func(v): wipe.t = v, 0.0, 1.0, d); await tw.finished; wipe.t = -1; wipe.queue_redraw()
 
-func _open(node: Control) -> void: depth += 1; node.set_anchors_preset(Control.PRESET_FULL_RECT); menus.add_child(node); hud.visible = false
+func _open(node: Control) -> void:
+	depth += 1; node.set_anchors_preset(Control.PRESET_FULL_RECT); menus.add_child(node); hud.visible = false; node.set_meta("sz", size())
+	if not node.has_method("_place"): node.resized.connect(_refit.bind(node))
+func _refit(node: Control) -> void: ## folding or unfolding mid-menu: stretch loose widgets to the new shape
+	var o: Vector2 = node.get_meta("sz"); var r := node.size / o
+	if node.size.x < 10 or r.is_equal_approx(Vector2.ONE): return
+	node.set_meta("sz", node.size)
+	for c in node.get_children():
+		if not (c is Control) or c.anchor_right != 0.0: continue
+		var low: bool = c.position.y + c.size.y > o.y * .62; c.position.x *= r.x; c.size.x *= r.x
+		if c is ScrollContainer: c.size.y = node.size.y - c.position.y - 20
+		elif c is Stage: c.size.y *= r.y; c.position.y = node.size.y - c.size.y
+		elif low: c.position.y += node.size.y - o.y # keep its distance from the bottom edge
 func _close(node: Control) -> void: depth -= 1; node.queue_free(); if depth <= 0: depth = 0; hud.visible = G.world != null and G.world.live; pad.reset()
 
 # ------------------------------------------------------------ menus

@@ -3,6 +3,7 @@ extends Control
 ## Every minigame in one tap-friendly canvas. `await Mini.play(kind, opts)` returns a 0..1 score.
 
 signal done(score: float)
+const HINT := {scan = ["On the tills", "Hit SCAN as goods cross the red line. Anything marked 18 needs CHECK ID first."], fry = ["Chips up", "Tap when the marker hits the golden zone."], pick = ["Light fingers", "Tap when the marker is inside the zone."], lift = ["Put your back into it", "Tap in the zone. It speeds up."], lock = ["Pick the lock", "Tap when the pick crosses the coloured pin."], memory = ["Copy the pattern", "Watch the squares light up, then repeat them."], triage = ["Triage", "Who needs seeing first? Red now, amber soon, green can wait."], quiz = ["Quiz", ""], till = ["Empty the till", "Keep their fear in the zone. Too low and they press the alarm."]}
 const GOODS := [["BEANS", "19d3c5", 0], ["MILK", "f7f1e3", 0], ["BREAD", "e0a860", 0], ["CRISPS", "ff4f5e", 0], ["VODKA", "bfe3ff", 1], ["TEA", "8a5a3a", 0], ["LAGER", "ffc83a", 1], ["CHEESE", "ffe11a", 0], ["NAPPIES", "ff9ecb", 0], ["WINE", "8c2350", 1], ["PIZZA", "ff8a3c", 0], ["CIDER", "8fe04a", 1], ["BLEACH", "3f9bff", 0]]
 const PATIENTS := [["Crushing chest pain, grey, sweating", 0], ["Splinter. 'It's agony.'", 2], ["Broken wrist, stable", 1], ["Not breathing properly, lips blue", 0], ["Runny nose for two days", 2], ["Deep cut, bleeding under control", 1], ["Face drooping, slurred speech", 0], ["Lost a fight with a seagull. Scratched.", 2], ["High fever and stiff neck", 0], ["Twisted ankle, swollen", 1], ["Wants a sick note", 2], ["Burned hand, blistering", 1], ["Severe allergic reaction, throat swelling", 0], ["Asthma, settled after inhaler", 1], ["Sunburn. In November.", 2]]
 var kind := ""; var o := {}; var t := 0.0; var score := 0.0; var total := 0.0; var limit := 0.0; var over := false; var msg := ""; var msg_t := 0.0; var msg_c := UI.TEAL
@@ -133,7 +134,7 @@ func _draw() -> void:
 	var s := size; var c := s * .5; var hue: Color = {scan = UI.CORAL, fry = UI.ACID, pick = Color("ff7ab0"), lift = Color("ff8a3c"), lock = Color("9a6bff"), memory = Color("3f9bff"), triage = UI.TEAL, quiz = UI.CORAL, till = UI.CORAL}[kind]
 	draw_rect(Rect2(Vector2.ZERO, s), UI.NAVY); draw_colored_polygon(PackedVector2Array([Vector2(0, s.y * .62), Vector2(s.x, s.y * .42), Vector2(s.x, s.y), Vector2(0, s.y)]), hue); UI.dots(self, Rect2(0, s.y * .7, s.x, s.y * .3), Color(UI.INK, .22), 20)
 	for i in 6: UI.star(self, Vector2(fmod(i * 277.0 + t * 26, s.x + 80) - 40, 60 + i * 97), 20, Color(UI.PAPER, .07), t * .4 + i)
-	UI.ransom(self, o.get("title", kind).to_upper(), Vector2(UI.margin(), 82), 54, 4, [UI.PAPER, UI.INK, hue if hue != UI.PAPER else UI.CORAL], clampf(t * 3, 0, 1)); draw_string(UI.F_BOLD, Vector2(UI.margin() + 4, 118), o.get("sub", ""), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.PAPER)
+	UI.ransom(self, (o.get("title", HINT[kind][0]) as String).to_upper(), Vector2(UI.margin(), 82), 54, 4, [UI.PAPER, UI.INK, hue if hue != UI.PAPER else UI.CORAL], clampf(t * 3, 0, 1)); draw_string(UI.F_BOLD, Vector2(UI.margin() + 4, 118), o.get("sub", HINT[kind][1]), HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.PAPER)
 	if limit > 0: var w := 260.0; UI.slab(self, Rect2(s.x - w - UI.margin(), 34, w, 20), UI.INK, 6); UI.slab(self, Rect2(s.x - w - UI.margin() + 2, 36, (w - 4) * clampf(1.0 - t / limit, 0, 1), 15), UI.ACID, 5)
 	match kind:
 		"scan":

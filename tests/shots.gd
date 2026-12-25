@@ -9,7 +9,7 @@ func _ready() -> void:
 	if OS.has_environment("RAIN"): w.dn.rainy = 1; w.dn.wet = 1; w.weather_t = 99
 	if has_method("s_" + k): await call("s_" + k, w)
 	for i in 14: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok fps ", Engine.get_frames_per_second()); get_tree().quit()
+	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok %s draws %d tris %dk" % [k, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); get_tree().quit()
 func street(w: World, k := "costless", back := 9.0) -> void:
 	w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = atan2(p.out.x, p.out.z); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
 func s_foot(w: World) -> void: await street(w)
@@ -43,6 +43,13 @@ func s_casino(w: World) -> void: await street(w); Casino.play(OS.get_environment
 func s_court(w: World) -> void: await street(w); G.commit("Armed robbery", 4); G.commit("Assault", 1); w.arrest(); for i in 190: await get_tree().process_frame
 func s_pass(w: World) -> void: await street(w); UI.pass_time("Sleeping, badly", 600); for i in 24: await get_tree().process_frame
 func s_splash(w: World) -> void: await street(w); UI.splash("Promoted", "Supervisor. £14 an hour.", UI.ACID, 9); for i in 20: await get_tree().process_frame
-func s_intro(_w: World) -> void: G.s.look = Look.default(); m.intro(); for i in int(OS.get_environment("N")): await get_tree().process_frame
+func s_intro(_w: World) -> void: G.s.look = Look.default(); m.intro(); for i in int(OS.get_environment("FR")): await get_tree().process_frame
 func s_estate(w: World) -> void: await street(w); G.s.flags.met_t = 1; w.acts.estate(); for i in 30: await get_tree().process_frame
 func s_night(w: World) -> void: await street(w, "club", 16)
+func s_high(w: World) -> void:
+	w.start(false); var p: Dictionary = w.town.places.chippy; w.place(p.pos + p.out * 3.0); w.cam_yaw = 0.15; w.player.rotation.y = 0
+	for i in 50: await get_tree().process_frame
+func s_front(w: World) -> void: w.start(false); w.place(w.town.places.clock.pos + Vector3(-6, 0, 8)); w.cam_yaw = .3; for i in 40: await get_tree().process_frame
+func s_fold(w: World) -> void:
+	await street(w); w.acts.run("phone", null); await get_tree().create_timer(1).timeout
+	get_window().size = Vector2i(1600, 680); for i in 10: await get_tree().process_frame
