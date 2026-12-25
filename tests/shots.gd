@@ -1,0 +1,48 @@
+extends Node
+## Developer harness: SHOT=<name> renders one in-game situation to shots/<name>.png. Run through tools/shot.sh.
+var m: Main
+func _ready() -> void:
+	m = load("res://src/main.tscn").instantiate(); add_child(m)
+	while not m.booted: await get_tree().process_frame
+	var w := m.world; var k := OS.get_environment("SHOT"); G.s.min = 60 * float(OS.get_environment("H") if OS.has_environment("H") else "14"); UI.wipe.t = -1
+	G.s.cash = 1240; w.dn.rainy = 0; w.weather_t = 999
+	if OS.has_environment("RAIN"): w.dn.rainy = 1; w.dn.wet = 1; w.weather_t = 99
+	if has_method("s_" + k): await call("s_" + k, w)
+	for i in 14: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok fps ", Engine.get_frames_per_second()); get_tree().quit()
+func street(w: World, k := "costless", back := 9.0) -> void:
+	w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = atan2(p.out.x, p.out.z); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
+func s_foot(w: World) -> void: await street(w)
+func s_flat(w: World) -> void: await street(w, "flat", 9)
+func s_home(w: World) -> void: w.start(true); for i in 40: await get_tree().process_frame
+func s_title(_w: World) -> void: m.title(); for i in 60: await get_tree().process_frame
+func s_creator(_w: World) -> void: Creator.open(Look.default(), "all", "THAT'S ME"); for i in 20: await get_tree().process_frame
+func s_creator2(_w: World) -> void: var l := Look.default(); l.sex = 1; l.hair = 8; l.hair_col = 11; l.makeup = 3; Creator.open(l, "hair", "PAY £18"); for i in 20: await get_tree().process_frame
+func s_phone(w: World) -> void: await street(w); w.acts.run("phone", null); for i in 30: await get_tree().process_frame
+func s_map(w: World) -> void: await street(w); w.acts.run("map", null); for i in 8: await get_tree().process_frame
+func s_skills(w: World) -> void: await street(w); Phone.skills(); for i in 30: await get_tree().process_frame
+func s_goals(w: World) -> void: await street(w); Phone.goals(); for i in 30: await get_tree().process_frame
+func s_deco(w: World) -> void:
+	w.start(true)
+	for i in 10: await get_tree().process_frame
+	w.acts.run("decorate", null); for i in 60: await get_tree().process_frame
+func s_talk(w: World) -> void: await street(w, "flat", 9); w.acts.friend("dazza", w.dazza); for i in 90: await get_tree().process_frame
+func s_car(w: World) -> void:
+	await street(w); var c := Car.make("sport"); w.add_child(c); c.town = w.town; var a := w.town.nearest_node(Vector3(180, 0, 60)); c.enter_traffic(w.town, a, w.town.adj[a][0], .1); w.enter(c)
+	for i in 60: UI.pad.held.gas = true; await get_tree().process_frame
+func s_fight(w: World) -> void:
+	await street(w); for i in 2: var q: Ped = w.peds[i]; q.global_position = w.player.global_position + Vector3(-.6 + i * 1.6, 0, -1.2 - i); q.state = "fight"; q.visible = true; q.hp = 60
+	for i in 40:
+		if i % 12 == 0: UI.pad.hit.attack = true
+		await get_tree().process_frame
+func s_cops(w: World) -> void: await street(w); G.commit("Robbery", 6.0); G.s.hp = 100; for i in 260: await get_tree().process_frame; G.s.hp = 100; w.bust = 0
+func s_in(w: World) -> void: await street(w); var k := OS.get_environment("KEY"); await w.go_in(k, w.town.places[k], 0, -1, false, false); w.player.position = World.IN + Vector3(.6, 0, 1.6); w.cam_yaw = .3; for i in 30: await get_tree().process_frame
+func s_big(w: World) -> void: w.start(false); await w.go_in("home", w.town.places.flat, 5, 9, false, false); for i in 30: await get_tree().process_frame
+func s_mini(w: World) -> void: await street(w); Mini.play(OS.get_environment("KEY"), {}); for i in 40: await get_tree().process_frame
+func s_casino(w: World) -> void: await street(w); Casino.play(OS.get_environment("KEY")); for i in 30: await get_tree().process_frame
+func s_court(w: World) -> void: await street(w); G.commit("Armed robbery", 4); G.commit("Assault", 1); w.arrest(); for i in 190: await get_tree().process_frame
+func s_pass(w: World) -> void: await street(w); UI.pass_time("Sleeping, badly", 600); for i in 24: await get_tree().process_frame
+func s_splash(w: World) -> void: await street(w); UI.splash("Promoted", "Supervisor. £14 an hour.", UI.ACID, 9); for i in 20: await get_tree().process_frame
+func s_intro(_w: World) -> void: G.s.look = Look.default(); m.intro(); for i in int(OS.get_environment("N")): await get_tree().process_frame
+func s_estate(w: World) -> void: await street(w); G.s.flags.met_t = 1; w.acts.estate(); for i in 30: await get_tree().process_frame
+func s_night(w: World) -> void: await street(w, "club", 16)

@@ -21,7 +21,7 @@ var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true}
 var _last_h := -1
 
 func fresh() -> Dictionary:
-	return {v = 1, name = "Alex", look = Look.default(), trait = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
+	return {v = 1, name = "Alex", look = Look.default(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 34.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
 		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 1, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
@@ -85,7 +85,7 @@ func _new_day() -> void:
 		if s.home < 0: _bill(rep, "Rent, Flat 2B", s.rent_due)
 		for id in s.props:
 			var p: Dictionary = s.props[id]
-			if p.let: var inc: float = snappedf(p.price * .0075 * (1.2 if s.friends.tobias[0] >= 4 else 1.0), 1); s.bank += inc; rep.lines.append(["Rent in: " + p.addr, inc])
+			if p.let: var inc: float = snappedf(p.price * .015 * (1.2 if s.friends.tobias[0] >= 4 else 1.0), 1); s.bank += inc; rep.lines.append(["Rent in: " + p.addr, inc])
 			if p.mort > 0.0:
 				var pay: float = minf(p.mort, snappedf(p.price * .011, 1)); p.mort -= pay * .7; _bill(rep, "Mortgage: " + p.addr, pay)
 				if p.mort < 1.0: p.mort = 0.0
@@ -142,7 +142,7 @@ func mood_word() -> String: return ["ROCK BOTTOM", "MISERABLE", "MEH", "ALRIGHT"
 func add_xp(k: String, a: float) -> void:
 	var m := lerpf(.6, 1.35, mood())
 	if k in ["law", "academics"] and s.friends.priya[0] >= 3: m *= 1.1
-	var b := lvl(k); var amt := int(a * m); s.xp[k] = s.xp.get(k, 0.0) + amt; var n := lvl(k)
+	var b := lvl(k); m *= 1.0 + b * .025; var amt := int(a * m); s.xp[k] = s.xp.get(k, 0.0) + amt; var n := lvl(k)
 	xp_gain.emit(k, amt, n > b)
 
 # ---------------------------------------------------------------- crime and punishment
@@ -150,8 +150,8 @@ func commit(name: String, sev: float, seen := true) -> void:
 	if not seen: return
 	charges.append([name, sev]); set_wanted(wanted + sev * .55)
 func set_wanted(w: float) -> void:
-	var a := stars(); wanted = clampf(w, 0, 5)
-	if wanted <= 0.0 and not charges.is_empty() and a > 0: charges.clear(); say("You lost them.", Color("19d3c5"))
+	var a := stars(); var hot := wanted > 0.0; wanted = clampf(w, 0, 5) if w > .002 else 0.0
+	if wanted <= 0.0 and not charges.is_empty() and hot: charges.clear(); say("You lost them.", Color("19d3c5"))
 	if stars() != a: wanted_change.emit()
 func stars() -> int: return int(ceil(wanted - .001))
 
@@ -161,9 +161,9 @@ func sentence() -> Dictionary:
 	for c in charges: sev += c[1]; names[c[0]] = names.get(c[0], 0) + 1
 	sev = maxf(sev, wanted * .8)
 	var cut := 1.0 - minf(.5, lvl("law") * .01); if s.friends.priya[0] >= 5: cut *= .67
-	var days := int(round(sev * 3.2 * (1.0 + s.record * .12) * cut)); if sev < 1.5 and s.record < 1.0: days = 0
+	var days := int(round(sev * 7.0 * (1.0 + s.record * .12) * cut)); if sev < 1.5 and s.record < 1.0: days = 0
 	var fine := snappedf((60 + sev * 95) * (.5 if s.friends.okafor[0] >= 4 else 1.0), 1)
-	return {sev = sev, names = names, days = mini(days, 240), fine = fine}
+	return {sev = sev, names = names, days = mini(days, 365), fine = fine}
 
 func jail(v: Dictionary) -> Array:
 	var lost := []
@@ -207,7 +207,7 @@ func biz_price(k: String) -> float: return DB.BIZ[k].price * (.85 if k == "club"
 func biz_day(k: String) -> Dictionary:
 	var d: Dictionary = DB.BIZ[k]; var b: Dictionary = s.biz[k]
 	var want := clampf(1.35 - (b.price - 1.0) * 1.1, .15, 1.6) # dearer prices thin the crowd
-	var q := .55 + b.staff * .22 + b.upg * .2 + lvl("business") * .006 + (.25 if "deg_bus" in s.quals else 0.0)
+	var q: float = .55 + b.staff * .22 + b.upg * .2 + lvl("business") * .006 + (.25 if "deg_bus" in s.quals else 0.0)
 	var rev: float = d.base * want * b.price * q * randf_range(.8, 1.2) * (1.25 if weekday(s.day - 1) >= 4 else 1.0) * (1.0 + b.ads * .22)
 	var cost: float = d.base * (.18 + b.staff * .14 + b.ads * .10)
 	var clean := 0.0; if b.launder: clean = minf(s.dirty, d.launder * (1.2 if s.friends.vinny[0] >= 4 else 1.0))

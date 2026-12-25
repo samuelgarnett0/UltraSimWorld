@@ -1,6 +1,6 @@
 extends SceneTree
-func _init() -> void:
-	_scan("res://src"); _scan("res://tools"); quit()
+func _process(_d: float) -> bool:
+	_scan("res://src"); _scan("res://tools"); _scan("res://tests"); quit(); return true
 func _scan(p: String) -> void:
 	for f in DirAccess.get_files_at(p):
 		if f.ends_with(".gd") and f != "lint.gd":

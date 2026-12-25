@@ -45,14 +45,14 @@ const COURSES := {
 	deg_bus = {name = "BSc Business", fee = 1600, need = "alevel", lvl = 20, classes = 9, subj = "business", blurb = "Every business you own earns 25% more."}}
 
 const BIZ := {
-	van = {name = "Burger Van", place = "clock", price = 2400, lvl = 1, base = 46, launder = 80, blurb = "A fryer, a hatch and the Esplanade at chucking-out time."},
-	kebab = {name = "Kebabylon", place = "kebab", price = 9500, lvl = 8, base = 145, launder = 220, blurb = "Nobody remembers visiting. Everybody comes back."},
-	cafe = {name = "Bean Machine", place = "cafe", price = 12500, lvl = 8, base = 185, launder = 240, blurb = "Oat milk is eighty pence extra. Pure profit."},
-	launderette = {name = "Spin Cycle Launderette", place = "launderette", price = 14000, lvl = 8, base = 120, launder = 700, blurb = "Coins in, coins out. Nobody audits a launderette."},
-	barber = {name = "Fade Away Barbers", place = "barber", price = 19000, lvl = 18, base = 260, launder = 600, blurb = "Eleven barbers on one street. How do they all survive?"},
-	vape = {name = "Vape Escape", place = "vape", price = 24000, lvl = 18, base = 340, launder = 500, blurb = "Blue Razz Lemonade paid for somebody's Audi."},
-	club = {name = "Neon Herring", place = "club", price = 85000, lvl = 30, base = 1150, launder = 1800, blurb = "Sticky floors, loud speakers, enormous margins."},
-	hotel = {name = "Grand Pavilion Hotel", place = "lighthouse", price = 240000, lvl = 45, base = 3300, launder = 3000, blurb = "Faded glamour, sea views, two hundred quid a night."}}
+	van = {name = "Burger Van", place = "clock", price = 2400, lvl = 1, base = 130, launder = 80, blurb = "A fryer, a hatch and the Esplanade at chucking-out time."},
+	kebab = {name = "Kebabylon", place = "kebab", price = 9500, lvl = 8, base = 400, launder = 220, blurb = "Nobody remembers visiting. Everybody comes back."},
+	cafe = {name = "Bean Machine", place = "cafe", price = 12500, lvl = 8, base = 510, launder = 240, blurb = "Oat milk is eighty pence extra. Pure profit."},
+	launderette = {name = "Spin Cycle Launderette", place = "launderette", price = 14000, lvl = 8, base = 430, launder = 700, blurb = "Coins in, coins out. Nobody audits a launderette."},
+	barber = {name = "Fade Away Barbers", place = "barber", price = 19000, lvl = 18, base = 640, launder = 600, blurb = "Eleven barbers on one street. How do they all survive?"},
+	vape = {name = "Vape Escape", place = "vape", price = 24000, lvl = 18, base = 800, launder = 500, blurb = "Blue Razz Lemonade paid for somebody's Audi."},
+	club = {name = "Neon Herring", place = "club", price = 85000, lvl = 30, base = 2700, launder = 1800, blurb = "Sticky floors, loud speakers, enormous margins."},
+	hotel = {name = "Grand Pavilion Hotel", place = "lighthouse", price = 240000, lvl = 45, base = 7400, launder = 3000, blurb = "Faded glamour, sea views, two hundred quid a night."}}
 
 const DRUGS := {green = ["Green", 14, 26, 1], pills = ["Pills", 30, 58, 15], powder = ["Powder", 70, 138, 35]} # name, buy, sell, level
 
