@@ -9,7 +9,7 @@ varying flat float wide;
 varying vec3 w;
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float ns(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
-vec3 toned(vec3 c, float t) { return t < 0.5 ? mix(c * vec3(0.36, 0.30, 0.44), c, t * 2.0) : c * (1.0 + (t - 0.5) * 1.1); }
+vec3 toned(vec3 c, float t) { return t < 0.5 ? mix(c * vec3(0.42, 0.40, 0.44), c, t * 2.0) : c * (1.0 + (t - 0.5) * 1.1); }
 float tex(float l, vec2 uv) { return texture(surf, vec3(uv, l)).r; }
 void vertex() { len = floor(COLOR.a * 255.0 + 0.5); style = floor(UV2.x + 0.5); wide = UV2.y; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {

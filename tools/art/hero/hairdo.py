@@ -11,10 +11,11 @@ class Scalp:
     def on(s,az,el,h=0):
         if el>90: el,az=180-el,az+180
         return s.C+dirv(az,el)*(s.r(az,el)+h*s.k)
+SEG=1.
 class Hair:
     def __init__(s,sc,seed=4): s.sc=sc; s.V,s.N,s.U,s.C,s.T,s.n=[],[],[],[],[],0; s.rg=np.random.default_rng(seed)
     def blade(s,P,w,th=.36,bulge=.40,root=.5,tw=0.,ao=1.,seg=16,twist=0.,out=None):
-        P=cat(P,seg); t=np.linspace(0,1,seg); k=s.sc.k; w=w*k
+        seg=max(6,int(seg*SEG)); P=cat(P,seg); t=np.linspace(0,1,seg); k=s.sc.k; w=w*k
         W=w*np.where(t<bulge,root+(1-root)*np.sin(t/bulge*np.pi/2),np.clip((1-(t-bulge)/(1-bulge))*(1+.75*(t-bulge)/(1-bulge)),0,1)**1.12); W=np.maximum(W,.0004)
         D=np.gradient(P,axis=0); D/=np.linalg.norm(D,axis=1,keepdims=True); prof=np.array([(-1,0),(-.78,.46),(-.42,.86),(0,1.),(.42,.80),(.78,.40),(1,0),(.45,-.30),(-.45,-.30)]); m=len(prof); prev=None; tint=s.rg.uniform(); g0=P-s.sc.C; g0/=np.linalg.norm(g0,axis=1,keepdims=True)
         for i in range(seg):

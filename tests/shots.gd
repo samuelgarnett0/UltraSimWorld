@@ -7,8 +7,10 @@ func _ready() -> void:
 	var w := m.world; var k := OS.get_environment("SHOT"); G.s.min = 60 * float(OS.get_environment("H") if OS.has_environment("H") else "14"); UI.wipe.t = -1
 	G.s.cash = 1240; w.dn.rainy = 0; w.weather_t = 999
 	if OS.has_environment("RAIN"): w.dn.rainy = 1; w.dn.wet = 1; w.weather_t = 99
+	RenderingServer.render_loop_enabled = OS.has_environment("RAIN") # drawing is off while the scene plays out, which needs --fixed-fps; rain particles only move on drawn frames
 	if has_method("s_" + k): await call("s_" + k, w)
-	for i in 14: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	for i in 7: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok %s draws %d tris %dk" % [k, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); get_tree().quit()
 func street(w: World, k := "costless", back := 9.0) -> void:
 	w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = atan2(p.out.x, p.out.z); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
@@ -43,7 +45,7 @@ func s_casino(w: World) -> void: await street(w); Casino.play(OS.get_environment
 func s_court(w: World) -> void: await street(w); G.commit("Armed robbery", 4); G.commit("Assault", 1); w.arrest(); for i in 190: await get_tree().process_frame
 func s_pass(w: World) -> void: await street(w); UI.pass_time("Sleeping, badly", 600); for i in 24: await get_tree().process_frame
 func s_splash(w: World) -> void: await street(w); UI.splash("Promoted", "Supervisor. £14 an hour.", UI.ACID, 9); for i in 20: await get_tree().process_frame
-func s_intro(_w: World) -> void: G.s.look = Look.default(); m.intro(); for i in int(OS.get_environment("FR")): await get_tree().process_frame
+func s_intro(_w: World) -> void: m.intro(); for i in int(OS.get_environment("FR")): await get_tree().process_frame
 func s_estate(w: World) -> void: await street(w); G.s.flags.met_t = 1; w.acts.estate(); for i in 30: await get_tree().process_frame
 func s_night(w: World) -> void: await street(w, "club", 16)
 func s_high(w: World) -> void:
@@ -63,3 +65,12 @@ func s_look(w: World) -> void:
 	w.place(b.door + b.out * (bk - 3.0) + s * 14.0); await get_tree().process_frame
 	var c := Camera3D.new(); add_child(c); c.fov = 55; c.position = b.door + b.out * bk + s * 5.0 + Vector3(0, 1.9, 0); c.look_at(b.door - s * 2.0 + Vector3(0, 2.6, 0)); c.current = true; UI.hud.visible = false if UI.get("hud") else true
 	for i in 30: c.current = true; await get_tree().process_frame
+
+## The lead, close up. KEY: yaw,height,span[,feel[,clip]]
+func s_hero(w: World) -> void:
+	await street(w, "chippy", 6); var q := OS.get_environment("KEY").split(","); var p := w.player; var yaw := deg_to_rad(float(q[0])); var ty := float(q[1]); var sp := float(q[2])
+	if q.size() > 3 and p.h is Hero: p.h.express(q[3])
+	if q.size() > 4: p.h.play(q[4])
+	for c in w.peds: c.visible = false
+	var tg := p.global_position + Vector3(0, ty, 0); var dir := Vector3(-sin(p.rotation.y + yaw), .06, -cos(p.rotation.y + yaw)).normalized(); var dist := sp * .5 / tan(deg_to_rad(14)); w.cam_over = [Transform3D(Basis(), tg + dir * dist).looking_at(tg), 28.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 28.0; UI.hud.visible = false
+	for i in 60: await get_tree().process_frame

@@ -24,7 +24,7 @@ var mood := 0.0
 var rng := RandomNumberGenerator.new()
 
 static func make(l: Dictionary, detail := 0) -> Human:
-	var h := Human.new()
+	var h: Human = load("res://src/actors/hero.gd").new() if l.get("hero", false) else Human.new()
 	h.lod = detail
 	h.build(l)
 	return h

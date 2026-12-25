@@ -35,7 +35,7 @@ func populate(step := Callable()) -> void:
 	refresh_car()
 
 func quality() -> void:
-	var q: int = G.settings.quality; get_viewport().scaling_3d_scale = [.62, .82, 1.0][q]; get_viewport().msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]; dn.sun.directional_shadow_max_distance = [45.0, 80.0, 120.0][q]; dn.env.glow_enabled = q > 0
+	var q: int = G.settings.quality; get_viewport().scaling_3d_scale = [.66, .85, 1.0][q]; get_viewport().msaa_3d = Viewport.MSAA_DISABLED; get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA; dn.sun.directional_shadow_max_distance = [45.0, 80.0, 120.0][q]; dn.env.glow_enabled = q > 0
 
 func start(at_home := true) -> void:
 	live = true; UI.hud.visible = UI.depth == 0; G.running = true

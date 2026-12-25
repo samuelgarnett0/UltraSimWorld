@@ -20,6 +20,8 @@ const MAKEUP_N := ["None", "Lips", "Eyes", "Full glam", "Goth"]
 const VOICE_N := ["Low", "Mid", "High", "Gravelly"]
 const EYE_P := [[0.0235, 0.0172, 0.12, 1.0], [0.0245, 0.0132, 0.34, 1.0], [0.0235, 0.0118, -0.06, 0.6], [0.0250, 0.0145, 0.5, 1.5], [0.0230, 0.0182, -0.1, 1.2], [0.0235, 0.0125, 0.15, 0.9]]
 
+## The lead has one face: his own.
+static func lead() -> Dictionary: var l := default(); l.hero = true; l.sex = 0; l.height = .62; return l
 static func default() -> Dictionary:
 	return {sex = 0, height = 0.5, weight = 0.35, muscle = 0.35, skin = 1, jaw = 0.45, eyes = 0, eye_col = 3, brow = 0, mouth = 0.5,
 		hair = 2, hair_col = 1, beard = 0, detail = 3, makeup = 0, top = 11, top_col = 9, top_col2 = 7, legs = 0, legs_col = 1,

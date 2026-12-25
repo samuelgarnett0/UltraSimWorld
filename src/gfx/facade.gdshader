@@ -14,7 +14,7 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 float bx(vec2 p, vec2 c, vec2 h, float a) { vec2 d = abs(p - c) - h; return 1.0 - smoothstep(-a, a, max(d.x, d.y)); }
 // painted surface: tone in x, slopes in yz
 vec3 tex(float l, vec2 uv) { return texture(surf, vec3(uv.x, -uv.y, l)).rgb; }
-vec3 toned(vec3 c, float t) { return t < 0.5 ? mix(c * vec3(0.34, 0.28, 0.42), c, t * 2.0) : c * (1.0 + (t - 0.5) * 1.1); }
+vec3 toned(vec3 c, float t) { return t < 0.5 ? mix(c * vec3(0.40, 0.38, 0.42), c, t * 2.0) : c * (1.0 + (t - 0.5) * 1.1); }
 void vertex() {
 	style = floor(UV2.x + 0.001); seed = fract(UV2.x + 0.001); wide = abs(UV2.y); noedge = step(UV2.y, 0.0);
 	float k = floor(COLOR.a * 255.0 + 0.5); hgt = floor(k / 4.0) * 0.5; first = k - floor(k / 4.0) * 4.0; if (k > 254.0) { hgt = 99.0; first = 0.0; }
@@ -44,9 +44,9 @@ void fragment() {
 		// rain streaks from the top and splash marks at the foot
 		float drip = texture(surf, vec3(p.x / 1.9 + seed, p.y / 60.0, 12.0)).r;
 		if (style != 5.0) c = mix(c, c * vec3(0.70, 0.68, 0.72), smoothstep(0.50, 0.44, drip) * smoothstep(3.0, 0.2, hgt - p.y) * 0.55);
-		c = mix(c, c * vec3(0.52, 0.48, 0.58), smoothstep(0.85, 0.0, p.y + (w1 - 0.5) * 1.4) * 0.75);
+		c = mix(c, c * vec3(0.58, 0.56, 0.60), smoothstep(0.85, 0.0, p.y + (w1 - 0.5) * 1.4) * 0.75);
 		// shade under the eaves, drawn as a hard band
-		c = mix(c, c * vec3(0.55, 0.47, 0.66), smoothstep(0.02 + a, -a, hgt - p.y - 0.42 - 0.02 * sin(p.x * 3.0)) * step(p.y, hgt + 0.02) * step(hgt, 60.0));
+		c = mix(c, c * vec3(0.62, 0.60, 0.68), smoothstep(0.02 + a, -a, hgt - p.y - 0.42 - 0.02 * sin(p.x * 3.0)) * step(p.y, hgt + 0.02) * step(hgt, 60.0));
 		// windows
 		float fh = 3.0;
 		float fl = floor(p.y / fh);

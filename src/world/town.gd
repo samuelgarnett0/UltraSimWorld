@@ -10,11 +10,11 @@ const PW := 3.0
 const SEA := -1.5
 const NS_N := ["Ridgeway Road", "Cutler Street", "Victoria Street", "High Street", "Albert Road", "The Esplanade"]
 const EW_N := ["Gallows Lane", "Station Road", "Queen Street", "King Street", "Market Street", "Custom House Quay", "Nothe Parade", "Hope Road"]
-const BRICK := ["a4553e", "8f4a3a", "b5684a", "97604a", "7f4538"]
-const PASTEL := ["f3e3c3", "f6c9b8", "bfe0dc", "f7e08e", "d9c8ec", "f2f0e6", "a9d3ea", "f4a9a0", "cfe3b0"]
-const DRAB := ["b9ad98", "a7a498", "c2b8a8", "a39788", "b3a9a0"]
-const SHUT := ["2f6f7a", "a8323e", "3d5a8a", "4f7a4a", "e0a63a"]
-const SHOPC := ["b3202f", "2a3560", "2d6f5a", "15151f", "d9772f", "6b2350", "19808a", "8a5a2a"]
+const BRICK := ["b0705a", "a5664f", "9c604c", "ad7862", "8f5b49"]
+const PASTEL := ["e6dfd0", "ddd5c4", "e9e2d6", "d3d2c9", "cdd6d9", "e3d8c3", "d9d0bd", "c9cfcb", "ece6da"]
+const DRAB := ["bdb5a6", "b0ada4", "c4bcae", "aaa297", "b8afa3"]
+const SHUT := ["3c5f86", "7f3a3a", "2d4560", "456a58", "5d6f7a"]
+const SHOPC := ["3f6488", "26384f", "3f6b56", "2b2b2f", "7f3636", "46586a", "2c5674", "5f7480"]
 
 var ch := {}          # chunk key -> {f, g, t, l}
 var buildings := []   # houses and units: {id, kind, addr, price, pos, door, out, w, d, h, tier, name, place}
