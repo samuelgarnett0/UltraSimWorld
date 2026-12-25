@@ -17,7 +17,7 @@ A 3D open-world life sim for Android, set in Wexmouth, a faded seaside town on t
 
 ## Building
 
-Made with Godot 4.6.3 in GDScript. All models are generated in code and all audio is synthesised by `tools/synth.py`.
+Made with Godot 4.6.3 in GDScript. Characters, clothes and the town kit are modelled by the Python scripts in `tools/art`, and all audio is synthesised by `tools/synth.py`. Character anatomy starts from the CC0 MakeHuman / MPFB2 base mesh.
 
     godot --headless --path . --import
     godot --headless --path . --export-release Android build/UltraSimWorld.apk

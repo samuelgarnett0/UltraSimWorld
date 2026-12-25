@@ -1,0 +1,87 @@
+"""Packs every finished part into assets/people/people.bin. python pack.py"""
+import sys, json, zlib, struct
+from acc import *
+from scipy.spatial import cKDTree
+import meshoptimizer as mo
+DST = __file__.rsplit('/', 1)[0] + '/../../assets/people/people.bin'
+blobs, idx, off = [], {}, 0
+def put(name, **arr):
+    global off
+    e = {}; raw = b''
+    for k, (a, ty) in arr.items(): b = np.ascontiguousarray(a).astype(ty).tobytes(); e[k] = [len(raw), len(b)]; raw += b
+    z = zlib.compress(raw, 9); idx[name] = dict(o=off, z=len(z), n=len(raw), a=e); blobs.append(z); off += len(z)
+q_ = lambda a, s: np.round(np.asarray(a, float) * s) / s
+HI = dict(track=6800, trainers=2600, hightops=2600, boots=2600, smart=2200, coat=6500, hoodie=6500)
+import ctypes as ct, meshoptimizer.simplifier as _ms
+_z, _f, _u = ct.c_size_t, ct.POINTER(ct.c_float), ct.POINTER(ct.c_uint)
+SIMP = _ms.lib.meshopt_simplifyWithAttributes; SIMP.restype = _z # the wheel leaves the signature undeclared
+SIMP.argtypes = [_u, _u, _z, _f, _z, _z, _f, _z, _f, _z, ct.POINTER(ct.c_ubyte), _z, ct.c_float, ct.c_uint, _f]
+def simp(V, T, target, err=.08, UV=None):
+    if len(T) <= target: return T
+    p = np.ascontiguousarray(V, 'f4'); a = np.ascontiguousarray(UV if UV is not None else np.zeros((len(V), 2)), 'f4'); w = np.full(2, 1.6 if UV is not None else 0, 'f4'); I = np.ascontiguousarray(T.ravel(), 'u4'); out = np.zeros(len(I), 'u4'); q = lambda x, t: x.ctypes.data_as(t)
+    n = SIMP(q(out, _u), q(I, _u), len(I), q(p, _f), len(p), p.strides[0], q(a, _f), a.strides[0], q(w, _f), 2, None, int(target) * 3, err, 0, None); return out[:n].reshape(-1, 3).astype(int)
+def compact(d, T): u = np.unique(T); r = np.zeros(len(d['V']), int); r[u] = np.arange(len(u)); return {k: (v[u] if len(v) == len(d['V']) and k != 'T' else v) for k, v in d.items() if k != 'T'} | dict(T=r[T])
+class Fat: # how the figure changes with the weight and muscle sliders
+    def __init__(s, sex):
+        base = slim(sex); av = avg(sex); used = sorted({i for f in F for i in f}); X = [retarget(shape(sex, 'average', 'min'), sex) - base, retarget(shape(sex, 'average', 'max'), sex) - base, retarget(shape(sex, 'min', 'average'), sex) - av, retarget(shape(sex, 'max', 'average'), sex) - av]; s.t = cKDTree(base[used]); s.D = np.stack([x[used] for x in X], 1)
+    def __call__(s, V): d, i = s.t.query(V, 6); w = 1 / (d + .004); w /= w.sum(1, keepdims=True); D = (s.D[i] * w[..., None, None]).sum(1); return D * np.clip((1.56 - V[:, 1]) / .07, 0, 1)[:, None, None]
+def bones4(W_): o = np.argsort(-W_, 1)[:, :4]; w = np.take_along_axis(W_, o, 1); w /= np.maximum(w.sum(1, keepdims=True), 1e-9); return o, w
+KS = {'male': .855, 'female': .805}
+def anime(V, sex, W_=None, arm=None):
+    """Drawn proportions: narrower shoulders, slender neck, slightly bigger head sitting lower."""
+    V = np.array(V, float); sx = SX[sex]['sx']; k = 1 - KS[sex]; y = V[:, 1].copy(); a = W_[:, ARM['r'] + ARM['l']].sum(1) if arm is None else arm; tr = k * ss(.98, 1.14, y); V[:, 0] *= 1 - .06 * (1 - a) * (1 - ss(.98, 1.14, y)); V[:, 0] -= np.sign(V[:, 0]) * (tr * np.minimum(np.abs(V[:, 0]), sx) * (1 - a) + k * sx * a)
+    neck = ss(1.455, 1.50, y) * (1 - ss(1.56, 1.60, y)); hd = W_[:, BN.index('head')] + W_[:, BN.index('neck')] if W_ is not None else np.zeros(len(V)); r = np.hypot(V[:, 0], V[:, 2] - .008); q = 1 - .15 * neck * (r < .075) * (hd > .25); V[:, 0] *= q; V[:, 2] = .008 + (V[:, 2] - .008) * q
+    t = ss(1.47, 1.545, y)[:, None]; pv = np.array([0, 1.535, .010]); return V * (1 - t) + (pv + (V - pv) * 1.13 - [0, .030, 0]) * t
+def bonepos(P, sex): P = np.array(P, float); arm = np.array([1.0 if b[:3] in ('ua_', 'fa_', 'ha_', 'f1_', 'f2_', 't1_', 't2_') else 0 for b in BN]); return anime(P, sex, None, arm)
+def write(name, d, fat, target, extra=None):
+    d = dict(d); d['uv2'] = np.c_[d['lay'] + 64 * d['kind'], d['ol']]; d['col'] = np.c_[d['a'] / 255, d['b'] / 255, d['ao'], d['c'] / 255]; D = fat(d['V']) if fat is not None else None
+    if D is not None:
+        for _ in range(0): pass
+        d['D'] = D
+    d['V'] = anime(d['V'], 'male' if name.endswith('_m') else 'female', d['W'])
+    keep = {k: d[k] for k in ('V', 'N', 'UV', 'uv2', 'col', 'W', 'T') + (('D',) if D is not None else ())}
+    for l, T in ((0, simp(d['V'], d['T'], HI.get(name[:-2], 5200), .006, d['UV'])), (1, simp(d['V'], d['T'], target, .08, d['UV']) if target else None)):
+        if T is None: continue
+        c = compact(keep, T); o, w = bones4(c['W']); arr = dict(V=(q_(c['V'], 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(q_(c['UV'], 4096), '<f4'), UV2=(q_(c['uv2'], 64), '<f4'), C=(np.c_[c['col'][:, :2], q_(c['col'][:, 2], 128), c['col'][:, 3]], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(c['T'][:, ::-1], '<i4')) # Godot winds the other way
+        if D is not None: arr |= {f'D{i}': (q_(c['D'][:, i], 4096), '<f4') for i in range(4)}
+        put(f'{name}{l}', **arr)
+def load(n, sex): z = np.load(f'{OUT}/w_{n}_{sex}.npz'); return {k: z[k] for k in z.files}
+def join(a, b): o = {k: np.concatenate([a[k], b[k]]) for k in a if k != 'T'}; o['T'] = np.r_[a['T'], b['T'] + len(a['V'])]; return o
+def hidden(sk, g, reach, rings=2):
+    tree = BVHTree.FromPolygons([Vector(v) for v in g['V']], [tuple(t) for t in g['T']]); cov = np.array([tree.ray_cast(Vector(p + n * .0005), Vector(n), reach)[0] is not None or (lambda q: q[0] is not None and q[3] < .012 and (np.array(q[0]) - p) @ n < 0)(tree.find_nearest(Vector(p), .012)) for p, n in zip(sk['V'], sk['N'])]); T = sk['T']
+    for _ in range(rings): bad = np.zeros(len(cov), bool); t = ~cov[T].all(1); bad[T[t].ravel()] = True; cov &= ~bad
+    return cov[T].all(1)
+def main():
+    reset(); man = dict(hem={}, parts=idx)
+    for sex, s in (('male', 'm'), ('female', 'f')):
+        fat = Fat(sex); sk = load('skin', sex); sk['T'], T1 = simp(sk['V'], sk['T'], 7600, .003), simp(sk['V'], sk['T'], 1100); 
+        for n in TOPS + LEGS:
+            d = load(n, sex)
+            if n in SKIRTS: # opaque shorts beneath
+                u = load('leggings', sex); k = u['P'][u['T']].mean(1)[:, 1] > .64; u = compact(u, u['T'][k]); u['a'][:] = u['b'][:] = u['c'][:] = DARK; u['lay'][:] = LAYER['plain']; u['ol'][:] = 1; d = join(d, u)
+            write(f'{n}_{s}', d, fat, 1300 if n in TOPS else 750); man['hem'][f'{n}_{s}'] = float(d['V'][d['T']][:, :, 1][np.abs(d['V'][d['T']][:, :, 0]).max(1) < .16].min()) if n in TOPS else float(d['V'][:, 1].min())
+            for l, T in ((0, sk['T']), (1, T1)):
+                h = hidden(dict(sk, T=T), d, .26 if n in SKIRTS + ('coat',) else .07, 2 if l == 0 else 1); put(f'h_{n}_{s}{l}', H=(h, 'u1'))
+        for n in ('trainers', 'hightops', 'boots', 'smart', 'sliders'):
+            d = load(n, sex); write(f'{n}_{s}', d, None, 420)
+            for l, T in ((0, sk['T']), (1, T1)): h = hidden(dict(sk, T=T), d, .05, 1) if n != 'sliders' else np.zeros(len(T), bool); h |= (sk['V'][T].mean(1)[:, 1] < (.05 if n != 'sliders' else .0)); put(f'h_{n}_{s}{l}', H=(h, 'u1'))
+        # skin keeps vertex order so the masks line up: write both levels by hand
+        for l, T in ((0, sk['T']), (1, T1)):
+            c = compact({k: sk[k] for k in ('V', 'N', 'UV', 'W', 'T', 'a', 'b', 'c', 'ao', 'kind', 'lay', 'ol')}, T); o, w = bones4(c['W']); D = fat(c['V']); put(f'skin_{s}{l}', V=(q_(anime(c['V'], sex, c['W']), 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(q_(anime(c['V'], sex, c['W'])[:, :2], 4096), '<f4'), UV2=(np.c_[c['lay'] + 64 * c['kind'], c['ol']], '<f4'), C=(np.c_[c['a'] / 255, c['b'] / 255, q_(c['ao'], 128), c['c'] / 255], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(c['T'][:, ::-1], '<i4'), **{f'D{i}': (q_(D[:, i], 4096), '<f4') for i in range(4)})
+        for i in range(1, 8): write(f'hat{i}_{s}', load(f'hat{i}', sex), None, 420)
+        for i in range(1, 5): write(f'glasses{i}_{s}', load(f'glasses{i}', sex), None, 160)
+        for i in range(2, 5): write(f'beard{i}_{s}', load(f'beard{i}', sex), None, 200)
+        h = np.load(f'{OUT}/head_{sex}.npz'); nv, ne = len(h['V']), len(h['Ev']); V = np.r_[h['V'], h['Ev']] + EYE_; W_ = one('head', nv + ne); o, w = bones4(W_)
+        for l in (0, 1):
+            Tf, Te = (h['T'], h['Et']) if l == 0 else (simp(h['V'], h['T'], 900), simp(h['Ev'], h['Et'], 160)); T = np.r_[Tf, Te + nv]; c = compact(dict(V=anime(V, sex, W_), N=np.r_[h['N'], h['En']], UV=np.r_[h['V'][:, :2], h['Ev'][:, :2]], U2=np.c_[np.zeros(nv + ne), np.r_[np.zeros(nv), np.ones(ne)]], J=np.r_[h['J'], np.zeros((ne, 3))], o=o, w=w, T=T), T); put(f'head_{s}{l}', V=(q_(c['V'], 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(c['UV'], '<f4'), UV2=(c['U2'], '<f4'), J=(q_(c['J'], 4096), '<f4'), B=(c['o'], '<i4'), W=(c['w'], '<f4'), I=(c['T'][:, ::-1], '<i4'))
+        BR, BT = bind(sex); man['bind_' + s] = [[*map(float, R.T.ravel()), *map(float, T_)] for R, T_ in zip(BR, bonepos(BT, sex))]; man['rest_' + s] = [list(map(float, x)) for x in bonepos(rest(sex), sex)]
+    for i in range(1, 18):
+        for suf in ('', 'h'):
+            for l in (0, 1):
+                z = np.load(f'{OUT}/hair{i}_{l}{suf}.npz'); V = z['V'] + EYE_; n = len(V); W_ = one('head', n); k = np.clip((-.085 - z['V'][:, 1]) / .10, 0, 1) * .85; W_[:, BN.index('head')] = 1 - k; W_[:, BN.index('chest')] = k; T = z['T']; N = z['N']; fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T = np.where((fn * N[T].sum(1)).sum(1)[:, None] < 0, T[:, ::-1], T); o, w = bones4(W_)
+                put(f'hair{i}{suf}{l}', V=(q_(anime(V, 'male', W_), 8192), '<f4'), N=(q_(N, 256), '<f4'), UV=(q_(z['UV'], 256), '<f4'), UV2=(np.c_[np.full(n, LAYER['hair'] + 64 * 2.), np.zeros(n)], '<f4'), C=(np.c_[np.full(n, HR / 255), z['C'][:, 0], z['C'][:, 1], np.full(n, HR / 255)], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(T[:, ::-1], '<i4'))
+    man['bones'] = BN; man['par'] = PAR; j = json.dumps(man, separators=(',', ':')).encode()
+    with open(DST, 'wb') as f: f.write(struct.pack('<I', len(j))); f.write(j); [f.write(b) for b in blobs]
+    print('OK', round((off + len(j)) / 1e6, 2), 'MB', len(idx), 'parts'); print(man['hem'])
+    for k in ('tee_m', 'coat_m', 'jeans_m', 'skin_m', 'trainers_m', 'hat1_m', 'head_m', 'hair7'): print(k, [idx[k + str(l)]['a']['I'][1] // 12 for l in (0, 1)], end=' ')
+main()

@@ -16,6 +16,9 @@ static func library() -> AnimationLibrary:
 		a.length = len
 		a.loop_mode = Animation.LOOP_LINEAR if LIST[nm][1] else Animation.LOOP_NONE
 		var tr := {}
+		var fg := fingers(nm)
+		for b in range(17, Human.BN.size()):
+			var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b]); a.rotation_track_insert_key(t, 0, Quaternion.from_euler(fg.get(b, Vector3.ZERO)))
 		for b in 17:
 			var t := a.add_track(Animation.TYPE_ROTATION_3D)
 			a.track_set_path(t, "S:" + Human.BN[b])
@@ -27,10 +30,15 @@ static func library() -> AnimationLibrary:
 			var t := float(i) / steps
 			var p := pose(nm, t)
 			for b in 17:
-				a.rotation_track_insert_key(tr[b], t * len, Quaternion.from_euler(p.get(b, Vector3.ZERO)))
+				a.rotation_track_insert_key(tr[b], t * len, Quaternion.from_euler(p.get(b, Vector3.ZERO) + (v(0, 0, .17) if b == 5 else (v(0, 0, -.17) if b == 8 else Vector3.ZERO))))
 			a.position_track_insert_key(pt, t * len, Vector3(0, .95, 0) + p.get("p", Vector3.ZERO))
 		lib.add_animation(nm, a)
 	return lib
+
+const FIST := ["run", "sprint", "guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
+static func fingers(nm: String) -> Dictionary:
+	var c := 1.35 if nm in FIST else .14; var d := 1.5 if nm in FIST else .22; var t := .55 if nm in FIST else .08
+	return {17: v(0, 0, -.09), 18: v(0, 0, .09), 19: v(0, 0, -c), 20: v(0, 0, -d), 21: v(t * .4, 0, -t), 22: v(0, 0, -t), 23: v(0, 0, c), 24: v(0, 0, d), 25: v(t * .4, 0, t), 26: v(0, 0, t)}
 
 static func v(x := 0.0, y := 0.0, z := 0.0) -> Vector3: return Vector3(x, y, z)
 static func bump(t: float, a: float, b: float, c: float) -> float: # 0 -> 1 -> 0

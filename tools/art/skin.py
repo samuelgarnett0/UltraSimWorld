@@ -1,0 +1,30 @@
+"""Visible skin only: neck, arms, hands, midriff and lower legs. The trunk is smoothed to a plain mannequin and anything clothes always hide is never exported."""
+import sys; from wardrobe import *
+def build(sex):
+    V = slim(sex).copy(); bf = [f for f, g in zip(F, G) if g == 'body']; used = sorted({i for f in bf for i in f}); nb = {i: set() for i in used}
+    for f in bf:
+        for a, b in zip(f, f[1:] + f[:1]): nb[a].add(b); nb[b].add(a)
+    arm = W[:, ARM['r'] + ARM['l']].sum(1); tor = [i for i in used if .60 < V[i, 1] < 1.37 and arm[i] < .3]; k = {i: list(nb[i]) for i in tor}
+    allV = {}
+    for key, X in (('base', slim(sex)),): allV[key] = X.copy()
+    def smooth(X):
+        X = X.copy()
+        for _ in range(60): Y = X.copy(); Y[tor] = [X[i] * .4 + X[k[i]].mean(0) * .6 for i in tor]; X = Y
+        return X
+    V = smooth(V); keep = []
+    for f in bf:
+        c = V[f].mean(0); hd = W[f, BN.index('head')].mean()
+        if hd > .55 or c[1] > 1.535 and abs(c[0]) < .15: continue
+        a = arm[f].mean() > .5
+        if not a and .665 < c[1] < .985: continue # always under clothes
+        if not a and c[1] < .035: continue
+        keep.append(f)
+    ids = sorted({i for f in keep for i in f}); r = {v: i for i, v in enumerate(ids)}; T = tris([[r[i] for i in f] for f in keep]); pt = Part()
+    X = V[ids]; w_ = W[ids]; B_ = max((l for l in boundary([tuple(t) for t in T]) if X[l][:, 1].mean() > 1.45), key=len); p, w2 = resample(B_, 40, X, w_); up = [p]; n_ = len(X); e = np.zeros((40, len(BN))); e[:, BN.index('head')] = 1
+    for h_, sc, k_ in ((1.565, .97, .55), (1.605, .92, 1.0)): c = p.mean(0); q = c + (p - c) * [sc, 0, sc]; q[:, 1] = h_; q[:, 2] += (h_ - 1.53) * .22; up.append(q)
+    f = np.array(grid_faces(40, 3, True)); Vn = np.concatenate(up); f = f if (normals(Vn, f) * (Vn - Vn.mean(0)) * [1, 0, 1]).sum() > 0 else f[:, ::-1]; Wn = np.r_[w2, w2 * .45 + e * .55, e]
+    pt.add(Vn, f, Wn, np.zeros((120, 2)), a=SK, b=SK, c=SK, kind=1, lay=LAYER['plain'])
+    # finger creases and knuckles come from the source mesh; nails get their own tone
+    pt.add(V[ids], T, W[ids], np.zeros((len(ids), 2)), a=SK, b=SK, c=SK, kind=1, lay=LAYER['plain']); return pt
+if __name__ == '__main__':
+    for sex in sys.argv[1:]: reset(); d = pack(build(sex), sex, True); np.savez(f'{OUT}/w_skin_{sex}.npz', **d); print('OK skin', sex, len(d['V']))

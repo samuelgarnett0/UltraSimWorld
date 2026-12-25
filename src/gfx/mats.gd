@@ -23,6 +23,15 @@ static func ink(w: float) -> ShaderMaterial:
 		_c[k] = m
 	return _c[k]
 
+static func line(w: float) -> ShaderMaterial:
+	var k := "line%s" % w
+	if not _c.has(k):
+		var m := ShaderMaterial.new()
+		m.shader = shader("line")
+		m.set_shader_parameter("width", w)
+		_c[k] = m
+	return _c[k]
+
 static func named(n: String) -> ShaderMaterial:
 	if not _c.has(n):
 		var m := ShaderMaterial.new()
