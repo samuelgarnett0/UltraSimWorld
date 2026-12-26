@@ -49,6 +49,28 @@ class Walk:
 	func _init(r: Rect2, slack := .5, footfall := 1.0) -> void:
 		rect = r; room = slack; busy = footfall; pts = Town.fillet(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), minf(1.5, minf(r.size.x, r.size.y) * .45)); pts.append(pts[0])
 		for i in pts.size(): total += pts[i].distance_to(pts[i - 1]) if i > 0 else 0.0; cum.append(total)
+	## Which lines along the pavement are clear of bins, benches, posts and walls. Every half metre has 13 lanes, 20 cm apart; looked up once and kept.
+	const LANES := 13; const GAP := .2; const ALL := 8191
+	var _clear := {}; static var _probe: CylinderShape3D
+	func lanes(a: float, sp: PhysicsDirectSpaceState3D) -> int:
+		var i := int(fposmod(a, total) * 2.0)
+		if _clear.has(i): return _clear[i]
+		if _probe == null: _probe = CylinderShape3D.new(); _probe.radius = .27; _probe.height = 1.2
+		var q := PhysicsShapeQueryParameters3D.new(); q.shape = _probe; q.collision_mask = 1; var m := 0
+		for l in LANES:
+			q.transform = Transform3D(Basis(), at(i * .5, (l - 6) * GAP) + Vector3(0, .95, 0))
+			if sp.intersect_shape(q, 1).is_empty(): m |= 1 << l
+		_clear[i] = m; return m
+	func ahead(a: float, sgn: float, n: int, sp: PhysicsDirectSpaceState3D) -> int: ## lanes that stay clear for the next n half metres
+		var m := ALL
+		for i in n: m &= lanes(a + sgn * i * .5, sp); if m == 0: break
+		return m
+	static func pick(m: int, want: float) -> float: ## the clear lane nearest to where they would like to be; INF if there is none
+		var c := clampi(roundi(want / GAP) + 6, 0, LANES - 1)
+		for d in LANES:
+			if c - d >= 0 and m & (1 << (c - d)): return clampf(want, (c - d - 6 - .5) * GAP, (c - d - 6 + .5) * GAP)
+			if c + d < LANES and m & (1 << (c + d)): return clampf(want, (c + d - 6 - .5) * GAP, (c + d - 6 + .5) * GAP)
+		return INF
 	func at(a: float, side := 0.0) -> Vector3:
 		var q := fposmod(a, total); var i := maxi(1, cum.bsearch(q)); var u := pts[i - 1]; var v := pts[i]; var p := u.lerp(v, (q - cum[i - 1]) / maxf(.001, cum[i] - cum[i - 1])) + (v - u).normalized().orthogonal() * side
 		return Vector3(p.x, Town.height(p.x, p.y), p.y)

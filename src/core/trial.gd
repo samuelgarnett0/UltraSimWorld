@@ -5,7 +5,7 @@ extends RefCounted
 const SPOT := Vector3(0, 0, 20); const SECS := 3.2; const SETTLE := 1.3
 static var rows := []
 static func run(w: World, quick := 1.0) -> Array:
-	var P := Pace.me; var vp := w.get_viewport(); var dn := w.dn; var pl := w.player; var was := [pl.global_position, w.cam_yaw, w.cam_pitch, G.t, UI.hud.visible, G.settings.cool, dn.rainy, dn.wet]; rows = []
+	var P := Pace.me; var vp := w.get_viewport(); var dn := w.dn; var pl := w.player; var was := [pl.global_position, w.cam_yaw, w.cam_pitch, 0.0, UI.hud.visible, G.settings.cool, dn.rainy, dn.wet]; rows = []
 	var hour := G.h(); w.place(SPOT); w.cam_yaw = 0.0; w.cam_pitch = -.10; dn.rainy = 0.0; dn.wet = 0.0; w.busyact = true; UI.hud.visible = false; P.trial = true; P.fresh(); G.settings.cool = false; G.running = false
 	var tag := CanvasLayer.new(); tag.layer = 118; w.add_child(tag); var bg := ColorRect.new(); bg.color = Color(0, 0, 0, .72); tag.add_child(bg); var l := UI.label("", UI.F_BODY, 24, UI.PAPER); tag.add_child(l); l.position = Vector2(34, 44); bg.position = Vector2(18, 36); bg.size = Vector2(620, 46)
 	var steps := [["Everything on", Callable(), Callable()],

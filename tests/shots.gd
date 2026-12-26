@@ -13,6 +13,9 @@ func _ready() -> void:
 	if OS.has_environment("SC"): Pace.me.set_process(false); get_viewport().scaling_3d_scale = float(OS.get_environment("SC")); get_viewport().mesh_lod_threshold = 1.25 / float(OS.get_environment("SC"))
 	if OS.has_environment("FSR"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; get_viewport().fsr_sharpness = float(OS.get_environment("FSR"))
 	if OS.has_environment("AA"): get_viewport().screen_space_aa = int(OS.get_environment("AA")) as Viewport.ScreenSpaceAA
+	if OS.has_environment("RANGE"): # everything stays detailed this many times further away: shows what is missing in the distance
+		var rk := float(OS.get_environment("RANGE")); for q in w.find_children("*", "GeometryInstance3D", true, false): q.visibility_range_begin *= rk; q.visibility_range_end *= rk
+		get_viewport().mesh_lod_threshold = 0.0
 	var ts := Time.get_ticks_msec(); RenderingServer.render_loop_enabled = true
 	for i in 7: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok %s boot %.1fs play %.1fs draw %.1fs draws %d tris %dk" % [k, tb / 1000.0, (ts - tb) / 1000.0, (Time.get_ticks_msec() - ts) / 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); get_tree().quit()

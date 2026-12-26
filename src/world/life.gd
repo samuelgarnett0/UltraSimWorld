@@ -31,7 +31,7 @@ func assign(fresh := false) -> void:
 		if p.spot >= 0 and p.state != "off" and (p.global_position.distance_to(me) > 84.0 or (fresh and p.global_position.distance_to(me) > 60.0)): _free(p)
 	for i in S.size():
 		var d: float = S[i][0].distance_to(me); if d < 62.0 and d > 3.0 and not used.has(i) and not (night and S[i][2] in ["dig", "water", "harvest", "yoga", "detect", "sit", "lounge", "swing", "tea", "paint", "preach", "serve"]) and _hidden(S[i][0], fresh): near.append([d + (14.0 if S[i][2] == "idle" else 0.0) - (30.0 if S[i][2] in ["serve", "yoga", "detect", "tea", "guitar", "preach", "paint"] else 0.0), i])
-	near.sort_custom(func(a, b): return a[0] < b[0]); var cap := int(folk.size() * (.35 if night else 1.0))
+	near.sort_custom(func(a, b): return a[0] < b[0]); var cap := maxi(1, roundi(folk.size() * clampf(Bustle.now(w.dn.rainy) * 1.05, .08, 1.0)))
 	for e in near:
 		var idle := folk.filter(func(p): return p.spot < 0); if folk.size() - idle.size() >= cap or idle.is_empty(): return
 		var s: Array = S[e[1]]; var act: String = s[2]

@@ -139,6 +139,7 @@ func _crowd(dt: float) -> void:
 	for i in peds.size():
 		var p: Ped = peds[i]; var d := p.global_position.distance_to(pp)
 		if d > 64 and i == scan and not p.resident and not p.together: _place_ped(p, i < n)
+		elif i >= n and i == scan and not p.resident and p.state == "walk" and d > 34.0 and not on_screen(p.global_position): _place_ped(p, false) # gone home
 		p.visible = d < 75 and p.state != "off"; var ap := p.h.ap; ap.active = p.visible and d < 60
 		var slow := d > 20.0 # further off, limbs are worked out every second or third frame, and not at all behind your back
 		if slow != p.slow: p.slow = slow; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if slow else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
@@ -152,7 +153,7 @@ func _place_ped(p: Ped, on := true, fresh := false) -> void:
 	if p.lead and is_instance_valid(p.lead) and p.lead.state == "walk" and p.lead.visible and not p.lead.dog and on and (fresh or not on_screen(p.lead.global_position)) and p.lead.global_position.distance_to(pp) < 62.0: p.reset(); p.join(); return
 	var sum := 0.0
 	if on:
-		for r: Town.Walk in town.blocks: if r.rect.grow(48).has_point(Vector2(pp.x, pp.z)): sum += r.busy * (1.6 if r.rect.grow(14).has_point(Vector2(pp.x, pp.z) - Vector2(cam.global_basis.z.x, cam.global_basis.z.z) * 26.0) else 1.0); near.append([sum, r])
+		for r: Town.Walk in town.blocks: if r.rect.grow(48).has_point(Vector2(pp.x, pp.z)): sum += Bustle.pull(r.busy) * (1.6 if r.rect.grow(14).has_point(Vector2(pp.x, pp.z) - Vector2(cam.global_basis.z.x, cam.global_basis.z.z) * 26.0) else 1.0); near.append([sum, r])
 	for q in 24 if not near.is_empty() else 0:
 		var x := randf() * sum; var r: Town.Walk = near[-1][1]; for e in near: if e[0] >= x: r = e[1]; break
 		p.reset(); p.on_loop(r, randf() * r.total); var d := p.global_position.distance_to(pp)
@@ -165,9 +166,14 @@ func _place_ped(p: Ped, on := true, fresh := false) -> void:
 func fill_streets() -> void: # after a cut or a door, the town is already going about its day
 	for i in peds.size(): if not peds[i].resident: _place_ped(peds[i], i < crowd(), true)
 	life.fresh()
-	for c in cars: _respawn_car(c, true)
+	for i in cars.size():
+		if cars[i].mode == "player": continue
+		if i < motors(): _respawn_car(cars[i], true)
+		else: _garage(i)
 	parking.tick(0.0, player.global_position, true)
-func crowd() -> int: return int((peds.size() - life.folk.size()) * (.45 if G.h() < 5.5 or G.h() > 23 else 1.0))
+func crowd() -> int: return maxi(1, roundi((peds.size() - life.folk.size()) * Bustle.now(dn.rainy)))
+func _garage(i: int) -> void: var c: Car = cars[i]; c.mode = "off"; c.visible = false; c.speed = 0.0; c.global_position = Vector3(0, -80, i * 9)
+func motors() -> int: return maxi(1, roundi(cars.size() * Bustle.road(dn.rainy)))
 func on_screen(p: Vector3) -> bool: return cam.is_position_in_frustum(p + Vector3(0, 1, 0))
 
 func _respawn_car(c: Car, any := false) -> void:
@@ -183,9 +189,12 @@ func _traffic(dt: float) -> void:
 	var pp := player.global_position if not player.car else player.car.global_position; var block: Array = cars + [player.car if player.car else player]
 	if my_car: block.append(my_car)
 	for p in pcars: if p.visible: block.append(p)
-	for c in cars:
-		if c.mode == "player": continue
+	var lot := motors()
+	for i in cars.size():
+		var c: Car = cars[i]; if c.mode == "player": continue
 		var d: float = c.global_position.distance_to(pp)
+		if i >= lot and (c.mode == "off" or (c.mode == "traffic" and d > 70.0 and not on_screen(c.global_position))): _garage(i); continue
+		if c.mode == "off" and d < 190.0: continue
 		if d > 190 or (c.stuck > 14 and d > 30): _respawn_car(c)
 		if c.mode == "traffic": c.near = d < 45.0; c.honk -= dt; c.traffic_step(dt, block); c.lights(dn_night()); c.crew(d)
 	for i in parked.size():
@@ -448,7 +457,7 @@ func go_out() -> void:
 	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
 	if my_car: my_car.visible = true
 	fill_streets()
-	for c in cars: c.visible = true
+	for c in cars: c.visible = c.mode != "off"
 	for c in parked: c.visible = true
 	parking.visible = true; trains.visible = true
 	refresh(); var out_ := player.global_position; player.global_position = out_ - o * .5; UI.open_wipe(.34); await steps(out_, .36); busyact = false; G.save()

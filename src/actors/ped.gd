@@ -20,7 +20,7 @@ var lead: Ped; var together := false; var slow := false; var owed := 0.0
 func join() -> void:
 	loop = lead.loop; sgn = lead.sgn; along = lead.along - sgn * .15; lead.side = -.37; side = .37; pace = lead.pace; if look.get("old", false) or lead.look.get("old", false): pace = minf(pace, 1.05); lead.pace = pace
 	if lead.gait == "walk_phone": lead.gait = "walk"
-	global_position = lp(along); state = "walk"; together = true; turn_t = randf_range(3, 14); if gait == "walk_phone": gait = "walk"
+	lane = side; lane_t = 0.0; global_position = lp(along); state = "walk"; together = true; turn_t = randf_range(3, 14); if gait == "walk_phone": gait = "walk"
 ## Returns true while the pair is standing still.
 func _paired(dt: float, d: float) -> bool:
 	if not is_instance_valid(lead) or not lead.visible or lead.state in ["off", "spot"] or lead.loop != loop: together = false; return false
@@ -102,10 +102,15 @@ func bark(l: Array, t := 1.9) -> void:
 	if said > 0.0: return
 	said = 3.0; w.bark(self, l.pick_random(), t)
 ## Moves without ever passing through a wall.
-func shift(m: Vector3) -> void:
-	m.y = 0.0; if m.length_squared() < .0000001: return
-	var q := global_position + Vector3(0, .8, 0); if m.length() > .004 and w.wall_between(q, q + m + m.normalized() * .3): return
-	global_position += m; global_position.y = Town.height(global_position.x, global_position.z)
+func shift(m: Vector3) -> bool:
+	m.y = 0.0; if m.length_squared() < .0000001: return true
+	var q := global_position + Vector3(0, .8, 0)
+	if m.length() > .004:
+		var hit := w.ray(q, q + m + m.normalized() * .3)
+		if not hit.is_empty(): # slide along it, if there is anywhere to slide to
+			var n: Vector3 = hit.normal; n.y = 0.0; if n.length_squared() < .01: return false
+			m = m.slide(n.normalized()); if m.length() < .001 or w.wall_between(q, q + m + m.normalized() * .3): return false
+	global_position += m; global_position.y = Town.height(global_position.x, global_position.z); return true
 ## Somebody is leaning on us. People stand their ground for a moment, then take a proper step out of the way.
 func pressed(dir: Vector3, dt: float, by: Player) -> void:
 	press += dt * 2.0; if press < .5 or state not in ["walk", "chat", "static", "spot"] or doing in ["sit", "lounge", "swing"] and state == "spot": return
@@ -141,7 +146,7 @@ func tossed(dir: Vector3, v: float) -> void:
 	dir.y = 0; dir = dir.normalized(); rotation.y = atan2(dir.x, dir.z); vel = dir * clampf(v * .55, 1.5, 8.0); h.loosen().stop(); h.play("knock_b", 1.15, true); st = 0.0; fall_f = false
 	if state in ["fight", "flee", "walk", "chat", "static", "spot"]: state = "tumble"
 
-func on_loop(r: Town.Walk, a: float) -> void: loop = r; side = randf_range(-r.room, r.room); along = a; sgn = 1.0 if randf() < .5 else -1.0; global_position = lp(along); state = "walk"
+func on_loop(r: Town.Walk, a: float) -> void: loop = r; side = randf_range(-r.room, r.room); along = a; sgn = 1.0 if randf() < .5 else -1.0; lane = side; lane_t = 0.0; jam = 0.0; turned = 0; vis_was = 1.0; var ln := Town.Walk.pick(r.lanes(a, get_world_3d().direct_space_state), side); lane = ln if ln != INF else side; global_position = r.at(along, lane); state = "walk"
 func lp(a: float) -> Vector3: return loop.at(a, side)
 
 func face(d: Vector3, k := 10.0, dt := .016) -> void: if d.length_squared() > .0001: rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * k))
@@ -237,9 +242,24 @@ func tick(dt: float) -> void:
 					if is_instance_valid(self) and state == "fight" and stun <= 0 and pl.global_position.distance_to(global_position) < 1.9: pl.hurt(power, global_position)
 				elif cd < .5 and h.cur != "guard": h.play("guard")
 ## Walking for real: they steer towards a point a little way along the pavement, so whatever knocks them off it they simply walk back on.
+var lane := 0.0; var lane_t := 0.0; var lane_m := Town.Walk.ALL; var jam := 0.0; var turned := 0; var vis_was := 0.0
+func sgn_rt(rt: Vector3) -> float: # which way the pavement's own sideways runs, seen by somebody walking it
+	var o := loop.at(along, 1.0) - loop.at(along, 0.0); return 1.0 if o.dot(rt) > 0.0 else -1.0
+func lost() -> void: ## boxed in: start again somewhere clear, unseen if possible
+	turned = 0; jam = 0.0
+	if not w.on_screen(global_position) or global_position.distance_to(w.player.global_position) > 30.0: w._place_ped(self); return
+	var sp := get_world_3d().direct_space_state
+	for i in range(1, 24): for g: float in [1.0, -1.0]: if loop.ahead(along + g * i * .5, g, 6, sp) != 0: along += g * i * .5; sgn = g; return
 func _stroll(dt: float, pl: Player, to: Vector3, d: float) -> void:
-	var here := lp(along); var hd := lp(along + sgn * .5) - here; hd.y = 0; hd = hd.normalized(); var rel := global_position - here; rel.y = 0
+	var here := loop.at(along, lane); var hd := loop.at(along + sgn * .5, lane) - here; hd.y = 0; hd = hd.normalized(); var rel := global_position - here; rel.y = 0
 	if rel.length_squared() > 9.0: _rejoin(); return
+	var sp := get_world_3d().direct_space_state; lane_t -= dt
+	if lane_t < 0.0: # a clear line for the next three metres, or failing that the next metre; if the pavement is blocked, turn back
+		lane_t = .18; var m := loop.ahead(along, sgn, 6, sp); if m == 0: m = loop.ahead(along, sgn, 3, sp)
+		if m == 0: m = loop.lanes(along + sgn * .5, sp)
+		lane_m = m; var ln := Town.Walk.pick(m, side) if m != 0 else INF
+		if ln == INF: turned += 1; sgn = -sgn; gv = Vector3.ZERO; lane_t = 1.2; if turned > 3: lost()
+		else: lane = ln
 	along += sgn * clampf(rel.dot(hd) + dt * .1, 0.0, pace * dt * 3.0); var rt := hd.cross(Vector3.UP)
 	# somebody in the way: give them room early, stop only if there is none, and go round if they will not move
 	var on := pl.car == null and d < 3.4 and hd.dot(to) > -.1; var lat := rt.dot(to); var side_ := (-signf(lat) if absf(lat) > .04 else (1.0 if voice_ % 2 == 0 else -1.0)); go_round -= dt
@@ -257,8 +277,11 @@ func _stroll(dt: float, pl: Player, to: Vector3, d: float) -> void:
 				if q == self or not q.visible or q == lead or q.lead == self: continue
 				var g := q.global_position - global_position; if absf(g.x) > 2.3 or absf(g.z) > 2.3: continue
 				var fw := hd.dot(g); var la := rt.dot(g); if fw > .1 and fw < 2.2 and absf(la) < .62: weave = (-signf(la) if absf(la) > .03 else 1.0) * (.66 - absf(la)) * 1.1; break
-	dodge = lerpf(dodge, clampf(dodge_to + weave, -1.1, 1.1), 1.0 - exp(-dt * 3.0)); var tgt := lp(along + sgn * .95) + rt * dodge - global_position; tgt.y = 0.0
-	gv = gv.lerp(tgt.normalized() * pace, 1.0 - exp(-dt * 5.5)); vis_speed = gv.length(); shift(gv * dt)
+	dodge = lerpf(dodge, clampf(dodge_to + weave, -1.1, 1.1), 1.0 - exp(-dt * 3.0)); var want := lane + dodge * sgn_rt(rt); var ln2 := Town.Walk.pick(lane_m, want) if lane_m != 0 else want; var tgt := loop.at(along + sgn * .95, ln2 if ln2 != INF else want) - global_position; tgt.y = 0.0
+	gv = gv.lerp(tgt.normalized() * pace, 1.0 - exp(-dt * 5.5)); var p0 := global_position; shift(gv * dt); var got := Vector2(global_position.x - p0.x, global_position.z - p0.z).length() / maxf(dt, .0001); vis_speed = lerpf(vis_was, got, 1.0 - exp(-dt * 9.0)); vis_was = vis_speed # legs go at the speed the ground goes by
+	if gv.length() > .5 and got < .15: jam += dt
+	else: jam = maxf(0.0, jam - dt * 2.0); if jam <= 0.0: turned = 0
+	if jam > .7: jam = 0.0; turned += 1; sgn = -sgn; gv = Vector3.ZERO; lane_t = 0.0; if turned > 2: lost()
 	moving = vis_speed > (.22 if moving else .42)
 	if moving: face(gv, 6.5, dt); h.go(maxf(vis_speed, .7), gait) if Anims.GAITS.has(gait) else h.play(gait, maxf(vis_speed, .7) / 1.5)
 	else: h.play("idle")

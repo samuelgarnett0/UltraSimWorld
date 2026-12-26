@@ -467,3 +467,37 @@ func t_newbits() -> void: ## the empty flat, phones, bikes, small ads, people an
 	print("LOG calls"); for id in Folk.K().keys().slice(0, 6): Folk.K()[id].num = true; Folk.K()[id].rel = 50.0; UI.auto = [0, 0, 0, 0, 0, 0] + range(20).map(func(_i): return -1); await Folk.call_up(id, w); UI.auto = []
 	G.save(); ok(G.load_save() and G.s.ride.k == "bike" and G.s.known.size() > 5 and int(G.s.phone) == 1, "kept when saved")
 	var wb := Web.new(); wb._lay(); ok(wb.at.size() >= 6, "tree has everybody", wb.at.size()); wb.free()
+
+func t_trial() -> void: ## the phone test runs through and puts everything back
+	w.start(false); w.place(Vector3(3, .2, 40)); var p0 := w.player.global_position; var n0 := w.dn.sun.shadow_enabled; var rows: Array = await Trial.run(w, .05); ok(rows.size() == 13, "thirteen rows", rows.size()); ok(rows.all(func(r): return r.size() == 7 and r[1] > 0.0), "every row timed", rows)
+	ok(w.player.global_position.distance_to(p0) < 1.0 and w.dn.sun.shadow_enabled == n0 and w.player.h.visible and not Pace.me.trial and not w.busyact and G.running, "all put back"); Trial.show(w); await wait(.3); var r := UI.menus.get_child(-1); (r.get_meta("back") as Callable).call(); await idle()
+	for k in 2: UI.auto = [8, -1]; await Prefs.run(w); ok(int(w.player.h.look.get("visage", G.settings.get("visage", 1))) in [0, 1], "face row")
+
+func t_stuck() -> void: ## nobody walks on the spot against a wall, a bin or each other
+	w.start(false); var worst := {}; var bad := 0; var total := 0
+	for q in [Vector3(0, 0, 40), Vector3(-38, 0, 60), Vector3(40, 0, 90), Vector3(150, 0, 40), Vector3(-60, 0, -40), Vector3(60, 0, -60)]:
+		w.place(q + Vector3(0, .3, 0)); w.fill_streets(); var was := {}; var acc := {}
+		for s in 14:
+			await wait(1.0)
+			for p: Ped in w.peds:
+				if p.state != "walk" or not p.visible or p.spot >= 0: was.erase(p); continue
+				if was.has(p) and Human.stride(p.h.cur) and p.global_position.distance_to(q) < 45.0:
+					total += 1
+					if was[p].distance_to(p.global_position) < .22: bad += 1; acc[p] = acc.get(p, 0) + 1
+				was[p] = p.global_position
+		for p in acc: if acc[p] > 1: worst[Vector3i(p.global_position * 10)] = acc[p]
+	print("LOG walking on the spot: %d of %d looks, places %s" % [bad, total, worst]); ok(total > 300, "enough people", total); ok(bad <= total / 80 and worst.is_empty(), "nobody walks on the spot", bad)
+
+func t_census() -> void: ## what is there in town, and what can be gone into
+	var c := {}; var pl := {}
+	for b in w.town.buildings: var k := "%s tier%d %s" % [b.kind, b.tier, "PLACE" if b.place != "" else ("" if b.kind != "shop" else b.name)]; c[k] = c.get(k, 0) + 1
+	for k in w.town.places: pl[k] = [w.town.places[k].name, Interior.has(k), snapped(w.town.places[k].pos, Vector3.ONE)]
+	for k in c: print("LOG ", k, " x", c[k])
+	for k in pl: print("LOG place ", k, " ", pl[k])
+
+func t_bustle() -> void: ## quiet on a Tuesday night, heaving on a Saturday
+	w.start(false); w.place(Vector3(0, .3, 40)); var seen := {}
+	for q in [["tue 03", 1, 3.0], ["tue 08", 1, 8.0], ["tue 13", 1, 13.0], ["tue 22", 1, 22.5], ["fri 22", 4, 22.0], ["sat 01", 5, 1.0], ["sat 13", 5, 13.0], ["sun 21", 6, 21.0], ["mon 01", 7, 1.0]]:
+		G.s.day = 14 + q[1]; G.s.min = q[2] * 60.0; w.dn.rainy = 0.0; w.fill_streets(); await wait(2.5)
+		var n := w.peds.filter(func(p): return p.visible and p.global_position.distance_to(w.player.global_position) < 70).size(); var c := w.cars.filter(func(x): return x.visible).size(); seen[q[0]] = n; print("LOG %s: %s, %d people near, %d cars out" % [q[0], Bustle.word(), n, c])
+	ok(seen["tue 03"] * 4 < seen["tue 13"], "weekday small hours are nearly empty", seen); ok(seen["fri 22"] > seen["tue 22"] * 2, "friday night beats tuesday night", seen); ok(seen["sat 01"] > seen["mon 01"] * 3, "saturday 1am beats monday 1am", seen); ok(seen["sat 13"] > seen["tue 22"], "days are busy", seen)
