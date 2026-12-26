@@ -70,9 +70,9 @@ func _dress() -> void:
 		skel.set_bone_rest(i, Transform3D(Basis(), p - Vector3(q[0], q[1], q[2]))); skel.set_bone_pose_position(i, p - Vector3(q[0], q[1], q[2]))
 	_pk = Vector2.ONE; for b in [HA_R, HA_L]: skel.set_bone_pose_scale(b, Vector3.ONE * hand_size())
 	# grown-up proportions: a smaller head on a shorter neck, sloping shoulders
-	skel.set_bone_pose_scale(HEAD, Vector3.ONE * 1.02); skel.set_bone_pose_position(HEAD, skel.get_bone_pose_position(HEAD) + Vector3(0, -.030, -.004)); skel.set_bone_pose_position(NECK, skel.get_bone_pose_position(NECK) + Vector3(0, -.012, 0))
+	skel.set_bone_pose_scale(HEAD, Vector3.ONE * 1.02); skel.set_bone_pose_position(HEAD, skel.get_bone_pose_position(HEAD) + Vector3(0, -.039, -.004)); skel.set_bone_pose_position(NECK, skel.get_bone_pose_position(NECK) + Vector3(0, -.012, 0))
 	for b in [CL_R, CL_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) + Vector3(0, -.008, 0))
-	for b in [UA_R, UA_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) * Vector3(.90, 1, 1))
+	for b in [UA_R, UA_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) * Vector3(1.0 if look.sex == 0 else .93, 1, 1))
 	if _near > 0: _back()
 	mi.mesh = People.mesh(look, lod)
 	mi.skin = People.skin(look.sex, People.figure(look)); stand = _stand()

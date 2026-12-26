@@ -29,11 +29,9 @@ def bones4(W_): o = np.argsort(-W_, 1)[:, :4]; w = np.take_along_axis(W_, o, 1);
 KS = {'male': .855, 'female': .805}
 def anime(V, sex, W_=None, arm=None):
     """Drawn proportions: narrower shoulders, slender neck, slightly bigger head sitting lower."""
-    V = np.array(V, float); sx = SX[sex]['sx']; k = 1 - KS[sex]; y = V[:, 1].copy(); a = W_[:, ARM['r'] + ARM['l']].sum(1) if arm is None else arm; tr = k * ss(.98, 1.14, y); V[:, 0] *= 1 - .06 * (1 - a) * (1 - ss(.98, 1.14, y)); V[:, 0] -= np.sign(V[:, 0]) * (tr * np.minimum(np.abs(V[:, 0]), sx) * (1 - a) + k * sx * a)
-    neck = ss(1.455, 1.50, y) * (1 - ss(1.56, 1.60, y)); hd = W_[:, BN.index('head')] + W_[:, BN.index('neck')] if W_ is not None else np.zeros(len(V)); r = np.hypot(V[:, 0], V[:, 2] - .008); q = 1 - .15 * neck * (r < .075) * (hd > .25); V[:, 0] *= q; V[:, 2] = .008 + (V[:, 2] - .008) * q
+    V = np.array(V, float); sx = SX[sex]['sx']; k = 1 - KS[sex]; y = V[:, 1].copy(); a = W_[:, ARM['r'] + ARM['l']].sum(1) if arm is None else arm; tr = k * ss(.98, 1.14, y) * (1 - ss(1.485, 1.55, y)); V[:, 0] *= 1 - .06 * (1 - a) * (1 - ss(.98, 1.14, y)); V[:, 0] -= np.sign(V[:, 0]) * (tr * np.minimum(np.abs(V[:, 0]), sx) * (1 - a) + k * sx * a)
+    neck = ss(1.455, 1.50, y) * (1 - ss(1.56, 1.60, y)); hd = W_[:, BN.index('head')] + W_[:, BN.index('neck')] if W_ is not None else np.zeros(len(V)); r = np.hypot(V[:, 0], V[:, 2] - .008); q = 1 - .07 * neck * (1 - ss(.082, .105, r)) * ss(.10, .40, hd); V[:, 0] *= q; V[:, 2] = .008 + (V[:, 2] - .008) * q
     t = ss(1.47, 1.545, y)[:, None]; pv = np.array([0, 1.535, .010]); return V * (1 - t) + (pv + (V - pv) * 1.13 - [0, .030, 0]) * t
-def jaw(P): # fuller cheeks, a rounder and slightly higher chin. Head space, eyes at the origin
-    P = np.array(P, float); y = P[:, 1]; f = ss(.012, -.030, P[:, 2]); lo = np.clip(-y - .014, 0, 1); b = np.exp(-((y + .068) / .034) ** 2); c = np.exp(-((y + .104) / .016) ** 2) * ss(-.05, -.08, P[:, 2]); P[:, 0] *= 1 + f * (.085 * b + .16 * c); P[:, 1] += f * lo * .115; return P
 def bonepos(P, sex): P = np.array(P, float); arm = np.array([1.0 if b[:3] in ('ua_', 'fa_', 'ha_', 'f1_', 'f2_', 't1_', 't2_') or Bd.finger(b) else 0 for b in BN]); return anime(P, sex, None, arm)
 def write(name, d, fat, target, extra=None):
     d = dict(d); d['uv2'] = np.c_[d['lay'] + 64 * d['kind'], d['ol']]; d['col'] = np.c_[d['a'] / 255, d['b'] / 255, d['ao'], d['c'] / 255]; D = fat(d['V']) if fat is not None else None
@@ -89,8 +87,8 @@ def main():
             c = compact({k: sk[k] for k in ('V', 'N', 'UV', 'W', 'T', 'a', 'b', 'c', 'ao', 'kind', 'lay', 'ol')}, T); o, w = bones4(c['W']); D = fat(c['V']); put(f'skin_{s}{l}', V=(q_(anime(c['V'], sex, c['W']), 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(q_(np.where((c['lay'] > 30.5)[:, None], c['UV'], anime(c['V'], sex, c['W'])[:, :2]), 4096), '<f4'), UV2=(np.c_[c['lay'] + 64 * c['kind'], c['ol']], '<f4'), C=(np.c_[c['a'] / 255, c['b'] / 255, q_(c['ao'], 128), c['c'] / 255], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(c['T'][:, ::-1], '<i4'), **{f'D{i}': (q_(D[:, i], 4096), '<f4') for i in range(4)})
         for i in range(1, 8): write(f'hat{i}_{s}', load(f'hat{i}', sex), None, 420)
         for i in range(1, 5): write(f'glasses{i}_{s}', load(f'glasses{i}', sex), None, 160)
-        for i in range(2, 5): write(f'beard{i}_{s}', (lambda d: dict(d, V=jaw(d['V'] - EYE_) + EYE_))(load(f'beard{i}', sex)), None, 200)
-        h = dict(np.load(f'{OUT}/folk_{sex}.npz')); h['P'] = np.where((h['P'] == 2) & (h['V'][:, 1] < -.055) & (h['V'][:, 2] < -.02), 1, h['P']); V = h['V'] + EYE_; W_ = one('head', len(V)); o, w = bones4(W_); base = anime(V, sex, W_); fj = lambda Q: anime(jaw(Q - EYE_) + EYE_, sex, W_); base = fj(V); mv = lambda D: fj(V + D) - base
+        for i in range(2, 5): write(f'beard{i}_{s}', load(f'beard{i}', sex), None, 200)
+        h = dict(np.load(f'{OUT}/folk_{sex}.npz')); h['P'] = np.where((h['P'] == 2) & (h['V'][:, 1] < -.055) & (h['V'][:, 2] < -.02), 1, h['P']); V = h['V'] + EYE_; W_ = one('head', len(V)); o, w = bones4(W_); base = anime(V, sex, W_); fj = lambda Q: anime(Q, sex, W_); base = fj(V); mv = lambda D: fj(V + D) - base
         for l in (0, 1):
             T = h['T'] if l == 0 else h['T1']; c = compact(dict(V=base, N=h['N'], UV=h['UV'], U2=np.c_[h['P'], h['S']], o=o, w=w, T=T, **{f'C{i}': mv(D) for i, D in enumerate(h['C'])}, **({f'M{i}': mv(D) for i, D in enumerate(h['M'])} if l == 0 else {})), T)
             put(f'head_{s}{l}', V=(q_(c['V'], 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(c['UV'], '<f4'), UV2=(c['U2'], '<f4'), B=(c['o'], '<i4'), W=(c['w'], '<f4'), I=(c['T'][:, ::-1], '<i4'), **{k: (q_(c[k], 8192), '<f4') for k in c if k[0] in 'CM' and len(k) == 2})

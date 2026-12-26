@@ -1,9 +1,9 @@
 """Beards and moustaches, laid in locks like the hair: 2 goatee, 3 full beard, 4 moustache.  python whisker.py -> art/out/w_beard*.npz (then pack.py)"""
 import mane as M; from mane import *; import pack as K; from mathutils import Vector; from mathutils.bvhtree import BVHTree
 def beard(i, sex):
-    d = np.load(f'{OUT}/folk_{sex}.npz'); tr = BVHTree.FromPolygons([Vector(v) for v in d['V']], [tuple(t) for t in d['T'] if d['P'][t[0]] == 0]); s = Mane(40 + i); u = s.u; off0 = R(0, s.chin, 0)
+    d = np.load(f'{OUT}/folk_{sex}.npz'); tr = BVHTree.FromPolygons([Vector(v) for v in d['V']], [tuple(t) for t in d['T'] if d['P'][t[0]] == 0]); s = Mane(40 + i); u = s.u; off0 = R(0, s.chin, 0); ym = d['ym']; Y = lambda y: float(np.interp(y, ym[:, 0], ym[:, 1])) if ym[0, 0] <= y <= ym[-1, 0] else (y - ym[0, 0] + ym[0, 1] if y < ym[0, 0] else y - ym[-1, 0] + ym[-1, 1])
     def P(az, y, h): # on the face at this direction and height, h out from it
-        c = R(0, y, .012); v = R(np.sin(np.radians(az)), 0, -np.cos(np.radians(az))); q = tr.ray_cast(Vector(c + v * .3), Vector(-v)); p = np.array(q[0]) if q[0] is not None else c + v * .030; return p + v * h - off0
+        y = Y(y); c = R(0, y, .012); v = R(np.sin(np.radians(az)), 0, -np.cos(np.radians(az))); q = tr.ray_cast(Vector(c + v * .3), Vector(-v)); p = np.array(q[0]) if q[0] is not None else c + v * .030; return p + v * h - off0
     def lk(pts, w, layer, tint=None, seg=8, **k): Q = cat(np.array(pts), seg); D = un((Q + off0) * R(1, .35, 1) - R(0, -.030, .012)); s.lock(Q, D, w / s.k, layer=layer, tint=u() if tint is None else tint, th=k.pop('th', .16), **k)
     top = lambda a: float(np.interp(abs(a), [0, 9, 15, 27, 36, 50, 64, 76, 90], [-.0800, -.0805, -.0810, -.0640, -.0610, -.0560, -.0410, -.0190, .0060])); jaw = lambda a: float(np.interp(abs(a), [0, 20, 40, 60, 76, 90], [-.1125, -.1100, -.1030, -.0880, -.0640, -.0300]))
     if i == 3:

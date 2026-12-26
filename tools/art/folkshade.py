@@ -16,23 +16,23 @@ def raster(U, T, A, S):
 def face(sex, S):
     z = np.load(f'{OUT}/folk_{sex}.npz'); T = z['T']; T = T[(z['P'][T] == 0).all(1)]; u = np.unique(T); r = np.zeros(len(z['V']), int); r[u] = np.arange(len(u)); T = r[T]; V, N, U = z['V'][u].astype(float), z['N'][u].astype(float), z['UV'][u].astype(float); U[:, 0] = U[:, 0] * 2 - (0 if sex == 'male' else 1)
     fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); true = np.zeros_like(V); [np.add.at(true, T[:, k], fn) for k in range(3)]; true = un(true); true = np.where(((true * N).sum(1) < 0)[:, None], -true, true)
-    y = V[:, 1] + .110; x = np.abs(V[:, 0]); cen = R(0, .0065, .020); ns = un((V - cen) * R(1 / .080 ** 2, .55 / .12 ** 2, 1 / .105 ** 2)); nose = np.exp(-(x / .017) ** 2) * ss(.028, .045, y) * ss(.105, .088, y); mix = np.clip(.20 + (.62 if sex == 'male' else .52) * nose, 0, 1)[:, None]; A, m = raster(U, T, np.c_[V, un(ns * (1 - mix) + true * mix)], S); return V, T, A[..., :3], un(A[..., 3:6]), m
+    y = (V[:, 1] + .0907) * 1.1526; x = np.abs(V[:, 0]) * 1.1526; cen = R(0, .0065, .020); ns = un((V - cen) * R(1 / .080 ** 2, .55 / .12 ** 2, 1 / .105 ** 2)); nose = np.exp(-(x / .017) ** 2) * ss(.028, .045, y) * ss(.105, .088, y); mix = np.clip(.20 + (.62 if sex == 'male' else .52) * nose, 0, 1)[:, None]; A, m = raster(U, T, np.c_[V, un(ns * (1 - mix) + true * mix)], S); return V, T, A[..., :3], un(A[..., 3:6]), m
 def turn(sex, S=512):
-    V, T, P, NN, m = face(sex, S); mesh = trimesh.Trimesh(V, T, process=False); ii = np.where(m); O = P[ii] + NN[ii] * .0012; idx = distance_transform_edt(~m, return_indices=True)[1]; out = np.zeros((S, S, 2)); y = P[ii][:, 1] + .110; near = (np.abs(P[ii][:, 0]) < .045) & (y > .02) & (y < .095)
+    V, T, P, NN, m = face(sex, S); mesh = trimesh.Trimesh(V, T, process=False); ii = np.where(m); O = P[ii] + NN[ii] * .0012; idx = distance_transform_edt(~m, return_indices=True)[1]; out = np.zeros((S, S, 2)); y = (P[ii][:, 1] + .0907) * 1.1526; near = (np.abs(P[ii][:, 0]) < .045) & (y > .02) & (y < .095)
     for ch, sg in ((0, 1), (1, -1)):
         lit = np.ones(len(O), bool); th = np.full(len(O), 1.05); prev = np.ones(len(O)) * 9
         for a in np.arange(0, 96, 6):
             e = np.radians(24); q = np.radians(a) * sg; L = R(np.sin(q) * np.cos(e), np.sin(e), -np.cos(q) * np.cos(e)); d = NN[ii] @ L; hit = np.zeros(len(O), bool)
             if a >= 18: hit[np.where(near)[0]] = mesh.ray.intersects_any(O[near] + L * .0010, np.tile(L, (near.sum(), 1)))
             lv = np.where(hit, -.2, d - .13); new = lit & (lv < 0); f = np.where(prev < 8, np.clip(prev / np.maximum(prev - lv, 1e-6), 0, 1), 0); th[new] = np.clip((a - 6 + 6 * f[new]) / 90, 0, 1.05); lit &= ~new; prev = lv
-        t = np.zeros((S, S)); t[ii] = th; t = t[tuple(idx)]; sm = gaussian_filter(t, 4.7); n_ = np.exp(-(P[..., 0] / .020) ** 2); ch_ = ss(-.074, -.080, P[..., 1]) * np.exp(-(P[..., 0] / .040) ** 4); base_ = sm * (1 - n_ * .6) + gaussian_filter(t, 1.5) * n_ * .6; out[..., ch] = base_ * (1 - ch_) + gaussian_filter(np.where(P[..., 1] < -.072, np.maximum(t, gaussian_filter(t, 26)), t), 16) * ch_
+        t = np.zeros((S, S)); t[ii] = th; t = t[tuple(idx)]; sm = gaussian_filter(t, 4.7); n_ = np.exp(-(P[..., 0] / .020) ** 2); ch_ = ss(-.060, -.066, P[..., 1]) * np.exp(-(P[..., 0] / .040) ** 4); base_ = sm * (1 - n_ * .6) + gaussian_filter(t, 1.5) * n_ * .6; out[..., ch] = base_ * (1 - ch_) + gaussian_filter(np.where(P[..., 1] < -.058, np.maximum(t, gaussian_filter(t, 26)), t), 16) * ch_
     return out
 def binpart(fn, names): # vertices in head space from a packed file, undoing nothing: only used for hats, which are packed in body space
     f = open(fn, 'rb'); n = struct.unpack('<I', f.read(4))[0]; J = json.loads(f.read(n))['parts']; return J, 4 + n, f
 def throw(P, NN, m, V, T, S, up=(36, 42, 48)):
     ii = np.where(m); O = P[ii] + NN[ii] * .0012; mesh = trimesh.Trimesh(V, T, process=False); acc = np.zeros(len(O)); Ls = [(a, e) for a in (-9, -3, 3, 9) for e in up]
     for a, e in Ls: a, e = np.radians(a), np.radians(e); L = R(np.sin(a) * np.cos(e), np.sin(e), -np.cos(a) * np.cos(e)); acc += mesh.ray.intersects_any(O + L * .0005, np.tile(L, (len(O), 1)))
-    f = np.zeros((S, S)); f[ii] = acc / len(Ls) * ss(-.075, -.045, P[ii][:, 1]); f = f[tuple(distance_transform_edt(~m, return_indices=True)[1])]; b = gaussian_filter(f, S / 240.) > .5
+    f = np.zeros((S, S)); f[ii] = acc / len(Ls) * ss(-.060, -.035, P[ii][:, 1]); f = f[tuple(distance_transform_edt(~m, return_indices=True)[1])]; b = gaussian_filter(f, S / 240.) > .5
     if not b.any(): return np.ones((S, S))
     sd = distance_transform_edt(~b) - distance_transform_edt(b); return np.clip(.5 + gaussian_filter(sd, S / 480.) / (S * .075), 0, 1)
 def _job(a):

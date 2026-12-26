@@ -3,7 +3,7 @@ python mane.py [style numbers] -> assets/people/hair.bin.  Working space: chin a
 import sys, os, json, struct, zlib, pickle, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(1, HERE + '/hero')
 from hair3 import Hair3, un, R; from hairdo import Scalp, dirv, slerp, azel; from geo import ss, cat; from scipy.spatial import cKDTree; import trimesh
 OUT = '/home/user/art/out'; NAMES = 24
-LINE = [[0, 30, 52, 64, 76, 84, 94, 100, 108, 120, 150, 180], [27, 25.5, 19, 8, 3, 6, 4, -16, -34, -42, -47, -50]]
+LINE = [[0, 30, 52, 64, 76, 84, 94, 100, 108, 120, 150, 180], [27, 25.5, 19, 7, -7, -15, -17, -19, -34, -42, -47, -50]]
 BIG = (.1200, .1385, .149, .118, 2.25, .010, .0095, -.12, -.72) # the outer shape: half width, height, front, back, squareness, least thickness, thickness at the nape, where it closes down
 _base = None
 def base():
@@ -52,7 +52,7 @@ class Mane(Hair3):
         s.strand(path, w, seg, **k)
     def cap(s, n=120, m=16, h=None, shade=.50, top=90): # what lies beneath the locks
         if s.lod: n, m = 26, 8
-        az = np.arange(n) * 360 / n - 180; f = np.arange(m + 1) / m; D = np.array([[dirv(a, min(s.ln(a), top) + (top - min(s.ln(a), top)) * v) for a in az] for v in f]); H = (np.maximum(s.vol(D) - .0090, .002) * (.25 + .75 * ss(-.45, .55, D[..., 1])) if h is None else h) * np.clip(.10 + f[:, None] * 4, 0, 1) ** .7; V = s.at(D, H); b0 = s.n; c = n * (m + 1); s.V.append(V.reshape(-1, 3)); s.N.append(D.reshape(-1, 3)); s.U.append(np.tile([0., .3], (c, 1))); s.D.append(np.tile([shade, .5, .2, 0.], (c, 1))); i, j = np.meshgrid(np.arange(m), np.arange(n), indexing='ij'); a, b = b0 + i * n + j, b0 + i * n + (j + 1) % n; s.T += [np.c_[a.ravel(), b.ravel(), b.ravel() + n], np.c_[a.ravel(), b.ravel() + n, a.ravel() + n]]; s.n += c
+        az = np.arange(n) * 360 / n - 180; f = np.arange(m + 1) / m; D = np.array([[dirv(a, min(s.ln(a), top) + (top - min(s.ln(a), top)) * v) for a in az] for v in f]); H = (np.maximum(s.vol(D) - .0090, .002) * (.25 + .75 * ss(-.45, .55, D[..., 1])) if h is None else h) * np.clip(.10 + f[:, None] * 4, 0, 1) ** .7; V = s.at(D, H); b0 = s.n; c = n * (m + 1); s.V.append(V.reshape(-1, 3)); s.N.append(D.reshape(-1, 3)); s.U.append(np.tile([0., .3], (c, 1))); s.D.append(np.tile([shade, .5, .2, 0.], (c, 1))); i, j = np.meshgrid(np.arange(m), np.arange(n), indexing='ij'); on = np.array([s.ln(q) < top - .5 for q in az]); w_ = on[j] & on[(j + 1) % n]; i, j = i[w_], j[w_]; a, b = b0 + i * n + j, b0 + i * n + (j + 1) % n; s.T += [np.c_[a.ravel(), b.ravel(), b.ravel() + n], np.c_[a.ravel(), b.ravel() + n, a.ravel() + n]]; s.n += c
     def cloud(s, size, amp, height, line=None, seed=1, lift=0., flat=.0): # curls: one soft mass with a scalloped edge and a drawn crease between the curls. height(D): how thick
         rg = np.random.default_rng(seed); ic = trimesh.creation.icosphere(3 if s.lod else 5); D = un(ic.vertices.astype(float)); T = ic.faces; g = np.pi * (3 - 5 ** .5); n = int(4 / (np.radians(size) ** 2) * .95); i = np.arange(n) + .5; y = 1 - 2 * i / n; r = np.sqrt(1 - y * y); c = un(np.c_[np.cos(g * i) * r, y, np.sin(g * i) * r] + rg.normal(0, np.radians(size) * .20, (n, 3)))
         ln = line or s.ln; az = np.degrees(np.arctan2(D[:, 0], -D[:, 2])); el = np.degrees(np.arcsin(np.clip(D[:, 1], -1, 1))); lo = np.array([ln(a) for a in az]); inside = np.sqrt(np.clip((el - lo + 4) / np.interp(np.abs(az), [0, 60, 100, 180], [26, 20, 14, 14]), 0, 1)) ** 1.1; q, ix = cKDTree(c).query(D, 2); rr = np.radians(size) * .92; bump = np.sqrt(np.clip(1 - (q[:, 0] / rr) ** 2 * (1 - flat), 0, 1)); crease = np.clip((q[:, 1] - q[:, 0]) / (rr * .55), 0, 1); hh = height(D) * inside + .001; V = s.at(D, hh + amp * (bump - .55) * inside + lift); keep = (el - lo > 0)[T].any(1); T = T[keep]; under_ = el < lo; D2 = np.array([dirv(a, l) for a, l in zip(az, lo)]); V = np.where(under_[:, None], s.at(D2, .0015 + 0 * lo), V)
@@ -90,7 +90,7 @@ class Mane(Hair3):
         V, N, U, D, T = s.arrays(); q = V - s.C; rr = np.linalg.norm(q, axis=1); dn = q / rr[:, None]; e = np.degrees(np.arcsin(np.clip(dn[:, 1], -1, 1))); low = V[:, 1] < s.C[1] - .115 * s.k
         kt = cKDTree(dn); tp = np.array([np.percentile(rr[i], 88) for i in kt.query_ball_point(dn, .07, workers=2)]); D[:, 0] = np.where(low, D[:, 0], (.55 + .45 * D[:, 0]) * (1 - .55 * ss(.004, .022, tp - rr)))
         if hat is not None: # whatever the hat covers lies flat under it
-            h = rr - s.rad(dn); lvl = V[:, 1] + s.chin - hat - .22 * V[:, 2]; k = ss(-.022, .004, lvl); lim = .0135 * s.k; rr2 = np.where(h > lim, h * (1 - k) + lim * k, h) + s.rad(dn); V = np.where((lvl > -.03)[:, None], s.C + dn * rr2[:, None], V)
+            h = rr - s.rad(dn); lvl = V[:, 1] + s.chin - hat - .22 * V[:, 2]; k = ss(-.022, .004, lvl); lim = (.0135 - .0095 * ss(15, 42, e)) * s.k; rr2 = np.where(h > lim, h * (1 - k) + lim * k, h) + s.rad(dn); V = np.where((lvl > -.03)[:, None], s.C + dn * rr2[:, None], V)
         return V + R(0, s.chin, 0), N, np.where(D[:, 3:] > 1.5, U, np.c_[U[:, 0], e / 90]), D, T
 exec(open(HERE + '/manes.py').read())
 def one(a): i, suf, l = a; s = make(i, l); V, N, U, D, T = s.done(.046 if suf else None); return a, V, N, U, D, T, s.id
