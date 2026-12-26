@@ -25,12 +25,13 @@ float streaks(float x, float el, float id, float at_, float len) {
 void fragment() {
 	if (painted && vc.a > 0.01) { // one smooth mass; the arcs, the zigzag of shade and the torn highlights are a drawing laid round it
 		if (!FRONT_FACING) NORMAL = -NORMAL;
-		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, K = key_dir(vw); vec2 pu = vec2(UV.x * 0.25 + 0.5, (80.0 - UV.y * 90.0) / 112.0); pu.y = clamp(pu.y, 0.002, 0.996); vec3 p = texture(paint, pu).rgb; vec3 e = clamp(fwidth(p) * 0.75, vec3(0.03), vec3(0.30));
-		vec3 lit = base.rgb * vec3(1.00, 1.08, 1.06), shd = base.rgb * vec3(0.66, 0.70, 0.78), line = base.rgb * vec3(0.36, 0.40, 0.48);
-		float k = dot(wn, K) * 0.5 + 0.5, t = vc.b, ac = (vc.a - 0.55) / 0.45, pw = fwidth(ac); float s = smoothstep(0.5 - e.z, 0.5 + e.z, p.b); s = max(s, smoothstep(0.42, 0.37, k) * 0.7); vec3 c = mix(lit, shd, s) * mix(0.93, 1.05, smoothstep(0.35, 0.85, k));
-		float edge = smoothstep(0.80 - pw, 0.80 + pw, abs(ac)) * smoothstep(0.42, 0.62, t); c = mix(c, shd, edge * 0.55 * (1.0 - s) * (1.0 - smoothstep(0.10, 0.35, pw))); // the turned-under side of a loose point
-		float g = smoothstep(0.5 - e.y, 0.5 + e.y, p.g + 0.10) * step(t, 0.45); g = max(g, (1.0 - smoothstep(pw * 0.8, pw * 2.0, 1.0 - abs(ac))) * smoothstep(0.34, 0.60, t) * (1.0 - smoothstep(0.92, 0.99, t)) * step(1e-5, pw) * 0.75); g *= 1.0 - smoothstep(0.12, 0.45, pw) * 0.8; c = mix(c, line, g);
-		float hs = smoothstep(0.5 - e.x, 0.5 + e.x, p.r) * (1.0 - s) * (1.0 - g); c = mix(c, mix(sheen.rgb, vec3(0.115, 0.60, 0.72), 0.18), hs * 0.40); c = mix(c, mix(sheen.rgb, vec3(0.115, 0.64, 0.72), 0.42), smoothstep(0.74 - e.x, 0.74 + e.x, p.r) * hs * 0.38);
+		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, K = key_dir(vw); vec2 pu = vec2(UV.x * 0.25 + 0.5, (80.0 - UV.y * 90.0) / 128.0); pu.y = clamp(pu.y, 0.002, 0.996); vec3 p = texture(paint, pu).rgb; vec3 e = clamp(fwidth(p) * 0.75, vec3(0.03), vec3(0.30));
+		vec3 lit = base.rgb * vec3(1.00, 1.08, 1.06), shd = base.rgb * vec3(0.60, 0.66, 0.73), line = base.rgb * vec3(0.24, 0.27, 0.40);
+		float k = dot(wn, K) * 0.5 + 0.5, t = vc.b, ac = (vc.a - 0.55) / 0.45, pw = fwidth(ac); float s = smoothstep(0.5 - e.z, 0.5 + e.z, p.b); s = max(s, smoothstep(0.32, 0.27, k) * 0.6); s = max(s, smoothstep(0.90, 0.55, vc.r)); if (!FRONT_FACING) s = 1.0; vec3 c = mix(lit, shd, s) * mix(0.93, 1.05, smoothstep(0.35, 0.85, k));
+		float mm = 2.0 * -VERTEX.z / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1])), lw = pw * clamp(0.00085 / mm, 0.9, 6.0); float edge = smoothstep(0.80 - pw, 0.80 + pw, abs(ac)) * smoothstep(0.42, 0.62, t); c = mix(c, shd, edge * 0.55 * (1.0 - s) * (1.0 - smoothstep(0.10, 0.35, pw))); // the turned-under side of a loose point
+		float g = smoothstep(0.5 - e.y, 0.5 + e.y, p.g + 0.10) * step(t, 0.45); g = max(g, (1.0 - smoothstep(lw, lw + pw, 1.0 - abs(ac))) * smoothstep(0.17, 0.36, t) * (1.0 - smoothstep(0.94, 1.0, t)) * step(1e-5, pw)); g *= 1.0 - smoothstep(0.12, 0.45, pw) * 0.8; c = mix(c, line, g);
+		float hs = smoothstep(0.5 - e.x, 0.5 + e.x, p.r) * (1.0 - s) * (1.0 - g); c = mix(c, sheen.rgb * vec3(0.95, 0.965, 0.86), hs * 0.86);
+		if (vc.r < 0.30) c = mix(skin.rgb, base.rgb, 0.62); // stubble at the back of the neck
 		ALBEDO = c; ROUGHNESS = 1.0; AO = 1.0; AO_LIGHT_AFFECT = 0.0; EMISSION = mix(rim(c, wn, K, nv, 1.0) * 0.38 * mix(1.0, 0.35, night), flash.rgb, flash.a);
 	} else {
 	bool mould = UV.y > 2.0 && UV.y < 6.0, pen = UV.y > 6.0; // big smooth pieces shaded as one, and the few lines drawn on them (tools/art/hero/mould.py)

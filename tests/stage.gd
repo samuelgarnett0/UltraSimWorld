@@ -22,4 +22,9 @@ func _ready() -> void:
 			await get_tree().process_frame
 			RenderingServer.render_loop_enabled = E("DRAW", "0") == "1" or i > (int(E("F", "24")) if shot == 0 else 9) - 6 # undrawn waits are quick; needs --fixed-fps; remove if the game gets GPU particles
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/stage%s%s.png" % [E("TAG", ""), "_%d" % shot if bl.size() > 1 else ""])
+	if E("DUMP", "") != "": 
+		var s0: Skeleton3D = hs[0].find_children("*", "Skeleton3D", true, false)[0]; var got := [Transform3D.IDENTITY]; s0.skeleton_updated.connect(func() -> void: var b0 := s0.find_bone(E("BONE", "head")); got[0] = s0.global_transform * s0.get_bone_global_pose(b0) * s0.get_bone_global_rest(b0).affine_inverse()); await get_tree().process_frame; await get_tree().process_frame # where the camera and the first head are, for tools that measure pictures
+		var sk: Skeleton3D = hs[0].find_children("*", "Skeleton3D", true, false)[0]; var bi := sk.find_bone(E("BONE", "head")); var hd: Transform3D = got[0]; if bi < 0: print("ERR no such bone; ", ", ".join(range(sk.get_bone_count()).map(func(q): return sk.get_bone_name(q)))) 
+		var cv := get_viewport().get_camera_3d(); var fa := []; for t in [hd, cv.global_transform]: fa.append([t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.y.z, t.basis.z.x, t.basis.z.y, t.basis.z.z, t.origin.x, t.origin.y, t.origin.z])
+		var fo := FileAccess.open(E("DUMP", ""), FileAccess.WRITE); fo.store_string(JSON.stringify({head = fa[0], cam = fa[1], fov = cv.fov})); fo.close()
 	print("LOG ok tris %dk" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000)); get_tree().quit()

@@ -45,7 +45,7 @@ func _ready() -> void:
 	var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(13, .5, 13); pm.direction = Vector3(.12, -1, 0); pm.spread = 1.0; pm.initial_velocity_min = 17; pm.initial_velocity_max = 21; pm.gravity = Vector3.ZERO
 	rain.process_material = pm
 	var q := QuadMesh.new(); q.size = Vector2(.018, .85); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(.8, .9, 1, .42); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = mt
-	ink = MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; ink.material_override = im; ink.extra_cull_margin = 16000.0; ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ink)
+	ink = MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; var ih := ShaderMaterial.new(); ih.shader = Mats.shader("ink_hair"); ih.render_priority = 100; im.next_pass = ih; ink.material_override = im; ink.extra_cull_margin = 16000.0; ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ink)
 	rain.draw_pass_1 = q; rain.emitting = false; rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(rain)
 
 ## The colour grade (tools/art/grade.py): day, dusk, night, rain and indoors, mixed on another thread whenever the mix has moved on.

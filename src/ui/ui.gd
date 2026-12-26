@@ -137,7 +137,7 @@ class Stage extends TextureRect:
 		h = Human.make(look); vp.add_child(h); h.studio(Vector3(-.62, .62, -.60)); if h is Hero: h.live = false
 		cam = Camera3D.new(); vp.add_child(cam); cam.fov = 26
 		var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("aebccd"); e.ambient_light_energy = 1.15; cam.environment = e
-		var ink := MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; ink.material_override = im; ink.extra_cull_margin = 16000.0; vp.add_child(ink)
+		var ink := MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; var ih := ShaderMaterial.new(); ih.shader = Mats.shader("ink_hair"); ih.render_priority = 100; im.next_pass = ih; ink.material_override = im; ink.extra_cull_margin = 16000.0; vp.add_child(ink)
 		var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-35, 150, 0); s.light_energy = .82; s.light_color = Color("fff6ea"); vp.add_child(s)
 		frame(close); texture = vp.get_texture(); expand_mode = TextureRect.EXPAND_IGNORE_SIZE; stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; mouse_filter = Control.MOUSE_FILTER_IGNORE
 	func frame(close: bool) -> void:

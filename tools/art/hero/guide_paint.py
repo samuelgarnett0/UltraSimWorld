@@ -1,41 +1,47 @@
 """What is drawn on Aethel's hair (guide_hair.py), as distances so the edges stay sharp at any size -> assets/hero/paint.png
-R torn highlights, G pen lines, B the shaded part under the zigzag; half is the edge. Across: once round the head with the face in the middle. Down: 80 degrees up to 32 down."""
-import sys; sys.path.insert(0, '.'); import numpy as np, bpy; from PIL import Image, ImageDraw; from scipy.ndimage import distance_transform_edt; from scipy.interpolate import CubicSpline
-import guide_hair as GH, cuts; from hair3 import un
-W, H, K = 2048, 512, 4; E1, E0 = 80., -32.; s = GH.Guide(cuts.Cut(41, dict(ax=.1255, ay=.1243, zf=.147, zb=.110, mn=.010, nape=.0155, f0=.10, f1=-.66))); rg = np.random.default_rng(4)
-deg = lambda D: (np.degrees(np.arctan2(D[0], -D[2])), np.degrees(np.arcsin(np.clip(D[1], -1, 1)))); X = lambda a: (np.asarray(a) + 180) / 360 * W * K; Y = lambda e: (E1 - np.asarray(e)) / (E1 - E0) * H * K
+R torn highlights, G pen lines, B the shaded part under the zigzag; half is the edge. Across: once round the head with the face in the middle. Down: 80 degrees up to 48 down.
+Highlights and the zigzag are lifted off the user's four-view picture through the cameras in target.py; lines are traced over it."""
+import sys; sys.path.insert(0, '.'); import numpy as np, bpy, trimesh; from PIL import Image, ImageDraw; from scipy.ndimage import distance_transform_edt, map_coordinates, binary_opening, binary_closing, gaussian_filter, label; from scipy.interpolate import CubicSpline, RegularGridInterpolator
+import guide_hair as GH, cuts, target as TG; from hair3 import un; from geo import ss
+W, H, K = 2048, 584, 4; E1, E0 = 80., -48.; s = GH.Guide(cuts.Cut(41, GH.BIG)); s.yy = lambda y: y; s.sf = s.smooth(); C0 = s.c.C
+X = lambda a: (np.asarray(a) + 180) / 360 * W * K; Y = lambda e: (E1 - np.asarray(e)) / (E1 - E0) * H * K
+def dirs(i, P): # degrees round and up of the big shape under these pixels
+    P = np.array(P, float); a, _, q = s.hits(i, P[:, 0], P[:, 1]); d = un(q - C0); return np.degrees(np.arctan2(d[:, 0], -d[:, 2])), np.degrees(np.arcsin(d[:, 1]))
 new = lambda: (lambda i: (i, ImageDraw.Draw(i)))(Image.new('L', (W * K, H * K), 0))
 def poly(d, P):
-    P = np.array(P, float); P[:, 0] = np.degrees(np.unwrap(np.radians(P[:, 0])))
+    P = np.array(P, float); P = P[np.isfinite(P).all(1)]; P[:, 0] = np.degrees(np.unwrap(np.radians(P[:, 0])))
     for o in (-360, 0, 360): d.polygon([(float(X(a + o)), float(Y(e))) for a, e in P], fill=255)
-def stroke(d, D, w0=.0, w1=1.2, w2=.0, peak=.45): # a pen line through these directions, thick in the middle
-    D = np.array(D); t = np.linspace(0, 1, 90); Q = un(CubicSpline(np.linspace(0, 1, len(D)), D)(t)); tan = un(np.gradient(Q, axis=0)); sd = np.cross(Q, tan); w = np.radians(np.interp(t, [0, peak, 1], [w0, w1, w2]))[:, None] * .5; poly(d, [deg(un(q)) for q in Q + sd * w] + [deg(un(q)) for q in (Q - sd * w)[::-1]])
+def stroke(d, i, P, w1=1.5, peak=.5, w0=.2, w2=.1, both=False): # a pen line through these pixels of panel i, w1 pixels thick in the middle
+    P = np.array(P, float); u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = np.linspace(0, 1, 70); Q = CubicSpline(u / u[-1], P)(t); tan = np.gradient(Q, axis=0); tan /= np.linalg.norm(tan, axis=1, keepdims=True); sd = np.c_[-tan[:, 1], tan[:, 0]]; w = np.interp(t, [0, peak, 1], [w0, w1, w2])[:, None] / 2; a, e = dirs(i, np.r_[Q + sd * w, (Q - sd * w)[::-1]]); poly(d, np.c_[a, e])
+    if both: poly(d, np.c_[-a, e])
+def blob(d, i, P, both=False):
+    P = np.array(P, float); P = np.r_[P, P[:1]]; u = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = np.linspace(0, 1, 160); Q = np.stack([np.interp(t, u / u[-1], P[:, k]) for k in (0, 1)], -1); a, e = dirs(i, Q); poly(d, np.c_[a, e])
+    if both: poly(d, np.c_[-a, e])
 def sdf(im, spread): m = np.asarray(im) > 127; e = distance_transform_edt(m) - distance_transform_edt(~m); v = np.clip(.5 + e / (2 * spread * K), 0, 1); v = v.reshape(H, K, W, K).mean((1, 3)); return (v * 255 + .5).astype('u1')
-# ---- highlights: torn strips, points up and longer points down, leaning a little
-hi, d = new()
-def torn(a, e, wide, n, big, lean=.20): # a, e its middle: a thin band with splinters up, and longer ones down in different places
-    c = np.cos(np.radians(e)); side = lambda m, lo, hi, sg: (lambda x, w: [q for i in range(m) for q in ((x[i] + w[i] * rg.uniform(.05, .25), sg * rg.uniform(.5, 1.5) * big), (x[i] + w[i] * rg.uniform(.4, .75), sg * rg.uniform(lo, hi) * big * (1 - .4 * abs((i + .5) / m * 2 - 1))))])(*(lambda w: (np.cumsum(np.r_[0, w])[:-1] / w.sum() * wide - wide / 2, w / w.sum() * wide))(rg.uniform(.5, 1.6, m)))
-    P = [(-wide / 2, 0.)] + side(n, 3.0, 8.5, 1) + [(wide / 2, rg.uniform(-1, 1))] + side(n + 1, 4.0, 10.5, -1)[::-1]; poly(d, [(a + (x + y * lean) / c, e + y) for x, y in P])
-F = lambda px, py: deg(s.f(px, py)); B = lambda px, py: deg(s.b(px, py)); S_ = lambda px, py: deg(s.d(px, py))
-for v, px, py, wide, n, big in ((F, 186, 283, 17, 4, 1.15), (F, 298, 312, 9, 3, .75), (F, 420, 318, 13, 4, .85), (F, 484, 322, 5, 2, .55), (F, 543, 322, 2, 1, .5), (F, 618, 318, 7, 2, .7), (F, 688, 305, 11, 3, 1.), (F, 745, 292, 9, 2, .95),
-        (S_, 300, 1330, 8, 2, .75), (S_, 432, 1322, 20, 4, 1.05), (S_, 557, 1318, 11, 3, .85), (S_, 650, 1315, 4, 1, .8), (S_, 700, 1300, 5, 2, .4), (B, 1092, 1290, 14, 3, 1.1), (B, 1156, 1322, 9, 3, .85), (B, 1237, 1330, 4, 2, .8), (B, 1332, 1338, 6, 3, .7), (B, 1384, 1342, 2, 1, .4), (B, 1463, 1335, 2, 1, .55), (B, 1536, 1338, 3, 1, .8), (B, 1580, 1326, 8, 3, .75), (B, 1662, 1292, 14, 3, 1.1)):
-    a, e = v(px, py); torn(a, e, wide, n, big)
-for a, e, wide, n, big in ((68, 31, 13, 3, .95), (84, 29, 18, 4, 1.05), (103, 29, 9, 3, .8), (114, 30, 4, 1, .8)): torn(a, e, wide, n, big)
+# ---- where every point of this drawing shows in the picture
+az = np.linspace(-180, 180, 361); el = np.linspace(E1, E0, 257); D = np.array([[GH.dirv(a, e) for a in az] for e in el]); fA, G, _ = s.sf; n, m = G.shape[:2]; j = (np.arange(n - 1)[:, None] * m + np.arange(m - 1)[None]).ravel(); tm = trimesh.Trimesh(G.reshape(-1, 3), np.r_[np.c_[j, j + 1, j + m + 1], np.c_[j, j + m + 1, j + m]], process=False); q = D.reshape(-1, 3); r = np.full(len(q), np.nan); P_, ray_, _ = tm.ray.intersects_location(np.tile(C0, (len(q), 1)), q, multiple_hits=False); r[ray_] = np.linalg.norm(P_ - C0, axis=1); r = r.reshape(len(el), len(az)); i_ = distance_transform_edt(np.isnan(r), return_distances=False, return_indices=True); r = r[tuple(i_)]; Pt = (C0 + D * r[..., None]) * np.array([.985, 1, 1])
+S2 = K // 2; a2 = (np.arange(W * S2) + .5) / (W * S2) * 360 - 180; e2 = E1 - (np.arange(H * S2) + .5) / (H * S2) * (E1 - E0) # half the working size is plenty for these
+def lift(i, img, flip=False): # a picture of panel i, unrolled on to the head
+    q = Pt * (np.array([-1, 1, 1]) if flip else 1.); px = TG.put(i, q.reshape(-1, 3)).reshape(len(el), len(az), 2); gx = (a2 + 180) / 360 * 360; gy = (E1 - e2) / (E1 - E0) * 256; gy, gx = np.meshgrid(gy, gx, indexing='ij'); x = map_coordinates(px[..., 0], [gy, gx], order=1); y = map_coordinates(px[..., 1], [gy, gx], order=1); return map_coordinates(img, [y * 4, x * 4], order=1, cval=0)
+def panel(i): return np.asarray(TG.panel(i).resize((2048, 2048), 3)).astype(float)
+def light(i): c = panel(i); v = (c * [.3, .59, .11]).sum(-1); sat = c[..., 2] - c[..., 0]; return v, sat
+back = lambda a: np.abs(a) > 128
+A2 = np.broadcast_to(a2, (H * S2, W * S2)); E2 = np.broadcast_to(e2[:, None], A2.shape); hi = np.zeros(A2.shape); zz = np.zeros(A2.shape); lo = {}
+for i in range(4): # highlights: the only pale slate in the hair, all of them between these heights
+    v, sat = light(i); m_ = gaussian_filter(((v > 101) & (v < 190) & (sat > 24)).astype(float), 2.2); yy, xx = np.mgrid[0:2048, 0:2048] / 4.; box = [(136, 402, 138, 202), (108, 384, 138, 202), (57, 312, 118, 188), (128, 376, 118, 166)][i]; m_ = m_ * ((xx > box[0]) & (xx < box[1]) & (yy > box[2]) & (yy < box[3])); lo[i] = m_
+def use(i, a, b, flip=False): k = (A2 > a) & (A2 <= b); hi[k] = lift(i, lo[i], flip)[k]
+use(0, -28, 53); use(1, -58, -28); use(2, -128, -58); use(3, 128, 180); use(3, -180, -128); use(2, 53, 128, True)
+b0 = hi > .43; lb, n_ = label(b0); sz = np.bincount(lb.ravel()); b0 = (sz[lb] > 110) & b0; hi_ = Image.fromarray((b0 * 255).astype('u1')).resize((W * K, H * K), 0)
+for i, a, b, flip in ((3, 128, 180, False), (3, -180, -128, False), (2, -128, -88, False), (2, 88, 128, True)): # shade: the darker of the two flat tones, thin lines left out
+    v, sat = light(i); k = (A2 > a) & (A2 <= b); f = binary_closing(v < 63, iterations=1); f = binary_opening(f, iterations=4); zz[k] = lift(i, gaussian_filter(f.astype(float), 3), flip)[k]
+zz[E2 > 6] = 0; low = E2 < np.where(np.abs(A2) > 128, -36, -34); zz[(np.abs(A2) > 100) & low] = 1; zz[np.abs(A2) < 92] = 0; zz[(np.abs(A2) > 80) & (np.abs(A2) < 101) & (E2 < -6.5)] = 1
+zb = zz > .5; lb, n_ = label(zb); sz = np.bincount(lb.ravel()); zb = zb & (sz[lb] > 14000); lb, n_ = label(~zb); sz = np.bincount(lb.ravel()); zb = zb | (~zb & (sz[lb] < 14000)); shd = Image.fromarray((zb * 255).astype('u1')).resize((W * K, H * K), 0); d3 = ImageDraw.Draw(shd)
 # ---- lines
 ln, d2 = new()
-for v, P, w1, pk in ((s.f, ((468, 166), (385, 212), (292, 290), (242, 362), (222, 440), (224, 520)), 1.15, .7), (s.f, ((640, 180), (700, 250), (738, 330), (758, 420), (760, 500)), 1.15, .7), (s.f, ((546, 250), (560, 305), (567, 372)), 1.0, .8), (s.f, ((355, 378), (374, 325), (418, 268)), 1.0, .25), (s.f, ((505, 172), (525, 163), (538, 150)), 1.2, .6),
-        (s.b, ((1286, 1190), (1237, 1250), (1218, 1330), (1232, 1410), (1272, 1478), (1330, 1532)), 1.3, .5), (s.b, ((1256, 1345), (1277, 1420), (1300, 1482), (1330, 1532)), 1.1, .7), (s.b, ((1396, 1180), (1452, 1216), (1486, 1282), (1480, 1362), (1450, 1440)), 1.3, .5), (s.b, ((1394, 1230), (1430, 1290), (1450, 1360), (1450, 1440)), 1.1, .7),
-        (s.d, ((375, 1170), (440, 1215), (482, 1290), (505, 1380), (520, 1460)), 1.15, .6), (s.d, ((305, 1235), (345, 1300), (365, 1380), (378, 1450)), 1.0, .6), (s.d, ((590, 1160), (640, 1195), (662, 1240)), .9, .5), (s.d, ((540, 1400), (570, 1470), (620, 1525)), 1.0, .6)): stroke(d2, [v(*p) for p in P], w1=w1, peak=pk)
-D = lambda P: [np.array(p) for p in P]
-import hair3; dv = GH.dirv
-for P in (((70, 58), (78, 44), (80, 30), (79, 16)), ((52, 46), (57, 34), (58, 20), (57, 8))): stroke(d2, [dv(*p) for p in P], w1=1.1, peak=.6) # his right side, like the left
-# ---- shade: everything under a zigzag at the back, and the hollows either side of the tuft
-shd, d3 = new()
-def fan(T, floor=-33): # T: (degrees round, degrees up) by turns the top of a gap and the point of a lock; the sides of every point curve in
-    P = []
-    for i in range(len(T) - 1):
-        (a0, e0), (a1, e1) = T[i], T[i + 1]; dn = e1 < e0; t = np.linspace(0, 1, 9)[:-1]; k = t ** 1.0; f = np.where(dn, np.sin(t * np.pi / 2) ** .85, 1 - np.cos(t * np.pi / 2) ** 1.0); P += [(a0 + (a1 - a0) * (t ** 1.5 if dn else 1 - (1 - t) ** 1.5), e0 + (e1 - e0) * t) for t in t]
-    return P + [T[-1], (T[-1][0], floor), (T[0][0], floor)]
-T = [(93, -8), (97, -20), (101, -5), (109, -21), (113, 1), (122, -19), (126, 3), (134, -16), (138, 1), (146, -19), (149, -8), (158, -25), (161, -12), (169, -26), (172, -17), (181, -30), (187, -14), (194, -24), (199, -6), (207, -24), (210, -12), (217, -21), (222, 2), (230, -17), (235, 0), (243, -20), (248, 3), (256, -21), (261, -4), (267, -9)]; poly(d3, fan(T, -33))
-for v, P in ((s.f, ((368, 222), (408, 184), (462, 161), (494, 161), (458, 174), (412, 198))), (s.f, ((560, 179), (600, 176), (642, 198), (664, 236), (626, 204), (596, 190))), (s.b, ((1180, 1216), (1222, 1186), (1268, 1176), (1288, 1184), (1250, 1190))), (s.b, ((1330, 1184), (1378, 1172), (1424, 1206), (1398, 1194), (1366, 1184)))): poly(d3, [deg(v(*p)) for p in P])
-o = np.dstack([sdf(hi, 5), sdf(ln, 5), sdf(shd, 6)]); Image.fromarray(o).save('/home/user/ultrasimworld/assets/hero/paint.png'); Image.fromarray(o).save('/home/user/art/out/paint.png')
+for i, P, w1, pk, both in ((0, ((184, 124), (167, 143), (155, 168), (148, 196), (150, 222), (158, 243)), 1.6, .6, 0), (0, ((333, 116), (349, 131), (361, 151), (368, 172)), 1.6, .55, 0),
+        (2, ((117, 119), (109, 136), (104, 162), (105, 184), (107, 200)), 1.7, .6, 0), (2, ((144, 105), (163, 113), (180, 132), (192, 152), (199, 172)), 1.7, .45, 1), (2, ((196, 84), (197, 100), (201, 119)), 1.2, .4, 1), (2, ((226, 97), (240, 104), (251, 118)), 1.4, .5, 1), (2, ((137, 186), (149, 205), (160, 221)), 1.2, .6, 1),
+        (2, ((255, 288), (253, 306), (258, 322)), 1.0, .5, 1),
+        (3, ((214, 104), (200, 118), (190, 140), (189, 165), (197, 190), (212, 210), (226, 223)), 2.0, .55, 0), (3, ((203, 157), (209, 182), (217, 206), (226, 223)), 1.5, .6, 0), (3, ((256, 101), (274, 111), (286, 130), (288, 154), (281, 177), (271, 193)), 2.1, .5, 0), (3, ((253, 114), (265, 134), (273, 157), (273, 179), (271, 193)), 1.5, .6, 0),
+        (3, ((166, 268), (178, 290), (184, 312)), 1.0, .5, 1), (3, ((188, 272), (196, 296), (198, 312)), .9, .5, 1)): stroke(d2, i, P, w1, pk, both=bool(both))
+for i, P in ((0, ((277, 113), (258, 117), (241, 125), (227, 143), (238, 131), (252, 122), (266, 117))), (0, ((283, 118), (289, 111), (294, 109), (299, 114), (302, 121), (296, 116), (291, 114.5))), (0, ((305, 118), (318, 117), (331, 121), (339, 130), (343, 139), (334, 130), (320, 122))), (2, ((99, 121), (104, 119), (101, 130), (97, 144), (96, 134))), (3, ((178, 108), (192, 101), (206, 98), (216, 98.5), (204, 101))), (3, ((235, 99), (247, 97), (255, 100), (262, 107), (250, 101)))): blob(d3, i, P)
+o = np.dstack([sdf(hi_, 5), sdf(ln, 5), sdf(shd, 6)]); Image.fromarray(o).save('/home/user/ultrasimworld/assets/hero/paint.png'); Image.fromarray(o).save('/home/user/art/out/paint.png')
