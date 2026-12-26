@@ -1,7 +1,7 @@
 # The cuts themselves; read by mane.py. x is their right, the left of the picture.
 def make(i, lod=0):
     A = lambda big={}, line={}: Mane(700 + i, lod, big, line)
-    if i == 1: s = A(line={0: 31, 30: 29, 52: 22, 64: 10}); s.cap(h=.0035, shade=.86); return s
+    if i == 1: s = A(line={0: 26, 30: 25, 52: 18.5, 64: 8}); s.cap(h=.0035, shade=.86); return s
     if i == 2: # messy, worn forward
         s = A(dict(ax=.123, ay=.141)); u = s.u; F = s.face; s.cap(); s.nape(); s.back(s.BACK); s.sides(s.SIDES); s.temple(4)
         s.fringe([(.056, .006, .0135, .14, -.07, -.0030), (.036, .014, .0135, .08, -.05, -.0030), (.014, .017, .0135, .03, -.02, -.0030), (-.010, .018, .0135, -.02, .02, -.0030), (-.034, .015, .0135, -.08, .05, -.0030), (-.054, .007, .0135, -.14, .07, -.0030)], .0065, 2)
@@ -9,12 +9,12 @@ def make(i, lod=0):
         s.crown(s.CROWN); s.spikes(1.15)
         for a, e, fl in ((20, 58, .020), (-40, 60, .024), (100, 58, .022), (-110, 56, .020), (170, 48, .022)): s.lay(dirv(a, e), .0120, up=.004, tip=.030, flick=fl, bow=u(-.2, .2), curl=u(-.2, .2), points=2, layer=1., frm=.6)
     elif i == 3: # quiff, short sides
-        s = A(dict(ax=.0995, ay=.146, zf=.140, zb=.106, p=2.5, mn=.006), {0: 38, 30: 36, 52: 30, 64: 14}); u = s.u; s.cap(); s.nape(.012, (7, 0)); s.back(((8, -34, .0150, .70, -.002, .008, .001), (8, -14, .0165, .84, .0, .010, .002), (7, 10, .0180, .95, .002, .013, .003)), (100, 260))
+        s = A(dict(ax=.0995, ay=.146, zf=.140, zb=.106, p=2.5, mn=.006), {0: 31, 30: 30, 52: 24, 64: 10}); u = s.u; s.cap(); s.nape(.012, (7, 0)); s.back(((8, -34, .0150, .70, -.002, .008, .001), (8, -14, .0165, .84, .0, .010, .002), (7, 10, .0180, .95, .002, .013, .003)), (100, 260))
         for g in (1, -1):
             for a, e, w, l, up in ((104, -12, .0140, .72, -.002), (92, -2, .0130, .74, -.002), (80, -22, .0110, .70, -.002), (72, -14, .0120, .74, -.0015), (98, 14, .0150, .86, .0005), (84, 8, .0150, .86, .0005), (70, 6, .0140, .84, .0)): s.lay(dirv(g * a, e), w, dirv(g * (a - 14), 52), up=up, tip=.006, bow=g * .05, curl=g * .10, points=2, layer=l, frm=.62)
-        for r, (e0, h, w) in enumerate(((36, .020, .0150), (42, .026, .0165), (50, .029, .0170))):
+        for r, (e0, h, w) in enumerate(((29, .020, .0150), (36, .027, .0165), (45, .030, .0170))):
             for a in np.linspace(-50 + r * 5, 50 - r * 5, s.q(9 - r)): s.lay(dirv(180 - a * .75 + u(-6, 6) + 10, 46 - r * 10 + u(-6, 6)), w * u(.9, 1.15), dirv(a, e0 - abs(a) * .10), hump=h * (1 - (a / 74) ** 2) * u(.92, 1.10), rt=.10, tip=.014, bow=u(-.06, .10) + .05, curl=u(-.14, .14), flick=.004, points=3, layer=.80 + .09 * r, frm=.55, bulge=.42, root=.55)
-        for a, e in ((-16, 62), (8, 66), (26, 60)): s.lay(dirv(a + 150, e), .0130, dirv(a, 31), hump=.036, rt=.10, tip=.030, bow=.22, curl=.30, points=2, layer=1., frm=.5)
+        for a, e in ((-16, 62), (8, 66), (26, 60)): s.lay(dirv(a + 150, e), .0130, dirv(a, 27), hump=.038, rt=.10, tip=.030, bow=.22, curl=.30, points=2, layer=1., frm=.5)
     elif i == 4: # curtains: a middle parting, swinging out past the cheekbones
         s = A(dict(ax=.121, ay=.138)); u = s.u; F = s.face; s.cap(); s.nape(-.004); s.back(((8, -40, .0195, .72, -.003, .014, .002), (8, -26, .0215, .86, .0005, .021, .003), (8, -6, .0215, .97, .0045, .027, .004)))
         s.sides(((106, -20, .0190, .80, .0, .017, .003, .08), (94, -26, .0180, .82, .0014, .016, .003, .04), (110, -8, .0200, .92, .0036, .023, .004, .10), (95, -10, .0195, .97, .0048, .022, .004, .06)))
@@ -28,6 +28,7 @@ def make(i, lod=0):
         for r, (el, y0, up) in enumerate(((52, .016, -.002), (66, -.010, .003), (80, .012, .007))):
             for g in (1, -1):
                 for a in np.linspace(50, 168, s.q(8)): s.drape(g * (a + u(-3, 3)), y0 + u(-.026, .022) - .020 * ss(80, 150, a), .0088, dirv(g * (4 + a * .06), el + 8 * (a / 160)), up=up, back=.008, wave=.0020, turns=u(.6, 1.2), ph=u(0, 6), points=1, th=.60, end=.62, bulge=.7, root=.8, layer=.78 + .10 * r, seg=15, share=.5)
+        for j_, (x, y, e) in enumerate(((.046, .006, 48), (-.046, .010, 48), (.031, .016, 45), (-.031, .012, 45), (.016, .020, 43), (-.015, .024, 43), (.001, .017, 42), (.038, .022, 56), (-.022, .027, 56), (.009, .029, 55))): s.lay(s.face(x, y), .0086, dirv(np.sign(x) * 3, e), bow=x * 3.2, curl=-x * 1.5, up=.0030 + .0030 * (j_ > 6), tip=.0115, rt=.4, points=1, th=.60, end=.62, root=.8, layer=.90 + .1 * (j_ > 6), seg=14) # some fall on the forehead
         for g in (1, -1):
             for x, y, e in ((.064, -.020, 58), (.057, -.004, 51), (.069, -.036, 64)): s.lay(s.face(g * x, y), .0084, dirv(g * 3, e), bow=-g * .20, curl=g * .04, up=.0035, tip=.012, rt=.4, points=1, th=.60, end=.62, root=.8, layer=1., seg=14)
         s.parted(0, ((58, 74), (78, 100)), w=.0088, up=.006)
@@ -54,7 +55,7 @@ def make(i, lod=0):
         s.fringe([(.057, -.006, .0135, .10, -.04, .0005), (.046, .009, .0135, .07, -.03, -.0010), (.031, .012, .0135, .04, -.01, -.0010), (.016, .014, .0135, .02, .0, -.0010), (.0, .014, .0135, .0, .0, -.0010), (-.016, .014, .0135, -.02, .0, -.0010), (-.031, .012, .0135, -.04, .01, -.0010), (-.046, .009, .0135, -.07, .03, -.0010), (-.057, -.006, .0135, -.10, .04, .0005), (.038, .008, .0125, .08, -.06, .0038), (.008, .010, .0125, .03, -.06, .0042), (-.024, .009, .0125, -.05, .06, .0040)], .0080, 2)
         s.crown(((60, 6, .0150, .10, -.05, .0060, .0), (-58, 2, .0150, -.10, .05, .0060, .0), (116, 8, .0160, .10, .05, .0062, .0), (-112, 10, .0160, -.10, -.05, .0062, .0), (168, 4, .0160, .08, .0, .0066, .0), (-150, 0, .0160, -.08, .0, .0066, .0)))
     elif i in (9, 10): # tied back: a tail, or a bun on top
-        s = A(dict(ax=.106, ay=.131, zf=.138, zb=.110, mn=.006, nape=.0060), {0: 38, 30: 36, 52: 28, 64: 14}); u = s.u; F = s.face; s.cap(h=.0040, shade=.66); td = dirv(180, 26) if i == 9 else dirv(180, 62); tie = s.at(td, .014 if i == 9 else .012)
+        s = A(dict(ax=.106, ay=.131, zf=.138, zb=.110, mn=.006, nape=.0060), {0: 31, 30: 30, 52: 23, 64: 10}); u = s.u; F = s.face; s.cap(h=.0040, shade=.66); td = dirv(180, 26) if i == 9 else dirv(180, 62); tie = s.at(td, .014 if i == 9 else .012)
         for r, n in enumerate((26, 14)):
             for a in np.linspace(-178, 178, s.q(n)): lo = s.ln(a); s.lay(td, .0165 if r == 0 else .0130, dirv(a, lo + 1 + r * 9), rt=.04, th=.07, bow=(.10 if abs(a) < 120 else .02) * np.sign(a) * (1 if i == 10 else 1.2), up=-.001 + .003 * r, tip=.012, close=.75, points=1, layer=.76 + .16 * r, end=.45, bulge=.55, root=.42, seg=13)
         s.ball(tie, .0130 * s.k, .5)
@@ -70,11 +71,11 @@ def make(i, lod=0):
             for a, y, w in ((70, .022, .0095), (76, .036, .0085)): s.drape(g * a, y + u(-.006, .006), w, dirv(g * 34, 50), up=.002, rise=.8, out=.002, inx=.004, wave=.0024, turns=.8, ph=u(0, 6), points=2, layer=.95, seg=13)
         for a in np.linspace(150, 210, s.q(5)): s.free([s.at(dirv(a, -34), .003), s.at(dirv(a + u(-6, 6), -46), .006), s.at(dirv(a + u(-9, 9), -56), .004)], .0050, points=1, layer=.8, seg=7)
     elif i == 11: # two braids from a middle parting
-        s = A(dict(ax=.108, ay=.132, zf=.140, zb=.112, mn=.006), {0: 39, 30: 37}); u = s.u; s.cap(h=.0040, shade=.66)
+        s = A(dict(ax=.108, ay=.132, zf=.140, zb=.112, mn=.006), {0: 32, 30: 31}); u = s.u; s.cap(h=.0040, shade=.66)
         for g in (1, -1):
             td = dirv(g * 112, -44); tie = s.at(td, .012)
             for r, n in enumerate((13, 8)):
-                for v in np.linspace(0, 1, s.q(n)): a0 = 1.5 + v * 178; e0 = np.interp(v, [0, .16, .5, 1], [40, 60, 82, -36]) if v < .5 else np.interp(v, [.5, 1], [82, -40]); d0 = dirv(g * (2 if v < .5 else 178), e0 + r * 3); s.lay(td, .0150 - .002 * r, d0, rt=.5, bow=g * np.interp(v, [0, .3, .7, 1], [-.12, -.06, .0, .04]), up=-.002 + .0030 * r, th=.09, tip=.012, close=.7, points=1, layer=.78 + .15 * r, end=.4, bulge=.45, root=.7, seg=13)
+                for v in np.linspace(0, 1, s.q(n)): a0 = 1.5 + v * 178; e0 = np.interp(v, [0, .16, .5, 1], [33, 57, 82, -36]) if v < .5 else np.interp(v, [.5, 1], [82, -40]); d0 = dirv(g * (2 if v < .5 else 178), e0 + r * 3); s.lay(td, .0150 - .002 * r, d0, rt=.5, bow=g * np.interp(v, [0, .3, .7, 1], [-.12, -.06, .0, .04]), up=-.002 + .0030 * r, th=.09, tip=.012, close=.7, points=1, layer=.78 + .15 * r, end=.4, bulge=.45, root=.7, seg=13)
             for a, el, dn in ((58, 30, -6), (68, 18, -18)): s.lay(td, .0130, dirv(g * a, el), rt=.12, bow=g * -.10, up=.001, tip=.012, close=.7, points=1, layer=.84, end=.4, seg=11)
             path = cat(np.array([tie, tie + R(g * .012, -.030, -.012) * s.k, tie + R(g * .012, -.075, -.052) * s.k, tie + R(g * .004, -.130, -.074) * s.k, tie + R(-g * .002, -.190, -.078) * s.k]), 40); s.ball(tie, .0110 * s.k, .5); nb = 7 if lod else 11
             for j in range(nb):
@@ -85,24 +86,24 @@ def make(i, lod=0):
         s.fringe([(.056, .000, .0125, .26, -.12, .0005), (.044, .012, .0125, .26, -.12, .0005), (.030, .018, .0120, .22, -.10, .0010), (-.030, .018, .0120, -.22, .10, .0010), (-.044, .012, .0125, -.26, .12, .0005), (-.056, .000, .0125, -.26, .12, .0005)], .0080, 2)
     elif i in (12, 14, 23): # curls: big and loose, a mop over clipped sides, a set perm
         if i == 14:
-            s = A({}, {0: 31, 30: 29, 52: 23}); s.cap(h=.0030, shade=.80); s.cloud(13, .0125, lambda D: .020 + .016 * ss(.2, .9, D[:, 1]) + .008 * ss(.2, .8, -D[:, 2]), lambda a: float(np.interp(abs(a), [0, 40, 62, 90, 130, 180], [31, 30, 40, 44, 36, 30])), 14); F = s.face; u = s.u
+            s = A({}, {0: 26, 30: 25, 52: 19}); s.cap(h=.0030, shade=.80); s.cloud(13, .0125, lambda D: .020 + .016 * ss(.2, .9, D[:, 1]) + .008 * ss(.2, .8, -D[:, 2]), lambda a: float(np.interp(abs(a), [0, 40, 62, 90, 130, 180], [26, 27, 40, 44, 36, 30])), 14); F = s.face; u = s.u
             for x, y, w in ((.044, .040, .0120), (.028, .034, .0125), (.010, .038, .0130), (-.008, .033, .0125), (-.026, .037, .0130), (-.042, .040, .0120)): c = s.at(F(x, y), .012); s.free([s.at(dirv(-np.degrees(np.arctan2(-x, .08)) * .8, 58), .030), s.at(F(x * .95, y + .022), .030), s.at(F(x + .008, y + .004), .026), s.at(F(x + .002, y - .008), .014), s.at(F(x - .008, y - .002), .012)], w, points=1, layer=1., seg=11, bulge=.5, root=.6, end=.12, th=.24)
         elif i == 23:
-            s = A({}, {0: 36}); s.cap(h=.010, shade=.46); s.cloud(12, .0125, lambda D: .026 + .008 * ss(.1, .9, D[:, 1]) - .010 * ss(-.1, -.75, D[:, 1]) + .006 * np.abs(D[:, 0]), None, 23)
+            s = A({}, {0: 26, 30: 25}); s.cap(h=.010, shade=.46); s.cloud(12, .0125, lambda D: .026 + .008 * ss(.1, .9, D[:, 1]) - .010 * ss(-.1, -.75, D[:, 1]) + .006 * np.abs(D[:, 0]), None, 23)
         else:
             s = A(dict(ax=.124, ay=.139, zf=.146, zb=.124)); u = s.u; s.cap()
             for y, w, up, l, n in ((-.078, .0185, -.006, .74, 11), (-.048, .0190, .000, .87, 11), (-.012, .0180, .006, 1., 10)):
                 for a in np.linspace(70, 290, s.q(n)): a = a if a <= 180 else a - 360; s.drape(a + u(-4, 4), y + u(-.014, .014) + .020 * (abs(180 - abs(a)) / 104) ** 2, w * .9, dirv(a, 20), up=up, wave=.0110, turns=2.2, ph=u(0, 6), out=.008, back=.006, points=2, layer=l, seg=24, share=.22, frm=.7, th=.24, bulge=.6, root=.7)
-            s.cloud(14, .0140, lambda D: np.maximum(s.vol(D) + .004, .018), lambda a: float(np.interp(abs(a), [0, 40, 60, 90, 180], [26, 23, 11, -14, -30])), 12)
+            s.cloud(14, .0140, lambda D: np.maximum(s.vol(D) + .004, .018), lambda a: float(np.interp(abs(a), [0, 40, 60, 90, 180], [24, 21, 10, -14, -30])), 12)
     elif i == 13: # mohawk
-        s = A({}, {0: 36, 30: 34, 52: 27}); u = s.u; s.cap(h=.0026, shade=.84); n = s.q(15)
+        s = A({}, {0: 29, 30: 27.5, 52: 21}); u = s.u; s.cap(h=.0026, shade=.84); n = s.q(15)
         for j in range(n):
-            t = j / (n - 1); e = 44 + t * 172; d = dirv(0, e) if e <= 90 else dirv(180, 180 - e); h = (.070 * np.sin(np.pi * (.20 + .66 * t)) + .014) * s.k; b = s.at(d, 0.); f = un(np.cross(R(1, 0, 0), d)) # towards the back
+            t = j / (n - 1); e = 38 + t * 178; d = dirv(0, e) if e <= 90 else dirv(180, 180 - e); h = (.070 * np.sin(np.pi * (.20 + .66 * t)) + .014) * s.k; b = s.at(d, 0.); f = un(np.cross(R(1, 0, 0), d)) # towards the back
             for g in (-1, 1, 0): s.free([b + R(g * .013, 0, 0) - d * .002, b + d * h * .45 + R(g * .012, 0, 0) + f * -.002, b + d * h * .85 + R(g * .006, 0, 0) + f * -.012, b + d * h * 1.08 + R(u(-.004, .004), 0, 0) + f * -.034], .0165, out=R(g or .2, 0, 0) + d * .25, points=2, layer=.86 if g else 1., seg=10, bulge=.4, root=.8, spread=.8)
     elif i == 15: # combed back
-        s = A(dict(ax=.104, ay=.133, zf=.143, zb=.110, mn=.007, nape=.0060), {0: 39, 30: 37, 40: 40, 52: 30, 64: 15}); u = s.u; s.cap(shade=.66); s.nape(.004)
+        s = A(dict(ax=.104, ay=.133, zf=.143, zb=.110, mn=.007, nape=.0060), {0: 32, 30: 30.5, 40: 32, 52: 24, 64: 11}); u = s.u; s.cap(shade=.66); s.nape(.004)
         for r, (n, e1, up, l) in enumerate(((21, -34, -.0030, .78), (15, -12, .0005, .90), (11, 14, .0032, 1.))):
-            for a in np.linspace(-88, 88, s.q(n)): lo = s.ln(a) + (0 if abs(a) < 70 else 3); s.lay(dirv(180 - a * .72 + u(-3, 3), e1 + u(-6, 6) + (0 if abs(a) < 60 else -8)), .0168 * u(.9, 1.1), dirv(a, lo + r * 4), rt=.06, th=.09, hump=.009 * max(0, 1 - (a / 58) ** 2), up=up, tip=.010, bow=0, curl=u(-.05, .05), points=2, layer=l, frm=.66, seg=15, spread=.8, flick=.003)
+            for a in np.linspace(-88, 88, s.q(n)): lo = s.ln(a) + (0 if abs(a) < 70 else 3); s.lay(dirv(180 - a * .72 + u(-3, 3), e1 + u(-6, 6) + ((14 if r == 0 else 4) if abs(a) < 60 else -8)), .0168 * u(.9, 1.1), dirv(a, lo + r * 4), rt=.06, th=.09, hump=.009 * max(0, 1 - (a / 58) ** 2), up=up, tip=.010, bow=0, curl=u(-.05, .05), points=2, layer=l, frm=.66, seg=15, spread=.8, flick=.003)
     elif i == 16: # mullet
         s = A(dict(ax=.112, ay=.142, zf=.147, zb=.118)); u = s.u; s.cap(); s.back(((8, -22, .0215, .86, .0005, .022, .005), (8, 6, .0215, .97, .0045, .032, .009)))
         for y, l, up in ((-.085, .72, -.002), (-.055, .86, .002)):

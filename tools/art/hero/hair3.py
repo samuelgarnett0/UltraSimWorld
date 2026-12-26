@@ -34,13 +34,20 @@ class Hair3:
     def cap(s, n=72, m=26): # the shape under the locks: nothing shows through, and gaps read as shade
         az = np.arange(n) * 360 / n - 180; f = (np.arange(m + 1) / m); D = np.array([[dirv(a, line(a) + (90 - line(a)) * v) for a in az] for v in f]); h = np.maximum(s.vol(D) - .0090, .002) * (.25 + .75 * ss(-.45, .55, D[..., 1])) * np.clip(.10 + f[:, None] * 4, 0, 1) ** .7; V = s.at(D, h); b0 = s.n; s.V.append(V.reshape(-1, 3)); s.N.append(D.reshape(-1, 3)); s.U.append(np.tile([0., .3], (n * (m + 1), 1))); s.D.append(np.tile([.50, .5, .2, 0.], (n * (m + 1), 1))); i, j = np.meshgrid(np.arange(m), np.arange(n), indexing='ij'); a, b = b0 + i * n + j, b0 + i * n + (j + 1) % n; s.T += [np.c_[a.ravel(), b.ravel(), b.ravel() + n], np.c_[a.ravel(), b.ravel() + n, a.ravel() + n]]; s.n += n * (m + 1)
     def arrays(s): V = np.concatenate(s.V); N = un(np.concatenate(s.N)); U = np.concatenate(s.U); D = np.concatenate(s.D); T = np.concatenate(s.T); f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); bad = (f * N[T].sum(1)).sum(1) < 0; T[bad] = T[bad][:, [0, 2, 1]]; T = T[np.linalg.norm(f, axis=1) > 1e-12]; return V, N, U, D, T
-def build(skin, eye):
-    H = Hair3(skin, eye); u = H.rg.uniform; k = H.k; F = H.face; H.cap()
+def nape(H):
+    u = H.rg.uniform; k = H.k
     # ---- nape: down the back of the neck, inside the collar
     neck = lambda a, y, h: R(np.sin(np.radians(a)) * (.0555 + h) * k, y * k, .024 * k - np.cos(np.radians(a)) * (.0590 + h) * k)
     for as_, yb, h, w, l in ((np.linspace(124, 236, 8), .012, .0035, .0135, .45), (np.linspace(131, 229, 6), .032, .0070, .0140, .60)):
         for a in as_:
             a2 = a + u(-4, 4); y1 = yb + u(-.006, .008) + .030 * (abs(a - 180) / 56) ** 2; P = cat(np.array([H.at(dirv(a, 4), .010 + h), H.at(dirv(a, -16), .009 + h), H.at(dirv(a * .98 + 3.6, -30), .0055 + h), neck(a2, .058, .0055 + h), neck(a2, (.058 + y1) / 2, .003 + h), neck(a2 + u(-5, 5), y1, .003 + h)]), 18); D = un(np.c_[P[:, 0] - 0, np.clip(P[:, 1] - H.C[1], -.02, 1), P[:, 2] - .010 * k]); H.lock(P, D, w, layer=l, bulge=.45, root=.8); x = np.cross(un(np.gradient(P, axis=0)), D); sg = 1 if u() < .5 else -1; Q = P[7:16] + x[7:16] * (np.linspace(.2, 1.1, 9)[:, None] * w * k * sg) + D[7:16] * .001; H.lock(Q, D[7:16], w * .62, layer=l, bulge=.3, root=.5)
+def finish(H, C0=None): # shade by how deep each point lies under what is above it
+    V, N, U, D, T = H.arrays(); V = V * R(.975, 1, 1); return depth(H.C, V, N, U, D, T)
+def depth(c, V, N, U, D, T):
+    q = V - c; rr = np.linalg.norm(q, axis=1); dn = q / rr[:, None]; kt = cKDTree(dn); tp = np.array([np.percentile(rr[i], 88) for i in kt.query_ball_point(dn, .07, workers=4)]); D[:, 0] = (.55 + .45 * D[:, 0]) * (1 - .55 * ss(.004, .022, tp - rr)); U = np.c_[U[:, 0], np.degrees(np.arcsin(np.clip(dn[:, 1], -1, 1))) / 90]; return V, N, U, D, T
+def build(skin, eye):
+    H = Hair3(skin, eye); u = H.rg.uniform; k = H.k; F = H.face; H.cap()
+    nape(H)
     # ---- behind the ears
     for sg in (1, -1):
         for a, e, w, l in ((92, -30, .0125, .66), (97, -34, .0125, .66), (94, -18, .0140, .70), (101, -24, .0110, .6), (108, -33, .0130, .62), (118, -38, .0145, .65), (130, -42, .0150, .65)): H.lay(dirv(sg * a, e + u(-2, 2)), w, dirv(sg * (a + 12), 30), curl=sg * u(.02, .08), tip=.009, points=2, layer=l, flick=.004)
@@ -65,6 +72,5 @@ def build(skin, eye):
     # ---- the tuft at the whorl
     d = dirv(192, 78); w0 = H.at(d, H.vol(d) + .004)
     for P, w in (([(0, -.008, 0), (.004, .009, -.003), (.013, .020, -.006), (.026, .024, -.009), (.041, .018, -.011)], .0062), ([(.001, -.008, 0), (.001, .006, .002), (.007, .015, .002), (.018, .018, .000)], .0046)): P = cat(w0 + np.array(P) * k, 16); H.lock(P, np.tile(un(R(.1, .5, -.85)), (16, 1)), w, layer=1., bulge=.35, root=.7, th=.28)
-    V, N, U, D, T = H.arrays(); V = V * R(.975, 1, 1)
-    q = V - H.C; rr = np.linalg.norm(q, axis=1); dn = q / rr[:, None]; kt = cKDTree(dn); tp = np.array([np.percentile(rr[i], 88) for i in kt.query_ball_point(dn, .07, workers=4)]); D[:, 0] = (.55 + .45 * D[:, 0]) * (1 - .55 * ss(.004, .022, tp - rr)); U = np.c_[U[:, 0], np.degrees(np.arcsin(np.clip(dn[:, 1], -1, 1))) / 90]
+    V, N, U, D, T = finish(H)
     print('hair', H.id, 'locks', len(V), 'verts', len(T), 'tris'); return V, N, U, D, T

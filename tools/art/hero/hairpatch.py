@@ -16,7 +16,7 @@ def size(e): return e['nv']*88+e['ni']*4+e['nm']*e['nv']*12
 def pack(V,N,U,C,W,T,M=()):
     i=np.argsort(-W,1)[:,:4]; w=np.take_along_axis(W,i,1); w/=np.maximum(w.sum(1,keepdims=True),1e-6); b=b''.join(np.asarray(a).astype(f).tobytes() for a,f in((V,'<f4'),(N,'<f4'),(U,'<f4'),(U,'<f4'),(C,'<f4'),(i,'<i4'),(w,'<f4'))); return b+T[:,::-1].astype('<i4').tobytes()+b''.join(m.astype('<f4').tobytes() for m in M)
 def hair():
-    V,N,U,C,T=hair3.build(z['skin'],z['eye']); V=V+at_; return V,N,U,C,weights(V,C),T
+    import original; V,N,U,C,T=original.build(); V=V+at_; return V,N,U,C,weights(V,C),T
 def skull(): # skin all the way round under the hair, closed off behind the jaw
     import trimesh; v,f=trimesh.remesh.subdivide_loop(z['sv'],z['sf'],1); v=v-un(v-R(0,.14,.006))*.0006; n=normals(v,f); n=np.where(((n*(v-R(0,.14,0))).sum(1)<0)[:,None],-n,n); o=trimesh.creation.icosphere(3); v2=o.vertices*R(.0555,.062,.060)+R(0,.066,.022); V=np.r_[v,v2]; N=np.r_[n,o.vertices]; T=np.r_[f,o.faces+len(v)]
     fn=np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]); b=(fn*N[T].sum(1)).sum(1)<0; T=T.copy(); T[b]=T[b][:,[0,2,1]]; W=np.zeros((len(V),NB),'f4'); W[:,IX['head']]=1; C=np.zeros((len(V),4)); C[:,0]=1; C[:,1]=np.r_[np.full(len(v),.30),np.full(len(v2),.20)]; return V+at_,N,np.zeros((len(V),2)),C,W,T

@@ -27,7 +27,12 @@ def main():
     for a,e in Ls: a,e=np.radians(a),np.radians(e); L=R(np.sin(a)*np.cos(e),np.sin(e),-np.cos(a)*np.cos(e)); acc+=hair.ray.intersects_any(O+L*.0005,np.tile(L,(len(O),1)))
     f=np.zeros((S,S)); f[ii]=acc/len(Ls)*ss(.040,.060,P[ii][:,1]); f=f[tuple(idx)]; b=gaussian_filter(f,3.2)>.5; sd=distance_transform_edt(~b)-distance_transform_edt(b); out[...,2]=np.clip(.5+gaussian_filter(sd,1.6)/28,0,1); out[...,3]=1
     Image.fromarray((np.clip(out,0,1)*255+.5).astype('u1')[...,:3]).save(G+'faceshade.png'); lids(V,U,T); return out,m
-def hair3_(): import hair3; return hair3.build(H.z['skin'],H.z['eye'])
+def hair3_(): # whatever hair is in the game file
+    J,raw=H.read(); p=0
+    for e in J['parts']:
+        if e['name']=='hair': break
+        p+=H.size(e)
+    n=e['nv']; f=lambda o,c: np.frombuffer(raw,'<f4',n*c,p+o*n).reshape(-1,c).astype(float); return f(0,3)-H.at_,f(12,3),f(24,2),f(40,4),np.frombuffer(raw,'<i4',e['ni'],p+88*n).reshape(-1,3)[:,::-1].astype(int)
 def lids(V,U,T): # the edge of the eye opening, lower outer part, as a tapering pen line
     _,first,inv=np.unique(np.round(V*20000).astype(int),axis=0,return_index=True,return_inverse=True); inv=inv.ravel(); E=np.sort(inv[np.r_[T[:,[0,1]],T[:,[1,2]],T[:,[2,0]]]],1); u,c=np.unique(E,axis=0,return_counts=True); u=u[c==1]; im=Image.open('/home/user/art/cache/face0.png').convert('RGB'); a=np.asarray(im).copy(); W=a.shape[0]
     skin=a[int(W*.35),W//2].copy(); b=[int(W*q) for q in(.265,.335,.535,.595)]; a[b[2]:b[3],b[0]:b[1]]=skin; a[b[2]:b[3],W-b[1]:W-b[0]]=skin; im=Image.fromarray(a); big=im.resize((W*3,W*3),Image.BICUBIC); dr=ImageDraw.Draw(big)

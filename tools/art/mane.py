@@ -3,7 +3,7 @@ python mane.py [style numbers] -> assets/people/hair.bin.  Working space: chin a
 import sys, os, json, struct, zlib, pickle, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(1, HERE + '/hero')
 from hair3 import Hair3, un, R; from hairdo import Scalp, dirv, slerp, azel; from geo import ss, cat; from scipy.spatial import cKDTree; import trimesh
 OUT = '/home/user/art/out'; NAMES = 24
-LINE = [[0, 30, 52, 64, 76, 84, 94, 100, 108, 120, 150, 180], [33, 30.5, 22, 9, 3, 6, 4, -16, -34, -42, -47, -50]]
+LINE = [[0, 30, 52, 64, 76, 84, 94, 100, 108, 120, 150, 180], [27, 25.5, 19, 8, 3, 6, 4, -16, -34, -42, -47, -50]]
 BIG = (.1200, .1385, .149, .118, 2.25, .010, .0095, -.12, -.72) # the outer shape: half width, height, front, back, squareness, least thickness, thickness at the nape, where it closes down
 _base = None
 def base():
