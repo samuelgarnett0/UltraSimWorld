@@ -3,7 +3,7 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
 	trip = [.80, 0], trip_up = [1.15, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [1.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
@@ -84,7 +84,7 @@ static func _moves(lib: AnimationLibrary) -> void:
 		if lib.has_animation(nm): lib.remove_animation(nm)
 		lib.add_animation(nm, a)
 
-const FIST := ["guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
+const FIST := ["walk_detect", "walk_push", "paint", "fish", "knock", "guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
 static func fingers(nm: String) -> Dictionary:
 	var c := 1.35 if nm in FIST else .14; var d := 1.5 if nm in FIST else .22; var t := .55 if nm in FIST else .08
 	if nm in ["jog", "run", "sprint"]: c = .85; d = .95; t = .35 # loosely closed
@@ -153,6 +153,23 @@ static func pose(n: String, t: float) -> Dictionary:
 			var p := gait("walk", t); p[5] = v(-.10 + s * .03, .45, .16); p[6] = v(.78, 0, -.52); p[8] = v(-.10 - s * .03, -.45, -.16); p[9] = v(.78, 0, .52); p[2] += v(-.05); p[4] += v(-.06); return p
 		"walk_sad":
 			var p := gait("walk", t); p[1] += v(-.09); p[2] += v(-.12); p[3] += v(-.10); p[4] += v(-.20); p[5] = p[5] * .55; p[8] = p[8] * .55; return p
+		"walk_detect": # sweeping the sand
+			var p := gait("walk", t); p[5] = v(.52, .30 * s, .04 + .16 * s); p[6] = v(.42); p[8] = v(.10, 0, -.1); p[9] = v(.9, 0, .5); p[2] += v(-.05, .10 * s, 0); p[4] += v(-.34, .16 * s, 0); p[3] += v(-.10); return p
+		"walk_push":
+			var p := gait("walk", t); for q in [5, 8]: p[q] = v(.62 + s * .02, 0, .04 if q == 8 else -.04); p[6] = v(.80); p[9] = v(.80); p[1] += v(-.08); return p
+		"yoga": # palms together, reach up, wide stance with arms out, bend to each side
+			var A := {"p": v(0, -.006, 0), 5: v(.62, 0, -.18), 6: v(1.95, 0, -.62), 7: v(-.3), 8: v(.62, 0, .18), 9: v(1.95, 0, .62), 10: v(-.3), 4: v(-.05)}; var B := {"p": v(0, 0, 0), 2: v(.12), 1: v(.05), 4: v(.22), 5: v(2.88, 0, .02), 6: v(.18), 8: v(2.88, 0, -.02), 9: v(.18)}
+			var C := {"p": v(0, -.055, 0), 5: v(.02, 0, 1.36), 6: v(.04), 8: v(.02, 0, -1.36), 9: v(.04), 11: v(0, 0, .34), 14: v(0, 0, -.34), 13: v(0, 0, -.34), 16: v(0, 0, .34), 4: v(.04, .5, 0)}; var D := {"p": v(.03, -.06, 0), 0: v(0, 0, -.05), 1: v(0, 0, -.22), 2: v(0, 0, -.26), 4: v(.05, 0, .1), 5: v(.10, 0, 2.55), 6: v(.15), 8: v(.12, 0, -.25), 9: v(.2), 11: v(0, 0, .39), 14: v(0, 0, -.29), 13: v(0, 0, -.34), 16: v(0, 0, .34)}
+			var E := {"p": v(-.03, -.06, 0), 0: v(0, 0, .05), 1: v(0, 0, .22), 2: v(0, 0, .26), 4: v(.05, 0, -.1), 8: v(.10, 0, -2.55), 9: v(.15), 5: v(.12, 0, .25), 6: v(.2), 11: v(0, 0, .29), 14: v(0, 0, -.39), 13: v(0, 0, -.34), 16: v(0, 0, .34)}
+			var L := [A, B, A, C, D, C, E, C]; var x := t * 8.0; var i := int(x) % 8; var k := smoothstep(.45, 1.0, x - floorf(x)); var o := {}; var a1: Dictionary = L[i]; var b1: Dictionary = L[(i + 1) % 8]
+			for q in ["p"] + BODY: o[q] = (a1.get(q, Vector3.ZERO) as Vector3).lerp(b1.get(q, Vector3.ZERO), k)
+			o[2] += v(sin(w * 3.0) * .012); return o
+		"paint": return add(pose("idle", t), {5: v(.95 + .08 * s, 0, -.02 + .10 * c), 6: v(.85 + .12 * c), 8: v(.42, 0, -.02), 9: v(1.35, 0, .62), 4: v(-.05 + .05 * s, .10 * sin(w * .5), .06), 2: v(0, -.06, 0)}, 1)
+		"fish": return add(pose("idle", t), {5: v(.55 + s * .02, 0, -.12), 6: v(1.12), 8: v(.62 + s * .02, 0, .22), 9: v(1.05, 0, .42), 4: v(-.10, .06 * s, 0), 1: v(-.03)}, 1)
+		"pet": # down on one knee, ruffling
+			return {"p": v(.02, -.47, .05), 0: v(-.10), 1: v(-.20 + s * .01), 2: v(-.14), 3: v(-.04), 4: v(-.10, .06 * s, .08), 5: v(.98 + .10 * sin(w * 4.0), 0, -.10 + .08 * cos(w * 4.0)), 6: v(.42 + .14 * sin(w * 4.0 + .8)), 8: v(.62, 0, -.10), 9: v(.95, 0, .35), 11: v(1.52, 0, .10), 12: v(-1.52), 13: v(.10), 14: v(.18, 0, -.08), 15: v(-1.78), 16: v(-.42)}
+		"knock": var k3 := bump(t, .0, .28, .36) if t < .3 else (1.0 if t < .72 else 1.0 - smoothstep(.72, 1.0, t)); var r3 := absf(sin(clampf((t - .26) / .44, 0, 1) * PI * 3.0)); return add(pose("idle", t), {5: v((1.02 + r3 * .06) * k3, 0, -.06 * k3), 6: v((1.32 - r3 * .34) * k3), 7: v(.2 * r3 * k3), 2: v(-.03 * k3, .10 * k3, 0)}, 1)
+		"listen": return add(pose("idle", t), {4: v(-.05, .18, .16), 3: v(-.08), 2: v(-.06), 5: v(.10), 6: v(.35)}, 1)
 		"sneak":
 			var p := gait(n, t); p[5] += v(.45); p[8] += v(.45); p[4] += v(.12); return p
 		"sit", "drive", "type", "read":

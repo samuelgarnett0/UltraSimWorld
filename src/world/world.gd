@@ -8,6 +8,7 @@ var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var act
 var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}
 var gulls: Gulls
+var life: Life
 var birds: Birds
 var drift: Drift
 var cam_yaw := 0.0; var cam_pitch := -.02; var cam_d := 3.4; var shake := 0.0; var live := false; var bust := 0.0; var hurt_flash := 0.0; var ctx_acts := []; var t := 0.0; var slow := 0.0; var cop_cd := 0.0; var mug_cd := 60.0; var fxq := []; var pops3 := []; var busyact := false; var weather_t := 0.0; var my_car: Car; var npc_scan := 0; var drive_xp := 0.0; var cam_over = null; var scan := 0
@@ -16,7 +17,7 @@ func build() -> void:
 	G.world = self; town = Town.new(); add_child(town); town.build(); G.town = town
 	dn = DayNight.new(); add_child(dn); dn.town = town; cam = Camera3D.new(); add_child(cam); cam.far = 2600; cam.fov = 62; cam.near = .08; cam.current = true
 	player = Player.new(); player.w = self; add_child(player); player.dress(); acts = Acts.new(); acts.w = self; add_child(acts)
-	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
+	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
 
 func populate(step := Callable()) -> void:
@@ -24,6 +25,7 @@ func populate(step := Callable()) -> void:
 	for i in n:
 		var p := Ped.make(self, Look.random(r)); add_child(p); peds.append(p); p.reset(); p.global_position = Vector3(0, -50, 0)
 		if step.is_valid(): step.call(float(i) / n); await get_tree().process_frame
+	life.staff(r)
 	for i in 5:
 		var l := Look.random(r); l.top = 4; l.top_col = 1; l.top_col2 = 7; l.legs = 4; l.legs_col = 1; l.shoes = 2; l.shoes_col = 1; l.hat = 7; l.beard = 0; l.glasses = 0; var p := Ped.make(self, l, true); add_child(p); cops.append(p); p.reset(); p.state = "off"; p.visible = false; p.global_position = Vector3(0, -50, 0)
 	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 2.6, 0, fp.z + 10); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
@@ -109,11 +111,11 @@ func _crowd(dt: float) -> void:
 	var pp := player.global_position; var n := crowd(); scan = (scan + 1) % maxi(1, peds.size())
 	for i in peds.size():
 		var p: Ped = peds[i]; var d := p.global_position.distance_to(pp)
-		if d > 70 and i == scan: _place_ped(p, i < n)
+		if d > 70 and i == scan and not p.resident: _place_ped(p, i < n)
 		p.visible = d < 75 and p.state != "off"; p.h.ap.active = d < 60
 		if p.visible: p.tick(dt)
 	for c in cops: if c.visible: c.tick(dt)
-	dazza.tick(dt); dazza.visible = dazza.global_position.distance_to(pp) < 90
+	life.tick(dt, true); dazza.tick(dt); dazza.visible = dazza.global_position.distance_to(pp) < 90
 func _place_ped(p: Ped, on := true, fresh := false) -> void:
 	## Drops a pedestrian on a pavement near the player, out of sight unless the scene has just loaded.
 	var pp := player.global_position; var near := []
@@ -121,13 +123,16 @@ func _place_ped(p: Ped, on := true, fresh := false) -> void:
 		for r: Town.Walk in town.blocks: if r.rect.grow(48).has_point(Vector2(pp.x, pp.z)): near.append(r)
 	for q in 16 if not near.is_empty() else 0:
 		var r: Town.Walk = near.pick_random(); p.reset(); p.on_loop(r, randf() * r.total); var d := p.global_position.distance_to(pp)
-		if d > (6.0 if fresh else 20.0) and d < 62 and (fresh or not on_screen(p.global_position)): return
+		if d > (6.0 if fresh else 20.0) and d < 62 and (fresh or not on_screen(p.global_position)):
+			if randf() < .34 and not fresh: life.walkies(p)
+			return
 	p.global_position = Vector3(0, -500, 0); p.state = "off"; p.visible = false
 func fill_streets() -> void: # after a cut or a door, the town is already going about its day
-	for i in peds.size(): _place_ped(peds[i], i < crowd(), true)
+	for i in peds.size(): if not peds[i].resident: _place_ped(peds[i], i < crowd(), true)
+	life.fresh()
 	for c in cars: _respawn_car(c, true)
 	for c in parked: _park(c, true)
-func crowd() -> int: return int(peds.size() * (.45 if G.h() < 5.5 or G.h() > 23 else 1.0))
+func crowd() -> int: return int((peds.size() - life.folk.size()) * (.45 if G.h() < 5.5 or G.h() > 23 else 1.0))
 func on_screen(p: Vector3) -> bool: return cam.is_position_in_frustum(p + Vector3(0, 1, 0))
 
 func _respawn_car(c: Car, any := false) -> void:
@@ -203,7 +208,7 @@ func _drive(dt: float) -> void:
 	if c.hp <= 0 and absf(c.speed) > .5: c.speed = move_toward(c.speed, 0, 10 * dt)
 	if p.take("horn"):
 		Au.play("horn"); birds.startle(c.global_position, 16.0)
-		for q in peds: if q.visible and q.state in ["walk", "chat", "static"] and q.global_position.distance_to(c.global_position) < 14.0: var fl: Flex = q.h.loosen(); fl.active = true; fl.act("flinch", .8); fl.shove(q.global_position - c.global_position, .8); q.look_t = 1.5; fl.aim = c
+		for q in peds: if q.visible and q.state in ["walk", "chat", "static", "spot"] and q.global_position.distance_to(c.global_position) < 14.0: var fl: Flex = q.h.loosen(); fl.active = true; fl.act("flinch", .8); fl.shove(q.global_position - c.global_position, .8); q.look_t = 1.5; fl.aim = c
 	if p.take("exit") and absf(c.speed) < 9: leave_car(); return
 	for q in peds + [dazza]: if absf(c.speed) > 4 and q.visible and not (q.state in ["down", "dead", "tumble"]) and hits_car(c, q.global_position): _run_over(q, c)
 	for o in cops: if absf(c.speed) > 5 and o.visible and not (o.state in ["down", "dead"]) and hits_car(c, o.global_position): _run_over(o, c)
@@ -222,7 +227,7 @@ func crime(n: String, sev: float, radius := 22.0) -> bool:
 	return seen
 func panic(p: Vector3, r: float) -> void:
 	birds.startle(p, r)
-	for q in peds: if q.visible and q.state in ["walk", "chat"] and q.global_position.distance_to(p) < r: q.state = "flee"; q.st = 1
+	for q in peds: if q.visible and q.state in ["walk", "chat", "spot"] and q.global_position.distance_to(p) < r: q.state = "flee"; q.st = 1; q.h.hold("")
 func fighting() -> bool: return nearest_foe(7.0, false, true) != null
 func nearest_foe(r: float, aim: bool, hostile := false) -> Ped:
 	var b: Ped = null; var bs := 1e9; var pp := player.global_position; var f := -Basis(Vector3.UP, cam_yaw).z if aim else -player.global_basis.z
@@ -368,7 +373,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	if inside: inside.queue_free()
 	inside = Interior.new(); add_child(inside); inside.position = IN; var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.build(key, tier, layout, burg); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
-	for a in [peds, cars, parked, cops, pcars, [dazza, my_car]]: for q in a: if q: q.visible = false
+	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	if wipe: await UI.open_wipe(.34)
 	busyact = false
@@ -424,12 +429,14 @@ func _context() -> void:
 			elif q.state in ["down", "dead", "tumble"]: if not q.robbed: o.append(["GO THROUGH POCKETS", "rob", q, UI.CORAL])
 			elif q.cop: pass
 			elif q.state == "hands": o.append(["TAKE THEIR WALLET", "rob", q, UI.CORAL])
-			elif q.state in ["walk", "chat"]:
+			elif q.state in ["walk", "chat", "spot"]:
 				var back: bool = (q.global_position - pp).normalized().dot(-q.global_basis.z) > .3
 				if player.sneaking and back: o.append(["PICK POCKET", "pick", q, Color("ff7ab0")])
 				elif q.buyer and G.s.stash.values().any(func(v): return v > 0): o.append(["SELL TO THEM", "deal", q, Color("5fd35f")])
 				elif G.s.weapon != "" and not q.chatted: o.append(["CHAT", "chat", q, UI.PAPER]); o.append(["MUG THEM", "mug", q, UI.CORAL])
 				else: o.append(["CHAT", "chat", q, UI.PAPER])
+		if not shift and o.size() < 2:
+			var pet := life.near_pet(pp); if not pet.is_empty(): o.append(["FUSS " + (pet.name as String).to_upper(), "pet", pet, UI.TEAL])
 		if shift: o.append(["VIEW HOUSING (BEDSITS)", "bedsits", null, UI.TEAL]); o.append(["CHECK SHIFT LOG", "shiftlog", null, UI.PAPER])
 		if o.is_empty():
 			for k in town.places:

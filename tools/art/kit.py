@@ -1,6 +1,6 @@
 """Town kit: windows, doors, shopfronts, roof bits, street furniture and trees, modelled once and placed by the thousand.
 Local space: metres, Y up, the street side is -Z. python kit.py -> assets/town/kit.bin
-Vertex colour alpha 0 = takes the colour given to that copy. UV2.x kind: 0 matte 3 gloss 4 lamp 5 neon 6 room behind glass 7 leaves 8 wood 9 stone"""
+Vertex colour alpha 0 = takes the colour given to that copy. UV2.x kind: 0 matte 3 gloss 4 lamp 5 neon 6 room behind glass 7 leaves 8 wood 9 stone 10 painted foliage"""
 import sys, json, zlib, struct, numpy as np
 import bpy; from mathutils import Vector; from mathutils.bvhtree import BVHTree
 rng = np.random.default_rng(5)
@@ -267,41 +267,64 @@ def planter(m):
     for i in range(22): m.ball((rng.uniform(-.68, .68), .66 + rng.uniform(.0, .14), rng.uniform(-.24, .24)), .045, ['ff4f5e', 'ffd23f', 'ff9ecb', 'f4f1ea', 'c94f9a'][i % 5], 5, 3)
 @part
 def basket(m): m.tube([(0, 0, 0), (0, .02, -.52)], .014, INK, 5); m.tube([(0, -.32, 0), (0, .0, -.36)], .010, INK, 5); m.tube([(0, 0, -.48), (0, -.34, -.48)], .006, INK, 4); m.kind = 7; [m.ball((np.cos(a) * r, -.48 + y, -.48 + np.sin(a) * r), s, c, 6, 4) for a, r, y, s, c in [(rng.uniform(0, 6.28), rng.uniform(.05, .2), rng.uniform(-.14, .1), rng.uniform(.08, .13), ['3f7d43', '5c9a4a'][i % 2]) for i in range(12)] + [(rng.uniform(0, 6.28), rng.uniform(.16, .27), rng.uniform(-.2, .14), .038, ['ff4f5e', 'ff9ecb', 'c94f9a', 'ffd23f'][i % 4]) for i in range(20)]]
-# ------------------------------------------------------------------ plants: chunky clumps of leaf blades over a dark core, lit as one soft form
-def leaves(m, blobs, n, sz, cols, seed):
-    r = np.random.default_rng(seed); V, N, F, C, tot = [], [], [], [], sum(b[1] ** 2 for b in blobs); cen = np.mean([b[0] for b in blobs], 0)
-    for c, rad_ in blobs:
-        m.kind = 7; m.ball(c, rad_ * .70, cols[0], 9, 6, .60)
-        for i in range(int(n * rad_ ** 2 / tot)):
-            d = r.normal(size=3); d[1] = d[1] * .9 + .12; d /= np.linalg.norm(d); p = np.array(c) + d * rad_ * r.uniform(.70, .98); a = np.cross(d, r.normal(size=3)); a /= np.linalg.norm(a); b = np.cross(d, a); s = sz * r.uniform(.7, 1.25); tilt = d * s * .42; soft = p - cen; soft = soft / np.linalg.norm(soft) * .55 + d * .45; soft /= np.linalg.norm(soft); k = r.uniform(.86, 1.12) * (.80 + .30 * np.clip((p[1] - c[1]) / rad_ * .5 + .5, 0, 1)); q = len(V); V += [p - a * s, p + b * s * .48 + tilt, p + a * s * 1.1 - tilt * .3, p - b * s * .48 + tilt]; N += [soft] * 4; F += [(q, q + 1, q + 2), (q, q + 2, q + 3)]; C += [np.r_[lin(cols[r.integers(len(cols))]) * k, 1.]] * 4
-    V, N, F, C = map(np.array, (V, N, F, C)); m.kind = 7; m.add(V, F, cols[0], N); m.C[-1] = C
+# ------------------------------------------------------------------ plants: full, rounded foliage. Kind 10 paints leaves into the light and frays the outline
+import ctypes as ct, meshoptimizer.simplifier as _ms; from skimage.measure import marching_cubes
+_z, _f, _u = ct.c_size_t, ct.POINTER(ct.c_float), ct.POINTER(ct.c_uint); SIMP = _ms.lib.meshopt_simplifyWithAttributes; SIMP.restype = _z
+SIMP.argtypes = [_u, _u, _z, _f, _z, _z, _f, _z, _f, _z, ct.POINTER(ct.c_ubyte), _z, ct.c_float, ct.c_uint, _f]
+def lean(V, T, n):
+    p = np.ascontiguousarray(V, 'f4'); a = np.zeros((len(V), 1), 'f4'); w = np.zeros(1, 'f4'); I = np.ascontiguousarray(T.ravel(), 'u4'); out = np.zeros(len(I), 'u4'); q = lambda x, t: x.ctypes.data_as(t)
+    k = SIMP(q(out, _u), q(I, _u), len(I), q(p, _f), len(p), 12, q(a, _f), 4, q(w, _f), 1, None, int(n) * 3, .5, 0, None); return out[:k].reshape(-1, 3).astype(int)
+def puff(m, blobs, cols, seed, tris, bump=.36, res=.085, flat=0., box=None): # lumpy canopy grown from clumps
+    r = np.random.default_rng(seed); S = []
+    for c, R in blobs:
+        S.append((np.array(c, float), R * .80)); n = int(12 * (R / bump / 2.4) ** 1.6) + 6; g = np.arange(n) + .5; ph = np.arccos(1 - 2 * g / n); th = np.pi * (1 + 5 ** .5) * g + r.uniform(0, 6)
+        for a, b in zip(ph, th): d = np.array([np.sin(a) * np.cos(b), np.cos(a), np.sin(a) * np.sin(b)]); q = R * bump * r.uniform(.72, 1.18); S.append((np.array(c) + d * (R * .86 - q * .25) * r.uniform(.92, 1.10), q * 1.15))
+    P = np.array([x[0] for x in S]); Rr = np.array([x[1] for x in S]); lo = (P - Rr[:, None]).min(0) - res * 2; hi = (P + Rr[:, None]).max(0) + res * 2; N_ = np.ceil((hi - lo) / res).astype(int); G = np.stack(np.meshgrid(*[lo[i] + np.arange(N_[i]) * res for i in range(3)], indexing='ij'), -1).reshape(-1, 3)
+    def fld(X): D = np.linalg.norm(X[:, None] - P[None], axis=2) - Rr; mn = D.min(1); k = res * .55; return mn - k * np.log(np.exp(-(D - mn[:, None]) / k).sum(1))
+    F = np.concatenate([fld(G[i:i + 40000]) for i in range(0, len(G), 40000)]).reshape(N_); V, T, _, _ = marching_cubes(F, 0.); V = V * res + lo; T = lean(V, T, tris); u = np.unique(T); q = np.zeros(len(V), int); q[u] = np.arange(len(u)); V = V[u]; T = q[T]; e = .02
+    n = np.stack([fld(V + np.eye(3)[i] * e) - fld(V - np.eye(3)[i] * e) for i in range(3)], 1); n /= np.linalg.norm(n, axis=1, keepdims=True); cen = np.average([b[0] for b in blobs], axis=0, weights=[b[1] ** 2 for b in blobs]); big = V - cen; big /= np.linalg.norm(big, axis=1, keepdims=True); soft = n * .62 + big * .52; soft /= np.linalg.norm(soft, axis=1, keepdims=True)
+    f = np.einsum('ij,ij->i', np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), n[T].sum(1)) < 0; T[f] = T[f][:, ::-1]; own = (np.linalg.norm(V[:, None] - P[None], axis=2) - Rr).argmin(1); br = r.uniform(.90, 1.10, len(S))[own]; hh = (V[:, 1] - V[:, 1].min()) / np.ptp(V[:, 1]); deep = np.clip((np.linalg.norm(V - P[own], axis=1) - Rr[own] * .86) / (Rr[own] * .16), 0, 1)
+    A, B, C_ = lin(cols[0]), lin(cols[1]), lin(cols[2]); t = np.clip(hh * .8 + n[:, 1] * .30, 0, 1)[:, None]; c = np.where(t < .5, A + (B - A) * t * 2, B + (C_ - B) * (t * 2 - 1)) * br[:, None]; m.kind = 10; m.add(V, T, cols[0], soft); m.C[-1] = np.c_[c, np.ones(len(V))]; m.U[-1] = np.c_[r.uniform(0, 1, len(S))[own], hh]; m.kind = 0
+def leaves(m, blobs, n, sz, cols, seed): puff(m, blobs, cols, seed, 420, .42, .035)
 LO = {}
-def tree(m, h, blobs, cols, seed, trunk='6b4a38', n=760, sz=.33):
-    LO[seed] = (h, blobs, cols, trunk)
-    m.kind = 8; m.tube([(0, 0, 0), (.03, h * .3, .02), (-.02, h * .62, -.02), (.02, h * .95, 0)], [.20, .135, .11, .06], trunk, 8); [m.tube([(0, h * f, 0), (np.cos(a) * .42, h * f + .45, np.sin(a) * .42), (np.cos(a) * .75, h * f + .95, np.sin(a) * .75)], [.07, .05, .025], trunk, 5) for f, a in ((.52, .4), (.60, 2.5), (.66, 4.4))]; leaves(m, blobs, n, sz, cols, seed); m.kind = 0
+def limb(m, P, r0, r1, col, n=7): P = np.array(P, float); m.tube(P, np.linspace(r0, r1, len(P)), col, n)
+def tree(m, h, blobs, cols, seed, trunk='6b4a38', n=1500, sz=.33):
+    LO[seed] = (h, blobs, cols, trunk); r = np.random.default_rng(seed + 40); m.kind = 8; top = np.array([.02, h * .95, 0]); fork = np.array([-.02, h * .50, -.02])
+    m.lathe([(.34, 0), (.23, .10), (.18, .30), (.155, .55)], trunk, 9); limb(m, [(0, .45, 0), (.03, h * .30, .02), fork, top], .165, .075, trunk, 8)
+    for c, R in blobs: # a limb to every clump
+        c = np.array(c); d = c - fork
+        if np.hypot(d[0], d[2]) > .25: mid = fork + d * .5 + np.array([0, -.16, 0]); limb(m, [fork + [0, r.uniform(-.1, .3), 0], mid, c - d / np.linalg.norm(d) * R * .3], .085, .03, trunk, 6)
+    puff(m, blobs, cols, seed, n); m.kind = 0
 @part
-def tree_a(m): tree(m, 3.0, [((0, 4.0, 0), 1.25), ((.85, 3.3, .3), .85), ((-.80, 3.45, -.35), .90), ((.1, 3.2, -.85), .75), ((-.15, 3.25, .9), .78), ((.2, 5.0, .1), .80)], ['3a7a45', '4f9a4c', '6db552'], 1)
+def tree_a(m): tree(m, 3.0, [((0, 4.25, 0), 1.35), ((1.05, 3.55, .35), .92), ((-1.05, 3.70, -.40), .98), ((.15, 3.45, -1.05), .82), ((-.20, 3.40, 1.10), .86), ((.35, 5.25, .1), .90), ((-.55, 4.95, .35), .72)], ['3f7d43', '5d9a47', '8cbf58'], 1)
 @part
-def tree_b(m): tree(m, 3.4, [((0, 4.6, 0), 1.0), ((.3, 5.6, .1), .80), ((-.5, 3.8, .2), .85), ((.6, 3.9, -.3), .80), ((0, 6.3, 0), .50)], ['2f6e52', '3f8a5c', '57a566'], 2)
+def tree_b(m): tree(m, 3.4, [((0, 4.6, 0), 1.0), ((.3, 5.6, .1), .80), ((-.5, 3.8, .2), .85), ((.6, 3.9, -.3), .80), ((0, 6.3, 0), .50)], ['2f6b4c', '43875a', '6fac68'], 2)
 @part
 def tree_c(m): tree(m, 2.4, [((0, 3.2, 0), 1.05), ((.75, 2.9, .2), .75), ((-.7, 3.0, .3), .78), ((.1, 2.9, -.7), .70), ((0, 3.9, 0), .70)], ['e58aa8', 'f3a9c0', 'fbd0dc'], 3, '4f3a3a') # blossom
 @part
-def tree_d(m): tree(m, 2.8, [((0, 3.8, 0), 1.15), ((.8, 3.2, .3), .80), ((-.75, 3.3, -.3), .85), ((0, 3.1, .85), .72), ((.1, 4.6, 0), .72)], ['b5652a', 'd98a32', 'edb045'], 4) # autumn
+def tree_d(m): tree(m, 2.8, [((0, 3.8, 0), 1.15), ((.8, 3.2, .3), .80), ((-.75, 3.3, -.3), .85), ((0, 3.1, .85), .72), ((.1, 4.6, 0), .72)], ['7d9a3c', 'a5b84a', 'd3cf62'], 4) # autumn
 @part
 def shrub(m): leaves(m, [((0, .42, 0), .50), ((.45, .34, .1), .38), ((-.42, .36, -.05), .40)], 210, .13, ['3a7a45', '4f9a4c', '6db552'], 5)
 @part
-def hedge(m): # 1 m unit
-    m.kind = 7; m.box((0, .52, 0), (1.0, 1.04, .46), '3a7a45', .0, .62); r = np.random.default_rng(6); V, N, F, C = [], [], [], []
-    for i in range(210):
-        f = r.integers(0, 5); x = r.uniform(-.5, .5); y = r.uniform(.05, 1.05); z = r.uniform(-.25, .25); p, d = ((x, y, -.25), (0, .15, -1)) if f < 2 else (((x, y, .25), (0, .15, 1)) if f < 4 else ((x, 1.06, z), (0, 1, 0))); p, d = np.array(p, float), np.array(d, float); d /= np.linalg.norm(d); a = np.cross(d, r.normal(size=3)); a /= np.linalg.norm(a); b = np.cross(d, a); s = r.uniform(.055, .10); q = len(V); V += [p - a * s, p + b * s * .5 + d * .03, p + a * s, p - b * s * .5 + d * .03]; N += [d * .8 + [0, .2, 0]] * 4; F += [(q, q + 1, q + 2), (q, q + 2, q + 3)]; C += [np.r_[lin(['3a7a45', '4f9a4c', '6db552'][r.integers(3)]) * r.uniform(.85, 1.1) * (.7 + .3 * y), 1.]] * 4
-    V, N, F, C = map(np.array, (V, N, F, C)); m.add(V, F, '3a7a45', N); m.C[-1] = C
+def hedge(m): # 1 m unit, clipped square, joins end to end
+    r = np.random.default_rng(6); nx, ny, nz = 7, 7, 4; W_, H_, D_ = .5, 1.06, .25; V, N, F = [], [], []
+    def side(o, a, b, n, i, j): # a x b grid with leafy bumps that fade at the joins
+        q = len(V)
+        for y in range(j + 1):
+            for x in range(i + 1):
+                u, v = x / i, y / j; p = o + a * u + b * v; edge = np.sin(np.pi * u) if abs(a[0]) > .5 else 1.; w = (r.uniform(-.022, .030)) * (edge > .01); V.append(p + n * w); N.append(n)
+        for y in range(j):
+            for x in range(i): k = q + y * (i + 1) + x; F.extend([(k, k + 1, k + i + 2), (k, k + i + 2, k + i + 1)])
+    X = np.array
+    side(X([-W_, 0, -D_]), X([1., 0, 0]), X([0, H_, 0]), X([0, .25, -1.]), nx, ny); side(X([W_, 0, D_]), X([-1., 0, 0]), X([0, H_, 0]), X([0, .25, 1.]), nx, ny); side(X([-W_, H_, -D_]), X([1., 0, 0]), X([0, 0, 2 * D_]), X([0, 1., 0]), nx, nz); side(X([W_, 0, -D_]), X([0, 0, 2 * D_]), X([0, H_, 0]), X([1., .2, 0]), nz, ny); side(X([-W_, 0, D_]), X([0, 0, -2 * D_]), X([0, H_, 0]), X([-1., .2, 0]), nz, ny)
+    V, N, F = map(np.array, (V, N, F)); f = np.einsum('ij,ij->i', np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), N[F].sum(1)) < 0; F[f] = F[f][:, ::-1]; a, b = lin('3a7a45'), lin('5fa552'); t = np.clip(V[:, 1:2] / H_, 0, 1); m.kind = 10; m.add(V, F, '3a7a45', N / np.linalg.norm(N, axis=1, keepdims=True)); m.C[-1] = np.c_[a + (b - a) * t ** 1.5, np.ones(len(V))]; m.U[-1] = np.c_[np.zeros(len(V)), V[:, 1] / H_]; m.kind = 0
 @part
 def tuft(m): # grass tuft
     r = np.random.default_rng(7); V, N, F, C = [], [], [], []; m.kind = 7
     for i in range(16): a = r.uniform(0, 6.28); p = np.array([r.uniform(-.14, .14), 0, r.uniform(-.14, .14)]); h = r.uniform(.12, .30); o = np.array([np.cos(a), 0, np.sin(a)]); s = np.array([-o[2], 0, o[0]]) * .014; q = len(V); V += [p - s, p + s, p + o * h * .45 + [0, h, 0]]; N += [[0, 1, 0]] * 3; F.append((q, q + 1, q + 2)); c = lin(['5f9a4c', '7ab552', '4f8c46'][i % 3]); C += [np.r_[c * .6, 1.]] * 2 + [np.r_[c * 1.15, 1.]]
     V, N, F, C = map(np.array, (V, N, F, C)); m.add(V, F, '3a7a45', N); m.C[-1] = C
 for i_, nm in ((1, 'tree_a'), (2, 'tree_b'), (3, 'tree_c'), (4, 'tree_d')):
-    m = M(); h, bl, cols, tk = LO[i_]; m.kind = 8; m.tube([(0, 0, 0), (0, h, 0)], [.18, .09], tk, 5); m.kind = 7; [m.ball(c, r * 1.0, cols[1], 8, 5, 1.0) for c, r in bl]; K[nm + '_lo'] = m
+    m = M(); h, bl, cols, tk = LO[i_]; m.kind = 8; m.tube([(0, 0, 0), (0, h, 0)], [.18, .09], tk, 5); m.kind = 0; puff(m, bl, cols, i_, 260, .40, .16); K[nm + '_lo'] = m
 # ------------------------------------------------------------------ seaside
 @part
 def deckchair(m):

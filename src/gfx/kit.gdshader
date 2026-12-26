@@ -8,6 +8,10 @@ varying flat float seed;
 varying vec3 ldir;
 varying vec3 lpos;
 varying float soft;
+uniform sampler2D leaf : filter_linear_mipmap, repeat_enable;
+varying vec3 lp;
+varying vec3 ln;
+varying float dab;
 float h11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 void vertex() {
@@ -15,12 +19,13 @@ void vertex() {
 	vec3 c = COLOR.rgb * COLOR.rgb * 1.5;
 	COLOR.rgb = mix(c * INSTANCE_CUSTOM.rgb, c, step(0.5, COLOR.a));
 	if (kind == 6.0) { ldir = VERTEX - (inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz; lpos = VERTEX; }
-	if (kind == 7.0) {
+	lp = VERTEX; ln = NORMAL;
+	if (kind == 7.0 || kind == 10.0) {
 		vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 		float a = sin(TIME * 1.3 + w.x * 0.35 + w.z * 0.27) * 0.6 + sin(TIME * 2.9 + w.x * 1.7 + w.y * 2.1) * 0.25;
 		VERTEX.xz += vec2(a, a * 0.6) * 0.012 * clamp(VERTEX.y, 0.0, 5.0);
 	}
-	soft = kind == 7.0 ? 1.0 : 0.0;
+	soft = kind == 7.0 ? 1.0 : (kind == 10.0 ? 2.0 : 0.0);
 }
 vec3 rgb(float h) { return 0.55 + 0.45 * cos(vec3(0.0, 2.1, 4.2) + h * 6.283); }
 vec3 room(vec2 uv, vec3 d, float id, bool shop, out float lum) {
@@ -95,6 +100,11 @@ void fragment() {
 	} else if (kind == 4.0) em = c * night * 2.8;
 	else if (kind == 5.0) em = c * mix(0.35, 1.9, night);
 	else if (kind == 7.0) { c *= 1.0 - wet * 0.15; }
+	else if (kind == 10.0) { // leaves painted over the form, thinning to a ragged edge
+		vec3 an = abs(ln); vec2 q = an.x > an.y && an.x > an.z ? lp.zy : (an.y > an.z ? lp.xz : lp.xy); vec3 t = texture(leaf, vec2(q.x, -q.y) * 0.62).rgb;
+		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); if (nv < 0.34 * (1.0 - t.g) * (0.4 + t.r)) discard;
+		dab = t.r - 0.5; c *= mix(0.80, 1.16, t.r) * mix(0.90, 1.0, t.g) + t.b * 0.05; c *= 1.0 - wet * 0.15;
+	}
 	else if (kind == 8.0) { c *= 1.0 - wet * 0.25; }
 	else if (kind == 9.0) { c *= 1.0 - wet * 0.20; }
 	ALBEDO = c; EMISSION = em + (kind == 6.0 ? vec3(0.0) : c * fres * 0.22 * (1.0 - night * 0.5));
@@ -104,7 +114,10 @@ void light() {
 	if (kind == 6.0) { DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * 0.55; }
 	else {
 		float n = dot(NORMAL, LIGHT);
-		if (soft > 0.5) {
+		if (soft > 1.5) {
+			float k = n + dab * 0.62; float aa = 0.04; float a = smoothstep(0.02 - aa, 0.02 + aa, k), b = smoothstep(0.62 - aa, 0.62 + aa, k), g = smoothstep(-0.42 - aa, -0.42 + aa, k);
+			DIFFUSE_LIGHT += LIGHT_COLOR / PI * (0.10 * g + 0.62 * a + 0.38 * b) * mix(0.42, 1.0, ATTENUATION);
+		} else if (soft > 0.5) {
 			float a = smoothstep(-0.05, 0.05, n); float b = smoothstep(0.52, 0.60, n);
 			DIFFUSE_LIGHT += LIGHT_COLOR / PI * (mix(0.10, 0.80, a) + 0.34 * b) * mix(0.35, 1.0, ATTENUATION);
 		} else DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * smoothstep(0.02, 0.08, n) * mix(0.80, 1.06, smoothstep(0.3, 0.75, n));

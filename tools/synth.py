@@ -140,10 +140,20 @@ def fx():
     S['gull'] = sum(np.pad(np.sin(2 * np.pi * np.cumsum(1500 + 700 * np.sin(np.pi * T(.26) / .26)) / SR) * np.sin(np.pi * T(.26) / .26), (int(d * SR), SR * 2))[:len(t)] for d in (0, .3, .58)) * .16
     S['flap'] = sum(np.pad(nz(.07, 350, 3800) * np.sin(np.pi * T(.07) / .07) ** 2 * (.9 - .075 * i), (int((.085 * i + .006 * (i % 3)) * SR), SR))[:int(1.0 * SR)] for i in range(10)) * .55; cu = lambda d, f0: np.sin(2 * np.pi * np.cumsum(f0 + 55 * np.sin(np.pi * T(d) / d)) / SR) * np.sin(np.pi * T(d) / d) ** .7 * (1 + .35 * np.sin(2 * np.pi * 27 * T(d))); S['coo'] = np.concatenate([cu(.26, 330), np.zeros(int(.05 * SR)), cu(.52, 395), np.zeros(int(.06 * SR)), cu(.30, 335)]) * .20
     for k, x in S.items(): wr('s_' + k, np.clip(x, -1, 1), .4)
+def beasts(): # barks, purrs, knocks, windows
+    S = {}; t = T(.30); g = np.exp(-((t - .045) / .045) ** 2) + .16 * np.exp(-((t - .12) / .06) ** 2); fr = 250 + 330 * np.exp(-((t - .04) / .05) ** 2); w = 2 * np.pi * np.cumsum(fr) / SR
+    x = sum(np.sin(w * n + n * n) / n ** .55 for n in range(1, 16)) * .5 + R.randn(len(t)) * .9; S['bark'] = np.tanh((flt(x, 420, 1150) * 1.5 + flt(x, 1500, 3200) * .8) * g * 1.5) * .62
+    t = T(1.0); S['purr'] = flt(R.randn(len(t)), 60, 620) * (.35 + .65 * np.abs(np.sin(np.pi * 24 * t)) ** 3) * np.sin(np.pi * t) ** .6 * (.75 + .25 * np.sin(2 * np.pi * 2 * t)) * .8
+    t = T(.75); S['hiss'] = flt(R.randn(len(t)), 2600, 9000) * np.minimum(1, t / .04) * np.exp(-t * 3.4) * .5; t = T(1.3); S['pant'] = flt(R.randn(len(t)), 700, 3600) * np.abs(np.sin(np.pi * 3.4 * t)) ** 2.2 * np.sin(np.pi * t / 1.3) ** .4 * .32
+    t = T(.62); w = 2 * np.pi * np.cumsum(560 + 240 * np.sin(np.pi * np.clip(t / .5, 0, 1)) - 180 * t) / SR; x = sum(np.sin(w * n) / n ** (1.1 - .6 * np.sin(np.pi * np.clip(t / .55, 0, 1))) for n in range(1, 9)); S['meow'] = flt(x, 400, 4200) * np.sin(np.pi * np.clip(t / .6, 0, 1)) ** .7 * .20
+    tap = lambda v: (np.sin(2 * np.pi * 172 * T(.16)) * np.exp(-T(.16) * 42) + .6 * np.sin(2 * np.pi * 391 * T(.16)) * np.exp(-T(.16) * 60) + flt(R.randn(len(T(.16))), 500, 3000) * np.exp(-T(.16) * 150) * .9) * v; S['knock'] = sum(np.pad(tap(v), (int(d * SR), SR))[:int(.75 * SR)] for d, v in ((.0, .55), (.17, .6), (.34, .7)))
+    t = T(1.1); S['glass'] = (flt(R.randn(len(t)), 2500, 12000) * np.exp(-t * 26) * .9 + sum(np.pad(np.sin(2 * np.pi * q * T(.35)) * np.exp(-T(.35) * 20), (int(d * SR), SR * 2))[:len(t)] * .12 for q, d in zip(R.uniform(2400, 7800, 22), R.uniform(0, .55, 22)))) * .7
+    t = T(.7); S['slide'] = flt(R.randn(len(t)), 250, 1900) * np.sin(np.pi * t / .7) ** .5 * (.6 + .4 * np.sin(2 * np.pi * 31 * t)) * .22 + np.pad(tap(.35), (int(.52 * SR), SR))[:len(t)]; t = T(.5); S['wood'] = np.pad(tap(.5), (0, SR))[:len(t)] + np.pad(tap(.3), (int(.19 * SR), SR))[:len(t)]
+    for k, x in S.items(): wr('s_' + k, np.clip(x, -1, 1), .4)
 def loops():
     n = SR * 8; t = np.arange(n) / SR
     def lp(x, c=SR // 2): y = x[:n].copy(); k = np.linspace(0, 1, c); y[:c] = y[:c] * k + x[n:n + c] * (1 - k); return y
     z = lambda lo, hi: lp(nz(9, lo, hi)); sw = .5 - .5 * np.cos(2 * np.pi * t / 8); sw2 = .5 - .5 * np.cos(2 * np.pi * (t / 4 + .3)); wr('l_sea', np.stack([z(60, 900) * (.25 + sw) + z(1200, 5000) * sw ** 3 * .5, z(60, 900) * (.3 + sw2) + z(1200, 5000) * sw2 ** 3 * .4], 1) * .5, .3); wr('l_rain', np.stack([z(900, 9000), z(900, 9000)], 1) * .28, .3)
     t2 = np.arange(SR * 2) / SR; e = sum(np.sin(2 * np.pi * 45 * k * t2 + k * k) / k ** .8 * (1 + .3 * np.sin(2 * np.pi * 22.5 * t2)) for k in range(1, 14)); wr('l_engine', np.tanh(e * .5) * .4, .4); t4 = np.arange(SR * 4) / SR; fr = 900 + 420 * (.5 - .5 * np.cos(2 * np.pi * t4 / 2)); ph = 2 * np.pi * np.cumsum(fr) / SR; ph *= np.round(ph[-1] / 2 / np.pi) * 2 * np.pi / ph[-1]; wr('l_siren', np.tanh(np.sin(ph) * 1.5 + .4 * np.sin(2 * ph)) * .3, .4)
-A = dict(menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, loops=loops)
+A = dict(menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
 for k in (sys.argv[1:] or A): A[k]()

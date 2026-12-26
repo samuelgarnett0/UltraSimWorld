@@ -173,3 +173,22 @@ func s_top(w: World) -> void:
 	var q := OS.get_environment("KEY").split(","); w.start(false); w.live = false; UI.hud.visible = false; var c := Vector3(float(q[0]), 0, float(q[1])); w.town.backs.now(c, 95.0); for q2 in w.town.backs.get_children(): q2.visibility_range_end = 0.0
 	w.player.global_position = c + Vector3(0, -50, 0); G.s.min = 13 * 60; w.dn.apply(13.0, c)
 	var tilt := deg_to_rad(float(q[3])); var d := float(q[2]); w.cam.global_transform = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -tilt), c + Vector3(0, sin(tilt) * d, -cos(tilt) * d)); w.cam.fov = 50; w.cam.far = 900.0; for i in 10: await get_tree().process_frame
+
+## Dog walkers coming down the pavement. KEY: frames, distance
+func s_dogs(w: World) -> void:
+	await street(w); UI.hud.visible = false; for x in w.peds + w.cars + w.parked: x.global_position = Vector3(0, -300, 0); x.visible = false; if x is Ped: x.state = "off"; x.resident = true
+	var b: Town.Walk = w.town.blocks[0]; for r: Town.Walk in w.town.blocks: if r.rect.has_point(Vector2(-110, -240)): b = r
+	var q0 := OS.get_environment("KEY").split(","); var n := 4; var pos := Vector3.ZERO
+	for i in n: var q: Ped = w.peds[i]; q.resident = false; q.reset(); q.on_loop(b, 40.0 - i * 3.4); q.sgn = 1.0; q.pace = 1.3; q.visible = true; q.side = 0.0; q.global_position = q.lp(q.along); q.face(q.lp(q.along + 1) - q.lp(q.along), 1000, 1); w.life.walkies(q); pos = q.global_position
+	w.place(pos + Vector3(0, 0, 8)); var tm := Time.get_ticks_msec()
+	for i in int(q0[0]):
+		await get_tree().physics_frame; var c: Ped = w.peds[1]; var f := -c.global_basis.z; var t := c.global_position; w.cam_over = [Transform3D(Basis(), t + (f * .8 + f.cross(Vector3.UP) * .75).normalized() * float(q0[1]) + Vector3(0, 1.3, 0)).looking_at(t + f * .5 + Vector3(0, .6, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
+		if i % 20 == 0: print("LOG f%d %d ms proc %.1f phys %.1f" % [i, Time.get_ticks_msec() - tm, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000]); tm = Time.get_ticks_msec()
+
+## Everything people get up to, in a row. KEY: start index
+func s_doing(w: World) -> void:
+	await street(w); UI.hud.visible = false; for x in w.peds + w.cars + w.parked: x.global_position = Vector3(0, -300, 0); x.visible = false; if x is Ped: x.state = "off"; x.spot = -1
+	w.life.folk.clear(); var o := Vector3(-120, 0, -250); var ks: Array = ["dig", "water", "harvest", "chop", "use", "yoga", "detect", "paint", "fish", "read", "walk_carry", "talk", "smoke", "phone", "idle", "sit"].slice(int(OS.get_environment("KEY")), int(OS.get_environment("KEY")) + 8); w.place(o + Vector3(0, 0, 30))
+	for i in ks.size(): var q: Ped = w.peds[i]; q.resident = true; q.take_spot(0, o + Vector3((i - 3.5) * 1.4, 0, 0), Vector3(-.75, 0, 1).normalized(), ks[i]); q.global_position.y = Town.height(q.global_position.x, q.global_position.z)
+	for i in 60 + randi() % 40: await get_tree().physics_frame
+	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.6 + Town.height(o.x, o.z), 11.0)).looking_at(o + Vector3(0, .9 + Town.height(o.x, o.z), 0)), 28.0]; w.cam.global_transform = w.cam_over[0]

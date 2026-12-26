@@ -182,12 +182,15 @@ func t_story() -> void:
 ## Where the time goes each frame, without drawing.
 func t_perf() -> void:
 	Engine.physics_ticks_per_second = 60; Engine.time_scale = 1.0; await street(); await wait(2.0); var rows := []
-	var t := func(nm: String, f: Callable) -> void: var a := Time.get_ticks_usec(); for i in 60: f.call(); rows.append([nm, (Time.get_ticks_usec() - a) / 60.0 / 1000.0])
-	var a0 := Time.get_ticks_usec(); for i in 120: await get_tree().process_frame
-	print("LOG whole frame %.2f ms, process %.2f ms, physics %.2f ms, nodes %d" % [(Time.get_ticks_usec() - a0) / 120000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
-	t.call("crowd", func(): w._crowd(.016))
-	t.call("world process", func(): w._process(.016)); t.call("hero process", func(): w.player.h._process(.016)); t.call("player tick", func(): w.player.tick(.016, Vector2.ZERO, 0.0))
-	for r in rows: print("LOG %-16s %.3f ms" % r)
+	await wait(3.0)
+	var a0 := Time.get_ticks_usec()
+	for i in 120: await get_tree().process_frame
+	print("LOG whole frame %.2f ms, process %.2f ms, physics %.2f ms, nodes %d, bodies %d" % [(Time.get_ticks_usec() - a0) / 120000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.PHYSICS_3D_ACTIVE_OBJECTS)])
+	var L := w.life; var jobs := {"crowd": func(): w._crowd(.016), "life": func(): L.tick(.016, true), "life dogs": func(): _dogs(L), "life cats": func(): _cats(L), "life assign": func(): L.assign(), "one beast": func(): L.dogs[0].b.tick(.016, 1.2), "traffic": func(): w._traffic(.016), "police": func(): w._police(.016), "context": func(): w._context(), "backs tick": func(): w.town.backs.tick(.016, w.outside_pos()), "birds": func(): w.birds.tick(.016, true), "world process": func(): w._process(.016), "hero process": func(): w.player.h._process(.016), "player tick": func(): w.player.tick(.016, Vector2.ZERO, 0.0), "wall ray": func(): w.wall_between(w.player.global_position + Vector3(0, .3, 0), w.player.global_position + Vector3(0, .3, 9))}
+	for nm in jobs:
+		var f: Callable = jobs[nm]; a0 = Time.get_ticks_usec()
+		for i in 60: f.call()
+		print("LOG %-16s %.3f ms" % [nm, (Time.get_ticks_usec() - a0) / 60000.0])
 	for k in ["peds", "hero", "world"]:
 		if k == "peds": for q in w.peds: q.h.ap.active = false; q.h.set_process(false); if q.h.flex: q.h.flex.active = false
 		elif k == "hero": w.player.h.ap.active = false; w.player.h.set_process(false); w.player.h.flex.active = false
@@ -195,3 +198,8 @@ func t_perf() -> void:
 		a0 = Time.get_ticks_usec(); for i in 120: await get_tree().process_frame
 		print("LOG without %s: %.2f ms" % [k, (Time.get_ticks_usec() - a0) / 120000.0])
 	ok(true, "measured")
+
+func _dogs(L: Life) -> void:
+	for d in L.dogs: L._dog(d, .016)
+func _cats(L: Life) -> void:
+	for c in L.cats: L._cat(c, .016)

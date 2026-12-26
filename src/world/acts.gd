@@ -32,6 +32,7 @@ func _do(act: String, d) -> void:
 		"mug": mug(d)
 		"deal": await deal(d)
 		"chat": await chat(d)
+		"pet": await pet(d)
 		"friend": await friend(a, d)
 		"supplier": await supplier()
 		"holdup": await holdup(a)
@@ -453,6 +454,14 @@ func _release(tx: String) -> void:
 	await UI.close_wipe(); w.clear_heat(); w.clear_pcars(); w._drop_inside(); w.burgle = {}; var pl: Dictionary = w.town.places.police; w.place(pl.pos + pl.out * 1.0); w.cam_yaw = atan2(-pl.out.x, -pl.out.z); w.player.arm(); w.player.dead = false; G.s.hp = maxf(G.s.hp, 50); w.refresh_car(); w.refresh(); await UI.open_wipe(); G.save()
 
 # ---------------------------------------------------------------- people
+## A proper fuss for a dog or a cat.
+func pet(a: Dictionary) -> void:
+	var p := w.player; var to: Vector3 = a.p - p.global_position; to.y = 0; p.rotation.y = atan2(-to.x, -to.z); var is_cat: bool = a.b.cat; if a.has("own") and a.own: a.own.wait = 4.5; a.own.minding = a.b
+	a["pet"] = 3.4; if is_cat: a.st = "rest"; a.mood = "sit"; a.t = 9.0
+	p.busy = 3.2; p.h.play("pet"); await get_tree().create_timer(.5).timeout; Au.play("purr" if is_cat else "pant", 1.0, -5.0); await get_tree().create_timer(2.1).timeout; p.h.play("idle")
+	var k := "fuss" + str(a.name); var first: bool = int(G.s.flags.get(k, -9)) != G.s.day; G.s.flags[k] = G.s.day
+	if first: G.s.needs.fun = minf(100, G.s.needs.fun + (7 if not is_cat else 6)); UI.toast(("%s likes you. " % a.name) + (["Good judge of character, supposedly.", "First nice thing all day.", "You needed that more than they did."].pick_random()), UI.TEAL)
+	if a.has("own") and a.own and is_instance_valid(a.own) and randf() < .7: a.own.said = 0.0; a.own.bark(["That's %s. He's a softie." % a.name, "She never does that. %s likes you." % a.name, "Careful, %s will have your chips." % a.name, "Don't stop, you'll never hear the end of it."], 2.6)
 func chat(q: Ped) -> void:
 	q.state = "chat"; var i := await UI.talk("STRANGER", [(CHAT.pick_random() as Array).pick_random()], {look = q.look, choices = ["Tell me about it.", "Compliment them", "Insult their entire bloodline"], col = [UI.TEAL, UI.CORAL, Color("8e5bd0")].pick_random()})
 	if i == 2: q.state = "fight" if q.nerve > .4 else "flee"; UI.toast("\"You WHAT?\"", UI.CORAL); G.s.needs.fun = minf(100, G.s.needs.fun + 5); return

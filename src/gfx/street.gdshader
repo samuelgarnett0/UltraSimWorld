@@ -4,6 +4,8 @@ shader_type spatial;
 global uniform float night;
 global uniform float wet;
 uniform sampler2DArray surf : filter_linear_mipmap, repeat_enable;
+uniform sampler2D leaf : filter_linear_mipmap, repeat_enable;
+varying float dab;
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 instance uniform float ph = 0.0;
 instance uniform vec4 pose = vec4(1.0, 0.0, 0.0, 0.0); // birds: folded 0..1, head down 0..1, beat phase, beat size
@@ -60,6 +62,10 @@ void fragment() {
 	} else if (kind == 9.0) { c *= 1.0 + br * 0.16 + big * 0.20; c = mix(c, c * vec3(0.78, 0.76, 0.74), smoothstep(0.62, 0.30, sh) * 0.5);
 	} else if (kind == 6.0) { c = texture(signs, UV).rgb; c *= 1.0 + big * 0.08;
 	} else if (kind == 8.0) { c *= 1.0 + (texture(surf, vec3(tp * vec2(3.0, 0.4), 1.0)).r - 0.5) * 0.3;
+	} else if (kind == 7.0) {
+		vec3 an = abs(wn); vec2 q = an.x > an.y && an.x > an.z ? wp.zy : (an.y > an.z ? wp.xz : wp.xy); vec3 t = texture(leaf, vec2(q.x, -q.y) * 0.95).rgb;
+		if (clamp(dot(NORMAL, VIEW), 0.0, 1.0) < 0.30 * (1.0 - t.g) * (0.4 + t.r)) discard;
+		dab = t.r - 0.5; c *= mix(0.80, 1.16, t.r) * mix(0.90, 1.0, t.g) + t.b * 0.05;
 	} else if (kind == 0.0) { c *= 1.0 + br * 0.08 + big * 0.10;
 	} else if (kind == 4.0 || kind == 5.0) {
 		float id = raw.r; vec2 hs = raw.gb * 2.0; vec2 u = UV / hs; // u: -1..1 across the pane
@@ -86,5 +92,6 @@ void fragment() {
 void light() {
 	float n = dot(NORMAL, LIGHT); float lit = smoothstep(0.0, 0.10, n) * ATTENUATION;
 	if (kind == 4.0 || kind == 5.0) lit = 0.35 + 0.35 * ATTENUATION;
+	if (kind == 7.0) { float k = n + dab * 0.62; lit = (0.12 * smoothstep(-0.46, -0.38, k) + 0.60 * smoothstep(-0.02, 0.06, k) + 0.36 * smoothstep(0.58, 0.66, k)) * mix(0.42, 1.0, ATTENUATION); }
 	DIFFUSE_LIGHT += LIGHT_COLOR / PI * lit * mix(0.86, 1.04, smoothstep(0.15, 0.75, n));
 }
