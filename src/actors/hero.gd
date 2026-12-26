@@ -87,7 +87,7 @@ func build(l: Dictionary) -> void:
 	_caster(d.cast, d.skin); locks = Locks.new(skel, _ix["head"]); skel.add_child(locks)
 	cloth = ShaderMaterial.new(); cloth.shader = Mats.shader("hero_cloth"); cloth.set_shader_parameter("atlas", load("res://assets/hero/atlas.png")); cloth.set_shader_parameter("folds", load("res://assets/hero/folds.png"))
 	cloth.set_shader_parameter("prop", [Vector4(420, .16, .22, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, .3, 2), Vector4(620, .05, 0, 0), Vector4(460, .16, .14, 0), Vector4(0, 0, .25, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 0, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 1, 1), Vector4(300, .20, .20, 0), Vector4(260, .22, .1, 0), Vector4.ZERO, Vector4(0, 0, .4, 0), Vector4.ZERO, Vector4.ZERO])
-	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair")
+	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair"); hair.set_shader_parameter("shine", preload("res://assets/hero/shine.png"))
 	face = ShaderMaterial.new(); face.shader = Mats.shader("hero_skin"); face.set_shader_parameter("tex", load("res://assets/hero/face.png")); face.set_shader_parameter("shade_map", load("res://assets/hero/faceshade.png"))
 	eyes = ShaderMaterial.new(); eyes.shader = Mats.shader("hero_eyes"); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes.png")); body = cloth
 	mi.set_surface_override_material(0, cloth); locks.material_override = hair; mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)

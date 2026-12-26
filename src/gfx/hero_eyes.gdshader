@@ -13,7 +13,7 @@ void vertex() {
 }
 void fragment() {
 	vec4 t = texture(tex, UV); if (t.a < 0.42) discard;
-	ALBEDO = t.rgb * (part == 2.0 ? 1.18 : (part == 0.0 ? 1.16 : 0.94)); ROUGHNESS = 1.0; NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 0.3, 0.0, 0.0)).xyz + VIEW);
+	ALBEDO = t.rgb * (part == 2.0 ? vec3(1.00, 0.90, 0.88) : vec3(part == 0.0 ? 1.16 : 0.94)); ROUGHNESS = 1.0; NORMAL = normalize((VIEW_MATRIX * vec4(0.0, 0.3, 0.0, 0.0)).xyz + VIEW);
 	EMISSION = mix(part == 2.0 ? t.rgb * mix(0.06, 0.45, night) : vec3(0.0), flash.rgb, flash.a);
 }
 void light() { DIFFUSE_LIGHT += LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? 0.86 * SUN_SHARE : ATTENUATION * 0.7) * (1.0 - flash.a); }

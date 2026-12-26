@@ -16,10 +16,12 @@ var size := 1.0       # of the picture, each way, on top of the cap
 var slow := false     # as small as allowed and still late: fewer pictures
 var worst := 0.0; var stable := 0.0; var bad := 0.0; var hold := 0.0; var ms := 16.7; var gpu := 0.0; var cpu := 0.0; var again := 6.0
 var still := 0.0      # seconds since the screen was last touched
+var trial := false     # the phone test is running: leave everything alone
 var covered := false  # a menu hides the town
 var warm := 0         # 0 cool .. 3 hot
 var room := 0.0       # Android's own figure: 1.0 is where the phone starts slowing itself down
-var _n := 0; var _t := 0.0; var _g := 0.0; var _c := 0.0; var _rid: RID; var label: Label; var size0 := Vector2i.ZERO; var _pm: Variant = null; var _ask := 4.0; var _cool := 0.0; var _fps := 0
+var cores := 0.0; var toil := Toil.new()
+var _n := 0; var _t := 0.0; var _g := 0.0; var _rid: RID; var label: Label; var size0 := Vector2i.ZERO; var _pm: Variant = null; var _ask := 4.0; var _cool := 0.0; var _fps := 0
 
 func _ready() -> void:
 	me = self; process_mode = Node.PROCESS_MODE_ALWAYS; _rid = get_viewport().get_viewport_rid(); RenderingServer.viewport_set_measure_render_time(_rid, true)
@@ -64,12 +66,13 @@ func _hidden() -> bool:
 func _process(d: float) -> void:
 	d /= maxf(Engine.time_scale, .001); still += d; var hid := _hidden()
 	if hid != covered: covered = hid; get_viewport().disable_3d = hid; hold = maxf(hold, 1.0); if G.world: G.world.hush(hid)
+	if trial: return
 	var f := rate(); if f != _fps: _fps = f; hold = maxf(hold, 1.0); if DisplayServer.get_name() != "headless": Engine.max_fps = f
 	_ask -= d; if _ask <= 0.0: _ask = 10.0; _feel()
-	_n += 1; _t += d; _g += RenderingServer.viewport_get_measured_render_time_gpu(_rid); _c += RenderingServer.viewport_get_measured_render_time_cpu(_rid) + RenderingServer.get_frame_setup_time_cpu() + Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+	_n += 1; _t += d; _g += RenderingServer.viewport_get_measured_render_time_gpu(_rid)
 	if _t < .5: return
-	ms = _t / _n * 1000.0; gpu = _g / _n; cpu = _c / _n; _n = 0; _t = 0.0; _g = 0.0; _c = 0.0
-	if label: label.text = "%d FPS   %.1f ms   picture %.1f   game %.1f   %d%%%s" % [roundi(1000.0 / ms), ms, gpu, cpu, roundi(get_viewport().scaling_3d_scale * 100), "" if _pm == null else "   heat %d (%.2f)" % [warm, room]]
+	ms = _t / _n * 1000.0; gpu = _g / _n; var w := toil.since(); cpu = w[0] / _n; cores = w[1] / _n; _n = 0; _t = 0.0; _g = 0.0
+	if label: label.text = "%d FPS of %d   picture %.1f ms   game %.1f ms   all cores %.1f ms   %d%%%s" % [roundi(1000.0 / ms), _fps, gpu, cpu, cores, roundi(get_viewport().scaling_3d_scale * 100), "" if _pm == null else "   heat %d (%.2f)   %d mA" % [warm, room, roundi(toil.milliamps())]]
 	if hold > 0.0: hold -= .5; return
 	if G.world == null or not G.world.live or UI.depth > 0 or DisplayServer.get_name() == "headless": return
 	judge(ms, gpu, cpu, target())

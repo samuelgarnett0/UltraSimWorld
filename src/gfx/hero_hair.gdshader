@@ -6,6 +6,7 @@ stencil_mode write, compare_always, 2;
 uniform vec4 base : source_color = vec4(0.205, 0.230, 0.315, 1.0);
 uniform vec4 sheen : source_color = vec4(0.42, 0.53, 0.70, 1.0);
 uniform vec4 skin : source_color = vec4(0.905, 0.735, 0.615, 1.0); // what shows through clippered hair
+uniform sampler2D shine : filter_linear_mipmap_anisotropic, repeat_enable; // tools/art/hero/shine.py
 uniform vec3 sh3 = vec3(0.0);
 uniform vec4 flash : source_color = vec4(0.0);
 varying vec4 vc; // depth under the hair above, strand, along, outline
@@ -31,13 +32,18 @@ void fragment() {
 	if (!mould) c *= 1.0 - 0.34 * smoothstep(0.80 - edge, 0.80 + edge, ax) * fine; // each lock darkens to its edges
 	float x0 = (h1(sid * 7.0) - 0.5) * 0.8, x1 = x0 + (sid < 0.5 ? 0.55 : -0.55); float w = 0.022 + fwidth(x) * 0.6; float ln = max((1.0 - smoothstep(w, w * 2.0, abs(x - x0 * (1.0 - t * 0.5)))) * smoothstep(0.40, 0.52, t + h1(sid * 5.0) * 0.2) * step(0.45, h1(sid * 37.0)), (1.0 - smoothstep(w, w * 2.0, abs(x - x1))) * smoothstep(0.55, 0.65, t) * step(0.5, h1(sid * 13.0))); if (!mould && !pen) c *= 1.0 - 0.55 * ln * fine * step(t, 0.97) * step(0.01, vc.a);
 	float turn = dot(normalize(wn.xz + 1e-4), normalize(vw.xz + 1e-4)); float st = streaks(x, el, sid, 38.0 + (h1(sid * 3.0) - 0.5) * 12.0, 11.0) * step(0.34, h1(sid * 61.0)) * smoothstep(0.10, 0.65, turn) * smoothstep(0.62, 0.80, vc.r) * step(0.01, vc.a);
-	if (mould) { // one soft ring of shine, its lower edge falling in points
-		float a = x * 60.0 + 4.0, n = floor(a / 11.0), f = abs(fract(a / 11.0) * 2.0 - 1.0), r1 = h1(n * 0.37 + 2.0), r2 = h1(n * 1.7 + 9.0); float lo = 29.0 - (1.0 - f) * (3.0 + 13.0 * r1 * r1), hi = 39.0 + 4.0 * r2 + (1.0 - f) * 3.0; float band = smoothstep(hi + 5.0, hi - 4.0, el) * smoothstep(lo - 1.5, lo + 3.0, el) * smoothstep(0.15, 0.60, r1 + 0.35 * (1.0 - f)) * (0.55 + 0.45 * r2);
-		c = mix(c, sheen.rgb, band * 0.26 * smoothstep(0.35, 0.85, turn) * smoothstep(0.80, 0.90, vc.r)); c *= mix(1.10, 0.92, smoothstep(50.0, -20.0, el));
+	if (mould) { // drawn as on the design sheet: thin lines where locks part, splinters of light in a ring
+		float ac = (vc.a - 0.55) / 0.45, pw = fwidth(ac); float near_ = 1.0 - smoothstep(0.05, 0.22, pw);
+		float el_ = (1.0 - smoothstep(pw * 0.8, pw * 2.0, 1.0 - abs(ac))) * smoothstep(0.26, 0.50, t + h1(sid * 5.0) * 0.18) * (1.0 - smoothstep(0.90, 0.99, t));
+		float a0 = (h1(sid * 7.0) - 0.5) * 1.1, a1 = a0 + (sid < 0.5 ? 0.62 : -0.62), s0 = h1(sid * 23.0) * 0.25; float th = pw * 1.1;
+		float st0 = (1.0 - smoothstep(th * 0.4, th * 1.3, abs(ac - a0 * (1.0 - 0.6 * t) - 0.30 * sin(t * 3.0 + sid * 6.0)))) * smoothstep(0.42 + s0, 0.62 + s0, t) * step(t, 0.96) * step(0.45, h1(sid * 17.0)), st1 = (1.0 - smoothstep(th * 0.3, th * 1.1, abs(ac - a1 * (1.0 - 0.4 * t) - 0.25 * sin(t * 4.0 + sid * 9.0)))) * smoothstep(0.30 + s0, 0.45 + s0, t) * (1.0 - smoothstep(0.62 + s0, 0.80 + s0, t)) * step(0.55, h1(sid * 41.0));
+		c *= mix(1.10, 0.86, smoothstep(48.0, -28.0, el)); vec3 sd = normalize(dFdx(ac) * vec3(1.0, 0.0, 0.0) + dFdy(ac) * vec3(0.0, -1.0, 0.0) + 1e-6); float lit = sd.x * 0.8 + sd.y * 0.3; // which way across the lock runs on screen: its right-hand side falls into shade, in two flat steps
+		float sh = ac * lit; float aw = pw + 0.02; c *= 1.0 - (0.20 * smoothstep(0.18 - aw, 0.18 + aw, sh) + 0.16 * smoothstep(0.62 - aw, 0.62 + aw, sh)) * smoothstep(0.22, 0.60, t) * step(1e-5, pw); c *= 1.0 + 0.10 * smoothstep(-0.35 + aw, -0.35 - aw, sh) * smoothstep(0.30, 0.60, t) * step(1e-5, pw); float front = smoothstep(2.2, 1.6, abs(x)); float g = max(el_ * mix(0.50, 0.75, front), max(st0, st1) * mix(0.28, 0.60, front)) * near_ * step(1e-5, pw); c = mix(c, base.rgb * 0.36, g);
+		float sv = texture(shine, vec2(x / 6.0 + 0.5, (64.0 - el) / 56.0)).r * step(8.5, el) * step(el, 63.5) * smoothstep(0.72, 0.86, vc.r) * smoothstep(0.05, 0.50, turn); c = mix(c, sheen.rgb, (smoothstep(0.18, 0.42, sv) * 0.42 + smoothstep(0.55, 0.85, sv) * 0.36) * (1.0 - g));
 	} else if (pen) c = base.rgb * mix(0.34, 0.72, far);
 	else c = mix(c, sheen.rgb * (0.72 + 0.28 * k), st * mix(0.80, 0.45, far));
 	if (UV.x > 2.5 && !mould) c = mix(skin.rgb * mix(0.62, 1.0, smoothstep(0.42, 0.50, k)), base.rgb * mix(0.62, 1.05, smoothstep(0.42, 0.50, k)), mix(0.42, 0.80, smoothstep(0.02, 0.34, vc.b))); // clippers: a fade from the hairline up
-	ALBEDO = c; vec3 e = rim(c, wn, K, nv, depth) * 0.9;
+	ALBEDO = c; vec3 e = rim(c, wn, K, nv, depth) * (mould ? 0.16 : 0.9);
 	EMISSION = mix(e * mix(1.0, 0.35, night), flash.rgb, flash.a);
 }
 void light() {

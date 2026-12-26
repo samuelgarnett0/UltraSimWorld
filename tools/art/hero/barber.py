@@ -13,7 +13,7 @@ def original(l):
             sp = np.array([S[m[k == j]].mean(0) for j in range(len(ts))]); tv = ts / 500.; tip = sp[-1]; az, el = azel(un(tip - c0)); front = np.exp(-(az / 62) ** 2); a = .84 - .045 * front - .07 * (abs(az) > 75) * ss(5, -25, el) + .05 * ss(20, 50, el) + rg.uniform(-.07, .07) * (el < 30); q = tv[0] + (tv - tv[0]) * a; sq = np.c_[[np.interp(q, tv, sp[:, j]) for j in range(3)]].T; V2[m] = sq[k] + (V[m] - sp[k]) * (.94 if a < .85 else 1); S[m] = sq[k]
         V = V2
     o = dict(V=V, N=N, U=U, C=C, T=T, S=S, G=G, Z=Z)
-    if l < 2: import mould; return mould.whole(o, l, Cut)
+    import sheet_hair; return sheet_hair.whole(o, l, Cut)
     if l == 2: # grown out: the same top, with long layers coming through underneath
         s = Cut(77, dict(ax=.116, ay=.130, zf=.142, zb=.116)); u = s.u
         for y, w, lay, up, m in ((-.150, .0195, .62, -.006, 9), (-.115, .0205, .74, -.003, 9), (-.070, .0195, .86, .000, 8)):
