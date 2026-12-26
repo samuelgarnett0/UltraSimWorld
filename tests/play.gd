@@ -232,6 +232,25 @@ func t_perf() -> void:
 		print("LOG without %s: %.2f ms" % [k, (Time.get_ticks_usec() - a0) / 120000.0])
 	ok(true, "measured")
 
+## Hitches: a run and then a fast drive right across town, looking for any single frame that takes too long.
+func t_hitch() -> void:
+	Engine.time_scale = 1.0; await street(); await wait(3.0); w.crowd()
+	for leg in [["on foot", 6.5, 30.0], ["driving", 22.0, 30.0]]:
+		var path := [Vector3(0, 0, 140), Vector3(0, 0, -40), Vector3(-100, 0, -40), Vector3(-100, 0, -140), Vector3(0, 0, -140), Vector3(0, 0, -240), Vector3(-200, 0, -240), Vector3(-200, 0, 60), Vector3(0, 0, 60), Vector3(0, 0, 270), Vector3(-100, 0, 270)]
+		var seg := 0; var t := 0.0; var ts := []; var worst := []; w.place(path[0]); await wait(.5)
+		while t < leg[2] and seg < path.size() - 1:
+			var a := Time.get_ticks_usec(); await get_tree().process_frame; var ms := (Time.get_ticks_usec() - a) / 1000.0; var dt := 1.0 / 60.0; t += dt
+			var to: Vector3 = path[seg + 1] - w.player.global_position; to.y = 0; if to.length() < 1.0: seg += 1; continue
+			w.player.global_position += to.normalized() * leg[1] * dt; w.cam_yaw = atan2(-to.x, -to.z); ts.append(ms); worst.append([snappedf(ms, .1), Vector3i(w.player.global_position), snappedf(w.slowest[1], .1), w.slowest[0]]); w.slowest = ["", 0.0]
+			if seg == 0 and leg[1] < 10.0 and absf(w.player.global_position.z - 95.0) < .06:
+				var pr := {"player": func(): w.player.tick(.016, Vector2.ZERO, 0.0), "peds": func(): for q in w.peds: if q.visible: q.tick(.016), "crowd": func(): w._crowd(.016), "life": func(): w.life.tick(.016, true), "traffic": func(): w._traffic(.016), "police": func(): w._police(.016), "hazards": func(): w._hazards(.016), "context": func(): w._context(), "buttons": func(): w._buttons(), "camera": func(): w._camera(.016), "follow": func(): w.dn.follow(.016, G.h(), w.player.global_position), "backs": func(): w.town.backs.tick(.016, w.outside_pos()), "parking": func(): w.parking.tick(.016, w.outside_pos()), "gulls": func(): w.gulls.fly(.016, w.outside_pos(), true, Vector3.FORWARD), "birds": func(): w.birds.tick(.016, true), "drift": func(): w.drift.tick(.016, true), "audio": func(): Au.scene(w), "map": func(): TownMap.mark(w.player.global_position, 46.0), "all": func(): w._process(.016)}
+				for k in pr:
+					var u := Time.get_ticks_usec()
+					for i in 40: pr[k].call()
+					print("LOG   %-8s %.3f ms" % [k, (Time.get_ticks_usec() - u) / 40000.0])
+				print("LOG   seen ", w.peds.filter(func(q): return q.visible).size(), " near ", w.peds.filter(func(q): return q.visible and q.global_position.distance_to(w.player.global_position) < 20).size())
+		ts.sort(); worst.sort_custom(func(x, y): return x[0] > y[0]); print("LOG %s: median %.1f ms, 99th %.1f, worst %.1f, over 25 ms: %d of %d" % [leg[0], ts[ts.size() / 2], ts[int(ts.size() * .99)], ts[-1], ts.filter(func(x): return x > 25.0).size(), ts.size()]); for q in worst.slice(0, 8): print("LOG    ", q)
+	ok(true, "measured")
 func _dogs(L: Life) -> void:
 	for d in L.dogs: L._dog(d, .016)
 func _cats(L: Life) -> void:

@@ -52,7 +52,13 @@ const GA := [0.0, .10, .46, .58]
 func _phase(i: int) -> float: return lerpf(lerpf(SW[i] if i < 2 else (SW[i]), TR[i] + (1.0 if i == 3 else 0.0), clampf(gs, 0, 1)), GA[i], clampf(gs - 1.0, 0, 1))
 
 ## Moves the body for one frame. v is the real ground speed, so the feet never slide.
+static var eye: Camera3D; var _ow := 0.0
 func tick(dt: float, v: float) -> void:
+	_ow += dt
+	if eye and is_instance_valid(eye) and is_inside_tree(): # far away or behind you, it only needs working out now and then
+		var far := global_position.distance_squared_to(eye.global_position); var n := 1 if far < 170.0 else (2 if far < 800.0 else 3); if far > 30.0 and not eye.is_position_in_frustum(global_position + Vector3(0, .3, 0)): n = 8
+		if n > 1 and (Engine.get_process_frames() + get_index()) % n != 0: return
+	dt = _ow; _ow = 0.0
 	t += dt; speed = lerpf(speed, v, 1.0 - exp(-dt * 8.0)); var s := scale.x; var V := speed / s; var fr := V * V / (9.8 * H * .85)
 	var g := smoothstep(.55, 1.0, fr) + smoothstep(3.2, 5.0, fr); gs = lerpf(gs, g, 1.0 - exp(-dt * 7.0)); var lam := maxf(.55, 2.4 * pow(maxf(fr, .001), .34)) * H * .85; var go := smoothstep(.02, .16, speed); ph = fposmod(ph + V / lam * dt, 1.0)
 	for k in w: w[k] = lerpf(w[k], want[k], 1.0 - exp(-dt * (6.0 if not k in ["cock", "beg"] else 5.0)))

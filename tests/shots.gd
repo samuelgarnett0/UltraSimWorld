@@ -318,6 +318,12 @@ func s_cost(w: World) -> void:
 	await s_street(w); for i in 6: await get_tree().process_frame
 	var vp := get_viewport().get_viewport_rid(); var RS := RenderingServer
 	for q in [["seen", RS.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadow", RS.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]: print("LOG %s: objects %d, tris %dk, draws %d" % [q[0], RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME), RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+	RS.render_loop_enabled = true
+	for k: float in [0.0, 1.0, 2.0, 4.0]: 
+		get_viewport().mesh_lod_threshold = k
+		for i in 4: await get_tree().process_frame
+		print("LOG lod %.0f: seen %dk, shadow %dk" % [k, RS.viewport_get_render_info(vp, RS.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, RS.viewport_get_render_info(vp, RS.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
+	get_viewport().mesh_lod_threshold = 1.0
 	var cam := get_viewport().get_camera_3d(); var F := cam.get_frustum(); var by := {}
 	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D; if not g.is_visible_in_tree(): continue
