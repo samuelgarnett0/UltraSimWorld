@@ -8,9 +8,9 @@ const SZ := [230.0, 320.0]
 const HW := 4.2
 const PW := 3.0
 const TAR := "85807c"  # worn tarmac
-const SETT := "a59a90" # brick blocks
-const SLAB := "cbbfae" # stone paving
-const KERB := "c3bbae"
+const SETT := "b7aca0" # brick blocks
+const SLAB := "c4baab" # stone paving
+const KERB := "bdb6aa"
 const SEA := -1.5
 const NS_N := ["Ridgeway Road", "Cutler Street", "Victoria Street", "St. Mary Street", "Albert Road", "The Esplanade"]
 const EW_N := ["Gallows Lane", "Station Road", "Queen Street", "King Street", "Market Street", "Custom House Quay", "Nothe Parade", "Hope Road"]
@@ -433,6 +433,22 @@ func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String
 	if b.place != "": places[b.place] = {name = b.name, pos = b.door, out = out, kind = b.place, b = b.id}
 	return b
 
+## Tall old warehouses along the south quay, now homes.
+const WHARF := {a = 8.6, b = 10.4, c = 8.0, d = 9.6, e = 9.0}
+func wharves(a: Vector3, b: Vector3, out: Vector3, street: String, sh: int) -> void:
+	var L := a.distance_to(b); var d := (b - a) / L; var list := []; var sum := 0.0; var i := sh
+	while sum + 4.5 < L: var id: String = ["d", "c", "a", "e", "b", "a", "c", "b", "d", "e", "a"][i % 11]; i += 1; list.append(id); sum += WHARF[id]
+	var sx := L / sum; var t := 0.0
+	for id: String in list:
+		var w: float = WHARF[id] * sx; var pos := a + d * (t + w * .5); t += w; var xf := out_xf(pos, out); var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("bits", "wharf_" + id, 1); var h := far.get_aabb().end.y; var bay := 4 if id == "b" else 3
+		for q in 2:
+			var mi := MeshInstance3D.new(); mi.mesh = far if q else Street.mesh("bits", "wharf_" + id); mi.transform = g; add_child(mi)
+			if q: mi.visibility_range_begin = 60.0
+			else: mi.visibility_range_end = 60.0
+		col_box(xf * Vector3(0, h * .4, 5), Vector3(w, h * .8, 10), xf.basis.get_euler().y); shade(xf, Vector3(0, .02, 0), w, .9, .85); num[street] = num.get(street, 0) + 1
+		var b2 := {id = buildings.size(), kind = "wharf", addr = "%d %s" % [num[street], street], price = int(rng.randf_range(84, 150)) * 1000, pos = xf * Vector3(0, 0, 5), door = xf * Vector3((-.5 + (bay / 2 + .5) / bay) * w, 0, -1.0), out = out, w = w, d = 10.0, h = h, tier = 4, name = "", place = "", dodgy = false}
+		buildings.append(b2)
+
 ## A run of shops from a to b, in order; unknown gaps are filled from a pool until the row is full.
 func row(a: Vector3, b: Vector3, out: Vector3, street: String, ids: Array, pool := []) -> void:
 	Street.mesh("shops", "pub"); var L := a.distance_to(b); var d := (b - a) / L; var list := ids.duplicate(); var sum := 0.0; var i := 0
@@ -694,20 +710,22 @@ static func fillet(pts: PackedVector2Array, radius: float, own := {}) -> PackedV
 	return o
 
 ## A raised pavement with stone kerbs all round. The outline runs so that its inside is on the right-hand side seen from above.
-func pave(pts: PackedVector2Array, col: String, style := 20, kw := .24) -> void:
+func pave(pts: PackedVector2Array, col: String, style := 20, kw := .24, bare := 1e9) -> void: # no kerb along x = bare
 	var mid := Vector2.ZERO; var n := pts.size()
 	for p in pts: mid += p / n
 	var nor := PackedVector2Array()
 	for i in n: var d0 := (pts[i] - pts[(i + n - 1) % n]).normalized(); var d1 := (pts[(i + 1) % n] - pts[i]).normalized(); var h := (d0.orthogonal() + d1.orthogonal()).normalized(); nor.append(h / maxf(.5, h.dot(d1.orthogonal())))
 	var sg := 1.0 if (mid - pts[0]).dot(nor[0]) > 0.0 else -1.0; var ins := PackedVector2Array()
-	for i in n: ins.append(pts[i] + nor[i] * sg * kw)
+	for i in n: ins.append(pts[i] + nor[i] * sg * kw if absf(pts[i].x - bare) > .01 else Vector2(pts[i].x, pts[i].y + signf(mid.y - pts[i].y) * kw))
 	var m: MK = c(Vector3(mid.x, 0, mid.y)).g; m.kind = style; m.noline = 1; var ix := Geometry2D.triangulate_polygon(ins); var cc := Color(col)
 	for i in range(0, ix.size(), 3):
 		var u := ins[ix[i]]; var v := ins[ix[i + 1]]; var w := ins[ix[i + 2]]
 		m.tri_out(Vector3(u.x, 0, u.y), Vector3(v.x, 0, v.y), Vector3(w.x, 0, w.y), Vector3.UP, cc)
 	m.kind = 14; var run := 0.0; var kc := Color(KERB)
 	for i in n:
-		var j := (i + 1) % n; var L := pts[i].distance_to(pts[j]); var A := Vector3(pts[i].x, .012, pts[i].y); var B := Vector3(pts[j].x, .012, pts[j].y); var AI := Vector3(ins[i].x, .012, ins[i].y); var BI := Vector3(ins[j].x, .012, ins[j].y); var out := Vector3(-nor[i].x * sg, 0, -nor[i].y * sg); var dn := Vector3(0, -.145, 0)
+		var j := (i + 1) % n
+		if absf(pts[i].x - bare) < .01 and absf(pts[j].x - bare) < .01: continue
+		var L := pts[i].distance_to(pts[j]); var A := Vector3(pts[i].x, .012, pts[i].y); var B := Vector3(pts[j].x, .012, pts[j].y); var AI := Vector3(ins[i].x, .012, ins[i].y); var BI := Vector3(ins[j].x, .012, ins[j].y); var out := Vector3(-nor[i].x * sg, 0, -nor[i].y * sg); var dn := Vector3(0, -.145, 0)
 		var uv := [Vector2(0, run), Vector2(0, run + L), Vector2(1, run + L), Vector2(1, run)]; run += L
 		quad_to(m, A, B, BI, AI, kc, uv, Vector3.UP); quad_to(m, A + dn, B + dn, B, A, kc.darkened(.16), [Vector2(.5, uv[0].y), Vector2(.5, uv[1].y), Vector2(.1, uv[1].y), Vector2(.1, uv[0].y)], out)
 
@@ -715,7 +733,7 @@ func pave(pts: PackedVector2Array, col: String, style := 20, kw := .24) -> void:
 func paint(pts: PackedVector2Array, dist: float, w: float, col: Color, y := -.114) -> void:
 	for i in pts.size() - 1:
 		var d := (pts[i + 1] - pts[i]).normalized(); var d0 := (pts[i] - pts[i - 1]).normalized() if i > 0 else d; var d2 := (pts[i + 2] - pts[i + 1]).normalized() if i < pts.size() - 2 else d
-		var na := (d0 + d).normalized().orthogonal(); var nb := (d + d2).normalized().orthogonal(); var f := func(p: Vector2, nn: Vector2, q: float) -> Vector3: var r := p + nn * q; return Vector3(r.x, y, r.y)
+		var na := -(d0 + d).normalized().orthogonal(); var nb := -(d + d2).normalized().orthogonal(); var f := func(p: Vector2, nn: Vector2, q: float) -> Vector3: var r := p + nn * q; return Vector3(r.x, y, r.y)
 		var m: MK = c(Vector3(pts[i].x, 0, pts[i].y)).g; m.kind = 23; m.noline = 1
 		quad_to(m, f.call(pts[i], na, dist), f.call(pts[i + 1], nb, dist), f.call(pts[i + 1], nb, dist + w), f.call(pts[i], na, dist + w), col, [], Vector3.UP)
 
@@ -723,10 +741,15 @@ func _pave(k: int, _r: int, x0: float, x1: float, z0: float, z1: float) -> void:
 	var o := PackedVector2Array([Vector2(x0, z1), Vector2(x0, z0)])
 	if _r == 4 and k == 3: # Swan Yard cuts in beside the pub
 		o = PackedVector2Array([Vector2(x0, z1), Vector2(x0, ALLEY[1]), Vector2(ALLEY[2], ALLEY[1]), Vector2(ALLEY[2], ALLEY[0]), Vector2(x0, ALLEY[0]), Vector2(x0, z0), Vector2(x1, z0), Vector2(x1, z1)])
-		pave(fillet(o, 2.0, {1: 1.6, 4: 1.6, 2: 0.0, 3: 0.0}), SLAB); gquad(x0, ALLEY[0], ALLEY[2], ALLEY[1], -.12, 21, SETT); return
+		pave(fillet(o, 2.0, {1: 1.6, 4: 1.6, 2: 0.0, 3: 0.0}), SLAB); gquad(x0, ALLEY[0], ALLEY[2], ALLEY[1], -.12, 21, SETT)
+		for q in [[x0, ALLEY[0] - 1.7], [x0, ALLEY[1]], [x0, z0], [x0, z1 - 2.1]]: gquad(q[0], q[1], q[0] + 2.1, q[1] + 2.1 - (.4 if q[1] < ALLEY[1] and q[1] > z0 else 0.0), -.122, 21, SETT)
+		for z: float in [z0, z1 - 2.1]: gquad(x1 - 2.1, z, x1, z + 2.1, -.122, 4, TAR)
+		return
 	if k < 4: o.append_array([Vector2(x1, z0), Vector2(x1, z1)])
 	else: for i in 13: var z := lerpf(z0, z1, i / 12.0); o.append(Vector2(esp(z) - HW, z))
-	pave(fillet(o, 2.0), SLAB)
+	pave(fillet(o, 2.0), SLAB); var mary := _r in [3, 4]
+	for q in [[x0, z0, k == 3 and mary], [x0, z1 - 2.1, k == 3 and mary], [x1 - 2.1, z0, k == 2 and mary], [x1 - 2.1, z1 - 2.1, k == 2 and mary]]: # road showing in the crook of each rounded corner
+		if k < 4 or q[0] == x0: gquad(q[0], q[1], q[0] + 2.1, q[1] + 2.1, -.122, 21 if q[2] else 4, SETT if q[2] else TAR)
 
 func _ware(rc: Rect2, nm: String, col: String) -> void:
 	for q in 2:
@@ -914,11 +937,11 @@ func _harbour() -> void:
 		_prop(["pots", "bench", "pots", "bin_"][q % 4], Vector3(bx, 0, 163.0), Vector3(0, 0, 1) if q % 4 != 1 else Vector3(0, 0, 1), .6)
 		kit.put("boat", Transform3D(Basis(Vector3.UP, PI / 2 + r2.randf_range(-.15, .15)), Vector3(bx + 8, SEA - .16, 168.6 if q % 2 else 211.6)), Color(["3f63c9", "ff4f5e", "f4f1ea", "2d6f5a", "ffd23f"][q % 5]))
 	# lifting bridge
-	var t: MK = c(Vector3(0, 0, 190)).t; t.kind = 0
+	var t: MK = c(Vector3(0, 0, 190)).t; t.kind = 0; var st := Color("4a6478")
 	for s: float in [-1.0, 1.0]:
-		col_box(Vector3(7.4 * s, .5, 190), Vector3(.2, 1.6, 50)); t.box(Vector3(7.4 * s, 1.0, 190), Vector3(.1, .1, 50), Color("19808a")); t.box(Vector3(7.4 * s, -.5, 190), Vector3(.4, 1.0, 50), Color("19808a"))
-		for q in 26: t.box(Vector3(7.4 * s, .5, 165 + q * 2.0), Vector3(.06, 1.0, .06), Color("19808a"))
-		for zz: float in [182.0, 198.0]: t.box(Vector3(8.6 * s, 1.4, zz), Vector3(2.4, 7.0, 2.4), Color("d8c7a4")); t.cyl(Vector3(8.6 * s, 4.9, zz), Vector3(8.6 * s, 7.0, zz), 1.9, .1, 4, Color("4f5468"))
+		col_box(Vector3(7.4 * s, .5, 190), Vector3(.2, 1.6, 50)); t.box(Vector3(7.4 * s, 1.0, 190), Vector3(.12, .08, 50), st); t.box(Vector3(7.4 * s, .55, 190), Vector3(.05, .05, 50), st); t.box(Vector3(7.4 * s, -.5, 190), Vector3(.4, 1.0, 50), st)
+		for q in 26: t.box(Vector3(7.4 * s, .5, 165 + q * 2.0), Vector3(.06, 1.0, .06), st)
+		for zz: float in [180.0, 200.0]: t.box(Vector3(8.3 * s, -.6, zz), Vector3(1.8, 4.4, 1.8), Color("c9bda6")); t.box(Vector3(8.3 * s, 1.7, zz), Vector3(2.1, .22, 2.1), Color("d8cdb8")); bit("lamppost", Vector3(8.3 * s, 1.8, zz), Vector3(-s, 0, 0), 0.0, 1.1, .7); lamps.append(Vector3(8.3 * s, 5.0, zz))
 	# boats
 	for q in 30:
 		var x := -320.0 + q * 16.5
@@ -930,7 +953,9 @@ func _harbour() -> void:
 		var rc := Rect2(XS[k] + HW + PW, SZ[0] + HW + PW, XS[k + 1] - XS[k] - (HW + PW) * 2, SZ[1] - SZ[0] - (HW + PW) * 2)
 		_pave(0, 9, XS[k] + HW, XS[k + 1] - HW, SZ[0] + HW, SZ[1] - HW); blocks.append(Walk.new(rc.grow(1.4), .55))
 		gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 0, "5f9a4c")
-		front("n", rc, "cott", EW_N[6], {}); front("s", rc, "villa" if k == 1 else ("cott" if k == 2 else "semi"), EW_N[7], {})
+		if k == 1: front("n", rc, "cott", EW_N[6], {})
+		else: wharves(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.end.x, 0, rc.position.y), Vector3.FORWARD, EW_N[6], k)
+		front("s", rc, "villa" if k == 1 else ("cott" if k == 2 else "semi"), EW_N[7], {})
 		for q in 6: _yard(rc)
 	gquad(94.2, 225.8, 176, 330, .005, 0, "5f9a4c"); gquad(-340, 225.8, -204.2, 330, .005, 5, "6a6e7c", 1.0, [Vector2(0, 40), Vector2(130, 40), Vector2(130, -40), Vector2(0, -40)])
 	plot("big", Vector3(-262, 0, 250), Vector3(0, 0, -1), 60, {d = 30, h = 9.0, style = 6, side = 6, col = "8c6a5a", roof = "gable", rh = 3, rs = 9, rc = "7d8494", name = "Weymouth Docks", place = "docks", scol = "15151f", ink = "ffd23f", street = "Nothe Parade", sy = 6})

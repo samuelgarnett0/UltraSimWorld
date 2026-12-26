@@ -17,6 +17,12 @@ func street(w: World, k := "costless", back := 9.0) -> void:
 func s_foot(w: World) -> void: await street(w)
 func s_target(w: World) -> void: # the reference picture: St. Mary Street, a quarter past five
 	w.start(false); w.place(Vector3(-2.5, 0, 79.8)); w.cam_yaw = PI; w.cam_pitch = 0.0; w.player.rotation.y = PI; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45; for i in 60: await get_tree().process_frame
+func s_peds(w: World) -> void: # a row of townsfolk in daylight
+	w.start(false); w.place(Vector3(2.2, 0, 70)); G.s.min = 17.0 * 60; w.cam_yaw = PI; UI.hud.visible = false; await get_tree().process_frame
+	for i in w.peds.size():
+		var p: Ped = w.peds[i]; p.state = "static" if i < 7 else "off"; p.visible = i < 7; p.global_position = Vector3(1.6 - i * .72, Town.height(1.6 - i * .72, 76), 76.0) if i < 7 else Vector3(0, -500, 0); p.rotation.y = 0.0 if OS.get_environment("KEY") != "back" else PI; p.h.play("idle")
+	w.cam_over = [Transform3D(Basis(), Vector3(-.6, 1.35, 71.4)).looking_at(Vector3(-.6, .95, 76)), 40.0]; w.cam.global_transform = w.cam_over[0]
+	for i in 30: await get_tree().process_frame
 func s_street(w: World) -> void: # KEY: x,z,yaw degrees[,hour]
 	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(Vector3(float(q[0]), 0, float(q[1]))); w.cam_yaw = deg_to_rad(float(q[2])); w.cam_pitch = 0.0; w.player.rotation.y = w.cam_yaw; G.s.min = (float(q[3]) if q.size() > 3 else 14.0) * 60; for i in 60: await get_tree().process_frame
 func s_flat(w: World) -> void: await street(w, "flat", 9)

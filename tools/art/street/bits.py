@@ -100,8 +100,11 @@ def clocktower(m): # stone tower with four faces
 def wharf(m, w, fl, col, gab, seed, lod, brick=1, bay=3): # tall gabled quayside building
     r = np.random.default_rng(seed); H_ = fl * 2.9 + .5; hw = w / 2; holes, wins = [], []
     for f in range(fl):
-        for i in range(bay): cx = -hw + w * (i + .5) / bay; ht = 1.55 if f else 1.9; ys = f * 2.9 + (.85 if f else .55); holes.append((cx - .5, cx + .5, ys, ys + ht)); wins.append((cx, ys, 1.0, ht))
+        for i in range(bay):
+            if f == 0 and i == bay // 2: continue
+            cx = -hw + w * (i + .5) / bay; ht = 1.55 if f else 1.9; ys = f * 2.9 + (.85 if f else .55); holes.append((cx - .5, cx + .5, ys, ys + ht)); wins.append((cx, ys, 1.0, ht))
     k = 1 if brick else 2; m.wall(-hw, hw, 0, H_, holes if not lod else [], col, k, seed, 1. if not lod else 9.); [S.sash(m, *q, lod, col, (1, 1), 'd3cab6', 'flat', WH, -.05 if lod else 0.) for q in wins]
+    dx = -hw + w * (bay // 2 + .5) / bay; dc = ['31506a', '6d3a36', '3a5a4c', '2f3338'][seed % 4]; m.box((dx, 1.10, -.05), (1.06, 2.20, .10), dc, .01); [m.box((dx + x * .24, y, -.11), (.34, h_, .02), sh(dc, 1.12), .008) for x in (-1, 1) for y, h_ in ((.55, .72), (1.42, .78))]; m.box((dx, 2.34, -.05), (1.06, .22, .08), '4a5a66', 0); m.kind = 9; m.box((dx, 2.56, -.09), (1.5, .20, .20), 'd3cab6', .01); m.box((dx, .06, -.25), (1.5, .12, .50), 'c2b8a4', .01); [m.box((dx + s * .64, 1.24, -.06), (.18, 2.48, .14), 'd3cab6', .01) for s in (-1, 1)]; m.kind = 0
     for s in (-1, 1): m.push(s * hw, 0, 5, 90 if s < 0 else -90); m.wall(-5, 5, 0, H_, [], sh(col, .96), k, seed + s, 9.); m.pop()
     m.push(0, 0, 10, 180); m.wall(-hw, hw, 0, H_, [], col, k, 0, 9.); m.pop(); m.kind = k
     if gab: rh = w * .46; m.add([(-hw, H_, 0), (hw, H_, 0), (0, H_ + rh, 0)], [(0, 1, 2)], col, None, [(0, H_), (w, H_), (hw, H_ + rh)]); m.kind = 3; sl = np.hypot(hw, rh); [m.quad((s * (hw + .2), H_ - .15, -.25 if s < 0 else 10.2), (s * (hw + .2), H_ - .15, 10.2 if s < 0 else -.25), (0, H_ + rh + .05, 10.2 if s < 0 else -.25), (0, H_ + rh + .05, -.25 if s < 0 else 10.2), '6f757c', [(0, 0), (10.4, 0), (10.4, sl), (0, sl)]) for s in (-1, 1)]; m.kind = 0; S.sash(m, 0, H_ + .55, 1.0, 1.5, 1 if lod else 1, col, (1, 1), 'd3cab6', 'flat', WH, -.05); [m.tube([(s * (hw + .2), H_ - .15, -.26), (0, H_ + rh + .05, -.26)], .09, 'd9d4c8', 4) for s in (-1, 1)]

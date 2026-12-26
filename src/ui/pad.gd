@@ -134,7 +134,7 @@ func _otext(p: Vector2, tx: String, f: Font, sz: int, c: Color, o := 7) -> void:
 
 func _goal() -> void: ## cyan diamond floating over wherever you are headed
 	var w: Node = G.world; var wp: Vector3 = w.waypoint(); if wp == Vector3.INF or w.inside or not w.cam or w.blocked(): return
-	var me: Vector3 = w.outside_pos(); var d := me.distance_to(wp); if d < 6.0: return
+	var me: Vector3 = w.outside_pos(); var d := me.distance_to(wp); if d < 14.0: return
 	var at3 := wp + Vector3(0, 2.6 + minf(d * .02, 2.0), 0); var l: Vector3 = w.cam.global_transform.affine_inverse() * at3; var p: Vector2 = w.cam.unproject_position(at3) * (size / Vector2(w.get_viewport().get_visible_rect().size)); var m := 74.0 + UI.margin()
 	if l.z > -.5: p = Vector2(size.x - m if l.x > 0 else m, size.y * .5)
 	p = p.clamp(Vector2(m, 200), size - Vector2(m, 300)); var r := 8.5 + sin(t * 3.0) * .8; var q := func(k: float) -> PackedVector2Array: return PackedVector2Array([p + Vector2(0, -k * 1.25), p + Vector2(k, 0), p + Vector2(0, k * 1.25), p + Vector2(-k, 0)])
@@ -154,7 +154,7 @@ func _tag() -> void: ## name tag over the nearest door
 	if act != "": var q := r.position + Vector2((W - w2) * .5 + 9, 38); draw_arc(q, 8.5, 0, TAU, 24, Color(UI.RING[0], a), 1.6, true); _text(UI.F_BOLD, q + Vector2(-4.2, 4.4), "A", 12, Color(UI.RING[0], a)); _text(UI.F_BODY, q + Vector2(17, 6), act, 17, Color(UI.PAPER, a))
 
 func _minimap() -> void:
-	var w: Node = G.world; var mr := map_rect(); var c := mr.get_center(); var R := mr.size.x * .5; var pp: Vector3 = w.outside_pos(); var yaw: float = w.cam_yaw; var k := .92 if mode == "foot" else .60 # screen px per metre
+	var w: Node = G.world; var mr := map_rect(); var c := mr.get_center(); var R := mr.size.x * .5; var pp: Vector3 = w.outside_pos(); var yaw: float = w.cam_yaw; var k := .66 if mode == "foot" else .46 # screen px per metre
 	# place name
 	var nm: String = "WEYMOUTH - " + (w.town.street_at(pp) if not w.inside else str(w.in_place.get("name", "FLAT 2B"))).to_upper().replace("STREET", "ST."); var lw := _w(UI.F_TITLE, nm, 19); UI.bar(self, Rect2(c.x, mr.end.y - 32, R + lw + 22, 29), Color(0, 0, 0, .97), 1); _text(UI.F_TITLE, Vector2(c.x + R + 2, mr.end.y - 11), nm, 19)
 	if not TownMap.tex: TownMap.make(w.town)

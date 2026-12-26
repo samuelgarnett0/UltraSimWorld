@@ -7,13 +7,14 @@ const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
 var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}
-var cam_yaw := 0.0; var cam_pitch := -.02; var cam_d := 3.4; var shake := 0.0; var live := false; var bust := 0.0; var hurt_flash := 0.0; var ctx_acts := []; var t := 0.0; var slow := 0.0; var cop_cd := 0.0; var mug_cd := 60.0; var fxq := []; var beacon: MeshInstance3D; var gulls := []; var pops3 := []; var busyact := false; var weather_t := 0.0; var my_car: Car; var npc_scan := 0; var drive_xp := 0.0; var cam_over = null; var scan := 0
+var gulls: Gulls
+var cam_yaw := 0.0; var cam_pitch := -.02; var cam_d := 3.4; var shake := 0.0; var live := false; var bust := 0.0; var hurt_flash := 0.0; var ctx_acts := []; var t := 0.0; var slow := 0.0; var cop_cd := 0.0; var mug_cd := 60.0; var fxq := []; var pops3 := []; var busyact := false; var weather_t := 0.0; var my_car: Car; var npc_scan := 0; var drive_xp := 0.0; var cam_over = null; var scan := 0
 
 func build() -> void:
 	G.world = self; town = Town.new(); add_child(town); town.build(); G.town = town
 	dn = DayNight.new(); add_child(dn); dn.town = town; cam = Camera3D.new(); add_child(cam); cam.far = 2600; cam.fov = 62; cam.near = .08; cam.current = true
 	player = Player.new(); player.w = self; add_child(player); player.dress(); acts = Acts.new(); acts.w = self; add_child(acts)
-	beacon = MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 1.1; cy.bottom_radius = 1.1; cy.height = 7; cy.cap_top = false; cy.cap_bottom = false; beacon.mesh = cy; beacon.material_override = Mats.named("marker"); beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(beacon)
+	gulls = Gulls.new(); add_child(gulls)
 	Mats.named("glow"); quality()
 
 func populate(step := Callable()) -> void:
@@ -28,10 +29,6 @@ func populate(step := Callable()) -> void:
 		var c := Car.make(["hatch", "hatch", "saloon", "saloon", "suv", "van", "sport", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
 	for i in 9: var c := Car.make(["hatch", "saloon", "hatch", "van", "suv", "saloon", "sport", "hatch", "saloon"][i]); add_child(c); parked.append(c); c.town = town; c.global_position = Vector3(0, -120, i * 9)
 	for i in 3: var c := Car.make("police"); add_child(c); pcars.append(c); c.town = town; c.mode = "off"; c.visible = false; c.global_position = Vector3(0, -160, i * 9)
-	for i in 9:
-		var g := MeshInstance3D.new(); var m := MK.new(); m.ball(Vector3.ZERO, Vector3(.12, .1, .34), Color("f7f7f7"), 7, 5); m.box(Vector3(0, .02, -.36), Vector3(.05, .04, .12), Color("ffb030"))
-		for s: float in [-1.0, 1.0]: m.quad(Vector3(0, .05, .12), Vector3(.8 * s, .28, .16), Vector3(.8 * s, .28, .0), Vector3(0, .05, -.16), Color("cfd6e4") if s > 0 else Color("e4e9f2"), [], Vector3.UP); m.tri(Vector3(.8 * s, .28, .16), Vector3(1.15 * s, .1, .2), Vector3(.8 * s, .28, 0), Color("23252f"))
-		g.mesh = m.commit(Mats.toon(0.0)); g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(g); gulls.append([g, r.randf() * 9, r.randf_range(9, 24), r.randf_range(9, 20), Vector3(r.randf_range(150, 230), 0, r.randf_range(-250, 120))])
 	refresh_car()
 
 func quality() -> void:
@@ -78,12 +75,7 @@ func _process(dt: float) -> void:
 	if weather_t < 0: # maritime climate
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
 	dn.apply(G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
-	for g in gulls:
-		g[0].visible = inside == null
-		if inside: continue
-		g[1] += dt * .35; var c: Vector3 = g[4]; var a: float = g[1]; g[0].position = c + Vector3(cos(a) * g[2], g[3] + sin(a * 2.3) * 2, sin(a) * g[2]); g[0].rotation = Vector3(0, -a + PI, .3); g[0].scale.y = 1.0 + sin(t * 7 + g[2]) * 1.6
-	var wp := waypoint(); beacon.visible = false
-	if beacon.visible: beacon.position = wp + Vector3(0, 3.5, 0)
+	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5)
 	Au.scene(self)
 	if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
 

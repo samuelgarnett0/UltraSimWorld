@@ -244,7 +244,7 @@ def finish(m, g, lod):
 def crate(m, x, y, z, w, d, cols, seed, ry=0, c='6f8f5a'): # tray of loose produce
     r = np.random.default_rng(seed); m.push(x, y, z, ry); m.box((0, .07, 0), (w, .14, d), c, 0, '+y'); m.box((0, .06, 0), (w - .04, .10, d - .04), sh(c, .5), 0); n = max(3, int(w * d / .012)); [m.ball((r.uniform(-.5, .5) * (w - .10), .13 + r.uniform(0, .05), r.uniform(-.5, .5) * (d - .10)), r.uniform(.042, .060), cols[r.integers(len(cols))], 5, 4) for _ in range(min(n, 26))]; m.pop()
 def superm(lod=0):
-    m, g = Mesh(77), Mesh(5); w = 14.4; hw = w / 2; r = m.rng; brick, st = 'a5624c', 'd2c8b3'; fr = '3b4350'; navy = '2a3d56'; G0 = 4.75; Y = G0 + 5.3; step = .8 if not lod else 9.
+    m, g = Mesh(77), Mesh(5); w = 14.4; hw = w / 2; r = m.rng; brick, st = 'a5624c', 'd2c8b3'; fr = '3b4350'; navy = '3a4d60'; G0 = 4.75; Y = G0 + 5.3; step = .8 if not lod else 9.
     # brick above, stone-dressed windows
     holes, wins = [], []
     for f, (ys, ht) in enumerate(((G0 + .55, 1.85), (G0 + 3.10, 1.45))):

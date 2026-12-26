@@ -11,7 +11,7 @@ static func build(t: Town) -> void:
 		var a: float = q[0]; var b: float = q[1]; var x := Town.PADW - hw; var o := PackedVector2Array([Vector2(-hw + .02, b), Vector2(-hw + .02, a)]); var r := 1.5
 		for i in 7: var g := i / 6.0 * PI * .5; o.append(Vector2(x - r + sin(g) * r, a + r - cos(g) * r))
 		for i in 7: var g := i / 6.0 * PI * .5; o.append(Vector2(x - r + cos(g) * r, b - r + sin(g) * r))
-		t.pave(o, Town.SLAB)
+		t.pave(o, Town.SLAB, 20, .24, -hw + .02)
 	# double yellow lines down the east kerb, round into Market Street
 	for run in [[-35.8, 55.8, 2.0, 2.0], [64.2, Town.ALLEY[0], 2.0, 1.6], [Town.ALLEY[1], 145.8, 1.6, 2.0]]:
 		var o := PackedVector2Array([Vector2(hw + 14.0, run[0])]); var r: float = run[2]

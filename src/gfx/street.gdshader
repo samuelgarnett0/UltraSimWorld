@@ -5,6 +5,7 @@ global uniform float night;
 global uniform float wet;
 uniform sampler2DArray surf : filter_linear_mipmap, repeat_enable;
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+instance uniform float ph = 0.0;
 varying flat float kind;
 varying flat float aux;
 varying flat vec3 raw;
@@ -17,6 +18,7 @@ vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878
 void vertex() {
 	kind = floor(CUSTOM1.x * 255.0 + 0.5); aux = CUSTOM1.y * 2.55; raw = CUSTOM0.rgb; paint = lin(CUSTOM0.rgb); shade = CUSTOM0.a;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
+	if (kind == 14.0) { float go = smoothstep(-0.2, 0.5, sin(TIME * 0.55 + ph * 6.3)); float b = sin(TIME * 8.5 + ph * 20.0) * go; float ax = abs(VERTEX.x); VERTEX.y += ax * (0.16 + 0.42 * b) + max(ax - 0.35, 0.0) * (0.55 * cos(TIME * 8.5 + ph * 20.0) * go - 0.30); VERTEX.y -= 0.03 * b; }
 	if (kind == 7.0) { float a = sin(TIME * 1.3 + wp.x * 0.9 + wp.z * 0.7) * 0.6 + sin(TIME * 2.9 + wp.x * 2.7 + wp.y * 3.1) * 0.3; VERTEX.xz += vec2(a, a * 0.6) * 0.008; }
 }
 // courses of stone or brick: x = joint line 0..1, y = tone of this one, z = second random
@@ -34,8 +36,8 @@ void fragment() {
 	float br = texture(surf, vec3(tp / 3.1, 1.0)).r - 0.5; float big = texture(surf, vec3(tp / 9.0 + 0.37, 1.0)).r - 0.5; // brush marks
 	float sh = shade;
 	if (kind == 1.0) {
-		vec3 b = bond(UV, vec2(0.232, 0.078), 0.0115, 0.006, a); float near = 1.0 - smoothstep(0.012, 0.045, a);
-		vec3 k = c * (0.90 + 0.20 * b.y); k = mix(k, c * vec3(0.72, 0.68, 0.72), step(0.93, b.z) * 0.75); k = mix(k, c * vec3(1.16, 1.12, 1.02), step(b.z, 0.07) * 0.7);
+		vec3 b = bond(UV, vec2(0.232, 0.078), 0.0115, 0.006, a); float near = 1.0 - smoothstep(0.020, 0.075, a);
+		c = mix(vec3(dot(c, vec3(0.3, 0.55, 0.15))), c, 0.86) * 1.06; vec3 k = c * (0.88 + 0.24 * b.y); k = mix(k, c * vec3(0.72, 0.68, 0.72), step(0.93, b.z) * 0.75); k = mix(k, c * vec3(1.16, 1.12, 1.02), step(b.z, 0.07) * 0.7);
 		c = mix(c, k, near); c = mix(c, c * vec3(0.52, 0.47, 0.47), b.x * 0.80); c *= 1.0 + big * 0.34 + br * 0.10;
 	} else if (kind == 2.0) {
 		c *= 1.0 + br * 0.13 + big * 0.22; float drip = texture(surf, vec3(tp.x / 1.7, tp.y / 26.0, 12.0)).r; c = mix(c, c * vec3(0.80, 0.77, 0.74), smoothstep(0.47, 0.41, drip) * 0.45);

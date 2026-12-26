@@ -3,9 +3,9 @@ extends RefCounted
 ## Every customisable option for a person, plus randomisation for the townsfolk.
 
 const SKINS := ["f7dccb", "f2c9ae", "e6b08d", "d99e78", "c68a5f", "ad7148", "8f5735", "744327", "5a321d", "422416", "efd0b8", "b98a6a"]
-const HAIRS := ["14121a", "2b1c17", "4a2c1c", "74462a", "a56a35", "d3a052", "ecd08a", "b8432a", "7d1f22", "8b8f9c", "dfe3ea", "ff5f6d", "19c3c9", "6a4bd8", "3a7bff", "7bd14a"]
+const HAIRS := ["1a1b22", "2b211e", "4a3226", "6e4a33", "93643f", "b8935a", "d2bb88", "9a4a33", "6b2a28", "84878d", "d5d6d6", "b8606a", "3a8a90", "5f5290", "3f6fae", "7f9a58"]
 const EYES := ["4a2c18", "7a4a22", "3f7d4a", "2f6fb5", "55a7c9", "7d8794", "8a5fc7", "c98a2a", "b03a3a", "14121a"]
-const CLOTH := ["f4f1ea", "1a1c2c", "2a3560", "3f63c9", "19b3b8", "2d8f5a", "8fc63f", "ffd23f", "ff8a3c", "ff4f5e", "b3202f", "6b2350", "8e5bd0", "ff9ecb", "7a5a42", "c9b08a", "8d929f", "4c5160", "566b3a", "e9e4d2"]
+const CLOTH := ["e6e2d8", "23262e", "2c3a52", "46617f", "3f7f86", "44664f", "7f8a58", "c9a857", "b57a4c", "a4574c", "7d3230", "5a3148", "75628f", "c4a0a4", "6d5340", "b3966c", "868b91", "4a4f58", "575f42", "cfc6b2"]
 const HAIR_N := ["Bald", "Buzz cut", "Messy", "Quiff", "Curtains", "Afro", "Dreads", "Long straight", "Bob", "Ponytail", "Bun", "Twin braids", "Big curls", "Mohawk", "Broccoli", "Slick back", "Mullet", "Side shave"]
 const TOP_N := ["T-shirt", "Hoodie", "Tracksuit top", "Shirt & tie", "Bomber jacket", "Tank top", "Jumper", "Long coat", "Polo", "Blazer", "Football shirt", "Work tabard", "Crop top", "Puffer"]
 const LEG_N := ["Skinny jeans", "Joggers", "Cargo trousers", "Shorts", "Suit trousers", "Mini skirt", "Long skirt", "Ripped jeans", "Leggings"]
@@ -33,19 +33,22 @@ static func random(r: RandomNumberGenerator) -> Dictionary:
 	l.height = r.randf(); l.weight = pow(r.randf(), 1.4); l.muscle = r.randf() * 0.8
 	l.skin = r.randi() % SKINS.size(); l.jaw = r.randf()
 	l.eyes = r.randi() % EYE_N.size(); l.eye_col = r.randi() % 8; l.brow = r.randi() % 5; l.mouth = r.randf()
-	l.hair = ([0, 1, 2, 3, 4, 5, 6, 13, 14, 15, 16, 17] if l.sex == 0 else [2, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17]).pick_random()
-	l.hair_col = r.randi() % (11 if r.randf() < 0.85 else HAIRS.size())
+	var age := r.randf() # students, workers, pensioners
+	l.hair = ([1, 2, 3, 4, 5, 6, 13, 14, 15, 16, 17] if l.sex == 0 else [2, 4, 5, 6, 7, 7, 8, 8, 9, 10, 11, 12])[r.randi() % (11 if l.sex == 0 else 12)]
+	l.hair_col = [0, 0, 1, 1, 2, 2, 3, 4, 5, 7][r.randi() % 10] if r.randf() < .93 else 11 + r.randi() % 5
+	if age > .74: l.hair_col = 9 + r.randi() % 2; l.hair = ([0, 1, 15, 3] if l.sex == 0 else [8, 8, 10, 12])[r.randi() % 4]
 	l.beard = [0, 0, 1, 1, 2, 3, 4][r.randi() % 7] if l.sex == 0 else 0
 	l.detail = [0, 0, 0, 1, 3][r.randi() % 5]
-	l.makeup = 0 if l.sex == 0 else [0, 1, 1, 2, 3, 4][r.randi() % 6]
-	l.top = [0, 1, 2, 3, 4, 6, 7, 8, 9, 10, 13][r.randi() % 11]
-	if l.sex == 1 and r.randf() < 0.2: l.top = 12 if r.randf() < 0.4 else 5
-	l.top_col = r.randi() % CLOTH.size(); l.top_col2 = r.randi() % CLOTH.size()
-	l.legs = [0, 0, 1, 2, 4, 7, 3][r.randi() % 7]
-	if l.sex == 1 and r.randf() < 0.35: l.legs = [5, 6, 8][r.randi() % 3]
-	l.legs_col = [1, 2, 17, 14, 18, 16, 15][r.randi() % 7]
-	l.shoes = r.randi() % 4; l.shoes_col = [0, 1, 14, 9, 16][r.randi() % 5]
-	l.hat = [0, 0, 0, 0, 0, 1, 2, 3, 4, 5][r.randi() % 10]; l.hat_col = r.randi() % CLOTH.size()
-	l.glasses = [0, 0, 0, 0, 1, 2, 3][r.randi() % 7]
+	l.makeup = 0 if l.sex == 0 else [0, 1, 1, 2, 0, 0][r.randi() % 6]
+	# it is April on the south coast: coats, jumpers, sensible shoes
+	l.top = [7, 7, 7, 13, 13, 4, 6, 6, 9, 1, 1, 2, 8][r.randi() % 13]
+	var warm := [18, 15, 14, 1, 2, 17, 5, 10, 16, 3, 8, 11, 19, 4]
+	l.top_col = warm[r.randi() % (9 if age > .5 else 14)]; l.top_col2 = [0, 19, 1, 16, 9, 3][r.randi() % 6]
+	l.legs = [0, 0, 0, 4, 4, 2, 1][r.randi() % 7]
+	if l.sex == 1 and r.randf() < .30: l.legs = [6, 8, 8][r.randi() % 3]
+	l.legs_col = [1, 2, 3, 3, 17, 14, 2][r.randi() % 7]
+	l.shoes = [0, 0, 2, 3, 1][r.randi() % 5]; l.shoes_col = [1, 14, 1, 0, 17][r.randi() % 5]
+	l.hat = [0, 0, 0, 0, 0, 0, 0, 1, 2, 3][r.randi() % 10]; l.hat_col = warm[r.randi() % 9]
+	l.glasses = [0, 0, 0, 0, 0, 1, 2][r.randi() % 7]
 	l.voice = r.randi() % 4
 	return l
