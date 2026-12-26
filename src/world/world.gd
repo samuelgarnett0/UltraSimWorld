@@ -383,6 +383,17 @@ func smack(p: Vector3, big: bool) -> void:
 func open_now(k: String) -> bool:
 	if not HOURS.has(k): return true
 	var a: Array = HOURS[k]; var hh := G.h(); return (hh >= a[0] and hh < a[1]) or hh + 24 < a[1]
+## Opening times the way a person would say them.
+func hours(k: String) -> String:
+	if not HOURS.has(k): return "Open all hours"
+	var a: Array = HOURS[k]; var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
+	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
+	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
+const ICON := {exit = "exit", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
+	shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
+static func icon_for(act: String) -> String:
+	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
+	return "study" if p[0] == "class" else ICON.get(p[0], "enter")
 func _drop_inside() -> void:
 	if inside: inside.queue_free(); inside = null
 	town.visible = true; in_home = -1; dn.indoor = false; dazza.visible = true
@@ -442,51 +453,59 @@ func _context() -> void:
 			if b.act in ["shop:chippy", "shop:cafe", "shop:kebab", "shop:offie", "pawn", "bank"] and burgle.is_empty(): o.append(["HOLD THEM UP", "holdup:" + in_key, b, UI.CORAL])
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
-		var shift: bool = on_shift() and town.places.costless.pos.distance_to(pp) < 13.0
-		if shift: o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID])
-		for q in peds + cops + [dazza]:
-			if not q.visible: continue
-			var d: float = q.global_position.distance_to(pp)
-			if shift and o.size() == 1 and d < 6.0 and q in peds and q.state in ["walk", "chat"]: o.append(["PICKPOCKET", "pick", q, UI.CORAL])
-			if shift: continue
-			if d > 2.1 or o.size() > 1: continue
-			if q == dazza: o.append(["TALK TO DAZZA", "friend:dazza", q, Color("5fd35f")]); o.append(["DAZZA'S STOCK", "supplier", q, UI.PAPER])
-			elif q.state in ["down", "dead", "tumble"]: if not q.robbed: o.append(["GO THROUGH POCKETS", "rob", q, UI.CORAL])
-			elif q.cop: pass
+		var shift: bool = on_shift() and town.places.costless.pos.distance_to(pp) < 9.0
+		# whoever you are closest to and facing. Behind somebody's back at a crouch, it is their pocket you are after
+		var who: Ped = null; var wd := 9.0; var fw := -player.global_basis.z
+		for q: Ped in peds + cops + [dazza]:
+			if not q.visible or q.state in ["off", "flee", "fight"]: continue
+			var to: Vector3 = q.global_position - pp; if absf(to.y) > 1.6: continue
+			to.y = 0; var d := to.length(); if d > 2.2: continue
+			var facing := fw.dot(to / maxf(d, .01)); if facing < .35 and d > .8: continue
+			var sc := d - facing * .8 - (1.0 if q == dazza else 0.0); if q.state in ["down", "dead", "tumble"] and q.robbed: continue
+			if sc < wd: wd = sc; who = q
+		if who:
+			var q := who; var back: bool = (q.global_position - pp).normalized().dot(-q.global_basis.z) > .3
+			if q.state in ["down", "dead", "tumble"]: o.append(["GO THROUGH POCKETS", "rob", q, UI.CORAL])
 			elif q.state == "hands": o.append(["TAKE THEIR WALLET", "rob", q, UI.CORAL])
-			elif q.state in ["walk", "chat", "spot"]:
-				var back: bool = (q.global_position - pp).normalized().dot(-q.global_basis.z) > .3
-				if player.sneaking and back: o.append(["PICK POCKET", "pick", q, Color("ff7ab0")])
-				elif q.buyer and G.s.stash.values().any(func(v): return v > 0): o.append(["SELL TO THEM", "deal", q, Color("5fd35f")])
-				elif G.s.weapon != "" and not q.chatted: o.append(["CHAT", "chat", q, UI.PAPER]); o.append(["MUG THEM", "mug", q, UI.CORAL])
-				else: o.append(["CHAT", "chat", q, UI.PAPER])
-		if not shift and o.size() < 2:
-			var pet := life.near_pet(pp); if not pet.is_empty(): o.append(["FUSS " + (pet.name as String).to_upper(), "pet", pet, UI.TEAL])
-		if shift: o.append(["VIEW HOUSING (BEDSITS)", "bedsits", null, UI.TEAL]); o.append(["CHECK SHIFT LOG", "shiftlog", null, UI.PAPER])
-		if o.is_empty():
-			for k in town.places:
+			elif q == dazza: o.append(["TALK TO DAZZA", "friend:dazza", q, UI.ACID]); o.append(["DAZZA'S STOCK", "supplier", q, UI.PAPER])
+			elif q.cop: pass
+			elif player.sneaking and back: o.append(["PICKPOCKET", "pick", q, UI.CORAL, "They haven't noticed you"])
+			elif not player.sneaking:
+				if q.buyer and G.s.stash.values().any(func(v): return v > 0): o.append(["SELL TO THEM", "deal", q, UI.ACID])
+				o.append(["TALK", "chat", q, UI.ACID])
+				if G.s.weapon != "": o.append(["MUG THEM", "mug", q, UI.CORAL])
+		var gate := []
+		if o.is_empty() or o[0][1] != "pick":
+			var k := ""; var kd := 2.4 # the nearest door, not every door in reach
+			for j in town.places: var d: float = town.places[j].pos.distance_to(pp); if d < kd and (j in ["flat", "clock"] or Interior.has(j)): kd = d; k = j
+			if k != "":
 				var pl: Dictionary = town.places[k]
-				if pl.pos.distance_to(pp) > 2.4: continue
-				if k == "flat": o.append(["GO IN: FLAT 2B" if G.s.home < 0 else "FLAT 2B (NOT YOURS NOW)", "flat", pl, UI.ACID])
-				elif k == "clock" : o.append(["BURGER VAN PITCH", "biz:van", pl, UI.PAPER])
-				elif Interior.has(k): o.append([("ENTER " + pl.name.to_upper()) if open_now(k) else "SHUT TILL %d:00" % (HOURS[k][0] % 24), "enter:" + k if open_now(k) else "shut", pl, UI.PAPER])
+				if k == "flat": gate.append(["GO HOME" if G.s.home < 0 else "FLAT 2B", "flat", pl, UI.ACID, "Flat 2B" if G.s.home < 0 else "Not yours any more"])
+				elif k == "clock": gate.append(["BURGER VAN PITCH", "biz:van", pl, UI.PAPER])
+				elif open_now(k): gate.append(["ENTER", "enter:" + k, pl, UI.ACID, pl.name + "  ·  " + hours(k)])
+				else: gate.append(["SHUT", "shut", pl, UI.MUTE, pl.name + "  ·  " + hours(k).trim_prefix("Shut. ")])
+		o = gate + o # a door you are standing at always comes first, whoever else is about
+		if shift and not player.sneaking:
+			o = o.filter(func(e): return not str(e[1]).begins_with("enter")); o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID, "Your shift ends at 18:00"]); o.append(["VIEW HOUSING", "bedsits", null, UI.PAPER]); o.append(["SHIFT LOG", "shiftlog", null, UI.PAPER])
+		elif o.size() < 3:
+			var pet := life.near_pet(pp); if not pet.is_empty(): o.append(["FUSS " + (pet.name as String).to_upper(), "pet", pet, UI.TEAL])
 		if o.is_empty():
 			var bb = null; var bd := 2.3
 			for b in town.buildings: if (b.tier > 0 or G.s.props.has(str(b.id))) and b.kind != "flat": var d: float = b.door.distance_to(pp); if d < bd: bd = d; bb = b
 			if bb:
 				var own: bool = G.s.props.has(str(bb.id))
-				if own: o.append(["GO IN" if not G.s.props[str(bb.id)].let else "LET TO TENANTS", "myhouse", bb, UI.TEAL])
+				if own: o.append(["GO IN" if not G.s.props[str(bb.id)].let else "LET TO TENANTS", "myhouse", bb, UI.ACID, bb.addr])
 				else:
-					if not acts.views.at_door(bb).is_empty(): o.append(["VIEWING: GO IN WITH TOBIAS", "viewing", bb, UI.ACID])
-					var wh := acts.doors.who(bb); var nw: String = (wh.name as String).split(" ")[0].to_upper(); o.append(["KNOCK: %s" % (nw if G.s.flags.has("met%d" % bb.id) else (bb.addr as String).to_upper()), "knock", bb, UI.PAPER])
+					if not acts.views.at_door(bb).is_empty(): o.append(["VIEW IT WITH TOBIAS", "viewing", bb, UI.ACID, bb.addr])
+					var wh := acts.doors.who(bb); var nw: String = (wh.name as String).split(" ")[0].to_upper(); o.append(["KNOCK", "knock", bb, UI.PAPER, ("%s, %s" % [nw.capitalize(), bb.addr]) if G.s.flags.has("met%d" % bb.id) else str(bb.addr)])
 					if int(G.s.flags.get("open%d" % bb.id, -9)) == int(G.s.day): o.append(["THE DOOR'S OPEN", "openhouse", bb, UI.CORAL])
 					elif G.s.flags.has("key%d" % bb.id): o.append(["USE THE KEY", "usekey", bb, UI.TEAL])
 					elif G.s.inv.has("lockpick"): o.append(["PICK THE LOCK", "burgle", bb, UI.CORAL])
 		if o.is_empty():
 			var bk := acts.doors.near_back(pp); if not bk.is_empty(): o.append(["BACK WINDOW" if bk[1] == "win" else "BACK DOOR", "backwin" if bk[1] == "win" else "backdoor", bk[0], UI.CORAL])
 		if o.is_empty():
-			var cl := acts.doors.climbable(); if not cl.is_empty(): o.append(["CLIMB OVER" if cl.top > 1.15 else "VAULT", "climb", cl, UI.ACID])
+			var cl := acts.doors.climbable(); if not cl.is_empty(): o.append(["CLIMB" if cl.top > 1.15 else "HOP OVER", "climb", cl, UI.ACID])
 		if o.is_empty():
-			for c in parked + cars + ([my_car] if my_car else []): if c.visible and c.global_position.distance_to(pp) < 3.1 and absf(c.speed) < 7: o.append(["GET IN" if c.owned or c == my_car else ("NICK IT" if c.mode == "parked" else "DRAG THEM OUT"), "car", c, UI.ACID if c.owned else UI.CORAL]); break
-		if o.is_empty(): var st := parking.close(pp); if st: o.append(["NICK IT", "car", st, UI.CORAL])
-	ctx_acts = o; UI.pad.ctx = o.map(func(a): return {label = a[0], col = a[3]})
+			for c in parked + cars + ([my_car] if my_car else []): if c.visible and c.global_position.distance_to(pp) < 3.1 and absf(c.speed) < 7: o.append(["GET IN" if c.owned or c == my_car else ("STEAL CAR" if c.mode == "parked" else "DRAG THEM OUT"), "car", c, UI.ACID if c.owned else UI.CORAL]); break
+		if o.is_empty(): var st := parking.close(pp); if st: o.append(["STEAL CAR", "car", st, UI.CORAL])
+	ctx_acts = o.slice(0, 4); UI.pad.ctx = ctx_acts.map(func(a): var ent: String = a[1]; return {label = a[0], col = a[3], sub = a[4] if a.size() > 4 else "", icon = icon_for(ent), who = a[2] if a[2] is Node3D else null, bad = ent == "shut", place = ent.trim_prefix("enter:") if ent.begins_with("enter:") or ent == "flat" else (town.places.find_key(a[2]) if ent == "shut" else "")})

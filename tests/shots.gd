@@ -383,3 +383,18 @@ func s_floors(w: World) -> void:
 			if out.is_empty(): continue
 			names.append(str(n.name) + ":" + (mt as ShaderMaterial).shader.resource_path.get_file().get_basename() if mt is ShaderMaterial else str(n.name)); f.store_32(out.size() / 3); f.store_buffer(out.to_byte_array())
 	f.close(); print("LOG floors ", names.size(), " ", ProjectSettings.globalize_path("user://floors.bin"))
+
+## The controls in each situation: near a door, open or shut, a person, crouched behind them, a car. KEY: door,hour | talk | pick | fight | drive | fence
+func s_hud(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); await street(w); var P := w.player; G.s.cash = 1240.5
+	var bare := func() -> void: for c in w.cars: c.global_position = Vector3(0, -80, 0); c.mode = "off"
+	if q[0] == "door": G.s.min = float(q[2]) * 60.0; var pl: Dictionary = w.town.places[q[1]]; w.place(pl.pos + pl.out * 1.3); w.cam_yaw = atan2(pl.out.x, pl.out.z) + .35; P.rotation.y = atan2(pl.out.x, pl.out.z)
+	elif q[0] in ["talk", "pick", "mug"]:
+		var pd: Ped = w.peds[1]; pd.reset(); pd.resident = false; pd.spot = -1; pd.state = "static" if q[0] != "pick" else "spot"; pd.at = Vector3(1.0, 0, 60); pd.doing = "phone"; pd.facing = Vector3(0, 0, 1); pd.visible = true; pd.global_position = pd.at; w.place(Vector3(1.0, 0, 58.9)); P.rotation.y = PI; w.cam_yaw = PI + .3; pd.rotation.y = 0.0 if q[0] != "pick" else PI
+		if q[0] == "pick": P.sneaking = true
+		if q[0] == "mug": G.s.inv = {knife = 1, bat = 1}; G.s.weapon = "knife"; P.arm()
+	elif q[0] == "drive": var c := Car.make("hatch"); w.add_child(c); c.town = w.town; c.global_position = Vector3(-60, 0, -41.6); c.rotation.y = PI / 2; w.enter(c)
+	elif q[0] == "fence":
+		for b in w.town.buildings: if b.has("back") and not (b.back as Dictionary).is_empty() and b.pos.distance_to(Vector3(-100, 0, -60)) < 70.0: print("LOG ", b.back.keys(), " ", b.pos); break
+	bare.call(); for i in 40: await get_tree().process_frame
+	print("LOG ", w.ctx_acts.map(func(a): return [a[0], a[4] if a.size() > 4 else ""]))

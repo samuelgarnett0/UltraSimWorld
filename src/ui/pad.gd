@@ -20,39 +20,67 @@ var boss := 0.0
 var map_t := -1.0; var map_p := Vector2.ZERO
 var label3 := {}          # name tag floating over a place: {pos, name, act}
 var _sm := 0.0
+var running := false; var _rest := 0.0 # one tap on RUN keeps you running until you stop, so the thumb is free to look around
 
 func _ready() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; G.money.connect(func(d, _x): cash_flash = 2.2; cash_d = (cash_d if cash_flash > 1.6 else 0.0) + d)
-func reset() -> void: stick_id = -1; look_id = -1; btn_ids.clear(); held.clear(); hit.clear(); move = Vector2.ZERO; look = Vector2.ZERO
+func reset() -> void: running = false; stick_id = -1; look_id = -1; btn_ids.clear(); held.clear(); hit.clear(); move = Vector2.ZERO; look = Vector2.ZERO
 func xp_pop(k: String, a: int) -> void:
 	for p in pops: if p.k == k and p.t < 1.0: p.a += a; p.t = 0.0; return
 	pops.append({k = k, a = a, t = 0.0}); if pops.size() > 4: pops.pop_front()
 func tip(s: String, secs := 5.0) -> void: hint = s; hint_t = secs
 
-func buttons() -> Array: # [id, centre, radius, icon, colour when lit]
-	var s := size; var m := UI.margin(); var r := Vector2(s.x - m, s.y - 26); var o := []; var ph := ["phone", Vector2(s.x - m - 26, 262), 25, "phone", UI.ACID]
+## How big a thumb-sized thing is on this screen: the same few millimetres whether the phone is open or shut.
+var _k := 1.0
+func fit() -> void:
+	_k = 1.0; if not OS.has_feature("mobile"): return
+	var per := 25.4 / maxf(120.0, DisplayServer.screen_get_dpi()) * DisplayServer.window_get_size().x / maxf(1.0, size.x); _k = clampf(.108 / per, .92, 1.30)
+func buttons() -> Array: # [id, centre, radius, icon, name under it]
+	var s := size; var m := UI.margin(); var k := _k; var r := Vector2(s.x - m + 4.0, s.y - 30.0); var o := []; var ph := ["phone", Vector2(s.x - m - 26, maxf(262.0, stats_y + 40.0)), 25, "phone", "PHONE"]; var w: Node = G.world
 	if mode == "foot":
-		if G.world and G.world.inside: return [ph]
-		o = [["attack", r + Vector2(-52, -226), 46, {"": "fist", "bat": "bat", "crowbar": "bat", "knife": "blade", "pistol": "gun"}.get(G.s.weapon, "fist"), UI.CORAL], ["run", r + Vector2(-158, -206), 36, "run", UI.ACID], ["dodge", r + Vector2(-134, -290), 32, "dodge", UI.ACID], ["jump", r + Vector2(-50, -324), 32, "jump", UI.ACID], ["sneak", r + Vector2(-244, -196), 30, "sneak", UI.ACID]]
-		if _weapons().size() > 0: o.append(["swap", r + Vector2(-216, -276), 26, "swap", UI.ACID])
-	elif mode == "car": o = [["gas", r + Vector2(-62, -100), 60, "gas", UI.ACID], ["brake", r + Vector2(-192, -66), 48, "brake", UI.CORAL], ["hand", r + Vector2(-184, -180), 36, "hand", UI.ACID], ["horn", r + Vector2(-60, -226), 32, "horn", UI.ACID], ["exit", r + Vector2(-282, -48), 34, "exit", UI.ACID]]
+		if w and w.inside: return [ph]
+		o = [["run", r + Vector2(-60, -66) * k, 52 * k, "run", "RUN"], ["attack", r + Vector2(-172, -54) * k, 43 * k, {"": "hit", "bat": "bat", "crowbar": "bar", "knife": "knife", "pistol": "gun"}.get(G.s.weapon, "hit"), {"pistol": "SHOOT", "": "HIT"}.get(G.s.weapon, "SWING")], ["jump", r + Vector2(-66, -182) * k, 42 * k, "jump", "JUMP"], ["sneak", r + Vector2(-172, -158) * k, 40 * k, "sneak", "CROUCH"]]
+		if w and w.live and w.fighting(): o.append(["dodge", r + Vector2(-272, -84) * k, 39 * k, "dodge", "DODGE"])
+		if _weapons().size() > 0: o.append(["swap", r + Vector2(-268, -(176 if o.size() > 4 else 66)) * k, 31 * k, "swap", "WEAPON"])
+	elif mode == "car": o = [["gas", r + Vector2(-66, -76) * k, 60 * k, "gas", "GO"], ["brake", r + Vector2(-194, -58) * k, 48 * k, "brake", "BRAKE"], ["hand", r + Vector2(-176, -166) * k, 37 * k, "drift", "HANDBRAKE"], ["horn", r + Vector2(-62, -202) * k, 34 * k, "horn", "HORN"], ["exit", r + Vector2(-300, -46) * k, 36 * k, "exit", "GET OUT"]]
 	o.append(ph); return o
 func _weapons() -> Array: return ["bat", "crowbar", "knife", "pistol"].filter(func(w): return G.s.inv.has(w))
-func ctx_text(i: int) -> String: return str(ctx[i].label)
-func ctx_rect(i: int) -> Rect2: ## action list, bottom right, first action on top
-	var n := ctx.size(); var h := 36.0; var w := UI.F_TITLE.get_string_size(ctx_text(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 62.0; var x := size.x - UI.margin() - maxf(190.0, _ctx_w()); return Rect2(x, size.y - 26 - (n - i) * 44.0, w, h)
-func _ctx_w() -> float:
-	var w := 0.0
-	for c in ctx: w = maxf(w, UI.F_TITLE.get_string_size(str(c.label), HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x + 62.0)
-	return w
+
+# ---- what you can do right here: the likeliest thing nearest your thumb, anything else stacked above it
+var born := {}; var tapped := ""; var tap_t := 0.0; var stats_y := 200.0
+func ctx_rect(i: int) -> Rect2:
+	var k := _k; var big := i == 0; var c: Dictionary = ctx[i]; var h := (66.0 if big else 50.0) * k; var w := maxf(_w(UI.F_TITLE, str(c.label), int((29 if big else 22) * k)), _w(UI.F_BODY, str(c.get("sub", "")), int(16 * k))) + (h + 46.0 * k)
+	var base := size.y - (30.0 if (G.world and G.world.inside) else 30.0 + 238.0 * k); var y := base - 66.0 * k - (0.0 if big else 8.0 * k + (i - 1) * 56.0 * k + 50.0 * k); return Rect2(size.x - UI.margin() - w, y, w, h)
+func _ctx_draw() -> void:
+	for i in ctx.size():
+		var c: Dictionary = ctx[i]; var id := str(c.label); if not born.has(id): born[id] = t
+		var r := ctx_rect(i); var u := clampf((t - float(born[id])) * 6.0 - i * .25, 0.0, 1.0); var e := 1.0 - pow(1.0 - u, 3) * (1.0 - 1.4 * u) ; var k := _k; var big := i == 0; r.position.x += (1.0 - e) * (r.size.x + 60.0)
+		var hot := tapped == id and t - tap_t < .22; var cut := r.size.y * .30; var col: Color = c.get("col", UI.ACID); if col == UI.PAPER: col = UI.ACID
+		var P := func(q: Rect2) -> PackedVector2Array: var z := q.size.y * .30; return PackedVector2Array([q.position + Vector2(z, 0), q.position + Vector2(q.size.x, 0), q.end - Vector2(z, 0), q.position + Vector2(0, q.size.y)])
+		draw_colored_polygon(P.call(Rect2(r.position + Vector2(-5, 6) * k, r.size)), Color(col, .85) if big else Color(0, 0, 0, .35)); draw_colored_polygon(P.call(r), col if hot else Color(.012, .016, .024, .97))
+		var ic := r.size.y; var tile := Rect2(r.end.x - ic - 6.0 * k, r.position.y, ic + 6.0 * k, r.size.y); draw_colored_polygon(P.call(tile), Color.BLACK if hot else col); Icons.put(self, c.get("icon", "enter"), tile.get_center(), ic * .36, col if hot else Color(.012, .016, .024))
+		var fg := Color.BLACK if hot else UI.PAPER; var x := r.position.x + cut + 12.0 * k; var sub := str(c.get("sub", "")); var fs := int((29 if big else 22) * k)
+		_text(UI.F_TITLE, Vector2(x, r.position.y + (r.size.y * (.50 if sub != "" else .5) + (fs * .36 if sub == "" else 3.0 * k))), id, fs, fg)
+		if sub != "": _text(UI.F_BODY, Vector2(x, r.end.y - 10.0 * k), sub, int((16 if big else 13) * k), Color(fg, .82) if hot else (Color("9fdde6") if not c.get("bad", false) else Color("ff9aa0")))
+	for id in born.keys(): if not ctx.any(func(c): return str(c.label) == id): born.erase(id)
+func _who() -> void: ## a chevron over whoever the prompt is about
+	var w: Node = G.world; if ctx.is_empty() or w.inside: return
+	var q = ctx[0].get("who"); if not (q is Node3D) or not is_instance_valid(q) or not w.cam: return
+	var at3: Vector3 = q.global_position + Vector3(0, 2.02, 0); if w.cam.is_position_behind(at3): return
+	var p: Vector2 = w.cam.unproject_position(at3) * (size / Vector2(w.get_viewport().get_visible_rect().size)) + Vector2(0, -6 + sin(t * 5.0) * 3.0); var g := func(z: float) -> PackedVector2Array: return PackedVector2Array([p + Vector2(-z, -z * .9), p + Vector2(0, -z * .35), p + Vector2(z, -z * .9), p + Vector2(0, z * .7)])
+	draw_colored_polygon(g.call(17.0), Color(0, 0, 0, .9)); draw_colored_polygon(g.call(11.5), ctx[0].get("col", UI.ACID) if ctx[0].get("col", UI.ACID) != UI.PAPER else UI.ACID)
 func map_rect() -> Rect2: var d := 184.0; return Rect2(UI.margin() - 4, size.y - d - 20, d, d)
 
 func _input(e: InputEvent) -> void:
 	if UI.depth > 0 or not UI.hud.visible: return
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			for i in ctx.size(): if ctx_rect(i).grow(5).has_point(e.position): hit["ctx%d" % i] = true; Au.play("tick"); return
+			for i in ctx.size(): if ctx_rect(i).grow(4).has_point(e.position): hit["ctx%d" % i] = true; tapped = str(ctx[i].label); tap_t = t; Au.play("tick"); return
 			if map_rect().get_center().distance_to(e.position) < 92: map_t = t; map_p = e.position
-			for b in buttons(): if e.position.distance_to(b[1]) < b[2] * 1.18: btn_ids[e.index] = b[0]; held[b[0]] = true; hit[b[0]] = true; return
+			for b in buttons(): if e.position.distance_to(b[1]) < b[2] * 1.14:
+				btn_ids[e.index] = b[0]; hit[b[0]] = true
+				if b[0] != "run": held[b[0]] = true; return
+				running = not running; held.erase("run"); if running: held.run = true
+				return
 			if e.position.x < size.x * .45 and stick_id < 0: stick_id = e.index; stick_o = e.position; stick_p = e.position
 			elif look_id < 0: look_id = e.index
 		else:
@@ -60,12 +88,12 @@ func _input(e: InputEvent) -> void:
 			if map_t >= 0 and t - map_t < .3 and e.position.distance_to(map_p) < 14: hit["map"] = true; Au.play("tick")
 			map_t = -1.0
 			if e.index == look_id: look_id = -1
-			if btn_ids.has(e.index): var b = btn_ids[e.index]; btn_ids.erase(e.index); held.erase(b)
+			if btn_ids.has(e.index): var b = btn_ids[e.index]; btn_ids.erase(e.index); if b != "run": held.erase(b)
 	elif e is InputEventScreenDrag:
 		if e.index == stick_id:
 			stick_p = e.position; var d := stick_p - stick_o; if d.length() > 74: stick_o = stick_p - d.normalized() * 74
 			move = (d / 66.0).limit_length(1.0); if move.length() < .14: move = Vector2.ZERO
-		elif e.index == look_id or (btn_ids.has(e.index) and btn_ids[e.index] in ["attack", "gas"]): look += e.relative
+		elif e.index == look_id or (btn_ids.has(e.index) and btn_ids[e.index] in ["attack", "gas", "run"]): look += e.relative
 	elif e is InputEventKey and not e.echo:
 		var k := {KEY_SPACE: "jump", KEY_SHIFT: "run", KEY_CTRL: "sneak", KEY_F: "attack", KEY_Q: "dodge", KEY_E: "ctx0", KEY_R: "ctx1", KEY_TAB: "phone", KEY_X: "exit", KEY_W: "gas", KEY_S: "brake", KEY_M: "map"}
 		if k.has(e.keycode): if e.pressed: held[k[e.keycode]] = true; hit[k[e.keycode]] = true
@@ -79,6 +107,8 @@ func _process(d: float) -> void:
 	t += d; cash_flash = maxf(0, cash_flash - d); hint_t = maxf(0, hint_t - d)
 	for p in pops: p.t += d
 	pops = pops.filter(func(p): return p.t < 2.6)
+	if running: _rest = _rest + d if move.length() < .1 else 0.0; if _rest > .5 or mode != "foot": running = false; _rest = 0.0; held.erase("run")
+	if int(t * 2.0) != int((t - d) * 2.0): fit()
 	if UI.hud.visible: queue_redraw()
 
 func _w(f: Font, tx: String, z: int) -> float: return f.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
@@ -91,7 +121,7 @@ func _star5(c: Vector2, r: float, on: bool, col: Color) -> void:
 
 func _draw() -> void:
 	var s := size; var m := UI.margin(); if not G.world or not G.world.live: return
-	var tl := m; var blk := Color(0, 0, 0, .97); _goal(); _tag()
+	var tl := m; var blk := Color(0, 0, 0, .97); _goal(); _tag(); _who()
 	# date and time
 	var dt: Array = G.date(); var tx := "%s %d %s | %s" % [dt[2], dt[0], dt[1], G.clock()]; var w := _w(UI.F_TITLE, tx, 27); UI.bar(self, Rect2(0, 24, tl + w + 22, 40), blk, 1, UI.ACID); _text(UI.F_TITLE, Vector2(tl, 54), tx, 27)
 	# current job
@@ -115,7 +145,7 @@ func _draw() -> void:
 	for q in [["hunger", "FED"], ["energy", "ENERGY"], ["hygiene", "CLEAN"], ["fun", "FUN"], ["social", "SOCIAL"]]: var v: float = G.s.needs[q[0]]; if v < 36: rows.append(["%s: %d%%" % [q[1], int(v)], UI.ACID if v > 18 else UI.CORAL])
 	if G.s.dirty > 0: rows.append(["DIRTY CASH: " + G.gbp(G.s.dirty), UI.PAPER])
 	for q in rows: w = _w(UI.F_BOLD, q[0], 17); UI.bar(self, Rect2(x - w - 20, ry, s.x - x + w + 20, 25), blk, -1); _text(UI.F_BOLD, Vector2(x - w, ry + 18.5), q[0], 17, q[1]); ry += 30
-	_minimap()
+	stats_y = ry; _minimap()
 	for i in pops.size(): # skill points
 		var p: Dictionary = pops[i]; var a := clampf((2.6 - p.t) * 2, 0, 1); var e := minf(1, p.t * 6); tx = "+%d %s" % [p.a, DB.SKILLS[p.k][0].to_upper()]; w = _w(UI.F_BOLD, tx, 18); var y := 224.0 + (i + maxi(0, rows.size() - 2)) * 31; UI.bar(self, Rect2(x - (w + 26) * e, y, w + 26 + m, 26), Color(0, 0, 0, .9 * a), -1); draw_rect(Rect2(x - w * e - 8, y + 6, 3, 14), Color(Color(DB.SKILLS[p.k][2]), a)); _text(UI.F_BOLD, Vector2(x - w * e, y + 19.5), tx, 18, Color(UI.PAPER, a))
 	if target_hp >= 0:
@@ -124,9 +154,9 @@ func _draw() -> void:
 	# controls
 	if stick_id >= 0: draw_circle(stick_o, 70, Color(0, 0, 0, .22)); draw_arc(stick_o, 70, 0, TAU, 48, Color(UI.PAPER, .55), 2.5, true); draw_circle(stick_o + (stick_p - stick_o).limit_length(62), 29, Color(0, 0, 0, .60)); draw_arc(stick_o + (stick_p - stick_o).limit_length(62), 29, 0, TAU, 36, UI.PAPER, 2.5, true)
 	for b in buttons():
-		var on: bool = held.has(b[0]) or (b[0] == "sneak" and G.world.player.sneaking); var r: float = b[2] * (.93 if on else 1.0); draw_circle(b[1], r, Color(b[4], .92) if on else Color(0, 0, 0, .58), true, -1, true); draw_arc(b[1], r, 0, TAU, 48, UI.PAPER, 2.2, true); _glyph(b[3], b[1], r * .78, UI.INK if on else UI.PAPER)
-	for i in ctx.size(): # the action list: A, X, Y, B
-		var r := ctx_rect(i); var col: Color = UI.RING[mini(i, 3)]; draw_rect(r, blk); var c := r.position + Vector2(24, r.size.y * .5); draw_arc(c, 11.5, 0, TAU, 32, col, 2.0, true); var l: String = ["A", "X", "Y", "B"][mini(i, 3)]; _text(UI.F_BOLD, c + Vector2(-_w(UI.F_BOLD, l, 16) * .5, 5.8), l, 16, col); _text(UI.F_TITLE, r.position + Vector2(45, 25.5), ctx_text(i), 22)
+		var on: bool = held.has(b[0]) or (b[0] == "sneak" and G.world.player.sneaking); var r: float = b[2] * (.94 if on else 1.0); var c: Vector2 = b[1]; draw_circle(c, r, UI.ACID if on else Color(.012, .016, .024, .72), true, -1, true); draw_arc(c, r - 1.0, 0, TAU, 56, UI.PAPER if not on else Color.BLACK, 2.6, true); Icons.put(self, b[3], c - Vector2(0, r * .13), r * .56, Color(.012, .016, .024) if on else UI.PAPER)
+		var fs := int(clampf(b[2] * .38, 14.0 * _k, 19.0 * _k)); var lw := _w(UI.F_TITLE, b[4], fs); var lr := Rect2(c.x - lw * .5 - 9.0, c.y + r - fs * .92, lw + 18.0, fs + 5.0); UI.bar(self, lr, Color(.012, .016, .024), 1, Color(0, 0, 0, 0), .22); _text(UI.F_TITLE, Vector2(c.x - lw * .5 - 1.0, lr.end.y - 4.5), b[4], fs, UI.ACID if on else UI.PAPER)
+	_ctx_draw()
 	if mode == "car" and G.world.player.car: var mph := "%d" % int(absf(G.world.player.car.speed) * 2.6); w = _w(UI.F_TITLE, mph, 46); UI.bar(self, Rect2(s.x * .5 - 74, s.y - 74, 168, 50), blk, 1, UI.ACID); _text(UI.F_TITLE, Vector2(s.x * .5 + 16 - w, s.y - 33), mph, 46); _text(UI.F_BOLD, Vector2(s.x * .5 + 24, s.y - 34), "MPH", 19, UI.ACID)
 
 func _glyph(k: String, c: Vector2, r: float, col: Color) -> void: TownMap.icon(self, k, c, r, col, Color(0, 0, 0, 0), false)
@@ -146,12 +176,12 @@ func _tag() -> void: ## name tag over the nearest door
 	var best := ""; var bd := 15.0
 	for id in w.town.places: var d: float = w.town.places[id].pos.distance_to(w.player.global_position); if d < bd and w.town.places[id].kind != "sight": bd = d; best = id
 	if best == "": return
-	var pl: Dictionary = w.town.places[best]; var wp: Vector3 = pl.pos + Vector3(0, 2.2, 0) - pl.out * .6; if w.cam.is_position_behind(wp): return
-	var p: Vector2 = w.cam.unproject_position(wp) * (size / Vector2(w.get_viewport().get_visible_rect().size)); var a := smoothstep(15.0, 12.0, bd); var nm: String = pl.name.to_upper(); var act := ("Go in" if w.open_now(best) or best == "flat" else "Shut till %d:00" % (World.HOURS[best][0] % 24)) if Interior.has(best) or best == "flat" else ""
-	if best == "costless" and w.open_now(best): act = "Resume Shift / Clock Out" if w.on_shift() else "Start shift / Shop"; nm = "WEYMOUTH SUPERMARKET"
+	var pl: Dictionary = w.town.places[best]; var wp: Vector3 = pl.pos + Vector3(0, 2.2, 0) - pl.out * .6; if w.cam.is_position_behind(wp) or ctx.any(func(c): return c.get("place", "") == best): return
+	var p: Vector2 = w.cam.unproject_position(wp) * (size / Vector2(w.get_viewport().get_visible_rect().size)); var a := smoothstep(15.0, 12.0, bd); var nm: String = pl.name.to_upper(); var act: String = w.hours(best) if Interior.has(best) else ("Your place" if best == "flat" and G.s.home < 0 else "")
+	if p.x < 330.0 + UI.margin() or p.x > size.x - 330.0 - UI.margin() or p.y < 90.0 or p.y > size.y - 60.0: return
 	var w1 := _w(UI.F_TITLE, nm, 18) + 22; var w2 := _w(UI.F_BODY, act, 17) + 28; var W := maxf(w1, w2 if act != "" else 0.0) + 28; var r := Rect2(p.x - W * .5, p.y - 26, W, 54 if act != "" else 32); r.position.x = clampf(r.position.x, UI.margin(), size.x - W - UI.margin())
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(.02, .025, .03, .76 * a); sb.set_corner_radius_all(6); draw_style_box(sb, r); var c := r.position + Vector2((W - w1) * .5 + 6, 17); draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), Color("4fb4e6", a)); _text(UI.F_TITLE, c + Vector2(14, 6.4), nm, 18, Color(UI.PAPER, a))
-	if act != "": var q := r.position + Vector2((W - w2) * .5 + 9, 38); draw_arc(q, 8.5, 0, TAU, 24, Color(UI.RING[0], a), 1.6, true); _text(UI.F_BOLD, q + Vector2(-4.2, 4.4), "A", 12, Color(UI.RING[0], a)); _text(UI.F_BODY, q + Vector2(17, 6), act, 17, Color(UI.PAPER, a))
+	if act != "": var q := r.position + Vector2((W - w2) * .5 + 9, 38); draw_arc(q, 7.5, 0, TAU, 24, Color("9fdde6", a), 1.6, true); draw_line(q, q + Vector2(0, -4.6), Color("9fdde6", a), 1.6, true); draw_line(q, q + Vector2(3.4, 0), Color("9fdde6", a), 1.6, true); _text(UI.F_BODY, q + Vector2(15, 6), act, 17, Color("9fdde6" if w.open_now(best) else "ff9aa0", a))
 
 func _minimap() -> void:
 	var w: Node = G.world; var mr := map_rect(); var c := mr.get_center(); var R := mr.size.x * .5; var pp: Vector3 = w.outside_pos(); var yaw: float = w.cam_yaw; var k := .66 if mode == "foot" else .46 # screen px per metre
