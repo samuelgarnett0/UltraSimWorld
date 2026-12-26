@@ -3,7 +3,7 @@ extends SkeletonModifier3D
 ## Everything the body does on top of its current clip: feet find the ground, eyes follow people, knocks ripple through, small gestures play.
 
 const ACTS := { # seconds, fade in, fade out
-	brace = [.62, .16, .45], barge_r = [.55, .20, .45], barge_l = [.55, .20, .45], stumble = [.85, .15, .55], flinch = [.60, .18, .45], land = [.42, .25, .40], sorry = [1.3, .2, .7], shrug = [1.2, .25, .7],
+	fend_r = [.70, .14, .42], fend_l = [.70, .14, .42], barge_r = [.55, .20, .45], barge_l = [.55, .20, .45], stumble = [.85, .15, .55], graze_r = [.5, .2, .5], graze_l = [.5, .2, .5], clutch = [1.5, .16, .72], back_look = [1.8, .2, .72], flinch = [.60, .18, .45], land = [.42, .25, .40], sorry = [1.3, .2, .7], shrug = [1.2, .25, .7],
 	watch = [2.4, .18, .78], scratch = [2.0, .18, .78], stretch = [3.0, .22, .75], yawn = [2.8, .22, .78], shiver = [2.6, .2, .8], sigh = [2.0, .3, .6], roll = [2.0, .2, .8], pant = [2.8, .15, .8],
 	dust = [1.7, .18, .78], wave = [1.7, .2, .75], point = [1.5, .22, .7], rant = [1.6, .2, .75], nod = [.9, .2, .7], shake = [1.1, .2, .75], around = [3.0, .2, .8], peek = [2.6, .18, .8], cover = [1.0, .2, .65], tap = [1.6, .2, .75]}
 
@@ -14,8 +14,9 @@ var knock_v := Vector2.ZERO
 var tilt := Vector2.ZERO # lean from speeding up, slowing down and turning
 var dip := 0.0
 var dip_v := 0.0
-var wall := 0.0 # hands resting on a wall
-var wall_to := 0.0
+var whip := Vector2.ZERO # the head follows the body a moment later
+var whip_v := Vector2.ZERO
+var st := {} # steps being taken to stay upright
 var aim: Node3D # who or what the head turns towards
 var gaze := Vector2.ZERO
 var feet := true
@@ -37,6 +38,26 @@ func stop() -> void: acts.clear()
 ## Push the body from a direction (world space). About 1 is a nudge, 3 is a clout.
 func shove(dir: Vector3, k: float) -> void:
 	var l := h.global_basis.inverse() * dir; knock_v += Vector2(l.x, -l.z).normalized() * k * 3.2
+## Catch your balance: real steps in the direction of the push. The owner moves by what carry() returns, so planted feet stay put.
+func stagger(dir: Vector3, dist: float, dur := .5) -> void:
+	dir.y = 0; if dir.length() < .01 or dist < .04: return
+	var l := h.global_basis.inverse() * dir; var first := (0 if l.x > 0 else 1) if absf(l.x) > absf(l.z) * .35 else (0 if _t - floorf(_t) < .5 else 1)
+	st = {w = dir.normalized(), d = dist, dur = dur, t = 0.0, n = clampi(ceili(dist / .40), 1, 3), a = first}
+static func _ease(x: float) -> float: return 1.0 - (1.0 - x) * (1.0 - x)
+func carry(dt: float) -> Vector3:
+	if st.is_empty(): return Vector3.ZERO
+	var a: float = st.t / st.dur; st.t += dt; var b: float = minf(1.0, st.t / st.dur); var m: Vector3 = st.w * st.d * (_ease(b) - _ease(a))
+	if st.t > st.dur * 1.0: st = {}
+	return m
+func _step(i: int) -> Vector3: # how far foot i is from where the clip wants it, in body space
+	if st.is_empty(): return Vector3.ZERO
+	var t: float = clampf(st.t / st.dur, 0, 1); var N: int = st.n + 1; var at := 0.0; var up := 0.0
+	for j in N:
+		if (int(st.a) + j) % 2 != i: continue
+		var u := t * N - j; var to: float = st.d * minf(1.0, float(j + 1) / st.n)
+		if u >= 1.0: at = to
+		elif u > 0.0: at = lerpf(at, to, smoothstep(0.0, 1.0, u)); up = sin(u * PI) * (.05 + .10 * minf(1.0, st.d / st.n))
+	return h.global_basis.orthonormalized().inverse() * (st.w * (at - st.d * _ease(t))) + Vector3(0, up, 0)
 func land(v: float) -> void: dip_v -= clampf(v * .22, .3, 2.2); act("land", clampf(v / 9.0, .3, 1.0))
 
 func _process_modification() -> void:
@@ -45,11 +66,13 @@ func _process_modification() -> void:
 	var vel := (o - _lp) / maxf(dt, .001) if _lp != Vector3.ZERO and o.distance_to(_lp) < 2.0 else Vector3.ZERO; _lp = o; var ya := g.basis.get_euler().y
 	vel = _lv.lerp(vel, 1.0 - exp(-dt * 14)); var acc := (vel - _lv) / maxf(dt, .001); _lv = vel; var la := g.basis.inverse() * acc; var turn := wrapf(ya - _ly, -PI, PI) / maxf(dt, .001); _ly = ya
 	var sp := Vector2(vel.x, vel.z).length(); tilt = tilt.lerp(Vector2(clampf(turn * sp * .020, -.24, .24), clampf(-la.z * .016, -.22, .16)), 1.0 - exp(-dt * 7))
-	knock_v += (-knock * 150.0 - knock_v * 15.0) * dt; knock += knock_v * dt; dip_v += (-dip * 190.0 - dip_v * 19.0) * dt; dip += dip_v * dt; wall = lerpf(wall, wall_to, 1.0 - exp(-dt * 10))
+	knock_v += (-knock * 150.0 - knock_v * 15.0) * dt; knock += knock_v * dt; dip_v += (-dip * 190.0 - dip_v * 19.0) * dt; dip += dip_v * dt; whip_v += ((knock - whip) * 90.0 - whip_v * 11.0) * dt; whip += whip_v * dt
 	var hy := dip * .10; var a0 := s.get_bone_global_pose(Human.FT_R); var a1 := s.get_bone_global_pose(Human.FT_L) # where the clip wants the feet
 	# ---- trunk
 	var pit := -tilt.y - knock.y * .55; var rol := tilt.x - knock.x * .55; var br := sin(_t * (3.2 + puff * 5.5)) * (.010 + puff * .035)
-	_add(s, 0, Vector3(pit * .25, 0, rol * .35)); _add(s, 1, Vector3(pit * .45, 0, rol * .35)); _add(s, 2, Vector3(pit * .55 + br, knock.x * .25, rol * .35)); _add(s, 4, Vector3(-pit * .55 - br * .5, 0, -rol * .55))
+	_add(s, 0, Vector3(pit * .25, 0, rol * .35)); _add(s, 1, Vector3(pit * .45, 0, rol * .35)); _add(s, 2, Vector3(pit * .55 + br, knock.x * .25, rol * .35)); var lag := knock - whip; _add(s, 3, Vector3(lag.y * .22, 0, lag.x * .22)); _add(s, 4, Vector3(-pit * .55 - br * .5 + lag.y * .42, lag.x * .30, -rol * .55 + lag.x * .34))
+	var sw := clampf(-knock.y, -.5, .8); var am := minf(1.0, knock.length()) # arms are heavy: they lag the trunk, elbows give
+	if am > .02: _add(s, 5, Vector3(sw * .45, 0, maxf(0.0, -knock.x) * .30 + am * .06)); _add(s, 8, Vector3(sw * .45, 0, -maxf(0.0, knock.x) * .30 - am * .06)); _add(s, 6, Vector3(am * .40, 0, 0)); _add(s, 9, Vector3(am * .40, 0, 0))
 	# ---- gestures
 	var i := 0
 	while i < acts.size():
@@ -61,9 +84,6 @@ func _process_modification() -> void:
 			if b >= 5 and b <= 10: _to(s, b, p[b], w)
 			else: _add(s, b, p[b] * w)
 		i += 1
-	if wall > .01:
-		for q in [[5, Vector3(1.30, 0, .16)], [6, Vector3(.95, 0, -.10)], [7, Vector3(1.10, 0, 0)], [8, Vector3(1.22, 0, -.16)], [9, Vector3(1.05, 0, .10)], [10, Vector3(1.10, 0, 0)]]: _to(s, q[0], q[1], wall)
-		_add(s, 1, Vector3(-.10, 0, 0) * wall); _add(s, 4, Vector3(-.08, 0, 0) * wall)
 	# ---- head and eyes
 	var want := Vector2.ZERO
 	if aim and is_instance_valid(aim) and aim.is_visible_in_tree():
@@ -79,9 +99,11 @@ func _process_modification() -> void:
 			var fp: Vector3 = g * (a0 if k == 0 else a1) * Vector3(0, 0, -.06); var gy: float = Town.height(fp.x, fp.z) if is_nan(floor_y) else floor_y; dl[k] = clampf(gy - base, -.34, .34) if absf(gy - base) < .5 else 0.0
 	for k in 2: _f[k] = lerpf(_f[k], dl[k], 1.0 - exp(-dt * 20))
 	_drop = lerpf(_drop, minf(0.0, minf(_f[0], _f[1])), 1.0 - exp(-dt * 14)); hy += _drop
-	if absf(hy) > .002 or absf(_f[0]) > .003 or absf(_f[1]) > .003 or absf(pit) + absf(rol) > .01 or not acts.is_empty():
+	var s0 := _step(0); var s1 := _step(1)
+	if not st.is_empty(): hy -= .035 * sin(PI * clampf(st.t / st.dur, 0, 1)) * minf(1.0, st.d / .4)
+	if not st.is_empty() or absf(hy) > .002 or absf(_f[0]) > .003 or absf(_f[1]) > .003 or absf(pit) + absf(rol) > .01 or not acts.is_empty():
 		s.set_bone_pose_position(0, s.get_bone_pose_position(0) + Vector3(0, hy, 0))
-		_leg(s, Human.TH_R, Human.SH_R, Human.FT_R, a0, a0.origin + Vector3(0, _f[0], 0)); _leg(s, Human.TH_L, Human.SH_L, Human.FT_L, a1, a1.origin + Vector3(0, _f[1], 0))
+		_leg(s, Human.TH_R, Human.SH_R, Human.FT_R, a0, a0.origin + Vector3(0, _f[0], 0) + s0); _leg(s, Human.TH_L, Human.SH_L, Human.FT_L, a1, a1.origin + Vector3(0, _f[1], 0) + s1)
 
 func _add(s: Skeleton3D, b: int, e: Vector3) -> void: s.set_bone_pose_rotation(b, s.get_bone_pose_rotation(b) * Quaternion.from_euler(e))
 func _to(s: Skeleton3D, b: int, e: Vector3, w: float) -> void: s.set_bone_pose_rotation(b, s.get_bone_pose_rotation(b).slerp(Quaternion.from_euler(e + (Vector3(0, 0, .17) if b == 5 else (Vector3(0, 0, -.17) if b == 8 else Vector3.ZERO))), clampf(w, 0, 1)))
@@ -98,14 +120,21 @@ static func v(x := 0.0, y := 0.0, z := 0.0) -> Vector3: return Vector3(x, y, z)
 static func pose(n: String, t: float, T: float) -> Dictionary:
 	var s := sin(t * TAU)
 	match n:
-		"brace": return {"y": -.05, 0: v(.10), 1: v(.16), 2: v(.12), 4: v(-.10, .35, 0), 5: v(1.45, 0, .10), 6: v(1.05, 0, -.15), 7: v(1.1), 8: v(1.35, 0, -.10), 9: v(1.2, 0, .15), 10: v(1.1)}
-		"barge_r": return {0: v(0, .22, 0), 1: v(0, .20, -.06), 2: v(.04, .30, -.12), 4: v(-.05, -.55, .06), 5: v(-.35, .2, .06), 6: v(.65), 8: v(.40, 0, -.32), 9: v(.70)}
-		"barge_l": return {0: v(0, -.22, 0), 1: v(0, -.20, .06), 2: v(.04, -.30, .12), 4: v(-.05, .55, -.06), 8: v(-.35, -.2, -.06), 9: v(.65), 5: v(.40, 0, .32), 6: v(.70)}
-		"stumble": return {"y": -.11, 0: v(-.16, .1, 0), 1: v(-.26, 0, .08 * s), 2: v(-.18), 4: v(.34), 5: v(.85 + .3 * s, 0, .75), 6: v(.55), 8: v(.70 - .3 * s, 0, -.85), 9: v(.6)}
-		"flinch": return {"y": -.06, 1: v(-.06), 2: v(-.12, .15, 0), 3: v(-.12), 4: v(-.10, .35, .10), 5: v(1.05, 0, .10), 6: v(2.05, 0, -.35), 8: v(.85, 0, -.10), 9: v(2.0, 0, .35)}
-		"land": return {1: v(-.16), 2: v(-.14), 4: v(.16), 5: v(.35, 0, .48), 6: v(.65), 8: v(.35, 0, -.48), 9: v(.65)}
+		# one hand meets the wall at chest height, the shoulder turns in, the face turns away
+		"fend_r": return {"y": -.03, 0: v(0, .18, 0), 1: v(.03, .16, 0), 2: v(.02, .20, -.03), 3: v(0, -.10, 0), 4: v(-.04, -.38, .05), 5: v(.62, .10, .02), 6: v(1.42, 0, -.06), 7: v(.85), 17: v(0, 0, .05)}
+		"fend_l": return {"y": -.03, 0: v(0, -.18, 0), 1: v(.03, -.16, 0), 2: v(.02, -.20, .03), 3: v(0, .10, 0), 4: v(-.04, .38, -.05), 8: v(.62, -.10, -.02), 9: v(1.42, 0, .06), 10: v(.85), 18: v(0, 0, -.05)}
+		# the shoulder that was hit goes back, that arm tucks against the ribs, the eyes go to what did it
+		"barge_r": return {0: v(0, -.10, 0), 1: v(0, -.14, .03), 2: v(.02, -.24, .06), 3: v(0, .10, 0), 4: v(-.05, -.30, -.04), 5: v(-.18, .10, .03), 6: v(1.00), 17: v(0, 0, .10)}
+		"barge_l": return {0: v(0, .10, 0), 1: v(0, .14, -.03), 2: v(.02, .24, -.06), 3: v(0, -.10, 0), 4: v(-.05, .30, .04), 8: v(-.18, -.10, -.03), 9: v(1.00), 18: v(0, 0, -.10)}
+		"graze_r": return {1: v(0, -.05, .05), 2: v(0, -.10, .06), 4: v(0, 0, -.05), 17: v(0, 0, .08)}
+		"graze_l": return {1: v(0, .05, -.05), 2: v(0, .10, -.06), 4: v(0, 0, .05), 18: v(0, 0, -.08)}
+		"stumble": return {"y": -.05, 0: v(-.07), 1: v(-.12, 0, .04 * s), 2: v(-.10), 4: v(.18), 5: v(.28 + .12 * s, 0, .20), 6: v(.80), 8: v(.24 - .12 * s, 0, -.22), 9: v(.78)}
+		"flinch": return {"y": -.04, 0: v(.04), 1: v(.05, .08, 0), 2: v(.02, .14, 0), 3: v(-.05), 4: v(-.10, .22, .07), 5: v(.55, 0, .02), 6: v(1.62, 0, -.18), 7: v(.35), 8: v(.12, 0, -.04), 9: v(.72)}
+		"clutch": return {1: v(-.05, 0, .02), 2: v(-.06, .05, .02), 4: v(-.20, -.10, 0), 5: v(.30, .25, -.10), 6: v(1.75, 0, -.55), 7: v(.1), 8: v(.02, 0, -.06), 9: v(.42)}
+		"back_look": return {1: v(0, .18, 0), 2: v(0, .34, 0), 3: v(0, .35, 0), 4: v(0, .55, 0)}
+		"land": return {1: v(-.14), 2: v(-.12), 4: v(.15), 5: v(.12, 0, .20), 6: v(.72), 8: v(.12, 0, -.20), 9: v(.72)}
 		"sorry": return {2: v(-.08), 4: v(-.20 * absf(sin(t * PI * 2.0))), 5: v(.80, 0, -.10), 6: v(1.85, 0, -.10), 7: v(-.35)}
-		"shrug": return {2: v(.03), 4: v(-.02, .15, .18), 5: v(.42, 0, .30), 6: v(1.15, 0, .55), 7: v(0, 1.1, 0), 8: v(.42, 0, -.30), 9: v(1.15, 0, -.55), 10: v(0, -1.1, 0), 17: v(0, 0, .16), 18: v(0, 0, -.16)}
+		"shrug": return {2: v(.03), 4: v(-.02, .15, .14), 5: v(.12, 0, .12), 6: v(1.18, 0, .40), 7: v(0, 1.1, 0), 8: v(.12, 0, -.12), 9: v(1.18, 0, -.40), 10: v(0, -1.1, 0), 17: v(0, 0, .16), 18: v(0, 0, -.16)}
 		"watch": return {2: v(-.06, .10, 0), 3: v(-.10), 4: v(-.32, .22, 0), 8: v(.62, 0, .18), 9: v(1.42, 0, .85), 10: v(0, -.5, 0), 5: v(.52, 0, -.05), 6: v(1.35, 0, -.72)} if t < .9 else {}
 		"scratch": return {2: v(0, -.06, .04), 4: v(-.10, -.16, -.16), 5: v(1.15, 0, .62), 6: v(2.30 + .09 * sin(T * 22.0), 0, -.30), 7: v(-.3)}
 		"stretch": return {"y": .012, 0: v(.05), 1: v(.13), 2: v(.17), 4: v(.24, 0, .10 * s), 5: v(2.75, 0, .22 + .05 * s), 6: v(.55), 8: v(2.75, 0, -.22 + .05 * s), 9: v(.55), 17: v(0, 0, .2), 18: v(0, 0, -.2)}
@@ -117,7 +146,7 @@ static func pose(n: String, t: float, T: float) -> Dictionary:
 		"dust": return {1: v(-.06), 2: v(-.10, .08 * s, 0), 4: v(-.40, .10 * s, 0), 5: v(.62 + .16 * sin(T * 17.0), 0, -.22), 6: v(1.25, 0, -.55), 8: v(.52 - .16 * sin(T * 17.0), 0, .22), 9: v(1.30, 0, .55)}
 		"wave": return {2: v(0, -.05, .04), 4: v(.04, 0, -.08), 5: v(2.05, 0, .55), 6: v(1.05, 0, .35 * sin(T * 13.0)), 7: v(0, 0, .30 * sin(T * 13.0))}
 		"point": return {0: v(0, .12, 0), 2: v(0, .16, 0), 4: v(0, -.18, 0), 5: v(1.50, 0, .02), 6: v(.08), 8: v(.05, 0, -.1), 9: v(.35)}
-		"rant": return {1: v(-.06), 2: v(-.04, .12 * s, 0), 4: v(.05, .16 * s, .06 * s), 5: v(1.05 + .45 * sin(T * 9.0), 0, .50), 6: v(1.15, 0, .30), 8: v(1.05 - .45 * sin(T * 9.0 + 1.0), 0, -.50), 9: v(1.15, 0, -.30)}
+		"rant": return {1: v(-.06), 2: v(-.04, .12 * s, 0), 4: v(.05, .16 * s, .06 * s), 5: v(.42 + .16 * sin(T * 8.0), 0, .10), 6: v(1.25 + .22 * sin(T * 8.0 + .6), 0, .18), 7: v(0, .7, 0), 8: v(.10, 0, -.08), 9: v(.55 + .10 * sin(T * 8.0), 0, 0)}
 		"nod": return {4: v(-.24 * absf(sin(t * PI * 2.0)))}
 		"shake": return {4: v(-.06, .34 * sin(t * TAU * 2.0), 0)}
 		"around": return {2: v(0, .20 * s, 0), 3: v(0, .32 * s, 0), 4: v(.03, .55 * s, 0)}

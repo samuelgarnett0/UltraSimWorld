@@ -3,7 +3,7 @@ extends CharacterBody3D
 var h: Human; var w: World; var car: Car; var sneaking := false; var busy := 0.0; var dead := false; var combo := 0; var combo_t := 0.0; var inv_t := 0.0; var vy := 0.0; var grounded := true; var step_t := 0.0; var hits := 0; var bump_t := 0.0; var idle_t := 0.0; var push_t := 0.0; var fid_t := 6.0; var look_t := 0.0; var was_run := 0.0
 
 func _init() -> void:
-	collision_layer = 2; collision_mask = 1; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = .28; s.height = 1.7; c.shape = s; c.position.y = .87; add_child(c); floor_snap_length = .4; floor_max_angle = .9; motion_mode = MOTION_MODE_GROUNDED
+	collision_layer = 2; collision_mask = 3; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = .28; s.height = 1.7; c.shape = s; c.position.y = .87; add_child(c); floor_snap_length = .4; floor_max_angle = .9; motion_mode = MOTION_MODE_GROUNDED
 func dress() -> void:
 	if h: h.build(G.s.look)
 	else: h = Human.make(G.s.look); add_child(h)
@@ -18,14 +18,15 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and G.s.stam > 1 and mv.length() > .2 and not inside
 	if pad.take("sneak"): sneaking = not sneaking; Au.play("tick")
 	var sp := 0.0
-	if mv.length() > .05: sp = (1.7 if sneaking else (6.6 if run else lerpf(1.6, 4.1, smoothstep(.3, .95, mv.length())))) * (.75 if inside else 1.0)
+	if mv.length() > .05: sp = (1.35 if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length())))) * (.75 if inside else 1.0)
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
 	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * 11.0 / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0))); step_t += dt
 	else: G.s.stam = minf(100, G.s.stam + dt * 13)
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
 	if busy > 0: sp *= .18
 	var tv := dir.normalized() * sp if sp > 0 else Vector3.ZERO
-	velocity.x = lerpf(velocity.x, tv.x, 1.0 - exp(-dt * 12)); velocity.z = lerpf(velocity.z, tv.z, 1.0 - exp(-dt * 12))
+	var gr := 1.0 - exp(-dt * (13.0 if sp < .1 else 8.5)); velocity.x = lerpf(velocity.x, tv.x, gr); velocity.z = lerpf(velocity.z, tv.z, gr)
+	var cr := h.flex.carry(dt); if cr != Vector3.ZERO: velocity.x = cr.x / dt; velocity.z = cr.z / dt # stepping to keep our balance
 	if sp > .1 and busy <= 0: rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 11))
 	vy -= 19.0 * dt
 	if grounded and pad.take("jump") and not sneaking: vy = 6.2; grounded = false; Au.play("jump")
@@ -40,45 +41,61 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	_touch(dt, pre, sp)
 	if pad.take("dodge") and busy <= .1 and G.s.stam > 8: h.play("dodge", 1.2, true); busy = .34; inv_t = .36; G.s.stam -= 8; velocity += (dir.normalized() if sp > 0 else global_basis.z) * 9.0; w.bust = maxf(0, w.bust - .35); Au.play("whoosh")
 	if pad.take("attack") and busy <= .06 and not inside: _attack()
+	var v := Vector2(velocity.x, velocity.z).length(); var steady: bool = h.flex.st.is_empty()
+	if not steady and h.cur != "idle" and grounded and Human.stride(h.cur): h.play("idle")
 	if busy > 0: return
-	var v := Vector2(velocity.x, velocity.z).length()
-	h.flex.feet = grounded; h.flex.floor_y = global_position.y if inside else NAN; h.flex.puff = move_toward(h.flex.puff, 1.0 - G.s.stam / 60.0 if G.s.stam < 60 else 0.0, dt * .5); was_run = maxf(0.0, was_run - dt) if v < 5.2 else 1.5
+	h.flex.feet = grounded; h.flex.floor_y = global_position.y if inside else NAN; h.flex.puff = move_toward(h.flex.puff, 1.0 - G.s.stam / 60.0 if G.s.stam < 60 else 0.0, dt * .5); was_run = maxf(0.0, was_run - dt) if v < 4.6 else 1.5
 	if v >= .35 or not grounded: idle_t = 0.0
 	if not grounded: h.play("jump")
-	elif v < .35:
+	elif v < .35 or not steady:
 		var hot := w.fighting(); idle_t += dt; h.play("guard" if combo_t > -2.0 and hot else ("aim" if G.s.weapon == "pistol" and hot else ("idle" if fmod(idle_t, 17.0) < 9.0 else "idle2")))
 		if not hot: _fidget(dt)
-	elif sneaking: h.play("sneak", v / 1.2)
-	elif v > 5.2: h.play("sprint", v / 6.6)
-	elif v > 2.5: h.play("run", v / 4.2)
-	else: h.play("walk", v / 1.5)
+	elif sneaking: h.play("sneak", v / 1.19)
+	else: h.go(v)
 	_glance(dt)
 
-## Walls, people and street furniture answer back.
-func _touch(dt: float, pre: Vector3, sp: float) -> void:
-	var f := h.flex; var hold := 0.0
-	if is_on_wall() and sp > .1:
-		var n := get_wall_normal(); n.y = 0; n = n.normalized(); var imp := -pre.dot(n)
-		if imp > 3.0 and bump_t <= 0.0: # ran straight into it
-			bump_t = .9; busy = maxf(busy, .22); f.act("brace"); f.shove(n, clampf(imp * .42, 1.2, 2.8)); velocity += n * imp * .55; Au.play("fall", 1.25, -5); w.kick(.05 + imp * .012); G.s.stam = maxf(0, G.s.stam - 4)
-			if h is Hero: (h as Hero).wince(.7)
-		elif imp > .5: push_t += dt
-		if imp > .5 and -h.global_basis.z.dot(-n) > .75 and push_t > .12: hold = 1.0 # hands up against it
-	else: push_t = 0.0
-	f.wall_to = hold
+## Walls, cars and people answer back. What the body does depends on what was hit, how fast, and on which side.
+func _touch(_dt: float, pre: Vector3, sp: float) -> void:
+	var f := h.flex; var fast := pre.length(); var fw := -global_basis.z
+	if is_on_wall() and sp > .1 and bump_t <= 0.0 and f.st.is_empty():
+		var n := get_wall_normal(); n.y = 0; n = n.normalized(); var imp := -pre.dot(n); var ang := rad_to_deg(acos(clampf(fw.dot(-n), -1.0, 1.0))); var lat := global_basis.x.dot(-n); var r := lat > 0.0 if absf(lat) > .08 else randf() < .5
+		var c: Car = null
+		for i in get_slide_collision_count(): if get_slide_collision(i).get_collider() is Car: c = get_slide_collision(i).get_collider()
+		if imp > 2.2 and ang < 36.0: # square on: a hand and the shoulder meet it, then a step or two back
+			var hard := imp > 4.4; bump_t = 1.0; busy = maxf(busy, .46 if hard else .30); f.act("fend_r" if r else "fend_l", 1.0 if hard else .8); f.shove(n, 1.5 if hard else .8); f.stagger(n, .62 if hard else .24, .56 if hard else .38); Au.play("fall", 1.25, -5 if hard else -11); w.kick(.07 if hard else .02)
+			if hard:
+				G.s.stam = maxf(0, G.s.stam - 4)
+				if h is Hero: (h as Hero).wince(.7)
+				get_tree().create_timer(.75).timeout.connect(func(): if is_instance_valid(self) and velocity.length() < 1.0: h.flex.act(["dust", "roll", "clutch"].pick_random()))
+		elif imp > 1.3 and ang < 70.0: # at an angle: that shoulder takes it and we slide off along the wall
+			var tg := (pre + n * imp).normalized(); bump_t = .7; f.act("barge_r" if r else "barge_l", clampf(imp / 3.0, .5, 1.0)); f.shove((n * .85 + tg * .3).normalized(), clampf(imp * .32, .6, 1.4)); velocity = tg * fast * .55 + Vector3(0, velocity.y, 0); Au.play("step", .6, 0.0)
+		elif imp > .3 and fast > 2.6: # brushing past
+			bump_t = .6; f.act("graze_r" if r else "graze_l"); f.shove(n, .35); Au.play("step", .75, -5)
+		if c and imp > 1.0: c.rock(-n, imp)
 	if w.inside: return
-	var fl := Vector3(velocity.x, 0, velocity.z); var fs := fl.length()
 	for q: Ped in w.peds:
 		if not q.visible or q.state in ["down", "dead", "off", "tumble"]: continue
 		var to := q.global_position - global_position
 		if absf(to.y) > 1.2 or absf(to.x) > 1.6 or absf(to.z) > 1.6: continue
 		to.y = 0; var d := to.length()
-		if d < .62 and d > .01:
+		if d < .60 and d > .01:
 			var dir := to / d; var into := pre.dot(dir)
 			if into > .5 and q.bump_t <= 0.0:
-				q.bumped(dir, into, self); var side := global_basis.x.dot(dir); f.act("barge_r" if side > 0 else "barge_l", clampf(into / 2.5, .5, 1.0)); f.shove(-dir, clampf(into * .32, .5, 2.0)); velocity -= dir * into * (.35 if into < 4.8 else .6); Au.play("step", .6, 2.0)
-				if into > 4.8: f.act("stumble", .8); busy = maxf(busy, .20); w.kick(.09); Au.play("hit", .8, -6)
-			global_position -= dir * (.62 - d) * .55; q.nudge(dir * (.62 - d) * .45)
+				var lat := global_basis.x.dot(dir); var ahead := fw.dot(dir); q.bumped(dir, into, self); Au.play("step", .6, 2.0)
+				if ahead > .80: # face to face
+					f.shove(-dir, clampf(into * .30, .4, 1.5)); f.act("fend_r" if lat > 0 else "fend_l", clampf(into / 4.0, .35, .8)); velocity -= dir * into * .6
+					if into > 2.2: f.stagger(-dir if into < 4.4 else dir, .20 if into < 4.4 else .55, .36 if into < 4.4 else .55); busy = maxf(busy, .26 if into < 4.4 else .44)
+				else: f.shove(-dir, clampf(into * .28, .4, 1.4)); f.act("barge_r" if lat > 0 else "barge_l", clampf(into / 2.5, .5, 1.0)); velocity -= dir * into * .35 # shoulder to shoulder
+				if into > 4.4: f.act("stumble", .8); w.kick(.06); Au.play("hit", .8, -6)
+			global_position -= dir * (.60 - d) * .55; q.nudge(dir * (.60 - d) * .45)
+
+## Knocked over by a car.
+func struck(dir: Vector3, k: float) -> void:
+	if dead or inv_t > 0.0: return
+	inv_t = 2.6; busy = 2.5; bump_t = 2.6; G.s.hp -= clampf(k * 3.2, 6, 70); Au.play("fall", .9); Au.play("hurt"); w.kick(.22); w.hurt_flash = 1.0; h.flex.stop(); rotation.y = atan2(dir.x, dir.z); velocity = dir * k * .9
+	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("knock_b", 1.2, true); w.on_player_down(); return
+	h.play("knock_b", 1.15, true); await get_tree().create_timer(1.35).timeout
+	if not dead and car == null: h.play("getup", 1.35, true)
 
 func _fidget(dt: float) -> void: # nobody stands perfectly still
 	if was_run > 0.0 and G.s.stam < 35 and idle_t > .2: was_run = 0.0; h.flex.act("pant"); return

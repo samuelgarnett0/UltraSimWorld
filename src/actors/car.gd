@@ -36,6 +36,7 @@ var stuck := 0.0; var rev := 0.0; var replan := 0.0
 var owned := false
 var path := []
 var smoke: CPUParticles3D
+var sway := Vector2.ZERO; var sway_v := Vector2.ZERO; var alarm := 0.0; var honk := 0.0; var rocker: Node3D
 
 static func make(tp: String, c := "") -> Car:
 	var v := Car.new(); v.type = tp; v.col = c if c != "" else COLS.pick_random(); v._build(); return v
@@ -43,7 +44,7 @@ static func make(tp: String, c := "") -> Car:
 func _build() -> void:
 	spec = T[type]; collision_layer = 2; collision_mask = 1 | 2; motion_mode = MOTION_MODE_FLOATING
 	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(spec[1], 1.2, spec[0]); cs.shape = bx; cs.position.y = .85; add_child(cs)
-	body = Node3D.new(); add_child(body)
+	rocker = Node3D.new(); add_child(rocker); body = Node3D.new(); rocker.add_child(body)
 	var key := type + col
 	if not _mesh.has(key): _mesh[key] = _shape()
 	var mi := MeshInstance3D.new(); mi.mesh = _mesh[key]; body.add_child(mi)
@@ -225,6 +226,13 @@ func _spin(dt: float, st: float) -> void:
 	for i in 4:
 		if i < 2: wheels[i][0].rotation.y = clampf(st, -.6, .6)
 		wheels[i][1].rotation.x -= speed * dt / spec[3]
+
+## Somebody leaned on it or ran into it.
+func rock(dir: Vector3, k: float) -> void:
+	var l := global_basis.inverse() * dir; sway_v += Vector2(l.x, l.z) * k * .10
+	if mode == "parked" and k > 4.5 and randf() < .25: alarm = 5.0
+func _settle(dt: float) -> void: # springs
+	sway_v += (-sway * 120.0 - sway_v * 7.0) * dt; sway += sway_v * dt; rocker.rotation = Vector3(sway.y, 0, -sway.x)
 
 func lights(night: float) -> void: beams.visible = night > .4 and mode != "parked"
 

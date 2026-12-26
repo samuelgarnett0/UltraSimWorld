@@ -93,7 +93,15 @@ func play(a: String, speed := 1.0, restart := false) -> void:
 	if ph >= 0.0: ap.seek(ph * ap.current_animation_length) # keep the same foot forward when the pace changes
 	ap.speed_scale = speed
 
-static func stride(a: String) -> bool: return a.begins_with("walk") or a in ["run", "sprint", "sneak"]
+## Walk, jog, run or sprint: whichever a real person would use at this speed, with the feet matched to the ground covered.
+func go(v: float, walk := "walk") -> void:
+	var k := .14 # a little stickiness so it never flickers between two
+	if v < 2.15 + (k if cur == walk else -k if cur == "jog" else 0.0): var g: Dictionary = Anims.GAITS.get(walk, Anims.GAITS.walk); play(walk, v * float(Anims.LIST[walk][0]) / float(g.d))
+	elif v < 4.0 + (k if cur == "jog" else -k if cur == "run" else 0.0): play("jog", v / 3.0)
+	elif v < 5.7 + (k if cur == "run" else -k if cur == "sprint" else 0.0): play("run", v / 4.70)
+	else: play("sprint", v / 6.50)
+
+static func stride(a: String) -> bool: return a.begins_with("walk") or a in ["jog", "run", "sprint", "sneak"]
 
 func hold(kind: String) -> void:
 	if held: held.queue_free(); held = null

@@ -3,20 +3,22 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], run = [0.66, 1], sprint = [0.52, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
-	down = [0.8, 0], dead = [1.0, 1], getup = [0.9, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [1.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
+	trip = [.80, 0], trip_up = [1.15, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [1.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
 
 const BODY := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 27, 28]
 ## One stride of each way of moving. d: ground covered per cycle, hold: share of the cycle a foot is planted, front: how far ahead it lands, hip: height, lift/kick: swing foot height, strike/push: foot angle landing and leaving.
 const GAITS := {
-	"walk": {d = 1.47, hold = .60, front = .335, hip = .912, sink = .010, swing = [[.0, .0, .165, -.90], [.22, .10, .205, -.80], [.48, .47, .160, -.20], [.75, .86, .118, .20], [1.0, 1.0, .100, .30]], strike = .30, push = -.90, arm = .40, elb = .24, elf = .26, lean = .045, twist = .13, hipy = .10, sway = .016, wide = .050, tilt = .040},
-	"walk_f": {d = 1.36, hold = .60, front = .315, hip = .915, sink = .008, swing = [[.0, .0, .165, -.95], [.22, .10, .205, -.85], [.48, .47, .160, -.22], [.75, .86, .116, .16], [1.0, 1.0, .098, .26]], strike = .26, push = -.95, arm = .34, elb = .30, elf = .22, lean = .02, twist = .11, hipy = .15, sway = .026, wide = .022, tilt = .085},
+	"walk": {d = 1.47, hold = .60, front = .335, hip = .912, sink = .010, swing = [[.0, .0, .165, -.90], [.22, .10, .205, -.80], [.48, .47, .160, -.20], [.75, .86, .118, .20], [1.0, 1.0, .100, .30]], strike = .30, push = -.90, arm = .30, elb = .24, elf = .20, lean = .045, twist = .13, hipy = .10, sway = .016, wide = .050, tilt = .040},
+	"walk_f": {d = 1.36, hold = .60, front = .315, hip = .915, sink = .008, swing = [[.0, .0, .165, -.95], [.22, .10, .205, -.85], [.48, .47, .160, -.22], [.75, .86, .116, .16], [1.0, 1.0, .098, .26]], strike = .26, push = -.95, arm = .27, elb = .28, elf = .22, lean = .02, twist = .11, hipy = .15, sway = .026, wide = .022, tilt = .085},
 	"walk_old": {d = 1.02, hold = .66, front = .245, hip = .895, sink = .010, swing = [[.0, .0, .135, -.55], [.25, .14, .150, -.42], [.5, .52, .125, -.10], [.75, .88, .104, .10], [1.0, 1.0, .095, .16]], strike = .16, push = -.55, arm = .18, elb = .55, elf = .10, lean = .24, twist = .07, hipy = .06, sway = .024, wide = .070, tilt = .030},
 	"sneak": {d = 1.55, hold = .62, front = .36, hip = .74, sink = .0, swing = [[.0, .0, .165, -.95], [.25, .14, .26, -.85], [.5, .52, .27, -.30], [.78, .90, .17, .12], [1.0, 1.0, .092, .10]], strike = .10, push = -.95, arm = .10, elb = 1.15, elf = .15, lean = .62, twist = .10, hipy = .12, sway = .012, wide = .085, tilt = .02},
-	"run": {d = 2.77, hold = .335, front = .37, hip = .885, sink = .045, swing = [[.0, .0, .205, -1.10], [.14, -.10, .330, -1.55], [.34, .13, .470, -1.60], [.58, .70, .400, -.75], [.80, 1.08, .230, .02], [.92, 1.09, .135, .16], [1.0, 1.0, .097, .12]], strike = .12, push = -1.10, arm = .72, elb = 1.42, elf = .30, lean = .20, twist = .22, hipy = .14, sway = .010, wide = .030, tilt = .045},
-	"sprint": {d = 3.43, hold = .265, front = .40, hip = .880, sink = .055, swing = [[.0, .0, .235, -1.25], [.12, -.13, .400, -1.80], [.32, .08, .580, -1.90], [.56, .74, .520, -.95], [.78, 1.17, .330, -.05], [.92, 1.13, .165, .05], [1.0, 1.0, .110, -.08]], strike = -.08, push = -1.25, arm = 1.02, elb = 1.50, elf = .38, lean = .36, twist = .27, hipy = .17, sway = .008, wide = .022, tilt = .05}}
+	# running: contact 36 % of the cycle at a jog, 30 % at a run, 25 % flat out; thighs lift about 35, 45 and 58 degrees; elbows near a right angle and swinging mostly behind the ribs
+	"jog": {d = 2.24, hold = .365, front = .285, hip = .884, sink = .030, swing = [[.0, .0, .190, -.95], [.16, -.05, .285, -1.30], [.36, .16, .350, -1.32], [.58, .62, .270, -.70], [.78, .98, .165, -.05], [.91, 1.05, .115, .16], [1.0, 1.0, .098, .14]], strike = .14, push = -.95, arm = .34, arb = -.26, elb = 1.40, elf = .16, turn = .10, lean = .15, twist = .17, hipy = .10, sway = .014, wide = .036, tilt = .050},
+	"run": {d = 3.10, hold = .310, front = .325, hip = .878, sink = .036, swing = [[.0, .0, .210, -1.08], [.14, -.08, .345, -1.50], [.34, .11, .440, -1.58], [.57, .62, .350, -.88], [.78, 1.02, .205, -.12], [.91, 1.07, .128, .10], [1.0, 1.0, .097, .09]], strike = .09, push = -1.08, arm = .46, arb = -.27, elb = 1.46, elf = .18, turn = .10, lean = .22, twist = .20, hipy = .13, sway = .010, wide = .028, tilt = .050},
+	"sprint": {d = 3.90, hold = .255, front = .360, hip = .874, sink = .038, swing = [[.0, .0, .230, -1.20], [.12, -.10, .390, -1.70], [.32, .08, .520, -1.80], [.55, .64, .440, -1.05], [.77, 1.07, .265, -.22], [.91, 1.10, .150, .0], [1.0, 1.0, .108, -.06]], strike = -.06, push = -1.20, arm = .62, arb = -.24, elb = 1.50, elf = .22, turn = .08, lean = .31, twist = .23, hipy = .15, sway = .008, wide = .022, tilt = .045}}
 const HIP := Vector3(.086, -.030, 0.0); const THIGH := .415; const SHIN := .417; const ANKLE := .088
 
 static func keyed(k: Array, t: float, c: int) -> float: # smooth curve through keyed values
@@ -64,11 +66,28 @@ static func library() -> AnimationLibrary:
 				a.rotation_track_insert_key(tr[b], t * len, Quaternion.from_euler(p.get(b, Vector3.ZERO) + (v(0, 0, .17) if b == 5 else (v(0, 0, -.17) if b == 8 else Vector3.ZERO))))
 			a.position_track_insert_key(pt, t * len, Vector3(0, .95, 0) + p.get("p", Vector3.ZERO))
 		lib.add_animation(nm, a)
+	_moves(lib)
 	return lib
 
-const FIST := ["run", "sprint", "guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
+## Movement carried over from real performers (tools/art/moves.py). These replace anything of the same name above.
+static var speed_of := {} # ground speed at which a clip's feet do not slide
+static func _moves(lib: AnimationLibrary) -> void:
+	var f := FileAccess.open("res://assets/anim/moves.bin", FileAccess.READ); var nj := f.get_32(); var nr := f.get_32(); var man: Dictionary = JSON.parse_string(f.get_buffer(nj).get_string_from_utf8()); var raw := f.get_buffer(f.get_length() - f.get_position()).decompress(nr, FileAccess.COMPRESSION_DEFLATE)
+	for nm: String in man:
+		var e: Dictionary = man[nm]; var n := int(e.n); var o := int(e.o); var a := Animation.new(); a.length = e.d; a.loop_mode = Animation.LOOP_LINEAR if int(e.loop) == 1 else Animation.LOOP_NONE; var dt: float = e.d / (n - 1); var ho := o + n * 29 * 8
+		for b in 29:
+			var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b])
+			for i in n: var k := o + (i * 29 + b) * 8; a.rotation_track_insert_key(t, i * dt, Quaternion(raw.decode_s16(k) / 32767.0, raw.decode_s16(k + 2) / 32767.0, raw.decode_s16(k + 4) / 32767.0, raw.decode_s16(k + 6) / 32767.0).normalized())
+		var pt := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(pt, "S:hips")
+		for i in n: a.position_track_insert_key(pt, i * dt, Vector3(raw.decode_float(ho + i * 12), raw.decode_float(ho + i * 12 + 4), raw.decode_float(ho + i * 12 + 8)))
+		if float(e.v) > 0.0: speed_of[nm] = float(e.v)
+		if lib.has_animation(nm): lib.remove_animation(nm)
+		lib.add_animation(nm, a)
+
+const FIST := ["guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
 static func fingers(nm: String) -> Dictionary:
 	var c := 1.35 if nm in FIST else .14; var d := 1.5 if nm in FIST else .22; var t := .55 if nm in FIST else .08
+	if nm in ["jog", "run", "sprint"]: c = .85; d = .95; t = .35 # loosely closed
 	return {17: v(0, 0, -.09), 18: v(0, 0, .09), 19: v(0, 0, -c), 20: v(0, 0, -d), 21: v(t * .4, 0, -t), 22: v(0, 0, -t), 23: v(0, 0, c), 24: v(0, 0, d), 25: v(t * .4, 0, t), 26: v(0, 0, t)}
 
 static func v(x := 0.0, y := 0.0, z := 0.0) -> Vector3: return Vector3(x, y, z)
@@ -91,8 +110,13 @@ static func gait(n: String, t: float) -> Dictionary:
 		o[11 + i * 3] = v(ta - pit, -hy * .85 + sx * -.05, lat - roll * .8); o[12 + i * 3] = v(-ka); o[13 + i * 3] = v(f.z - (ta - ka), 0, -lat); o[27 + i] = v(minf(toe, .75))
 	var tw: float = g.twist * sin(t * TAU + .55); var A: float = g.arm; var sr := -cos(t * TAU + .45); var sl := -sr; var ln: float = g.lean; var nod := cos(2.0 * w + .6)
 	o.p = v(side, y - .95, 0); o[0] = v(pit, hy, roll); o[1] = v(-ln * .34 + nod * .010, tw * .45 - hy * .5, -roll * .62); o[2] = v(-ln * .28 + nod * .014, tw * .75 - hy * .5, -roll * .50); o[3] = v(ln * .38 - nod * .008, -tw * .40, 0); o[4] = v(ln * .56 - nod * .012, -tw * .75, roll * .15)
-	var ab: float = .05 + .06 * air
-	o[5] = v(A * (sr + .10), sr * .10, ab - .03 * sr); o[6] = v(g.elb + g.elf * maxf(-.35, sr + .1), 0, -.10 * air); o[7] = v(.10 - .12 * cos(t * TAU - .2), 0, 0); o[8] = v(A * (sl + .10), -sl * .10, -ab + .03 * sl); o[9] = v(g.elb + g.elf * maxf(-.35, sl + .1), 0, .10 * air); o[10] = v(.10 + .12 * cos(t * TAU - .2), 0, 0)
+	if air > .5: # elbows stay bent and drive back; hands go from the hip to the lower chest, never higher
+		for i in 2:
+			var q: float = sr if i == 0 else sl; var sx := 1.0 if i == 0 else -1.0; var lag := sin(t * TAU + .45 + PI * i)
+			o[5 + i * 3] = v(g.arb + A * q, sx * (g.turn + .07 * q), sx * (.075 - .02 * q)); o[6 + i * 3] = v(g.elb + g.elf * q, 0, 0); o[7 + i * 3] = v(.06 + .07 * lag, 0, 0)
+		return o
+	var ab := .05
+	o[5] = v(A * (sr + .10), sr * .10, ab - .03 * sr); o[6] = v(g.elb + g.elf * maxf(-.35, sr + .1), 0, 0); o[7] = v(.10 - .12 * cos(t * TAU - .2), 0, 0); o[8] = v(A * (sl + .10), -sl * .10, -ab + .03 * sl); o[9] = v(g.elb + g.elf * maxf(-.35, sl + .1), 0, 0); o[10] = v(.10 + .12 * cos(t * TAU - .2), 0, 0)
 	return o
 
 static func guard() -> Dictionary:
@@ -118,7 +142,7 @@ static func pose(n: String, t: float) -> Dictionary:
 		"idle": return {"p": v(.012, -.006 + s * .003, 0), 0: v(0, .05, -.03), 1: v(-.02 + s * .012, 0, .02), 2: v(-.02 + s * .015, -.04, .02), 4: v(.03 - s * .01, 0, 0), 5: v(.04 + s * .015, 0, .10), 6: v(.22), 8: v(-.02 + s * .015, 0, -.10), 9: v(.20), 11: v(.02, -.12, .05), 12: v(-.06), 13: v(.04), 14: v(.04, .16, -.05), 15: v(-.10), 16: v(.06)}
 		"sad": return {"p": v(0, -.012 + s * .004, 0), 1: v(-.12), 2: v(-.16 + s * .02), 3: v(-.14), 4: v(-.28, s * .05, 0), 5: v(.10, 0, .06), 6: v(.18), 8: v(.10, 0, -.06), 9: v(.18), 11: v(.03, 0, .02), 12: v(-.08), 13: v(.05), 14: v(.03, 0, -.02), 15: v(-.08), 16: v(.05)}
 		"idle2": return {"p": v(-.020, -.008 + s * .003, 0), 0: v(0, -.10, .045), 1: v(-.02 + s * .012, .03, -.03), 2: v(-.02 + s * .015, .05, -.03), 3: v(.02), 4: v(.02 - s * .01, .06 * sin(w * .5), 0), 5: v(.10 + s * .015, .2, .08), 6: v(.30), 8: v(-.06 + s * .015, 0, -.14), 9: v(.26), 11: v(.10, -.20, .09), 12: v(-.24), 13: v(.14), 14: v(.0, .10, -.02), 15: v(-.04), 16: v(.03)}
-		"walk", "walk_f", "run", "sprint": return gait(n, t)
+		"walk", "walk_f", "jog", "run", "sprint": return gait(n, t)
 		"walk_old":
 			var p := gait(n, t); p[4] += v(.10); return p
 		"walk_phone": # thumbing a phone, eyes down
@@ -173,10 +197,12 @@ static func pose(n: String, t: float) -> Dictionary:
 		"dodge":
 			var k := bump(t, 0, .4, 1)
 			return mixp(guard(), {"p": v(0, -.26, .12), 0: v(-.3), 1: v(-.35), 2: v(-.3), 4: v(.5), 5: v(1.1, 0, .1), 6: v(2.1), 8: v(1.1, 0, -.1), 9: v(2.1), 11: v(.9), 12: v(-1.4), 13: v(.5), 14: v(1.0), 15: v(-1.3), 16: v(.3)}, k)
-		"down":
-			var k := smoothstep(0, .75, t)
-			return mixp(pose("hit", .25), pose("dead", 0), k)
-		"dead": return {"p": v(0, -.82, .2), 0: v(1.52, 0, .05), 1: v(-.02), 2: v(0, 0, .06), 4: v(.05, .5, 0), 5: v(.1, 0, 1.1), 6: v(.5), 8: v(-.05, 0, -.7), 9: v(.3), 11: v(.05, 0, .18), 12: v(-.1), 13: v(-.5), 14: v(.35, 0, -.14), 15: v(-.75), 16: v(-.4)}
+		"trip", "trip_up": # pushed from behind: a lunge, then hands and knees; up again through one knee
+			var lunge := {"p": v(0, -.17, -.16), 0: v(-.42), 1: v(-.26), 2: v(-.16), 4: v(.42), 5: v(.95, 0, .16), 6: v(.62), 7: v(.7), 8: v(.55, 0, -.20), 9: v(.80), 10: v(.6), 11: v(1.10), 12: v(-1.05), 13: v(.25), 14: v(-.25), 15: v(-.62), 16: v(-.55), 28: v(.6)}
+			var fours := {"p": v(0, -.485, -.34), 0: v(-1.33), 1: v(-.06), 2: v(-.05), 3: v(.10), 4: v(.42), 5: v(1.30, 0, .10), 6: v(.22), 7: v(1.25), 8: v(1.38, 0, -.10), 9: v(.18), 10: v(1.20), 11: v(1.43, 0, .06), 12: v(-1.58), 13: v(-.75), 14: v(1.27, 0, -.06), 15: v(-1.46), 16: v(-.75)}
+			if n == "trip": return mixp(mixp(pose("idle", 0), lunge, smoothstep(0, .42, t)), fours, smoothstep(.36, .86, t))
+			var knee := {"p": v(0, -.41, -.16), 0: v(-.34), 1: v(-.18), 2: v(-.10), 4: v(.22), 5: v(.55, 0, .06), 6: v(.95), 7: v(.3), 8: v(.12, 0, -.10), 9: v(.55), 11: v(1.72, 0, .05), 12: v(-1.42), 13: v(.05), 14: v(.10, 0, -.05), 15: v(-1.55), 16: v(-.62), 28: v(.9)}
+			return mixp(mixp(fours, knee, smoothstep(.08, .52, t)), pose("idle", 0), smoothstep(.50, 1, t))
 		"sleep": return {"p": v(0, -.80, .0), 0: v(1.57), 2: v(-.02 + s * .02), 4: v(-.05, .2, 0), 5: v(.05, 0, .16), 6: v(.6, 0, -.6), 8: v(.05, 0, -.14), 9: v(.15), 11: v(.03, 0, .05), 14: v(.03, 0, -.05)}
 		"getup":
 			if t < .55: return mixp(pose("dead", 0), {"p": v(0, -.5, .1), 0: v(-.5), 1: v(-.4), 2: v(-.3), 4: v(.4), 5: v(.6, 0, .2), 6: v(.3), 8: v(.6, 0, -.2), 9: v(.3), 11: v(1.9), 12: v(-2.0), 14: v(.6), 15: v(-1.9), 16: v(.6)}, smoothstep(0, .55, t))
@@ -188,7 +214,7 @@ static func pose(n: String, t: float) -> Dictionary:
 		"pick", "use":
 			var k := bump(t, 0, .45, 1)
 			return mixp(pose("idle", 0), {"p": v(0, -.05, 0), 1: v(-.25), 2: v(-.25, .2, 0), 4: v(.1), 5: v(1.15, 0, .05), 6: v(.45), 8: v(.3, 0, -.1), 9: v(.5), 11: v(.1), 12: v(-.3), 14: v(.3), 15: v(-.4)}, k)
-		"jump", "fall": return {"p": v(0, -.02, 0), 1: v(-.1), 2: v(-.05), 4: v(.1), 5: v(.3, 0, .9), 6: v(.6), 8: v(.3, 0, -.9), 9: v(.6), 11: v(.75), 12: v(-1.0), 13: v(-.3), 14: v(-.15), 15: v(-.6), 16: v(-.4)}
+		"jump", "fall": return {"p": v(0, -.02, 0), 1: v(-.1), 2: v(-.05), 4: v(.1), 5: v(.10, 0, .26), 6: v(.85), 8: v(.32, 0, -.24), 9: v(.95), 11: v(.58), 12: v(-.88), 13: v(-.25), 14: v(-.12), 15: v(-.62), 16: v(-.45)}
 		"swim": return {"p": v(0, -.25, 0), 0: v(-1.25), 2: v(.2), 4: v(.8), 5: v(1.6 + s * 1.2, 0, .5), 6: v(.6), 8: v(1.6 - s * 1.2, 0, -.5), 9: v(.6), 11: v(s * .3), 12: v(-.3), 14: v(-s * .3), 15: v(-.3)}
 		"cuffed": return {"p": v(0, -.02, 0), 1: v(-.15), 2: v(-.15), 3: v(-.1), 4: v(-.3), 5: v(-.45, 0, -.12), 6: v(.45, 0, -.7), 8: v(-.45, 0, .12), 9: v(.45, 0, .7), 11: v(.03), 12: v(-.08), 14: v(.03), 15: v(-.08)}
 		"lift":

@@ -4,7 +4,7 @@ extends Node3D
 
 var h: Human; var look := {}; var w: World
 var cop := false; var armed := false; var state := "walk"; var hp := 60.0; var nerve := .5; var wealth := .4; var power := 5.0
-var loop: Town.Walk; var side := 0.0; var along := 0.0; var sgn := 1.0; var pace := 1.4; var cd := 0.0; var st := 0.0; var robbed := false; var buyer := false; var under := false; var chatted := false; var fdir := Vector3.FORWARD; var home_anim := ""; var fid := ""; var stun := 0.0; var vel := Vector3.ZERO; var bump_t := 0.0; var off := Vector3.ZERO; var gait := "walk"; var look_t := 0.0; var stare := 0.0; var fid_t := 4.0; var said := 0.0; var dodge := 0.0; var dodge_to := 0.0
+var loop: Town.Walk; var side := 0.0; var along := 0.0; var sgn := 1.0; var pace := 1.4; var cd := 0.0; var st := 0.0; var robbed := false; var buyer := false; var under := false; var chatted := false; var fdir := Vector3.FORWARD; var home_anim := ""; var fid := ""; var stun := 0.0; var vel := Vector3.ZERO; var bump_t := 0.0; var off := Vector3.ZERO; var gait := "walk"; var look_t := 0.0; var stare := 0.0; var fid_t := 4.0; var said := 0.0; var fall_f := false; var turn_to: Node3D; var wary := 0.0; var seen_t := 0.0; var dodge := 0.0; var dodge_to := 0.0
 const BUMP := ["Oi, watch it.", "Eyes front, mate.", "Excuse you.", "You blind or what?", "Mind out.", "Do you mind?", "Careful!", "Bloody hell.", "Knobhead.", "Sorry. Wait, no, that was you.", "I'm walking here. Allegedly.", "Manners cost nothing.", "Tourists. Honestly.", "Watch the coat!"]
 const FELL := ["What the fuck!", "You absolute prick!", "My bloody hip!", "Are you mental?", "I just had this cleaned!", "Ow. Ow. Ow.", "Somebody saw that, right?"]
 const SHY := ["Oh! Sorry, love.", "Whoops, my fault.", "Sorry, miles away.", "Pardon me."]
@@ -24,17 +24,30 @@ func bark(l: Array, t := 1.9) -> void:
 	if said > 0.0: return
 	said = 3.0; w.bark(self, l.pick_random(), t)
 func nudge(m: Vector3) -> void: off += m
-## Somebody walked into us. dir points away from them, k is how fast.
+## Somebody walked into us. dir points away from them, k is how fast. What happens depends on which side it came from.
 func bumped(dir: Vector3, k: float, by: Player) -> void:
-	bump_t = 1.1; var f := h.loosen(); f.active = true; f.shove(dir, clampf(k * .5, .8, 3.0)); stare = 1.0; look_t = 0.0
-	if k > 4.8 and state in ["walk", "chat", "static"]: # flattened
-		off += dir * .5; h.play("down", 1.35, true); state = "tumble"; st = 0.0; Au.play("fall", 1.1); bark(FELL, 2.4); return
-	off += dir * .12; var side := global_basis.x.dot(-dir); f.act("barge_r" if side > 0 else "barge_l", clampf(k / 2.2, .6, 1.0))
-	if k > 2.4: f.act("stumble", .7)
-	bark(SHY if nerve < .35 else BUMP)
-	await get_tree().create_timer(.55).timeout
-	if state in ["walk", "chat", "static"]: f.act("sorry" if nerve < .35 else (["shrug", "shake", "dust"].pick_random() if nerve < .75 else "rant"))
+	bump_t = 1.2; var f := h.loosen(); f.active = true; stare = 1.0; look_t = 0.0; var ahead := (-global_basis.z).dot(-dir); var right := global_basis.x.dot(-dir) > 0.0
+	if k > 4.4 and state in ["walk", "chat", "static"]: # off their feet
+		state = "tumble"; st = 0.0; fall_f = ahead < -.45; f.stop(); f.st = {}; vel = dir * 1.6; Au.play("fall", 1.1); bark(FELL, 2.4)
+		if fall_f: h.play("trip", 1.15, true)
+		else: rotation.y = atan2(dir.x, dir.z); h.play("down", 1.5, true); h.ap.seek(.52, true)
+		return
+	f.shove(dir, clampf(k * .42, .5, 1.7))
+	if k > 1.1: f.stagger(dir, remap(clampf(k, 1.1, 4.4), 1.1, 4.4, .16, .78), .34 + k * .055); stun = maxf(stun, .45 + k * .10)
+	if ahead > .55: f.act("clutch", .9 if k > 2.2 else .5) # square in the chest
+	elif ahead < -.55: f.act("stumble", clampf(k / 3.0, .4, 1.0)); f.act("back_look")
+	else: f.act("barge_r" if right else "barge_l", clampf(k / 2.2, .6, 1.0))
+	if k > 1.1: h.play("idle")
+	bark(SHY if nerve < .35 else BUMP); await get_tree().create_timer(.60 + k * .06).timeout
+	if not state in ["walk", "chat", "static"]: return
+	if k > 1.8: stun = maxf(stun, 1.5); turn_to = by # stop and have it out
+	f.act("sorry" if nerve < .35 else (["shrug", "shake", "dust"].pick_random() if nerve < .75 else "rant"))
 	if nerve > .93 and k > 3.0 and not cop and fid == "" and state == "walk": state = "fight"; bark(["Right. Come on then."])
+
+## Hit by a car: thrown the way it was going.
+func tossed(dir: Vector3, v: float) -> void:
+	dir.y = 0; dir = dir.normalized(); rotation.y = atan2(dir.x, dir.z); vel = dir * clampf(v * .55, 1.5, 8.0); h.loosen().stop(); h.play("knock_b", 1.15, true); st = 0.0; fall_f = false
+	if state in ["fight", "flee", "walk", "chat", "static"]: state = "tumble"
 
 func on_loop(r: Town.Walk, a: float) -> void: loop = r; side = randf_range(-r.room, r.room); along = a; sgn = 1.0 if randf() < .5 else -1.0; global_position = lp(along); state = "walk"
 func lp(a: float) -> Vector3: return loop.at(a, side)
@@ -64,13 +77,15 @@ func tick(dt: float) -> void:
 	if state in ["walk", "chat", "static", "hands"]: _flex(dt, d)
 	match state:
 		"off": return
-		"down": if st > 1.0 and h.cur == "down": h.play("dead")
-		"dead": if st > 1.0 and h.cur == "down": h.play("dead")
-		"tumble": # knocked flat, then up and dusting off
-			if st < .1: pass
-			elif st > 1.5 and h.cur == "down": h.play("getup", 1.0, true)
-			elif st > 2.4:
-				state = "walk"; h.play("idle"); h.loosen().act("dust"); global_position = global_position; stun = 1.4
+		"down", "dead":
+			if vel != Vector3.ZERO: global_position += vel * dt; vel = vel.move_toward(Vector3.ZERO, dt * 7.0); global_position.y = Town.height(global_position.x, global_position.z)
+			if st > 2.7 and h.cur == "down": h.play("dead")
+		"tumble": # off their feet, then up again and dusting off
+			global_position += vel * dt; vel = vel.move_toward(Vector3.ZERO, dt * 5.0); global_position.y = Town.height(global_position.x, global_position.z)
+			if h.cur == "trip" and st > 1.25: h.play("trip_up", 1.0, true)
+			elif h.cur in ["down", "knock_b"] and st > (1.7 if h.cur == "down" else 2.3): h.play("getup", 1.1, true); st = 1.7
+			elif (h.cur == "trip_up" and st > 2.35) or (h.cur == "getup" and st > 3.1):
+				state = "walk"; h.play("idle"); h.loosen().act("dust"); stun = 1.9; turn_to = pl
 				if nerve > .72 and not cop and fid == "" and d < 8: state = "fight"; bark(["Right. You're having it.", "Come here, you little shit."])
 			_flex(dt, d); return
 		"static":
@@ -78,12 +93,17 @@ func tick(dt: float) -> void:
 			_fidget(dt)
 		"walk":
 			var n := lp(along + sgn * pace * dt); var ahead := lp(along + sgn * 1.2)
-			if stun > 0.0: return # still brushing themselves down
+			if stun > 0.0: # still brushing themselves down, or facing up to whoever did it
+				global_position += h.flex.carry(dt) if h.flex else Vector3.ZERO; h.play("idle"); off = global_position - lp(along); off.y = 0
+				if turn_to and is_instance_valid(turn_to) and bump_t < .7: face(turn_to.global_position - global_position, 5, dt)
+				return
+			turn_to = null
+			if _notice(dt, pl, to, d): return
 			var hd := (ahead - global_position); hd.y = 0; hd = hd.normalized(); var rt := hd.cross(Vector3.UP); var on := pl.car == null and d < 3.4 and hd.dot(to) > 0.0; var lat := rt.dot(to)
 			dodge_to = (-signf(lat) if absf(lat) > .02 else 1.0) * (1.0 - smoothstep(.55, 1.1, absf(lat))) * .75 if on else 0.0 # give way, British style
 			if on and d < 2.4 and pl.velocity.length() > 4.8 and pl.velocity.dot(-to) > 0 and bump_t <= 0.0 and randf() < dt * 6.0: h.loosen().act("flinch")
 			if on and d < .95 and absf(lat) < .30: h.play("idle"); face(to, 3, dt); return
-			dodge = lerpf(dodge, dodge_to, 1.0 - exp(-dt * 3.2)); off = off.lerp(Vector3.ZERO, 1.0 - exp(-dt * 1.1)); along += sgn * pace * dt; var np := n + rt * dodge + off; np.y = Town.height(np.x, np.z); global_position = np; face(lp(along + sgn * .4) - n + rt * (dodge_to - dodge) * .5, 6, dt); h.play(gait, pace / (Anims.GAITS[gait].d / .98 if Anims.GAITS.has(gait) else 1.5))
+			dodge = lerpf(dodge, dodge_to, 1.0 - exp(-dt * 3.2)); off = off.lerp(Vector3.ZERO, 1.0 - exp(-dt * 1.1)); along += sgn * pace * dt; var np := n + rt * dodge + off; np.y = Town.height(np.x, np.z); global_position = np; face(lp(along + sgn * .4) - n + rt * (dodge_to - dodge) * .5, 6, dt); h.go(pace, gait) if Anims.GAITS.has(gait) else h.play(gait, pace / 1.5)
 		"chat":
 			h.play("talk"); face(to, 6, dt)
 			if d > 3.5: state = "walk"
@@ -92,7 +112,7 @@ func tick(dt: float) -> void:
 			if st > 9.0: state = "flee"
 		"flee":
 			if st > .2: st = 0; fdir = (-to.normalized()).rotated(Vector3.UP, randf_range(-.5, .5))
-			h.play("sprint"); step(fdir, 5.0, dt)
+			h.go(5.0); step(fdir, 5.0, dt)
 			if d > 45: state = "walk"; _rejoin()
 		"fight":
 			if stun > 0: return
@@ -105,7 +125,7 @@ func tick(dt: float) -> void:
 					cd = randf_range(.9, 1.6); Au.play("shot"); w.muzzle(global_position + to.normalized() * .8 + Vector3(0, 1.45, 0))
 					if randf() < (.55 if pl.car == null else .3) * clampf(1.4 - pl.velocity.length() * .12, .3, 1): pl.hurt(13, global_position)
 				return
-			if d > 1.55: h.play("sprint" if d > 4 else "run"); step(to, (5.7 if cop else 4.6) * (.9 if d < 4 else 1.0) * (.93 if G.lvl("fitness") >= 40 else 1.0), dt)
+			if d > 1.55: h.go((5.7 if cop else 4.6) * (.9 if d < 4 else 1.0)); step(to, (5.7 if cop else 4.6) * (.9 if d < 4 else 1.0) * (.93 if G.lvl("fitness") >= 40 else 1.0), dt)
 			else:
 				face(to, 12, dt)
 				if cop and pl.car == null: w.bust += dt * .42; h.play("guard")
@@ -121,6 +141,27 @@ func _flex(dt: float, d: float) -> void: # only people close enough to notice ge
 	if not near: return
 	look_t -= dt
 	if look_t <= 0.0: look_t = randf_range(.6, 2.4); f.aim = w.player if d < 5.5 and (stare > .45 or bump_t > 0 or state != "walk") else null
+## People take in what the player is up to. Returns true while it has stopped them in their tracks.
+func _notice(dt: float, pl: Player, to: Vector3, d: float) -> bool:
+	seen_t -= dt; wary = maxf(0.0, wary - dt)
+	if pl.car or d > 9.0 or cop: return false
+	var f := h.loosen(); var facing := (-global_basis.z).dot(to / maxf(d, .01)); var v := pl.velocity; var closing := -v.dot(to / maxf(d, .01))
+	if wary > 0.0: h.play("idle"); face(to, 5, dt); return true
+	if seen_t > 0.0: return false
+	if G.s.weapon != "" and d < 6.5 and facing > -.2: # a weapon in plain sight
+		seen_t = 14.0; f.aim = pl; bark(WEAPON, 2.2)
+		if G.s.weapon == "pistol" or nerve < .55: state = "flee"; st = 1.0
+		else: wary = 1.6; f.act("flinch")
+		return true
+	if closing > 4.4 and d < 3.0 and facing > -.1: seen_t = 5.0; f.act("flinch", .9); f.shove(to.normalized() * -1.0, .7); bark(["Whoa, whoa!", "Steady on!", "Slow down!", "Jesus!"]); return false
+	if G.s.hp < 35 and d < 4.5 and facing > .2: seen_t = 40.0; wary = 1.8; f.aim = pl; bark(["Mate, you're bleeding.", "You alright? You look awful.", "Want me to ring someone?"], 2.4); return true
+	if pl.sneaking and d < 5.0 and facing > .1: seen_t = 22.0; wary = 1.5; f.aim = pl; bark(["What are you creeping about for?", "I can see you, you know.", "Lost something?"], 2.2); f.act("shake"); return true
+	if d < 1.6 and facing < -.5 and v.length() > .8: # right behind them
+		wary = 0.0; seen_t = 3.0; stare += .35
+		if stare > 1.6: stare = 0.0; seen_t = 25.0; wary = 1.9; f.act("back_look"); bark(["Are you following me?", "Can I help you?", "Give us some room, mate."], 2.2); return true
+	return false
+const WEAPON := ["He's got a weapon!", "Put that away, mate.", "Oh my God.", "I don't want any trouble.", "Whatever you want, just take it."]
+
 func _fidget(dt: float) -> void:
 	fid_t -= dt
 	if fid_t < 0.0 and h.flex and h.flex.active: fid_t = randf_range(4.0, 10.0); h.flex.act(["watch", "scratch", "around", "peek", "tap", "roll", "yawn", "stretch"].pick_random())

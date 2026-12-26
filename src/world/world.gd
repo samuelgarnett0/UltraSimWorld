@@ -146,11 +146,21 @@ func _traffic(dt: float) -> void:
 		if c.mode == "player": continue
 		var d: float = c.global_position.distance_to(pp)
 		if d > 190 or (c.stuck > 14 and d > 30): _respawn_car(c)
-		if c.mode == "traffic": c.traffic_step(dt, block); c.lights(dn_night())
+		if c.mode == "traffic": c.honk -= dt; c.traffic_step(dt, block); c.lights(dn_night())
 	for i in parked.size():
 		var c: Car = parked[i]
 		if c.mode == "player": continue
-		if c.global_position.distance_to(pp) > 120: _park(c)
+		var d := c.global_position.distance_to(pp)
+		if d > 120: _park(c)
+		elif d < 25: c._settle(dt)
+	if my_car and my_car.mode == "parked": my_car._settle(dt)
+	if player.car == null and inside == null: # traffic is solid, and so are you
+		for c in cars + pcars:
+			if not c.visible or c.mode in ["off", "parked", "player"] or absf(c.speed) < .5 and c.mode == "traffic" and not c.honk > 0.0 and c.stuck < 1.5: continue
+			var to: Vector3 = pp - c.global_position
+			if to.length_squared() > 60.0: continue
+			if absf(c.speed) > 2.6 and hits_car(c, pp): player.struck((to.normalized() * .5 - c.global_basis.z * signf(c.speed)).normalized(), absf(c.speed)); c.speed *= .25; Au.play("crash", 1.3, -8)
+			elif c.mode == "traffic" and c.stuck > 1.2 and c.honk <= 0.0 and -c.global_basis.z.dot(to.normalized()) > .7: c.honk = randf_range(2.5, 5.0); Au.play("horn", randf_range(.9, 1.15), -4); player.h.flex.act("flinch", .6); player.h.flex.shove(to.normalized(), .5)
 func dn_night() -> float: return 1.0 if G.is_night() else 0.0
 func _park(c: Car, fresh := false) -> void: # kerbside, facing with the traffic
 	for q in 6:
@@ -180,7 +190,7 @@ func leave_car() -> void:
 	if c == null: return
 	var side := c.global_basis.x * 1.9
 	if wall_between(c.global_position + Vector3(0, 1, 0), c.global_position + side + Vector3(0, 1, 0)): side = -side
-	player.car = null; c.mode = "parked"; c.speed = 0; c.lights(0); player.visible = true; player.collision_layer = 2; player.collision_mask = 1; place(c.global_position + side); player.rotation.y = c.rotation.y; Au.play("door"); cam_d = 5
+	player.car = null; c.mode = "parked"; c.speed = 0; c.lights(0); player.visible = true; player.collision_layer = 2; player.collision_mask = 3; place(c.global_position + side); player.rotation.y = c.rotation.y; Au.play("door"); cam_d = 5
 func _drive(dt: float) -> void:
 	var c := player.car; var p := UI.pad; c.steer_in = p.move.x; c.throttle = 1.0 if p.held.has("gas") else 0.0; c.brake = 1.0 if p.held.has("brake") else 0.0; c.hand = p.held.has("hand") or p.held.has("jump")
 	var imp := c.drive_step(dt, G.lvl("driving")); player.global_position = c.global_position; c.lights(dn_night())
@@ -190,14 +200,16 @@ func _drive(dt: float) -> void:
 	drive_xp += absf(c.speed) * dt
 	if drive_xp > 260: drive_xp = 0; G.add_xp("driving", 14)
 	if c.hp <= 0 and absf(c.speed) > .5: c.speed = move_toward(c.speed, 0, 10 * dt)
-	if p.take("horn"): Au.play("horn"); birds.startle(c.global_position, 16.0)
+	if p.take("horn"):
+		Au.play("horn"); birds.startle(c.global_position, 16.0)
+		for q in peds: if q.visible and q.state in ["walk", "chat", "static"] and q.global_position.distance_to(c.global_position) < 14.0: var fl: Flex = q.h.loosen(); fl.active = true; fl.act("flinch", .8); fl.shove(q.global_position - c.global_position, .8); q.look_t = 1.5; fl.aim = c
 	if p.take("exit") and absf(c.speed) < 9: leave_car(); return
 	for q in peds + [dazza]: if absf(c.speed) > 4 and q.visible and not (q.state in ["down", "dead", "tumble"]) and hits_car(c, q.global_position): _run_over(q, c)
 	for o in cops: if absf(c.speed) > 5 and o.visible and not (o.state in ["down", "dead"]) and hits_car(c, o.global_position): _run_over(o, c)
 func hits_car(c: Car, p: Vector3) -> bool: var l := c.global_transform.affine_inverse() * p; return absf(l.x) < c.spec[1] * .5 + .3 and absf(l.z) < c.spec[0] * .5 + .3 and absf(l.y) < 2
 func _run_over(q: Ped, c: Car) -> void:
 	if q.fid != "": return
-	var v := absf(c.speed); q.hurt(v * 7, c.global_position, v > 11); q.global_position += -c.global_basis.z * signf(c.speed) * 1.6; c.speed *= .8; kick(.25); Au.play("hit"); crime("Death by dangerous driving" if v > 11 else "Hit and run", 4.0 if v > 11 else 2.0, 40)
+	var v := absf(c.speed); q.hurt(v * 7, c.global_position, v > 11); q.tossed(-c.global_basis.z * signf(c.speed), v); c.speed *= .8; kick(.25); Au.play("hit"); crime("Death by dangerous driving" if v > 11 else "Hit and run", 4.0 if v > 11 else 2.0, 40)
 
 # ---------------------------------------------------------------- crime
 func crime(n: String, sev: float, radius := 22.0) -> bool:

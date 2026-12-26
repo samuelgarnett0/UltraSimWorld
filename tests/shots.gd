@@ -105,14 +105,14 @@ func s_clip(w: World) -> void:
 	for i in n:
 		var l: Dictionary = Look.random(G.rng) if q.size() > 3 and q[3] != "h" else G.s.look.duplicate(); if q.size() > 3 and q[3] != "h": l.sex = int(q[3])
 		var h := Human.make(l, 0); add_child(h); h.position = o + Vector3((i - (n - 1) * .5) * 1.25, 0, 0); h.rotation.y = ya; h.cur = q[0]; h.ap.stop(); h.ap.play(q[0], 0.0); h.ap.seek(h.ap.current_animation_length * i / n, true); h.ap.speed_scale = 0
-	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, .95, 0)), 1.0]; var fv := rad_to_deg(2 * atan(n * 1.25 * .5 / 14.0 / 16.0 * 9.0)); w.cam_over[1] = fv; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; Engine.set_meta("part", true); for i in 20: await get_tree().process_frame
+	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, .95, 0)), 1.0]; var fv := rad_to_deg(2 * atan(n * 1.25 * .5 / 14.0 / get_viewport().get_visible_rect().size.aspect())); w.cam_over[1] = fv; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; Engine.set_meta("part", true); for i in 20: await get_tree().process_frame
 
 ## Gestures caught half way. KEY: yaw,act,act,...
 func s_acts(w: World) -> void:
 	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var n := q.size() - 1; UI.hud.visible = false; await get_tree().process_frame
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("a8a49c"); fl.material_override = fm; add_child(fl); var hs := []
 	for i in n: var h := Human.make(G.s.look.duplicate(), 0); add_child(h); h.position = o + Vector3((i - (n - 1) * .5) * 1.25, 0, 0); h.rotation.y = deg_to_rad(float(q[0])); h.loosen().floor_y = 0.0; h.flex.feet = false; hs.append(h)
-	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, 1.0, 0)), 1.0]; var fv := rad_to_deg(2 * atan(n * 1.25 * .5 / 14.0 / 16.0 * 9.0)); w.cam_over[1] = fv; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; Engine.set_meta("part", true)
+	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, 1.0, 0)), 1.0]; var fv := rad_to_deg(2 * atan(n * 1.25 * .5 / 14.0 / get_viewport().get_visible_rect().size.aspect())); w.cam_over[1] = fv; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; Engine.set_meta("part", true)
 	for k in 20:
 		for i in n: hs[i].flex.acts = [[q[i + 1], Flex.ACTS[q[i + 1]][0] * .45, 1.0]]
 		await get_tree().process_frame
@@ -138,3 +138,23 @@ func s_part(w: World) -> void:
 	var ya := deg_to_rad(float(q[2])); var d := float(q[3]); var hh := float(q[4]); UI.hud.visible = false; await get_tree().process_frame
 	var tg := o + Vector3(0, hh, 0); w.cam_over = [Transform3D(Basis(), tg + Vector3(sin(ya) * d, 1.65 - hh, -cos(ya) * d)).looking_at(tg), 50.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 50.0; Engine.set_meta("part", true)
 	for i in 30: await get_tree().process_frame
+
+## The real thing, caught as a strip. KEY: wall|ped|car,angle,run(0/1),seconds between pictures
+func s_bump(w: World) -> void:
+	await street(w); var q := OS.get_environment("KEY").split(","); var p := w.player; UI.hud.visible = false; for x in w.peds + w.cars + w.parked: x.global_position = Vector3(0, -300, 0); x.visible = false; if x is Ped: x.state = "off"
+	var o := Vector3(-60, 0, -372); o.y = Town.height(o.x, o.z); var pd: Ped = w.peds[0]; var an := deg_to_rad(float(q[1])); w.place(o + Vector3(0, 0, 5.5)); w.cam_yaw = 0; await get_tree().create_timer(.3).timeout
+	if q[0] == "ped": pd.reset(); pd.nerve = .5; pd.state = "static"; pd.visible = true; pd.global_position = o; pd.rotation.y = PI + an; pd.fid_t = 99
+	elif q[0] == "wall": var b := StaticBody3D.new(); b.collision_layer = 1; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(9, 4, .3); cs.shape = bx; b.add_child(cs); var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = bx.size; mi.mesh = bm; var mt := StandardMaterial3D.new(); mt.albedo_color = Color("9a6a58"); mi.material_override = mt; b.add_child(mi); add_child(b); b.global_position = o; b.rotation.y = an
+	else: var c := Car.make("hatch"); w.add_child(c); c.town = w.town; c.global_position = o; c.rotation.y = an
+	UI.pad.move = Vector2(0, -1); if q[2] == "1": UI.pad.held.run = true
+	var im := []; var hit := false
+	for i in 300:
+		await get_tree().process_frame; w.cam_over = [Transform3D(Basis(), o + Vector3(3.6, 1.3, 1.6)).looking_at(o + Vector3(0, .95, .9)), 38.0]
+		if not hit and (p.bump_t > .3 or q[0] == "ped" and pd.bump_t > .3): hit = true; UI.pad.reset()
+		if hit:
+			RenderingServer.render_loop_enabled = true; for z in 2: await RenderingServer.frame_post_draw
+			im.append(get_viewport().get_texture().get_image()); RenderingServer.render_loop_enabled = false; await get_tree().create_timer(float(q[3])).timeout
+			if im.size() >= 8: break
+	if im.is_empty(): print("LOG never touched ", p.global_position, " ped ", pd.global_position, pd.state, pd.visible); return
+	var W: int = im[0].get_width(); var H: int = im[0].get_height(); var out := Image.create(W * 4, H * 2, false, im[0].get_format()); for i in im.size(): out.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i((i % 4) * W, (i / 4) * H))
+	out.save_png("res://shots/strip_%s.png" % OS.get_environment("KEY").replace(",", "_"))

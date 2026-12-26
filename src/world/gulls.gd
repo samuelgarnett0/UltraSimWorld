@@ -14,7 +14,8 @@ func _ready() -> void:
 func fly(dt: float, at: Vector3, on: bool, fwd := Vector3.FORWARD) -> void:
 	visible = on
 	if not on: return
-	t += dt; ahead = fwd if ahead == Vector3.ZERO else ahead.slerp(fwd, 1.0 - exp(-dt * .35)) if ahead.dot(fwd) > -.98 else fwd
+	fwd = fwd.normalized(); t += dt; ahead = fwd.normalized() if ahead == Vector3.ZERO else (ahead.lerp(fwd, 1.0 - exp(-dt * .35)) if ahead.dot(fwd) > -.98 else fwd)
+	ahead = ahead.normalized()
 	for g in b:
 		var f := func(x: float) -> Vector3: var a: float = g.p + x * g.s; return g.c + Vector3(cos(a) * g.r, sin(x * .23 + g.p) * 2.4, sin(a) * g.r * g.q)
 		var p: Vector3 = f.call(t); var n: Vector3 = f.call(t + .2); var d := (n - p).normalized(); var w: Vector3 = at + p + (ahead * float(g.far) + ahead.cross(Vector3.UP) * g.c.x if g.has("far") else Vector3.ZERO) # drifts along with you, far enough overhead that it never shows
