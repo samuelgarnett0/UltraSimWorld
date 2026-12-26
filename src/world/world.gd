@@ -429,15 +429,19 @@ func steps(to: Vector3, secs: float) -> void:
 		var dt := get_process_delta_time(); t += dt; var g := clampf(t / secs, 0, 1); player.global_position = a.lerp(Vector3(to.x, a.y, to.z), g); player.rotation.y = lerp_angle(y0, y1, smoothstep(0, .5, g)); player.h.go(maxf(d.length() / secs, .8)); _camera(dt); await get_tree().process_frame
 	if me == _walk: player.h.play("idle")
 func _step_out() -> void: # hand to the handle, door swings away, off he goes
-	var z := IN.z + inside.size.y * .5; var at := Vector3(IN.x + .02, player.global_position.y, z - .62); var d := player.global_position.distance_to(at); if d > 2.2 or player.dead: return
+	if inside == null: return # already put outside by an arrest, a hospital bed or a load
+	var room := inside; var z := IN.z + inside.size.y * .5; var at := Vector3(IN.x + .02, player.global_position.y, z - .62); var d := player.global_position.distance_to(at); if d > 2.2 or player.dead: return
 	if d > .22: await steps(at, clampf(d / 1.7, .16, .9))
 	var y0 := player.rotation.y; player.h.play("use", 1.7, true); var t := 0.0
 	while t < .26: t += get_process_delta_time(); player.rotation.y = lerp_angle(y0, PI, smoothstep(0, .2, t)); await get_tree().process_frame
+	if inside != room: return # taken somewhere else while his hand was on the handle
 	Au.play("door"); inside.swing(true, .36); t = 0.0
 	while t < .14: t += get_process_delta_time(); await get_tree().process_frame
-	steps(at + Vector3(0, 0, 1.5), .95)
+	if inside == room: steps(at + Vector3(0, 0, 1.5), .95)
 func go_out() -> void:
-	busyact = true; await _step_out(); if inside == null or inside.front == null or inside.front.rotation.y > -.01: Au.play("door")
+	if inside == null: return
+	busyact = true; await _step_out(); if inside == null: busyact = false; return
+	if inside.front == null or inside.front.rotation.y > -.01: Au.play("door")
 	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
 	if my_car: my_car.visible = true
 	fill_streets()

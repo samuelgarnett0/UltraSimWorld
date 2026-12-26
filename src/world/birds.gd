@@ -49,8 +49,8 @@ func tick(dt: float, on: bool) -> void:
 			f.c = c; f.t = 6.0; for q in b: if q.fl == flocks.find(f): var s := _spot(c, 2.4); if s != Vector3.INF: q.p = s; q.st = "ground"; q.t = randf() * 2.0; q.fold = 1.0; q.want = 0.0
 	for q in b:
 		if q.fl < 0 and (q.st == "off" or q.p.distance_to(me) > 60.0) and randf() < dt * 2.0: # a gull takes a lamp nobody is looking at
-			if w.town.lamps.is_empty(): continue
-			var l: Vector3 = w.town.lamps[randi() % w.town.lamps.size()]; var top := l + Vector3(0, 6, 0); if l.distance_to(me) > 42.0: continue
+			var by: Array = Array(w.town.lamps).filter(func(z: Vector3) -> bool: return z.distance_squared_to(me) < 1764.0); if by.is_empty(): continue
+			var l: Vector3 = by[randi() % by.size()]; var top := l + Vector3(0, 6, 0)
 			var h := w.ray(top, l - Vector3(0, 3.2, 0)); var s := Vector3(l.x, h.position.y if not h.is_empty() else l.y + .45, l.z); if s.y - l.y > 2.0 or (_seen(s) and t > 1.0) or b.any(func(o): return o != q and o.st == "perch" and o.p.distance_to(s) < 1.0): continue
 			q.p = s; q.st = "perch"; q.fold = 1.0; q.t = randf_range(1, 5); q.yaw = randf() * TAU
 		match q.st:

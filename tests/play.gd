@@ -397,6 +397,10 @@ func t_perfin() -> void:
 			a = Time.get_ticks_usec()
 			for i in 60: js[k].call()
 			print("LOG   %-10s %.3f ms" % [k, (Time.get_ticks_usec() - a) / 60000.0])
+## Is a meter, bin or lamp standing on this bit of pavement, a car's width either side?
+func _in_way(p: Vector3) -> bool:
+	for sh in w.town.sbody.get_children(): if sh is CollisionShape3D and sh.shape is BoxShape3D and absf(sh.position.x - p.x) < 3.0 + sh.shape.size.x * .5 and absf(sh.position.z - p.z) < 1.4 + sh.shape.size.z * .5 and sh.position.y + sh.shape.size.y * .5 > .1: return true
+	return false
 ## How each car goes, stops, turns, slides and takes a kerb. Driven by hand on the prom, nothing else about.
 func t_wheels() -> void:
 	await street(); w.live = false; for q in w.cars + w.parked + w.pcars: q.global_position = Vector3(0, -80, 0); q.mode = "off"
@@ -420,7 +424,8 @@ func t_wheels() -> void:
 		c.hand = false; c.steer_in = 0; for i in 70: c.drive_step(dt)
 		ok(sl > .12, tp + " slides on the handbrake", rad_to_deg(sl)); ok(absf(c.slip) < .15, tp + " catches it after", rad_to_deg(c.slip))
 		# up a kerb at 15 mph, straight on
-		var k := w.town.nearest_node(Vector3(-100, 0, -40)); var kp: Vector3 = w.town.nodes[k]; c.firm = false; fresh.call(kp + Vector3(0, 0, 30), PI * .5); c.speed = 7; var lift := 0.0; var pit := 0.0; var bm := 0.0
+		var k := w.town.nearest_node(Vector3(-100, 0, -40)); var kp: Vector3 = w.town.nodes[k]; var kz := 30.0; while kz < 60.0 and _in_way(kp + Vector3(-5.5, 0, kz)): kz += .5
+		c.firm = false; fresh.call(kp + Vector3(0, 0, kz), PI * .5); c.speed = 7; var lift := 0.0; var pit := 0.0; var bm := 0.0
 		for i in 80: c.throttle = .3; c.drive_step(dt); lift = maxf(lift, absf((c.wy[0] + c.wy[1]) - (c.wy[2] + c.wy[3])) * .5); pit = maxf(pit, absf(c.rocker.rotation.x)); bm = maxf(bm, c.bump)
 		ok(bm > .03 and lift > .05 and pit > .012 and pit < .2, tp + " kerb", [bm, lift, rad_to_deg(pit)]); ok(is_finite(c.global_position.x) and is_finite(c.rocker.rotation.x), tp + " finite")
 		print("LOG %s 0-30 %.1fs top~%.0f mph stop %.0f m  bend %.0f deg/s lean %.1f skid %.2f slide %.0f  kerb lift %.2f pitch %.1f" % [tp, t60, v * 2.237, d, rad_to_deg(turned), rad_to_deg(lean), grip, rad_to_deg(sl), lift, rad_to_deg(pit)]); c.queue_free()
