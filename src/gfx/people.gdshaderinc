@@ -1,0 +1,13 @@
+// One light for everybody. The form of a person is painted in from the sun's side whether or not the sun reaches them, so nobody ever looks flat;
+// shade shifts in hue as well as value, edges towards the light catch it, and faces stay clear.
+global uniform float night;
+global uniform vec3 sunward; // world direction towards the sun or moon
+uniform vec3 own_key = vec3(0.0); // portraits bring their own
+vec3 key_dir(vec3 vw) { return normalize((dot(own_key, own_key) > 0.01 ? own_key : sunward) + vw * 0.42 + vec3(0.0, 0.22, 0.0)); }
+// 0 in shade to 1 in light: a drawn edge with a painted roll either side
+float form(float k, float cut_, float soft_) { float e = fwidth(k) + 0.025; return smoothstep(cut_ - e, cut_ + e, k) * soft_ + smoothstep(cut_ - 0.45, cut_ + 0.75, k) * (1.0 - soft_); }
+vec3 cloth_tone(vec3 c, float f) { float l = dot(c, vec3(0.3, 0.6, 0.1)); vec3 sh = mix(vec3(0.56, 0.58, 0.76), vec3(0.62, 0.62, 0.74), l); return c * mix(sh, vec3(1.13, 1.11, 1.07), f) + 0.010 * f; }
+vec3 skin_tone(vec3 c, float f, float k, float cut_) { float l = dot(c, vec3(0.3, 0.6, 0.1)); vec3 sh = mix(vec3(0.60, 0.50, 0.56), vec3(0.85, 0.66, 0.66), smoothstep(0.05, 0.65, l)); float glow_ = smoothstep(cut_ - 0.16, cut_ - 0.01, k) * (1.0 - smoothstep(cut_ + 0.01, cut_ + 0.14, k)); return c * mix(sh, vec3(1.24, 1.21, 1.18), f) * mix(vec3(1.0), vec3(1.10, 0.90, 0.84), glow_ * 0.8); }
+// a thin bright edge on the side the light comes from, a dimmer blue one opposite
+vec3 rim(vec3 c, vec3 wn, vec3 K, float nv, float ao) { float side = dot(wn, K); float e = 1.0 - nv; float a = fwidth(e) * 0.7 + 0.01; return ((c * 0.55 + 0.055) * smoothstep(0.60 - a, 0.60 + a, e) * smoothstep(0.12, 0.45, side) + (c * 0.22 + vec3(0.010, 0.018, 0.032)) * smoothstep(0.66 - a, 0.66 + a, e) * smoothstep(0.0, -0.5, side)) * ao; }
+const float SUN_SHARE = 0.55; // how much of the real sun is added over the painted form

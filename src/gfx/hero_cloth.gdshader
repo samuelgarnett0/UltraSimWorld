@@ -1,7 +1,7 @@
 shader_type spatial;
 // Aethel's outfit in one draw. Each vertex names its material; the atlas carries seams, stitching, piping and panels.
 render_mode cull_back, specular_disabled;
-global uniform float night;
+#include "res://src/gfx/people.gdshaderinc"
 uniform vec4 base[16] : source_color;   // lit colour
 uniform vec4 prop[16];                  // x weave scale (0 none), y weave strength, z sheen, w kind: 0 cloth 1 metal 2 glow
 uniform vec4 pat[16];                   // x pattern (-1 leaves the piece off), y size
@@ -64,12 +64,12 @@ void fragment() {
 		float tw = abs(fract(uv.x + uv.y * 0.6) - 0.5) * 2.0; float th = abs(fract(uv.y * 2.2 - uv.x * 0.3) - 0.5) * 2.0;
 		c *= 1.0 + (tw * 0.65 + th * 0.35 - 0.5) * k;
 	}
-	ALBEDO = c; ROUGHNESS = 1.0; METALLIC = 0.0; NORMAL = n;
-	float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
-	AO = mix(0.40, 1.0, smoothstep(0.12, 0.85, ao)) * mix(0.80, 1.04, wn.y * 0.5 + 0.5); AO_LIGHT_AFFECT = 0.0;
-	float day = mix(1.0, 0.35, night);
-	vec3 e = (c * 0.50 + 0.010) * pow(1.0 - nv, 3.5) * 0.55 * ao * day;
-	e += c * glow * mix(0.08, 1.35, night);
+	ROUGHNESS = 1.0; METALLIC = 0.0; NORMAL = n;
+	float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw);
+	AO = mix(0.55, 1.0, smoothstep(0.10, 0.80, ao)) * mix(0.90, 1.02, wn.y * 0.5 + 0.5); AO_LIGHT_AFFECT = 0.0;
+	float k = dot(wn, K) - (1.0 - ao) * 0.60; float cs = caps(wpos, K); k = mix(min(k, -0.30), k, cs); float f = form(k, 0.05, 0.60); float day = mix(1.0, 0.30, night);
+	vec3 e = rim(c, wn, K, nv, ao) * day; vec3 lit = cloth_tone(c, f); float hl = pow(clamp(dot(wn, normalize(K + vw)), 0.0, 1.0), 14.0); lit += (c * 0.5 + 0.035) * spec * smoothstep(0.35, 0.85, hl) * f * 0.8; // nylon and leather catch the light
+	ALBEDO = lit; e += c * glow * mix(0.08, 1.35, night);
 	if (kind == 1.0) { vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; e += c * day * (smoothstep(-0.05, 0.02, r.y) * 0.30 + smoothstep(0.55, 0.60, r.y) * 0.45); }
 	EMISSION = mix(e, flash.rgb, flash.a);
 }
@@ -83,5 +83,5 @@ void light() {
 	vec3 col = vec3(mix(l1, l2, 0.45) * 1.10);
 	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0);
 	col += (0.8 + 0.035 / max(ALBEDO, vec3(0.02))) * spec * smoothstep(0.55, 0.95, pow(nh, kind == 1.0 ? 60.0 : 10.0)) * l1;
-	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI * at * (1.0 - flash.a);
+	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI * at * (LIGHT_IS_DIRECTIONAL ? SUN_SHARE : 1.0) * (1.0 - flash.a);
 }

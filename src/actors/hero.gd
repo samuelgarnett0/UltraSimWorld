@@ -22,6 +22,9 @@ static func data() -> Dictionary:
 	var f := FileAccess.open("res://assets/hero/hero.bin", FileAccess.READ); var n := f.get_32(); var j: Dictionary = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
 	var raw := f.get_buffer(f.get_length() - f.get_position()).decompress(int(j.raw), FileAccess.COMPRESSION_DEFLATE); var p := 0; var body_m := ArrayMesh.new(); var face_m := ArrayMesh.new()
 	for m in j.morphs: face_m.add_blend_shape(m)
+	var lf := FileAccess.open("res://assets/hero/lite.bin", FileAccess.READ); var ln := lf.get_32(); var lj: Dictionary = JSON.parse_string(lf.get_buffer(ln).get_string_from_utf8()); var lr := lf.get_buffer(lf.get_length() - lf.get_position()).decompress(int(lj.raw), FileAccess.COMPRESSION_DEFLATE); var lt := {}
+	for k in lj: if k != "raw": lt[k] = lr.slice(int(lj[k][0]), int(lj[k][0]) + int(lj[k][1]))
+	var cm := People.shade_mesh(lt.V.to_vector3_array(), lt.B.to_int32_array(), lt.W.to_float32_array(), lt.I.to_int32_array())
 	face_m.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
 	for e in j.parts:
 		var nv := int(e.nv); var a := []; a.resize(Mesh.ARRAY_MAX); var tk := func(b: int) -> PackedByteArray: var q := raw.slice(p, p + b); p += b; return q
@@ -31,10 +34,11 @@ static func data() -> Dictionary:
 		a[Mesh.ARRAY_INDEX] = raw.slice(p, p + int(e.ni) * 4).to_int32_array(); p += int(e.ni) * 4
 		var bs := []
 		for i in int(e.nm): var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = raw.slice(p, p + nv * 12).to_vector3_array(); p += nv * 12; var z := PackedVector3Array(); z.resize(nv); b[Mesh.ARRAY_NORMAL] = z; bs.append(b.slice(0, 3))
-		(face_m if bs.size() else body_m).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs, {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+		var lods := {}; for i in 3: if lt.has("%s%d" % [e.name, i + 1]): lods[[.0010, .009, .022][i]] = (lt["%s%d" % [e.name, i + 1]] as PackedByteArray).to_int32_array() # thinner orders of the same corners, taken up by themselves as he gets smaller in the picture
+		(face_m if bs.size() else body_m).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs, lods, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var s := Skin.new(); var k := 0
 	for m in j.bind: s.add_bind(k, Transform3D(Basis(Vector3(m[0], m[1], m[2]), Vector3(m[3], m[4], m[5]), Vector3(m[6], m[7], m[8])), Vector3(m[9], m[10], m[11])).affine_inverse()); k += 1
-	D = {body = body_m, face = face_m, skin = s, bones = j.bones, par = j.par, rest = j.rest, morphs = j.morphs}; return D
+	D = {body = body_m, face = face_m, cast = cm, skin = s, bones = j.bones, par = j.par, rest = j.rest, morphs = j.morphs}; return D
 
 static func colours() -> Array: # coat lining cyan tee trouser shoe sole tread lace metal bag strap ink belt
 	return ["363947", "262a36", "3fb4c0", "e9edf2", "2f2f35", "ffffff", "dfe3ea", "8b909c", "a9afbd", "a8afbd", "37445a", "7d8088", "101015", "18181d"]
@@ -48,7 +52,8 @@ func build(l: Dictionary) -> void:
 		var p := Vector3(d.rest[i][0], d.rest[i][1], d.rest[i][2]); if pa >= 0: p -= Vector3(d.rest[pa][0], d.rest[pa][1], d.rest[pa][2])
 		skel.set_bone_rest(i, Transform3D(Basis(), p)); skel.set_bone_pose_position(i, p)
 	mi = MeshInstance3D.new(); mi.name = "M"; mi.mesh = d.body; mi.skin = d.skin; mf = MeshInstance3D.new(); mf.name = "F"; mf.mesh = d.face; mf.skin = d.skin
-	for m in [mi, mf]: skel.add_child(m); m.skeleton = NodePath(".."); m.extra_cull_margin = 1.0
+	for m in [mi, mf]: skel.add_child(m); m.skeleton = NodePath(".."); m.extra_cull_margin = 1.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_caster(d.cast, d.skin)
 	cloth = ShaderMaterial.new(); cloth.shader = Mats.shader("hero_cloth"); cloth.set_shader_parameter("atlas", load("res://assets/hero/atlas.png"))
 	cloth.set_shader_parameter("prop", [Vector4(420, .16, .22, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, .3, 2), Vector4(620, .05, 0, 0), Vector4(460, .16, .14, 0), Vector4(0, 0, .25, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 0, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 1, 1), Vector4(300, .20, .20, 0), Vector4(260, .22, .1, 0), Vector4.ZERO, Vector4(0, 0, .4, 0), Vector4.ZERO, Vector4.ZERO])
 	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair"); fit()
@@ -57,7 +62,7 @@ func build(l: Dictionary) -> void:
 	mi.set_surface_override_material(0, cloth); mi.set_surface_override_material(1, hair); mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
 	hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R
 	ap = AnimationPlayer.new(); add_child(ap); if not _lib: _lib = Anims.library()
-	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); play("idle")
+	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_g"; play("idle")
 
 ## Put on whatever look.fit says: colours, patterns, bag, hair. Works on someone already standing there.
 func fit() -> void:
@@ -88,8 +93,9 @@ func _process(d: float) -> void:
 		want[["A", "E", "I", "O", "A", "U", "E"][v]] = amt
 	for i in D.morphs.size():
 		var k: String = D.morphs[i]; var fast := k == "blink"; _w[k] = lerpf(_w.get(k, 0.0), want.get(k, 0.0), 1.0 - exp(-d * (60.0 if fast else 13.0))); mf.set_blend_shape_value(i, _w[k])
-	_sway(d); _shadow(d)
+	_hands(d); _sway(d); _shadow(d)
 
+func hand_size() -> float: return 1.0
 func bone(n: String) -> Transform3D: return skel.get_bone_global_pose(_ix[n])
 
 ## Coat tails ride on the thighs, the bag swings from the shoulder.

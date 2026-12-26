@@ -66,6 +66,8 @@ const RAIL := [ # weight, 0 men 1 women 2 either, ages, tops, colours, second co
 	[4, 2, [0, 1], [18], [20, 20, 4, 9, 2], [1, 2], [0, 8, 9], [2, 1, 3], [2], [1, 5, 10], [0, 0, 4]], # caught in the rain before
 	[4, 2, [0], [15, 24, 27], [1, 11, 10], [1, 16, 11], [7, 12, 0, 2], [1, 1, 17], [2, 1], [1, 1, 11], [0, 0, 1]], # goths and band T-shirts
 	[4, 2, [1, 2], [0, 8, 28, 3], [23, 0, 25, 4, 20], [0, 2, 9], [3, 3, 10], [19, 15, 3], [0, 4], [0, 19], [4, 3, 0]]] # tourists who believed the forecast
+## Colours that go together: top, second colour, trousers, shoes. Whatever someone owns, they match it before leaving the house.
+const SETS := [[2, 0, 19, 0], [2, 0, 3, 14], [2, 7, 17, 0], [4, 0, 1, 0], [4, 19, 2, 0], [15, 0, 2, 14], [15, 1, 1, 1], [5, 19, 15, 14], [5, 0, 17, 0], [10, 0, 1, 1], [10, 19, 2, 14], [19, 2, 2, 0], [19, 14, 14, 14], [0, 2, 2, 0], [0, 5, 18, 14], [0, 9, 3, 0], [16, 1, 1, 0], [16, 0, 2, 0], [18, 0, 15, 14], [18, 8, 1, 14], [23, 0, 2, 0], [23, 2, 19, 0], [13, 0, 17, 0], [13, 11, 11, 1], [24, 0, 1, 0], [24, 12, 17, 0], [9, 0, 2, 0], [9, 19, 15, 14], [7, 2, 2, 0], [7, 0, 14, 14], [26, 0, 19, 0], [26, 5, 14, 14], [11, 13, 1, 1], [1, 4, 17, 0], [1, 16, 16, 0], [1, 0, 18, 1], [17, 23, 1, 0], [17, 0, 3, 0], [27, 7, 1, 8], [14, 0, 19, 14], [14, 15, 2, 14], [3, 0, 15, 14], [3, 19, 1, 0], [12, 0, 1, 0], [25, 0, 2, 0], [25, 19, 17, 0], [20, 2, 2, 1], [21, 16, 2, 14], [22, 16, 2, 14]]
 const WOVEN := { # garment -> patterns it comes in: [kind, size, colour, how often]. 1 tartan 2 hoops 3 stripe or cord 4 camouflage 5 flowers 6 marl 7 denim 8 check 9 spots 10 herringbone
 	overshirt = [[8, 9.0, "1d2028", 1.0], [8, 12.0, "e4ddcc", 1.0], [1, 9.0, "2a2430", 1.0]], coat = [[10, 60.0, "2a2c33", .5], [8, 14.0, "3a3036", .4], [0, 1.0, "ffffff", 1.6]], openshirt = [[3, 34.0, "46617f", .8], [8, 26.0, "46617f", .6], [5, 16.0, "44664f", .5]], shirt = [[3, 40.0, "7d93ab", .7], [0, 1.0, "ffffff", 1.0]],
 	blouse = [[5, 17.0, "f1e6d8", 1.0], [9, 34.0, "f4efe6", .8], [3, 30.0, "e9e4d8", .5]], tee = [[2, 26.0, "2c4a72", .8], [6, 90.0, "8d949e", .6], [0, 1.0, "ffffff", .8]], jumper = [[6, 120.0, "e8e4da", .7], [0, 1.0, "ffffff", 1.0]], rollneck = [[6, 130.0, "d8d4ca", .6], [2, 22.0, "2c3a52", .5], [0, 1.0, "ffffff", .8]], cardigan = [[6, 110.0, "efe9dc", .7], [0, 1.0, "ffffff", .7]],
@@ -82,6 +84,7 @@ static func dress(l: Dictionary, r: RandomNumberGenerator, age: int) -> void:
 	var x := r.randf() * t; var row: Array = fit[0]
 	for q in fit: x -= q[0]; if x <= 0.0: row = q; break
 	l.top = _of(r, row[3]); l.top_col = _of(r, row[4]); l.top_col2 = _of(r, row[5]); l.legs = _of(r, row[6]); l.legs_col = _of(r, row[7]); l.shoes = _of(r, row[8]); l.shoes_col = _of(r, row[9]); l.hat = _of(r, row[10]) if r.randf() < .55 else 0; l.hat_col = _of(r, [1, 2, 17, 18, 10, 14, 16])
+	var go := SETS.filter(func(q): return q[0] in row[4]); if not go.is_empty() and r.randf() < .92: var q: Array = _of(r, go); l.top_col = q[0]; l.top_col2 = q[1]; l.legs_col = q[2]; l.shoes_col = q[3]
 	if l.sex == 0 and l.legs in [5, 6, 8, 12, 13, 14]: l.legs = 9
 	if l.top in [7, 17, 18, 24] and l.legs in [5, 6, 12, 14]: l.legs = [9, 13, 8, 10][r.randi() % 4] # a full skirt never sits right under a long coat
 	var skin := Color(SKINS[l.skin]); var tries := [2, 17, 1, 18, 14, 5]

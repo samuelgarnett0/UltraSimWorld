@@ -132,7 +132,7 @@ class Stage extends TextureRect:
 	var vp: SubViewport; var h: Human; var cam: Camera3D
 	func _init(look: Dictionary, close := false) -> void:
 		vp = SubViewport.new(); vp.transparent_bg = true; vp.own_world_3d = true; vp.msaa_3d = Viewport.MSAA_DISABLED; vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA; vp.size = Vector2i(1080, 1350); vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE; add_child(vp)
-		h = Human.make(look); vp.add_child(h); if h is Hero: h.live = false
+		h = Human.make(look); vp.add_child(h); h.studio(Vector3(-.62, .62, -.60)); if h is Hero: h.live = false
 		cam = Camera3D.new(); vp.add_child(cam); cam.fov = 26
 		var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("aebccd"); e.ambient_light_energy = 1.15; cam.environment = e
 		var ink := MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; ink.material_override = im; ink.extra_cull_margin = 16000.0; vp.add_child(ink)

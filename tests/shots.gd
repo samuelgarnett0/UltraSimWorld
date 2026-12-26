@@ -197,7 +197,7 @@ func s_dogs(w: World) -> void:
 	for i in n: var q: Ped = w.peds[i]; q.resident = false; q.reset(); q.on_loop(b, 40.0 - i * 3.4); q.sgn = 1.0; q.pace = 1.3; q.visible = true; q.side = 0.0; q.global_position = q.lp(q.along); q.face(q.lp(q.along + 1) - q.lp(q.along), 1000, 1); w.life.walkies(q); pos = q.global_position
 	w.place(pos + Vector3(0, 0, 8)); var tm := Time.get_ticks_msec()
 	for i in int(q0[0]):
-		await get_tree().physics_frame; var c: Ped = w.peds[1]; var f := -c.global_basis.z; var t := c.global_position; w.cam_over = [Transform3D(Basis(), t + (f * .8 + f.cross(Vector3.UP) * .75).normalized() * float(q0[1]) + Vector3(0, 1.3, 0)).looking_at(t + f * .5 + Vector3(0, .6, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
+		await get_tree().process_frame; var c: Ped = w.peds[1]; var f := -c.global_basis.z; var t := c.global_position; w.cam_over = [Transform3D(Basis(), t + (f * .8 + f.cross(Vector3.UP) * .75).normalized() * float(q0[1]) + Vector3(0, 1.3, 0)).looking_at(t + f * .5 + Vector3(0, .6, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
 		if i % 20 == 0: print("LOG f%d %d ms proc %.1f phys %.1f" % [i, Time.get_ticks_msec() - tm, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000]); tm = Time.get_ticks_msec()
 
 ## Everything people get up to, in a row. KEY: start index
@@ -205,19 +205,19 @@ func s_doing(w: World) -> void:
 	await street(w); UI.hud.visible = false; for x in w.peds + w.cars + w.parked: x.global_position = Vector3(0, -300, 0); x.visible = false; if x is Ped: x.state = "off"; x.spot = -1
 	w.life.folk.clear(); var o := Vector3(-120, 0, -250); var ks: Array = ["dig", "water", "harvest", "chop", "use", "yoga", "detect", "paint", "fish", "read", "walk_carry", "talk", "smoke", "phone", "idle", "sit"].slice(int(OS.get_environment("KEY")), int(OS.get_environment("KEY")) + 8); w.place(o + Vector3(0, 0, 30))
 	for i in ks.size(): var q: Ped = w.peds[i]; q.resident = true; q.take_spot(0, o + Vector3((i - 3.5) * 1.4, 0, 0), Vector3(-.75, 0, 1).normalized(), ks[i]); q.global_position.y = Town.height(q.global_position.x, q.global_position.z)
-	for i in 60 + randi() % 40: await get_tree().physics_frame
+	for i in 60 + randi() % 40: await get_tree().process_frame
 	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.6 + Town.height(o.x, o.z), 11.0)).looking_at(o + Vector3(0, .9 + Town.height(o.x, o.z), 0)), 28.0]; w.cam.global_transform = w.cam_over[0]
 
 ## A street scene as you would walk up to it. KEY: activity[,which one[,distance[,yaw]]]
 func s_scene(w: World) -> void:
 	await street(w); UI.hud.visible = false; var q := OS.get_environment("KEY").split(","); var S := w.town.backs.spots.filter(func(e): return e[2] == q[0]); var e: Array = S[int(q[1]) if q.size() > 1 else 0]; var dist := float(q[2]) if q.size() > 2 else 6.0; var dir: Vector3 = (e[1] as Vector3).rotated(Vector3.UP, deg_to_rad(float(q[3]) if q.size() > 3 else 25.0)); var pp: Vector3 = e[0] + dir * (dist + 2.5)
-	w.place(Vector3(pp.x, 0, pp.z)); w.life.fresh(); w.player.visible = false; for i in 70: await get_tree().physics_frame
+	w.place(Vector3(pp.x, 0, pp.z)); w.life.fresh(); w.player.visible = false; for i in 70: await get_tree().process_frame
 	var c: Vector3 = e[0] + Vector3(0, Town.height(e[0].x, e[0].z), 0); w.cam_over = [Transform3D(Basis(), c + dir * dist + Vector3(0, 1.7, 0)).looking_at(c + Vector3(0, .85, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
 
 ## Somebody's front door, open. KEY: kind,index[,camera yaw]
 func s_door(w: World) -> void:
 	await street(w); UI.hud.visible = false; var q := OS.get_environment("KEY").split(","); var L := w.town.buildings.filter(func(b): return b.kind == q[0] and b.tier > 0); var b: Dictionary = L[int(q[1])]
-	w.place(b.door); w.cam_yaw = atan2(b.out.x, b.out.z); w.player.rotation.y = w.cam_yaw; for i in 30: await get_tree().physics_frame
+	w.place(b.door); w.cam_yaw = atan2(b.out.x, b.out.z); w.player.rotation.y = w.cam_yaw; for i in 30: await get_tree().process_frame
 	G.s.min = 12 * 60.0; w.busyact = true; await w.acts.doors._open(b); var a := float(q[2]) if q.size() > 2 else 30.0; var c: Vector3 = b.door - b.out * .9; c.y = b.door.y
 	w.cam_over = [Transform3D(Basis(), c + (b.out as Vector3).rotated(Vector3.UP, deg_to_rad(a)) * 3.4 + Vector3(0, 1.55, 0)).looking_at(c + Vector3(0, 1.10, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
 	for i in 40: await get_tree().process_frame
@@ -226,7 +226,7 @@ func s_door(w: World) -> void:
 func s_climb(w: World) -> void:
 	await street(w); UI.hud.visible = false; var q := OS.get_environment("KEY").split(","); var L := w.town.buildings.filter(func(b): return b.has("yard") and b.has("back")); var b: Dictionary = L[int(q[0])]; var out: Vector3 = b.out; var side := Vector3(-out.z, 0, out.x); var p := w.player; var im := []
 	var gp: Vector3 = b.back.gate; var at := gp + side * 1.4 - out * .15; if q.size() > 1 and q[1] == "1": at = b.back.win
-	w.place(at); w.cam_yaw = atan2(-out.x, -out.z); p.rotation.y = w.cam_yaw; for i in 30: await get_tree().physics_frame
+	w.place(at); w.cam_yaw = atan2(-out.x, -out.z); p.rotation.y = w.cam_yaw; for i in 30: await get_tree().process_frame
 	var c := p.global_position; var ctx := w.ctx_acts.map(func(a): return a[0]); print("LOG ", b.addr, " ", ctx, " alarm ", b.back.alarm, " unlocked ", b.back.unlocked); w.cam_over = [Transform3D(Basis(), c + side * 3.4 - out * 1.2 + Vector3(0, 2.5, 0)).looking_at(c + out * .4 + Vector3(0, 1.1, 0)), 50.0]
 	if q.size() > 1 and q[1] == "1": w.acts.doors._through(b)
 	else:
@@ -241,7 +241,7 @@ func s_climb(w: World) -> void:
 
 ## The changing room. KEY: tab, then what to try on; or "hair,3"
 func s_wear(w: World) -> void:
-	await street(w); G.s.cash = 260.0; var q := OS.get_environment("KEY").split(","); var hd: bool = q[0] == "hair"; await w.go_in("barber" if hd else "clothes", w.town.places["barber" if hd else "clothes"], 0, -1, false, false); w.player.position = World.IN + Vector3(.4, 0, 1.2); for i in 10: await get_tree().physics_frame
+	await street(w); G.s.cash = 260.0; var q := OS.get_environment("KEY").split(","); var hd: bool = q[0] == "hair"; await w.go_in("barber" if hd else "clothes", w.town.places["barber" if hd else "clothes"], 0, -1, false, false); w.player.position = World.IN + Vector3(.4, 0, 1.2); for i in 10: await get_tree().process_frame
 	Wardrobe.open(w, true, hd); await get_tree().process_frame; var m: Wardrobe = null; for n in UI.find_children("*", "Control", true, false): if n is Wardrobe: m = n
 	if not hd: m._tab(int(q[0]))
 	if q.size() > 1: m._pick("hair" if hd else ("*" if q[0] == "0" else Wardrobe.PARTS[int(q[0])][1]), int(q[1]))
@@ -280,7 +280,7 @@ func s_wheel(w: World) -> void:
 func s_park(w: World) -> void:
 	var q := OS.get_environment("KEY").split(","); G.s.min = 60.0 * (float(q[4]) if q.size() > 4 else 13.0); await street(w); UI.hud.visible = false; var c := w.town.park_rc.get_center(); var o := Vector3(c.x + float(q[0]), 0, c.y + float(q[1])); print("LOG park ", w.town.park_rc)
 	w.place(o + Vector3(0, 0, 0)); w.life.fresh(); w.player.visible = false; var ya := deg_to_rad(float(q[2])); var hh := float(q[3]) if q.size() > 3 else 1.9; var f := Vector3(sin(ya), 0, -cos(ya))
-	w.cam_over = [Transform3D(Basis(), o + Vector3(0, hh, 0)).looking_at(o + f * 12.0 + Vector3(0, 1.0 if hh < 4.0 else -hh * .1, 0)), 58.0]; for i in 60: await get_tree().physics_frame
+	w.cam_over = [Transform3D(Basis(), o + Vector3(0, hh, 0)).looking_at(o + f * 12.0 + Vector3(0, 1.0 if hh < 4.0 else -hh * .1, 0)), 58.0]; for i in 60: await get_tree().process_frame
 func s_kit(w: World) -> void: # furniture laid out in rows to look at. KEY: a,b,c
 	await street(w); w.live = true; await w.go_in("home", w.town.places.flat, 5, -1, false, false, 9); w.player.visible = false; var I := w.inside
 	for c in I.get_children(): if c is MeshInstance3D: c.visible = false
@@ -300,3 +300,80 @@ func s_air(w: World) -> void: # looking down on the town. KEY: x,z,height
 	for i in 30: await get_tree().process_frame
 	var c := Vector3(float(q[0]), 0, float(q[1])); w.town.backs.now(c, 90.0); w.cam_over = [Transform3D(Basis(), c + Vector3(0, float(q[2]), .1)).looking_at(c, Vector3(0, 0, -1)), 50.0]
 	for i in 30: await get_tree().process_frame
+func s_find(w: World) -> void: # where pieces with KEY in the name have been put
+	w.start(false); var k := OS.get_environment("KEY")
+	for c in w.town.backs.cells: for e in w.town.backs.cells[c].list: if k in e[0]: print("LOG ", e[0], " ", (e[1].origin as Vector3).snapped(Vector3.ONE * .1), " faces ", (-e[1].basis.z as Vector3).snapped(Vector3.ONE * .1))
+func s_cmp(w: World) -> void: # Aethel in a row with townsfolk, same light, same distance. KEY: first person, how many, distance, height looked at, seen from (degrees), hour
+	var q := OS.get_environment("KEY").split(","); w.start(false); G.s.min = 60.0 * (float(q[5]) if q.size() > 5 else 14.0); var n := int(q[1]); var i0 := int(q[0]); w.place(Vector3(0, 0, 70)); UI.hud.visible = false; await get_tree().process_frame
+	var line := []; for p in w.peds: if not p.resident or true: line.append(p)
+	for p in w.peds: p.state = "off"; p.visible = false; p.global_position = Vector3(0, -500, 0)
+	var c := Vector3(0, .02, 74.0); var gap := .82; var yaw := deg_to_rad(float(q[4]))
+	w.player.global_position = c + Vector3(-gap * n * .5, 0, 0); w.player.rotation.y = yaw; w.player.h.play("idle"); w.live = false
+	for i in n: var p: Ped = line[(i0 + i) % line.size()]; p.state = "static"; p.visible = true; p.global_position = c + Vector3((i + 1 - n * .5) * gap, 0, 0); p.rotation.y = yaw; p.h.play("idle");
+	var d := float(q[2]); var hy := float(q[3]); w.cam_over = [Transform3D(Basis(), c + Vector3(0, hy + .06, -d)).looking_at(c + Vector3(0, hy, 0)), 32.0]; w.cam.global_transform = w.cam_over[0]
+	for i in 40: await get_tree().process_frame
+
+## What a view costs: triangles and draws by kind of thing, main picture and shadows apart. cost:x,z,yaw
+func s_cost(w: World) -> void:
+	await s_street(w); for i in 6: await get_tree().process_frame
+	var vp := get_viewport().get_viewport_rid(); var RS := RenderingServer
+	for q in [["seen", RS.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadow", RS.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]: print("LOG %s: objects %d, tris %dk, draws %d" % [q[0], RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME), RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
+	var cam := get_viewport().get_camera_3d(); var F := cam.get_frustum(); var by := {}
+	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D; if not g.is_visible_in_tree(): continue
+		var bb := g.global_transform * g.get_aabb(); var out := false
+		for pl: Plane in F: if pl.distance_to(bb.get_support(-pl.normal)) > 0.0: out = true; break
+		var d := maxf(0.0, bb.get_center().distance_to(cam.global_position)); if g.visibility_range_end > 0.0 and d > g.visibility_range_end: continue
+		if d < g.visibility_range_begin: continue
+		var t := 0; var m: Mesh = null; var c := 1
+		if g is MeshInstance3D: m = g.mesh
+		elif g is MultiMeshInstance3D and g.multimesh: m = g.multimesh.mesh; c = g.multimesh.visible_instance_count if g.multimesh.visible_instance_count >= 0 else g.multimesh.instance_count
+		if m == null: continue
+		for s in m.get_surface_count(): t += (m.surface_get_array_index_len(s) if m is ArrayMesh and m.surface_get_array_index_len(s) > 0 else (m.surface_get_array_len(s) if m is ArrayMesh else 36)) / 3
+		var p: Node = g; var own := ""
+		while p and p != get_tree().root:
+			if p.get_script(): own = (p.get_script() as Script).resource_path.get_file().get_basename(); break
+			p = p.get_parent()
+		var k := own + " " + str(g.name).rstrip("0123456789@_").left(18) + ("" if not g is MultiMeshInstance3D else " (multi)"); if not by.has(k): by[k] = [0, 0, 0, 0]
+		if not out: by[k][0] += t * c; by[k][1] += m.get_surface_count()
+		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d < 90.0: by[k][2] += t * c; by[k][3] += m.get_surface_count()
+	var K := by.keys(); K.sort_custom(func(x, y): return by[x][0] + by[x][2] > by[y][0] + by[y][2])
+	for k in K.slice(0, 32): print("LOG %-44s seen %7d tris %4d draws | casts %7d tris %4d draws" % [k, by[k][0], by[k][1], by[k][2], by[k][3]])
+## Where the picture's time goes, on this machine's own renderer: only the proportions mean anything. KEY as street
+func s_bench(w: World) -> void:
+	await s_street(w); UI.hud.visible = false; w.live = false; for i in 4: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true; Engine.max_fps = 0; var vp := get_viewport(); var dn := w.dn; var base := [0.0]
+	var go := func(nm: String, off: Callable, on: Callable) -> void:
+		if off.is_valid(): off.call()
+		for i in 3: await get_tree().process_frame
+		var a := Time.get_ticks_usec(); for i in 6: await get_tree().process_frame
+		var ms := (Time.get_ticks_usec() - a) / 6000.0; if base[0] == 0.0: base[0] = ms
+		print("LOG %-26s %7.1f ms  saves %5.1f%%" % [nm, ms, 100.0 * (1.0 - ms / base[0])]); if on.is_valid(): on.call()
+	await go.call("as it is", Callable(), Callable())
+	await go.call("no ink", func(): dn.ink.visible = false, func(): dn.ink.visible = true)
+	await go.call("no smoothing", func(): vp.screen_space_aa = 0, func(): vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA)
+	await go.call("no glow", func(): dn.env.glow_enabled = false, func(): dn.env.glow_enabled = true)
+	await go.call("no shadows", func(): dn.sun.shadow_enabled = false, func(): dn.sun.shadow_enabled = true)
+	await go.call("shadows 40 m", func(): dn.sun.directional_shadow_max_distance = 40.0, func(): w.quality())
+	await go.call("no hero", func(): w.player.visible = false, func(): w.player.visible = true)
+	await go.call("no people", func(): for p in w.peds: p.h.visible = false, func(): for p in w.peds: p.h.visible = true)
+	await go.call("half resolution", func(): vp.scaling_3d_scale = .5, func(): w.quality())
+	for nm in ["street", "ground", "glass", "kit", "sky"]:
+		var m: ShaderMaterial = Mats.named(nm) if nm != "sky" else dn.sm; var s := m.shader; var fl := Shader.new()
+		fl.code = "shader_type spatial;\nvoid fragment(){ALBEDO=vec3(.5);}" if nm != "sky" else "shader_type sky;\nvoid sky(){COLOR=vec3(.5);}"
+		await go.call("plain " + nm, func(): m.shader = fl, func(): m.shader = s)
+## Every upward-facing triangle in town, written out so that floors lying in the same plane can be found. KEY: x,z to build round (repeat with ;)
+func s_floors(w: World) -> void:
+	w.start(false); var f := FileAccess.open("user://floors.bin", FileAccess.WRITE); var names := []
+	for q in OS.get_environment("KEY").split(";"): var v := q.split(","); w.town.backs.now(Vector3(float(v[0]), 0, float(v[1]))); w.town.backs.now(Vector3(float(v[0]), 0, float(v[1])), 150.0)
+	for i in 5: await get_tree().process_frame
+	for n in w.town.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D; if mi.mesh == null or not mi.is_visible_in_tree() or mi.visibility_range_begin > 0.0 or mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		for s in mi.mesh.get_surface_count():
+			var mt: Material = mi.get_active_material(s); if mt is ShaderMaterial and (mt as ShaderMaterial).shader.resource_path.get_file() in ["shadow.gdshader", "glass.gdshader", "glow.gdshader"]: continue
+			var a: Array = mi.mesh.surface_get_arrays(s); var V: PackedVector3Array = mi.global_transform * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array); var I: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range(V.size())); var out := PackedVector3Array()
+			for i in range(0, I.size(), 3):
+				var p := V[I[i]]; var q := V[I[i + 1]]; var r := V[I[i + 2]]; var c := (r - p).cross(q - p); if c.y > .97 * c.length() and c.y > .0004: out.append_array([p, q, r])
+			if out.is_empty(): continue
+			names.append(str(n.name) + ":" + (mt as ShaderMaterial).shader.resource_path.get_file().get_basename() if mt is ShaderMaterial else str(n.name)); f.store_32(out.size() / 3); f.store_buffer(out.to_byte_array())
+	f.close(); print("LOG floors ", names.size(), " ", ProjectSettings.globalize_path("user://floors.bin"))

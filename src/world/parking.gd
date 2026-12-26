@@ -18,11 +18,12 @@ class Stood extends StaticBody3D:
 	var mode := "parked"; var speed := 0.0; var owned := false; var hp := 100.0; var spec: Array; var alarm := 0.0
 	var rocker := Node3D.new(); var lean := Vector3.ZERO; var sway := Vector2.ZERO; var sway_v := Vector2.ZERO; var push := Vector3.ZERO; var spin := 0.0; var lampv := Vector4.ZERO; var shells := []; var cry := 0.0
 	func rock(dir: Vector3, k: float) -> void:
-		var l := global_basis.inverse() * dir; sway_v += Vector2(l.x, l.z) * k * .10; set_physics_process(true)
+		var l := global_basis.inverse() * dir; sway_v += Vector2(l.x, l.z) * k * .10; set_process(true)
 		if k > 4.5 and alarm <= 0.0 and randf() < .30: alarm = 7.0
 	func shove(dir: Vector3, hit: float, where: Vector3) -> void: ## somebody drove into it
 		push += dir * hit * .34; push.y = 0.0; var arm := where - global_position; spin += clampf((arm.z * dir.x - arm.x * dir.z) * hit * .055, -1.6, 1.6); hp -= hit * .8; rock(dir, hit)
-	func _physics_process(dt: float) -> void:
+	func _process(dt: float) -> void:
+		dt = minf(dt, .034)
 		sway_v += (-sway * 120.0 - sway_v * 7.0) * dt; sway += sway_v * dt; rocker.rotation = lean + Vector3(sway.y, 0, -sway.x)
 		if push.length_squared() > .01 or absf(spin) > .02:
 			move_and_collide(push * dt); rotation.y += spin * dt; push = push.move_toward(Vector3.ZERO, 7.5 * dt); spin = move_toward(spin, 0.0, 2.6 * dt); settle()
@@ -30,7 +31,7 @@ class Stood extends StaticBody3D:
 			alarm -= dt; cry -= dt; if cry <= 0.0: cry = .9; Au.play("alarm", 1.15, -10)
 			var on := 1.0 if fmod(alarm, .7) < .35 and alarm > 0.0 else 0.0
 			if lampv.x != on: lampv.x = on; lampv.y = on; for q in shells: q.set_instance_shader_parameter("lamp", lampv)
-		elif push == Vector3.ZERO and absf(spin) < .02 and sway_v.length_squared() < .00004 and sway.length_squared() < .00004: set_physics_process(false)
+		elif push == Vector3.ZERO and absf(spin) < .02 and sway_v.length_squared() < .00004 and sway.length_squared() < .00004: set_process(false)
 	func settle() -> void: ## all four tyres on whatever is under them: road, kerb or both
 		var L: Dictionary = Car.info[type]; var h := []; var o := global_position; var b := Basis(Vector3.UP, global_rotation.y)
 		for i in 4: var q: Vector3 = o + b * Vector3(float(L.tw) * (1.0 if i % 2 == 0 else -1.0), 0, float(L.f) if i < 2 else float(L.b)); h.append(Town.height(q.x, q.z))
@@ -95,7 +96,7 @@ func _stand(i: int) -> void:
 		if lod == 0: mi.visibility_range_end = NEAR
 		else: mi.visibility_range_begin = NEAR
 	var wh := MeshInstance3D.new(); wh.mesh = wheels(c.type); wh.visibility_range_end = NEAR; c.rocker.add_child(wh)
-	add_child(c); c.global_position = s[0]; c.rotation.y = atan2(-s[1].x, -s[1].z); c.settle(); c.set_physics_process(false); c.home = c.global_position; here[i] = c
+	add_child(c); c.global_position = s[0]; c.rotation.y = atan2(-s[1].x, -s[1].z); c.settle(); c.set_process(false); c.home = c.global_position; here[i] = c
 static func wheels(tp: String) -> ArrayMesh: ## all four on one mesh
 	if not _wheels.has(tp):
 		var L: Dictionary = Car.info[tp]; var a: Array = Street.raw("cars", "wheel_" + Car.RIMS[tp]); var l := []; var k: float = float(L.r) / .33; var wd := k * (1.12 if tp == "sport" else 1.0)

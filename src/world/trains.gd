@@ -11,11 +11,11 @@ static var _mat: ShaderMaterial
 
 func setup(world: World) -> void:
 	w = world
-	if _mat == null: _mat = Mats.named("street").duplicate(); _mat.set_shader_parameter("west", Town.PIT[0] + .2)
+	if _mat == null: _mat = Mats.named("street_rail").duplicate(); _mat.set_shader_parameter("west", Town.PIT[0] + .2)
 	for i in 2:
 		var n := Node3D.new(); n.position = Vector3(STOP, -.88, Places.LINE[i]); n.position.y = -1.2; add_child(n); var cars := []
 		for q in 3:
-			var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("rail", "train_mid" if q == 1 else "train_cab"); mi.material_override = _mat; mi.position.x = (q - 1) * 17.95; mi.rotation.y = PI if q == 2 else 0.0; mi.visibility_range_end = 170.0; mi.set_instance_shader_parameter("ph", 0.0); n.add_child(mi); cars.append(mi)
+			var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("rail", "train_mid" if q == 1 else "train_cab"); mi.material_override = _mat; mi.position.x = (q - 1) * 17.95; mi.rotation.y = PI if q == 2 else 0.0; mi.visibility_range_end = 170.0; n.add_child(mi); cars.append(mi)
 		var sb := StaticBody3D.new(); sb.collision_layer = 1; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(HALF * 2.0, 3.4, 2.8); cs.shape = bx; sb.add_child(cs); add_child(sb)
 		runs.append({node = n, cars = cars, box = bx, cs = cs, z = Places.LINE[i], st = "stand" if i == 0 else "gone", t = randf_range(20, 45) if i == 0 else randf_range(8, 25), off = 0.0 if i == 0 else AWAY, v = 0.0, hit = 0.0}); _place(runs[-1])
 

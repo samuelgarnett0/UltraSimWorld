@@ -65,9 +65,9 @@ class Style:
         for j in range(m):
             for i in range(n): a, b, c, d = n0 + j * n + i, n0 + j * n + (i + 1) % n, n0 + (j + 1) * n + (i + 1) % n, n0 + (j + 1) * n + i; s.T += [(a, c, b), (a, d, c)]
         s.n += n * (m + 1)
-def hl(front=43, temple=30, burn=-12, nape=-34): # hairline height by angle round the head
+def hl(front=31, temple=23, burn=-12, nape=-34): # hairline height by angle round the head
     def f(az):
-        a = abs(az); pts = [(0, front), (28, front - 1), (46, front - 3), (58, temple), (68, temple - 8), (74, burn), (84, burn), (90, 12), (112, 12), (122, -14), (140, nape), (180, nape)]; x, y = zip(*pts); return float(np.interp(a, x, y))
+        a = abs(az); pts = [(0, front - 1), (16, front), (36, front + 3), (48, front), (58, temple), (68, temple - 8), (74, burn), (84, burn), (90, 12), (112, 12), (122, -14), (140, nape), (180, nape)]; x, y = zip(*pts); return float(np.interp(a, x, y))
     return f
 def on2(az, el, h): return on(az, el, h + .010 * max(0, np.sin(rad(el))) ** 2)
 def path(s, a0, e0, a1, e1, h0=.006, hm=.016, h1=.006, k=4, bow=0.0):
@@ -109,7 +109,7 @@ def make(i, lod=0, hat=None):
         for q in (1, -1):
             for k in range(6): a = q * (5 + k * 13); s.lock([on2(q * 2 + a * .12, 86 - k * 2, .010), on2(q * 8 + a * .7, 64, .022), on(q * 16 + a * .75, 44, .026), np.array([q * (.050 + k * .0052), .028 - k * .009, -.094 + k * .0085]), np.array([q * (.066 + k * .0030), -.004 - k * .010, -.080 + k * .0095])], .0165, tip=.05, root=.6)
     if i == 5: # afro
-        s.cap(.034, hl(46, 32, -2, -26), shade=.72, n=48, m=22, vol=lambda a, e: .006 * np.sin(a * .16) * np.sin(e * .2))
+        s.cap(.034, hl(37, 27, -2, -26), shade=.72, n=48, m=22, vol=lambda a, e: .006 * np.sin(a * .16) * np.sin(e * .2))
         n = 130 if not lod else 46
         for k in range(n):
             y = 1 - (k + .5) / n * 1.32; a = (k * 137.508) % 360; a = a - 360 if a > 180 else a; e = np.degrees(np.arcsin(np.clip(y, -1, 1)))

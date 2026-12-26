@@ -522,11 +522,12 @@ func tick(dt: float, p: Vector3) -> void:
 		var c: Dictionary = cells[k]; var d: float = Vector2(c.mid.x - p.x, c.mid.z - p.z).length_squared()
 		if c.mi != null: if d > (NEAR + 34) * (NEAR + 34): c.mi.queue_free(); c.mi = null
 		elif d < bd and not _jobs.has(k): bd = d; best = k
-	if best != null and _jobs.size() < 2: var box := {out = []}; var l := _raws(best); var mid: Vector3 = cells[best].mid; _jobs[best] = [WorkerThreadPool.add_task(func(): box.out = _join(l, mid)), box]
+	if best != null and _jobs.size() < 2: var box := {out = []}; var l := _raws(best); var mid: Vector3 = cells[best].mid; _jobs[best] = [WorkerThreadPool.add_task(func(): box.out = _split(l, mid)), box]
 func now(p: Vector3, reach := 45.0) -> void: ## build the nearest cells at once, for when you arrive somewhere
-	for k in cells: if cells[k].mi == null and not _jobs.has(k) and Vector2(cells[k].mid.x - p.x, cells[k].mid.z - p.z).length() < reach: _show(k, _join(_raws(k), cells[k].mid))
+	for k in cells: if cells[k].mi == null and not _jobs.has(k) and Vector2(cells[k].mid.x - p.x, cells[k].mid.z - p.z).length() < reach: _show(k, _split(_raws(k), cells[k].mid))
 func _raws(k: Vector2i) -> Array: return cells[k].list.map(func(e): return [Street.raw({s = "bits", b = "backs", r = "rail"}[e[0][0]], e[0].substr(2)), e[1]])
 func _exit_tree() -> void: for k in _jobs: WorkerThreadPool.wait_for_task_completion(_jobs[k][0])
+static func _split(all: Array, mid: Vector3) -> Array: return [_join(all.filter(func(e): return not e[0][6]), mid), _join(all.filter(func(e): return e[0][6]), mid)] # [solid things, leafy things]
 static func _join(l: Array, mid: Vector3) -> Array:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedByteArray(); var K := PackedByteArray(); var I := PackedInt32Array(); var n := 0; var at := 0
 	for e in l: n += e[0][5].size()
@@ -535,6 +536,9 @@ static func _join(l: Array, mid: Vector3) -> Array:
 		var a: Array = e[0]; var x: Transform3D = e[1]; x.origin -= mid; var b := V.size(); V.append_array(x * (a[0] as PackedVector3Array)); N.append_array(Transform3D(x.basis.orthonormalized(), Vector3.ZERO) * (a[1] as PackedVector3Array)); U.append_array(a[2]); C.append_array(a[3]); K.append_array(a[4])
 		for i in a[5] as PackedInt32Array: I[at] = i + b; at += 1
 	var o := []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_VERTEX] = V; o[Mesh.ARRAY_NORMAL] = N; o[Mesh.ARRAY_TEX_UV] = U; o[Mesh.ARRAY_CUSTOM0] = C; o[Mesh.ARRAY_CUSTOM1] = K; o[Mesh.ARRAY_INDEX] = I; return o
-func _show(k: Vector2i, a: Array) -> void:
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, Mats.named("street"))
+func _show(k: Vector2i, two: Array) -> void:
+	var m := ArrayMesh.new()
+	for i in 2:
+		if two[i][Mesh.ARRAY_INDEX].is_empty(): continue
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, two[i], [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(m.get_surface_count() - 1, Mats.named(["street", "street_leaf"][i]))
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.position = cells[k].mid; mi.visibility_range_end = NEAR + 20.0; add_child(mi); cells[k].mi = mi

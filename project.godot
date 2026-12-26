@@ -58,6 +58,14 @@ wet={
 "type": "float",
 "value": 0.0
 }
+drift={
+"type": "float",
+"value": 0.0
+}
+sunward={
+"type": "vec3",
+"value": Vector3(-0.4, 0.8, -0.5)
+}
 sun_dir={
 "type": "vec3",
 "value": Vector3(0.4, 0.7, 0.3)

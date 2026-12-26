@@ -31,7 +31,7 @@ func _ready() -> void:
 	sun.shadow_enabled = true; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.directional_shadow_max_distance = 85.0; sun.directional_shadow_split_1 = .22; sun.shadow_bias = .06; sun.shadow_normal_bias = 1.6; sun.light_angular_distance = 0.0; sun.shadow_blur = 1.6
 	we = WorldEnvironment.new(); env = Environment.new(); we.environment = env; add_child(we)
-	sm = ShaderMaterial.new(); sm.shader = Mats.shader("sky")
+	sm = ShaderMaterial.new(); sm.shader = Mats.shader("sky"); sm.set_shader_parameter("noise", load("res://assets/town/cloud.png"))
 	var s := Sky.new(); s.sky_material = sm; s.radiance_size = Sky.RADIANCE_SIZE_32; s.process_mode = Sky.PROCESS_MODE_REALTIME if false else Sky.PROCESS_MODE_INCREMENTAL
 	env.background_mode = Environment.BG_SKY; env.sky = s
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
@@ -48,22 +48,34 @@ func _ready() -> void:
 	ink = MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; ink.material_override = im; ink.extra_cull_margin = 16000.0; ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ink)
 	rain.draw_pass_1 = q; rain.emitting = false; rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(rain)
 
-func apply(hour: float, focus: Vector3) -> void:
+## Every frame: only what has to follow him or move with the wind. The light itself is worked out a few times a second, the sky every couple of seconds.
+var _next := 0.0
+var _sky := 0.0
+var _hour := -99.0
+var _rain := -1.0
+func follow(dt: float, hour: float, focus: Vector3) -> void:
+	_blow = fmod(_blow + dt, 40000.0); RenderingServer.global_shader_parameter_set("drift", _blow); _next -= dt; _sky -= dt
+	if _next <= 0.0 or absf(hour - _hour) > .05: _next = .2; apply(hour, focus, _sky <= 0.0 or absf(hour - _hour) > .05 or absf(rainy - _rain) > .03)
+	rain.global_position = focus + Vector3(0, 9, 0)
+var _blow := randf() * 900.0
+func apply(hour: float, focus: Vector3, full := true) -> void:
 	var i := 0
 	while i < K.size() - 2 and hour >= K[i + 1][0]: i += 1
 	var a: Array = K[i]; var b: Array = K[i + 1]; var t := clampf((hour - a[0]) / maxf(.01, b[0] - a[0]), 0, 1)
 	var mx := func(n: int) -> Color: return Color(a[n]).lerp(Color(b[n]), t)
 	var night: float = lerpf(a[8], b[8], t); var g := rainy
 	var grey := Color("8a94a8").lerp(Color("1a1d3c"), night)
-	sm.set_shader_parameter("top", mx.call(1).lerp(grey, g * .7)); sm.set_shader_parameter("mid", mx.call(2).lerp(grey.lightened(.15), g * .75)); sm.set_shader_parameter("low", mx.call(3).lerp(grey.lightened(.3), g * .7))
-	var cl: Color = mx.call(3).lerp(Color.WHITE, .55 * (1.0 - night)); if night > .6: cl = mx.call(2).lightened(.18)
-	sm.set_shader_parameter("cloud", cl.lerp(grey.lightened(.2), g * .8)); sm.set_shader_parameter("cloud_sh", mx.call(2).lerp(mx.call(1), .35).lerp(grey.darkened(.15), g * .7))
-	sm.set_shader_parameter("cover", lerpf(.55, 1.0, g)); sm.set_shader_parameter("stars", smoothstep(.6, 1.0, night) * (1.0 - g)); sm.set_shader_parameter("moon", smoothstep(.7, 1.0, night) * (1.0 - g)); sm.set_shader_parameter("sun_col", mx.call(4) * (1.0 - g))
+	if full:
+		_sky = 2.0; _hour = hour; _rain = rainy
+		sm.set_shader_parameter("top", mx.call(1).lerp(grey, g * .7)); sm.set_shader_parameter("mid", mx.call(2).lerp(grey.lightened(.15), g * .75)); sm.set_shader_parameter("low", mx.call(3).lerp(grey.lightened(.3), g * .7))
+		var cl: Color = mx.call(3).lerp(Color.WHITE, .55 * (1.0 - night)); if night > .6: cl = mx.call(2).lightened(.18)
+		sm.set_shader_parameter("cloud", cl.lerp(grey.lightened(.2), g * .8)); sm.set_shader_parameter("cloud_sh", mx.call(2).lerp(mx.call(1), .35).lerp(grey.darkened(.15), g * .7))
+		sm.set_shader_parameter("cover", lerpf(.55, 1.0, g)); sm.set_shader_parameter("stars", smoothstep(.6, 1.0, night) * (1.0 - g)); sm.set_shader_parameter("moon", smoothstep(.7, 1.0, night) * (1.0 - g)); sm.set_shader_parameter("sun_col", mx.call(4) * (1.0 - g))
 	var day_t := clampf((hour - 5.6) / 14.8, 0, 1); var az := lerpf(-1.15, -.62, day_t) # the light always comes over the bay, so the high street keeps its long soft shadows
 	var el := sin(day_t * PI) * .85 + .16
 	var dir := Vector3(-sin(az), 0, .72).normalized() * cos(el) + Vector3(0, sin(el), 0)
 	if night > .7: dir = Vector3(.55, .62, .35).normalized()
-	sm.set_shader_parameter("sun", dir if night <= .7 else Vector3(0, -1, 0))
+	if full: sm.set_shader_parameter("sun", dir if night <= .7 else Vector3(0, -1, 0))
 	sun.look_at_from_position(focus + dir * 40.0, focus, Vector3.UP)
 	sun.light_color = mx.call(4).lerp(Color("c8d0e8"), g * .8); sun.light_energy = lerpf(a[5], b[5], t) * lerpf(1.0, .45, g)
 	env.ambient_light_color = mx.call(6).lerp(Color("8a94b8"), g * .4 * (1.0 - night)); env.ambient_light_energy = lerpf(a[7], b[7], t) * lerpf(1.0, 1.15, g)
@@ -72,7 +84,9 @@ func apply(hour: float, focus: Vector3) -> void:
 		var dk := smoothstep(.3, .9, night); sun.light_energy = lerpf(.95, .22, dk); sun.light_color = Color("fff0d8").lerp(Color("9fb8e0"), dk); sun.look_at_from_position(focus + Vector3(-6.0, 10, 1.6), focus, Vector3.UP); env.ambient_light_color = Color("b9c6d2").lerp(Color("6f7fa6"), dk); env.ambient_light_energy = lerpf(.92, .74, dk); night = 0.0
 		env.background_mode = Environment.BG_COLOR; env.background_color = Color("0b1029"); env.fog_enabled = false
 	else: env.background_mode = Environment.BG_SKY; env.fog_enabled = true
-	var sm2 := Mats.named("sea"); sm2.set_shader_parameter("tint", mx.call(2).lerp(mx.call(3), .3) * .75); sm2.set_shader_parameter("tint_amt", smoothstep(.0, .35, night) * (1.0 - smoothstep(.7, 1.0, night)) * .6)
+	RenderingServer.global_shader_parameter_set("sunward", sun.global_basis.z)
+	env.glow_enabled = G.settings.quality > 0 and (night > .05 or indoor) # nothing shines brightly enough by day to need it
+	if full: var sm2 := Mats.named("sea"); sm2.set_shader_parameter("tint", mx.call(2).lerp(mx.call(3), .3) * .75); sm2.set_shader_parameter("tint_amt", smoothstep(.0, .35, night) * (1.0 - smoothstep(.7, 1.0, night)) * .6)
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("wet", 0.0 if indoor else wet)
 	rain.emitting = rainy > .35 and not indoor; rain.global_position = focus + Vector3(0, 9, 0)

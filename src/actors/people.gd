@@ -14,7 +14,7 @@ static var _cloth: TextureLayered
 
 static func _open() -> void:
 	if not man.is_empty(): return
-	for nm in ["people", "wear", "hair"]:
+	for nm in ["people", "wear", "hair", "lite"]:
 		var path := "res://assets/people/%s.bin" % nm; var f := FileAccess.open(path, FileAccess.READ); var n := f.get_32(); var d: Dictionary = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
 		if man.is_empty(): man = d
 		elif d.has("hem"): man.hem.merge(d.hem, true)
@@ -47,14 +47,24 @@ static func _part(nm: String) -> Dictionary:
 static func rest(sex: int) -> Array:
 	_open(); return man["rest_m" if sex == 0 else "rest_f"]
 
-static func skin(sex: int) -> Skin:
-	if not _skins.has(sex):
+## Nobody shares a figure either. x shoulders and chest, y waist, z hips, w arms and legs: how much wider than the pattern they were cut from.
+static func figure(l: Dictionary) -> Vector4:
+	var r := RandomNumberGenerator.new(); r.seed = hash([l.voice, l.hair, l.skin, snappedf(l.height, .01), snappedf(l.weight, .01)]); var w: float = l.weight - .35; var m: float = l.muscle - .35; var old := .05 if l.get("old", false) else 0.0; var j := func(a: float) -> float: return r.randf_range(-a, a)
+	if l.sex == 0: return Vector4(.985 + m * .14 + w * .05 - old * .7 + j.call(.025), .945 + w * .16 + old + j.call(.03), .955 + w * .10 + j.call(.02), .955 + m * .10 + w * .10 + j.call(.03))
+	return Vector4(.945 + m * .06 + w * .06 + j.call(.02), .915 + w * .20 + old + j.call(.03), .985 + w * .12 + j.call(.03), .925 + w * .12 + m * .05 + j.call(.03))
+const GIRTH := {0: 2, 1: 1, 2: 0, 5: 3, 6: 3, 8: 3, 9: 3, 11: 3, 12: 3, 14: 3, 15: 3} # bone -> which of the four
+static func skin(sex: int, f := Vector4.ONE) -> Skin:
+	f = f.snappedf(.01); var key := [sex, f]
+	if not _skins.has(key):
 		_open()
 		var s := Skin.new(); var i := 0
 		for m in man["bind_m" if sex == 0 else "bind_f"]:
-			s.add_bind(i, Transform3D(Basis(Vector3(m[0], m[1], m[2]), Vector3(m[3], m[4], m[5]), Vector3(m[6], m[7], m[8])), Vector3(m[9], m[10], m[11])).affine_inverse()); i += 1
-		_skins[sex] = s
-	return _skins[sex]
+			var t := Transform3D(Basis(Vector3(m[0], m[1], m[2]), Vector3(m[3], m[4], m[5]), Vector3(m[6], m[7], m[8])), Vector3(m[9], m[10], m[11])).affine_inverse(); var g: float = f[GIRTH[i]] if GIRTH.has(i) else 1.0
+			if i == 11 or i == 14: g = lerpf(g, f.z, .5) # thighs sit between the hips and the calves
+			s.add_bind(i, Transform3D(Basis.from_scale(Vector3(g, 1, lerpf(1.0, g, .75))), Vector3.ZERO) * t); i += 1
+		if _skins.size() > 160: _skins.clear()
+		_skins[key] = s
+	return _skins[key]
 
 static func cloth() -> TextureLayered:
 	if not _cloth: _cloth = load("res://assets/people/cloth.png")
@@ -162,6 +172,23 @@ static func _merge(am: ArrayMesh, parts: Array) -> void:
 		for i in J.size(): J[i] += o
 		I.append_array(J); V.append_array(q[1]); N.append_array(p.N); U.append_array(p.UV); U2.append_array(p.UV2); C.append_array(p.C); B.append_array(p.B); W.append_array(p.W)
 	_surface(am, {N = N, UV = U, UV2 = U2, C = C, B = B, W = W}, V, I)
+
+## What throws the shadow: the same outline in a few hundred triangles. Nobody ever sees the thing itself.
+static var _shade: StandardMaterial3D
+static func shade_mesh(V: PackedVector3Array, B: PackedInt32Array, W: PackedFloat32Array, I: PackedInt32Array) -> ArrayMesh:
+	var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_BONES] = B; a[Mesh.ARRAY_WEIGHTS] = W; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	if _shade == null: _shade = StandardMaterial3D.new(); _shade.cull_mode = BaseMaterial3D.CULL_DISABLED; _shade.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.surface_set_material(0, _shade); return m
+static func caster(l: Dictionary) -> ArrayMesh:
+	if man.is_empty(): _open()
+	var n := names(l); var V := PackedVector3Array(); var B := PackedInt32Array(); var W := PackedFloat32Array(); var I := PackedInt32Array(); var want := ["skin" + n.s, "head" + n.s, n.top, n.legs, n.shoes]
+	if l.hair > 0 and l.hat != 6: want.append("hair%d%s" % [l.hair, "h" if l.hat in [1, 2, 3, 4, 7] else ""])
+	if l.hat > 0: want.append("hat%d%s" % [l.hat, n.s])
+	for nm: String in want:
+		var p := part(nm + "2"); if p.is_empty(): continue
+		var o := V.size(); var J: PackedInt32Array = p.I.duplicate(); for i in J.size(): J[i] += o
+		I.append_array(J); V.append_array(_morph(p, l)); B.append_array(p.B); W.append_array(p.W)
+	return shade_mesh(V, B, W, I)
 
 static func palette(l: Dictionary) -> PackedColorArray:
 	var shoe := Color(Look.CLOTH[l.shoes_col]); var acc := Color(Look.CLOTH[l.top_col])

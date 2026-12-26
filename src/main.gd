@@ -57,21 +57,12 @@ func title() -> void:
 		if c == "CONTINUE" and G.load_save(): resume()
 		else: new_life()
 		return
-func _title_settings() -> void:
-	while true:
-		var S: Dictionary = G.settings; var i := await UI.menu("Settings", [{t = "MUSIC", right = "%d%%" % int(S.music * 100), bar = S.music}, {t = "SOUND", right = "%d%%" % int(S.sfx * 100), bar = S.sfx}, {t = "GRAPHICS", right = ["LOW", "MEDIUM", "HIGH"][S.quality]}, {t = "CREDITS"}], {hue = UI.BLUE})
-		match i:
-			-1: return
-			0: S.music = 0.0 if S.music >= .99 else minf(1, snappedf(S.music + .2, .1))
-			1: S.sfx = 0.0 if S.sfx >= .99 else minf(1, snappedf(S.sfx + .2, .1))
-			2: S.quality = (S.quality + 1) % 3; world.quality()
-			3: await UI.note("Credits", "Made with Godot Engine (MIT licence). Fonts: Anton, Barlow and Permanent Marker, open licences. Weymouth and everybody in it are made up. 18+: strong language, violence, drugs, crime and gambling. If gambling stops being fun in real life, GamCare is free on 0808 8020 133.")
-		G.save_settings(); Au.vol()
+func _title_settings() -> void: await Prefs.run(world, true)
 func _process(d: float) -> void:
 	if title_on: # slow drift along the seafront at dusk
 		var t := Time.get_ticks_msec() * .001; var z := 60.0 + sin(t * .03) * 90.0; var p := Vector3(Town.esp(z) + 26, 9.5 + sin(t * .11), z); world.cam_over = [Transform3D(Basis.IDENTITY, p).looking_at(p + Vector3(-58, -2.6, -64), Vector3.UP), 50.0]
 		if world.cam.global_position.distance_to(p) > 5: world.cam.global_transform = world.cam_over[0]
-		world._camera(d); world.dn.apply(19.1, p)
+		world._camera(d); world.dn.follow(d, 19.1, p)
 
 func resume() -> void:
 	world.player.visible = true; world.player.dress(); world.refresh_car(); world.live = true; var p := Vector3(G.s.pos[0], G.s.pos[1], G.s.pos[2])

@@ -18,7 +18,7 @@ var charges := []       # crimes since last cleared
 var running := false    # the clock ticks only while roaming
 var town: Town
 var world: Node
-var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true}
+var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true, fps = 60, meter = false}
 var _last_h := -1
 
 func fresh() -> Dictionary:
@@ -33,7 +33,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if FileAccess.file_exists("user://settings.json"):
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
-		if d is Dictionary: settings.merge(d, true)
+		if d is Dictionary: settings.merge(d, true); settings.quality = clampi(int(settings.quality), 0, 2); settings.fps = int(settings.fps)
 
 func save_settings() -> void:
 	var f := FileAccess.open("user://settings.json", FileAccess.WRITE)

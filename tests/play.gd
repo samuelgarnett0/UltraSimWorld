@@ -29,17 +29,45 @@ func t_move() -> void:
 	# bodies answer back: a kerb lifts one foot, a sprint into a wall knocks you off it, people give way or fall over
 	for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
 	w.place(Vector3(-60, 0, -36)); var fx: Flex = w.player.h.flex; await wait(.3); ok(fx != null and absf(fx._f[0]) < .02, "feet flat on flat ground", fx._f)
-	var pd: Ped = w.peds[0]; pd.reset(); pd.nerve = .5; pd.state = "static"; pd.visible = true; pd.global_position = w.player.global_position + Vector3(0, 0, -1.6); w.cam_yaw = 0; UI.pad.move = Vector2(0, -.4); await wait(1.4); ok(pd.bump_t > 0 or pd.off.length() > .02, "walking into somebody bumps them", [pd.bump_t, pd.off]); ok(pd.state == "static", "a nudge does not floor them", pd.state)
+	var pd: Ped = w.peds[0]; pd.reset(); pd.nerve = .5; pd.state = "static"; pd.visible = true; pd.global_position = w.player.global_position + Vector3(0, 0, -1.6); w.cam_yaw = 0; UI.pad.move = Vector2(0, -.4); await wait(1.4); ok(pd.bump_t > 0 or pd.press != 0.0, "walking into somebody bumps them", [pd.bump_t, pd.press]); ok(pd.state == "static", "a nudge does not floor them", pd.state)
 	pd.reset(); pd.nerve = .5; pd.state = "static"; pd.global_position = w.player.global_position + Vector3(0, 0, -7); UI.pad.move = Vector2(0, -1); UI.pad.held.run = true; G.s.stam = 100.0; await wait(1.5); ok(pd.state == "tumble" or pd.bump_t > 0, "sprinting into somebody flattens them", [pd.state, pd.global_position, w.player.global_position]); UI.pad.reset(); await wait(3.2); ok(pd.state in ["walk", "fight"], "and they get back up", pd.state)
 	pd.state = "off"; pd.global_position = Vector3(0, -500, 0)
 	# every door in town must be reachable from the street
 	for k in w.town.places:
 		var p: Dictionary = w.town.places[k]
 		if not Interior.has(k) and k != "flat": continue
-		w.place(p.pos + p.out * .9); await get_tree().physics_frame; await get_tree().physics_frame; await get_tree().physics_frame
+		w.place(p.pos + p.out * .9); await get_tree().process_frame; await get_tree().process_frame; await get_tree().process_frame
 		ok(w.ctx_acts.any(func(c): return c[1].ends_with(k) or c[1] == "shut" or c[1] == "flat"), "door works: " + k, [w.player.global_position, p.pos, w.ctx_acts.map(func(c): return c[0])])
 	# climb the outside stairs on foot
 	var f: Dictionary = w.town.places.flat; ok(f.pos.y > 2.5, "flat is upstairs", f.pos)
+## Every way of meeting somebody on the pavement, watched frame by frame: nobody may jump, shiver, or flick between two animations.
+func t_bump() -> void:
+	await street(); for q in w.peds: q.state = "off"; q.visible = false; q.resident = false; q.spot = -1; q.global_position = Vector3(0, -500, 0)
+	for c in w.cars: c.global_position = Vector3(0, -80, 0); c.mode = "off"
+	Engine.time_scale = 1.0; var pd: Ped = w.peds[0]; var P := w.player
+	for k in [["walks at you while you stand", 0.0, false, "walk", 3.0], ["walks at you while you walk", -.7, false, "walk", 4.0], ["you run into them", -1.0, true, "walk", 7.0], ["you lean on someone standing", -.6, false, "static", 1.4], ["you sprint into someone standing", -1.0, true, "static", 6.0], ["you walk into their back", -1.0, false, "away", 1.6], ["you stroll into someone busy", -.6, false, "spot", 1.4]]:
+		for dt: float in [1 / 60.0, 1 / 30.0]:
+			UI.pad.reset(); w.place(Vector3(-60, 0, -34.6)); P.velocity = Vector3.ZERO; w.cam_yaw = 0; P.rotation.y = 0; G.s.stam = 100.0; pd.reset(); pd.nerve = .5; pd.visible = true; pd.dodge_to = 0; pd.said = 99.0; World.sk = dt / maxf(get_process_delta_time(), .0001); for i in 5: P.tick(dt, Vector2.ZERO, 0.0)
+			var lp0: Town.Walk = w.town.blocks[0]; var bd := 1e9; for r: Town.Walk in w.town.blocks: var g := Vector2(-60, -34.6); var dd: float = g.distance_to(g.clamp(r.rect.position, r.rect.end)); if dd < bd: bd = dd; lp0 = r
+			pd.loop = lp0; pd.side = 0.0; var best := 0.0; bd = 1e9; for i in 400: var a: float = lp0.total * i / 400.0; var dd: float = pd.lp(a).distance_to(P.global_position + Vector3(0, 0, -k[4])); if dd < bd: bd = dd; best = a
+			pd.along = best; pd.sgn = 1.0; var away: bool = k[3] == "away"; var hd := pd.lp(best + .5) - pd.lp(best); var fl := hd.normalized(); if (fl.dot(P.global_position - pd.lp(best)) > 0.0) == away: pd.sgn = -1.0
+			pd.global_position = pd.lp(best); if k[3] == "spot": pd.take_spot(0, pd.global_position, Vector3.FORWARD, "phone")
+			elif k[3] == "static": pd.state = "static"
+			else: pd.state = "walk"
+			var dir := pd.global_position - P.global_position; dir.y = 0; var yaw := atan2(-dir.x, -dir.z); P.rotation.y = yaw; w.cam_yaw = yaw; if k[2]: UI.pad.held.run = true
+			var jump := 0.0; var flick := 0; var shiver := 0; var last := pd.global_position; var lastp := P.global_position; var v0 := Vector3.ZERO; var v1 := Vector3.ZERO; var cur := pd.h.cur; var curp := P.h.cur; var since := 9.0; var sincep := 9.0; var ago := ""; var agop := ""; var near := 9.0; var inside_ := 0
+			var why := []; for i in int((float(k[4]) / 3.0 + 3.5) / dt):
+				World.sk = dt / maxf(get_process_delta_time(), .0001); P.tick(dt, Vector2(0, k[1]), yaw); pd.tick(dt); since += dt; sincep += dt
+				var a := (pd.global_position - last) / dt; var b := (P.global_position - lastp) / dt; a.y = 0; b.y = 0; last = pd.global_position; lastp = P.global_position
+				if i > 2 and maxf((a - v0).length(), (b - v1).length()) * dt > .06: why.append(["them" if (a - v0).length() > (b - v1).length() else "you", snappedf(i * dt, .01), snappedf(maxf((a - v0).length(), (b - v1).length()) * dt, .001), pd.h.cur, P.h.cur, snappedf(a.length(), .1), snappedf(b.length(), .1), P.is_on_wall()])
+				if i > 2: jump = maxf(jump, maxf((a - v0).length() * dt if pd.h.flex == null or pd.h.flex.st.is_empty() and pd.state != "tumble" else 0.0, maxf(0.0, b.length() - 7.6) * dt + (absf(b.y)))); if a.dot(v0) < -.02 and a.length() > .15: shiver += 1
+				v0 = a; v1 = b; var fd := pd.global_position - P.global_position; fd.y = 0; near = minf(near, fd.length()); if fd.length() < .40 and not pd.state in ["tumble", "down"]: inside_ += 1
+				if pd.h.cur != cur and i <= 14: cur = pd.h.cur
+				if pd.h.cur != cur: why.append([snappedf(i * dt, .01), "them", cur, pd.h.cur]); flick += int(since < .3 and pd.h.cur == ago); since = 0.0; ago = cur; cur = pd.h.cur
+				if P.h.cur != curp: why.append([snappedf(i * dt, .01), "you", curp, P.h.cur]); flick += int(sincep < .3 and P.h.cur == agop); sincep = 0.0; agop = curp; curp = P.h.cur
+			print("LOG %-34s %2d fps  jump %.3f m  shiver %d  flick %d  nearest %.2f  overlap %d  end %s" % [k[0], roundi(1.0 / dt), jump, shiver, flick, near, inside_, pd.state]); if jump > (.075 if dt < .02 else .14) or flick > 1: print("LOG    ", why.slice(0, 14))
+			ok(jump < (.075 if dt < .02 else .14), "no jumps: " + k[0], jump); ok(flick <= 1, "no flicker: " + k[0], flick); ok(shiver <= 4, "no shivering: " + k[0], shiver); ok(inside_ * dt < .25, "nobody inside anybody: " + k[0], inside_)
+	UI.pad.reset()
 func t_birds() -> void:
 	await street(); G.s.min = 14 * 60; w.dn.rainy = 0; w.dn.wet = 0; await wait(4)
 	var up := func() -> int: return w.birds.b.filter(func(q): return q.st == "fly").size()
@@ -71,7 +99,7 @@ func t_interiors() -> void:
 	w.start(false)
 	for k in Interior.SETS.keys() + Interior.SHOPS.keys():
 		if k in ["counter", "eatery", "office"]: continue
-		await w.go_in(k, w.town.places[k], 0, -1, false, false); await get_tree().physics_frame; ok(w.inside != null and w.inside.pts.size() >= 2, "interior " + k)
+		await w.go_in(k, w.town.places[k], 0, -1, false, false); await get_tree().process_frame; ok(w.inside != null and w.inside.pts.size() >= 2, "interior " + k)
 		for p in w.inside.pts:
 			var got := false # stand on a free spot near each point and check that its button shows
 			for a in 12:
@@ -83,7 +111,7 @@ func t_interiors() -> void:
 				if w.ctx_acts.any(func(c): return c[1] == p.act): got = true; break
 			ok(got, "%s: can use %s" % [k, p.label])
 	for t in 7:
-		await w.go_in("home", w.town.places.flat, t, -2 if t == 0 else t, false, false); await get_tree().physics_frame
+		await w.go_in("home", w.town.places.flat, t, -2 if t == 0 else t, false, false); await get_tree().process_frame
 		for need in ["sleep", "cook", "washself", "relax"]: ok(w.inside.pts.any(func(p): return p.act.begins_with(need)), "home tier %d has %s" % [t, need])
 	await w.go_out(); ok(w.inside == null and w.town.visible, "leaves")
 func t_honest() -> void:
@@ -169,7 +197,7 @@ func t_escape() -> void:
 	ok(near < 14, "police car reaches you", near); print("LOG police car took %.0fs" % t)
 func t_story() -> void:
 	UI.auto = [0, 1]; m.new_life(); var t := 0.0
-	while t < 40 and not (w.live and G.running): 
+	while t < 60 and not (G.s.day == 4 and w.live and w.inside == null and G.running): 
 		if UI.auto.is_empty(): UI.auto = [0]
 		await wait(.1); t += .1
 	ok(w.live and w.inside == null and w.player.global_position.distance_to(w.town.places.costless.pos) < 13, "intro ends outside the shop", [w.live, w.inside, w.player.global_position]); ok(G.s.path != "", "path chosen", G.s.path); ok(G.has_save(), "autosaved"); UI.auto = []; await idle()
@@ -278,7 +306,7 @@ func t_wheels() -> void:
 	var dt := 1.0 / 60.0; var L0 := Vector3(500, -5, 900)
 	for tp in Car.T:
 		var c := Car.make(tp); w.add_child(c); c.town = w.town; c.firm = true; var fresh := func(p: Vector3, yaw: float) -> void: c.global_position = p; c.rotation = Vector3(0, yaw, 0); c.speed = 0; c.lat = 0; c.yawr = 0; c.throttle = 0; c.brake = 0; c.steer_in = 0; c.hand = false; c.wy = [p.y, p.y, p.y, p.y]; c.hp = 100
-		fresh.call(L0, PI); await get_tree().physics_frame; var t := 0.0; c.throttle = 1; var t60 := -1.0
+		fresh.call(L0, PI); await get_tree().process_frame; var t := 0.0; c.throttle = 1; var t60 := -1.0
 		while t < 9.0:
 			c.drive_step(dt); t += dt
 			if t60 < 0 and c.speed > 13.4: t60 = t

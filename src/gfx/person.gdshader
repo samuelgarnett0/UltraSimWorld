@@ -1,7 +1,7 @@
 shader_type spatial;
 // Outfits, skin and hair. Every vertex names palette slots; garments add drawn detail from a mask sheet.
 render_mode cull_disabled, specular_disabled;
-global uniform float night;
+#include "res://src/gfx/people.gdshaderinc"
 uniform vec4 pal[12] : source_color;
 uniform sampler2DArray cloth : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray wear : filter_linear_mipmap_anisotropic, repeat_disable; // tailored garments: R second colour, G ink and shade, B third colour
@@ -28,8 +28,8 @@ vec3 printed(vec3 c, vec2 u, float kind_, float z, vec3 k) { // cloth patterns i
 	if (kind_ < 3.5) return mix(c, k, band(u.x * z, z > 60.0 ? 0.24 : 0.05) * (z > 60.0 ? 0.6 : 0.55)); // pinstripe, cord
 	if (kind_ < 4.5) { float a = vn(u * z * 1.6 + 3.0) * 0.65 + vn(u * z * 3.7) * 0.35; c = mix(c, k, step(0.52, a)); return mix(c, mix(c, vec3(0.55, 0.50, 0.38), 0.55), step(0.60, vn(u * z * 1.9 + 21.0) * 0.7 + vn(u * z * 4.1 + 9.0) * 0.3)); } // camouflage
 	if (kind_ < 5.5) { vec2 q = u * z, i = floor(q); vec2 o = fract(q) - 0.5 - (vec2(hh(i), hh(i + 7.0)) - 0.5) * 0.45; float a = atan(o.y, o.x) + hh(i + 3.0) * 6.0; float r = length(o); float e = fwidth(q.x) + 0.02; float f = smoothstep(0.27 + e, 0.27 - e, r / (0.78 + 0.22 * cos(a * 5.0))); c = mix(c, k, f); return mix(c, vec3(0.95, 0.86, 0.55), smoothstep(0.08 + e, 0.08 - e, r)); } // flowers
-	if (kind_ < 6.5) return mix(c, k, vn(u * z * vec2(1.0, 1.4)) * 0.55); // marl
-	if (kind_ < 7.5) return mix(c, k, 0.30 * smoothstep(0.35, 0.75, vn(u * vec2(7.0, 4.0))) + 0.14 * vn(u * vec2(260.0, 40.0))); // denim
+	if (kind_ < 6.5) { vec2 q = u * vec2(900.0, 260.0); float fw = smoothstep(1.1, 0.35, max(fwidth(q.x), fwidth(q.y))); float knit = band(u.x * 210.0, 0.25) * smoothstep(0.7, 0.3, fwidth(u.x * 210.0)); return mix(c, k, 0.14 + (vn(q) - 0.5) * 0.30 * fw + (knit - 0.5) * 0.05 + (vn(u * 9.0) - 0.5) * 0.06); } // marl: flecks one thread long that melt into one colour a step away
+	if (kind_ < 7.5) return mix(c, k, 0.24 * smoothstep(0.30, 0.80, vn(u * vec2(5.0, 3.0))) + 0.10 * vn(u * vec2(330.0, 70.0)) * smoothstep(1.2, 0.4, fwidth(u.x * 330.0))); // denim
 	if (kind_ < 8.5) { c = mix(c, k, band(u.x * z, 0.25) * 0.42 + band(u.y * z, 0.25) * 0.42); return mix(c, vec3(0.92), max(band(u.x * z + 0.5, 0.02), band(u.y * z + 0.5, 0.02)) * 0.35); } // flannel check
 	if (kind_ < 9.5) { vec2 q = u * z; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 o = fract(q) - 0.5; float e = fwidth(q.x) + 0.02; return mix(c, k, smoothstep(0.24 + e, 0.24 - e, length(o))); } // spots
 	float t = abs(fract(u.x * z * 0.5) * 2.0 - 1.0); return mix(c, k, band(u.y * z * 2.0 + t * 1.2, 0.22) * 0.45); // herringbone
@@ -69,22 +69,25 @@ void fragment() {
 		float g = m.g * 2.0;
 		c = g < 1.0 ? mix(c * vec3(0.34, 0.34, 0.40), c, g) : mix(c, c * 1.25 + 0.08, g - 1.0);
 	}
-	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float day = mix(1.0, 0.35, night); vec3 e = vec3(0.0);
-	ROUGHNESS = 1.0; SPECULAR = 0.0; METALLIC = 0.0; AO_LIGHT_AFFECT = 0.0; AO = mix(0.48, 1.0, smoothstep(0.12, 0.85, ao)) * mix(0.82, 1.03, wn.y * 0.5 + 0.5);
-	if (kind == 2.0) { // hair: soft masses, pen strokes, a jagged ring of light
-		c *= mix(0.88, 1.14, tint); AO = mix(0.50, 1.0, smoothstep(0.30, 0.95, ao)); e = (c * 0.8 + 0.05) * pow(1.0 - nv, 3.0) * 0.16 * ao;
+	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float day = mix(1.0, 0.30, night); vec3 e = vec3(0.0); vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); float k = dot(wn, K);
+	ROUGHNESS = 1.0; SPECULAR = 0.0; METALLIC = 0.0; AO_LIGHT_AFFECT = 0.0; AO = mix(0.58, 1.0, smoothstep(0.10, 0.80, ao)) * mix(0.90, 1.02, wn.y * 0.5 + 0.5);
+	if (kind == 2.0) { // hair: soft masses, darker between the layers, a broken ring of light that is there in any weather
+		float id = tint, x = UV.x * 2.0 - 1.0; k += (ao - 1.0) * 1.1 + (fract(id * 7.31) - 0.5) * 0.30; float f = form(k, 0.10, 0.55); c *= mix(0.86, 1.16, tint) * mix(1.0, 1.12, smoothstep(0.2, 0.9, UV.y));
+		c = c * mix(vec3(0.50, 0.50, 0.66), vec3(1.20, 1.17, 1.13), f); AO = mix(0.52, 1.0, smoothstep(0.30, 0.92, ao));
+		vec3 hv = normalize(K + vw); float ring = dot(normalize(rn), hv); float saw = pow(1.0 - abs(fract(x * 0.9 + id * 5.0) * 2.0 - 1.0), 1.4); float w = 0.012 + 0.050 * saw * fract(id * 3.7); float rg = smoothstep(w + 0.012, w - 0.012, abs(ring - 0.90 + (fract(id * 11.3) - 0.5) * 0.05)) * step(0.18, fract(id * 23.1)) * smoothstep(0.55, 0.9, ao);
+		c += (c * 1.1 + vec3(0.050, 0.058, 0.070)) * rg * 0.62; e = rim(c, wn, K, nv, ao) * 0.7;
 	} else if (kind == 3.0) {
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 		c = mix(c, vec3(0.95, 0.98, 1.0) * mix(1.0, 0.35, night), smoothstep(0.35, 0.40, r.y) * 0.75);
 	} else if (kind == 4.0) { // spectacle lens
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
-		float k = r.x + r.y * 0.7 - 0.1;
-		if (!(abs(k) < 0.055 || abs(k - 0.13) < 0.018)) discard;
-	} else if (kind == 1.0) e = c * vec3(0.95, 0.42, 0.34) * pow(1.0 - nv, 2.5) * 0.10;
-	else e = (c * 0.50 + 0.010) * pow(1.0 - nv, 3.5) * 0.55 * ao;
-	if (kind == 1.0) { // the shadow the head throws on the neck
-		float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0;
-		cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09);
+		float q = r.x + r.y * 0.7 - 0.1;
+		if (!(abs(q) < 0.055 || abs(q - 0.13) < 0.018)) discard;
+	} else if (kind == 1.0) { // skin, with the shadow the head throws on the neck
+		float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0; cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09);
+		k -= (1.0 - ao) * 0.35; k = mix(k, min(k, -0.35), cast); float f = form(k, 0.02, 0.62); e = rim(c, wn, K, nv, ao) * 0.6; c = skin_tone(c, f, k, 0.02);
+	} else {
+		k -= (1.0 - ao) * 0.60; float f = form(k, 0.05, 0.60); e = rim(c, wn, K, nv, ao); c = cloth_tone(c, f);
 	}
 	ALBEDO = c;
 	EMISSION = mix(e * day, flash.rgb, flash.a);
@@ -108,5 +111,5 @@ void light() {
 		nl -= (1.0 - ao) * 0.55; float aa = fwidth(nl) + 0.02; float l1 = smoothstep(0.05 - aa, 0.05 + aa, nl), l2 = smoothstep(0.05, 0.75, nl);
 		col = vec3(l1 * 0.70 + l2 * 0.34);
 	}
-	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI * at * (1.0 - flash.a);
+	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI * at * (LIGHT_IS_DIRECTIONAL ? SUN_SHARE : 1.0) * (1.0 - flash.a);
 }

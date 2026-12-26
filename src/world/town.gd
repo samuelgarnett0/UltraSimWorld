@@ -130,7 +130,7 @@ func build() -> void:
 	kit = Kit.new(); add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
-	_roads(); _blocks(); HighStreet.build(self); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self);
+	_roads(); _blocks(); HighStreet.build(self); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); _floors()
 	for k in ch:
 		var e: Dictionary = ch[k]
 		var am := ArrayMesh.new()
@@ -149,11 +149,41 @@ func col_box(center: Vector3, size: Vector3, rot := 0.0, tilt := 0.0) -> void:
 	s.transform = Transform3D(Basis(Vector3.UP, rot) * Basis(Vector3.BACK, tilt), center)
 	sbody.add_child(s)
 
+## Flat ground is only noted down while the town is laid out. _floors() then cuts away whatever has something else lying on it,
+## so no two floors ever share a plane (which flickers) and nothing hidden is drawn.
+var flats := [] # [x0, z0, x1, z1, y, style, colour, width, uv]
 func gquad(x0: float, z0: float, x1: float, z1: float, y: float, style: int, col: String, wide := 1.0, uv := []) -> void:
-	# split so chunk culling and vertex precision stay healthy
-	var m: MK = c(Vector3((x0 + x1) * .5, 0, (z0 + z1) * .5)).g
-	m.kind = style; m.noline = wide
-	m.quad(Vector3(x0, y, z1), Vector3(x1, y, z1), Vector3(x1, y, z0), Vector3(x0, y, z0), Color(col), uv)
+	if x1 - x0 > .001 and z1 - z0 > .001: flats.append([x0, z0, x1, z1, y, style, col, wide, uv])
+func _floors() -> void:
+	if OS.has_environment("FLATS"): for q in OS.get_environment("FLATS").split(";"): for r: Array in flats: if r[0] <= float(q.split(",")[0]) and r[2] >= float(q.split(",")[0]) and r[1] <= float(q.split(",")[1]) and r[3] >= float(q.split(",")[1]): print("LOG flat ", q, " ", r.slice(0, 7))
+	var cells := {}; var N := flats.size(); var S := 60.0
+	for i in N:
+		var r: Array = flats[i]
+		for x in range(floori(r[0] / S), floori(r[2] / S) + 1): for z in range(floori(r[1] / S), floori(r[3] / S) + 1): var k := Vector2i(x, z); cells.get_or_add(k, []).append(i)
+	for i in N:
+		var r: Array = flats[i]; var y: float = r[4]; var bits := [Vector4(r[0], r[1], r[2], r[3])]; var done := {}
+		for x in range(floori(r[0] / S), floori(r[2] / S) + 1):
+			for z in range(floori(r[1] / S), floori(r[3] / S) + 1):
+				for j: int in cells[Vector2i(x, z)]:
+					if j == i or done.has(j): continue
+					var q: Array = flats[j]; var up: float = q[4] - y; if up > .035 or up < -.0001 or (absf(up) <= .0001 and j < i): continue # only what lies on top, or was laid later at the same height
+					if q[0] >= r[2] or q[2] <= r[0] or q[1] >= r[3] or q[3] <= r[1]: continue
+					done[j] = true; var e := .012 if up > .002 else .0; var X0: float = q[0] + e; var Z0: float = q[1] + e; var X1: float = q[2] - e; var Z1: float = q[3] - e; var next := []
+					for c: Vector4 in bits:
+						if X0 >= c.z or X1 <= c.x or Z0 >= c.w or Z1 <= c.y: next.append(c); continue
+						if X0 > c.x: next.append(Vector4(c.x, c.y, X0, c.w))
+						if X1 < c.z: next.append(Vector4(X1, c.y, c.z, c.w))
+						var l := maxf(c.x, X0); var h := minf(c.z, X1)
+						if Z0 > c.y: next.append(Vector4(l, c.y, h, Z0))
+						if Z1 < c.w: next.append(Vector4(l, Z1, h, c.w))
+					bits = next
+		var uv: Array = r[8] if r[8].size() == 4 else [Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0)]; var W: float = r[2] - r[0]; var D: float = r[3] - r[1]
+		var at := func(px: float, pz: float) -> Vector2: var u := (px - float(r[0])) / W; var v := (pz - float(r[1])) / D; return (uv[3] as Vector2).lerp(uv[2], u).lerp((uv[0] as Vector2).lerp(uv[1], u), v)
+		for c: Vector4 in bits:
+			if c.z - c.x < .004 or c.w - c.y < .004: continue
+			var m: MK = self.c(Vector3((c.x + c.z) * .5, 0, (c.y + c.w) * .5)).g; m.kind = r[5]; m.noline = r[7]
+			m.quad(Vector3(c.x, y, c.w), Vector3(c.z, y, c.w), Vector3(c.z, y, c.y), Vector3(c.x, y, c.y), Color(r[6]), [at.call(c.x, c.w), at.call(c.z, c.w), at.call(c.z, c.y), at.call(c.x, c.y)])
+	flats.clear()
 
 func wall(m: MK, a: Vector3, b: Vector3, h: float, style: int, col: Color, sd: float, h2 := -1.0, seam := false) -> void:
 	var L := Vector2(a.x - b.x, a.z - b.z).length()
@@ -244,7 +274,7 @@ func _roads() -> void:
 			_road(a, b); _link(a, b); _kerb_lamps(a, b)
 		for k in 6:
 			var p: Vector3 = Vector3(XS[k], 0, ZS[r]) if k < 5 else ex.call(r)
-			gquad(p.x - HW, p.z - HW, p.x + HW, p.z + HW, -.12, 21 if k == 3 and r == 4 else 4, SETT if k == 3 and r == 4 else TAR)
+			gquad(p.x - HW, p.z - HW, p.x + HW, p.z + HW, -.118, 21 if k == 3 and r == 4 else 4, SETT if k == 3 and r == 4 else TAR)
 			if r in [3, 4] and k == 3: _road(p, Vector3(XS[k], 0, ZS[r + 1]), HW, HW, HW, 21); _link(p, Vector3(XS[k], 0, ZS[r + 1]), true)
 			elif r < 5 and k < 5:
 				_road(p, Vector3(XS[k], 0, ZS[r + 1])); _link(p, Vector3(XS[k], 0, ZS[r + 1])); _kerb_lamps(p, Vector3(XS[k], 0, ZS[r + 1]))
@@ -261,7 +291,7 @@ func _roads() -> void:
 	for r in 2:
 		for k in range(1, 5):
 			var p := Vector3(XS[k], 0, SZ[r])
-			gquad(p.x - HW, p.z - HW, p.x + HW, p.z + HW, -.12, 4, TAR)
+			gquad(p.x - HW, p.z - HW, p.x + HW, p.z + HW, -.118, 4, TAR)
 			if k < 4: _road(p, Vector3(XS[k + 1], 0, SZ[r])); _link(p, Vector3(XS[k + 1], 0, SZ[r])); _kerb_lamps(p, Vector3(XS[k + 1], 0, SZ[r]))
 			if r == 0: _road(p, Vector3(XS[k], 0, SZ[1])); _link(p, Vector3(XS[k], 0, SZ[1])); _kerb_lamps(p, Vector3(XS[k], 0, SZ[1]))
 
@@ -653,7 +683,9 @@ func _blocks() -> void:
 					var sl: float = 0.0007 * (zz + 60.0)
 					if not (r == 2 and false): plot("geo", Vector3(esp(zz + 3.7) - HW - PW, 0, zz + 3.7), Vector3(1, 0, -sl).normalized(), 7.4, {street = NS_N[5]})
 					zz += 7.42
-			if Backs.MIDDLE.has(bk) and bk != Vector2i(4, 0): gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 4, "8c8984")
+			if bk == Vector2i(3, 4): # Swan Yard's cobbles run in from the high street, a step down
+				for q in [[rc.position.x, rc.position.y, rc.end.x, ALLEY[0]], [rc.position.x, ALLEY[1], rc.end.x, rc.end.y], [ALLEY[2], ALLEY[0], rc.end.x, ALLEY[1]]]: gquad(q[0], q[1], q[2], q[3], .012, 4, "8c8984")
+			elif Backs.MIDDLE.has(bk) and bk != Vector2i(4, 0): gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 4, "8c8984")
 			elif green == "-": pass
 			elif green != "": gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 0, green)
 			else: gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 5, "6a6e7c", 1.0, [Vector2(0, 20), Vector2(80, 20), Vector2(80, -20), Vector2(0, -20)])
@@ -736,6 +768,7 @@ func pave(pts: PackedVector2Array, col: String, style := 20, kw := .24, bare := 
 	for i in n: var d0 := (pts[i] - pts[(i + n - 1) % n]).normalized(); var d1 := (pts[(i + 1) % n] - pts[i]).normalized(); var h := (d0.orthogonal() + d1.orthogonal()).normalized(); nor.append(h / maxf(.5, h.dot(d1.orthogonal())))
 	var sg := 1.0 if (mid - pts[0]).dot(nor[0]) > 0.0 else -1.0; var ins := PackedVector2Array()
 	for i in n: ins.append(pts[i] + nor[i] * sg * kw if absf(pts[i].x - bare) > .01 else Vector2(pts[i].x, pts[i].y + signf(mid.y - pts[i].y) * kw))
+	var rim := ins.duplicate()
 	if hole.has_area(): # a pit in the middle, joined to the edge by a hairline
 		var hp := PackedVector2Array([hole.position, Vector2(hole.position.x, hole.end.y), hole.end, Vector2(hole.end.x, hole.position.y)]); if Geometry2D.is_polygon_clockwise(hp) == Geometry2D.is_polygon_clockwise(ins): hp.reverse()
 		var bi := 0; var bj := 0; var bd := 1e9; for i in ins.size(): for j in 4: if ins[i].distance_to(hp[j]) < bd: bd = ins[i].distance_to(hp[j]); bi = i; bj = j
@@ -749,7 +782,7 @@ func pave(pts: PackedVector2Array, col: String, style := 20, kw := .24, bare := 
 	for i in n:
 		var j := (i + 1) % n
 		if absf(pts[i].x - bare) < .01 and absf(pts[j].x - bare) < .01: continue
-		var L := pts[i].distance_to(pts[j]); var A := Vector3(pts[i].x, .012, pts[i].y); var B := Vector3(pts[j].x, .012, pts[j].y); var AI := Vector3(ins[i].x, .012, ins[i].y); var BI := Vector3(ins[j].x, .012, ins[j].y); var out := Vector3(-nor[i].x * sg, 0, -nor[i].y * sg); var dn := Vector3(0, -.145, 0)
+		var L := pts[i].distance_to(pts[j]); var A := Vector3(pts[i].x, .012, pts[i].y); var B := Vector3(pts[j].x, .012, pts[j].y); var AI := Vector3(rim[i].x, .012, rim[i].y); var BI := Vector3(rim[j].x, .012, rim[j].y); var out := Vector3(-nor[i].x * sg, 0, -nor[i].y * sg); var dn := Vector3(0, -.145, 0)
 		var uv := [Vector2(0, run), Vector2(0, run + L), Vector2(1, run + L), Vector2(1, run)]; run += L
 		quad_to(m, A, B, BI, AI, kc, uv, Vector3.UP); quad_to(m, A + dn, B + dn, B, A, kc.darkened(.16), [Vector2(.5, uv[0].y), Vector2(.5, uv[1].y), Vector2(.1, uv[1].y), Vector2(.1, uv[0].y)], out)
 
@@ -787,14 +820,14 @@ func _ware(rc: Rect2, nm: String, col: String) -> void:
 func _park(rc: Rect2) -> void:
 	var ctr := rc.get_center(); var p := Vector3(ctr.x, 0, ctr.y); var m: MK = c(p).g; var t: MK = c(p).t
 	m.kind = 9; m.noline = 1
-	m.quad(Vector3(rc.position.x, .03, ctr.y + 2), Vector3(rc.end.x, .03, ctr.y + 2), Vector3(rc.end.x, .03, ctr.y - 2), Vector3(rc.position.x, .03, ctr.y - 2), Color("d8c7a4"))
+	m.quad(Vector3(rc.position.x, .026, ctr.y + 2), Vector3(rc.end.x, .026, ctr.y + 2), Vector3(rc.end.x, .026, ctr.y - 2), Vector3(rc.position.x, .026, ctr.y - 2), Color("d8c7a4"))
 	m.quad(Vector3(ctr.x - 2, .032, rc.end.y), Vector3(ctr.x + 2, .032, rc.end.y), Vector3(ctr.x + 2, .032, rc.position.y), Vector3(ctr.x - 2, .032, rc.position.y), Color("d8c7a4"))
 	var lake := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 1; cy.bottom_radius = 1; cy.height = .02; lake.mesh = cy; lake.scale = Vector3(17, 1, 13); lake.position = p + Vector3(-22, .045, 22); lake.material_override = Mats.named("sea"); add_child(lake)
 	park_rc = rc # the planting, playground, tea hut and people are laid out in Backs
 	for q in 40: # a round walk by the bandstand and another right round the water
 		var a := TAU * q / 40; var b := TAU * (q + 1) / 40; var k := func(o: Vector3, rx: float, rz: float, an: float) -> Vector3: return p + o + Vector3(cos(an) * rx, 0, sin(an) * rz)
-		m.quad(k.call(Vector3(0, .034, 0), 8.6, 8.6, a), k.call(Vector3(0, .034, 0), 5.0, 5.0, a), k.call(Vector3(0, .034, 0), 5.0, 5.0, b), k.call(Vector3(0, .034, 0), 8.6, 8.6, b), Color("d8c7a4"))
-		m.quad(k.call(Vector3(-22, .031, 22), 21.0, 17.0, a), k.call(Vector3(-22, .031, 22), 18.9, 14.9, a), k.call(Vector3(-22, .031, 22), 18.9, 14.9, b), k.call(Vector3(-22, .031, 22), 21.0, 17.0, b), Color("d8c7a4"))
+		m.quad(k.call(Vector3(0, .040, 0), 8.6, 8.6, a), k.call(Vector3(0, .040, 0), 5.0, 5.0, a), k.call(Vector3(0, .040, 0), 5.0, 5.0, b), k.call(Vector3(0, .040, 0), 8.6, 8.6, b), Color("d8c7a4"))
+		m.quad(k.call(Vector3(-22, .019, 22), 21.0, 17.0, a), k.call(Vector3(-22, .019, 22), 18.9, 14.9, a), k.call(Vector3(-22, .019, 22), 18.9, 14.9, b), k.call(Vector3(-22, .019, 22), 21.0, 17.0, b), Color("d8c7a4"))
 	for q in 14: # the bank
 		var a := TAU * q / 14; col_box(p + Vector3(-22 + cos(a) * 15.6, .5, 22 + sin(a) * 11.8), Vector3(6.6 if absf(sin(a)) > .5 else 2.4, 1.4, 2.0 if absf(sin(a)) > .5 else 5.4))
 	places["park"] = {name = "Greenhill Park", pos = p + Vector3(0, 0, 9), out = Vector3(0, 0, 1), kind = "park", b = -1}
@@ -920,7 +953,6 @@ func _pier() -> void:
 func _harbour() -> void:
 	gquad(-340, 154.2, 176, 165, 0, 6, "a59a90"); gquad(-340, 215, 176, 225.8, 0, 6, "a59a90")
 	gquad(-7.4, 165, -HW, 215, 0, 2, "b9b4ac"); gquad(HW, 165, 7.4, 215, 0, 2, "b9b4ac")
-	gquad(-HW, 154.2, HW, 225.8, -.115, 1, TAR, HW, [Vector2(-HW, 0), Vector2(HW, 0), Vector2(HW, 71), Vector2(-HW, 71)])
 	for zz in [165.0, 215.0]:
 		var s := 1.0 if zz < 190 else -1.0
 		for q in 17:
@@ -947,7 +979,7 @@ func _harbour() -> void:
 		var x := -320.0 + q * 16.5
 		if absf(x) < 14: continue
 		var near := q % 2 == 0; _boat(Vector3(x + rng.randf_range(-3, 3), SEA, 171.0 if near else 209.0), rng.randf_range(.8, 1.3), q)
-	var h := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(1100, 50); h.mesh = pm; h.position = Vector3(-300 + 26, SEA, 190); h.material_override = Mats.named("sea"); add_child(h)
+	var h := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(984, 50); h.mesh = pm; h.position = Vector3(-332, SEA, 190); h.material_override = Mats.named("sea"); add_child(h)
 	# south side
 	for k in range(1, 4):
 		var rc := Rect2(XS[k] + HW + PW, SZ[0] + HW + PW, XS[k + 1] - XS[k] - (HW + PW) * 2, SZ[1] - SZ[0] - (HW + PW) * 2)

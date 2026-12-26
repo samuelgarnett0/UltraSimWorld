@@ -29,7 +29,7 @@ class Cut:
         seg = max(6, int(seg * .8))
         if s.lod: seg = max(4, int(seg * .62)); w = w * 1.45
         P = s.tuck(cat(P, seg)); t = np.linspace(0, 1, seg)
-        W = w * np.where(t < bulge, root + (1 - root) * np.sin(t / bulge * np.pi / 2), np.clip((1 - (t - bulge) / (1 - bulge)) * (1 + .75 * (t - bulge) / (1 - bulge)), 0, 1) ** 1.05); W = np.maximum(W, max(.0004, tip * w))
+        W = w * np.where(t < bulge, root + (1 - root) * np.sin(t / bulge * np.pi / 2), np.clip((1 - (t - bulge) / (1 - bulge)) * (1 + .75 * (t - bulge) / (1 - bulge)), 0, 1) ** 1.05); W = np.maximum(W, max(.0004, tip * w)); W[-2] = max(W[-2], .0021 if not s.lod else .0034); W[-3] = max(W[-3], .0026) # a point, not a frayed thread
         D = np.gradient(P, axis=0); D /= np.linalg.norm(D, axis=1, keepdims=True) + 1e-9; prof = [(-1, 0), (-.46, .84), (.46, .84), (1, 0)] if not s.lod else [(-1, 0), (0, 1), (1, 0)]; m = len(prof); prev = None; tint = s.u() if tint is None else tint
         g0 = (P - C0) / H.R_ ** 2; g0 /= np.linalg.norm(g0, axis=1, keepdims=True); n0 = s.n
         for i in range(seg):
@@ -78,19 +78,19 @@ def fringe(s, xs, ys, w=.0118, lift=.010, bow=.25, curl=.8, root=.8, k=2):
     for i, (x, y) in enumerate(zip(xs, ys)): s.bang(x, y + s.u(-.003, .003), np.degrees(np.arctan2(x, .080)) * root + s.u(-4, 4), w * s.u(.9, 1.12), lift * s.u(.7, 1.5), s.u(-bow, bow), curl * (1 if s.u() < .5 else -1) * s.u(.4, 1.), k, curl_=.35)
 def make(i, lod=0, hat=None):
     s = Cut(500 + i, lod, hat); L = line(); u = s.u; q = s.q; X = lambda n, a=.070: np.linspace(-a, a, n)
-    if i == 1: s.under(.0035, line(44, 32, -8), .9)
+    if i == 1: s.under(.0035, line(31, 25, -8), .9)
     elif i == 2: # messy crop, worn forward
         s.under(.007, L, vol=H.DOME); s.layers([(16, -42, 11, .010, .006, .0130), (44, -28, 13, .017, .014, .0165), (62, -8, 13, .022, .020, .0180), (76, 12, 12, .026, .026, .0185)], c=.16, b=.12); s.top(CROWN)
         fringe(s, X(9), [-.016, .010, .026, .014, .030, .018, .028, .008, -.018], .0125, .014, .5, 1.2); s.ears(-.024, .0095)
     elif i == 3: # quiff over short sides
-        s.under(.0045, line(44, 34, -10), .74); s.layers([(12, -40, 13, .006, .003, .0100), (34, -20, 15, .008, .004, .0115), (54, 0, 15, .010, .006, .0125), (72, 20, 13, .013, .010, .0140)], c=.05, b=.05, k=2)
+        s.under(.0045, line(31, 26, -10), .74); s.layers([(12, -40, 13, .006, .003, .0100), (34, -20, 15, .008, .004, .0115), (54, 0, 15, .010, .006, .0125), (72, 20, 13, .013, .010, .0140)], c=.05, b=.05, k=2)
         for r in range(3):
             for x in np.linspace(-1, 1, q(8 - r)):
-                a = x * 42 + u(-3, 3); h = (.040 - .007 * r) * (1 - .12 * x * x); s.lock([on(a, 45 + r * 11, .003), on(a * .96, 53 + r * 9, h * .62) - [0, 0, .006], on(a * .80 + 5, 68 + r * 7, h) + [0, .004, 0], on(a * .55 + 8, 90, h * .80), on(180 - a * .8 + 6, 74 - r * 4, .016), on(180 - a * .9 + 8, 52 - r * 6, .008 + u(0, .008))], .0165, 3, curl=.7, seg=13, th=.46)
+                a = x * 42 + u(-3, 3); h = (.034 - .005 * r) * (1 - .12 * x * x); s.lock([on(a, 31 + r * 15, .003), on(a * .97, 40 + r * 13, h * .66) - [0, 0, .008], on(a * .82 + 5, 60 + r * 10, h) + [0, .004, 0], on(a * .55 + 8, 90, h * .80), on(180 - a * .8 + 6, 74 - r * 4, .016), on(180 - a * .9 + 8, 52 - r * 6, .008 + u(0, .008))], .0165, 3, curl=.7, seg=13, th=.46)
     elif i == 4: # curtains
         s.under(.007, L, vol=H.DOME); s.layers([(16, -44, 11, .010, .006, .0130), (44, -32, 13, .017, .010, .0165), (64, -14, 13, .022, .014, .0180), (78, 6, 12, .025, .018, .0185)], az=(80, 280), c=.10)
         for g in (1, -1):
-            for k in range(q(7)): a = g * (4 + k * 12); t = k / 6; s.lock([on(g * 2 + a * .15, 87 - k * 2, .012), on(g * 9 + a * .7, 66, .026), on(g * 17 + a * .75, 46, .028), R(g * (.046 + t * .024), .030 - t * .018, -.104 + t * .032), R(g * (.066 + t * .014), -.012 - t * .010, -.094 + t * .038), R(g * (.068 + t * .012), -.044 - t * .004 + u(-.006, .006), -.088 + t * .036)], .0150, 3, seg=15, curl=.5)
+            for k in range(q(7)): a = g * (4 + k * 12); t = k / 6; s.lock([on(g * 2 + a * .15, 87 - k * 2, .012), on(g * 9 + a * .7, 66, .026), on(g * 17 + a * .75, 46, .028), R(g * (.052 + t * .022), .034 - t * .020, -.104 + t * .034), R(g * (.075 + t * .008), -.010 - t * .010, -.088 + t * .034), R(g * (.076 + t * .006), -.044 - t * .004 + u(-.006, .006), -.088 + t * .036)], .0150, 3, seg=15, curl=.5)
         s.top(CROWN[4:])
     elif i == 7: # long and straight, cut in layers
         s.under(.007, L)
@@ -110,7 +110,7 @@ def make(i, lod=0, hat=None):
         s.under(.006, L, .8, vol=H.DOME); tie = R(0, .052, .110) if i == 9 else R(0, .108, .076)
         n = q(26)
         for a in np.linspace(56, 304, n): lo = L(a if a <= 180 else a - 360); s.lock([on(a, lo + 2, .002), on(a + (180 - a) * .28, lo + (45 - lo) * .45, .009), on(a + (180 - a) * .70, 40 if i == 9 else 52, .012), tie], .0125, 2, root=.8, th=.24, end=0, curl=.3, tip=.3, seg=9)
-        for a in np.linspace(-50, 50, q(11)): s.lock([on(a, 44, .003), on(a * .92, 62, .015), on(a * .5, 88, .016), on(180 - a * .3, 60, .012), tie], .0130, 2, root=.8, th=.28, end=0, curl=.4, tip=.3, seg=11)
+        for a in np.linspace(-50, 50, q(11)): s.lock([on(a, 31, .003), on(a * .95, 46, .012), on(a * .90, 64, .016), on(a * .5, 88, .016), on(180 - a * .3, 60, .012), tie], .0130, 2, root=.8, th=.28, end=0, curl=.4, tip=.3, seg=11)
         if i == 9:
             s.ball(tie, (.0145, .0145, .011), 10, 6, .5)
             for k in range(q(18)): x = u(-.024, .024); z = u(-.008, .012); s.lock([tie, tie + [x * .5, .020 + u(-.006, .006), .026 + z * .5], tie + [x * 1.2, -.030, .054 + z], tie + [x * 1.5, -.110, .048 + z], tie + [x * 1.4 + u(-.01, .01), -.200 + u(-.035, .035), .026 + z]], .0125, 3, seg=15, out=(x * 14, .2, 1), curl=1., bulge=.5)
@@ -122,24 +122,24 @@ def make(i, lod=0, hat=None):
         s.ears(-.080, .0070, 2, .006)
         for a in np.linspace(140, 220, q(6)): s.blade([on(a, -26, .002), on(a, -36, .006), on(a, -46, .007) - [0, .008, 0]], .0045, seg=6) # wisps at the nape
     elif i == 15: # combed back
-        s.under(.006, line(45, 34, -10), .8); s.layers([(14, -42, 13, .006, .003, .0110), (36, -30, 14, .009, .004, .0125), (54, -14, 14, .010, .006, .0130)], c=.05, b=.05, k=2, az=(72, 288), swirl=0.)
-        for a in np.linspace(-62, 62, q(17)): s.lock([on(a, 45 - abs(a) * .14, .002), on(a * 1.04, 62, .017), on(a * 1.5 if abs(a) > 20 else a * 2.6, 84, .017), on(180 - a * .85, 52, .012), on(180 - a * .85, 14, .008), on(180 - a * .9, -4 + u(-5, 5), .008)], .0118, 2, root=.8, seg=15, th=.34, curl=.35)
+        s.under(.006, line(32, 27, -10), .8); s.layers([(14, -42, 13, .006, .003, .0110), (36, -30, 14, .009, .004, .0125), (54, -14, 14, .010, .006, .0130)], c=.05, b=.05, k=2, az=(72, 288), swirl=0.)
+        for a in np.linspace(-62, 62, q(17)): s.lock([on(a, 31 + 4 * np.exp(-((abs(a) - 38) / 14) ** 2) - max(abs(a) - 48, 0) * .3, .002), on(a * 1.02, 44, .015), on(a * 1.06, 62, .019), on(a * 1.5 if abs(a) > 20 else a * 2.6, 84, .017), on(180 - a * .85, 52, .012), on(180 - a * .85, 14, .008), on(180 - a * .9, -4 + u(-5, 5), .008)], .0118, 2, root=.8, seg=15, th=.34, curl=.35)
     elif i == 16: # mullet
         s.under(.007, L, vol=H.DOME); s.layers([(40, -10, 13, .012, .010, .0155), (60, 0, 13, .018, .016, .0170), (76, 14, 12, .024, .022, .0180)], c=.14); s.top(CROWN)
         for e0, n, y in ((10, 10, -.165), (34, 10, -.140)):
             for a in np.linspace(116, 244, q(n)): s.fall(a, e0, y + u(-.02, .02), .0150, .012, wave=.005, ph=u(0, 6), back=.022, curl=.9, ao=.88)
         fringe(s, X(8, .062), [.010, .028, .018, .034, .024, .032, .020, .012], .0125, .014, .5, 1.); s.ears(-.006, .0085)
     elif i == 17: # long on one side, shaved on the other
-        s.under(.004, line(43, 30, -12), .8)
+        s.under(.004, line(31, 25, -12), .8)
         for e0, n, y, h in ((26, 10, -.275, .008), (52, 10, -.250, .014), (76, 9, -.190, .020)):
             for a in np.linspace(168, 286, q(n)): s.fall(a, e0, y + u(-.022, .022), .0165, h, wave=.003, ph=u(0, 6), back=.012, curl=.5, bulge=.55, ao=.84 + h * 6)
         for k in range(q(9)): a = 28 - k * 13; s.lock([on(40 - k * 4, 84 - k, .010), on(a - 14, 62, .029), on(a - 38, 38, .032), R(-.074 + k * .004, -.02 - k * .004, -.080 + k * .012), R(-.083 - k * .001, -.10 - k * .010, -.057 + k * .012), R(-.078, -.160 - k * .009 + u(-.012, .012), -.048 + k * .013)], .0140, 3, seg=17, curl=.6)
         s.layers([(26, -28, 7, .003, .002, .0085), (42, -6, 7, .004, .003, .0090)], az=(76, 158), k=2, c=.03, b=.03, swirl=0.)
         for a in (150, 170, 190): s.flow((40, 84), (a, 24), .016, .024, .018, .0165)
     elif i == 13: # mohawk
-        s.under(.0025, line(44, 32, -8), .5); n = q(16)
+        s.under(.0025, line(31, 26, -8), .5); n = q(16)
         for k in range(n):
-            t = k / (n - 1); e = 46 + t * 176; az, el = (0, e) if e <= 90 else (180, 180 - e)
+            t = k / (n - 1); e = 33 + t * 189; az, el = (0, e) if e <= 90 else (180, 180 - e)
             if el < -28: continue
             for g in (-1, 0, 1): b = on(az, el, 0.); m = H.nrm(b); h = .088 * np.sin(np.pi * (.18 + .72 * t)) + .012; s.lock([b + [g * .010, 0, 0], b + m * h * .45 + [g * .012, 0, .002], b + m * h * .85 + [g * .007 + u(-.004, .004), 0, .010], b + m * h + [g * .002 + u(-.006, .006), 0, .022]], .0125, 2, out=(g or .3, 0, 0), root=.8, curl=.8, seg=9)
     elif i == 18: # side parting, neat
@@ -153,7 +153,7 @@ def make(i, lod=0, hat=None):
         for e0, n, y, h, w in ((22, 14, -.255, .010, .0165), (46, 14, -.232, .017, .0175), (68, 13, -.185, .023, .0175), (84, 11, -.110, .027, .0170)):
             for j, a in enumerate(np.linspace(78, 282, q(n)) + u(-2, 2)): s.fall(a, e0, y + u(-.024, .024), w, h, wave=.0125, ph=j * .9 + h * 90, back=.014, out=1.2, curl=.9, bulge=.6, ao=.80 + h * 7)
         for g in (1, -1): # a parting off centre, swept away from the face
-            for k in range(q(6)): t = k / 5; s.lock([on(14 + g * (4 + k * 3), 84 - k, .010), on(14 + g * (22 + k * 9), 66, .030), on(g * (42 + k * 8), 42, .034), R(g * (.074 + t * .010), .012, -.090 + t * .040), R(g * (.090 + t * .004), -.040, -.074 + t * .036), R(g * (.076 + t * .006), -.090, -.078 + t * .034), R(g * (.090 + t * .004), -.140 - t * .02, -.066 + t * .034), R(g * .078, -.180 - t * .03 + u(-.01, .01), -.062 + t * .034)], .0145, 3, seg=20, curl=.8, bulge=.6)
+            for k in range(q(8)): t = k / (q(8) - 1); s.lock([on(12 + g * (1 + k * 2), 40 + k * 9, .006), on(12 + g * (15 + k * 6), 44 + k * 4, .024), on(g * (36 + k * 7), 34 + k * 2, .027), R(g * (.071 + t * .012), .020, -.094 + t * .042), R(g * (.089 + t * .004), -.036, -.074 + t * .036), R(g * (.076 + t * .006), -.090, -.078 + t * .034), R(g * (.090 + t * .004), -.140 - t * .02, -.066 + t * .034), R(g * .078, -.180 - t * .03 + u(-.01, .01), -.062 + t * .034)], .0145, 3, seg=20, curl=.8, bulge=.6)
     elif i == 20: # pixie
         s.under(.006, L, vol=H.DOME); s.layers([(12, -46, 13, .006, .005, .0105), (36, -32, 14, .011, .010, .0130), (56, -12, 14, .017, .015, .0145), (72, 8, 13, .022, .020, .0155)], c=.18, b=.10); s.top(CROWN)
         for k in range(q(9)): t = k / 8; x = .058 - t * .128; s.bang(x, .024 - .034 * t + u(-.003, .003), 34 - t * 40, .0115, .012 + .006 * np.sin(np.pi * t), -.5, -.9)
@@ -169,7 +169,7 @@ def make(i, lod=0, hat=None):
             for a in np.linspace(68, 292, q(n)): s.flow((a + u(-2, 2), e0), (a + (12 if a < 180 else -12), max(e1, f(a if a <= 180 else a - 360) - 4)), .001, h, .004 + u(0, .003), w, .04, .04, 2)
         for a in np.linspace(-46, 46, q(7)): s.blade([on(a, 58, .001), on(a * .8, 74, .002), on(a * .3, 88, .0025), on(180 - a, 70, .0025), on(180 - a, 48, .002)], .0036, seg=11, th=.3)
     elif i in (12, 14, 23): # curls: big and loose, a clipped mop, a set perm
-        s.under(.016 if i == 12 else .003 if i == 14 else .014, L if i != 14 else line(46, 34, -8), .62, vol=(lambda a, e: .004 + .012 * max(0, np.sin(rad(e))) ** 4) if i != 14 else None)
+        s.under(.016 if i == 12 else .003 if i == 14 else .014, L if i != 14 else line(33, 27, -8), .62, vol=(lambda a, e: .004 + .012 * max(0, np.sin(rad(e))) ** 4) if i != 14 else None)
         def curl(a, e, h, y, r, w, n, turns): # a coil that hangs from (a, e) down to y
             b = on(a, e, h); ph = u(0, 6); P = [on(a, e, .003)]
             if y is not None: q_ = on(a, 6, h); Q = cat(([b, on(a, e * .5 + 8, h), q_] if e > 22 else [b]) + [R(q_[0] * 1.03, (q_[1] + y) / 2, q_[2] * 1.03 if q_[2] > 0 else q_[2] * .96), R(q_[0] * 1.02, y, q_[2] * 1.02 if q_[2] > 0 else q_[2] * .9)], n)
@@ -184,12 +184,15 @@ def make(i, lod=0, hat=None):
             for e0, n in ((80, 8), (90, 3)):
                 for a in np.arange(q(n)) * 360 / q(n) + u(-8, 8): curl(a, e0 + u(-3, 3), .024, None, .0095, .0125, 7, .9)
         else:
-            for e0, n in (((48, 17), (58, 15), (70, 13), (84, 8)) if i == 14 else ((-16, 13), (0, 15), (16, 17), (32, 19), (48, 19), (62, 16), (76, 11), (88, 5))):
-                for a in (np.linspace(-104, 104, q(n)) if e0 == 48 and i == 14 else np.linspace(70, 290, q(n)) if e0 < 40 else np.arange(q(n)) * 360 / q(n)) + u(-5, 5): curl(a, e0 + u(-3, 3), .014 + (.006 if i == 14 else .008) * (e0 > 40), None, .0080 if i == 14 else .0075, .0105 if i == 14 else .0100, 7, .8)
+            for e0, n in (((34, 13), (47, 17), (58, 15), (70, 13), (84, 8)) if i == 14 else ((-16, 13), (0, 15), (16, 17), (32, 19), (34, 11), (48, 19), (62, 16), (76, 11), (88, 5))):
+                for a in (np.linspace(-46, 46, q(n)) if e0 == 34 and (i == 14 or i == 23) else np.linspace(-104, 104, q(n)) if e0 == 47 and i == 14 else np.linspace(70, 290, q(n)) if e0 < 40 else np.arange(q(n)) * 360 / q(n)) + u(-5, 5): curl(a, e0 + u(-3, 3), .014 + (.006 if i == 14 else .008) * (e0 > 40), None, .0080 if i == 14 else .0075, .0105 if i == 14 else .0100, 7, .8)
             if i == 14: s.layers([(16, -40, 13, .003, .002, .0085), (34, -16, 14, .004, .003, .0090)], k=2, c=.02, b=.02, swirl=0.)
     if i in (5, 6, 11): # afro, locs and braids keep their own builders, with a feathered front where it has one
         k = H.make(i, lod, hat); s.V, s.N, s.UV, s.C, s.T, s.n = list(k.V), list(k.N), list(k.UV), list(k.C), list(k.T), k.n
-        if i == 11: pass
+        if i == 6: # locs from a middle parting, falling forward of the ears
+            for g in (1, -1):
+                for r_ in range(3):
+                    for k in range(q(6)): t = k / (q(6) - 1); s.blade([on(g * (2 + 2 * r_), 33 + k * 9, .005), on(g * (17 + 4 * r_), 38 + k * 8, .018 + .004 * r_), on(g * (36 + 7 * r_), 33 + k * 7, .021 + .004 * r_), on(g * (58 + 8 * r_), 22 + k * 5, .019 + .003 * r_), R(g * (.082 + .004 * r_), -.008, -.062 + .030 * t + .010 * r_), R(g * (.082 + .003 * r_) + u(-.003, .003), -.060, -.060 + .030 * t + .010 * r_), R(g * .080 + u(-.004, .004), -.092 + u(-.02, .02), -.056 + .030 * t + .010 * r_)], .0072, .55, tip=.7, root=.9, seg=15)
     return s
 def depth(s): # how far each point lies beneath the hair above it: the dark between the layers
     V = np.array(s.V).reshape(-1, 3); C = np.array(s.C).reshape(-1, 2)

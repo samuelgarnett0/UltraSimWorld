@@ -142,7 +142,7 @@ func drive_step(dt: float, skill := 1) -> float:
 	var u := speed * cos(dy) - lat * sin(dy); var v := lat * cos(dy) - speed * sin(dy) # the car turned; its momentum has not yet
 	var hold := mu * (.33 if hand else 1.0) * dt; skid = move_toward(skid, clampf((absf(v) - 1.6) / 4.0, 0, 1), dt * 5.0); v = move_toward(v, 0.0, hold + absf(v) * (.6 if hand else 3.2) * dt); speed = u; lat = v; slip = atan2(lat, maxf(absf(speed), .5))
 	var fwd := -global_basis.z; velocity = fwd * speed + global_basis.x * lat; velocity.y = 0.0; var before := velocity.length(); var dir := velocity.normalized()
-	move_and_slide(); var impact := 0.0
+	velocity *= World.sk; move_and_slide(); velocity /= World.sk; var impact := 0.0
 	for i in get_slide_collision_count():
 		var n := get_slide_collision(i).get_normal(); if absf(n.y) > .7: continue
 		var hit := absf(dir.dot(n)) * before; impact = maxf(impact, hit); var other := get_slide_collision(i).get_collider()

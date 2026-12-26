@@ -11,11 +11,12 @@ var gulls: Gulls
 var life: Life
 var birds: Birds
 var drift: Drift
+var pace: Pace; static var sk := 1.0 # how much of this frame the present step covers
 var cam_yaw := 0.0; var cam_pitch := -.02; var cam_d := 3.4; var shake := 0.0; var live := false; var bust := 0.0; var hurt_flash := 0.0; var ctx_acts := []; var t := 0.0; var slow := 0.0; var cop_cd := 0.0; var mug_cd := 60.0; var fxq := []; var pops3 := []; var busyact := false; var weather_t := 0.0; var my_car: Car; var npc_scan := 0; var drive_xp := 0.0; var cam_over = null; var scan := 0
 
 func build() -> void:
 	G.world = self; town = Town.new(); add_child(town); town.build(); G.town = town
-	dn = DayNight.new(); add_child(dn); dn.town = town; cam = Camera3D.new(); add_child(cam); cam.far = 2600; cam.fov = 62; cam.near = .08; cam.current = true
+	dn = DayNight.new(); add_child(dn); dn.town = town; cam = Camera3D.new(); add_child(cam); cam.far = 2600; cam.fov = 62; cam.near = .16; cam.current = true
 	player = Player.new(); player.w = self; add_child(player); player.dress(); acts = Acts.new(); acts.w = self; add_child(acts)
 	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
@@ -36,7 +37,9 @@ func populate(step := Callable()) -> void:
 	refresh_car()
 
 func quality() -> void:
-	var q: int = G.settings.quality; get_viewport().scaling_3d_scale = [.66, .85, 1.0][q]; get_viewport().msaa_3d = Viewport.MSAA_DISABLED; get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA; dn.sun.directional_shadow_max_distance = [45.0, 80.0, 120.0][q]; dn.env.glow_enabled = q > 0
+	var q: int = G.settings.quality; var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA; dn.sun.directional_shadow_max_distance = [38.0, 52.0, 72.0][q]
+	if pace == null: pace = Pace.new(); add_child(pace)
+	pace.fresh(); pace.show_rate(G.settings.meter)
 
 func start(at_home := true) -> void:
 	live = true; UI.hud.visible = UI.depth == 0; G.running = true
@@ -63,26 +66,30 @@ func waypoint() -> Vector3:
 func blocked() -> bool: return UI.depth > 0 or busyact
 
 # ---------------------------------------------------------------- frame
-func _physics_process(dt: float) -> void:
-	if not live: return
+## The town moves in step with the picture: once a frame, or in several smaller steps if a frame took long. Nothing is ever drawn between two positions.
+func _sim(frame: float) -> void:
 	G.running = not blocked() and burgle.is_empty()
 	if blocked(): return
-	if slow > 0: slow -= dt; dt *= .3
-	t += dt; UI.pad.mode = "car" if player.car else "foot"
+	var left := minf(frame, .1 * Engine.time_scale); var n := maxi(1, ceili(left / .034)); var dt := left / n; sk = dt / maxf(frame, .0001)
+	if slow > 0: slow -= left; dt *= .3; sk *= .3
+	t += dt * n; UI.pad.mode = "car" if player.car else "foot"
 	cam_yaw -= UI.pad.look.x * .0052 * G.settings.sens; cam_pitch = clampf(cam_pitch - UI.pad.look.y * .0036 * G.settings.sens, -1.05 if inside else -.85, .32 if not inside else -.18); UI.pad.look = Vector2.ZERO
-	if player.car: _drive(dt)
-	else: player.tick(dt, UI.pad.move, cam_yaw)
-	if not inside: _crowd(dt); _traffic(dt); _police(dt); _hazards(dt)
-	else: for p in inside.people: pass
-	if not burgle.is_empty(): _burgle(dt)
-	_context(); _buttons()
+	for i in n:
+		if player.car: _drive(dt)
+		else: player.tick(dt, UI.pad.move, cam_yaw)
+		if not inside: _crowd(dt); _traffic(dt); _police(dt); _hazards(dt)
+		if not burgle.is_empty(): _burgle(dt)
+		if blocked(): break
+	sk = 1.0; _context(); _buttons()
 func _process(dt: float) -> void:
+	if not live: return
+	_sim(dt); dt = minf(dt, .1 * Engine.time_scale)
 	if not live: return
 	_camera(dt); weather_t -= dt
 	if inside: inside.see(cam.global_position, player.global_position, dt)
 	if weather_t < 0: # maritime climate
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
-	dn.apply(G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
+	dn.follow(dt, G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
 	Car.damp = dn.wet; town.backs.tick(dt, outside_pos()); if not inside: parking.tick(dt, outside_pos()); trains.tick(dt, outside_pos())
 	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)

@@ -32,7 +32,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	vy -= 19.0 * dt
 	if grounded and pad.take("jump") and not sneaking: vy = 6.2; grounded = false; Au.play("jump")
 	var pre := Vector3(velocity.x, 0, velocity.z); var fell := -vy; var air := not grounded
-	velocity.y = vy; move_and_slide(); grounded = is_on_floor()
+	velocity.y = vy; velocity *= World.sk; move_and_slide(); velocity /= World.sk; grounded = is_on_floor()
 	if grounded: vy = -1.0
 	if not inside:
 		var g := Town.height(global_position.x, global_position.z)
@@ -46,17 +46,18 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if not steady and h.cur != "idle" and grounded and Human.stride(h.cur): h.play("idle")
 	if busy > 0: return
 	h.flex.feet = grounded; h.flex.floor_y = global_position.y if inside else NAN; h.flex.puff = move_toward(h.flex.puff, 1.0 - G.s.stam / 60.0 if G.s.stam < 60 else 0.0, dt * .5); was_run = maxf(0.0, was_run - dt) if v < 4.6 else 1.5
-	if v >= .35 or not grounded: idle_t = 0.0
+	gone = lerpf(gone, v, 1.0 - exp(-dt * 12.0)); still = 0.0 if v > .30 else still + dt; walking = still < .22 if walking else v > .55 # legs settle on a pace, they do not twitch at every knock
+	if walking or not grounded: idle_t = 0.0
 	if not grounded: h.play("jump")
-	elif v < .35 or not steady:
+	elif not walking or not steady:
 		var hot := w.fighting(); idle_t += dt; h.play("guard" if combo_t > -2.0 and hot else ("aim" if G.s.weapon == "pistol" and hot else ("idle" if fmod(idle_t, 17.0) < 9.0 else "idle2")))
 		if not hot: _fidget(dt)
-	elif sneaking: h.play("sneak", v / 1.19)
-	else: h.go(v)
+	elif sneaking: h.play("sneak", maxf(gone, .4) / 1.19)
+	else: h.go(maxf(gone, .7))
 	_glance(dt)
 
 ## Up and over. The path is worked out from the real wall, so hands meet the top and feet clear it.
-var over := {}
+var over := {}; var walking := false; var gone := 0.0; var still := 9.0
 func climb(c: Dictionary) -> void:
 	var tall: bool = c.top > 1.15; var n: Vector3 = c.n; over = c.duplicate(); over.t = 0.0; over.tall = tall; over.dur = (1.0 + c.top * .16) if tall else .66; over.a = global_position; over.p = Vector3(c.wall.x, global_position.y, c.wall.z) + n * .34
 	velocity = Vector3.ZERO; vy = 0.0; rotation.y = atan2(n.x, n.z); h.flex.stop(); h.flex.feet = false; h.play("scale" if tall else "vault", (1.30 if tall else .70) / over.dur, true); G.s.stam = maxf(0, G.s.stam - (14 if tall else 6)); G.add_xp("fitness", 6 if tall else 2); Au.play("step", .8, -4); collision_mask = 0
@@ -90,21 +91,23 @@ func _touch(_dt: float, pre: Vector3, sp: float) -> void:
 			bump_t = .6; f.act("graze_r" if r else "graze_l"); f.shove(n, .35); Au.play("step", .75, -5)
 		if c and imp > 1.0: c.rock(-n, imp)
 	if w.inside: return
-	for q: Ped in w.peds:
+	for q: Ped in w.peds + w.cops + [w.dazza]:
 		if not q.visible or q.state in ["down", "dead", "off", "tumble"]: continue
 		var to := q.global_position - global_position
 		if absf(to.y) > 1.2 or absf(to.x) > 1.6 or absf(to.z) > 1.6: continue
 		to.y = 0; var d := to.length()
-		if d < .60 and d > .01:
+		if d < .62 and d > .01:
 			var dir := to / d; var into := pre.dot(dir)
-			if into > .5 and q.bump_t <= 0.0:
+			if into > .9 and q.bump_t <= 0.0 and q.state != "fight":
 				var lat := global_basis.x.dot(dir); var ahead := fw.dot(dir); q.bumped(dir, into, self); Au.play("step", .6, 2.0)
 				if ahead > .80: # face to face
-					f.shove(-dir, clampf(into * .30, .4, 1.5)); f.act("fend_r" if lat > 0 else "fend_l", clampf(into / 4.0, .35, .8)); velocity -= dir * into * .6
+					f.shove(-dir, clampf(into * .30, .4, 1.5)); f.act("fend_r" if lat > 0 else "fend_l", clampf(into / 4.0, .35, .8))
 					if into > 2.2: f.stagger(-dir if into < 4.4 else dir, .20 if into < 4.4 else .55, .36 if into < 4.4 else .55); busy = maxf(busy, .26 if into < 4.4 else .44)
-				else: f.shove(-dir, clampf(into * .28, .4, 1.4)); f.act("barge_r" if lat > 0 else "barge_l", clampf(into / 2.5, .5, 1.0)); velocity -= dir * into * .35 # shoulder to shoulder
+				else: f.shove(-dir, clampf(into * .28, .4, 1.4)); f.act("barge_r" if lat > 0 else "barge_l", clampf(into / 2.5, .5, 1.0)); velocity *= .8 # shoulder to shoulder
 				if into > 4.4: f.act("stumble", .8); w.kick(.06); Au.play("hit", .8, -6)
-			global_position -= dir * (.60 - d) * .55; q.nudge(dir * (.60 - d) * .45)
+			elif into > .12: q.pressed(dir, _dt, self)
+			var vi := velocity.dot(dir); if vi > 0.0 and q.state != "tumble": velocity -= dir * vi # solid: we slide round them rather than sink in and get thrown back out
+			var pen := minf(.62 - d, .9 * _dt + (.62 - d) * (1.0 - exp(-_dt * 9.0))); global_position -= dir * pen * .75; q.shift(dir * pen * .25)
 
 ## Knocked over by a car.
 func struck(dir: Vector3, k: float) -> void:

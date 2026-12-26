@@ -117,13 +117,13 @@ func _go(d: Dictionary, tgt: Vector3, base: float, dt: float, top: float) -> voi
 	var b: Beast = d.b; var to: Vector3 = tgt - d.p; to.y = 0; var L := to.length(); var want := 0.0 if L < .12 else clampf(base * .9 + (L - .10) * 1.7, .35, top); d.v = move_toward(d.v, want, dt * (9.0 if want > d.v else 11.0))
 	if L > .12:
 		var dir := to / L; var a := atan2(-dir.x, -dir.z); b.rotation.y = lerp_angle(b.rotation.y, a, 1.0 - exp(-dt * (5.0 + d.v * 1.6))); var f := -Basis(Vector3.UP, b.rotation.y).z; var al := maxf(0.0, f.dot(dir)); f = f.lerp(dir, .45).normalized()
-		if (Engine.get_physics_frames() + b.get_index()) % 4 == 0 and d.v > .3: d.wall = w.wall_between(d.p + Vector3(0, .28, 0), d.p + Vector3(0, .28, 0) + f * (.45 + d.v * .1))
+		if (Engine.get_process_frames() + b.get_index()) % 4 == 0 and d.v > .3: d.wall = w.wall_between(d.p + Vector3(0, .28, 0), d.p + Vector3(0, .28, 0) + f * (.45 + d.v * .1))
 		if d.get("wall", false): f = f.rotated(Vector3.UP, 1.3 if fposmod(t * .2 + b.get_index() * .31, 1.0) < .5 else -1.3); d.v = minf(d.v, 1.2); if w.wall_between(d.p + Vector3(0, .28, 0), d.p + Vector3(0, .28, 0) + f * .4): al = 0.0
 		d.p += f * minf(d.v * al, L / maxf(dt, .001)) * dt
 	elif b.look and is_instance_valid(b.look) and d.v < .1: var q: Vector3 = b.look.global_position - d.p; if absf(wrapf(atan2(-q.x, -q.z) - b.rotation.y, -PI, PI)) > .7: b.rotation.y = lerp_angle(b.rotation.y, atan2(-q.x, -q.z), 1.0 - exp(-dt * 3.0))
 	d.p.y = lerpf(d.p.y, Town.height(d.p.x, d.p.z), 1.0 - exp(-dt * 14.0)); var mv: Vector3 = d.p - b.position; mv.y = 0; b.position = d.p
 	if d.p.distance_squared_to(w.cam.global_position) < 2300.0: b.tick(dt, mv.length() / maxf(dt, .001))
-	if d.v > .8 and Engine.get_physics_frames() % 12 == 0: w.birds.startle(d.p, 1.5)
+	if d.v > .8 and Engine.get_process_frames() % 12 == 0: w.birds.startle(d.p, 1.5)
 
 func _leads() -> void:
 	lead.clear_surfaces(); var any := false

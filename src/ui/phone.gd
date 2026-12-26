@@ -70,23 +70,4 @@ static func record() -> void:
 static func freelance() -> void:
 	if G.s.flags.get("free_day", -1) == G.s.day: await UI.note("No more tickets", "You've cleared the queue. New gigs tomorrow."); return
 	var sc := await Mini.play("memory", {title = "Freelance"}); G.s.flags.free_day = G.s.day; await UI.pass_time("Fixing somebody's website", 150, {energy = -5.0, fun = -3.0}); G.earn(snappedf((40 + G.lvl("tech") * 3.2) * (.4 + sc * .7), .01), false, true); G.add_xp("tech", 90 + sc * 90)
-static func settings(w: World) -> bool:
-	while true:
-		var S: Dictionary = G.settings; var q := ["LOW", "MEDIUM", "HIGH"]
-		var i := await UI.menu("Settings", [{t = "SAVE NOW", sub = "Also saves by itself whenever you leave a building or sleep", col = UI.ACID}, {t = "MUSIC", right = "%d%%" % int(S.music * 100), bar = S.music}, {t = "SOUND", right = "%d%%" % int(S.sfx * 100), bar = S.sfx}, {t = "CAMERA SPEED", right = "%.1f" % S.sens}, {t = "GRAPHICS", right = q[S.quality], sub = "Crowds change next time you load"}, {t = "SCREEN SHAKE & BUZZ", right = "ON" if S.shake else "OFF"}, {t = "QUIT TO TITLE", col = Color("ffc4c4")}], {hue = UI.BLUE})
-		match i:
-			-1: return false
-			0:
-				if G.stars() > 0: UI.toast("Not with the police after you.", UI.CORAL)
-				else: G.save(); UI.toast("Saved.")
-			1: S.music = 0.0 if S.music >= .99 else minf(1, snappedf(S.music + .2, .1))
-			2: S.sfx = 0.0 if S.sfx >= .99 else minf(1, snappedf(S.sfx + .2, .1))
-			3: S.sens = .5 if S.sens >= 1.9 else S.sens + .25
-			4: S.quality = (S.quality + 1) % 3; w.quality()
-			5: S.shake = not S.shake
-			6:
-				if await UI.yes("Quit?", "Your game saves first, unless the police are after you.", "QUIT", "STAY"):
-					if G.stars() == 0: G.save()
-					w.live = false; Main.quit_to_title.call_deferred(); return true
-		G.save_settings(); Au.vol()
-	return false
+static func settings(w: World) -> bool: return await Prefs.run(w)

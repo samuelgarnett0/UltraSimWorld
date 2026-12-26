@@ -24,6 +24,8 @@ var _talk := 0.0
 var mood := 0.0
 var rng := RandomNumberGenerator.new()
 var flex: Flex # reactions laid over the clips
+var stand := "stand_a" # how this one stands when there is nothing to do
+var _pk := Vector2.ONE # hands: 1 out, 0 in a pocket
 
 static func make(l: Dictionary, detail := 0) -> Human:
 	var h: Human = load("res://src/actors/hero.gd").new() if l.get("hero", false) else Human.new()
@@ -62,20 +64,27 @@ func _dress() -> void:
 	for i in BN.size():
 		var p := Vector3(r[i][0], r[i][1], r[i][2]); var q: Array = r[PAR[i]] if PAR[i] >= 0 else [0, 0, 0]
 		skel.set_bone_rest(i, Transform3D(Basis(), p - Vector3(q[0], q[1], q[2]))); skel.set_bone_pose_position(i, p - Vector3(q[0], q[1], q[2]))
-	for b in [HA_R, HA_L]: skel.set_bone_pose_scale(b, Vector3.ONE * (.92 if look.sex == 0 else .88))
+	_pk = Vector2.ONE; for b in [HA_R, HA_L]: skel.set_bone_pose_scale(b, Vector3.ONE * hand_size())
 	# grown-up proportions: a smaller head on a shorter neck, sloping shoulders
 	skel.set_bone_pose_scale(HEAD, Vector3.ONE * 1.02); skel.set_bone_pose_position(HEAD, skel.get_bone_pose_position(HEAD) + Vector3(0, -.030, -.004)); skel.set_bone_pose_position(NECK, skel.get_bone_pose_position(NECK) + Vector3(0, -.012, 0))
 	for b in [CL_R, CL_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) + Vector3(0, -.008, 0))
 	for b in [UA_R, UA_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) * Vector3(.90, 1, 1))
 	if _near > 0: _back()
 	mi.mesh = People.mesh(look, lod)
-	mi.skin = People.skin(look.sex)
-	if mh: mh.mesh = People.head(look); mh.skin = mi.skin
+	mi.skin = People.skin(look.sex, People.figure(look)); stand = _stand()
+	if mh: mh.mesh = People.head(look); mh.skin = mi.skin; mh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _caster(People.caster(look), mi.skin)
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if lod > 0 and i == mi.mesh.get_surface_count() - 1 else body)
 	body.set_shader_parameter("pal", People.palette(look))
 	for q in [["top_pat", "top_print"], ["leg_pat", "leg_print"]]: var pt: Array = look.get(q[0], [0, 1.0, "ffffff"]); body.set_shader_parameter(q[0], Vector2(pt[0], pt[1])); body.set_shader_parameter(q[1], Color(pt[2])) # [kind, size, colour]
 	_style_face(); _scale()
 
+var ms: MeshInstance3D # throws the shadow
+func _caster(m: Mesh, sk: Skin) -> void:
+	if ms == null: ms = MeshInstance3D.new(); ms.name = "C"; ms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; ms.visibility_range_end = 42.0; ms.extra_cull_margin = 1.0; skel.add_child(ms); ms.skeleton = NodePath("..")
+	ms.mesh = m; ms.skin = sk
+func studio(k: Vector3) -> void: ## portraits: light from a fixed side
+	for m in ([face, body] if not self is Hero else [face, body, self.hair]): m.set_shader_parameter("own_key", k.normalized())
 func _scale() -> void:
 	scale = Vector3.ONE * lerpf(0.93, 1.07, look.height)
 
@@ -83,6 +92,18 @@ func loosen() -> Flex:
 	if flex == null: flex = Flex.new(); flex.h = self; skel.add_child(flex)
 	return flex
 
+func _clip(a: String) -> String: return a if a != "idle" else ("stand_a" if held else stand)
+func _stand() -> String:
+	var k := posmod(hash([look.voice, look.hair, look.skin, snappedf(look.height, .01), 7]), 12)
+	if look.get("old", false): return ["stand_c", "stand_a", "stand_e", "stand_c"][k % 4]
+	return ["stand_b", "stand_a", "stand_f", "stand_g", "stand_b", "stand_a", "stand_d", "stand_g", "stand_c", "stand_f", "stand_a", "stand_b"][k] if look.sex == 0 else ["stand_d", "stand_a", "stand_e", "stand_f", "stand_a", "stand_e", "stand_d", "stand_b", "stand_a", "stand_e", "stand_f", "stand_a"][k]
+## A hand in a pocket is out of sight, not poking through the cloth.
+func _hands(d: float) -> void:
+	var on := cur == "idle" and ap.is_playing(); var c := ap.current_animation if on else &""; var want := Vector2(0.0 if c == "stand_b" else 1.0, 0.0 if c == "stand_b" or c == "stand_g" else 1.0); if _pk.is_equal_approx(want): return
+	_pk = _pk.lerp(want, 1.0 - exp(-d * (9.0 if want.y < .5 else 22.0))); if (_pk - want).length() < .01: _pk = want
+	var b := hand_size(); skel.set_bone_pose_scale(HA_R, Vector3.ONE * b * lerpf(.10, 1.0, _pk.x)); skel.set_bone_pose_scale(HA_L, Vector3.ONE * b * lerpf(.10, 1.0, _pk.y))
+func _restand() -> void: if cur == "idle" and ap.current_animation != _clip("idle"): play("idle", ap.speed_scale, true)
+func hand_size() -> float: return .92 if look.sex == 0 else .88
 func play(a: String, speed := 1.0, restart := false) -> void:
 	if not ap.has_animation(a): return
 	if cur == a and not restart and ap.is_playing():
@@ -91,7 +112,8 @@ func play(a: String, speed := 1.0, restart := false) -> void:
 	var ph := ap.current_animation_position / maxf(ap.current_animation_length, .01) if stride(cur) and stride(a) and ap.is_playing() else -1.0
 	cur = a
 	if restart: ap.stop(true)
-	ap.play(a, .22 if ph >= 0.0 else -1.0)
+	ap.play(_clip(a), .22 if ph >= 0.0 else (.35 if a == "idle" else -1.0))
+	if a == "idle" and not restart: ap.seek(rng.randf() * ap.current_animation_length) # nobody breathes in time with anybody else
 	if ph >= 0.0: ap.seek(ph * ap.current_animation_length) # keep the same foot forward when the pace changes
 	ap.speed_scale = speed
 
@@ -107,6 +129,7 @@ static func stride(a: String) -> bool: return a.begins_with("walk") or a in ["jo
 
 func hold(kind: String) -> void:
 	if held: held.queue_free(); held = null
+	if cur == "idle" and ap: _restand.call_deferred()
 	if kind == "": return
 	held = Props.held(kind)
 	hand.add_child(held)
@@ -128,8 +151,8 @@ var _w := {}
 var _vis := 0.0
 
 ## Someone who comes close is redrawn with full detail and a face that moves, put together out of the way on another thread.
-const NEAR := 7.5
-const NEAR_MAX := 4
+const NEAR := 6.0
+const NEAR_MAX := 3
 static var closeups := 0
 var close_ok := true
 var _near := 0 # 0 far, 1 being made, 2 close
@@ -161,7 +184,7 @@ func _exit_tree() -> void:
 func _process(d: float) -> void:
 	if lod > 0 and close_ok: _closer(d)
 	if lod > 0 and not visible: return
-	_blink -= d
+	_hands(d); _blink -= d
 	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3
 	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0
 	if mh == null: face.set_shader_parameter("blink", b); return
@@ -173,11 +196,12 @@ func _process(d: float) -> void:
 		want[["A", "O", "A", "A", "O"][int(_vis) % 5]] = .30 + .40 * absf(sin(_vis * PI))
 	for i in People.man.feel.size():
 		var k: String = People.man.feel[i]; _w[k] = lerpf(_w.get(k, 0.0), want.get(k, 0.0), 1.0 - exp(-d * (60.0 if k == "blink" else 13.0))); mh.set_blend_shape_value(i, _w[k])
+	face.set_shader_parameter("gape", maxf(maxf(_w.get("A", 0.0), _w.get("O", 0.0)), maxf(_w.get("joy", 0.0), maxf(_w.get("smile", 0.0), _w.get("sad", 0.0)) * .5)))
 
 func _style_face() -> void:
 	var fem: bool = look.sex == 1; var hc := Color(Look.HAIRS[look.hair_col]); var sk := Color(Look.SKINS[look.skin]); var old: float = 1.0 if look.get("old", false) else 0.0
 	var f := {skin = sk, iris = Color(Look.EYES[look.eye_col]).lightened(.10), brow_col = hc.darkened(.34).lerp(Color("2a1f1c"), .25 if old == 0.0 else 0.0), hair_col = hc.darkened(.12), age = old,
 		freckles = 1.0 if look.detail == 1 else 0.0, scar = 1.0 if look.detail == 2 else 0.0, bruise = 1.0 if look.detail == 4 else 0.0, buzz = .85 if look.hair == 1 else 0.0,
 		stubble = 0.0 if fem else [0.0, 0.9, 0.35, 0.7, 0.2][look.beard], lipstick = [0.0, 0.75, 0.0, 0.85, 1.0][look.makeup], eyeshadow = [0.0, 0.0, 0.8, 0.9, 1.0][look.makeup],
-		lip = [Color("a04048"), Color("b8434d"), Color("a04048"), Color("c4203c"), Color("2a1020")][look.makeup], shadow_col = [Color.BLACK, Color.BLACK, Color("8a4fa8"), Color("c06a4a"), Color("1a1020")][look.makeup]}
+		fringe = 1.0 if look.hair in [2, 7, 8, 9, 10, 11, 12, 16, 18, 20, 21] else 0.0, lip = [Color("a04048"), Color("b8434d"), Color("a04048"), Color("c4203c"), Color("2a1020")][look.makeup], shadow_col = [Color.BLACK, Color.BLACK, Color("8a4fa8"), Color("c06a4a"), Color("1a1020")][look.makeup]}
 	for k in f: face.set_shader_parameter(k, f[k])
