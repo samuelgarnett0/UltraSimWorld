@@ -125,10 +125,6 @@ const QUIZ := {
 
 const RIVALS := ["Beatrix Holloway", "Kwame Mensah", "Imogen Thistlewood", "Rhys Prosser", "Zainab Siddiqui", "Oscar Finch-Baines", "Chantelle Dodd", "Marek Nowak", "Lottie Pemberton", "Femi Adeyemi", "Gareth 'Gaz' Mudge", "Siobhan Kearney", "Tariq Aziz", "Poppy Winterbourne", "Darren Sprocket", "Mei-Ling Zhao", "Callum Tregenza", "Agnes Bickerstaff", "Kyle Buttery"]
 
-const TRAITS := {
-	grafter = ["Grafter", "Tough hands, no complaints.", {strength = 220, retail = 260, fitness = 120}], bright = ["Wasted potential", "School said you'd go far. School was closed.", {academics = 320, tech = 180, law = 90}],
-	scally = ["Scally", "Light fingers, fast feet.", {pickpocket = 260, stealth = 220, fitness = 120}], bruiser = ["Bruiser", "Two older brothers. You won.", {brawling = 340, strength = 200}], charmer = ["Charmer", "Could sell sand to Weymouth beach.", {charisma = 340, business = 180}]}
-
 const GOALS := [ # id, path, title, description, waypoint, reward cash, check expression
 	["clockout", "STORY", "Finish Shift at Supermarket", "Stock final produce aisle or Clock Out at the Till", "costless", 0, "int(s.flags.get('onshift', -1)) != s.day or s.flags.has('clocked')"],
 	["eat", "STORY", "Something hot", "Eat or cook a meal. You can't live on spite.", "chippy", 5, "s.stats.meals >= 1"],

@@ -61,6 +61,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		var st := minf(left, 30.0); left -= st; s.min += st
 		var hr := st / 60.0
 		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, fun = -2.8, social = -2.2}
+		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["fun", "social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
 		for k in rate: s.needs[k] = clampf(s.needs[k] + float(rest.get(k, rate[k])) * hr, 0, 100)
 		if s.needs.hunger <= 0.0: s.hp = maxf(5.0, s.hp - 5.0 * hr)
 		elif s.hp < 100.0: s.hp = minf(100.0, s.hp + 7.0 * hr)

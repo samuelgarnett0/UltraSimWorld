@@ -18,7 +18,7 @@ static func _open() -> FileAccess:
 
 static func mesh(nm: String) -> ArrayMesh:
 	if _m.has(nm): return _m[nm]
-	if nm.begins_with("s:"): _m[nm] = Street.mesh("bits", nm.substr(2)); return _m[nm]
+	if nm[1] == ":": _m[nm] = Street.mesh("bits" if nm[0] == "s" else "backs", nm.substr(2)); return _m[nm]
 	var f := _open(); var e: Dictionary = man[nm]; f.seek(_base + int(e.o))
 	var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
 	var g := func(k: String) -> PackedByteArray: return raw.slice(int(e.a[k][0]), int(e.a[k][0]) + int(e.a[k][1]))

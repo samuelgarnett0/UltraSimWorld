@@ -28,3 +28,10 @@ static func _build(raw: PackedByteArray, a: Dictionary, l: String) -> ArrayMesh:
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT))
 		m.surface_set_material(m.get_surface_count() - 1, Mats.named("street" if sf == "a" else "glass"))
 	return m
+
+## The plain numbers of a piece, for joining many into one mesh: [corners, normals, uv, colour, kind, order]
+static var _r := {}
+static func raw(file: String, nm: String) -> Array:
+	var key := file + nm
+	if not _r.has(key): var a := mesh(file, nm).surface_get_arrays(0); _r[key] = [a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_CUSTOM0], a[Mesh.ARRAY_CUSTOM1], a[Mesh.ARRAY_INDEX]]
+	return _r[key]

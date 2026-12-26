@@ -79,12 +79,8 @@ func resume() -> void:
 	else: world.start(false); world.place(p + Vector3(0, .3, 0))
 	await UI.open_wipe(); UI.toast("Back in Weymouth. %s" % G.clock())
 func new_life() -> void:
-	G.s = G.fresh(); G.wanted = 0; G.charges.clear(); UI.open_wipe(); var ks := DB.TRAITS.keys(); var it := []
-	for k in ks: var o := []; for q in DB.TRAITS[k][2]: o.append("%s %d" % [DB.SKILLS[q][0], _lv(DB.TRAITS[k][2][q])]); it.append({t = DB.TRAITS[k][0].to_upper(), sub = "%s  %s" % [DB.TRAITS[k][1], ", ".join(o)]})
-	var i: int = maxi(0, await UI.menu("How did you grow up?", it, {back = false, look = G.s.look, hue = UI.TEAL, sub = "A head start, not a destiny.", w = .58, plain = true})); G.s.origin = ks[i]
-	for q in DB.TRAITS[ks[i]][2]: G.s.xp[q] = float(DB.TRAITS[ks[i]][2][q])
+	G.s = G.fresh(); G.wanted = 0; G.charges.clear(); UI.open_wipe(); Origin.give(await Origin.run())
 	await UI.close_wipe(); await intro()
-func _lv(x: float) -> int: return int(pow(x / 30.0, 1.0 / 1.9) + 1.00001)
 
 # ------------------------------------------------------------ opening
 class Bars extends Control: ## letterbox plus handwritten monologue
@@ -117,5 +113,5 @@ func intro() -> void:
 	pl.h.play("scan"); await _line(b, "Something's got to change, though. Before I turn into the beep.", _look(me_p + Vector3(.35, .1, 1.3), me_p + Vector3(0, .1, 0)), _look(me_p + Vector3(.12, .12, .78), me_p + Vector3(0, .14, 0)), 32); UI._close(b)
 	var r: int = await UI.talk(nm.to_upper(), ["So what's it going to be, %s?" % nm], {look = G.s.look, mood = -1.0, anim = "sad", choices = ["Books. I'm getting out of here clean.", "Dazza. I'm done being skint.", "Money. A business, a house, the lot.", "Fuck knows. Let's see what happens."]}); r = clampi(r, 0, 3)
 	G.s.path = ["MIND", "STREET", "MONEY", "STORY"][r]; await UI.splash("Skint in Weymouth", ["Knowledge is power. Power is money.", "Crime pays. Until it doesn't.", "Somebody's got to own this town.", "One day at a time."][r], [UI.TEAL, UI.CORAL, UI.ACID, UI.BLUE][r], 2.6)
-	await UI.close_wipe(); world.cam_over = null; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45; G.s.flags.onshift = 4; G.s.track = "clockout"; world._drop_inside(); world.busyact = false; world.start(false); world.place(Vector3(-2.5, 0, 79.8)); world.cam_yaw = PI; world.cam_pitch = 0.0; pl.rotation.y = PI; pl.h.emote(0); UI.hud.visible = UI.depth == 0; G.save(); await UI.open_wipe()
+	await UI.close_wipe(); world.cam_over = null; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45 + float(G.s.flags.get("nan", 0)); G.s.flags.onshift = 4; G.s.track = "clockout"; world._drop_inside(); world.busyact = false; world.start(false); world.place(Vector3(-2.5, 0, 79.8)); world.cam_yaw = PI; world.cam_pitch = 0.0; pl.rotation.y = PI; pl.h.emote(0); UI.hud.visible = UI.depth == 0; G.save(); await UI.open_wipe()
 	await UI.note("Friday, quarter past five", "Out the front for some air. Forty-five minutes of the shift left.\n\nLeft thumb walks, right side of the screen looks around. What you can do shows up bottom right.\n\nFinish the shift, clock out early, or walk off. It's your life.", UI.TEAL); G.running = true; UI.pad.tip("Follow the blue marker", 7)

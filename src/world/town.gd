@@ -40,6 +40,8 @@ var kx := Transform3D.IDENTITY
 var nowin := 0 # windows start at this floor
 var num := {}
 var _fi := 0
+var lots := {}         # block -> the rectangle inside its pavements
+var backs: Backs
 
 ## A loop people stroll round, with rounded corners and room to pass.
 class Walk:
@@ -112,7 +114,7 @@ func build() -> void:
 	kit = Kit.new(); add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
-	_roads(); _blocks(); HighStreet.build(self); _seafront(); _harbour(); _outskirts()
+	_roads(); _blocks(); HighStreet.build(self); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self);
 	for k in ch:
 		var e: Dictionary = ch[k]
 		var am := ArrayMesh.new()
@@ -123,7 +125,7 @@ func build() -> void:
 			lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lm.visibility_range_end = 260.0
 		if e.s.V.size() > 0:
 			var sm := MeshInstance3D.new(); sm.mesh = e.s.commit(Mats.named("shadow")); add_child(sm); sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sm.visibility_range_end = 170.0
-	ch.clear(); kit.flush()
+	ch.clear(); kit.flush();
 
 # ------------------------------------------------------------- primitives
 func col_box(center: Vector3, size: Vector3, rot := 0.0, tilt := 0.0) -> void:
@@ -475,6 +477,7 @@ func _bay(f: MK, t: MK, x: float, z: float, w: float, h: float, col: Color, sd: 
 	for q in [[a, b], [b, c2], [c2, d]]: t.tri(q[0] + up, q[1] + up, ap, Color("4f5468") if style == 1 else col.lightened(.25))
 
 func _garden(t: MK, f: MK, w: float, z0: float, sd: float, dodgy: bool) -> void:
+	var ga := kx * Vector3(-w * .5, 0, 0); var gb := kx * Vector3(w * .5 - 1.75, 0, z0); gquad(minf(ga.x, gb.x), minf(ga.z, gb.z), maxf(ga.x, gb.x), maxf(ga.z, gb.z), .02, 0, "5f9a4c" if not dodgy else "7a9a55")
 	var hc := Color("3f7d4a") if not dodgy else Color("6a7a45")
 	if sd < .5 or not dodgy:
 		for s: float in [-1.0, 1.0]:
@@ -579,7 +582,7 @@ func _blocks() -> void:
 			var rc := Rect2(x0 + PW, z0 + PW, x1 - x0 - PW * 2, z1 - z0 - PW * 2)
 			blocks.append(Walk.new(Rect2(x0 + 1.6, z0 + 1.6, x1 - x0 - 3.2, z1 - z0 - 3.2), .55))
 			var S := func(s: String) -> String: return _street(s, k, r)
-			var bk := Vector2i(k, r); var green := "5f9a4c"
+			var bk := Vector2i(k, r); var green := "5f9a4c"; lots[bk] = rc
 			match bk:
 				Vector2i(0, 0):
 					_ware(rc, "Kippax Cold Storage", "6d7a8c"); green = ""
@@ -635,11 +638,12 @@ func _blocks() -> void:
 					var sl: float = 0.0007 * (zz + 60.0)
 					if not (r == 2 and false): plot("geo", Vector3(esp(zz + 3.7) - HW - PW, 0, zz + 3.7), Vector3(1, 0, -sl).normalized(), 7.4, {street = NS_N[5]})
 					zz += 7.42
-			if green == "-": pass
+			if Backs.MIDDLE.has(bk) and bk != Vector2i(4, 0): gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 4, "8c8984")
+			elif green == "-": pass
 			elif green != "": gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 0, green)
 			else: gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 5, "6a6e7c", 1.0, [Vector2(0, 20), Vector2(80, 20), Vector2(80, -20), Vector2(0, -20)])
 			if bk != Vector2i(1, 3) and green != "":
-				for q in 5: _yard(rc)
+				for q in 5: _yard(rc) if not Backs.MIDDLE.has(bk) else rng.randi()
 			_street_bits(rc)
 
 func _yard(rc: Rect2) -> void:
@@ -952,11 +956,10 @@ func _harbour() -> void:
 	for k in range(1, 4):
 		var rc := Rect2(XS[k] + HW + PW, SZ[0] + HW + PW, XS[k + 1] - XS[k] - (HW + PW) * 2, SZ[1] - SZ[0] - (HW + PW) * 2)
 		_pave(0, 9, XS[k] + HW, XS[k + 1] - HW, SZ[0] + HW, SZ[1] - HW); blocks.append(Walk.new(rc.grow(1.4), .55))
-		gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 0, "5f9a4c")
+		gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 4, "8c8984"); lots[Vector2i(k, 9)] = rc
 		if k == 1: front("n", rc, "cott", EW_N[6], {})
 		else: wharves(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.end.x, 0, rc.position.y), Vector3.FORWARD, EW_N[6], k)
 		front("s", rc, "villa" if k == 1 else ("cott" if k == 2 else "semi"), EW_N[7], {})
-		for q in 6: _yard(rc)
 	gquad(94.2, 225.8, 176, 330, .005, 0, "5f9a4c"); gquad(-340, 225.8, -204.2, 330, .005, 5, "6a6e7c", 1.0, [Vector2(0, 40), Vector2(130, 40), Vector2(130, -40), Vector2(0, -40)])
 	plot("big", Vector3(-262, 0, 250), Vector3(0, 0, -1), 60, {d = 30, h = 9.0, style = 6, side = 6, col = "8c6a5a", roof = "gable", rh = 3, rs = 9, rc = "7d8494", name = "Weymouth Docks", place = "docks", scol = "15151f", ink = "ffd23f", street = "Nothe Parade", sy = 6})
 	# lighthouse
@@ -982,11 +985,11 @@ func _outskirts() -> void:
 	for q in 6: gquad(-900, -344.2 + q * 85.0, -304.2, -259.2 + q * 85.0, -.03, 0, "6aa04e")
 	for q in 9: gquad(-900 + q * 120, 324.2, -780 + q * 120, 900, -.03, 0, "6aa04e")
 	gquad(-900, 225.8, -340, 330, -.03, 0, "6aa04e")
-	for w in [[Vector3(-60, 2, -352), Vector3(700, 5, .5)], [Vector3(-312, 2, -90), Vector3(.5, 5, 520)], [Vector3(-60, 2, 336), Vector3(700, 5, .5)], [Vector3(-340, 2, 270), Vector3(.5, 5, 140)], [Vector3(177, 2, 270), Vector3(.5, 5, 140)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
+	for w in [[Vector3(-60, 2, -384), Vector3(700, 5, .5)], [Vector3(-340, 2, -90), Vector3(.5, 5, 600)], [Vector3(-60, 2, 360), Vector3(700, 5, .5)], [Vector3(-340, 2, 270), Vector3(.5, 5, 140)], [Vector3(177, 2, 270), Vector3(.5, 5, 140)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
 	var zz := -350.0
 	while zz < 158: col_box(Vector3(esp(zz) + 56, 1, zz + 10), Vector3(.5, 8, 20.5)) if absf(zz + 60) > 11 else null; zz += 20.0
 	for q in 90:
-		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -356 - rng.randf() * 60) if side == 0 else (Vector3(-318 - rng.randf() * 70, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 342 + rng.randf() * 60))
+		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -388 - rng.randf() * 60) if side == 0 else (Vector3(-344 - rng.randf() * 60, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 366 + rng.randf() * 60))
 		_tree(c(p).t, p, rng.randf_range(1.3, 2.4))
 	# rolling hills with a chalk gull, and an island over the water
 	var hm := MK.new()

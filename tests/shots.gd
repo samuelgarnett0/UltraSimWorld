@@ -2,16 +2,16 @@ extends Node
 ## Developer harness: SHOT=<name> renders one in-game situation to shots/<name>.png. Run through tools/shot.sh.
 var m: Main
 func _ready() -> void:
-	m = load("res://src/main.tscn").instantiate(); add_child(m)
+	RenderingServer.render_loop_enabled = false; m = load("res://src/main.tscn").instantiate(); add_child(m) # nothing is drawn while loading; needs --fixed-fps
 	while not m.booted: await get_tree().process_frame
-	var w := m.world; var k := OS.get_environment("SHOT"); G.s.min = 60 * float(OS.get_environment("H") if OS.has_environment("H") else "14"); UI.wipe.t = -1
+	var tb := Time.get_ticks_msec(); var w := m.world; var k := OS.get_environment("SHOT"); G.s.min = 60 * float(OS.get_environment("H") if OS.has_environment("H") else "14"); UI.wipe.t = -1
 	G.s.cash = 1240; w.dn.rainy = 0; w.weather_t = 999
 	if OS.has_environment("RAIN"): w.dn.rainy = 1; w.dn.wet = 1; w.weather_t = 99
 	RenderingServer.render_loop_enabled = OS.has_environment("RAIN") # drawing is off while the scene plays out, which needs --fixed-fps; rain particles only move on drawn frames
 	if has_method("s_" + k): await call("s_" + k, w)
-	RenderingServer.render_loop_enabled = true
+	var ts := Time.get_ticks_msec(); RenderingServer.render_loop_enabled = true
 	for i in 7: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok %s draws %d tris %dk" % [k, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); get_tree().quit()
+	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok %s boot %.1fs play %.1fs draw %.1fs draws %d tris %dk" % [k, tb / 1000.0, (ts - tb) / 1000.0, (Time.get_ticks_msec() - ts) / 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); get_tree().quit()
 func street(w: World, k := "costless", back := 9.0) -> void:
 	w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = atan2(p.out.x, p.out.z); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
 func s_foot(w: World) -> void: await street(w)
@@ -158,3 +158,18 @@ func s_bump(w: World) -> void:
 	if im.is_empty(): print("LOG never touched ", p.global_position, " ped ", pd.global_position, pd.state, pd.visible); return
 	var W: int = im[0].get_width(); var H: int = im[0].get_height(); var out := Image.create(W * 4, H * 2, false, im[0].get_format()); for i in im.size(): out.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i((i % 4) * W, (i / 4) * H))
 	out.save_png("res://shots/strip_%s.png" % OS.get_environment("KEY").replace(",", "_"))
+
+## The opening questions. KEY: how many to answer first (9 shows the result)
+func s_origin(_w: World) -> void:
+	var n := int(OS.get_environment("KEY")); m.title_on = false; for c in UI.menus.get_children(): c.queue_free()
+	Origin.run(); await get_tree().create_timer(.8).timeout
+	for i in n:
+		var bs := []; for r in UI.menus.get_children(): for b in r.get_children(): if b is UI.Btn and not b.is_queued_for_deletion(): bs.append(b)
+		bs[(i * 3 + 1) % bs.size()].pressed.emit(); await get_tree().create_timer(.9).timeout
+	await get_tree().create_timer(1.6).timeout
+
+## From above. KEY: x,z,height,span,tilt
+func s_top(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); w.start(false); w.live = false; UI.hud.visible = false; var c := Vector3(float(q[0]), 0, float(q[1])); w.town.backs.now(c, 95.0); for q2 in w.town.backs.get_children(): q2.visibility_range_end = 0.0
+	w.player.global_position = c + Vector3(0, -50, 0); G.s.min = 13 * 60; w.dn.apply(13.0, c)
+	var tilt := deg_to_rad(float(q[3])); var d := float(q[2]); w.cam.global_transform = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -tilt), c + Vector3(0, sin(tilt) * d, -cos(tilt) * d)); w.cam.fov = 50; w.cam.far = 900.0; for i in 10: await get_tree().process_frame

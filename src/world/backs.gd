@@ -1,0 +1,403 @@
+class_name Backs
+extends Node3D
+## Everything behind and between the houses: back gardens, alleyways, yards, and whatever is in the middle of each block.
+## Pieces are placed once, then joined into one mesh per 25 m cell on a worker thread as you get near.
+const CELL := 25.0
+const NEAR := 74.0
+const GRASS := ["5f9a4c", "6a9d50", "578f49", "73a25a", "7f9a5a"]
+const DEEP := {terr = 9.0, semi = 11.5, cott = 7.5, villa = 13.0}
+## what fills the middle of each block, by column and row
+const MIDDLE := {Vector2i(1, 0): "cage", Vector2i(2, 0): "allot", Vector2i(3, 0): "green", Vector2i(4, 0): "church", Vector2i(0, 1): "works", Vector2i(1, 1): "play", Vector2i(3, 1): "scout", Vector2i(4, 1): "courts", Vector2i(0, 2): "allot", Vector2i(1, 2): "works", Vector2i(2, 2): "skate", Vector2i(3, 2): "market", Vector2i(4, 2): "garages", Vector2i(0, 3): "cars", Vector2i(2, 3): "cars", Vector2i(3, 3): "square", Vector2i(4, 3): "orchard", Vector2i(0, 4): "green", Vector2i(1, 4): "garages", Vector2i(2, 4): "delivery", Vector2i(3, 4): "beer", Vector2i(4, 4): "play", Vector2i(1, 9): "orchard", Vector2i(2, 9): "boats", Vector2i(3, 9): "allot"}
+var T: Town
+var r := RandomNumberGenerator.new()
+var cells := {}
+var occ: Array[Rect2] = []
+var cats := PackedVector3Array()   # good places for a cat
+var spots := []                    # [place, facing, what somebody would be doing there]
+var parks := []                    # [place, facing] for parked cars off the street
+var _t := 0.0
+var _jobs := {}
+
+func build(t: Town) -> void:
+	T = t; r.seed = 4417; T.rng.seed = 9091; var n0 := T.buildings.size()
+	for k in 5:
+		for q in 5:
+			if Vector2i(k, q) in [Vector2i(1, 3), Vector2i(0, 0)]: continue
+			_fill(Vector2i(k, q), T.lots[Vector2i(k, q)])
+	for k in range(1, 4): _fill(Vector2i(k, 9), T.lots[Vector2i(k, 9)])
+	_beyond(); var by := {}
+	for b in T.buildings: if b.kind in DEEP: by[b.id] = b
+	occ.clear(); for b in T.buildings: occ.append(_foot(b))
+	for l in T.lots: if MIDDLE.has(l): _block(l, T.lots[l])
+	for b in T.buildings: if b.kind in ["terr", "semi", "cott", "villa"] and not b.has("back"): _behind(b, 9.0 if b.kind != "villa" else 12.0)
+	_industry(T.lots[Vector2i(0, 0)]); _headland(); _docks(); _shopbacks()
+	print_verbose("houses %d + %d, cells %d" % [n0, T.buildings.size() - n0, cells.size()])
+
+# ------------------------------------------------------------------ placing
+func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, turn := 0.0) -> void:
+	var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	if not cells.has(k): cells[k] = {list = [], mi = null, mid = Vector3((k.x + .5) * CELL, 0, (k.y + .5) * CELL)}
+	cells[k].list.append([nm, T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO)])
+func solid(p: Vector3, sz: Vector3, face := Vector3.FORWARD, turn := 0.0) -> void: T.col_box(p + Vector3(0, sz.y * .5, 0), sz, atan2(-face.x, -face.z) + turn)
+func soft(p: Vector3, w: float, d := 0.0) -> void: T.shade(Transform3D.IDENTITY, p + Vector3(0, .046, 0), w, d if d > 0 else w, .8, true)
+func plant(nm: String, p: Vector3, s := 1.0) -> void: T.kit.put(nm, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3.ONE * s), p), Color.WHITE, r.randf())
+func tree(p: Vector3, s := 1.0) -> void: T._tree(T.c(p).t, p, s); T.col_box(p + Vector3(0, 1, 0), Vector3(.4, 2, .4))
+func ground(q: Rect2, y: float, style: int, col: String, wide := 1.0, uv := []) -> void: T.gquad(q.position.x, q.position.y, q.end.x, q.end.y, y, style, col, wide, uv)
+func tufts(q: Rect2, n: int) -> void: for i in n: plant("tuft", Vector3(r.randf_range(q.position.x, q.end.x), .03, r.randf_range(q.position.y, q.end.y)))
+func pick(a: Array) -> Variant: return a[r.randi() % a.size()]
+func inside(q: Rect2, m := .5) -> Vector3: return Vector3(r.randf_range(q.position.x + m, q.end.x - m), 0, r.randf_range(q.position.y + m, q.end.y - m))
+func _foot(b: Dictionary) -> Rect2: var sx: float = b.w if absf(b.out.x) < .5 else b.d; var sz: float = b.d if absf(b.out.x) < .5 else b.w; return Rect2(b.pos.x - sx * .5, b.pos.z - sz * .5, sx, sz)
+func clear(q: Rect2) -> bool:
+	for o in occ: if o.intersects(q): return false
+	return true
+
+## A run of fence, wall or railing from a to b, solid, with gaps. gaps: [distance along, width]
+func run(a: Vector3, b: Vector3, nm: String, h := 1.8, gaps := []) -> void:
+	var L := a.distance_to(b); if L < .4: return
+	var d := (b - a) / L; var face := Vector3(d.z, 0, -d.x); var cuts := [0.0]; var gs := gaps.duplicate(); gs.sort_custom(func(x, y): return x[0] < y[0])
+	for g in gs: cuts.append(clampf(g[0] - g[1] * .5, 0, L)); cuts.append(clampf(g[0] + g[1] * .5, 0, L))
+	cuts.append(L)
+	for i in range(0, cuts.size(), 2):
+		var l: float = cuts[i + 1] - cuts[i]; if l < .35: continue
+		var n := maxi(1, roundi(l / 2.0)); var mid: Vector3 = a + d * (cuts[i] + l * .5)
+		for q in n: put(nm, a + d * (cuts[i] + (q + .5) * l / n), face, Vector3(l / n / 2.0, 1, 1))
+		solid(mid, Vector3(l, h, .22), face)
+
+func ring(q: Rect2, nm: String, h: float, doors := 2, wide := 2.4) -> void:
+	var c := [Vector3(q.position.x, 0, q.position.y), Vector3(q.end.x, 0, q.position.y), Vector3(q.end.x, 0, q.end.y), Vector3(q.position.x, 0, q.end.y)]
+	for i in 4: var a: Vector3 = c[i]; var b: Vector3 = c[(i + 1) % 4]; run(a, b, nm, h, [[a.distance_to(b) * r.randf_range(.35, .65), wide]] if i % (4 / doors) == 0 else [])
+
+# ------------------------------------------------------------------ closing the open sides
+func _fill(bk: Vector2i, rc: Rect2) -> void:
+	var keep := {Vector2i(0, 1): Rect2(rc.position, Vector2(rc.size.x, 46)), Vector2i(1, 2): Rect2(rc.end.x - 34, rc.position.y, 34, rc.size.y), Vector2i(4, 0): Rect2(rc.position.x + 20, rc.end.y - 40, 60, 40), Vector2i(2, 1): Rect2(rc.position.x, rc.position.y + 11, rc.size.x, rc.size.y - 11)}
+	var kind: String = {0: "semi", 1: "terr", 2: "terr", 3: "terr", 4: "terr"}[bk.x]
+	if bk.y == 9: kind = "cott"
+	elif bk == Vector2i(4, 0): kind = "semi"
+	var deep := 14.2 if kind == "semi" else 11.0; var have: Array[Rect2] = []
+	for b in T.buildings: if rc.grow(24.0).has_point(Vector2(b.pos.x, b.pos.z)): have.append(_foot(b))
+	if keep.has(bk): have.append(keep[bk])
+	for s in "nsew":
+		if bk.x == 4 and s == "e": continue
+		var L := rc.size.x if s in "ns" else rc.size.y; var bad := []
+		for q in 200:
+			var t := (q + .5) * L / 200.0; var strip: Rect2
+			match s:
+				"n": strip = Rect2(rc.position.x + t - .3, rc.position.y - 2, .6, deep + 2)
+				"s": strip = Rect2(rc.position.x + t - .3, rc.end.y - deep, .6, deep + 2)
+				"w": strip = Rect2(rc.position.x - 2, rc.position.y + t - .3, deep + 2, .6)
+				"e": strip = Rect2(rc.end.x - deep, rc.position.y + t - .3, deep + 2, .6)
+			var hit := false
+			for o in have: if o.intersects(strip): hit = true; break
+			bad.append(hit)
+		var i := 0
+		while i < 200:
+			if bad[i]: i += 1; continue
+			var j := i; while j < 200 and not bad[j]: j += 1
+			var a := i * L / 200.0 + .4; var b := j * L / 200.0 - .4; i = j
+			if b - a < 13.0: continue
+			if a > 1.0: a += 3.4 # a way through to the back
+			else: b -= 3.4
+			if b - a < 9.0: continue
+			var n1 := T.buildings.size(); T.front(s, rc, kind, T.EW_N[mini(7, (bk.y if bk.y < 9 else 6) + (1 if s == "s" else 0))] if s in "ns" else T.NS_N[bk.x + (1 if s == "e" else 0)], {from = a / L, to = b / L, dodgy = bk.x < 2 and bk.y < 2})
+			for b2 in T.buildings.slice(n1): have.append(_foot(b2))
+
+## Houses on the far side of the edge roads, so the town doesn't just stop.
+func _beyond() -> void:
+	var n := Rect2(-300, -372, 480, 20.8); T.front("s", n, "semi", "Gallows Lane", {from = .02, to = .985, dodgy = false}); var w := Rect2(-328, -340, 20.8, 490); T.front("e", w, "terr", "Ridgeway Road", {from = .015, to = .30, dodgy = true}); T.front("e", w, "semi", "Ridgeway Road", {from = .31, to = .66}); T.front("e", w, "terr", "Ridgeway Road", {from = .67, to = .985})
+	T.front("n", Rect2(-200, 327.2, 290, 20), "semi", "Hope Road", {from = .01, to = .99})
+
+# ------------------------------------------------------------------ one block
+func _block(bk: Vector2i, rc: Rect2) -> void:
+	var mine := []; var reach := {n = 0.0, s = 0.0, w = 0.0, e = 0.0}
+	for b in T.buildings: if rc.grow(1.0).has_point(Vector2(b.pos.x, b.pos.z)) and b.kind in DEEP: mine.append(b)
+	if bk == Vector2i(4, 0): occ.append(Rect2(rc.position.x + 23, rc.end.y - 39, 52, 39))
+	var dep := {n = 10.7, s = 10.7, w = 10.7, e = 10.7}
+	for b in mine: var f := _foot(b); var s := _side(b.out); dep[s] = maxf(dep[s], {n = f.end.y - rc.position.y, s = rc.end.y - f.position.y, w = f.end.x - rc.position.x, e = rc.end.x - f.position.x}[s])
+	for c: Array in [["w", "n", 0, 0], ["e", "n", 1, 0], ["w", "s", 0, 1], ["e", "s", 1, 1]]: # corner courts stay open
+		var q := Rect2((rc.position.x + dep[c[0]]) if c[2] == 0 else rc.end.x - dep[c[0]] - 8.0, (rc.position.y + dep[c[1]]) if c[3] == 0 else rc.end.y - dep[c[1]] - 8.0, 8, 8)
+		occ.append(q); _court(q)
+	for pass_ in 2:
+		for b in mine: if (_side(b.out) in "ns") == (pass_ == 0): _behind(b, DEEP[b.kind])
+	var R := rc.grow_individual(-dep.w - 1.0, -dep.n - 1.0, -dep.e - 1.0, -dep.s - 1.0); if bk.x == 4: R.end.x = rc.end.x - 14.0
+	for b in mine:
+		if not b.has("yard"): continue
+		var y: Rect2 = b.yard
+		match _side(b.out):
+			"n": R = R.grow_individual(0, minf(0, R.position.y - y.end.y - 3.2), 0, 0)
+			"s": R = R.grow_individual(0, 0, 0, minf(0, y.position.y - 3.2 - R.end.y))
+			"w": R = R.grow_individual(minf(0, R.position.x - y.end.x - 3.2), 0, 0, 0)
+			"e": R = R.grow_individual(0, 0, minf(0, y.position.x - 3.2 - R.end.x), 0)
+	for o in _bigs(rc): # keep clear of the big buildings
+		if o.grow(3.0).intersects(R):
+			var g: Rect2 = o.grow(3.0); var best := Rect2(); for q: Rect2 in [Rect2(R.position, Vector2(R.size.x, g.position.y - R.position.y)), Rect2(R.position.x, g.end.y, R.size.x, R.end.y - g.end.y), Rect2(R.position, Vector2(g.position.x - R.position.x, R.size.y)), Rect2(g.end.x, R.position.y, R.end.x - g.end.x, R.size.y)]: if q.size.x > 0 and q.size.y > 0 and q.get_area() > best.get_area(): best = q
+			R = best
+	if bk == Vector2i(4, 0): R = Rect2(rc.position.x + 24, rc.end.y - 38, 50, 38)
+	if R.size.x > 8.0 and R.size.y > 8.0: call("m_" + MIDDLE[bk], R); occ.append(R)
+	for i in 14: # bins, bags and cats down the alley
+		var p := inside(rc.grow(-15.0)); if clear(Rect2(p.x - .7, p.z - .7, 1.4, 1.4)): _bit(p)
+
+func _side(o: Vector3) -> String: return ("w" if o.x < 0 else "e") if absf(o.x) > .5 else ("n" if o.z < 0 else "s")
+func _bigs(rc: Rect2) -> Array:
+	var a := []; for b in T.buildings: if b.kind in ["big", "flat"] and rc.has_point(Vector2(b.pos.x, b.pos.z)): a.append(_foot(b))
+	return a
+func _bit(p: Vector3) -> void:
+	match r.randi() % 9:
+		0: put("b:eurobin", p, pick([Vector3.LEFT, Vector3.BACK])); solid(p, Vector3(1.4, 1.2, 1.1)); soft(p, 2.0)
+		1: put("b:binbags", p); soft(p, 1.5)
+		2: put("b:pallets", p, Vector3.FORWARD, Vector3.ONE, r.randf()); solid(p, Vector3(1.2, .8, 1.0)); soft(p, 1.8)
+		3: put("b:boxes", p, Vector3.FORWARD, Vector3.ONE, r.randf() * TAU); soft(p, 1.6)
+		4: cats.append(p)
+		5: put(pick(["b:fridge", "b:mattress", "b:sofa_old", "b:tyres"]), p, Vector3.FORWARD, Vector3.ONE, r.randf() * TAU); solid(p, Vector3(1.2, 1.0, .8)); soft(p, 1.8)
+		_: for i in 3: plant("tuft", p + Vector3(r.randf_range(-.6, .6), .01, r.randf_range(-.6, .6)))
+func _court(q: Rect2) -> void:
+	var c := q.get_center(); var p := Vector3(c.x, 0, c.y)
+	match r.randi() % 5:
+		0: put("b:skip", p, Vector3.FORWARD, Vector3.ONE, r.randf_range(-.2, .2)); solid(p, Vector3(3.6, 1.2, 1.8)); soft(p, 4.4, 2.6)
+		1: put("b:tarpcar", p, Vector3.FORWARD, Vector3.ONE, PI * .5 * (r.randi() % 2)); solid(p, Vector3(2.0, 1.4, 4.2) if false else Vector3(3.2, 1.3, 3.2)); soft(p, 4.6, 4.6)
+		2: tree(p, 1.1); put("s:bench", p + Vector3(2.2, 0, 0), Vector3.RIGHT)
+		3: for i in 2: put("b:eurobin", p + Vector3(i * 1.6 - .8, 0, -1.4), Vector3.BACK); solid(p + Vector3(i * 1.6 - .8, 0, -1.4), Vector3(1.4, 1.2, 1.1)); soft(p + Vector3(i * 1.6 - .8, 0, -1.4), 2.0)
+		_: parks.append([p, pick([Vector3.LEFT, Vector3.FORWARD])])
+	cats.append(p + Vector3(r.randf_range(-3, 3), 0, r.randf_range(-3, 3)))
+
+# ------------------------------------------------------------------ the back of a house
+func _behind(b: Dictionary, want: float) -> void:
+	var out: Vector3 = b.out; var back := -out; var side := Vector3(out.z, 0, -out.x); var B: Vector3 = b.pos + back * b.d * .5; var w: float = b.w; var h := hash(b.id * 7919 + 13); var q := RandomNumberGenerator.new(); q.seed = h; r.seed = h + 5
+	var fl := 1.0 if q.randf() < .5 else -1.0; var rich: int = b.tier; var dod: bool = b.get("dodgy", false)
+	var dx := fl * (w * .5 - .95) if b.kind != "semi" and b.kind != "villa" else 0.0; var wx := -fl * (w * .5 - (1.15 if w < 9 else .95)); var bk := B + back * .02
+	var unlocked := q.randf() < (.34 if dod else .24); var alarm := 0 if q.randf() < [.2, .82, .62, .5, .34, .15, 0][clampi(rich, 0, 6)] else (1 if q.randf() < .34 else 2) # 0 none, 1 dead or dummy, 2 live
+	var open := q.randf() < .30; put("b:backwin_o" if open else "b:backwin", bk + side * wx + Vector3(0, 1.62, 0), back)
+	var kind := "door"
+	if b.kind == "semi" and q.randf() < .34: put("b:ext", bk, back); solid(bk + back * 1.3, Vector3(2.9, 2.5, 2.6), back); kind = "ext"
+	elif b.kind == "semi" and q.randf() < .45: put("b:conserv", bk, back); solid(bk + back * 1.25, Vector3(3.2, 2.5, 2.5), back); kind = "conserv"
+	elif b.kind == "semi" and q.randf() < .6: put("b:patiodoor", bk, back)
+	else: put("b:backdoor", bk + side * dx, back)
+	if alarm > 0: put("b:bell" if alarm == 2 else "b:bell_old", bk + side * wx * .55 + Vector3(0, 3.35 if b.h > 5 else 2.8, 0), back)
+	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, face = out, open = open, unlocked = unlocked, alarm = alarm}
+	# how deep can the garden be?
+	var d := want; var ok := false
+	while d >= 3.4:
+		var c := B + back * (d * .5 + .1); var hx := absf(side.x) * w * .5 + absf(back.x) * d * .5; var hz := absf(side.z) * w * .5 + absf(back.z) * d * .5; var g := Rect2(c.x - hx, c.z - hz, hx * 2, hz * 2)
+		if clear(g.grow(-.12)): b.yard = g; ok = true; break
+		d -= .8
+	if not ok: return
+	occ.append(b.yard); _garden(b, B, back, side, w, d, dx, kind, q)
+
+func _garden(b: Dictionary, B: Vector3, back: Vector3, side: Vector3, w: float, d: float, dx: float, kind: String, q: RandomNumberGenerator) -> void:
+	var rich: int = b.tier; var dod: bool = b.get("dodgy", false); var g: Rect2 = b.yard; var P := func(x: float, z: float) -> Vector3: return B + side * x + back * z
+	var paved: bool = dod and q.randf() < .45 or b.kind == "cott"; ground(g, .024, 9 if paved else 0, "b7afa2" if paved else GRASS[q.randi() % 5])
+	var pd := minf(2.6, d * .4); var a: Vector3 = P.call(-w * .5, 0); var e: Vector3 = P.call(w * .5, pd); ground(Rect2(minf(a.x, e.x), minf(a.z, e.z), absf(a.x - e.x), absf(a.z - e.z)), .034, 9, ["c2b8a8", "b5aca0", "cbbfae"][q.randi() % 3])
+	var fen: String = {terr = ["b:wall_b", "b:fence", "b:wall_b", "b:fence_old"], semi = ["b:fence", "b:fence_b", "b:fence"], cott = ["b:wall_f", "b:wall_b"], villa = ["b:wall_f", "b:fence_b"]}[b.kind][q.randi() % {terr = 4, semi = 3, cott = 2, villa = 2}[b.kind]]
+	if dod and q.randf() < .5: fen = "b:fence_old"
+	var gx := q.randf_range(-w * .5 + 1.0, w * .5 - 1.0); if absf(gx - dx) < 1.0 and q.randf() < .5: gx = -gx
+	var gopen := q.randf() < .25; var h := 1.8
+	run(P.call(-w * .5, .1), P.call(-w * .5, d), fen, h); run(P.call(w * .5, .1), P.call(w * .5, d), fen, h); run(P.call(-w * .5, d), P.call(w * .5, d), fen, h, [[gx + w * .5, 1.2]])
+	var gp: Vector3 = P.call(gx, d)
+	if gopen: put("b:gate", gp + back * .5 - side * .5, side); solid(gp + back * .5 - side * .5, Vector3(1.0, 1.8, .1), side)
+	else: put("b:gate", gp, back); solid(gp, Vector3(1.2, 1.8, .12), back)
+	b.back.gate = gp + back * .8; b.back.gate_open = gopen; b.back.rect = g
+	if not dod or q.randf() < .4: T.kit.put("wheelie", Transform3D(Basis(Vector3.UP, q.randf() * 6), P.call(clampf(gx + 1.3 if gx < 0 else gx - 1.3, -w * .5 + .5, w * .5 - .5), d + .55)), Color(["2d6f5a", "3f4452", "3f63c9", "6b4a38"][q.randi() % 4]), .5)
+	# stepping stones from the back door to the gate
+	if not paved: for i in int((d - pd) / 1.1): var sp: Vector3 = P.call(lerpf(dx, gx, (i + .5) / ((d - pd) / 1.1)), pd + .5 + i * 1.1); ground(Rect2(sp.x - .28, sp.z - .22, .56, .44), .040, 2, "b9b2a6")
+	# slots: corners and edges hold tall things, the middle one feature
+	var room := d - pd; var gs := signf(gx) if absf(gx) > .3 else 1.0; var far := Vector2(-gs * (w * .5 - 1.35), d - 1.2)
+	if room > 4.0 and q.randf() < .68:
+		var nm: String = ["b:shed", "b:shed_b", "b:shed_g", "b:shed"][q.randi() % 4] if q.randf() < .8 else ("b:greenhouse" if not dod else "b:shed"); var p: Vector3 = P.call(far.x, far.y); put(nm, p, -back if q.randf() < .6 else side * gs); solid(p, Vector3(2.2, 2.0, 2.0), back); soft(p, 3.4)
+	elif room > 4.0 and not dod: var p: Vector3 = P.call(far.x, far.y); tree(p, r.randf_range(.55, .85))
+	var mid: Vector3 = P.call((gs * -.0) + (0.0 if w > 8 else -gs * .5), pd + room * .42); var feats := []
+	if room > 4.6: feats = ["b:trampoline", "b:swing_g", "b:washing", "b:airer", "b:pool", "b:patio", "b:washing_b"] if not dod else ["b:washing", "b:airer", "b:sofa_old", "b:tyres", "b:fridge", "b:pool", "b:washing_b"]
+	elif room > 2.4: feats = ["b:airer", "b:pool", "b:patio", "b:bbq"]
+	if w > 9: feats += ["b:gazebo", "b:trampoline", "b:pond"]
+	if rich >= 5: feats = ["b:hottub", "b:gazebo", "b:patio", "b:pond"]
+	if not feats.is_empty():
+		var nm: String = feats[q.randi() % feats.size()]; var wide: bool = nm in ["b:washing", "b:washing_b"]; var fc := back if w > 5.3 or not wide else side; var sc := .92 if wide and w < 6 else 1.0
+		put(nm, mid, fc, Vector3(sc, 1, sc)); var bb: Vector3 = {"b:trampoline": Vector3(2.8, .8, 2.8), "b:patio": Vector3(1.0, .8, 1.0), "b:gazebo": Vector3(2.0, .7, 2.0), "b:hottub": Vector3(2.1, .9, 2.1), "b:sofa_old": Vector3(1.9, .8, .9), "b:fridge": Vector3(.7, 1.5, .7)}.get(nm, Vector3.ZERO)
+		if bb != Vector3.ZERO: solid(mid, bb, fc)
+		soft(mid, 2.6 if bb != Vector3.ZERO else 1.2)
+		if wide: spots.append([mid + back * -.7, back, "use"])
+		elif nm == "b:patio": spots.append([mid + side * 1.7, -side, "talk"])
+	if w > 9 and room > 4.6: # a second thing on the other half
+		var p2: Vector3 = P.call(gs * w * .30, pd + room * .55); var n2: String = pick(["b:swing_g", "b:slide_g", "b:bed_veg", "b:bed_bean", "b:birdbath", "b:playhouse", "b:coop", "b:washing_b", "b:birdtable", "b:football"]); put(n2, p2, -back); soft(p2, 1.6); if n2 in ["b:playhouse", "b:coop"]: solid(p2, Vector3(1.6, 1.3, 1.4), back)
+	for i in (2 if w < 9 else 4): # edges
+		var ex := (w * .5 - .62) * (1.0 if i % 2 else -1.0); var ez := pd + room * q.randf_range(.10, .55); var p3: Vector3 = P.call(ex, ez); if absf(ex - far.x) < 1.4 and ez > d - 3.4: continue
+		var nm2: String = pick(["b:bed_flow", "b:bed_veg", "b:compost", "b:pots", "b:birdtable", "b:gnome", "b:bed_flow", "b:logs", "b:ladder"]) if not dod else pick(["b:binbags", "b:mattress", "b:ladder", "b:bike", "b:compost", "b:pots"]); put(nm2, p3, side * -signf(ex)); soft(p3, 1.1)
+	for i in 3: # against the house
+		var nx: float = [-.44, .44, -.12][i] * w; if absf(nx - dx) < 1.15 or kind != "door" and absf(nx) < 2.3: continue
+		var nm3: String = pick(["b:butt", "b:pots", "b:bbq", "b:bike", "b:pots", "b:trike", "b:acunit"]) if q.randf() < .8 else ""; if nm3 != "": var p4: Vector3 = P.call(nx, .55 if nm3 != "b:bbq" else 1.3); put(nm3, p4, back if nm3 != "b:bike" else side); soft(p4, 1.0)
+	if q.randf() < .35: put("b:football", P.call(q.randf_range(-1.5, 1.5), pd + room * .75))
+	if not paved:
+		var lawn := g.grow(-.7); tufts(lawn, 16 if dod else 5)
+		if not dod: for i in 4: plant("shrub", P.call((w * .5 - .5) * (1.0 if i % 2 else -1.0), pd + .5 + i * room * .22), r.randf_range(.6, .95))
+	if q.randf() < .4: cats.append(P.call(q.randf_range(-w * .3, w * .3), pd))
+	if q.randf() < .22 and kind == "door": spots.append([P.call(dx * .5, 1.5), back, pick(["phone", "smoke", "water", "idle"])])
+
+# ------------------------------------------------------------------ what's in the middle
+func _mid(R: Rect2) -> Vector3: var c := R.get_center(); return Vector3(c.x, 0, c.y)
+func m_allot(R: Rect2) -> void:
+	ground(R, .024, 0, "7f9a5a"); ring(R, "b:chain", .95); var nx := maxi(1, int(R.size.x / 7.2)); var nz := maxi(1, int(R.size.y / 6.4)); var cx := R.size.x / nx; var cz := R.size.y / nz
+	for i in nx:
+		for j in nz:
+			var o := Vector3(R.position.x + (i + .5) * cx, 0, R.position.y + (j + .5) * cz); var q := Rect2(o.x - 2.6, o.z - 2.1, 5.2, 4.2); ground(q, .034, 8, ["6a5240", "5f4a3a", "755c46"][r.randi() % 3])
+			for k in 4: put(pick(["b:veg", "b:veg_b", "b:veg", "b:veg"]), o + Vector3(-.8, .02, -1.5 + k * 1.0))
+			var side := o + Vector3(1.7, 0, 0)
+			match r.randi() % 6:
+				0: put("b:shed", side, Vector3.LEFT); solid(side, Vector3(1.8, 2, 2.2))
+				1: put("b:greenhouse", side, Vector3.LEFT, Vector3.ONE * .9); solid(side, Vector3(2.0, 1.9, 1.8))
+				2: put("b:bed_bean", side, Vector3.LEFT)
+				3: put("b:scarecrow", side, Vector3.LEFT)
+				4: put("b:shed_b", side, Vector3.LEFT); solid(side, Vector3(1.6, 2, 2.0))
+				_: put("b:compost", side); put("b:barrow", side + Vector3(0, 0, 1.4), Vector3.FORWARD, Vector3.ONE, r.randf() * TAU)
+			if r.randf() < .4: put("b:butt", o + Vector3(2.4, 0, 1.6))
+			if r.randf() < .3: spots.append([o + Vector3(-.4, 0, .1), Vector3.FORWARD, pick(["dig", "water", "harvest"])])
+	put("b:noticeboard", Vector3(R.get_center().x + 2.6, 0, R.position.y - .5))
+func m_play(R: Rect2) -> void:
+	ground(R, .024, 0, "6a9d50"); ring(R, "b:chain", .95, 4, 2.0); var c := _mid(R); var k := minf(1.0, minf(R.size.x, R.size.y) / 24.0)
+	for e: Array in [["b:climber", Vector3(-6, 0, -5), Vector3(1.6, 2.6, 1.6)], ["b:swings", Vector3(6, 0, -6.5), Vector3.ZERO], ["b:roundabout", Vector3(5.5, 0, 1.5), Vector3(2.2, .5, 2.2)], ["b:seesaw", Vector3(-6, 0, 3.6), Vector3.ZERO], ["b:springer", Vector3(-1, 0, 2.4), Vector3.ZERO], ["b:springer", Vector3(.8, 0, 3.4), Vector3.ZERO], ["b:pingpong", Vector3(6.5, 0, 7.2), Vector3(1.5, .8, 2.7)], ["b:picnic", Vector3(-5.5, 0, 8.4), Vector3(1.7, .8, 1.5)], ["b:hoop", Vector3(1.0, 0, 9.4), Vector3(.2, 3, .2)]]: var p: Vector3 = c + e[1] * k; put(e[0], p, Vector3.FORWARD if e[0] != "b:hoop" else Vector3.FORWARD); if e[2] != Vector3.ZERO: solid(p, e[2]); 
+	_green_bits(R, 6); spots.append([c + Vector3(3.2, 0, -5.0) * k, Vector3.RIGHT, "talk"]); spots.append([c + Vector3(-3.6, 0, 8.4) * k, Vector3.LEFT, "phone"])
+func _green_bits(R: Rect2, n: int) -> void:
+	for i in n: var a := i * TAU / n + .4; var p := _mid(R) + Vector3(cos(a) * (R.size.x * .5 - 1.4), 0, sin(a) * (R.size.y * .5 - 1.4)); tree(p, r.randf_range(.85, 1.25))
+	for i in 3: var s := Vector3(R.position.x + 1.4 if i % 2 else R.end.x - 1.4, 0, R.position.y + R.size.y * (.3 + i * .18)); put("s:bench", s, Vector3.RIGHT if i % 2 else Vector3.LEFT); solid(s, Vector3(.6, .9, 1.7)); 
+	put("s:bin2", Vector3(R.get_center().x + 2.2, 0, R.position.y + .9)); tufts(R.grow(-1.0), 26)
+func m_green(R: Rect2) -> void:
+	ground(R, .024, 0, "64994e"); var c := _mid(R); ground(Rect2(R.position.x, c.z - .8, R.size.x, 1.6), .034, 9, "cfc1a4"); ground(Rect2(c.x - .8, R.position.y, 1.6, R.size.y), .036, 9, "cfc1a4"); ring(R, "b:ironrail", 1.2, 4, 3.0); put("b:statue", c); solid(c, Vector3(2.4, 3.6, 2.4)); soft(c, 4.0); _green_bits(R, 9)
+	for s: float in [-1.0, 1.0]: put("b:goal", c + Vector3(-R.size.x * .27, 0, s * R.size.y * .30) + Vector3(0, 0, 0), Vector3(0, 0, -s)); put("s:tub", c + Vector3(s * 2.2, 0, 2.2)); put("s:tub", c + Vector3(s * 2.2, 0, -2.2))
+	put("b:football", c + Vector3(-R.size.x * .25, 0, 2)); spots.append([c + Vector3(-R.size.x * .27, 0, 1), Vector3.BACK, "talk"])
+func m_cage(R: Rect2) -> void:
+	ground(R, .024, 4, "8a8782"); var L := Rect2(R.get_center() - Vector2(minf(9, R.size.x * .42), minf(6, R.size.y * .36)), Vector2(minf(18, R.size.x * .84), minf(12, R.size.y * .72))); ground(L, .034, 2, "5f8577"); var c := _mid(L)
+	run(Vector3(L.position.x, 0, L.position.y), Vector3(L.end.x, 0, L.position.y), "b:rail5", 3.0); run(Vector3(L.position.x, 0, L.end.y), Vector3(L.end.x, 0, L.end.y), "b:rail5", 3.0, [[3.0, 1.6]]); run(Vector3(L.position.x, 0, L.position.y), Vector3(L.position.x, 0, L.end.y), "b:rail5", 3.0); run(Vector3(L.end.x, 0, L.position.y), Vector3(L.end.x, 0, L.end.y), "b:rail5", 3.0)
+	for s: float in [-1.0, 1.0]: put("b:goal", c + Vector3(s * (L.size.x * .5 - 1.0), .03, 0), Vector3(-s, 0, 0)); put("b:hoop", c + Vector3(s * (L.size.x * .5 - .7), .03, 0), Vector3(-s, 0, 0))
+	for m: Array in [[Rect2(c.x - .05, L.position.y + .3, .1, L.size.y - .6)], [Rect2(L.position.x + .4, L.position.y + .4, L.size.x - .8, .1)], [Rect2(L.position.x + .4, L.end.y - .5, L.size.x - .8, .1)]]: ground(m[0], .042, 2, "e6e6df")
+	put("b:football", c + Vector3(1, .03, .6)); spots.append([c + Vector3(-1.4, .03, .4), Vector3.RIGHT, "talk"]); spots.append([c + Vector3(3.4, .03, -1.2), Vector3.LEFT, "idle"]); spots.append([Vector3(L.position.x + 3, 0, L.end.y + 1.2), Vector3.BACK, "smoke"])
+	for i in 4: var p := Vector3(R.position.x + 2 + i * R.size.x * .27, 0, R.end.y - 1.2); put(pick(["b:sofa_old", "b:tyres", "b:eurobin", "b:binbags"]), p, Vector3.FORWARD); solid(p, Vector3(1.6, .9, .9))
+	tree(Vector3(R.position.x + 1.6, 0, R.position.y + 1.6), 1.1); tree(Vector3(R.end.x - 1.6, 0, R.position.y + 1.8), 1.2)
+func m_garages(R: Rect2) -> void:
+	ground(R, .024, 4, "8f8b85"); var n := int((R.size.x - 1.0) / 2.82); var x0 := R.get_center().x - n * 1.41
+	for i in n:
+		for s: float in [-1.0, 1.0]:
+			if R.size.y < 17.0 and s > 0: continue
+			var p := Vector3(x0 + (i + .5) * 2.82, 0, R.get_center().y + s * (R.size.y * .5 - 5.4)); var nm: String = pick(["b:garage", "b:garage2", "b:garage3", "b:garage4", "b:garage", "b:garage_b"]); put(nm, p, Vector3(0, 0, -s)); solid(p + Vector3(0, 0, s * 2.6), Vector3(2.8, 2.4, 5.2)); if nm == "b:garage_b": spots.append([p + Vector3(.4, 0, -s * 1.3), Vector3(0, 0, s), "use"])
+	var c := _mid(R); parks.append([c + Vector3(-5, 0, -1.6), Vector3.RIGHT]); put("b:tyres", c + Vector3(R.size.x * .4, 0, 0)); put("b:workbench", c + Vector3(3, 0, 1.6)); solid(c + Vector3(3, 0, 1.6), Vector3(1.7, .9, .7)); cats.append(c)
+func m_scout(R: Rect2) -> void:
+	ground(R, .024, 0, "6a9d50"); ring(R, "b:chain", .95, 4, 3.0); var c := _mid(R); var p := c + Vector3(0, 0, -minf(6.0, R.size.y * .5 - 6.4)); put("b:scouthut", p, Vector3.BACK); solid(p, Vector3(7.2, 3.4, 11.2)); soft(p, 9, 13); var f := c + Vector3(0, 0, R.size.y * .5 - 4.0)
+	for i in 5: var a := i * TAU / 5; put("b:logs", f + Vector3(cos(a), 0, sin(a)) * 1.7, Vector3(-cos(a), 0, -sin(a)), Vector3(.9, .4, .9))
+	ground(Rect2(f.x - .7, f.z - .7, 1.4, 1.4), .04, 8, "3f3a36"); spots.append([f + Vector3(0, 0, 2.5), Vector3.FORWARD, "talk"]); _green_bits(R, 7)
+func m_courts(R: Rect2) -> void:
+	ground(R, .024, 0, "64994e"); var c := _mid(R); var L := Rect2(c.x - 5.6, R.position.y + 1.2, 11.2, minf(24.0, R.size.y - 2.4)); if R.size.x < 13.0: m_green(R); return
+	ground(L, .034, 2, "5f7f95"); ring(L, "b:rail5", 3.0, 2, 1.6); var lc := _mid(L); put("b:tennisnet", lc); solid(lc, Vector3(10.8, .95, .1))
+	for x: float in [-5.0, -3.8, 3.8, 5.0]: ground(Rect2(c.x + x - .04, L.position.y + 1.4, .08, L.size.y - 2.8), .042, 2, "eceae2")
+	for z: float in [-1.0, 1.0]: ground(Rect2(c.x - 5.0, lc.z + z * (L.size.y * .5 - 1.4) - .04, 10, .08), .042, 2, "eceae2"); ground(Rect2(c.x - 3.8, lc.z + z * L.size.y * .26 - .04, 7.6, .08), .042, 2, "eceae2"); spots.append([lc + Vector3(z * 1.6, .03, z * (L.size.y * .5 - 2.4)), Vector3(0, 0, -z), "swing"])
+	if R.size.y > 30.0: var q := Rect2(R.position.x, L.end.y + 1.5, R.size.x, R.end.y - L.end.y - 1.5); _green_bits(q, 6); put("b:shed_g", _mid(q)); solid(_mid(q), Vector3(2.6, 2.2, 2.0))
+func m_skate(R: Rect2) -> void:
+	ground(R, .024, 2, "a5a6a2"); var c := _mid(R)
+	for s: float in [-1.0, 1.0]:
+		for i in 2: var p := c + Vector3(-1.5 + i * 3.0, 0, s * minf(8.0, R.size.y * .5 - 3.4)); put("b:ramp", p, Vector3(0, 0, -s)); T.sbody.add_child(_slope(p + Vector3(0, .75, s * .8), Vector3(3.0, .1, 2.2), 0.0, -s * .68)); solid(p + Vector3(0, 0, s * 2.1), Vector3(3.0, 1.0, 1.0))
+	put("b:funbox", c, Vector3.FORWARD); solid(c, Vector3(2.0, .5, 1.8)); put("b:hoop", c + Vector3(R.size.x * .5 - 1.6, 0, 0), Vector3.LEFT); ring(R, "b:chain", .95, 4, 3.0)
+	for i in 3: var q := Vector3(R.position.x + 1.5, 0, R.position.y + 3 + i * 4.0); put("s:bench", q, Vector3.RIGHT); solid(q, Vector3(.6, .9, 1.7))
+	spots.append([c + Vector3(-R.size.x * .5 + 2.6, 0, 1), Vector3.LEFT, "talk"]); spots.append([c + Vector3(3.6, 0, -2.0), Vector3.LEFT, "phone"]); put("b:bike", c + Vector3(-R.size.x * .5 + 2.2, 0, 4)); for q: Vector2 in [R.position + Vector2(1.4, 1.4), R.end - Vector2(1.4, 1.4)]: tree(Vector3(q.x, 0, q.y), 1.1)
+func _slope(p: Vector3, sz: Vector3, ry: float, rx: float) -> CollisionShape3D: var s := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = sz; s.shape = b; s.transform = Transform3D(Basis(Vector3.UP, ry) * Basis(Vector3.RIGHT, rx), p); return s
+func m_works(R: Rect2) -> void: # a builder's yard
+	ground(R, .024, 4, "8f8b85"); ring(R, "b:rail5", 3.0, 2, 4.0); var c := _mid(R)
+	for i in int(R.size.x / 4.6): var p := Vector3(R.position.x + 2.6 + i * 4.6, 0, R.position.y + 2.2); var nm: String = pick(["b:skip", "b:pallets", "b:pallets", "b:kegs", "b:tyres", "b:boxes"]); put(nm, p); solid(p, Vector3(3.2 if nm == "b:skip" else 1.4, 1.1, 1.6)); soft(p, 2.6)
+	for i in 3: var p := c + Vector3(-R.size.x * .3 + i * 3.4, 0, R.size.y * .5 - 6.0); put(["b:garage3", "b:garage_b", "b:garage2"][i], p, Vector3.FORWARD, Vector3(1.15, 1.2, 1)); solid(p + Vector3(0, 0, 2.6), Vector3(3.3, 2.8, 5.2))
+	put("b:substation", c + Vector3(R.size.x * .5 - 2.4, 0, R.size.y * .5 - 2.0)); solid(c + Vector3(R.size.x * .5 - 2.4, 0, R.size.y * .5 - 2.0), Vector3(3, 2, 2)); put("b:workbench", c); solid(c, Vector3(1.7, .9, .7)); spots.append([c + Vector3(0, 0, -.8), Vector3.BACK, "chop"]); parks.append([c + Vector3(R.size.x * .25, 0, -1), Vector3.FORWARD]); cats.append(c + Vector3(2, 0, 3))
+func m_market(R: Rect2) -> void:
+	ground(R, .024, 6, "b3a99c"); var c := _mid(R); var n := int((R.size.x - 2) / 4.2)
+	for i in n:
+		for s: float in [-1.0, 1.0]: var p := c + Vector3((i - (n - 1) * .5) * 4.2, 0, s * minf(4.6, R.size.y * .5 - 2)); put("b:stall", p, Vector3(0, 0, -s)); solid(p, Vector3(2.8, 1.0, 1.0)); soft(p, 3.4, 2.4); spots.append([p + Vector3(.2, 0, s * .75), Vector3(0, 0, -s), "talk"]); if i % 2 == 0: spots.append([p + Vector3(-.5, 0, -s * 1.6), Vector3(0, 0, s), "use"])
+	for q: Vector2 in [R.position + Vector2(1.5, 1.5), R.end - Vector2(1.5, 1.5)]: tree(Vector3(q.x, 0, q.y), 1.0)
+	if R.size.y > 18: for i in 3: var p := c + Vector3(-6 + i * 6.0, 0, R.size.y * .5 - 2.2); put("b:picnic", p); solid(p, Vector3(1.7, .8, 1.5))
+func m_square(R: Rect2) -> void:
+	ground(R, .024, 9, "cbbfae"); var c := _mid(R); put("b:fountain", c); solid(c, Vector3(3.8, .6, 3.8)); solid(c, Vector3(1.2, 1.8, 1.2)); soft(c, 5.4)
+	for i in 8:
+		var a := (i + .5) * TAU / 8; var d := Vector3(cos(a), 0, sin(a)); var p := c + d * minf(R.size.x, R.size.y) * .36
+		if i % 2: tree(p, 1.0)
+		else: put("s:bench", p, -d); solid(p, Vector3(1.7, .9, .6), -d)
+		if i == 2: spots.append([p, -d, "sit"])
+	for q: Vector2 in [R.position + Vector2(2, 2), Vector2(R.end.x - 2, R.position.y + 2), R.end - Vector2(2, 2), Vector2(R.position.x + 2, R.end.y - 2)]: put("s:tub", Vector3(q.x, 0, q.y)); put("s:tub", Vector3(q.x + .9, 0, q.y))
+	for i in 2: put("s:marquee", c + Vector3(-R.size.x * .32 + i * R.size.x * .64, 0, -R.size.y * .33)); 
+	spots.append([c + Vector3(3.4, 0, .4), Vector3.LEFT, "phone"]); spots.append([c + Vector3(-3.2, 0, -1.4), Vector3.RIGHT, "talk"])
+func m_cars(R: Rect2) -> void:
+	ground(R, .024, 5, "74777f", 1.0, [Vector2(0, R.size.y * .5), Vector2(R.size.x, R.size.y * .5), Vector2(R.size.x, -R.size.y * .5), Vector2(0, -R.size.y * .5)]); var c := _mid(R)
+	for i in int(R.size.x / 2.9): if r.randf() < .55: parks.append([Vector3(R.position.x + 1.5 + i * 2.9, 0, c.z + (R.size.y * .5 - 3.0) * (1.0 if i % 2 else -1.0)), Vector3(0, 0, -1.0 if i % 2 else 1.0)])
+	for i in 2: tree(c + Vector3(-R.size.x * .25 + i * R.size.x * .5, 0, 0), 1.0)
+	put("s:signpost", Vector3(R.position.x + 1, 0, c.z), Vector3.LEFT)
+func m_orchard(R: Rect2) -> void:
+	ground(R, .024, 0, "6f9f50"); ring(R, "b:picket", .9, 4, 2.0); var nx := int(R.size.x / 5.5); var nz := int(R.size.y / 5.5)
+	for i in nx:
+		for j in nz:
+			if (i + j) % 3 != 2: tree(Vector3(R.position.x + (i + .5) * R.size.x / nx, 0, R.position.y + (j + .5) * R.size.y / nz), r.randf_range(.65, .9))
+	var c := _mid(R); put("b:picnic", c + Vector3(1.8, 0, 2.6)); solid(c + Vector3(1.8, 0, 2.6), Vector3(1.7, .8, 1.5)); put("b:polytunnel", c + Vector3(-R.size.x * .3, 0, R.size.y * .5 - 4.2)); solid(c + Vector3(-R.size.x * .3, 0, R.size.y * .5 - 4.2), Vector3(3.0, 2, 6)); for i in 3: put("b:coop", c + Vector3(-3 + i * 3.4, 0, -R.size.y * .5 + 1.6), Vector3.BACK)
+	tufts(R.grow(-1.0), 44); spots.append([c + Vector3(.4, 0, -2.0), Vector3.FORWARD, "harvest"])
+func m_delivery(R: Rect2) -> void: # behind the shops
+	ground(R, .024, 4, "85827d"); var c := _mid(R)
+	for i in int(R.size.y / 4.4): var p := Vector3(R.end.x - 1.4, 0, R.position.y + 2.4 + i * 4.4); var nm: String = pick(["b:eurobin", "b:pallets", "b:crates", "b:boxes", "s:rollcage", "b:kegs"]); put(nm, p, Vector3.LEFT); solid(p, Vector3(1.2, 1.1, 1.3)); soft(p, 1.9)
+	for i in 3: parks.append([c + Vector3(-R.size.x * .25 + i * R.size.x * .22, 0, -R.size.y * .22 + i * 5.0), Vector3.FORWARD])
+	put("s:trolleys", c + Vector3(-R.size.x * .4, 0, R.size.y * .3)); put("b:trolley_d", c + Vector3(1, 0, R.size.y * .36)); spots.append([c + Vector3(R.size.x * .5 - 3.0, 0, 2), Vector3.RIGHT, "smoke"]); cats.append(c + Vector3(R.size.x * .4, 0, -4))
+func m_beer(R: Rect2) -> void: # pub garden
+	ground(R, .024, 0, "64994e"); ring(R, "b:fence_b", 1.8, 2, 2.4); var c := _mid(R)
+	for i in int(R.size.x / 4.4): for j in int(R.size.y / 5.0): var p := Vector3(R.position.x + 2.6 + i * 4.4, 0, R.position.y + 3.0 + j * 5.0); put("b:picnic" if (i + j) % 3 else "b:patio", p); solid(p, Vector3(1.7, .8, 1.5)); if (i * 3 + j) % 4 == 0: spots.append([p + Vector3(0, 0, 1.5), Vector3.FORWARD, "talk"])
+	put("b:kegs", c + Vector3(R.size.x * .5 - 1.2, 0, R.size.y * .5 - 1.2)); put("s:marquee", c); _green_bits(R, 5)
+func m_boats(R: Rect2) -> void:
+	ground(R, .024, 4, "97938c"); var n := int(R.size.x / 3.4)
+	for i in n: for s: float in [-1.0, 1.0]: if r.randf() < .8: var p := Vector3(R.position.x + (i + .5) * R.size.x / n, 0, R.get_center().y + s * R.size.y * .28); put("b:boat_t" if r.randf() < .8 else "b:caravan", p, Vector3(0, 0, -s)); solid(p, Vector3(2.0, 1.4, 4.4)); soft(p, 2.8, 4.8)
+	spots.append([_mid(R), Vector3.RIGHT, "use"]); cats.append(_mid(R) + Vector3(3, 0, 0))
+func m_church(R: Rect2) -> void:
+	ground(R, .024, 0, "5f9148"); var x := R.get_center().x; var p := Vector3(x, 0, R.position.y + 20.0); put("b:church", p, Vector3.BACK); solid(p + Vector3(0, 0, -8.5), Vector3(8.4, 9, 13)); solid(p, Vector3(4.8, 11, 4.6)); soft(p + Vector3(0, 0, -6), 13, 21)
+	run(Vector3(R.position.x, 0, R.end.y - .3), Vector3(R.end.x, 0, R.end.y - .3), "b:wall_f", 1.7, [[R.size.x * .5, 2.6]]); run(Vector3(R.position.x, 0, R.position.y), Vector3(R.position.x, 0, R.end.y), "b:wall_f", 1.7); run(Vector3(R.end.x, 0, R.position.y), Vector3(R.end.x, 0, R.end.y), "b:wall_f", 1.7, [[8.0, 1.6]])
+	put("b:lychgate", Vector3(x, 0, R.end.y - .9), Vector3.BACK); for s: float in [-1.0, 1.0]: solid(Vector3(x + s * 1.2, 0, R.end.y - .9), Vector3(.3, 2, 1.4))
+	ground(Rect2(x - 1.0, p.z + 2.4, 2.0, R.end.y - p.z - 2.4), .034, 9, "cfc1a4"); put("b:noticeboard", Vector3(x + 3.0, 0, R.end.y + .3), Vector3.BACK)
+	for i in 46:
+		var g := Vector3(R.position.x + 3 + (i % 12) * (R.size.x - 6) / 11.0 + r.randf_range(-.3, .3), 0, R.position.y + 4.0 + (i / 12) * 8.6 + r.randf_range(-.3, .3))
+		if absf(g.x - x) < 5.6: continue
+		put(pick(["b:grave_a", "b:grave_b", "b:grave_c", "b:grave_a"]), g, Vector3.BACK, Vector3.ONE * r.randf_range(.85, 1.15), r.randf_range(-.08, .08)); solid(g, Vector3(.6, .9, .3)); if r.randf() < .3: put("b:pots", g + Vector3(.1, 0, .45), Vector3.BACK, Vector3.ONE * .6)
+	for i in 7: tree(Vector3(R.position.x + 2.2 if i % 2 else R.end.x - 2.2, 0, R.position.y + 3 + i * 5.2), r.randf_range(1.0, 1.4))
+	put("s:bench", Vector3(x - 3.4, 0, p.z + 6), Vector3.RIGHT); solid(Vector3(x - 3.4, 0, p.z + 6), Vector3(.6, .9, 1.7)); tufts(R.grow(-1), 60); spots.append([Vector3(x - 9, 0, R.end.y - 9.4), Vector3.FORWARD, "idle"]); cats.append(Vector3(x + 7, 0, R.end.y - 6))
+
+# ------------------------------------------------------------------ one-off places
+func _industry(rc: Rect2) -> void:
+	var y := rc.position.y + 48.0; ground(Rect2(rc.position.x, y - 2, rc.size.x, rc.end.y - y - 14), .024, 4, "8a8782")
+	for i in 16: var p := Vector3(rc.position.x + 5 + (i % 8) * 10.4, 0, y + 4 + (i / 8) * 9.0); var nm: String = pick(["b:skip", "b:pallets", "b:tyres", "b:kegs", "b:pallets", "b:boxes", "b:garage2", "b:boat_t", "b:tarpcar"]); put(nm, p, pick([Vector3.LEFT, Vector3.FORWARD, Vector3.BACK])); solid(p, Vector3(2.6, 1.3, 2.4) if nm in ["b:skip", "b:garage2", "b:boat_t", "b:tarpcar"] else Vector3(1.3, .9, 1.2)); soft(p, 3.0)
+	run(Vector3(rc.position.x, 0, rc.position.y + 46), Vector3(rc.position.x, 0, rc.end.y), "b:rail5", 3.0, [[16.0, 5.0]]); run(Vector3(rc.end.x, 0, rc.position.y + 4), Vector3(rc.end.x, 0, rc.end.y), "b:rail5", 3.0, [[52.0, 5.0]]); run(Vector3(rc.position.x, 0, rc.end.y), Vector3(rc.end.x, 0, rc.end.y), "b:rail5", 3.0)
+	for i in 3: spots.append([Vector3(rc.position.x + 14 + i * 22, 0, y + 9), Vector3.BACK, ["walk_carry", "smoke", "talk"][i]]); parks.append([Vector3(rc.position.x + 20 + i * 18, 0, y + 1), Vector3.RIGHT])
+func _headland() -> void: # The Nothe: gardens, a viewpoint and a few caravans
+	var R := Rect2(97, 229, 76, 98); ground(Rect2(97, 270, 76, 2.0), .03, 9, "cfc1a4"); ground(Rect2(128, 229, 2.0, 98), .032, 9, "cfc1a4"); ground(Rect2(128, 261, 24, 2.0), .032, 9, "cfc1a4")
+	for i in 34: var p := inside(R, 3); if absf(p.z - 271) > 2.6 and absf(p.x - 129) > 2.6 and p.distance_to(Vector3(158, 0, 262)) > 11.0 and not (p.x < 125 and p.z > 290): tree(p, r.randf_range(.9, 1.7))
+	tufts(R, 90); for i in 26: plant("shrub", inside(R, 2), r.randf_range(.7, 1.2))
+	for i in 6: var p := Vector3(101 + i * 4.4, 0, 296 + (i % 2) * 14.0); put("b:caravan", p, Vector3.FORWARD, Vector3.ONE, .3); solid(p, Vector3(4.2, 2.4, 2.2), Vector3.FORWARD, .3); soft(p, 5, 3.4); put(pick(["b:patio", "b:bbq", "b:washing", "b:picnic"]), p + Vector3(0, 0, -3.6)); if i % 2: spots.append([p + Vector3(.9, 0, -2.2), Vector3.FORWARD, pick(["talk", "smoke", "phone"])])
+	for i in 5: var b := Vector3(134 + i * 8.0, 0, 268.4); put("s:bench", b, Vector3.FORWARD); solid(b, Vector3(1.7, .9, .6)); put("b:picnic", Vector3(112, 0, 236 + i * 6.5))
+	put("b:noticeboard", Vector3(131.4, 0, 232)); m_play(Rect2(136, 276, 30, 26)); run(Vector3(172, 0, 229), Vector3(172, 0, 327), "b:ironrail", 1.2)
+func _docks() -> void:
+	for i in 22: var p := Vector3(-330 + (i % 11) * 11.4, 0, 292 + (i / 11) * 14.0); var nm: String = pick(["b:boat_t", "b:pallets", "b:skip", "b:kegs", "b:boat_t", "b:crates", "b:pallets"]); put(nm, p, pick([Vector3.LEFT, Vector3.FORWARD])); solid(p, Vector3(2.2, 1.2, 2.6)); soft(p, 3.4)
+	for i in 4: spots.append([Vector3(-318 + i * 26, 0, 287), Vector3.BACK, ["walk_carry", "talk", "smoke", "use"][i]])
+func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the shop rows
+	for b in T.buildings:
+		if b.kind != "shop" or absf(b.out.x) < .5: continue
+		r.seed = hash(b.id * 31 + 7); var back: Vector3 = -b.out; var side := Vector3(b.out.z, 0, -b.out.x); var B: Vector3 = b.pos + back * (b.d * .5 + .02); put("b:backdoor", B + side * (b.w * .5 - 1.1), back)
+		if b.h > 8 and r.randf() < .45: put("b:escape", B - side * .2, back, Vector3(-1, 1, 1) if false else Vector3.ONE)
+		elif r.randf() < .7: put("b:vent", B - side * (b.w * .5 - .8), back)
+		if r.randf() < .8: var p := B + back * .9 - side * r.randf_range(.2, b.w * .3); var nm: String = pick(["b:eurobin", "b:crates", "b:boxes", "b:acunit", "b:pallets", "b:binbags"]); put(nm, p, back); solid(p, Vector3(1.3, 1.0, .9), back); soft(p, 1.8)
+
+# ------------------------------------------------------------------ streaming
+func tick(dt: float, p: Vector3) -> void:
+	_t -= dt; for k in _jobs.keys(): if WorkerThreadPool.is_task_completed(_jobs[k][0]): WorkerThreadPool.wait_for_task_completion(_jobs[k][0]); _show(k, _jobs[k][1].out); _jobs.erase(k); break
+	if _t > 0.0: return
+	_t = .15; var best = null; var bd := NEAR * NEAR
+	for k in cells:
+		var c: Dictionary = cells[k]; var d: float = Vector2(c.mid.x - p.x, c.mid.z - p.z).length_squared()
+		if c.mi != null: if d > (NEAR + 34) * (NEAR + 34): c.mi.queue_free(); c.mi = null
+		elif d < bd and not _jobs.has(k): bd = d; best = k
+	if best != null and _jobs.size() < 2: var box := {out = []}; var l := _raws(best); var mid: Vector3 = cells[best].mid; _jobs[best] = [WorkerThreadPool.add_task(func(): box.out = _join(l, mid)), box]
+func now(p: Vector3, reach := 45.0) -> void: ## build the nearest cells at once, for when you arrive somewhere
+	for k in cells: if cells[k].mi == null and not _jobs.has(k) and Vector2(cells[k].mid.x - p.x, cells[k].mid.z - p.z).length() < reach: _show(k, _join(_raws(k), cells[k].mid))
+func _raws(k: Vector2i) -> Array: return cells[k].list.map(func(e): return [Street.raw("bits" if e[0][0] == "s" else "backs", e[0].substr(2)), e[1]])
+func _exit_tree() -> void: for k in _jobs: WorkerThreadPool.wait_for_task_completion(_jobs[k][0])
+static func _join(l: Array, mid: Vector3) -> Array:
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedByteArray(); var K := PackedByteArray(); var I := PackedInt32Array(); var n := 0; var at := 0
+	for e in l: n += e[0][5].size()
+	I.resize(n)
+	for e in l:
+		var a: Array = e[0]; var x: Transform3D = e[1]; x.origin -= mid; var b := V.size(); V.append_array(x * (a[0] as PackedVector3Array)); N.append_array(Transform3D(x.basis.orthonormalized(), Vector3.ZERO) * (a[1] as PackedVector3Array)); U.append_array(a[2]); C.append_array(a[3]); K.append_array(a[4])
+		for i in a[5] as PackedInt32Array: I[at] = i + b; at += 1
+	var o := []; o.resize(Mesh.ARRAY_MAX); o[Mesh.ARRAY_VERTEX] = V; o[Mesh.ARRAY_NORMAL] = N; o[Mesh.ARRAY_TEX_UV] = U; o[Mesh.ARRAY_CUSTOM0] = C; o[Mesh.ARRAY_CUSTOM1] = K; o[Mesh.ARRAY_INDEX] = I; return o
+func _show(k: Vector2i, a: Array) -> void:
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, Mats.named("street"))
+	var mi := MeshInstance3D.new(); mi.mesh = m; mi.position = cells[k].mid; mi.visibility_range_end = NEAR + 20.0; add_child(mi); cells[k].mi = mi

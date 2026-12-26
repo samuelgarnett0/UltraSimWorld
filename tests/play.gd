@@ -178,3 +178,20 @@ func t_story() -> void:
 	for i in 30: G.advance(1440)
 	ok(G.s.day >= 30, "a month passes", G.s.day); ok(G.s.needs.hunger >= 0, "needs clamp"); print("LOG after idle month: bank %.0f, job '%s'" % [G.s.bank, G.s.job.id])
 	for l in [2, 5, 10, 25, 50, 99]: print("LOG level %d needs %d xp" % [l, G.xp_for(l)])
+
+## Where the time goes each frame, without drawing.
+func t_perf() -> void:
+	Engine.physics_ticks_per_second = 60; Engine.time_scale = 1.0; await street(); await wait(2.0); var rows := []
+	var t := func(nm: String, f: Callable) -> void: var a := Time.get_ticks_usec(); for i in 60: f.call(); rows.append([nm, (Time.get_ticks_usec() - a) / 60.0 / 1000.0])
+	var a0 := Time.get_ticks_usec(); for i in 120: await get_tree().process_frame
+	print("LOG whole frame %.2f ms, process %.2f ms, physics %.2f ms, nodes %d" % [(Time.get_ticks_usec() - a0) / 120000.0, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	t.call("crowd", func(): w._crowd(.016))
+	t.call("world process", func(): w._process(.016)); t.call("hero process", func(): w.player.h._process(.016)); t.call("player tick", func(): w.player.tick(.016, Vector2.ZERO, 0.0))
+	for r in rows: print("LOG %-16s %.3f ms" % r)
+	for k in ["peds", "hero", "world"]:
+		if k == "peds": for q in w.peds: q.h.ap.active = false; q.h.set_process(false); if q.h.flex: q.h.flex.active = false
+		elif k == "hero": w.player.h.ap.active = false; w.player.h.set_process(false); w.player.h.flex.active = false
+		else: w.set_process(false); w.set_physics_process(false)
+		a0 = Time.get_ticks_usec(); for i in 120: await get_tree().process_frame
+		print("LOG without %s: %.2f ms" % [k, (Time.get_ticks_usec() - a0) / 120000.0])
+	ok(true, "measured")
