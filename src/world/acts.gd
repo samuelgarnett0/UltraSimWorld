@@ -36,6 +36,7 @@ func _do(act: String, d) -> void:
 		"climb": w.player.climb(d)
 		"burgle": await burgle(d)
 		"loot": loot(a, d)
+		"rummage": rummage(d)
 		"car": await car(d)
 		"pick": await pick(d)
 		"rob": rob(d)
@@ -268,18 +269,7 @@ func cook(item: String) -> void:
 	if i < 0: return
 	var c: Array = DB.COOK[i]; var sc := await Mini.play("fry", {rounds = 3, title = c[0], zone = .24 + DB.FURN[item][5] * .003}); G.s.food -= 1; var k: float = .5 + sc * .6 + DB.FURN[item][5] * .004
 	G.s.needs.hunger = minf(100, G.s.needs.hunger + c[2] * k); G.s.needs.fun = minf(100, G.s.needs.fun + c[3] * k); G.s.stats.meals += 1; G.add_xp("cooking", 26 + 34 * sc + i * 14); await UI.pass_time("Cooking " + (c[0] as String).to_lower(), 35 + i * 14)
-func style(kind: String) -> void:
-	var cost := 18.0 if kind == "hair" else 45.0
-	if not G.can_pay(cost): UI.toast("You need " + G.gbp(cost), UI.CORAL); return
-	var l: Dictionary = G.s.look.duplicate(true); var f: Dictionary = l.get("fit", {}).duplicate(); var ks: Array = ["hair"] if kind == "hair" else ["jacket", "trim", "tee", "trousers", "trainers"]
-	while true:
-		var it := []; for k in ks: var n: Array = Look.FIT[k]; it.append({t = {hair = "COLOUR", jacket = "JACKET", trim = "PIPING", tee = "T-SHIRT", trousers = "TROUSERS", trainers = "TRAINERS"}[k], right = n[int(f.get(k, 0)) % n.size()][0]})
-		it.append({t = "PAY " + G.gbp(cost), sub = "Trim, wash and colour" if kind == "hair" else "Take the lot", col = UI.ACID}); l.fit = f
-		var i := await UI.menu("The usual?" if kind == "hair" else "Try it on", it, {look = l, sub = "Tap to change it. You only pay if you like it.", w = .5, hue = UI.TEAL})
-		if i < 0: return
-		if i == ks.size(): break
-		f = f.duplicate(); f[ks[i]] = (int(f.get(ks[i], 0)) + 1) % Look.FIT[ks[i]].size()
-	if G.pay(cost): G.s.look = l; w.player.dress(); G.add_xp("charisma", 15); G.s.needs.fun = minf(100, G.s.needs.fun + 12); UI.toast("Looking sharp." if kind == "hair" else "New threads.")
+func style(kind: String) -> void: await Wardrobe.open(w, kind != "home", kind == "hair")
 func pawn() -> void:
 	while true:
 		var it := []; var ids := []
@@ -387,6 +377,17 @@ func supplier() -> void:
 		else:
 			var g: String = ["lockpick", "knife", "pistol"][i - 3]
 			if G.pay_street([20.0 if fr >= 3 else 35.0, 40.0, 1450.0][i - 3]): G.s.inv[g] = 1; UI.toast("Got: " + DB.GEAR[g][0])
+const FOUND := ["Socks. So many socks.", "A drawer of takeaway menus and one single glove.", "Batteries. All dead. Kept anyway.", "Love letters. You read one. You feel worse.", "A birthday card that says 'To Grandad'. You put it back.", "Three sets of keys to nothing.", "Somebody's teeth.", "A half-finished jigsaw of this exact street.", "A diary. Tuesday: 'mince'. That's all it says.", "Custard creams, 2019."]
+func rummage(d: Dictionary) -> void:
+	w.inside.pts.erase(d); w.player.busy = 1.0; var p: Vector3 = d.pos + World.IN; w.player.rotation.y = atan2(-(p.x - w.player.global_position.x), -(p.z - w.player.global_position.z)); w.player.h.play("kneel" if randf() < .4 else "use"); Au.play("tick"); await get_tree().create_timer(.95).timeout
+	if not is_instance_valid(w.inside) or w.burgle.is_empty(): return
+	w.player.h.play("idle"); var r := randf(); var t: int = w.burgle.tier; G.add_xp("burglary", 14 + t * 6)
+	if r < .34: var c := 5 + randi() % (20 + 25 * (t + 1)); G.earn(c, true); Au.play("cash"); UI.toast("%s, folded very small." % G.gbp(c), UI.ACID)
+	elif r < .48:
+		var k: String = ["watch", "phone", "tablet", "jewels"][mini(3, randi() % (2 + t))]
+		G.s.loot[k] = G.s.loot.get(k, 0) + 1; w.burgle.got += 1; Au.play("cash"); UI.toast("Found: " + DB.LOOT[k][0], UI.ACID)
+	else: UI.toast(FOUND.pick_random())
+
 func burgle(b: Dictionary) -> void:
 	var need: int = BURG_LVL[b.tier]
 	if G.lvl("burglary") < need: await UI.note("Out of your league", "Proper locks, cameras, a dog called Kaiser. You need Burglary level %d for this one." % need, UI.CORAL); return

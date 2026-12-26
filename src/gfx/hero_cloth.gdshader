@@ -4,6 +4,9 @@ render_mode cull_back, specular_disabled;
 global uniform float night;
 uniform vec4 base[16] : source_color;   // lit colour
 uniform vec4 prop[16];                  // x weave scale (0 none), y weave strength, z sheen, w kind: 0 cloth 1 metal 2 glow
+uniform vec4 pat[16];                   // x pattern (-1 leaves the piece off), y size
+uniform vec3 recolour = vec3(0.0, 0.0, 1.0); // piping, trainers, does the piping glow at night
+uniform vec4 patc[16] : source_color;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
 uniform vec4 cap_a[8]; // limbs that throw shadows, world space, w radius
 uniform vec4 cap_b[8]; // w: which limb's own cloth ignores it
@@ -17,7 +20,11 @@ varying vec3 wpos;
 varying float spec;
 varying float kind;
 varying float glow;
-void vertex() { mat = CUSTOM0.x; ao = CUSTOM0.y; limb = CUSTOM0.w; }
+varying vec3 rp;
+float hh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
+float band(float x, float w) { float f = abs(fract(x) - 0.5); float a = fwidth(x) + 0.001; return smoothstep(w + a, w - a, f); }
+void vertex() { rp = VERTEX; if (pat[int(CUSTOM0.x + 0.5)].x < -0.5) VERTEX = vec3(0.0, 1.2, 0.0); mat = CUSTOM0.x; ao = CUSTOM0.y; limb = CUSTOM0.w; }
 float caps(vec3 p, vec3 L) { // shadows of arms, legs and head: smooth at any distance
 	float s = 1.0;
 	for (int i = 0; i < 8; i++) {
@@ -36,7 +43,22 @@ void fragment() {
 	int m = int(mat + 0.5); vec4 q = prop[m];
 	wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 n = normalize(NORMAL); vec3 c = base[m].rgb; kind = q.w; spec = q.z; glow = kind == 2.0 ? 1.0 : 0.0;
-	if (UV.x >= 0.0) { vec4 t = texture(atlas, UV); c = mix(c, t.rgb, t.a); glow = max(glow, smoothstep(0.10, 0.25, min(t.g, t.b) - t.r) * t.a); }
+	vec4 pp = pat[m];
+	if (pp.x > 0.5) { // cloth patterns, laid on in metres so they stay put as he moves
+		vec2 u = UV2; vec3 k = patc[m].rgb; float z = pp.y;
+		if (pp.x < 1.5) { float a = band(u.x * z, 0.16), b = band(u.y * z, 0.16); c = mix(c, k, (a + b) * 0.36); c = mix(c, vec3(0.85, 0.78, 0.5), max(band(u.x * z + 0.5, 0.025), band(u.y * z + 0.5, 0.025)) * 0.5); }
+		else if (pp.x < 2.5) c = mix(c, k, band(u.y * z, 0.20));
+		else if (pp.x < 3.5) c = mix(c, k, band(u.x * z, z > 60.0 ? 0.24 : 0.05) * (z > 60.0 ? 0.8 : 0.55));
+		else if (pp.x < 4.5) { float a = vn(u * z * 1.6 + 3.0) * 0.65 + vn(u * z * 3.7) * 0.35; c = mix(c, k, step(0.52, a)); c = mix(c, mix(base[m].rgb, vec3(0.55, 0.50, 0.38), 0.55), step(0.60, vn(u * z * 1.9 + 21.0) * 0.7 + vn(u * z * 4.1 + 9.0) * 0.3)); }
+		else if (pp.x < 5.5) c = mix(c, k, step(1.17, rp.y + abs(rp.x) * 0.22) * step(rp.y, 1.60));
+		else if (pp.x < 6.5) c = mix(c, k, step(0.80, hh(floor(u * z * 1.6))) * 0.55);
+		else if (pp.x < 7.5) { c = mix(c, k, 0.34 * smoothstep(0.35, 0.75, vn(u * vec2(7.0, 4.0))) + 0.16 * vn(u * vec2(260.0, 40.0))); }
+		else { float a = band(u.x * z, 0.25), b = band(u.y * z, 0.25); c = mix(c, k, a * 0.42 + b * 0.42); c = mix(c, vec3(0.92), max(band(u.x * z + 0.5, 0.02), band(u.y * z + 0.5, 0.02)) * 0.35); }
+	}
+	if (UV.x >= 0.0) { vec4 t = texture(atlas, UV); float cy = smoothstep(0.10, 0.25, min(t.g, t.b) - t.r); float lm = dot(t.rgb, vec3(0.3, 0.6, 0.1));
+		t.rgb = mix(t.rgb, base[2].rgb * clamp(lm / 0.36, 0.55, 1.35), cy * recolour.x);
+		if (m == 5) t.rgb = mix(t.rgb, base[5].rgb * clamp(0.62 + lm * 3.0, 0.6, 1.1), recolour.y * (1.0 - cy) * (1.0 - smoothstep(0.10, 0.25, lm)));
+		c = mix(c, t.rgb, t.a); glow = max(glow, cy * t.a * recolour.z); }
 	if (q.x > 0.0) { // twill, faded out before it can shimmer
 		vec2 uv = UV2 * q.x; float px = max(length(dFdx(uv)), length(dFdy(uv))); float k = (1.0 - smoothstep(0.15, 0.45, px)) * q.y;
 		float tw = abs(fract(uv.x + uv.y * 0.6) - 0.5) * 2.0; float th = abs(fract(uv.y * 2.2 - uv.x * 0.3) - 0.5) * 2.0;

@@ -1,22 +1,12 @@
 class_name Interior
 extends Node3D
-## Dollhouse interiors. Walls face inwards only, so the camera can sit outside and look in.
+## The inside of everywhere. Homes come from Plan (drawn up from the house's number), shops from the lists below.
+## A wall that gets between you and the camera drops to your ankles, and comes back up behind you.
 
-const HOME := [[6.4, 6.0], [7.4, 6.6], [8.6, 7.2], [8.6, 7.6], [11.0, 9.0], [14.0, 11.0], [10.0, 10.0]]
-const HOMEC := [["9c9a86", "11:8a6a4a"], ["c9b8a0", "11:9a7248"], ["b9cbd4", "11:b08458"], ["e8d3b4", "11:a87a4c"], ["d9dfe6", "11:c79a66"], ["f4f1ea", "12:e9e4d2"], ["e9f2f4", "11:c79a66"]]
-const DEF := [ # default furniture per tier [kind, x, z, rot]
-	[["bed1", -2.4, -1.7, 0], ["kitchen", 1.6, -2.55, 0], ["sofa", -.6, 1.2, 180], ["tv1", -.6, -2.6, 0], ["shower", 2.6, .5, 270], ["lamp", -2.8, .2, 0]],
-	[["bed1", -2.8, -2.0, 0], ["kitchen", 2.0, -2.85, 0], ["sofa", -.4, 1.2, 180], ["tv1", -.4, -2.9, 0], ["shower", 3.0, .6, 270], ["rug", -.4, -.6, 0]],
-	[["bed2", -3.2, -2.3, 0], ["kitchen", 2.6, -3.15, 0], ["sofa", 0, 1.4, 180], ["tv1", 0, -3.2, 0], ["shower", 3.6, .8, 270], ["table", 2.2, 1.6, 0], ["rug", 0, -.6, 0]],
-	[["bed2", -3.2, -2.5, 0], ["kitchen", 2.6, -3.35, 0], ["sofa", 0, 1.4, 180], ["tv1", 0, -3.4, 0], ["bath", 3.5, .8, 270], ["shelf", -4.0, .8, 90], ["rug", 0, -.6, 0], ["plant", -3.8, 2.8, 0]],
-	[["bed3", -4.0, -3.1, 0], ["kitchen2", 3.4, -4.0, 0], ["sofa2", -.2, 1.6, 180], ["tv2", -.2, -4.1, 0], ["bath", 4.6, .8, 270], ["table", 3.0, 2.2, 0], ["shelf", -5.2, .6, 90], ["rug", -.2, -.8, 0], ["plant", -4.8, 3.6, 0], ["plant", 4.8, 3.6, 0]],
-	[["bed3", -5.4, -4.0, 0], ["kitchen2", 4.6, -5.0, 0], ["sofa2", -.2, 1.8, 180], ["tv2", -.2, -5.1, 0], ["bath", 6.0, .8, 270], ["table", 4.0, 2.6, 0], ["pool", -4.4, 2.4, 0], ["shelf", -6.7, -1.0, 90], ["rug", -.2, -1.0, 0], ["plant", -6.3, 4.8, 0], ["plant", 6.3, 4.8, 0]],
-	[["bed3", -3.4, -3.4, 0], ["kitchen2", 2.6, -4.5, 0], ["sofa2", 0, 1.4, 180], ["tv2", -.2, -4.5, 0], ["bath", 4.0, .8, 270], ["rug", 0, -1, 0]]]
-
-## key: size, wall, floor "style:colour", furniture, people [x,z,rot,anim,role], points [x,z,label,act]
+## key: size, (old wall, floor), furniture, people [x,z,rot,anim,role], points [x,z,label,act]
 const SETS := {
 	costless = [[22, 15], "f2efe6", "12:dfe7ea", [["aisle", -7, -3, 0], ["aisle", -3.4, -3, 0], ["aisle", .2, -3, 0], ["aisle", 3.8, -3, 0], ["fridge", 9.6, -4, 270], ["fridge", 9.6, -1, 270], ["till", -6, 3.4, 0], ["till", -2.4, 3.4, 0], ["till", 1.2, 3.4, 0], ["till", 4.8, 3.4, 0], ["stand", 8.4, 4, 0]], [[-5.9, 2.5, 180, "scan", ""], [4.9, 2.5, 180, "scan", "priya"], [-3.2, .8, 90, "idle", ""], [2.2, -1.5, 30, "phone", ""]], [[-2.3, 4.5, "WORK YOUR SHIFT", "work:retail"], [8.6, 0, "BUY FOOD", "shop:costless"], [4.9, 4.5, "TALK TO PRIYA", "friend:priya"]]],
-	counter = [[8, 7], "d9e4e0", "12:d8cdbb", [["counter", 0, -1.6, 0], ["shelfr", -3.2, -3.1, 0], ["shelfr", 0, -3.1, 0], ["shelfr", 3.2, -3.1, 0], ["stand", -3, 1.2, 0], ["plant", 3.4, 2.6, 0]], [[0, -2.4, 180, "idle", "clerk"]], []],
+	counter = [[8, 7], "d9e4e0", "12:d8cdbb", [["counter", 0, -1.6, 0], ["shelfr", -2.65, -3.2, 0], ["shelfr", 0, -3.2, 0], ["shelfr", 2.65, -3.2, 0], ["stand", -3, 1.2, 0], ["plant", 3.4, 2.6, 0]], [[0, -2.4, 180, "idle", "clerk"]], []],
 	eatery = [[9, 8], "ffe9c9", "12:e7c9a0", [["counter", 0, -2.2, 0], ["fryer", -2.6, -3.5, 0], ["fryer", 1.6, -3.5, 0], ["diner", -3, 1, 0], ["diner", 3, 1, 0], ["poster", 0, -3.9, 0]], [[0, -3.0, 180, "idle", "clerk"], [-3.6, 1, 270, "sit", ""]], []],
 	office = [[9, 8], "dfe3ea", "10:59648c", [["deskpc", -2.4, -1.2, 0], ["deskpc", 2.4, -1.2, 0], ["plant", -3.9, 2.9, 0], ["plant", 3.9, 2.9, 0], ["board", 0, -3.9, 0], ["shelf", 4.1, -2.4, 270]], [[-2.4, -2.0, 180, "type", "clerk"], [2.4, -2.0, 180, "type", ""]], []],
 	college = [[18, 12], "e8dcc0", "11:b08458", [["board", 0, -5.9, 0], ["lectern", 0, -4.2, 0], ["pupil", -5, -1.6, 0], ["pupil", -1.8, -1.6, 0], ["pupil", 1.8, -1.6, 0], ["pupil", 5, -1.6, 0], ["pupil", -5, 1, 0], ["pupil", -1.8, 1, 0], ["pupil", 1.8, 1, 0], ["pupil", 5, 1, 0], ["shelf", -8.7, -2, 90], ["shelf", -8.7, 0, 90], ["noticeb", 8.8, 1.5, 270], ["plant", 8, -5, 0]], [[0, -4.9, 180, "talk", ""], [-5, -.9, 0, "sit", ""], [1.8, -.9, 0, "sit", ""], [5, 1.7, 0, "sit", ""]], [[-1.8, 2.6, "GO TO CLASS", "class"], [2.4, -4.2, "ENROL / COURSES", "enrol"], [5.4, 2.6, "SIT THE EXAM", "exam"], [7.9, 1.5, "RANKINGS BOARD", "board"]]],
@@ -33,54 +23,97 @@ const SETS := {
 const SHOPS := { # place -> [set, wall override, points]
 	chippy = ["eatery", "bfe6e2", [[0, -.9, "ORDER FOOD", "shop:chippy"], [2.6, -1.0, "WORK YOUR SHIFT", "work:kitchen"]]], cafe = ["eatery", "e2c7a4", [[0, -.9, "ORDER", "shop:cafe"], [2.6, -1, "BUSINESS", "biz:cafe"]]], kebab = ["eatery", "ffd9b0", [[0, -.9, "ORDER FOOD", "shop:kebab"], [2.6, -1, "BUSINESS", "biz:kebab"]]],
 	offie = ["counter", "f3d9d9", [[0, -.4, "BUY DRINKS", "shop:offie"]]], hardware = ["counter", "cfe3cf", [[0, -.4, "BUY TOOLS", "shop:hardware"]]], pawn = ["counter", "fff0c0", [[0, -.4, "SELL GOODS", "pawn"]]], vape = ["counter", "d9c4f0", [[0, -.4, "BUSINESS", "biz:vape"]]], launderette = ["counter", "cfe0ff", [[0, -.4, "BUSINESS", "biz:launderette"], [2.4, 1, "WASH CLOTHES", "wash"]]],
-	barber = ["counter", "ffd6d6", [[0, -.4, "HAIR & BEARD", "style:hair"], [2.4, 1, "BUSINESS", "biz:barber"]]], clothes = ["counter", "f0e2f4", [[0, -.4, "NEW OUTFIT", "style:clothes"]]], furniture = ["counter", "ffe6cf", [[0, -.4, "ABOUT FURNITURE", "furnhelp"]]],
+	barber = ["counter", "ffd6d6", [[1.5, -.5, "HAIR & BEARD", "style:hair"], [2.4, 1, "BUSINESS", "biz:barber"]]], clothes = ["counter", "f0e2f4", [[0, -.4, "NEW OUTFIT", "style:clothes"]]], furniture = ["counter", "ffe6cf", [[0, -.4, "ABOUT FURNITURE", "furnhelp"]]],
 	estate = ["office", "dcebdc", [[-2.4, .2, "HOMES FOR SALE", "estate"], [2.4, .2, "TALK TO TOBIAS", "friend:tobias"], [0, 2, "MY PORTFOLIO", "portfolio"]]], bank = ["office", "d4dcf2", [[-2.4, .2, "BANKING", "bank"], [2.4, .2, "BUSINESSES FOR SALE", "bizlist"]]], jobs = ["office", "d0ecea", [[-2.4, .2, "FIND A JOB", "jobs"]]],
 	law = ["office", "ddd0c2", [[-2.4, .2, "WORK YOUR SHIFT", "work:law"]]], tech = ["office", "23264a", [[-2.4, .2, "WORK YOUR SHIFT", "work:tech"]]]}
 
-var pts := []       # {pos, label, act, r}
+
+## how each place is dressed: [wall pattern, colour, colour 2], [floor pattern, colour, colour 2], [fabric, fabric 2, wood, cabinets, accent, dark], light, extra furniture (or a full list after "=")
+const DRESS := {
+	costless = [[0, "dfe8ec", "000000"], [22, "cdd5d8", "bcc8cd"], ["3f86ae", "e9e6dc", "b9c2c8", "3a4d60", "c9484f", "34383e"], "striplight", [["stand", 8.4, 1.6, 0], ["boxes", -10.2, -6.6, 0], ["boxes", 9.9, 6.4, 0]]],
+	counter = [[0, "c9d6da", "000000"], [23, "d8cdbb", "b9ab94"], ["4f7f94", "d8c8a8", "b98a58", "dfe4e2", "e0a94a", "4a3a30"], "striplight", []],
+	eatery = [[4, "e2c7a4", "eef0ea"], [22, "e9dcc4", "7f9a9c"], ["b5504a", "e4d3b0", "a87a4a", "dfe4e2", "e0a94a", "3a2f28"], "pendant", [["plant_m", -4.1, 3.2, 0], ["plant_m", 4.1, 3.2, 0]]],
+	office = [[0, "cfdbe2", "000000"], [21, "5f7486", "000000"], ["3f6f8f", "cfd6da", "b08a5e", "e9ecee", "e0a94a", "2f343a"], "striplight", [["bench", 0, 2.4, 180], ["plant_m", 0, -2.9, 0]]],
+	college = [[3, "a9bfc4", "000000"], [20, "b58a5a", "000000"], ["4f7f94", "d98a4a", "b98a58", "dfe4e2", "e0a94a", "4a3a30"], "striplight", [["shelf_cu", -8.7, 2.4, 90], ["lamp_a", 7.9, 4.6, 0]]],
+	library = [[3, "2f5058", "000001"], [24, "8a5a34", "000000"], ["2f5a5f", "d9c9a4", "7a4e2e", "dfe4e2", "c0a060", "2a1d15"], "pendant", [["arm_w", -1.9, 4.3, 90], ["arm_w", -.2, 4.6, 180], ["plant", -7.6, 4.9, 0]]],
+	casino = [[6, "3a2038", "000001"], [27, "38203f", "6f5034"], ["7a2f4a", "c0a060", "4a2c1e", "2a1a30", "c0a060", "1d1614"], "chand", []],
+	pub = [[3, "5a2f34", "000001"], [27, "5f2c30", "8f6238"], ["6a2f3a", "c9a86a", "6b4326", "4a5f58", "c0a060", "2a1a12"], "pendant", [["backbar", 0, -4.24, 0], ["fire_s", -4.6, -4.0, 0], ["diner", -4.2, 3.2, 0], ["diner", 4.2, 3.2, 0], ["pic_sea", 5.8, 1.0, 270], ["pic_por", -5.8, 1.0, 90]]],
+	club = [[10, "23203f", "000001"], [22, "2a2a4a", "1d1d36"], ["4a2f8a", "2f2f4a", "2a2a3a", "2a2a4a", "4ac0cf", "15151f"], "", [["sofa_ch", -6.3, 1.4, 90], ["sofa_ch", 6.3, 1.4, 270], ["coffee_g", -5.0, 1.4, 90], ["coffee_g", 5.0, 1.4, 90]]],
+	gym = [[9, "5f6c78", "000000"], [26, "6a727a", "000000"], ["b5404a", "3a3f48", "8a8f98", "3a3f48", "4ac0cf", "23252b"], "striplight", [["bike_x", 5.2, -2.4, 0], ["mirror_3", -5.0, -4.1, 0], ["bench", -5.5, 1.0, 90]]],
+	police = [[4, "a9bccb", "c4d0d8"], [22, "bcc6ce", "a4b0ba"], ["3f5f8a", "8fa0ae", "8a8f98", "4a5f7a", "e0c24a", "2f343a"], "striplight", [["noticeb", -4.8, -1.4, 90], ["plant_x", 4.4, 3.2, 0], ["shelf_cu", 3.6, -3.7, 0]]],
+	hospital = [[4, "d5e6ea", "e9f2f3"], [23, "cfe0e2", "a9c8cc"], ["5fa8b4", "9fd0d8", "c9d2d4", "eef2f2", "4ab0b8", "4a555c"], "striplight", [["plant_m", 6.4, 4.2, 0], ["noticeb", 0, -4.85, 0], ["basin", 6.2, -4.6, 0]]],
+	docks = [[9, "6f7f8a", "000000"], [26, "8a939a", "000000"], ["3f5f7a", "b9ab90", "a5804f", "5a6a74", "d97a4a", "34383e"], "striplight", [["crate", -7.6, 1.6, 0], ["crate", 7.4, 3.8, 15], ["boxes", -4.2, 4.4, 0], ["boxes", 1.2, -5.4, 0], ["toolwall", 1.0, -6.2, 0]]],
+	dealer = [[0, "d4dde2", "000000"], [25, "e4e8ea", "aab6bc"], ["3f6f8f", "cfd6da", "8a8f98", "e9ecee", "e0a94a", "2f343a"], "striplight", [["sofa_3", -6.6, 2.2, 90], ["coffee_g", -5.2, 2.2, 90], ["lamp_a", -7.0, 4.0, 90]]],
+	chippy = [[8, "9fd0cc", "bfe0dc"], [22, "e9efec", "4f8f94"], ["3f8f94", "f0e6cc", "b98a58", "dfe4e2", "e0a94a", "3a4a50"], "pendant", []],
+	cafe = [[3, "c98f5f", "000001"], [20, "9a6c42", "000000"], ["7a4f34", "e4d3b0", "8a5a34", "dfe4e2", "5f9a7a", "33241a"], "pendant", ["=", ["counter", 0, -2.2, 0], ["k_open", -3.2, -3.66, 0], ["k_open", -2.6, -3.66, 0], ["k_sink", -1.8, -3.66, 0], ["k_open", 1.2, -3.66, 0], ["k_open", 1.8, -3.66, 0], ["k_unit2", 2.4, -3.66, 0], ["diner", -3, 1, 0], ["diner", 3, 1, 0], ["table_s", 0, 1.4, 0], ["plant_m", 4.0, 3.2, 0], ["shelf", 4.2, -1.4, 270], ["arm_w", -3.7, 3.0, 90], ["record", 3.9, -3.2, 270]]],
+	kebab = [[8, "e0a45a", "ecd0a0"], [22, "e4d6b8", "b5504a"], ["b5404a", "e4d3b0", "a87a4a", "dfe4e2", "e0a94a", "3a2f28"], "striplight", []],
+	offie = [[0, "a9b8c4", "000000"], [23, "bdb8ac", "9a958a"], ["3f6f8f", "d8c8a8", "8f979d", "5a6a74", "c9484f", "34383e"], "striplight", ["=", ["counter", 0, -1.6, 0], ["shelfr", -2.65, -3.2, 0], ["shelfr", 0, -3.2, 0], ["shelfr", 2.65, -3.2, 0], ["fridge", -3.6, .8, 90], ["shelfr", 3.7, .8, 270], ["boxes", 3.4, 2.9, 180], ["stand", -3.2, 2.8, 0]]],
+	hardware = [[10, "7a6a52", "000000"], [20, "8f7452", "000000"], ["3f6f5a", "d8c8a8", "a5804f", "5a6a5f", "d97a4a", "3a332a"], "striplight", ["=", ["counter", 0, -1.6, 0], ["toolwall", -2.5, -3.35, 0], ["toolwall", 0, -3.35, 0], ["toolwall", 2.5, -3.35, 0], ["shelfr", -3.7, .4, 90], ["shelfr", 3.7, .4, 270], ["boxes", -3.2, 2.7, 0], ["crate", 3.0, 2.6, 8]]],
+	pawn = [[1, "a9905a", "9a8350"], [27, "4f3f34", "8a7040"], ["6a2f3a", "d8c8a8", "7a5232", "4a5f58", "c0a060", "2a1f16"], "lamp_c", ["=", ["counter", 0, -1.6, 0], ["shelfr", -2.65, -3.2, 0], ["cabinet_g", 0, -3.2, 0], ["shelfr", 2.65, -3.2, 0], ["pawncase", -3.6, .3, 90], ["pawncase", 3.6, .3, 270], ["console", 3.4, 2.4, 270], ["guitar", -2.6, 2.7, 60], ["tv_unit", -.6, .9, 180], ["bike_x", -3.5, 2.4, 0]]],
+	vape = [[10, "3a4a5f", "000001"], [26, "8a93a0", "000000"], ["8f6be0", "4ac0cf", "8a8f98", "2f3a4a", "e07ab0", "1d2028"], "pendant", ["=", ["counter", 0, -1.6, 0], ["vapecab", -2.6, -3.15, 0], ["vapecab", 0, -3.15, 0], ["vapecab", 2.6, -3.15, 0], ["sofa_3", -3.3, 1.2, 90], ["coffee_g", -2.0, 1.2, 90], ["console", 3.4, .6, 270], ["plant_m", 3.4, 2.7, 0], ["poster", 3.9, 1.8, 270]]],
+	launderette = [[4, "b9d6da", "e4eeee"], [22, "e6ecec", "8fb0b8"], ["3f8fa4", "e0a94a", "b9c2c8", "dfe4e2", "e08a5a", "4a5a64"], "striplight", ["=", ["counter", 0, -1.6, 0], ["washer", -3.6, -3.1, 0], ["washer", -2.8, -3.1, 0], ["washer", 3.6, -3.1, 0], ["washer", 2.8, -3.1, 0], ["washer", 3.6, -.6, 270], ["washer", 3.6, .2, 270], ["washer", 3.6, 1.0, 270], ["washer", 3.6, 1.8, 270], ["washer", -3.6, .2, 90], ["washer", -3.6, 1.0, 90], ["washer", -3.6, 1.8, 90], ["bench", 0, 1.2, 0], ["laundry", 1.5, 1.3, 0], ["laundry", -2.6, 2.7, 0]]],
+	barber = [[4, "2f4f66", "dfe6e8"], [22, "e9ecea", "2f3a44"], ["b5404a", "e9e4d6", "6b4326", "dfe4e2", "c0a060", "1f2226"], "pendant", ["=", ["counter", 1.5, -1.6, 0], ["shelfr", 1.6, -3.2, 0], ["barberm", -3.7, -2.0, 90], ["barberm", -3.7, 0, 90], ["barberm", -3.7, 2.0, 90], ["barberc", -2.3, -2.0, 270], ["barberc", -2.3, 0, 270], ["barberc", -2.3, 2.0, 270], ["bench", 3.6, 1.0, 270], ["plant", 3.4, 2.9, 0], ["coffee_w", 2.4, 1.0, 90]]],
+	clothes = [[6, "c9d9de", "000000"], [24, "b98a58", "000000"], ["2f5f7a", "d9c9a4", "b98a58", "e9ecee", "d98a6a", "2f343a"], "pendant", ["=", ["counter", -1.9, -1.8, 0], ["rail", -3.0, -3.2, 0], ["rail", -1.6, -3.2, 0], ["rail", -.2, -3.2, 0], ["rail", -3.6, .4, 90], ["rail", -3.6, 1.8, 90], ["shelf_t", -1.6, 1.4, 0], ["dummy", -.3, 2.6, 180], ["dummy", -2.6, 2.7, 160], ["mirror_3", 2.5, -3.0, 0], ["plinth", 2.5, -.7, 0], ["rug_r", 2.5, -.7, 0], ["plant", 3.5, 2.8, 0], ["arm", 3.4, 1.5, 270], ["lamp_a", 3.6, -2.0, 270]]],
+	furniture = [[0, "dfe6e6", "000000"], [20, "c49a68", "000000"], ["2f6f80", "d9c9a4", "b98a58", "dfe4e2", "e0a94a", "3a3028"], "pendant", ["=", ["counter", 0, -1.6, 0], ["shelf_cu", -3.0, -3.25, 0], ["shelf", -1.4, -3.3, 0], ["cabinet_g", 1.4, -3.2, 0], ["wardrobe", 3.0, -3.1, 0], ["sofa_3", -3.4, .9, 90], ["coffee_w", -2.1, .9, 90], ["lamp_a", -3.5, 2.7, 90], ["bed2", 3.0, 1.0, 270], ["lamp_n", 3.7, -.2, 270], ["plant_m", -3.5, -1.0, 0]]],
+	estate = [[0, "cfe0d8", "000000"], [21, "5f7a74", "000000"], ["3f7f74", "cfd6da", "b98a58", "e9ecee", "d98a4a", "2f343a"], "pendant", [["noticeb", -4.4, .6, 90], ["sofa", 3.7, 1.0, 270], ["plant_m", 0, -2.9, 0]]],
+	bank = [[3, "8fa6b8", "000001"], [25, "e2e6e8", "9fb0ba"], ["2f4a6a", "c0a060", "6b4326", "e9ecee", "c0a060", "2a1d15"], "chand", [["cage", 0, -3.4, 0], ["bench", 0, 2.4, 180], ["safe", 3.9, -3.4, 0]]],
+	law = [[3, "4a5f5a", "000001"], [24, "7a4e2e", "000000"], ["4a2f2a", "c9b48c", "6b4326", "dfe4e2", "c0a060", "2a1d15"], "pendant", [["bookw", -2.7, -3.6, 0], ["arm_w", 0, 2.6, 180], ["cabinet_g", 4.2, .8, 270]]],
+	tech = [[10, "3a4656", "000001"], [21, "3a4454", "000000"], ["4ac0cf", "2f3a4a", "8a8f98", "2a303a", "e07ab0", "1d2028"], "striplight", [["bean", -1.0, 2.4, 160], ["bean", 1.0, 2.6, 200], ["console", 4.0, 1.0, 270], ["poster", 0, -3.9, 0], ["shelf_cu", -4.1, 1.0, 90]]]}
+## the people who stand somewhere else once a shop has its own layout
+const MOVE := {pub = [[0.4, -3.68, 180, "idle", "clerk"], [-4.9, 1.2, 270, "sit", ""], [1.8, -1.7, 0, "talk", ""], [2.6, -1.6, 60, "smoke", ""]], clothes = [[-1.9, -2.55, 180, "idle", "clerk"]], barber = [[1.5, -2.4, 180, "idle", "clerk"], [-1.6, -2.0, 90, "use", ""]]}
+const SPOT := {clothes = [[-1.9, -.7, "NEW OUTFIT", "style:clothes"], [2.5, .5, "TRY SOMETHING ON", "style:clothes"]]}
+const STAGE := {clothes = Vector3(2.5, .16, -.7), barber = Vector3(-.6, 0, .6)}
+
+var pts := []       # {pos, label, act, r, room}
 var folk := {}      # role -> Human
 var size := Vector2(6, 6)
 var key := ""
+var style := ""     # what sort of person lives here
 var body: StaticBody3D
 var spawn := Vector3.ZERO
 var people := []
 var layout := []
+var plan: Plan
+var sides := []     # {n, at, v, nodes, cut}: one side of one room, which can drop out of the way
+var mat: ShaderMaterial
+var hi := 2.7
+var stage = null
+var shades := []    # ceiling lights, put away when they would hang in front of the camera
 
 static func has(k: String) -> bool: return SETS.has(k) or SHOPS.has(k)
+static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.detail = 0; l.top_col2 = 7; l.merge(DB.FRIENDS[k].look, true); return l
+static func foot(k: String) -> Vector2: return Plan.foot(k)
 
 func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
-	key = k; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body)
-	var wall := "e8e8e8"; var fl := "12:cccccc"; var fur := []; var ppl := []; var points := []
-	if k == "home":
-		size = Vector2(HOME[tier][0], HOME[tier][1]); wall = HOMEC[tier][0]; fl = HOMEC[tier][1]
-		layout = (lay if lay.size() > 0 else DEF[tier]).duplicate(true)
-		for f in layout: fur.append(f)
-	else:
-		var st: Array = SETS[SHOPS[k][0]] if SHOPS.has(k) else SETS[k]; size = Vector2(st[0][0], st[0][1]); wall = st[1]; fl = st[2]; fur = st[3].duplicate(); ppl = st[4]; points = st[5].duplicate()
-		if SHOPS.has(k): wall = SHOPS[k][1]; points = SHOPS[k][2].duplicate()
-	var w := size.x; var d := size.y; var h := 3.0 if k == "home" else 3.8
-	var f := MK.new(); var g := MK.new(); var t := MK.new(); var wc := Color(wall); var fs := fl.split(":")
-	g.kind = int(fs[0]); g.noline = 1; g.quad(Vector3(-w / 2, 0, d / 2), Vector3(w / 2, 0, d / 2), Vector3(w / 2, 0, -d / 2), Vector3(-w / 2, 0, -d / 2), Color(fs[1]))
-	var wq := func(a: Vector3, b: Vector3) -> void:
-		var L := a.distance_to(b); f.kind = .5; f.noline = L; f.quad(a, b, b + Vector3(0, h, 0), a + Vector3(0, h, 0), wc, [Vector2(0, 0), Vector2(L, 0), Vector2(L, h), Vector2(0, h)])
-	wq.call(Vector3(-w / 2, 0, -d / 2), Vector3(w / 2, 0, -d / 2)); wq.call(Vector3(w / 2, 0, -d / 2), Vector3(w / 2, 0, d / 2)); wq.call(Vector3(w / 2, 0, d / 2), Vector3(-w / 2, 0, d / 2)); wq.call(Vector3(-w / 2, 0, d / 2), Vector3(-w / 2, 0, -d / 2))
-	# skirting, windows, front door (thin, so they read from inside)
-	t.box(Vector3(0, .09, -d / 2 + .03), Vector3(w, .18, .05), wc.darkened(.35))
-	var night := G.is_night()
-	if k == "home":
-		for x in [-w * .28, w * .05]:
-			t.kind = 0; t.box(Vector3(x, 1.75, -d / 2 + .04), Vector3(1.5, 1.35, .06), Color("f4f1ea")); t.kind = 5; t.box(Vector3(x, 1.75, -d / 2 + .06), Vector3(1.32, 1.17, .05), Color("23307a") if night else Color("6fa8d8").darkened(.25)); t.kind = 0
-			for q in 5: t.box(Vector3(x - .54 + q * .27, 1.28 + (q * 37 % 5) * .035, -d / 2 + .09), Vector3(.25, .22 + (q * 53 % 4) * .08, .02), Color("141a44") if night else Color("7a5a5a")) # rooftops outside
-			t.box(Vector3(x, 1.75, -d / 2 + .1), Vector3(.05, 1.2, .02), Color("f4f1ea")); 
-			for s: float in [-1.0, 1.0]: t.box(Vector3(x + s * .86, 1.7, -d / 2 + .1), Vector3(.28, 1.6, .06), Color("8c4a5a") if tier < 2 else Color("3f6f8f"))
-		if tier == 0: # damp and peeling paint: rent well spent
-			for q in 7: t.box(Vector3(w / 2 - .5 - q * .17, 2.86 - (q % 3) * .06, -d / 2 + .012), Vector3(.2, .3 - q * .02, .01), Color("4f5a42"))
-	t.kind = 0
-	for q in [[Vector3(0, 1.5, -d / 2 - .1), Vector3(w, 5, .2)], [Vector3(0, 1.5, d / 2 + .1), Vector3(w, 5, .2)], [Vector3(-w / 2 - .1, 1.5, 0), Vector3(.2, 5, d)], [Vector3(w / 2 + .1, 1.5, 0), Vector3(.2, 5, d)], [Vector3(0, -.1, 0), Vector3(w, .2, d)]]: _col(q[0], q[1])
-	t.box(Vector3(0, .02, d / 2 - .5), Vector3(1.4, .03, .8), Color("ff4f5e")); t.box(Vector3(0, .025, d / 2 - .5), Vector3(1.1, .035, .55), Color("ffe11a"))
-	for it in fur: _put(t, it)
-	var am := ArrayMesh.new(); g.surface(am, Mats.named("ground")); f.surface(am, Mats.named("facade")); t.surface(am, Mats.toon(0.0045)); var mi := MeshInstance3D.new(); mi.mesh = am; add_child(mi)
-	spawn = Vector3(0, 0, d / 2 - 1.2); pts.append({pos = Vector3(0, 0, d / 2 - .6), label = "LEAVE", act = "exit", r = 1.0})
+	key = k; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street").duplicate()
+	if k == "home": _home(tier, lay, burgle, who)
+	else: _shop(k)
+	spawn = Vector3(0, 0, size.y / 2 - 1.2); pts.append({pos = Vector3(0, 0, size.y / 2 - .6), label = "LEAVE", act = "exit", r = 1.0}); see(World.IN + Vector3(0, 6, size.y), World.IN + spawn, 9.0)
+
+func _pal(c: Array) -> void: var o := []; for q in c: o.append(Color(q)); mat.set_shader_parameter("pal", o)
+func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
+	plan = Plan.home(tier, who, style); size = plan.size; _pal(plan.pal.c); layout = (lay if lay.size() > 0 else plan.lay).duplicate(true); var night := G.is_night()
+	for i in plan.rooms.size():
+		var R: Dictionary = plan.rooms[i]; var kd: String = {bed2 = "bed", kitchen = "kitchen", bath = "bath", bed = "bed"}.get(R.k, "living"); var wl: Array = plan.pal[kd]; var fl: Array = plan.pal["f_" + kd]; if R.k == "study": wl = plan.pal.bed
+		_floor(R.r, fl, R.hole)
+		for s in 4: if R.k != "studio" or R.ext[s]: _side(i, R, s, wl)
+	if tier == 0: _carve()
+	_boxes(); _things(burg); _hangings(night)
+	if burg: _loot(tier)
+
+func _shop(k: String) -> void:
+	var st: Array = SETS[SHOPS[k][0]] if SHOPS.has(k) else SETS[k]; size = Vector2(st[0][0], st[0][1]); hi = 3.5; var D: Array = DRESS.get(k, DRESS.get(SHOPS[k][0] if SHOPS.has(k) else k)); _pal(D[2]); stage = STAGE.get(k)
+	var fur: Array = st[3].duplicate(true); var ex: Array = D[4].duplicate(true)
+	if ex.size() > 0 and ex[0] is String: ex.pop_front(); fur = ex
+	else: fur.append_array(ex)
+	var ppl: Array = MOVE.get(k, st[4]); var points: Array = SPOT.get(k, SHOPS[k][2] if SHOPS.has(k) else st[5]); var hw := size * .5
+	plan = Plan.new(); plan.size = size; var R := plan._room(k, Rect2(-hw, size)); R.ext = [true, true, true, true]; plan.rooms = [R]; R.gaps[2].append([-.62, .62]); _floor(R.r, D[1])
+	for s in 4: _side(0, R, s, D[0])
+	for s: float in [-1.0, 1.0]: if hw.x > 3.4: plan.win.append([0, 2, "shopwin", s * minf(hw.x * .5 + .5, 4.4)])
+	if k in ["library", "college", "hospital", "bank", "law", "pub"]: for s in [1, 3]: for i in 2: plan.win.append([0, s, "window_f" if k in ["library", "bank", "law"] else "window_b", lerpf(-hw.y, hw.y, .62 + i * .22)])
+	var nx := maxi(1, int(size.x / 4.2)); var nz := maxi(1, int(size.y / 4.2))
+	if D[3] != "": for i in nx: for j in nz: fur.append([D[3], -hw.x + (i + .5) * size.x / nx, -hw.y + (j + .5) * size.y / nz, 0])
+	layout = fur; _boxes(); _things(false); _hangings(G.is_night())
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
 	var r := RandomNumberGenerator.new(); r.seed = hash(k)
 	for p in ppl:
@@ -90,120 +123,162 @@ func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
 		var hm := Human.make(full, 0 if p[4] != "" else 1); add_child(hm); hm.position = Vector3(p[0], 0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); hm.ap.seek(r.randf() * 2.0); people.append(hm)
 		if p[4] != "": folk[p[4]] = hm
 		if p[3] == "scan" or p[3] == "idle": _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))
-	if burgle: _loot(tier, r)
 
-## Free places against the walls and between things, for looking round.
-func nooks(r: RandomNumberGenerator) -> Array:
-	var o := []
-	for i in 60:
-		var c := Vector3(r.randf_range(-size.x * .5 + .7, size.x * .5 - .7), 0, r.randf_range(-size.y * .5 + .8, size.y * .5 - 1.6))
-		if o.all(func(q): return q.distance_to(c) > 2.0) and c.distance_to(spawn) > 1.8: o.append(c)
-	return o
-static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.detail = 0; l.top_col2 = 7; l.merge(DB.FRIENDS[k].look, true); return l
+# ---------------------------------------------------------------- walls and floors
+class Shell: # quads with a painter's notes on them
+	var V := PackedVector3Array(); var N_ := PackedVector3Array(); var U := PackedVector2Array(); var S := PackedVector2Array(); var C := PackedColorArray(); var C2 := PackedByteArray(); var K := PackedByteArray(); var I := PackedInt32Array()
+	func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, ua: Vector2, uc: Vector2, sz: Vector2, look: Array) -> void: # a low left, b low right, c up right, d up left, as you look at it
+		var o := V.size(); var n := (d - a).cross(b - a).normalized() * -1.0; V.append_array([a, b, c, d]); U.append_array([ua, Vector2(uc.x, ua.y), uc, Vector2(ua.x, uc.y)]); var q := Color(look[2])
+		for i in 4: N_.append(n); S.append(sz); C.append(Color(look[1])); C2.append_array([q.r8, q.g8, q.b8, 255]); K.append_array([int(look[0]), 255 if look[2] == "000001" else 0, 0, 0])
+		I.append_array([o, o + 3, o + 2, o, o + 2, o + 1])
+	func node() -> MeshInstance3D:
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N_; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_TEX_UV2] = S; a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_CUSTOM0] = C2; a[Mesh.ARRAY_CUSTOM1] = K; a[Mesh.ARRAY_INDEX] = I
+		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, Mats.named("room")); var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; return mi
 
-func _loot(tier: int, _r: RandomNumberGenerator) -> void:
-	pts = pts.filter(func(p): return p.act == "exit"); var n := 3 + mini(tier, 3); var cand := []
-	for i in 40: cand.append(Vector3(randf_range(-size.x / 2 + .8, size.x / 2 - .8), 0, randf_range(-size.y / 2 + .9, size.y / 2 - 1.8)))
-	for c in cand:
-		if n <= 0: break
-		var ok := true
-		for p in pts: if p.pos.distance_to(c) < 1.7: ok = false
-		if not ok: continue
-		n -= 1; var it: String = DB.HOUSE_LOOT[tier].pick_random(); var m := MK.new(); m.box(Vector3(0, .25, 0), Vector3(.5, .5, .4), Color("7a5a42")); m.kind = 5; m.box(Vector3(0, .62, 0), Vector3(.18, .18, .18), Color("ffe11a")); var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(0.0045)); mi.position = c; add_child(mi)
-		pts.append({pos = c, label = "TAKE " + (DB.LOOT[it][0] as String).to_upper(), act = "loot:" + it, r = 1.3, node = mi})
+func _floor(r: Rect2, look: Array, hole = null) -> void:
+	var f := Shell.new(); var parts := [r]
+	if hole != null: var h: Rect2 = hole; parts = [Rect2(r.position.x, h.end.y, r.size.x, r.end.y - h.end.y), Rect2(r.position.x if h.end.x > r.end.x - .1 else h.end.x, r.position.y, r.size.x - h.size.x, h.size.y)]
+	for q: Rect2 in parts: var a := q.position - r.position; var b := q.end - r.position; f.quad(Vector3(q.position.x, 0, q.end.y), Vector3(q.end.x, 0, q.end.y), Vector3(q.end.x, 0, q.position.y), Vector3(q.position.x, 0, q.position.y), Vector2(a.x, b.y), Vector2(b.x, a.y), r.size, look)
+	add_child(f.node())
 
+const INW := [Vector3(0, 0, 1), Vector3(-1, 0, 0), Vector3(0, 0, -1), Vector3(1, 0, 0)]
+func _side(i: int, R: Dictionary, s: int, look: Array) -> void:
+	var r: Rect2 = R.r; var T := Plan.T; var v := s == 1 or s == 3; var at: float = [r.position.y, r.end.x, r.end.y, r.position.x][s]; var sp := plan._span(R, s); var n: Vector3 = INW[s]; var L := sp.y - sp.x; var left := sp.x if s < 2 else sp.y; var sg := 1.0 if s < 2 else -1.0
+	var P := func(t: float, y: float, off: float) -> Vector3: return Vector3(at, y, t) + n * off if v else Vector3(t, y, at) + n * off
+	var f := Shell.new(); var cuts: Array = R.gaps[s].duplicate(); cuts.sort(); var a := sp.x; var cap := [11, "e9e6de" if look[2] != "000001" else "3a2f28", "000000"]
+	var piece := func(t0: float, t1: float, y0: float, y1: float, lo: bool) -> void:
+		var l := t0 if s < 2 else t1; var rr := t1 if s < 2 else t0; f.quad(P.call(l, y0, T), P.call(rr, y0, T), P.call(rr, y1, T), P.call(l, y1, T), Vector2((l - left) * sg, y0), Vector2((rr - left) * sg, y1), Vector2(L, hi), look)
+		var back: float = -T if R.ext[s] else 0.0
+		for y in ([.22, hi] if lo else [hi]): f.quad(P.call(l, y, T), P.call(rr, y, T), P.call(rr, y, back), P.call(l, y, back), Vector2(0, 0), Vector2(1, 1), Vector2(9, 9), cap)
+		if R.ext[s] and lo: f.quad(P.call(rr, 0, -T), P.call(l, 0, -T), P.call(l, .22, -T), P.call(rr, .22, -T), Vector2(0, 0), Vector2(1, 1), Vector2(9, 9), cap)
+	for q in cuts + [[sp.y, sp.y]]:
+		if q[0] - a > .01: piece.call(a, q[0], 0.0, hi, true); _wall(s, at, a, q[0], v)
+		if q[1] - q[0] > .01: piece.call(q[0], q[1], 2.06, hi, false)
+		a = q[1]
+	var mi := f.node(); add_child(mi); sides.append({n = n, at = P.call(0.0, 0.0, 0.0), room = i, s = s, nodes = [mi], cut = 0.0, list = []})
+func _wall(_s: int, at: float, a: float, b: float, v: bool) -> void:
+	var q := (int(round(at * 100)) * 10 + int(v)) * 100000 + int(round(a * 100))
+	if _done.has(q): return
+	_done[q] = true; var c := Vector3((a + b) * .5, 1.5, at) if not v else Vector3(at, 1.5, (a + b) * .5); var z := Vector3(b - a, 3.6, .14) if not v else Vector3(.14, 3.6, b - a); _col(c, z)
+	var sh := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(z.x, hi, z.z); sh.mesh = bm; sh.position = Vector3(c.x, hi * .5, c.z); sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; add_child(sh)
+var _done := {}
+func _carve() -> void: # the bedsit's bathroom is boxed off in a corner: paint the main room's side of it
+	var h: Rect2 = plan.rooms[0].hole; var R := plan._room("nook", h); R.ext = [true, true, true, true]; var T := Plan.T; var at := h.end.y; var g: Array = plan.rooms[1].gaps[2][0]; var right := h.end.x > size.x * .5 - .1; var look: Array = plan.pal.living
+	for e in [[2, at, h.position.x if right else h.position.x, h.end.x], [3 if right else 1, h.position.x if right else h.end.x, h.position.y, h.end.y]]:
+		var s: int = e[0]; var v := s != 2; var n: Vector3 = -INW[s]; var f := Shell.new(); var sp := Vector2(e[2] - (T if not v and right else 0.0), e[3] + (T if v or not right else 0.0)); var cuts := [g] if not v else []; var a := sp.x; var flipd := s == 1
+		for q in cuts + [[sp.y, sp.y]]:
+			for z in [[a, q[0], 0.0], [q[0], q[1], 2.06]]:
+				if z[1] - z[0] < .01: continue
+				var l: float = z[0]; var rr: float = z[1]
+				if s == 3: pass
+				elif s == 1: l = z[1]; rr = z[0]
+				var P := func(t: float, y: float) -> Vector3: return Vector3(e[1], y, t) + n * T if v else Vector3(t, y, e[1]) + n * T
+				f.quad(P.call(l, z[2]), P.call(rr, z[2]), P.call(rr, hi), P.call(l, hi), Vector2(absf(l - (sp.y if flipd else sp.x)), z[2]), Vector2(absf(rr - (sp.y if flipd else sp.x)), hi), Vector2(sp.y - sp.x, hi), look)
+				for y in [.22, hi]: if y > z[2]: f.quad(P.call(l, y), P.call(rr, y), P.call(rr, y) - n * T, P.call(l, y) - n * T, Vector2.ZERO, Vector2.ONE, Vector2(9, 9), [11, "e9e6de", "000000"])
+			a = q[1]
+		var mi := f.node(); add_child(mi); sides.append({n = n, at = Vector3(e[1], 0, 0) if v else Vector3(0, 0, e[1]), room = -1, s = -1, nodes = [mi], cut = 0.0, list = []})
+func _boxes() -> void: _col(Vector3(0, -.1, 0), Vector3(size.x, .2, size.y))
 func _col(p: Vector3, s: Vector3, rot := 0.0) -> void:
 	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; c.shape = b; c.position = p; c.rotation.y = rot; body.add_child(c)
 
+# ---------------------------------------------------------------- furniture and what hangs on the walls
+static func bits(k: String, x: Transform3D) -> Array: # a piece, or all the units of a kitchen
+	var m := Plan.mesh_of(k)
+	if m[0] != "*": return [[Street.raw("rooms", m), x]]
+	return Plan.KITS[m.substr(1)].map(func(q): return [Street.raw("rooms", q[0]), x * Transform3D(Basis.IDENTITY, Vector3(q[1], 0, 0))])
+func _mesh(l: Array) -> MeshInstance3D:
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Backs._join(l, Vector3.ZERO), [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, mat); var mi := MeshInstance3D.new(); mi.mesh = m; add_child(mi); return mi
 const USE := {energy = ["SLEEP", "sleep"], fun = ["RELAX", "relax"], hygiene = ["WASH", "washself"], cook = ["COOK", "cook"], study = ["STUDY", "homestudy"], gym = ["WORK OUT", "homegym"], safe = ["SAFE", "safe"]}
-func _put(t: MK, it: Array) -> void:
-	var k: String = it[0]; var rot := deg_to_rad(it[3]); t.xf = Transform3D(Basis(Vector3.UP, rot), Vector3(it[1], 0, it[2])); furn(t, k); t.xf = Transform3D.IDENTITY; t.kind = 0; t.noline = 0
-	var s := foot(k)
-	if k not in ["rug", "poster", "board", "noticeb", "chand"]: _col(Vector3(it[1], .5, it[2]), Vector3(s.x, 1.0, s.y), rot)
-	if key == "home" and DB.FURN.has(k) and USE.has(DB.FURN[k][4]): var u: Array = USE[DB.FURN[k][4]]; pts.append({pos = Vector3(it[1], 0, it[2]), label = u[0] + (" (" + DB.FURN[k][0] + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .9})
-static func foot(k: String) -> Vector2:
-	if DB.FURN.has(k): return Vector2(DB.FURN[k][2], DB.FURN[k][3])
-	return {aisle = Vector2(1.2, 6), fridge = Vector2(2.6, .8), till = Vector2(1.1, 2.0), stand = Vector2(1.2, 1.2), counter = Vector2(3.6, .8), shelfr = Vector2(2.6, .5), fryer = Vector2(2.2, .8), diner = Vector2(1.4, .9), deskpc = Vector2(1.8, .9), lectern = Vector2(.7, .5), pupil = Vector2(1.3, .6), bookw = Vector2(3.2, .5), ltable = Vector2(2.4, 1.1), slotm = Vector2(.9, .8), roul = Vector2(2.8, 1.5), bjt = Vector2(2.4, 1.3), bar = Vector2(5, .8), cage = Vector2(3, .5), dj = Vector2(2.4, .8), pillar = Vector2(.6, .6), tread = Vector2(.8, 1.9), bagp = Vector2(.5, .5), bench = Vector2(2, .5), ward = Vector2(1.1, 2.1), crate = Vector2(1.7, 1.7)}.get(k, Vector2(.6, .6))
+const SOFT := ["rug", "poster", "board", "noticeb", "chand", "heap", "l_art", "pic_sea", "pic_por", "toolwall"]
+func room_at(p: Vector3): # the room a point is in
+	for i in range(plan.rooms.size() - 1, -1, -1): if (plan.rooms[i].r as Rect2).has_point(Vector2(p.x, p.z)): return i
+	return -1
+func _things(burg: bool) -> void:
+	var l := []
+	for it in layout:
+		var k: String = it[0]
+		if Plan.mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight"]: var mi := _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))); shades.append([mi, Vector3(it[1], 2.3, it[2])]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue
+		if not Plan.box.has(Plan.mesh_of(k)) and Plan.bb(k) == [-.5, .5, 1.0, -.5, .5] and not Plan.box.has(Plan.mesh_of(k)): continue
+		l.append_array(bits(k, Plan.xf(it[1], it[2], it[3])))
+		if not Plan.flat(k) and k not in SOFT: var q := Plan.rect_of(k, it[1], it[2], it[3]) if int(it[3]) % 90 == 0 else Rect2(Vector2(it[1], it[2]) - Vector2.ONE * foot(k).x * .5, Vector2.ONE * foot(k).x); var hh: float = clampf(Plan.bb(k)[2], .6, 1.4); _col(Vector3(q.get_center().x, hh * .5, q.get_center().y), Vector3(q.size.x, hh, q.size.y))
+		if key == "home" and not burg and DB.FURN.has(k) and USE.has(DB.FURN[k][4]):
+			var u: Array = USE[DB.FURN[k][4]]; var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
+	if not l.is_empty(): _mesh(l)
+func _side_of(i: int, s: int) -> Dictionary:
+	for q in sides: if q.room == i and q.s == s: return q
+	return sides[0]
+func _on(q: Dictionary, k: String, t: float, off := 0.0) -> Transform3D: # on that side of the room, facing in
+	var b := Plan.bb(k); var n: Vector3 = q.n; var p: Vector3 = q.at + n * (Plan.T + b[4] + off)
+	if absf(n.z) > .5: p.x = t
+	else: p.z = t
+	return Plan.xf(p.x, p.z, Plan.ROT[q.s])
+func _hangings(night: bool) -> void:
+	var views := {}
+	for w in plan.win:
+		var q := _side_of(w[0], w[1]); q.list.append([Street.raw("rooms", w[2]), _on(q, w[2], w[3], .012)]); var o: Array = {window_f = [.80, 1.32, 1.20], shopwin = [1.48, 1.50, 1.12]}.get(w[2], [.64, 1.55, .63]); var x := _on(q, w[2], w[3]); x.origin = q.at + q.n * (Plan.T + .008) + (Vector3(w[3], 0, 0) if absf(q.n.z) > .5 else Vector3(0, 0, w[3]))
+		if not views.has(q): views[q] = []
+		views[q].append([x, o]); if not night and w[2] != "shopwin" and w[1] != 1 and w[1] != 2: _patch(q, w[3], o, plan.rooms[w[0]].r)
+	for q in views:
+		var V := PackedVector3Array(); var N_ := PackedVector3Array(); var U := PackedVector2Array(); var I := PackedInt32Array()
+		for e in views[q]:
+			var o: Array = e[1]; var b := V.size()
+			for c in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]: V.append(e[0] * Vector3(c.x * o[0], o[1] + c.y * o[2], 0)); N_.append(q.n); U.append(Vector2(-c.x, c.y))
+			I.append_array([b, b + 2, b + 1, b, b + 3, b + 2])
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N_; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var vm := Mats.named("view"); vm.set_shader_parameter("dark", 1.0 if night else 0.0); m.surface_set_material(0, vm); var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_instance_shader_parameter("who", float(hash([q.at, q.s]) % 97) / 9.7); add_child(mi); q.nodes.append(mi)
+	for h in plan.hang: var q := _side_of(h[0], h[1]); q.list.append([Street.raw("rooms", Plan.mesh_of(h[2])), _on(q, h[2], h[3])])
+	for d in plan.doors:
+		var q := _side_of(d.a, d.side); var c := Vector3(d.at, 0, d.t) if d.v else Vector3(d.t, 0, d.at); q.list.append([Street.raw("rooms", "trim_d"), Transform3D(Basis(Vector3.UP, PI * .5 if d.v else 0.0), c)])
+		if plan.rooms[d.b].k in ["bed", "bath", "bed2", "study"]:
+			var o := _side_of(d.b, (int(d.side) + 2) % 4) if not d.has("own") else q; var rr: Rect2 = plan.rooms[d.b].r; var mid := rr.get_center().y if d.v else rr.get_center().x; var e := .47 if d.t > mid else -.47; var out: Vector3 = o.n; var ang := atan2(-out.z, out.x) + (.16 if (e > 0) == (out.x + out.z < 0) else -.16) * (-1.0 if d.v else 1.0); o.list.append([Street.raw("rooms", "door_in"), Transform3D(Basis(Vector3.UP, ang), c + (Vector3(0, 0, e) if d.v else Vector3(e, 0, 0)) + out * .09)])
+	var fr := {}
+	for q in sides: if q.s == 2 and q.room >= 0 and plan.rooms[q.room].ext[2] and (plan.rooms[q.room].r as Rect2).grow(.01).has_point(Vector2(0, size.y * .5)): fr = q
+	if not fr.is_empty(): fr.list.append([Street.raw("rooms", "door_f"), Transform3D(Basis(Vector3.UP, 0.0), Vector3(0, 0, size.y * .5 - Plan.T - .03))])
+	for q in sides: if not q.list.is_empty(): var mi := _mesh(q.list); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.nodes.append(mi); q.list = []
+	if night: _lamps()
+func _patch(q: Dictionary, t: float, o: Array, r: Rect2) -> void: # daylight on the floorboards
+	var n: Vector3 = q.n; var v := absf(n.x) > .5; var d := minf(2.1, (r.size.x if v else r.size.y) - .7)
+	if d < .6: return
+	var s := Vector3(0, 0, .4) if v else Vector3(.55, 0, 0); var u := Vector3(0, 0, -1) if v else Vector3(1, 0, 0); var a: Vector3 = q.at + n * .42 + (Vector3(0, 0, t) if v else Vector3(t, 0, 0)) + Vector3(0, .036, 0); var hw: float = o[0] * .95
+	var V := PackedVector3Array([a - u * hw, a + u * hw, a + u * hw * 1.05 + n * d + s, a - u * hw * 1.05 + n * d + s]); var ar := []; ar.resize(Mesh.ARRAY_MAX); ar[Mesh.ARRAY_VERTEX] = V; ar[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]); ar[Mesh.ARRAY_INDEX] = PackedInt32Array([0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2])
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ar); m.surface_set_material(0, Mats.named("sunpatch")); var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+var dark := false
+func _lamps() -> void:
+	if dark: return
+	var n := 0
+	for R in plan.rooms: if n < 5 and R.k != "nook": var o := OmniLight3D.new(); var c: Vector2 = (R.r as Rect2).get_center(); o.position = Vector3(c.x, 2.0, c.y + (1.6 if R.k == "studio" else 0.0)); o.omni_range = 3.2 + maxf(R.r.size.x, R.r.size.y) * .55; o.light_energy = .62 if hi < 3 else .5; o.light_color = Color("ffcf94") if key == "home" or hi < 3 else Color("fff0da"); o.omni_attenuation = 1.1; add_child(o); n += 1
 
-static func furn(t: MK, k: String) -> void:
-	var W := Color("9a6a42"); var dk := Color("1a1c2c"); var wh := Color("f4f1ea"); t.kind = 0; t.noline = 0
-	var bed := func(w: float, a: String, b: String, head: float) -> void:
-		t.box(Vector3(0, .22, 0), Vector3(w, .3, 2.05), W); t.box(Vector3(0, .46, .05), Vector3(w - .06, .22, 1.95), wh); t.box(Vector3(0, .53, .35), Vector3(w + .02, .18, 1.35), Color(a)); t.box(Vector3(0, .62, -.28), Vector3(w + .03, .06, .26), Color(b)); t.box(Vector3(0, head * .5, -1.02), Vector3(w + .08, head, .08), W.darkened(.2))
-		for s in ([0.0] if w < 1.3 else [-w * .24, w * .24]): t.box(Vector3(s, .64, -.72), Vector3(.62, .14, .36), wh, Vector2(.85, .8))
-	match k:
-		"bed1": bed.call(1.0, "5d6a8a", "ff4f5e", .8)
-		"bed2": bed.call(1.6, "19808a", "ffe11a", 1.1)
-		"bed3": bed.call(2.0, "6b2350", "f7f1e3", 1.5)
-		"sofa", "sofa2":
-			var w := 1.85 if k == "sofa" else 2.55; var c := Color("7a5a42") if k == "sofa" else Color("2f5f7f"); t.box(Vector3(0, .24, 0), Vector3(w, .36, .85), c); t.box(Vector3(0, .62, .34), Vector3(w, .62, .2), c.lightened(.08), Vector2(.98, .7))
-			for s: float in [-1.0, 1.0]: t.box(Vector3(s * (w * .5 - .09), .46, 0), Vector3(.18, .34, .85), c.darkened(.12)); t.box(Vector3(s * w * .23, .47, -.06), Vector3(w * .42, .14, .66), c.lightened(.14))
-			if k == "sofa2": t.box(Vector3(-w * .5 + .42, .24, -.75), Vector3(.84, .36, .75), c); t.box(Vector3(-w * .5 + .42, .47, -.75), Vector3(.78, .14, .7), c.lightened(.14))
-			t.box(Vector3(w * .3, .66, .12), Vector3(.34, .34, .12), Color("ffe11a"))
-		"tv1": t.box(Vector3(0, .25, 0), Vector3(1.2, .5, .42), W); t.box(Vector3(0, .82, 0), Vector3(.86, .62, .42), dk); t.kind = 5; t.box(Vector3(-.06, .83, .22), Vector3(.62, .46, .02), Color("3f7fb0"))
-		"tv2": t.box(Vector3(0, .18, 0), Vector3(2.1, .34, .42), dk); t.box(Vector3(0, 1.12, -.05), Vector3(1.95, 1.12, .06), dk); t.kind = 5; t.box(Vector3(0, 1.12, -.01), Vector3(1.86, 1.03, .02), Color("2f7fb0")); t.box(Vector3(-.4, .92, .004), Vector3(.7, .5, .02), Color("b0405a"))
-		"console": t.box(Vector3(0, .5, 0), Vector3(.75, 1.0, .75), Color("ff4f5e")); t.box(Vector3(0, 1.4, -.12), Vector3(.75, .8, .5), Color("2a3560")); t.kind = 5; t.box(Vector3(0, 1.38, .14), Vector3(.58, .5, .03), Color("19a08a")); t.box(Vector3(0, 1.88, 0), Vector3(.75, .2, .5), Color("c9a020"))
-		"desk", "deskpc", "pupil":
-			var w := 1.4 if k == "desk" else (1.8 if k == "deskpc" else 1.2); t.box(Vector3(0, .74, 0), Vector3(w, .06, .75 if k != "pupil" else .5), W.lightened(.15))
-			for s: float in [-1.0, 1.0]: t.box(Vector3(s * (w * .5 - .05), .36, 0), Vector3(.06, .72, .6 if k != "pupil" else .4), dk)
-			if k == "desk": t.box(Vector3(0, .79, 0), Vector3(.42, .02, .28), dk); t.kind = 5; t.box(Vector3(0, .93, -.15), Vector3(.42, .27, .02), Color("4f9fd0"))
-			elif k == "deskpc": t.box(Vector3(.4, 1.05, .1), Vector3(.7, .42, .04), dk); t.box(Vector3(.4, .82, .1), Vector3(.08, .12, .06), dk); t.kind = 5; t.box(Vector3(.4, 1.05, .07), Vector3(.62, .35, .02), Color("4f9fd0")); t.kind = 0; t.box(Vector3(-.5, .80, 0), Vector3(.3, .05, .4), wh)
-			else: t.box(Vector3(0, .79, 0), Vector3(.3, .03, .22), wh); t.box(Vector3(0, .44, .62), Vector3(.4, .05, .4), Color("ff8a3c")); t.box(Vector3(0, .7, .82), Vector3(.4, .4, .05), Color("ff8a3c"))
-		"shelf", "bookw", "shelfr":
-			var w: float = {shelf = 1.2, bookw = 3.2, shelfr = 2.6}[k]; var h := 1.9 if k != "bookw" else 2.9; var n := 4 if k != "bookw" else 6; var c := W if k != "shelfr" else Color("cfd6e4"); t.box(Vector3(0, h * .5, -.16), Vector3(w, h, .05), c.darkened(.25))
-			for i in n + 1: t.box(Vector3(0, .04 + i * (h - .06) / n, 0), Vector3(w, .05, .36), c)
-			for s: float in [-1.0, 1.0]: t.box(Vector3(s * w * .5, h * .5, 0), Vector3(.05, h, .36), c)
-			var pal := ["ff4f5e", "19808a", "ffe11a", "3f63c9", "f4f1ea", "6b2350", "2d8f5a", "ff8a3c"]; t.noline = 1.0; var q := 0; var st := .13 if k != "shelfr" else .24
-			for i in n:
-				var x := -w * .5 + .1
-				while x < w * .5 - .1:
-					q += 1; var bh := (.24 + (q * 7 % 5) * .03) if k != "shelfr" else .26
-					if q * 13 % 11 != 0: t.box(Vector3(x, .07 + i * (h - .06) / n + bh * .5, .02), Vector3(st * .82, bh, .22), Color(pal[q * 5 % 8]))
-					x += st
-		"kitchen", "kitchen2":
-			var w := 2.4 if k == "kitchen" else 3.4; var c := Color("b9b3a0") if k == "kitchen" else Color("23406a"); t.box(Vector3(0, .43, 0), Vector3(w, .86, .62), c); t.box(Vector3(0, .89, 0), Vector3(w + .04, .06, .66), dk if k != "kitchen" else Color("7d6a55")); t.box(Vector3(0, 1.85, -.12), Vector3(w, .65, .36), c.lightened(.08))
-			for i in int(w / .6): t.box(Vector3(-w * .5 + .3 + i * .6, .45, .32), Vector3(.54, .74, .02), c.lightened(.12)); t.box(Vector3(-w * .5 + .5 + i * .6, .62, .34), Vector3(.03, .14, .02), wh)
-			t.box(Vector3(w * .25, .93, 0), Vector3(.56, .02, .5), Color("23252f")); t.kind = 5; t.cyl(Vector3(w * .25 - .12, .945, .08), Vector3(w * .25 - .12, .95, .08), .09, .09, 10, Color("c0451a")); t.kind = 0; t.box(Vector3(-w * .25, .93, .02), Vector3(.5, .03, .4), Color("cfd6e4")); t.box(Vector3(w * .5 + .32, .9, 0), Vector3(.6, 1.8, .62), wh if k == "kitchen" else Color("cfd6e4"))
-		"shower": t.box(Vector3(0, .06, 0), Vector3(1, .12, 1), wh); t.box(Vector3(0, 1.1, -.48), Vector3(1, 2.1, .04), Color("bfe3ea")); t.box(Vector3(-.48, 1.1, 0), Vector3(.04, 2.1, 1), Color("9fd0dc")); t.cyl(Vector3(.2, 1.0, -.42), Vector3(.2, 2.0, -.42), .02, .02, 6, Color("8d929f")); t.box(Vector3(.2, 2.0, -.3), Vector3(.2, .04, .2), Color("8d929f"))
-		"bath": t.box(Vector3(0, .36, 0), Vector3(1.7, .52, .8), wh, Vector2(1.06, 1.06)); t.box(Vector3(0, .60, 0), Vector3(1.5, .06, .62), Color("8fd6e4")); t.cyl(Vector3(.75, .6, 0), Vector3(.75, .95, 0), .03, .03, 6, Color("c9a020"))
-		"weights": t.box(Vector3(0, .42, .2), Vector3(.4, .1, 1.3), Color("b3202f")); t.box(Vector3(0, .2, .2), Vector3(.1, .4, 1.1), dk); t.cyl(Vector3(-.8, 1.05, -.35), Vector3(.8, 1.05, -.35), .02, .02, 6, Color("cfd6e4"))
-		"plant": t.cyl(Vector3(0, 0, 0), Vector3(0, .35, 0), .16, .22, 8, Color("b5684a")); t.ball(Vector3(0, .75, 0), Vector3(.34, .42, .34), Color("3f8a50"), 7, 5); t.ball(Vector3(.12, 1.05, .05), Vector3(.24, .3, .24), Color("57a05a"), 7, 5)
-		"lamp": t.cyl(Vector3(0, 0, 0), Vector3(0, .04, 0), .18, .18, 10, dk); t.cyl(Vector3(0, .04, 0), Vector3(0, 1.4, 0), .02, .02, 5, dk); t.kind = 5; t.cyl(Vector3(0, 1.35, 0), Vector3(0, 1.7, 0), .22, .14, 10, Color("c98a3a"))
-		"rug": t.box(Vector3(0, .012, 0), Vector3(2.4, .02, 1.6), Color("b0405a")); t.box(Vector3(0, .02, 0), Vector3(2.1, .02, 1.3), Color("ffd9a0")); t.box(Vector3(0, .028, 0), Vector3(1.8, .02, 1.0), Color("2f5f7f"))
-		"table", "ltable", "diner":
-			var w := 1.6 if k == "table" else (2.4 if k == "ltable" else 1.0); t.box(Vector3(0, .74, 0), Vector3(w, .07, .9), W.lightened(.05 if k != "diner" else .5)); t.box(Vector3(0, .36, 0), Vector3(w * .5, .72, .12), dk)
-			for s: float in [-1.0, 1.0]: t.box(Vector3(0, .42, s * .85) if k != "diner" else Vector3(s * .85, .42, 0), Vector3(w * .7, .07, .38) if k != "diner" else Vector3(.45, .07, .8), Color("ff4f5e") if k == "diner" else W); t.box(Vector3(0, .2, s * .85) if k != "diner" else Vector3(s * .85, .2, 0), Vector3(.3, .4, .2), dk)
-			if k == "ltable": t.box(Vector3(-.5, .80, .1), Vector3(.36, .05, .26), Color("3f63c9")); t.box(Vector3(.3, .80, -.15), Vector3(.3, .09, .24), Color("ff4f5e")); t.cyl(Vector3(0, .77, 0), Vector3(0, 1.1, 0), .02, .02, 5, Color("c9a020")); t.kind = 5; t.box(Vector3(0, 1.14, 0), Vector3(.4, .1, .18), Color("3f9a5a"))
-		"poster": t.kind = 5; t.cyl(Vector3(-.5, 2.1, .05), Vector3(.5, 2.35, .05), .035, .035, 6, Color("d02f6a")); t.cyl(Vector3(-.35, 1.9, .05), Vector3(.6, 2.12, .05), .035, .035, 6, Color("19a0b0"))
-		"pool": t.box(Vector3(0, .68, 0), Vector3(2.4, .26, 1.35), W.darkened(.2)); t.box(Vector3(0, .82, 0), Vector3(2.15, .02, 1.1), Color("1f8a5a")); for i in 7: t.ball(Vector3(.4 + (i % 3) * .11, .87, -.15 + int(i / 3) * .12), Vector3.ONE * .045, Color(["ffe11a", "ff4f5e", "f4f1ea", "3f63c9"][i % 4]), 6, 4)
-		"safe": t.box(Vector3(0, .35, 0), Vector3(.65, .7, .65), Color("4c5160")); t.cyl(Vector3(0, .38, .32), Vector3(0, .38, .37), .11, .11, 10, Color("cfd6e4"))
-		"aisle":
-			t.box(Vector3(0, .9, 0), Vector3(.12, 1.8, 6), Color("cfd6e4")); var pal := ["ff4f5e", "19a0a8", "ffe11a", "3f63c9", "ff8a3c", "8fc63f", "ff9ecb"]
-			for s: float in [-1.0, 1.0]:
-				for i in 4:
-					t.noline = 0.0; t.box(Vector3(s * .32, .08 + i * .46, 0), Vector3(.52, .05, 6), wh); t.noline = 1.0
-					for j in 14: t.box(Vector3(s * .33, .25 + i * .46, -2.75 + j * .42), Vector3(.36, .28 + (j * 3 + i) % 3 * .03, .34), Color(pal[(j / 3 + i * 2 + int(s)) % 7]))
-		"fridge": t.box(Vector3(0, 1.0, -.1), Vector3(2.6, 2.0, .6), wh); t.kind = 5; t.box(Vector3(0, 1.05, .21), Vector3(2.4, 1.6, .02), Color("7fb8c8")); t.kind = 0; t.noline = 1.0; for i in 24: t.box(Vector3(-1.08 + (i % 8) * .31, .45 + int(i / 8) * .52, .24), Vector3(.2, .34, .04), Color(["f4f1ea", "3f63c9", "8fc63f", "ff4f5e"][i * 5 % 4]))
-		"till": t.box(Vector3(0, .45, 0), Vector3(.75, .9, 2.0), Color("ff4f5e")); t.box(Vector3(0, .92, 0), Vector3(.78, .06, 2.02), dk); t.box(Vector3(.2, 1.05, -.86), Vector3(.3, .2, .06), dk); t.kind = 5; t.box(Vector3(.2, 1.05, -.90), Vector3(.25, .15, .02), Color("4f9fd0")); t.kind = 0; t.cyl(Vector3(-.3, .9, .9), Vector3(-.3, 2.1, .9), .03, .03, 6, Color("8d929f")); t.kind = 5; t.box(Vector3(-.3, 2.2, .9), Vector3(.34, .3, .1), Color("c9a020"))
-		"stand": t.box(Vector3(0, .35, 0), Vector3(1.1, .7, 1.1), Color("2d6f5a")); for i in 16: t.ball(Vector3(-.36 + (i % 4) * .24, .78, -.36 + int(i / 4) * .24), Vector3.ONE * .11, Color(["ff8a3c", "ff4f5e", "8fc63f", "ffe11a"][int(i / 4)]), 6, 4)
-		"counter", "bar":
-			var w := 3.6 if k == "counter" else 5.0; t.box(Vector3(0, .5, 0), Vector3(w, 1.0, .7), W.darkened(.15) if k == "bar" else Color("3f5f7f")); t.box(Vector3(0, 1.03, 0), Vector3(w + .1, .07, .82), dk if k == "counter" else W.lightened(.2))
-			if k == "counter": t.box(Vector3(w * .3, 1.2, 0), Vector3(.4, .26, .36), dk)
-		"fryer": t.box(Vector3(0, .5, 0), Vector3(2.2, 1.0, .7), Color("cfd6e4")); t.box(Vector3(0, 1.02, 0), Vector3(1.9, .03, .5), Color("c98a2a")); t.box(Vector3(0, 2.3, 0), Vector3(2.2, .5, .7), Color("aeb6c8"), Vector2(.7, .7))
-		"board": t.box(Vector3(0, 1.9, .06), Vector3(4.2, 1.5, .06), W); t.box(Vector3(0, 1.9, .09), Vector3(4.0, 1.32, .05), Color("23503f")); for i in 5: t.box(Vector3(-1.2 + (i % 2) * .4, 2.3 - i * .2, .12), Vector3(1.2 + (i * 7 % 3) * .4, .04, .01), wh)
-		"noticeb": t.box(Vector3(0, 1.8, .1), Vector3(2.6, 1.5, .06), W); t.box(Vector3(0, 1.8, .13), Vector3(2.4, 1.3, .05), Color("c99a5a")); for i in 8: t.box(Vector3(-.9 + (i % 4) * .6, 2.1 - int(i / 4) * .6, .17), Vector3(.4, .48, .01), Color(["f4f1ea", "ffe11a", "ff9ecb"][i % 3]))
-		"lectern": t.box(Vector3(0, .55, 0), Vector3(.55, 1.1, .4), W.darkened(.1)); t.box(Vector3(0, 1.14, 0), Vector3(.65, .05, .5), W)
-		"slotm": var c := Color(["c4203c", "3f2f9a"][int(absf(t.xf.origin.x) * 10) % 2]); t.box(Vector3(0, .55, 0), Vector3(.8, 1.1, .7), c); t.box(Vector3(0, 1.45, -.08), Vector3(.8, .75, .5), c.lightened(.1)); t.kind = 5; t.box(Vector3(0, 1.45, .18), Vector3(.62, .42, .02), Color("c9a86a")); t.box(Vector3(0, 1.95, -.05), Vector3(.8, .24, .5), Color("c99a20")); for i in 3: t.kind = 0; t.box(Vector3(-.19 + i * .19, 1.45, .2), Vector3(.15, .3, .02), Color(["ff4f5e", "19808a", "3f63c9"][i]))
-		"roul", "bjt":
-			var w := 2.8 if k == "roul" else 2.4; t.box(Vector3(0, .42, 0), Vector3(w * .6, .84, .5), W.darkened(.35)); t.box(Vector3(0, .88, 0), Vector3(w, .1, 1.35), W.darkened(.1)); t.box(Vector3(0, .94, 0), Vector3(w - .16, .03, 1.2), Color("1f7a4a"))
-			if k == "roul": t.cyl(Vector3(-.8, .94, 0), Vector3(-.8, 1.06, 0), .5, .46, 18, Color("7a4a22")); t.cyl(Vector3(-.8, 1.06, 0), Vector3(-.8, 1.07, 0), .4, .4, 18, Color("b3202f"))
-			else: for i in 4: t.box(Vector3(-.5 + i * .28, .965, .1), Vector3(.18, .01, .26), wh)
-		"cage": t.box(Vector3(0, .5, 0), Vector3(3, 1.0, .5), W.darkened(.3)); for i in 16: t.box(Vector3(-1.45 + i * .19, 1.7, 0), Vector3(.03, 1.4, .03), Color("c9a020"))
-		"pillar": t.cyl(Vector3(0, 0, 0), Vector3(0, .35, 0), .34, .28, 10, Color("c9a020")); t.cyl(Vector3(0, .35, 0), Vector3(0, 3.5, 0), .2, .2, 10, Color("2a0a1c")); t.cyl(Vector3(0, 3.45, 0), Vector3(0, 3.8, 0), .28, .4, 10, Color("c9a020")); t.kind = 5; t.cyl(Vector3(0, 1.9, 0), Vector3(0, 2.0, 0), .23, .23, 10, Color("d02f6a")); t.cyl(Vector3(0, 2.2, 0), Vector3(0, 2.25, 0), .23, .23, 10, Color("19a0b0"))
-		"chand": t.kind = 5; for i in 12: t.ball(Vector3(cos(i * TAU / 12) * 1.2, 3.5, sin(i * TAU / 12) * 1.2), Vector3.ONE * .09, Color("c9a060"), 5, 3)
-		"dj": t.box(Vector3(0, .55, 0), Vector3(2.4, 1.1, .7), dk); t.kind = 5; for i in 9: t.box(Vector3(-1.0 + i * .25, .3 + (i * 5 % 4) * .1, .36), Vector3(.16, .3 + (i * 7 % 4) * .15, .02), Color(["d02f6a", "19a0b0", "c9a020"][i % 3]))
-		"tread": t.box(Vector3(0, .12, 0), Vector3(.7, .2, 1.8), dk); t.box(Vector3(0, .75, -.8), Vector3(.08, 1.2, .08), Color("cfd6e4")); t.box(Vector3(0, 1.35, -.75), Vector3(.7, .3, .08), dk)
-		"bagp": t.cyl(Vector3(0, .7, 0), Vector3(0, 1.9, 0), .22, .22, 12, Color("b3202f")); t.cyl(Vector3(0, 1.9, 0), Vector3(0, 3.7, 0), .015, .015, 4, dk)
-		"bench": t.box(Vector3(0, .42, 0), Vector3(2, .08, .45), Color("5d6274")); t.box(Vector3(0, .2, 0), Vector3(1.7, .4, .1), dk)
-		"ward": t.box(Vector3(0, .5, 0), Vector3(1.0, .14, 2.0), Color("cfd6e4")); t.box(Vector3(0, .62, .1), Vector3(.94, .14, 1.8), wh); t.box(Vector3(0, .68, .4), Vector3(.98, .1, 1.1), Color("7fc4cc")); t.box(Vector3(0, .72, -.7), Vector3(.6, .12, .34), wh); t.box(Vector3(.75, .5, -.8), Vector3(.4, 1.0, .4), wh)
-		"crate": t.box(Vector3(0, .8, 0), Vector3(1.6, 1.6, 1.6), Color("b98f62")); t.box(Vector3(0, .8, 0), Vector3(1.66, .16, 1.66), Color("8a6440")); t.box(Vector3(0, 1.55, 0), Vector3(1.66, .14, 1.66), Color("8a6440"))
-	t.kind = 0; t.noline = 0
+## Every frame: walls between the camera and the player go down, and nothing tall hides him.
+func see(cam: Vector3, who: Vector3, dt: float) -> void:
+	var c := cam - World.IN; var p := who - World.IN; var over := c.y > 7.0; mat.set_shader_parameter("eye", cam); mat.set_shader_parameter("hero", Vector4(who.x, who.y + 1.0, who.z, 0.0 if over or dark_peek else 1.0))
+	for l in shades: l[0].visible = not over and (l[1] as Vector3).distance_to(c) > (4.6 if hi < 3 else 5.6)
+	for q in sides:
+		var a: float = (c - q.at).dot(q.n); var b: float = (p - q.at).dot(q.n); var down: bool = over or (a < -.02) != (b < 0.0)
+		q.cut = move_toward(q.cut, 1.0 if down else 0.0, dt * 4.2); var h := lerpf(hi + .3, .222, smoothstep(0.0, 1.0, q.cut)); if h != q.get("h", -1.0): q.h = h; for n in q.nodes: n.set_instance_shader_parameter("lop", World.IN.y + h)
+var dark_peek := false
+
+## Free places to stand, for looking round.
+func nooks(r: RandomNumberGenerator) -> Array:
+	var o := []
+	for i in 400:
+		if o.size() >= 9: break
+		var c := Vector3(r.randf_range(-size.x * .5 + .5, size.x * .5 - .5), 0, r.randf_range(-size.y * .5 + .5, size.y * .5 - 1.4))
+		if plan.can_stand(Vector2(c.x, c.z)) and o.all(func(q): return q.distance_to(c) > 1.7) and c.distance_to(spawn) > 1.6: o.append(c)
+	return o
+
+## Surfaces things get left on: height and where
+const TOPS := {drawers = [.835, 0, 0], drawers_t = [1.115, 0, 0], sideboard = [.765, .30, 0], coffee_w = [.44, .02, -.06], coffee_g = [.405, .42, .18], coffee_c = [.375, .28, -.02], desk = [.765, .28, -.1], table = [.775, .40, -.24], table_s = [.775, -.16, -.12], island = [.955, .15, -.2], piano = [1.28, -.3, .12], bed1 = [.62, .1, -.5], bed2 = [.66, -.2, -.3], bed3 = [.70, .4, -.3], bed_mat = [.36, .1, -.4], bed_iron = [.62, .2, -.5], bed_four = [.70, .3, -.3], boxes = [.67, .05, .02], record = [.69, .2, -.1], table_l = [.78, .1, .2], fire_t = [1.2, .25, .0], fire_s = [1.33, .1, 0], fire_m = [1.22, .2, 0]}
+const RUMMAGE := {drawers = "SEARCH THE DRAWERS", drawers_t = "SEARCH THE DRAWERS", wardrobe = "SEARCH THE WARDROBE", wardrobe_b = "SEARCH THE WARDROBE", lamp_n = "SEARCH THE BEDSIDE", sideboard = "SEARCH THE SIDEBOARD", cabinet_g = "SEARCH THE CABINET", desk = "SEARCH THE DESK", kitchen = "CHECK THE BISCUIT TIN", kitchen_s = "CHECK THE BISCUIT TIN", kitchen_m = "CHECK THE BISCUIT TIN", kitchen2 = "CHECK THE BISCUIT TIN"}
+func _loot(tier: int) -> void:
+	var tops := []; var n := 4 + mini(tier, 4)
+	for it in layout: if TOPS.has(it[0]): tops.append(it)
+	tops.shuffle()
+	for it in tops:
+		if n <= 0: break
+		var k: String = DB.HOUSE_LOOT[tier].pick_random(); if k == "tv" and not it[0] in ["sideboard", "drawers", "drawers_t"]: k = "tablet"
+		if k == "art": continue
+		var q: Array = TOPS[it[0]]; var x := Plan.xf(it[1], it[2], it[3]) * Transform3D(Basis(Vector3.UP, randf_range(-.4, .4) if k != "tv" else 0.0), Vector3(q[1] if k != "tv" else 0.0, q[0], q[2])); n -= 1; _take(k, x)
+	for h in plan.hang: # pictures worth having hang where the pictures hang
+		if tier >= 3 and h[2] in ["pic_abs", "pic_por"] and randf() < .6: var q := _side_of(h[0], h[1]); var x := _on(q, "l_art", h[3], .02); _take("art", x)
+	for it in layout: if RUMMAGE.has(it[0]): var c := Plan.rect_of(it[0], it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = RUMMAGE[it[0]], act = "rummage", r = maxf(foot(it[0]).x * .4, .3) + .75, room = room_at(p)})
+func _take(k: String, x: Transform3D) -> void:
+	var mi := _mesh([[Street.raw("rooms", "l_" + k), x]]); mi.set_instance_shader_parameter("glint", 1.0); var p := x.origin; p.y = 0; pts.append({pos = p, label = "TAKE " + (DB.LOOT[k][0] as String).to_upper(), act = "loot:" + k, r = 1.35, node = mi, room = room_at(p + x.basis.z * -.3), first = true})

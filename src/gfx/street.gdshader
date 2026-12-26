@@ -6,8 +6,13 @@ global uniform float wet;
 uniform sampler2DArray surf : filter_linear_mipmap, repeat_enable;
 uniform sampler2D leaf : filter_linear_mipmap, repeat_enable;
 varying float dab;
+uniform vec3 pal[6] : source_color; // indoors: this home's own colours (kinds 40 to 45)
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 instance uniform float ph = 0.0;
+instance uniform float lop = 1000000.0; // cut off above this height (walls that get out of the way indoors)
+instance uniform float glint = 0.0;     // worth taking
+uniform vec4 hero = vec4(0.0);          // indoors: where he stands, so that nothing hides him
+uniform vec3 eye = vec3(0.0);
 instance uniform vec4 pose = vec4(1.0, 0.0, 0.0, 0.0); // birds: folded 0..1, head down 0..1, beat phase, beat size
 varying flat float kind;
 varying flat float aux;
@@ -20,6 +25,7 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void vertex() {
 	kind = floor(CUSTOM1.x * 255.0 + 0.5); aux = CUSTOM1.y * 2.55; raw = CUSTOM0.rgb; paint = lin(CUSTOM0.rgb); shade = CUSTOM0.a;
+	if (kind >= 40.0) { int q = int(kind) - 40; paint = pal[q] * (CUSTOM0.r / 0.8) * (CUSTOM0.r / 0.8); kind = (q == 2 || q == 5) ? 8.0 : 0.0; }
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	if (kind == 14.0) { float go = smoothstep(-0.2, 0.5, sin(TIME * 0.55 + ph * 6.3)); float b = sin(TIME * 8.5 + ph * 20.0) * go; float ax = abs(VERTEX.x); VERTEX.y += ax * (0.16 + 0.42 * b) + max(ax - 0.35, 0.0) * (0.55 * cos(TIME * 8.5 + ph * 20.0) * go - 0.30); VERTEX.y -= 0.03 * b; }
 	if (kind == 15.0) {
@@ -45,6 +51,8 @@ vec3 bond(vec2 p, vec2 sz, float joint, float wob, float a) {
 	return vec3(ln, h21(id + 7.3), h21(id * 1.7 + 31.0));
 }
 void fragment() {
+	if (wp.y > lop) discard;
+	if (hero.w > 0.5) { vec3 d = hero.xyz - eye; float L = length(d); d /= L; float t = dot(wp - eye, d); float r = length(wp - eye - d * t); if (t < L - 0.75 && r < 0.62) { float k = smoothstep(0.62, 0.40, r) * smoothstep(L - 0.75, L - 1.1, t) * 1.05; if (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) < k) discard; } }
 	vec3 c = paint; vec3 em = vec3(0.0); ROUGHNESS = 1.0; SPECULAR = 0.0;
 	vec3 rv = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	vec2 tp = abs(wn.y) > 0.6 ? wp.xz : vec2(wp.x + wp.z, wp.y); float a = max(length(dFdx(tp)), length(dFdy(tp))) * 0.7 + 0.0004;
@@ -87,6 +95,7 @@ void fragment() {
 	c *= mix(vec3(0.44, 0.45, 0.52), vec3(1.0), smoothstep(0.12, 0.98, sh));
 	if (aux > 0.01 && kind != 11.0) em += c * aux * mix(vec3(0.40, 0.42, 0.43), vec3(1.15, 0.92, 0.66), night);
 	if (kind == 10.0) c += vec3(0.42, 0.50, 0.55) * smoothstep(0.35, 0.60, rv.y) * 0.22 * (1.0 - night);
+	em += glint * (0.5 + 0.5 * sin(TIME * 5.0)) * (vec3(0.10, 0.34, 0.40) + fres * vec3(0.5, 1.1, 1.2));
 	ALBEDO = c; EMISSION = em; if (!FRONT_FACING) NORMAL = -NORMAL;
 }
 void light() {

@@ -6,6 +6,9 @@ func _ready() -> void:
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(80, 80); g.mesh = pm; var gm := StandardMaterial3D.new(); gm.albedo_color = Color("8fa38a"); g.material_override = gm; add_child(g)
 	var f := OS.get_environment("FILE"); Street._index(f); var ks: Array = Street._f[f].man.keys(); var per := int(OS.get_environment("PER")) if OS.has_environment("PER") else 24; var n := int(OS.get_environment("KEY")) * per; if OS.has_environment("ONLY"): ks = OS.get_environment("ONLY").split(","); n = 0
 	var half := float(OS.get_environment("HALF")) if OS.has_environment("HALF") else 11.0; var x := -half; var z := 0.0; var deep := 0.0; var row := []
+	var pal := OS.get_environment("PAL") if OS.has_environment("PAL") else "4f7f94,d8c8a8,b98a58,dfe4e2,e0a94a,4a3a30"; var pc := []
+	for c in pal.split(","): pc.append(Color(c))
+	Mats.named("street").set_shader_parameter("pal", pc)
 	for k in ks.slice(n, n + per):
 		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh(f, k); var bb := mi.mesh.get_aabb(); var sw := bb.size.x + .7
 		if x + sw > half: x = -half; z += deep + 1.2; deep = 0.0

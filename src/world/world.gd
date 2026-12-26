@@ -76,6 +76,7 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	if not live: return
 	_camera(dt); weather_t -= dt
+	if inside: inside.see(cam.global_position, player.global_position, dt)
 	if weather_t < 0: # maritime climate
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
 	dn.apply(G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
@@ -372,7 +373,8 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	busyact = true
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	if inside: inside.queue_free()
-	inside = Interior.new(); add_child(inside); inside.position = IN; var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
+	inside = Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
+	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	if wipe: await UI.open_wipe(.34)
@@ -411,7 +413,12 @@ func _context() -> void:
 	if player.car: pass
 	elif inside:
 		var b = null; var bd := 99.0
-		for q in inside.pts: var d: float = Vector2(q.pos.x + IN.x - pp.x, q.pos.z + IN.z - pp.z).length() - q.r; if d < 0 and d < bd: bd = d; b = q
+		var at = inside.room_at(pp - IN)
+		for q in inside.pts:
+			var d: float = Vector2(q.pos.x + IN.x - pp.x, q.pos.z + IN.z - pp.z).length() - q.r
+			if d >= 0 or (q.get("room", -1) != -1 and q.room != at): continue
+			if q.get("first", false): d -= 2.0
+			if d < bd: bd = d; b = q
 		if b:
 			o.append([b.label, b.act, b, UI.PAPER if b.act != "exit" else UI.ACID])
 			if b.act in ["shop:chippy", "shop:cafe", "shop:kebab", "shop:offie", "pawn", "bank"] and burgle.is_empty(): o.append(["HOLD THEM UP", "holdup:" + in_key, b, UI.CORAL])

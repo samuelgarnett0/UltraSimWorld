@@ -40,7 +40,8 @@ static func colours() -> Array: # coat lining cyan tee trouser shoe sole tread l
 	return ["363947", "262a36", "3fb4c0", "e9edf2", "2f2f35", "ffffff", "dfe3ea", "8b909c", "a9afbd", "a8afbd", "37445a", "7d8088", "101015", "18181d"]
 
 func build(l: Dictionary) -> void:
-	look = l.duplicate(); if skel: return
+	look = l.duplicate()
+	if skel: fit(); return
 	var d := data(); skel = Skeleton3D.new(); skel.name = "S"; add_child(skel)
 	for i in d.bones.size():
 		skel.add_bone(d.bones[i]); _ix[d.bones[i]] = i; var pa := int(d.par[i]); if pa >= 0: skel.set_bone_parent(i, pa)
@@ -48,18 +49,32 @@ func build(l: Dictionary) -> void:
 		skel.set_bone_rest(i, Transform3D(Basis(), p)); skel.set_bone_pose_position(i, p)
 	mi = MeshInstance3D.new(); mi.name = "M"; mi.mesh = d.body; mi.skin = d.skin; mf = MeshInstance3D.new(); mf.name = "F"; mf.mesh = d.face; mf.skin = d.skin
 	for m in [mi, mf]: skel.add_child(m); m.skeleton = NodePath(".."); m.extra_cull_margin = 1.0
-	cloth = ShaderMaterial.new(); cloth.shader = Mats.shader("hero_cloth"); cloth.set_shader_parameter("atlas", load("res://assets/hero/atlas.png")); var cs := []; for c in colours(): cs.append(Color(c))
-	var ft: Dictionary = l.get("fit", {}); for k in ft: if k != "hair": var o: Dictionary = Look.FIT[k][int(ft[k]) % Look.FIT[k].size()][1]; for i in o: cs[i] = Color(o[i])
-	while cs.size() < 16: cs.append(Color.BLACK)
-	cloth.set_shader_parameter("base", cs)
+	cloth = ShaderMaterial.new(); cloth.shader = Mats.shader("hero_cloth"); cloth.set_shader_parameter("atlas", load("res://assets/hero/atlas.png"))
 	cloth.set_shader_parameter("prop", [Vector4(420, .16, .22, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, .3, 2), Vector4(620, .05, 0, 0), Vector4(460, .16, .14, 0), Vector4(0, 0, .25, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 0, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 1, 1), Vector4(300, .20, .20, 0), Vector4(260, .22, .1, 0), Vector4.ZERO, Vector4(0, 0, .4, 0), Vector4.ZERO, Vector4.ZERO])
-	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair"); var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; if hc.size() == 2: hair.set_shader_parameter("base", Color(hc[0])); hair.set_shader_parameter("sheen", Color(hc[1]))
+	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair"); fit()
 	face = ShaderMaterial.new(); face.shader = Mats.shader("hero_skin"); face.set_shader_parameter("tex", load("res://assets/hero/face.png"))
 	eyes = ShaderMaterial.new(); eyes.shader = Mats.shader("hero_eyes"); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes.png")); body = cloth
 	mi.set_surface_override_material(0, cloth); mi.set_surface_override_material(1, hair); mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
 	hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R
 	ap = AnimationPlayer.new(); add_child(ap); if not _lib: _lib = Anims.library()
 	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); play("idle")
+
+## Put on whatever look.fit says: colours, patterns, bag, hair. Works on someone already standing there.
+func fit() -> void:
+	var cs := []; var pt := []; var pc := []; var ft: Dictionary = look.get("fit", {})
+	for c in colours(): cs.append(Color(c))
+	while cs.size() < 16: cs.append(Color.BLACK)
+	for i in 16: pt.append(Vector4.ZERO); pc.append(Color.WHITE)
+	for k in ft:
+		if k == "hair" or not Look.FIT.has(k): continue
+		var e: Array = Look.FIT[k][int(ft[k]) % Look.FIT[k].size()]; var o: Dictionary = e[1]
+		for i in o:
+			if o[i] == "": pt[i] = Vector4(-1, 0, 0, 0)
+			else: cs[i] = Color(o[i])
+		if e.size() > 3: var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
+	cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
+	cloth.set_shader_parameter("recolour", Vector3(1.0 if int(ft.get("trim", 0)) > 0 else 0.0, 1.0 if int(ft.get("trainers", 0)) > 0 else 0.0, 0.0 if int(ft.get("trim", 0)) == 7 else 1.0))
+	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
 
 func emote(m: float) -> void: mood = m; feel = "rest" if absf(m) < .2 else ("smile" if m > 0 else "sad")
 func wince(t := .6) -> void: _wince = t

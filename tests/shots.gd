@@ -226,3 +226,22 @@ func s_climb(w: World) -> void:
 		im.append(get_viewport().get_texture().get_image()); RenderingServer.render_loop_enabled = false; await get_tree().create_timer(float(q[2]) if q.size() > 2 else .10).timeout
 	RenderingServer.render_loop_enabled = true; var W: int = im[0].get_width(); var H: int = im[0].get_height(); var o := Image.create(W * 4, H * 2, false, im[0].get_format()); for i in 8: o.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i((i % 4) * W, (i / 4) * H))
 	o.save_png("res://shots/strip_climb_%s.png" % OS.get_environment("KEY").replace(",", "_"))
+
+## The changing room. KEY: tab, then what to try on; or "hair,3"
+func s_wear(w: World) -> void:
+	await street(w); G.s.cash = 260.0; var q := OS.get_environment("KEY").split(","); var hd: bool = q[0] == "hair"; await w.go_in("barber" if hd else "clothes", w.town.places["barber" if hd else "clothes"], 0, -1, false, false); w.player.position = World.IN + Vector3(.4, 0, 1.2); for i in 10: await get_tree().physics_frame
+	Wardrobe.open(w, true, hd); await get_tree().process_frame; var m: Wardrobe = null; for n in UI.find_children("*", "Control", true, false): if n is Wardrobe: m = n
+	if not hd: m._tab(int(q[0]))
+	if q.size() > 1: m._pick("hair" if hd else ("*" if q[0] == "0" else Wardrobe.PARTS[int(q[0])][1]), int(q[1]))
+	for i in 150: await get_tree().process_frame
+
+## Inside a home. KEY: tier, house id[, room number[, yaw degrees[, hour]]]; room -1 looks down on the lot
+func s_inn(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); G.s.min = 60.0 * (float(q[4]) if q.size() > 4 else 13.0); await street(w); w.live = true; await w.go_in("home", w.town.places.flat, int(q[0]), -2 if int(q[1]) == -2 else -1, q.size() > 5, false, int(q[1])); var P := w.inside.plan; var i := int(q[2]) if q.size() > 2 else 0
+	print("LOG rooms ", P.rooms.map(func(r): return r.k), " cls ", P.cls, " ", w.inside.style, " pieces ", w.inside.layout.size(), " ok ", P._walkable(w.inside.layout))
+	if i < 0: w.player.visible = false; var h := maxf(P.size.y * 1.25, P.size.x * .85); w.cam_over = [Transform3D(Basis(), World.IN + Vector3(0, h * 1.45, h * .95)).looking_at(World.IN + Vector3(0, 0, .2)), 38.0]
+	else:
+		var rr: Rect2 = P.rooms[i].r; var c := rr.get_center(); var b := 9.0; var bp := c
+		for x in 12: for z in 12: var p := rr.position + rr.size * Vector2((x + .5) / 12.0, (z + .5) / 12.0); if P.can_stand(p) and p.distance_to(c + Vector2(0, .5)) < b: b = p.distance_to(c + Vector2(0, .5)); bp = p
+		w.player.position = World.IN + Vector3(bp.x, 0, bp.y); w.cam_yaw = deg_to_rad(float(q[3]) if q.size() > 3 else 0.0); w.player.rotation.y = w.cam_yaw + .5; w.cam_pitch = -.32
+	for n in 40: await get_tree().process_frame

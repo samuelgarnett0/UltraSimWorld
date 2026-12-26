@@ -69,7 +69,7 @@ func apply(hour: float, focus: Vector3) -> void:
 	env.ambient_light_color = mx.call(6).lerp(Color("8a94b8"), g * .4 * (1.0 - night)); env.ambient_light_energy = lerpf(a[7], b[7], t) * lerpf(1.0, 1.15, g)
 	env.fog_light_color = mx.call(3).lerp(mx.call(2), .45).lerp(grey, g * .8); env.fog_depth_begin = lerpf(lerpf(28, 40, night), 8, g); env.fog_depth_end = lerpf(lerpf(520, 800, night), 220, g)
 	if indoor:
-		sun.light_energy = .62; sun.light_color = Color("fff3e0"); sun.look_at_from_position(focus + Vector3(5, 12, 4), focus, Vector3.UP); env.ambient_light_color = Color("b4bccb"); env.ambient_light_energy = 1.15; night = 0.0
+		var dk := smoothstep(.3, .9, night); sun.light_energy = lerpf(.95, .22, dk); sun.light_color = Color("fff0d8").lerp(Color("9fb8e0"), dk); sun.look_at_from_position(focus + Vector3(-4.5, 11, -5.5), focus, Vector3.UP); env.ambient_light_color = Color("b9c6d2").lerp(Color("6f7fa6"), dk); env.ambient_light_energy = lerpf(.92, .74, dk); night = 0.0
 		env.background_mode = Environment.BG_COLOR; env.background_color = Color("0b1029"); env.fog_enabled = false
 	else: env.background_mode = Environment.BG_SKY; env.fog_enabled = true
 	var sm2 := Mats.named("sea"); sm2.set_shader_parameter("tint", mx.call(2).lerp(mx.call(3), .3) * .75); sm2.set_shader_parameter("tint_amt", smoothstep(.0, .35, night) * (1.0 - smoothstep(.7, 1.0, night)) * .6)
