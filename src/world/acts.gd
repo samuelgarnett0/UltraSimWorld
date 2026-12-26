@@ -3,7 +3,7 @@ extends Node
 ## What every context button does: work, study, shopping, crime, property, business, court and the phone.
 
 const BURG_LVL := [1, 1, 12, 25, 40, 60, 60]
-const CHAT := [["Seagull had my entire battered sausage. Eye contact the whole time.", "Forty years I've lived here. It's always been about to get better."], ["You're from Gull Court? Christ. Is the lift still a toilet?"], ["Hopkins still teaching up the college? He told my brother he'd be dead by thirty. He's a dentist."], ["Don't go down Gallows Lane after dark. Actually, don't go down it before dark either."], ["They've put the parking up to four quid an hour. FOUR. For Wexmouth."], ["My nan won eight grand at the Gilded Gull. Then she lost eleven."], ["Is it raining? I can't tell any more. I think it's just the air."], ["Everyone's skint. Everyone. Except whoever's buying all those bloody villas."], ["You've got a kind face. Tired as fuck, but kind."], ["Second home, that one. And that one. And that one. Lights off till August."], ["I did a degree at forty-six. Best thing I ever did. Apart from leaving Keith."], ["If you see Clive the copper, tell him the mannequin sends its regards."]]
+const CHAT := [["Seagull had my entire battered sausage. Eye contact the whole time.", "Forty years I've lived here. It's always been about to get better."], ["You're from Gull Court? Christ. Is the lift still a toilet?"], ["Hopkins still teaching up the college? He told my brother he'd be dead by thirty. He's a dentist."], ["Don't go down Gallows Lane after dark. Actually, don't go down it before dark either."], ["They've put the parking up to four quid an hour. FOUR. For Weymouth."], ["My nan won eight grand at the Gilded Gull. Then she lost eleven."], ["Is it raining? I can't tell any more. I think it's just the air."], ["Everyone's skint. Everyone. Except whoever's buying all those bloody villas."], ["You've got a kind face. Tired as fuck, but kind."], ["Second home, that one. And that one. And that one. Lights off till August."], ["I did a degree at forty-six. Best thing I ever did. Apart from leaving Keith."], ["If you see Clive the copper, tell him the mannequin sends its regards."]]
 const HOUSES := {"terrace": "Two up, two down, one drain", "semi": "Room to swing a medium cat"}
 var w: World
 
@@ -165,7 +165,7 @@ func enrol() -> void:
 			elif c.need != "" and not (c.need in G.s.quals): why = "Needs " + DB.COURSES[c.need].name
 			elif G.lvl(c.subj) < c.lvl: why = "Needs %s %d" % [DB.SKILLS[c.subj][0], c.lvl]
 			it.append({t = c.name.to_upper(), sub = why if why != "" else "%d classes, then an exam. %s" % [c.classes, c.blurb], right = "FREE" if c.fee == 0 else G.gbp(_fee(k)), off = why != "", tick = done or G.s.course.id == k})
-		var i := await UI.menu("Wexmouth College", it, {hue = UI.TEAL, sub = "Mr Hopkins looks up. 'Oh. You.'", w = .70})
+		var i := await UI.menu("Weymouth College", it, {hue = UI.TEAL, sub = "Mr Hopkins looks up. 'Oh. You.'", w = .70})
 		if i < 0: return
 		var k: String = ks[i]; var c: Dictionary = DB.COURSES[k]
 		if G.s.course.id == k: UI.toast("Already enrolled: %d of %d classes done" % [G.s.course.done, c.classes]); continue
@@ -224,7 +224,7 @@ func shop(place: String) -> void:
 		if f[2] > 15: G.s.stats.meals += 1
 		G.advance(12); UI.toast(["Hits the spot.", "Tastes of vinegar and hope.", "You barely chewed.", "Worth every penny. Nearly."].pick_random())
 func cook(item: String) -> void:
-	if G.s.food <= 0: await UI.note("Bare cupboards", "Half an onion and a sachet of ketchup. Buy a weekly shop from Costless."); return
+	if G.s.food <= 0: await UI.note("Bare cupboards", "Half an onion and a sachet of ketchup. Buy a weekly shop from Fresh & Save."); return
 	var it := []
 	for c in DB.COOK: it.append({t = c[0].to_upper(), sub = "Fills %d, fun %d" % [c[2], c[3]], right = "LV %d" % c[1], off = G.lvl("cooking") < c[1]})
 	var i := await UI.menu("Cook", it, {sub = "Ingredients for %d meals" % G.s.food})
@@ -344,7 +344,7 @@ func supplier() -> void:
 			var g: String = ["lockpick", "knife", "pistol"][i - 3]
 			if G.pay_street([20.0 if fr >= 3 else 35.0, 40.0, 1450.0][i - 3]): G.s.inv[g] = 1; UI.toast("Got: " + DB.GEAR[g][0])
 func house(b: Dictionary) -> void:
-	var p := G.prop_price(b); var i := await UI.menu(b.addr, [{t = "SHORTLIST IT", sub = "Then see Hartley & Crumb, High Street"}, {t = "WALK ON"}], {hue = UI.TEAL, info = "%s, %s.\n\nAsking %s. Deposit %s with a mortgage, then about %s a week. Would let for around %s a week." % [b.kind.capitalize(), ["a cupboard with ambitions", "small and honest", "a proper family home", "harbour views if you lean", "a slice of the seafront", "more bathrooms than friends", "an actual lighthouse"][b.tier], G.gbp(p), G.gbp(p * G.deposit()), G.gbp(p * .011), G.gbp(p * .015)]})
+	var p := G.prop_price(b); var i := await UI.menu(b.addr, [{t = "SHORTLIST IT", sub = "Then see Hartley & Crumb, St. Mary Street"}, {t = "WALK ON"}], {hue = UI.TEAL, info = "%s, %s.\n\nAsking %s. Deposit %s with a mortgage, then about %s a week. Would let for around %s a week." % [b.kind.capitalize(), ["a cupboard with ambitions", "small and honest", "a proper family home", "harbour views if you lean", "a slice of the seafront", "more bathrooms than friends", "an actual lighthouse"][b.tier], G.gbp(p), G.gbp(p * G.deposit()), G.gbp(p * .011), G.gbp(p * .015)]})
 	if i == 0: G.s.flags.short = b.id; UI.toast("On your shortlist"); G.s.track = "house1" if not ("house1" in G.s.goals) else G.s.track
 func burgle(b: Dictionary) -> void:
 	var need: int = BURG_LVL[b.tier]
@@ -388,7 +388,7 @@ func court() -> void:
 	for k in v.names: ch.append({t = k.to_upper(), right = "x%d" % v.names[k] if v.names[k] > 1 else ""})
 	ch.append({t = "PLEAD GUILTY", sub = "A quarter off", col = UI.ACID}); ch.append({t = "FIGHT IT", sub = "Law level %d. Win and you walk. Lose and it's a third more." % G.lvl("law"), col = UI.TEAL})
 	var i := -1
-	while i < v.names.size(): i = await UI.menu("Wexmouth Crown Court", ch, {back = false, hue = Color("3f7bff"), sub = "The charges against %s" % G.s.name})
+	while i < v.names.size(): i = await UI.menu("Weymouth Crown Court", ch, {back = false, hue = Color("3f7bff"), sub = "The charges against %s" % G.s.name})
 	var k := .75
 	if i == v.names.size() + 1:
 		var sc := await Mini.play("quiz", {cat = "law", n = 5, time = 10})
@@ -456,7 +456,7 @@ func estate() -> void:
 			var lo := 1e12
 			for b in by[k]: lo = minf(lo, G.prop_price(b))
 			it.append({t = ts[k].to_upper(), sub = "%d for sale" % by[k].size(), right = "from " + G.gbp(lo)})
-		var i := await UI.menu("Homes for sale", it, {hue = UI.TEAL, sub = "Every front door in Wexmouth is on the market.", w = .6})
+		var i := await UI.menu("Homes for sale", it, {hue = UI.TEAL, sub = "Every front door in Weymouth is on the market.", w = .6})
 		if i < 0: return
 		if sh >= 0 and i == 0: await _offer(w.town.buildings[sh]); continue
 		var k: int = tk[i - (1 if sh >= 0 else 0)]; var L: Array = by[k]; L.sort_custom(func(a, b): return a.price < b.price); L = L.slice(0, 40); var lt := []
@@ -477,7 +477,7 @@ func portfolio() -> void:
 	while true:
 		var ids: Array = G.s.props.keys(); var it := []
 		for id in ids: var p: Dictionary = G.s.props[id]; it.append({t = p.addr.to_upper(), sub = ("Home" if str(G.s.home) == str(id) else ("Let out" if p.let else "Empty")) + ("   Mortgage left: " + G.gbp(p.mort) if p.mort > 0 else "   Owned outright"), right = G.gbp(p.price), tick = str(G.s.home) == str(id)})
-		if it.is_empty(): await UI.note("Property", "You rent Flat 2B, Gull Court. %s a week, damp included. Hartley & Crumb on the High Street will sell you any house in town." % G.gbp(G.s.rent_due)); return
+		if it.is_empty(): await UI.note("Property", "You rent Flat 2B, Gull Court. %s a week, damp included. Hartley & Crumb on the St. Mary Street will sell you any house in town." % G.gbp(G.s.rent_due)); return
 		var i := await UI.menu("Property", it, {hue = UI.TEAL, w = .62})
 		if i < 0: return
 		var id: String = ids[i]; var p: Dictionary = G.s.props[id]; var here: bool = str(G.s.home) == str(id)
@@ -523,7 +523,7 @@ func biz(k: String) -> void:
 			6: if await UI.yes("Sell " + d.name + "?", "You'll get %s." % G.gbp(d.price * (.75 + b.upg * .12)), "SELL", "KEEP IT"): G.earn(d.price * (.75 + b.upg * .12), false, true); G.s.biz.erase(k); return
 func bank() -> void:
 	while true:
-		var i := await UI.menu("Wexmouth Savings", [{t = "PAY IN ALL CASH", right = G.gbp(G.s.cash), off = G.s.cash <= 0}, {t = "WITHDRAW £50", off = G.s.bank < 50}, {t = "WITHDRAW £500", off = G.s.bank < 500}, {t = "PAY IN DIRTY CASH", sub = "They count it. They look at you. They count it again.", right = G.gbp(G.s.dirty), off = G.s.dirty <= 0, col = Color("ffc4d8")}], {hue = UI.TEAL, sub = "Balance " + G.gbp(G.s.bank)})
+		var i := await UI.menu("Weymouth Savings", [{t = "PAY IN ALL CASH", right = G.gbp(G.s.cash), off = G.s.cash <= 0}, {t = "WITHDRAW £50", off = G.s.bank < 50}, {t = "WITHDRAW £500", off = G.s.bank < 500}, {t = "PAY IN DIRTY CASH", sub = "They count it. They look at you. They count it again.", right = G.gbp(G.s.dirty), off = G.s.dirty <= 0, col = Color("ffc4d8")}], {hue = UI.TEAL, sub = "Balance " + G.gbp(G.s.bank)})
 		match i:
 			-1: return
 			0: G.s.bank += G.s.cash; G.s.cash = 0.0; Au.play("cash")

@@ -57,7 +57,7 @@ func _draw() -> void:
 	if wp != Vector3.INF: draw_arc(pt(wp), 20 + sin(t * 5) * 4, 0, TAU, 28, UI.ACID, 4)
 	var me := pt(w.outside_pos()); var y := w.player_yaw() if not w.inside else 0.0; var ar := PackedVector2Array()
 	for v in [Vector2(0, -18), Vector2(12, 13), Vector2(0, 6), Vector2(-12, 13)]: ar.append(me + v.rotated(-y))
-	draw_colored_polygon(ar, UI.CORAL); ar.append(ar[0]); draw_polyline(ar, UI.PAPER, 2.5); UI.ransom(self, "WEXMOUTH", Vector2(UI.margin(), 76), 52, 4)
+	draw_colored_polygon(ar, UI.CORAL); ar.append(ar[0]); draw_polyline(ar, UI.PAPER, 2.5); UI.ransom(self, "WEYMOUTH", Vector2(UI.margin(), 76), 52, 4)
 	var tx: String = "Tap anywhere to set a marker" if sel == "" else w.town.places[sel].name
 	if sel != "" and World.HOURS.has(sel): var h: Array = World.HOURS[sel]; tx += "   %02d:00 to %02d:00" % [h[0], h[1] % 24]
 	UI.slab(self, Rect2(UI.margin(), size.y - 62, UI.F_TITLE.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x + 56, 44), UI.ACID, 10, UI.INK); draw_string(UI.F_TITLE, Vector2(UI.margin() + 26, size.y - 31), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, 26, UI.INK)

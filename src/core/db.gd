@@ -13,7 +13,7 @@ const UNLOCKS := {
 	business = [[1, "Buy a burger van"], [8, "Shops and cafes"], [18, "Vape shop and barbers"], [30, "Nightclub"], [45, "Hotel"]],
 	law = [[1, "Know your rights: 1% shorter sentences per level"], [15, "Clerk jobs at Pike & Daughters"], [40, "Solicitor"], [60, "Partner"]],
 	charisma = [[1, "Chat to anyone"], [10, "Haggle: 5% better prices"], [25, "Haggle: 10% better prices"], [40, "Talk your way out of 1-star trouble"]],
-	medicine = [[1, "Porter at Wexmouth General"], [15, "Nurse"], [40, "Doctor"], [65, "Consultant"]],
+	medicine = [[1, "Porter at Weymouth General"], [15, "Nurse"], [40, "Doctor"], [65, "Consultant"]],
 	fitness = [[1, "Sprint"], [10, "+20% stamina"], [25, "+40% stamina"], [40, "Outrun most coppers"]],
 	strength = [[1, "Lift weights"], [10, "+10% melee damage"], [30, "+30% melee damage"], [50, "+50% melee damage"]],
 	cooking = [[1, "Beans on toast"], [8, "Spag bol"], [18, "Full English"], [30, "Sunday roast"], [45, "Beef wellington"]],
@@ -25,16 +25,16 @@ const UNLOCKS := {
 	pickpocket = [[1, "Loose change"], [8, "Wallets"], [18, "Phones"], [32, "Watches"], [50, "Jewellery"]],
 	burglary = [[1, "Terraces and flats"], [12, "Semis"], [25, "Harbour cottages"], [40, "Seafront townhouses"], [60, "Villas"]],
 	dealing = [[1, "Green"], [15, "Pills"], [35, "Powder"], [50, "Bulk supplier: 15% off"]],
-	holdups = [[1, "Corner shops"], [15, "Chippies and cafes"], [30, "Bookies-style pawn shop"], [50, "Wexmouth Savings"]],
+	holdups = [[1, "Corner shops"], [15, "Chippies and cafes"], [30, "Bookies-style pawn shop"], [50, "Weymouth Savings"]],
 	stealth = [[1, "Sneak"], [10, "Quieter footsteps"], [25, "Harder to spot"], [45, "Wanted level drops twice as fast"]]}
 
 const CAREERS := {
-	retail = {name = "Costless Supermarket", place = "costless", skill = "retail", game = "scan", start = 9, hours = 6, ranks = [["Cashier", 11.5, 1, ""], ["Supervisor", 14, 8, ""], ["Assistant Manager", 19, 20, ""], ["Store Manager", 29, 35, ""], ["Regional Manager", 48, 55, "alevel"]]},
+	retail = {name = "Fresh & Save Supermarket", place = "costless", skill = "retail", game = "scan", start = 9, hours = 6, ranks = [["Cashier", 10.42, 1, ""], ["Supervisor", 14, 8, ""], ["Assistant Manager", 19, 20, ""], ["Store Manager", 29, 35, ""], ["Regional Manager", 48, 55, "alevel"]]},
 	kitchen = {name = "The Salty Plaice", place = "chippy", skill = "cooking", game = "fry", start = 16, hours = 5, ranks = [["Chip Fryer", 11.5, 1, ""], ["Line Cook", 14.5, 10, ""], ["Head Chef", 24, 25, ""], ["Executive Chef", 42, 45, ""]]},
-	health = {name = "Wexmouth General", place = "hospital", skill = "medicine", game = "triage", start = 8, hours = 7, clean = true, ranks = [["Porter", 12.5, 1, ""], ["Nurse", 20, 15, "gcse"], ["Doctor", 46, 40, "deg_med"], ["Consultant", 88, 65, "deg_med"]]},
+	health = {name = "Weymouth General", place = "hospital", skill = "medicine", game = "triage", start = 8, hours = 7, clean = true, ranks = [["Porter", 12.5, 1, ""], ["Nurse", 20, 15, "gcse"], ["Doctor", 46, 40, "deg_med"], ["Consultant", 88, 65, "deg_med"]]},
 	tech = {name = "Saltwire Digital", place = "tech", skill = "tech", game = "memory", start = 9, hours = 7, ranks = [["Junior Developer", 18, 10, "gcse"], ["Developer", 30, 25, "alevel"], ["Senior Developer", 52, 55, "deg_cs"], ["CTO", 98, 75, "deg_cs"]]},
 	law = {name = "Pike & Daughters", place = "law", skill = "law", game = "quiz", start = 9, hours = 7, clean = true, ranks = [["Legal Clerk", 17, 15, "alevel"], ["Solicitor", 55, 40, "deg_law"], ["Partner", 115, 60, "deg_law"]]},
-	docks = {name = "Wexmouth Docks", place = "docks", skill = "strength", game = "lift", start = 6, hours = 6, ranks = [["Dock Labourer", 13.5, 1, ""], ["Crane Operator", 22, 18, ""], ["Harbour Master", 45, 45, ""]]}}
+	docks = {name = "Weymouth Docks", place = "docks", skill = "strength", game = "lift", start = 6, hours = 6, ranks = [["Dock Labourer", 13.5, 1, ""], ["Crane Operator", 22, 18, ""], ["Harbour Master", 45, 45, ""]]}}
 
 const COURSES := {
 	gcse = {name = "Maths & English Resits", fee = 0, need = "", lvl = 1, classes = 4, subj = "academics", blurb = "Prove Mr Hopkins wrong. Opens nursing and junior tech jobs."},
@@ -71,14 +71,14 @@ const FURN := { # name, price, footprint w,d, comfort need, amount
 
 const FRIENDS := {
 	priya = {name = "Priya Nair", role = "Till 4, future barrister", arc = "JUSTICE", col = "19d3c5", look = {sex = 1, skin = 5, hair = 9, hair_col = 0, eyes = 0, eye_col = 0, top = 11, top_col = 9, top_col2 = 7, legs = 0, legs_col = 1, glasses = 1, makeup = 1, height = .35, detail = 0, brow = 0},
-		perk = ["", "Swaps shifts: being late no longer costs you", "Teaches you: +10% Law & Academics XP", "Covers the fire door: Costless staff discount 25%", "Your barrister: sentences cut by a third"], place = "costless"},
+		perk = ["", "Swaps shifts: being late no longer costs you", "Teaches you: +10% Law & Academics XP", "Covers the fire door: Fresh & Save staff discount 25%", "Your barrister: sentences cut by a third"], place = "costless"},
 	dazza = {name = "Dazza Pike", role = "Flat 1B, 'import-export'", arc = "DEVIL", col = "5fd35f", look = {sex = 0, skin = 1, hair = 1, hair_col = 5, eyes = 1, eye_col = 3, top = 2, top_col = 1, top_col2 = 6, legs = 1, legs_col = 1, hat = 3, hat_col = 1, beard = 1, detail = 2, height = .6, weight = .2, brow = 3},
 		perk = ["Sells you Green", "Better cut: 8% off supply", "Lockpicks at mates' rates", "Tip-offs: undercover police flagged", "Knows a man: pistol for sale"], place = "flat"},
 	mags = {name = "Mags Orchard", role = "Head librarian, ex-professor", arc = "HERMIT", col = "c9a0ff", look = {sex = 1, skin = 0, hair = 10, hair_col = 10, eyes = 4, eye_col = 5, top = 6, top_col = 11, legs = 6, legs_col = 14, glasses = 2, makeup = 0, height = .2, weight = .5, detail = 0},
 		perk = ["", "Reserved desk: +10% library XP", "Exam technique: one free wrong answer", "Rare books: +20% library XP", "Reference letter: courses half price"], place = "library"},
 	vinny = {name = "Vinny Castellane", role = "Floor manager, Gilded Gull", arc = "FORTUNE", col = "ffe11a", look = {sex = 0, skin = 3, hair = 15, hair_col = 0, eyes = 5, eye_col = 1, top = 9, top_col = 10, top_col2 = 1, legs = 4, legs_col = 1, shoes = 3, beard = 4, height = .7, weight = .45, detail = 0},
 		perk = ["", "£20 free chips every day", "High-roller stakes unlocked early", "Cleans 20% more at the cage", "Silent partner: club costs 15% less"], place = "casino"},
-	okafor = {name = "Sgt. Grace Okafor", role = "Wexmouth Police", arc = "TOWER", col = "3f9bff", look = {sex = 1, skin = 8, hair = 10, hair_col = 0, eyes = 3, eye_col = 0, top = 4, top_col = 1, top_col2 = 1, legs = 4, legs_col = 1, shoes = 2, hat = 0, makeup = 0, height = .6, muscle = .6, detail = 0},
+	okafor = {name = "Sgt. Grace Okafor", role = "Weymouth Police", arc = "TOWER", col = "3f9bff", look = {sex = 1, skin = 8, hair = 10, hair_col = 0, eyes = 3, eye_col = 0, top = 4, top_col = 1, top_col2 = 1, legs = 4, legs_col = 1, shoes = 2, hat = 0, makeup = 0, height = .6, muscle = .6, detail = 0},
 		perk = ["", "A quiet word: first star fades faster", "Vouches for you: record fades twice as fast", "Off the books: fines halved", "Turns a blind eye, once a month"], place = "police"},
 	tobias = {name = "Tobias Hartley", role = "Hartley & Crumb Estates", arc = "EMPEROR", col = "ff8a3c", look = {sex = 0, skin = 0, hair = 3, hair_col = 6, eyes = 2, eye_col = 4, top = 9, top_col = 4, top_col2 = 7, legs = 4, legs_col = 15, shoes = 3, height = .75, weight = .15, detail = 0},
 		perk = ["", "Off-market tips: 5% off homes", "Skips credit checks: 5% deposits", "Better tenants: +20% rent", "Old boys' network: 12% off homes"], place = "estate"}}
@@ -127,14 +127,14 @@ const RIVALS := ["Beatrix Holloway", "Kwame Mensah", "Imogen Thistlewood", "Rhys
 
 const TRAITS := {
 	grafter = ["Grafter", "Tough hands, no complaints.", {strength = 220, retail = 260, fitness = 120}], bright = ["Wasted potential", "School said you'd go far. School was closed.", {academics = 320, tech = 180, law = 90}],
-	scally = ["Scally", "Light fingers, fast feet.", {pickpocket = 260, stealth = 220, fitness = 120}], bruiser = ["Bruiser", "Two older brothers. You won.", {brawling = 340, strength = 200}], charmer = ["Charmer", "Could sell sand to Wexmouth beach.", {charisma = 340, business = 180}]}
+	scally = ["Scally", "Light fingers, fast feet.", {pickpocket = 260, stealth = 220, fitness = 120}], bruiser = ["Bruiser", "Two older brothers. You won.", {brawling = 340, strength = 200}], charmer = ["Charmer", "Could sell sand to Weymouth beach.", {charisma = 340, business = 180}]}
 
 const GOALS := [ # id, path, title, description, waypoint, reward cash, check expression
-	["shift1", "STORY", "Clock in", "Work a shift at Costless. Start 9am, till 6.", "costless", 20, "s.stats.shifts >= 1"],
+	["shift1", "STORY", "Clock in", "Work a shift at Fresh & Save. Start 9am, till 6.", "costless", 20, "s.stats.shifts >= 1"],
 	["eat", "STORY", "Something hot", "Eat or cook a meal. You can't live on spite.", "chippy", 5, "s.stats.meals >= 1"],
-	["friend", "STORY", "Somebody to talk to", "Rank up a friendship. Try Priya at Costless or Dazza outside Gull Court.", "flat", 25, "best_friend() >= 1"],
-	["study1", "MIND", "Crack a book", "Study at Wexmouth Library.", "library", 15, "s.stats.study >= 1"],
-	["enrol", "MIND", "Back to school", "Enrol on a course at Wexmouth College.", "college", 25, "s.course.id != '' or s.quals.size() > 0"],
+	["friend", "STORY", "Somebody to talk to", "Rank up a friendship. Try Priya at Fresh & Save or Dazza outside Gull Court.", "flat", 25, "best_friend() >= 1"],
+	["study1", "MIND", "Crack a book", "Study at Weymouth Library.", "library", 15, "s.stats.study >= 1"],
+	["enrol", "MIND", "Back to school", "Enrol on a course at Weymouth College.", "college", 25, "s.course.id != '' or s.quals.size() > 0"],
 	["gcse", "MIND", "Prove Hopkins wrong", "Pass your Maths & English resits.", "college", 150, "'gcse' in s.quals"],
 	["top3", "MIND", "Top of the board", "Reach the top 3 of the college rankings.", "college", 500, "college_rank() <= 3"],
 	["degree", "MIND", "Cap and gown", "Finish a degree.", "college", 2500, "has_degree()"],
@@ -147,4 +147,4 @@ const GOALS := [ # id, path, title, description, waypoint, reward cash, check ex
 	["biz1", "MONEY", "Be your own boss", "Buy a business.", "estate", 250, "s.biz.size() >= 1"],
 	["promo", "MONEY", "Name badge upgrade", "Earn a promotion in any career.", "jobs", 100, "s.job.rank >= 1"],
 	["ten", "MONEY", "Five figures", "Have £10,000 in clean money.", "bank", 500, "s.cash + s.bank >= 10000"],
-	["villa", "MONEY", "King of Wexmouth", "Own a villa, a seafront townhouse or the lighthouse.", "estate", 5000, "owns_tier(4)"]]
+	["villa", "MONEY", "King of Weymouth", "Own a villa, a seafront townhouse or the lighthouse.", "estate", 5000, "owns_tier(4)"]]

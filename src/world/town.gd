@@ -1,6 +1,6 @@
 class_name Town
 extends Node3D
-## Builds Wexmouth: road graph, blocks, buildings, harbour, bay and pier. Everything is generated and batched into 100 m chunks.
+## Builds Weymouth: road graph, blocks, buildings, harbour, bay and pier. Everything is generated and batched into 100 m chunks.
 
 const XS := [-300.0, -200.0, -100.0, 0.0, 90.0]
 const ZS := [-340.0, -240.0, -140.0, -40.0, 60.0, 150.0]
@@ -8,7 +8,7 @@ const SZ := [230.0, 320.0]
 const HW := 4.2
 const PW := 3.0
 const SEA := -1.5
-const NS_N := ["Ridgeway Road", "Cutler Street", "Victoria Street", "High Street", "Albert Road", "The Esplanade"]
+const NS_N := ["Ridgeway Road", "Cutler Street", "Victoria Street", "St. Mary Street", "Albert Road", "The Esplanade"]
 const EW_N := ["Gallows Lane", "Station Road", "Queen Street", "King Street", "Market Street", "Custom House Quay", "Nothe Parade", "Hope Road"]
 const BRICK := ["b0705a", "a5664f", "9c604c", "ad7862", "8f5b49"]
 const PASTEL := ["e6dfd0", "ddd5c4", "e9e2d6", "d3d2c9", "cdd6d9", "e3d8c3", "d9d0bd", "c9cfcb", "ece6da"]
@@ -35,6 +35,16 @@ var num := {}
 var _fi := 0
 
 static func esp(z: float) -> float: return 180.0 + 0.00035 * (z + 60.0) * (z + 60.0)
+
+func street_at(p: Vector3) -> String: ## name of the road you are on or nearest to
+	var best := "The Beach" if p.x > esp(p.z) + 9 and p.z < 155 else "The Esplanade"; var bd := absf(p.x - esp(p.z)); if best == "The Beach": return best
+	if p.z < 160:
+		for i in 5: if absf(p.x - XS[i]) < bd: bd = absf(p.x - XS[i]); best = NS_N[i]
+		for i in 6: if absf(p.z - ZS[i]) < bd: bd = absf(p.z - ZS[i]); best = EW_N[i]
+	else:
+		if p.z < 218: return "Town Bridge" if absf(p.x) < 9 else "The Harbour"
+		bd = 99.0; for i in 2: if absf(p.z - SZ[i]) < bd: bd = absf(p.z - SZ[i]); best = EW_N[6 + i]
+	return best
 
 static func on_road(x: float, z: float) -> bool:
 	if z > 155.0 and z < 224.0: return absf(x) < HW and (z < 156.0 or z > 223.0)
@@ -512,22 +522,22 @@ func _blocks() -> void:
 					front("s", rc, "terr", S.call("s"), {dodgy = true})
 				Vector2i(1, 1): for s in "nsew": front(s, rc, "terr", S.call(s), {dodgy = true, inset = 0.0 if s in "ns" else 12.0})
 				Vector2i(2, 1):
-					plot("big", Vector3(rc.get_center().x, 0, rc.end.y - 14), Vector3(0, 0, 1), 46, {d = 12, h = 6.0, style = 1, side = 8, col = "a4553e", roof = "gable", rh = 3.2, rs = 9, name = "Wexmouth Station", place = "station", scol = "15151f", street = S.call("s"), sy = 4.6})
+					plot("big", Vector3(rc.get_center().x, 0, rc.end.y - 14), Vector3(0, 0, 1), 46, {d = 12, h = 6.0, style = 1, side = 8, col = "a4553e", roof = "gable", rh = 3.2, rs = 9, name = "Weymouth Station", place = "station", scol = "15151f", street = S.call("s"), sy = 4.6})
 					_station(rc); green = "8a8778"
 				Vector2i(3, 1): for s in "nsew": front(s, rc, "semi" if s in "nw" else "terr", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(0, 2): for s in "nsew": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(1, 2):
-					plot("big", Vector3(rc.end.x - 34, 0, rc.get_center().y - 6), Vector3(1, 0, 0), 46, {d = 30, h = 6.2, style = 6, side = 6, col = "f2efe6", name = "Costless", place = "costless", scol = "ff4f5e", ink = "ffd23f", sy = 4.9, sz = 1.7, street = S.call("e")})
+					plot("big", Vector3(rc.end.x - 34, 0, rc.get_center().y - 6), Vector3(1, 0, 0), 46, {d = 30, h = 6.2, style = 6, side = 6, col = "f2efe6", name = "Fresh & Save", place = "costless", scol = "ff4f5e", ink = "ffd23f", sy = 4.9, sz = 1.7, street = S.call("e")})
 					gquad(rc.end.x - 32, rc.position.y + 4, rc.end.x, rc.end.y - 4, .02, 5, "6a6e7c", 1.0, [Vector2(0, 7), Vector2(29, 7), Vector2(29, -7), Vector2(0, -7)]); _trolleys(rc); green = "7f9a5a"
 				Vector2i(2, 2):
-					plot("big", Vector3(rc.end.x - 12, 0, rc.get_center().y), Vector3(1, 0, 0), 60, {d = 18, h = 9.0, style = 5, side = 5, col = "c9b08a", name = "Wexmouth College", place = "college", scol = "19808a", street = S.call("e")})
+					plot("big", Vector3(rc.end.x - 12, 0, rc.get_center().y), Vector3(1, 0, 0), 60, {d = 18, h = 9.0, style = 5, side = 5, col = "c9b08a", name = "Weymouth College", place = "college", scol = "19808a", street = S.call("e")})
 					front("w", rc, "terr", S.call("w"), {})
 				Vector2i(0, 3):
-					plot("big", Vector3(rc.end.x - 16, 0, rc.get_center().y), Vector3(1, 0, 0), 56, {d = 22, h = 15.0, style = 5, side = 5, col = "dfe7ea", name = "Wexmouth General", place = "hospital", scol = "3f63c9", street = S.call("e")})
+					plot("big", Vector3(rc.end.x - 16, 0, rc.get_center().y), Vector3(1, 0, 0), 56, {d = 22, h = 15.0, style = 5, side = 5, col = "dfe7ea", name = "Weymouth General", place = "hospital", scol = "3f63c9", street = S.call("e")})
 				Vector2i(1, 3): _park(rc)
 				Vector2i(2, 3):
 					plot("big", Vector3(rc.position.x + 4, 0, rc.get_center().y - 14), Vector3(-1, 0, 0), 30, {d = 14, h = 9.0, style = 5, side = 8, col = "a9b4c6", name = "Police", place = "police", scol = "2a3560", street = S.call("w")})
-					front("e", rc, "shop", S.call("e"), {names = [{name = "Hartley & Crumb Estates", place = "estate", col = "2d6f5a", ink = "ffe9a8"}, {name = "Wexmouth Savings", place = "bank", col = "2a3560"}, {name = "Job Centre", place = "jobs", col = "19808a", ink = "ffd23f"}, {name = "Threadbare", place = "clothes", col = "15151f", ink = "ff9ecb"}, {name = "Fade Away Barbers", place = "barber", col = "b3202f"}, {name = "Home Truths Furniture", place = "furniture", col = "d9772f"}, {name = "Pike & Daughters Law", place = "law", col = "3a2a20", ink = "ffd23f"}, {name = "Saltwire Digital", place = "tech", col = "15151f", ink = "7bffd0"}], filler = filler})
+					front("e", rc, "shop", S.call("e"), {names = [{name = "Hartley & Crumb Estates", place = "estate", col = "2d6f5a", ink = "ffe9a8"}, {name = "Weymouth Savings", place = "bank", col = "2a3560"}, {name = "Job Centre", place = "jobs", col = "19808a", ink = "ffd23f"}, {name = "Threadbare", place = "clothes", col = "15151f", ink = "ff9ecb"}, {name = "Fade Away Barbers", place = "barber", col = "b3202f"}, {name = "Home Truths Furniture", place = "furniture", col = "d9772f"}, {name = "Pike & Daughters Law", place = "law", col = "3a2a20", ink = "ffd23f"}, {name = "Saltwire Digital", place = "tech", col = "15151f", ink = "7bffd0"}], filler = filler})
 					front("s", rc, "shop", S.call("s"), {filler = filler, to = .8})
 				Vector2i(3, 3):
 					front("w", rc, "shop", S.call("w"), {names = [{name = "The Salty Plaice", place = "chippy", col = "19808a", ink = "ffd23f"}, {name = "Bean Machine", place = "cafe", col = "6b3a20"}, {name = "Cash Cow Pawnbrokers", place = "pawn", col = "ffd23f", ink = "15151f"}, {name = "Vape Escape", place = "vape", col = "6b2350", ink = "7bffd0"}, {name = "Booze Brothers", place = "offie", col = "b3202f", ink = "ffd23f"}, {name = "Gale's Hardware", place = "hardware", col = "2d6f5a"}, {name = "Kebabylon", place = "kebab", col = "b3202f", ink = "ffd23f"}, {name = "Spin Cycle Launderette", place = "launderette", col = "3f63c9"}], filler = filler})
@@ -536,7 +546,7 @@ func _blocks() -> void:
 				Vector2i(0, 4): for s in "nse": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(1, 4): for s in "nsew": front(s, rc, "terr", S.call(s), {inset = 0.0 if s in "ns" else 12.0})
 				Vector2i(2, 4):
-					plot("big", Vector3(rc.end.x - 5, 0, rc.get_center().y - 12), Vector3(1, 0, 0), 34, {d = 20, h = 9.0, style = 2, side = 2, col = "f3e3c3", name = "Wexmouth Library", place = "library", scol = "6b2350", ink = "ffe9a8", street = S.call("e"), roof = "hip", rh = 3.5, rs = 9})
+					plot("big", Vector3(rc.end.x - 5, 0, rc.get_center().y - 12), Vector3(1, 0, 0), 34, {d = 20, h = 9.0, style = 2, side = 2, col = "f3e3c3", name = "Weymouth Library", place = "library", scol = "6b2350", ink = "ffe9a8", street = S.call("e"), roof = "hip", rh = 3.5, rs = 9})
 					front("e", rc, "shop", S.call("e"), {names = [{name = "The Iron Kipper Gym", place = "gym", col = "15151f", ink = "ff4f5e"}], from = .70, to = .99}); front("w", rc, "terr", S.call("w"), {}); front("s", rc, "cott", S.call("s"), {from = .12, to = .82})
 				Vector2i(3, 4): front("s", rc, "cott", S.call("s"), {from = .28}); front("s", rc, "shop", S.call("s"), {to = .26, names = [{name = "The Drowned Rat", place = "pub", pub = true, col = "15151f", ink = "ffd23f"}, {name = "Neon Herring", place = "club", col = "ff4f8e", ink = "ffffff", noawn = true}]}); front("n", rc, "terr", S.call("n"), {}); front("e", rc, "terr", S.call("e"), {inset = 12.0})
 				_: front("w", rc, "terr", S.call("w"), {}); 
@@ -820,7 +830,7 @@ func _harbour() -> void:
 		front("n", rc, "cott", EW_N[6], {}); front("s", rc, "villa" if k == 1 else ("cott" if k == 2 else "semi"), EW_N[7], {})
 		for q in 6: _yard(rc)
 	gquad(94.2, 225.8, 176, 330, .005, 0, "5f9a4c"); gquad(-340, 225.8, -204.2, 330, .005, 5, "6a6e7c", 1.0, [Vector2(0, 40), Vector2(130, 40), Vector2(130, -40), Vector2(0, -40)])
-	plot("big", Vector3(-262, 0, 250), Vector3(0, 0, -1), 60, {d = 30, h = 9.0, style = 6, side = 6, col = "8c6a5a", roof = "gable", rh = 3, rs = 9, rc = "7d8494", name = "Wexmouth Docks", place = "docks", scol = "15151f", ink = "ffd23f", street = "Nothe Parade", sy = 6})
+	plot("big", Vector3(-262, 0, 250), Vector3(0, 0, -1), 60, {d = 30, h = 9.0, style = 6, side = 6, col = "8c6a5a", roof = "gable", rh = 3, rs = 9, rc = "7d8494", name = "Weymouth Docks", place = "docks", scol = "15151f", ink = "ffd23f", street = "Nothe Parade", sy = 6})
 	# lighthouse
 	var lp := Vector3(158, 0, 262); t = c(lp).t; t.kind = 0
 	for q in 6: t.cyl(lp + Vector3(0, q * 3, 0), lp + Vector3(0, q * 3 + 3, 0), 3.0 - q * .28, 2.72 - q * .28, 16, Color("f4f1ea") if q % 2 == 0 else Color("ff4f5e"), false)

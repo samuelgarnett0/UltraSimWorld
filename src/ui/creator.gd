@@ -18,7 +18,7 @@ static func open(l: Dictionary, kind := "all", ok := "DONE"):
 	var r: bool = await c.done; var out = c.look if r else null; UI._close(c); return out
 
 func _setup(kind: String) -> void:
-	mouse_filter = Control.MOUSE_FILTER_STOP; bd = UI.Backdrop.new(); bd.set_anchors_preset(Control.PRESET_FULL_RECT); bd.title = {all = "Who are you?", hair = "Fade Away", clothes = "New outfit"}[kind]; bd.plain = true; bd.hue = UI.CORAL if kind == "all" else UI.TEAL; bd.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bd)
+	mouse_filter = Control.MOUSE_FILTER_STOP; bd = UI.Backdrop.new(); bd.set_anchors_preset(Control.PRESET_FULL_RECT); bd.title = {all = "Who are you?", hair = "Fade Away", clothes = "New outfit"}[kind]; bd.plain = true; bd.hue = UI.BLUE if kind == "all" else UI.TEAL; bd.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bd)
 	st = UI.Stage.new(look); add_child(st); body = VBoxContainer.new(); sc = ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 14; sc.get_v_scroll_bar().modulate.a = 0; sc.add_child(body); body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; body.add_theme_constant_override("separation", 7); add_child(sc)
 	for i in tabs.size():
 		var b := UI.Btn.new(tabs[i]); b.big = 24; var k := i; b.pressed.connect(func(): tab = k; Au.play("ok"); _fill()); add_child(b); tb.append(b)

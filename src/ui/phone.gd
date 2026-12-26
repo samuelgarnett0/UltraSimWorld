@@ -5,7 +5,7 @@ static func open(a: Acts) -> void:
 	var w := a.w
 	while true:
 		var it := [{t = "MAP", sub = "Set a marker"}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "PEOPLE", sub = "Who still picks up"}, {t = "PROPERTY", sub = "%d owned" % G.s.props.size()}, {t = "BUSINESS", sub = "%d running" % G.s.biz.size()}, {t = "BAG", sub = "Kit, stash and swag"}, {t = "WORK & RECORD", sub = "Job, quals, rap sheet"}, {t = "FREELANCE", sub = "Tech gigs from your sofa", off = G.lvl("tech") < 20}, {t = "SAVE & SETTINGS"}]
-		var d: Array = G.date(); var i := await UI.menu("%s %d %s" % [d[2], d[0], d[1]], it, {cols = 2, hue = UI.CORAL, look = G.s.look, anim = "phone", sub = "%s   Cash %s   Bank %s   Mood: %s" % [G.clock(), G.gbp(G.s.cash), G.gbp(G.s.bank), G.mood_word()], w = .60})
+		var d: Array = G.date(); var i := await UI.menu("%s %d %s" % [d[2], d[0], d[1]], it, {cols = 2, hue = UI.BLUE, look = G.s.look, anim = "phone", sub = "%s   Cash %s   Bank %s   Mood: %s" % [G.clock(), G.gbp(G.s.cash), G.gbp(G.s.bank), G.mood_word()], w = .60})
 		match i:
 			-1: return
 			0: await MapView.open(w)
@@ -46,7 +46,7 @@ static func people() -> void:
 		if await UI.menu(F.name, pk, {hue = Color(F.col).darkened(.2), look = Interior.friend_look(ks[i]), sub = F.role, w = .56}) == pk.size() - 1: var p: Vector3 = G.town.places[F.place].pos; G.s.flags.wp = [p.x, p.z]; UI.toast("Marked on your map")
 static func business(a: Acts) -> void:
 	var ks: Array = G.s.biz.keys()
-	if ks.is_empty(): await UI.note("Business", "You don't own one yet. Wexmouth Savings on the High Street lists everything for sale. A burger van starts at %s." % G.gbp(DB.BIZ.van.price)); return
+	if ks.is_empty(): await UI.note("Business", "You don't own one yet. Weymouth Savings on the St. Mary Street lists everything for sale. A burger van starts at %s." % G.gbp(DB.BIZ.van.price)); return
 	var it := []
 	for k in ks: it.append({t = DB.BIZ[k].name.to_upper(), right = G.gbp(G.s.biz[k].last), sub = "Yesterday's profit"})
 	var i := await UI.menu("Business", it, {hue = UI.ACID})

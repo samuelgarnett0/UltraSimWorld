@@ -25,7 +25,7 @@ func _notification(n: int) -> void:
 		elif UI.depth == 0 and world and world.live: UI.pad.hit.phone = true
 
 class Loading extends Control:
-	var p := 0.0; var t := 0.0; var tip: String = ["Nobody in Wexmouth has ever used an umbrella twice.", "Dirty cash can't buy a house. Launderettes exist for a reason.", "A degree takes weeks. A sentence takes months.", "Sneak up behind people. What you do next is up to you.", "The library is warm, free and nobody hits you in it."].pick_random()
+	var p := 0.0; var t := 0.0; var tip: String = ["Nobody in Weymouth has ever used an umbrella twice.", "Dirty cash can't buy a house. Launderettes exist for a reason.", "A degree takes weeks. A sentence takes months.", "Sneak up behind people. What you do next is up to you.", "The library is warm, free and nobody hits you in it."].pick_random()
 	func _process(d: float) -> void: t += d; queue_redraw()
 	func _draw() -> void: var s := size; draw_rect(Rect2(Vector2.ZERO, s), UI.NAVY); UI.dots(self, Rect2(0, s.y * .5, s.x, s.y * .5), Color(UI.CORAL, .5), 24); UI.ransom(self, "LOADING", Vector2(UI.margin() + 10, s.y - 96), 64, 3); UI.slab(self, Rect2(UI.margin() + 10, s.y - 70, s.x * .5, 12), UI.INK, 4); UI.slab(self, Rect2(UI.margin() + 10, s.y - 70, maxf(6, s.x * .5 * p), 12), UI.ACID, 4); draw_string(UI.F_HAND, Vector2(UI.margin() + 10, 70), tip, HORIZONTAL_ALIGNMENT_LEFT, s.x - 80, 30, UI.PAPER)
 
@@ -34,7 +34,7 @@ class Title extends Control:
 	func _process(d: float) -> void: t += d; queue_redraw()
 	func _draw() -> void:
 		var s := size; var e := 1.0 - pow(1.0 - clampf(t * 1.6, 0, 1), 3); draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(s.x * .62 * e, 0), Vector2(s.x * .40 * e, s.y), Vector2(0, s.y)]), Color(UI.NAVY, .90)); draw_colored_polygon(PackedVector2Array([Vector2(s.x * .62 * e, 0), Vector2(s.x * .62 * e + 34, 0), Vector2(s.x * .40 * e + 16, s.y), Vector2(s.x * .40 * e, s.y)]), UI.CORAL); draw_colored_polygon(PackedVector2Array([Vector2(s.x * .62 * e + 44, 0), Vector2(s.x * .62 * e + 54, 0), Vector2(s.x * .40 * e + 30, s.y), Vector2(s.x * .40 * e + 26, s.y)]), UI.ACID)
-		UI.dots(self, Rect2(0, s.y * .6, s.x * .42 * e, s.y * .4), Color(UI.CORAL, .35), 22); var x := UI.margin() + 10; var k := clampf(t * 1.4 - .2, 0, 1); var z := minf(1.0, s.x / 1280.0); UI.ransom(self, "ULTRA", Vector2(x, 134 * z + 6), int(118 * z), 2, [UI.PAPER, UI.NAVY, UI.CORAL], k); UI.ransom(self, "SIM WORLD", Vector2(x + 24, 246 * z + 6), int(92 * z), 9, [UI.PAPER, UI.NAVY, UI.ACID.darkened(.05)], k); draw_string(UI.F_HAND, Vector2(x + 12, 292 * z + 8), "Skint in Wexmouth", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(UI.ACID, k))
+		UI.dots(self, Rect2(0, s.y * .6, s.x * .42 * e, s.y * .4), Color(UI.CORAL, .35), 22); var x := UI.margin() + 10; var k := clampf(t * 1.4 - .2, 0, 1); var z := minf(1.0, s.x / 1280.0); UI.ransom(self, "ULTRA", Vector2(x, 134 * z + 6), int(118 * z), 2, [UI.PAPER, UI.NAVY, UI.CORAL], k); UI.ransom(self, "SIM WORLD", Vector2(x + 24, 246 * z + 6), int(92 * z), 9, [UI.PAPER, UI.NAVY, UI.ACID.darkened(.05)], k); draw_string(UI.F_HAND, Vector2(x + 12, 292 * z + 8), "Skint in Weymouth", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, Color(UI.ACID, k))
 
 func title() -> void:
 	G.s = G.fresh(); G.running = false; G.s.min = 19.1 * 60; world.dn.apply(19.1, Vector3(120, 0, 0)); world.player.visible = false; world.cam_over = [Transform3D.IDENTITY, 50.0]; title_on = true; Au.music("menu"); var ti := Title.new(); ti.set_anchors_preset(Control.PRESET_FULL_RECT); ti.mouse_filter = Control.MOUSE_FILTER_IGNORE; UI.menus.add_child(ti); UI.open_wipe()
@@ -61,7 +61,7 @@ func _title_settings() -> void:
 			0: S.music = 0.0 if S.music >= .99 else minf(1, snappedf(S.music + .2, .1))
 			1: S.sfx = 0.0 if S.sfx >= .99 else minf(1, snappedf(S.sfx + .2, .1))
 			2: S.quality = (S.quality + 1) % 3; world.quality()
-			3: await UI.note("Credits", "Made with Godot Engine (MIT licence). Fonts: Anton, Barlow and Permanent Marker, open licences. Wexmouth and everybody in it are made up. 18+: strong language, violence, drugs, crime and gambling. If gambling stops being fun in real life, GamCare is free on 0808 8020 133.")
+			3: await UI.note("Credits", "Made with Godot Engine (MIT licence). Fonts: Anton, Barlow and Permanent Marker, open licences. Weymouth and everybody in it are made up. 18+: strong language, violence, drugs, crime and gambling. If gambling stops being fun in real life, GamCare is free on 0808 8020 133.")
 		G.save_settings(); Au.vol()
 func _process(d: float) -> void:
 	if title_on: # slow drift along the seafront at dusk
@@ -73,7 +73,7 @@ func resume() -> void:
 	world.player.visible = true; world.player.dress(); world.refresh_car(); world.live = true; var p := Vector3(G.s.pos[0], G.s.pos[1], G.s.pos[2])
 	if p.length() < 1 or p.y > 100: world.start(true)
 	else: world.start(false); world.place(p + Vector3(0, .3, 0))
-	await UI.open_wipe(); UI.toast("Back in Wexmouth. %s" % G.clock())
+	await UI.open_wipe(); UI.toast("Back in Weymouth. %s" % G.clock())
 func new_life() -> void:
 	G.s = G.fresh(); G.wanted = 0; G.charges.clear(); UI.open_wipe(); var l = await Creator.open(G.s.look, "all", "THAT'S ME")
 	if l == null: await UI.close_wipe(); title(); return
@@ -112,7 +112,7 @@ func _line(b: Bars, tx: String, from: Transform3D, to: Transform3D, fov := 34.0)
 func _look(p: Vector3, at: Vector3) -> Transform3D: return Transform3D(Basis.IDENTITY, p).looking_at(at, Vector3.UP)
 func intro() -> void:
 	G.s.min = 17.2 * 60; var pl: Player = world.player; pl.visible = true; pl.dress(); await world.go_in("costless", world.town.places.costless, 0, -1, false, false); world.busyact = true; world.live = false; Au.music("sad"); var o := World.IN
-	pl.global_position = o + Vector3(-2.3, 0, 2.5); pl.rotation.y = PI; pl.h.play("scan"); pl.h.emote(-1.0); G.s.look = G.s.look; var cust: Human = world.inside.people[2]; cust.position = Vector3(-2.3, 0, 4.7); cust.rotation.y = 0; cust.play("phone"); var b := Bars.new(); b.place = "COSTLESS SUPERMARKET, WEXMOUTH.  17:12"; b.set_anchors_preset(Control.PRESET_FULL_RECT); UI._open(b); UI.open_wipe(); var me_p := o + Vector3(-2.3, 1.45, 2.5); var nm: String = G.s.name
+	pl.global_position = o + Vector3(-2.3, 0, 2.5); pl.rotation.y = PI; pl.h.play("scan"); pl.h.emote(-1.0); G.s.look = G.s.look; var cust: Human = world.inside.people[2]; cust.position = Vector3(-2.3, 0, 4.7); cust.rotation.y = 0; cust.play("phone"); var b := Bars.new(); b.place = "FRESH & SAVE SUPERMARKET, WEYMOUTH.  17:12"; b.set_anchors_preset(Control.PRESET_FULL_RECT); UI._open(b); UI.open_wipe(); var me_p := o + Vector3(-2.3, 1.45, 2.5); var nm: String = G.s.name
 	await _line(b, "Beep.", _look(o + Vector3(-7.5, 3.4, 7.2), o + Vector3(-1, .8, 0)), _look(o + Vector3(-5.6, 2.6, 6.6), o + Vector3(-1.6, 1, 1.4)), 46)
 	await _line(b, "Nine hours of beep. Eleven pounds fifty for each one of them.", _look(me_p + Vector3(1.5, .35, 2.1), me_p), _look(me_p + Vector3(.9, .25, 1.9), me_p + Vector3(0, .05, 0)), 30)
 	pl.h.play("sad"); await _line(b, "\"Unexpected item in the bagging area.\" Yeah. Me. Every fucking day.", _look(me_p + Vector3(-.25, .12, 1.15), me_p + Vector3(0, .1, 0)), _look(me_p + Vector3(-.1, .1, .9), me_p + Vector3(0, .12, 0)), 32)
@@ -122,6 +122,6 @@ func intro() -> void:
 	await _line(b, "Or there's the college. Priya says anyone can go. Read the right books. Get properly, boringly rich.", _look(o + Vector3(1.6, 1.9, 5.2), o + Vector3(4.9, 1.35, 2.5)), _look(o + Vector3(2.8, 1.7, 4.9), o + Vector3(4.9, 1.4, 2.5)), 34)
 	pl.h.play("scan"); await _line(b, "Something's got to change, though. Before I turn into the beep.", _look(me_p + Vector3(.35, .1, 1.3), me_p + Vector3(0, .1, 0)), _look(me_p + Vector3(.12, .12, .78), me_p + Vector3(0, .14, 0)), 32); UI._close(b)
 	var r: int = await UI.talk(nm.to_upper(), ["So what's it going to be, %s?" % nm], {look = G.s.look, mood = -1.0, anim = "sad", choices = ["Books. I'm getting out of here clean.", "Dazza. I'm done being skint.", "Money. A business, a house, the lot.", "Fuck knows. Let's see what happens."]}); r = clampi(r, 0, 3)
-	G.s.path = ["MIND", "STREET", "MONEY", "STORY"][r]; await UI.splash("Skint in Wexmouth", ["Knowledge is power. Power is money.", "Crime pays. Until it doesn't.", "Somebody's got to own this town.", "One day at a time."][r], [UI.TEAL, UI.CORAL, UI.ACID, Color("8e5bd0")][r], 2.6)
+	G.s.path = ["MIND", "STREET", "MONEY", "STORY"][r]; await UI.splash("Skint in Weymouth", ["Knowledge is power. Power is money.", "Crime pays. Until it doesn't.", "Somebody's got to own this town.", "One day at a time."][r], [UI.TEAL, UI.CORAL, UI.ACID, Color("8e5bd0")][r], 2.6)
 	await UI.close_wipe(); world.cam_over = null; G.s.day = 0; G.s.min = 8 * 60.0; world.busyact = false; world.live = true; UI.wipe.t = -1; await world.go_home(true); pl.h.emote(0); world.live = true; UI.hud.visible = UI.depth == 0; G.save(); await UI.open_wipe()
-	await UI.note("Flat 2B, Gull Court", "Home. One room, one window, several fungi.\n\nLeft thumb walks, right side of the screen looks around. Stand by things and a button appears.\n\nYour shift at Costless starts at nine. Or don't go. It's your life.", UI.CORAL); G.running = true; UI.pad.tip("Follow the yellow star on the map", 7)
+	await UI.note("Flat 2B, Gull Court", "Home. One room, one window, several fungi.\n\nLeft thumb walks, right side of the screen looks around. Stand by things and a button appears.\n\nYour shift at Fresh & Save starts at nine. Or don't go. It's your life.", UI.CORAL); G.running = true; UI.pad.tip("Follow the yellow star on the map", 7)

@@ -85,6 +85,7 @@ func _process(dt: float) -> void:
 	var wp := waypoint(); beacon.visible = wp != Vector3.INF and not inside and not blocked()
 	if beacon.visible: beacon.position = wp + Vector3(0, 3.5, 0)
 	Au.scene(self)
+	if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
 
 func _camera(dt: float) -> void:
 	if cam_over != null: cam.global_transform = cam.global_transform.interpolate_with(cam_over[0], 1.0 - exp(-dt * 9)); cam.fov = lerpf(cam.fov, cam_over[1], dt * 9); return
@@ -224,7 +225,7 @@ func nearest_foe(r: float, aim: bool, hostile := false) -> Ped:
 		if s < bs: bs = s; b = q
 	return b
 func on_hit(q: Ped, sharp: bool) -> void:
-	UI.pad.target_hp = q.hp / (60.0 if not q.cop else 95.0); UI.pad.target_name = "OFFICER" if q.cop else ("SOMEBODY'S NAN" if q.look.hair_col == 10 else "WEXMOUTH LOCAL"); npc_scan = 150
+	UI.pad.target_hp = q.hp / (60.0 if not q.cop else 95.0); UI.pad.target_name = "OFFICER" if q.cop else ("SOMEBODY'S NAN" if q.look.hair_col == 10 else "WEYMOUTH LOCAL"); npc_scan = 150
 	if q.state == "dead": crime("Murder", 6.0, 40); G.s.stats.fights += 1; panic(q.global_position, 30)
 	elif q.state == "down": crime("Assault", 1.2); G.s.stats.fights += 1; G.add_xp("brawling", 40); slow = .5
 	else: crime("Assaulting an officer" if q.cop else ("Wounding" if sharp else "Assault"), 1.6 if q.cop else (1.6 if sharp else .5), 16)
@@ -318,7 +319,7 @@ func on_player_down() -> void:
 	if G.stars() > 0 and police_near(): arrest(); return
 	busyact = true
 	if player.car: leave_car()
-	await UI.splash("Trolley'd", "Wexmouth General. Corridor. Trolley 14.", UI.TEAL, 2.4); await UI.close_wipe(); var hrs := 19 * 60.0; G.s.hp = 60; player.dead = false; clear_heat(); burgle = {}; _drop_inside(); place(town.places.hospital.pos); await UI.open_wipe(); await UI.pass_time("Nineteen hours on a trolley", hrs, {hunger = -1.0, energy = 1.5, hygiene = -1.0, fun = -1.0, social = -.5}); var lost := snappedf(G.s.cash * .1, .01); G.s.cash -= lost
+	await UI.splash("Trolley'd", "Weymouth General. Corridor. Trolley 14.", UI.TEAL, 2.4); await UI.close_wipe(); var hrs := 19 * 60.0; G.s.hp = 60; player.dead = false; clear_heat(); burgle = {}; _drop_inside(); place(town.places.hospital.pos); await UI.open_wipe(); await UI.pass_time("Nineteen hours on a trolley", hrs, {hunger = -1.0, energy = 1.5, hygiene = -1.0, fun = -1.0, social = -.5}); var lost := snappedf(G.s.cash * .1, .01); G.s.cash -= lost
 	busyact = false; await UI.note("Patched up", "The NHS saved your life for nothing. The bloke on the next trolley nicked %s out of your coat." % G.gbp(lost)); player.h.play("getup", 1, true)
 func clear_heat() -> void: G.charges.clear(); G.set_wanted(0); bust = 0; _hide_cops()
 func _hide_cops() -> void: for c in cops: c.visible = false; c.state = "off"; c.global_position = Vector3(0, -50, 0)

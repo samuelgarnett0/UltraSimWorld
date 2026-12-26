@@ -1,0 +1,7 @@
+[gd_resource type="FontVariation" format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/roboto_i.woff2" id="1"]
+
+[resource]
+base_font = ExtResource("1")
+variation_opentype = { 2003265652: 480, 2003072104: 94 }

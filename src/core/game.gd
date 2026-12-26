@@ -25,7 +25,7 @@ func fresh() -> Dictionary:
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 34.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
 		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 1, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
-		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = []}
+		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = ""}
 
 func _ready() -> void:
 	s = fresh()
@@ -48,8 +48,8 @@ func h() -> float: return s.min / 60.0
 func is_night() -> bool: return h() >= 20.5 or h() < 5.5
 func clock() -> String: return "%02d:%02d" % [int(s.min / 60) % 24, int(s.min) % 60]
 func weekday(day := -1) -> int: return (int(s.day) if day < 0 else day) % 7
-func date(day := -1) -> Array: # starts Monday 2 November
-	var d := (int(s.day) if day < 0 else day) + 1; var m := 10; var len := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+func date(day := -1) -> Array: # starts Monday 17 April
+	var d := (int(s.day) if day < 0 else day) + 16; var m := 3; var len := [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
 	while d >= len[m]: d -= len[m]; m = (m + 1) % 12
 	return [d + 1, MONTHS[m], DAYS[weekday(day)]]
 
@@ -260,6 +260,7 @@ func goal(id: String) -> Array:
 
 # ---------------------------------------------------------------- saves
 func save() -> void:
+	TownMap.store_seen()
 	if world and world.player: var p: Vector3 = world.outside_pos(); s.pos = [p.x, p.y, p.z]
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	if not f: return
@@ -273,9 +274,9 @@ func load_save() -> bool:
 	var b := fresh()
 	for k in b: # keep new fields from newer versions
 		if d.has(k):
-			if b[k] is Dictionary and d[k] is Dictionary and k in ["needs", "stats", "stash", "job", "course", "look", "friends"]: b[k].merge(d[k], true)
+			if b[k] is Dictionary and d[k] is Dictionary and k in ["needs", "stats", "stash", "job", "course", "friends"]: b[k].merge(d[k], true)
 			else: b[k] = d[k]
-	for k in b.look: b.look[k] = int(b.look[k]) if not (k in ["height", "weight", "muscle", "jaw", "mouth"]) else float(b.look[k])
+	b.look = Look.lead(); b.name = "Aethel" # one lead character: older saves carry on as him
 	for k in ["day", "home", "food"]: b[k] = int(b[k])
 	for k in b.stash: b.stash[k] = int(b.stash[k])
 	for k in b.friends: b.friends[k][0] = int(b.friends[k][0]); b.friends[k][2] = int(b.friends[k][2])
