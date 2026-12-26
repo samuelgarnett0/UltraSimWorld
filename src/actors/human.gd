@@ -4,8 +4,11 @@ extends Node3D
 
 enum {HIPS, SPINE, CHEST, NECK, HEAD, UA_R, FA_R, HA_R, UA_L, FA_L, HA_L, TH_R, SH_R, FT_R, TH_L, SH_L, FT_L, CL_R, CL_L, F1_R, F2_R, T1_R, T2_R, F1_L, F2_L, T1_L, T2_L, TO_R, TO_L}
 const BN := ["hips", "spine", "chest", "neck", "head", "ua_r", "fa_r", "ha_r", "ua_l", "fa_l", "ha_l", "th_r", "sh_r", "ft_r", "th_l", "sh_l", "ft_l",
-	"cl_r", "cl_l", "f1_r", "f2_r", "t1_r", "t2_r", "f1_l", "f2_l", "t1_l", "t2_l", "to_r", "to_l"]
-const PAR := [-1, 0, 1, 2, 3, 17, 5, 6, 18, 8, 9, 0, 11, 12, 0, 14, 15, 2, 2, 7, 19, 7, 21, 10, 23, 10, 25, 13, 16]
+	"cl_r", "cl_l", "f1_r", "f2_r", "t1_r", "t2_r", "f1_l", "f2_l", "t1_l", "t2_l", "to_r", "to_l",
+	"h1_r", "h2_r", "h3_r", "i1_r", "i2_r", "i3_r", "m1_r", "m2_r", "m3_r", "n1_r", "n2_r", "n3_r", "p1_r", "p2_r", "p3_r", "h1_l", "h2_l", "h3_l", "i1_l", "i2_l", "i3_l", "m1_l", "m2_l", "m3_l", "n1_l", "n2_l", "n3_l", "p1_l", "p2_l", "p3_l"] # f and t only carry the clips; the fingers themselves are the last thirty
+const PAR := [-1, 0, 1, 2, 3, 17, 5, 6, 18, 8, 9, 0, 11, 12, 0, 14, 15, 2, 2, 7, 19, 7, 21, 10, 23, 10, 25, 13, 16,
+	7, 29, 30, 7, 32, 33, 7, 35, 36, 7, 38, 39, 7, 41, 42, 10, 44, 45, 10, 47, 48, 10, 50, 51, 10, 53, 54, 10, 56, 57]
+var fing: Fingers
 
 static var _lib: AnimationLibrary
 var look := {}
@@ -25,6 +28,7 @@ var mood := 0.0
 var rng := RandomNumberGenerator.new()
 var flex: Flex # reactions laid over the clips
 var stand := "stand_a" # how this one stands when there is nothing to do
+var _ft := randf() * .05
 var _pk := Vector2.ONE # hands: 1 out, 0 in a pocket
 
 static func make(l: Dictionary, detail := 0) -> Human:
@@ -50,7 +54,7 @@ func build(l: Dictionary) -> void:
 	if lod == 0: mh = MeshInstance3D.new(); mh.name = "F"; skel.add_child(mh); mh.skeleton = NodePath(".."); mh.extra_cull_margin = 1.0; mh.material_override = face
 	mi.skeleton = NodePath("..")
 	mi.extra_cull_margin = 1.0
-	_dress()
+	_dress(); fing = Fingers.new(skel)
 	hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R
 	ap = AnimationPlayer.new(); add_child(ap)
 	if not _lib: _lib = Anims.library()
@@ -108,7 +112,7 @@ func once(n: String, a: Animation) -> void:
 	if not ap.has_animation_library("own"): ap.add_animation_library("own", AnimationLibrary.new())
 	var L := ap.get_animation_library("own"); if L.has_animation(n): L.remove_animation(n)
 	L.add_animation(n, a); cur = "own/" + n; ap.play(cur, .10); ap.speed_scale = 1.0
-func hand_size() -> float: return .92 if look.sex == 0 else .88
+func hand_size() -> float: return 1.0
 func play(a: String, speed := 1.0, restart := false) -> void:
 	if not ap.has_animation(a): return
 	if cur == a and not restart and ap.is_playing():
@@ -135,9 +139,10 @@ static func stride(a: String) -> bool: return a.begins_with("walk") or a in ["jo
 func hold(kind: String) -> void:
 	if held: held.queue_free(); held = null
 	if cur == "idle" and ap: _restand.call_deferred()
+	if fing: fing.grip = kind
 	if kind == "": return
 	held = Props.held(kind)
-	hand.add_child(held)
+	hand.add_child(held); var at: Variant = Fingers.place(kind); if at != null: held.transform = at if look.get("hero", false) else (at as Transform3D).scaled(Vector3.ONE * (.964 if look.sex == 0 else .88)); return
 	held.position = Vector3(-.027 if kind in ["bat", "crowbar", "knife", "baton", "spade", "axe"] else 0.0, -0.085, -0.01); held.rotation.x = {"handset": .55, "phone": .78}.get(kind, 0.0)
 
 ## Something slung across the body.
@@ -189,7 +194,8 @@ func _exit_tree() -> void:
 func _process(d: float) -> void:
 	if lod > 0 and close_ok: _closer(d)
 	if lod > 0 and not visible: return
-	_hands(d); _blink -= d
+	_hands(d); _ft -= d; if _ft <= 0.0 or mh != null or lod == 0: fing.step(maxf(d, .05 - _ft) if _ft <= 0.0 else d); _ft = .05
+	_blink -= d
 	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3
 	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0
 	if mh == null: face.set_shader_parameter("blink", b); return

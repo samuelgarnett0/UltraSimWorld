@@ -13,7 +13,7 @@ varying vec3 wpos;
 void vertex() { part = CUSTOM0.x; ao = CUSTOM0.y; }
 void fragment() {
 	wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
-	vec3 c = part < 0.5 ? texture(tex, UV).rgb : skin.rgb;
+	vec3 c = part < 0.5 ? texture(tex, UV).rgb : skin.rgb; if (part > 1.5) c = nails(c, UV);
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 K = key_dir((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 	float k = dot(wn, K) + (part < 0.5 ? 0.22 : 0.0) - (1.0 - ao) * (part < 0.5 ? 1.0 : 0.80); float f = form(k, 0.02, 0.60);
 	ALBEDO = skin_tone(c, f, k, 0.02); ROUGHNESS = 1.0; AO = mix(0.72, 1.0, smoothstep(0.25, 0.85, ao)); AO_LIGHT_AFFECT = 0.0;

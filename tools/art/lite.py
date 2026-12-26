@@ -35,7 +35,7 @@ def hero():
         o['T'] = np.frombuffer(r, '<i4', e['ni'], p).reshape(-1, 3); p += e['ni'] * 4 + e['nm'] * nv * 12; P[e['name']] = o
     b = b''; H = {}
     def put(k, v): nonlocal b; y = np.ascontiguousarray(v).astype('<i4' if v.dtype.kind in 'iu' else '<f4').tobytes(); H[k] = [len(b), len(y)]; b += y
-    for nm, ts in (('cloth', (42000, 13000, 4500)), ('hair', (17000, 6500))):
+    for nm, ts in (('cloth', (42000, 13000, 4500)), ('hair', (17000, 6500)), ('skin', (9000, 3600, 1500))):
         q = P[nm]; at = np.c_[q['N'] * .02, q['UV'] * .6, np.round(q['C'][:, :1]) * .2]
         for i, t in enumerate(ts): T = thin(q['V'], q['T'], t, .5, at, 8 if i else 0); put(f'{nm}{i + 1}', T.astype(int)); print(nm, len(q['T']), '->', len(T))
     V = np.concatenate([P[k]['V'] for k in ('cloth', 'hair', 'skin')]); off = np.cumsum([0] + [len(P[k]['V']) for k in ('cloth', 'hair')]); T = np.concatenate([P[k]['T'] + o for k, o in zip(('cloth', 'hair', 'skin'), off)]); B = np.concatenate([P[k]['B'] for k in ('cloth', 'hair', 'skin')]); W = np.concatenate([P[k]['W'] for k in ('cloth', 'hair', 'skin')])

@@ -18,12 +18,15 @@ for s,k in(('r',1),('l',-1)): ex('hs1_'+s,'head',(k*.075,1.700,-.010)); ex('hs2_
 ex('hb1','head',(0,1.680,.100)); ex('hb2','hb1',(0,1.590,.115)); ex('hb3','hb2',(0,1.520,.105))
 ex('ht1','head',(0,1.785,.010)); ex('ht2','ht1',(-.02,1.825,.005))
 ex('bag1','chest',(.128,1.440,.030)); ex('bag2','bag1',(.188,1.270,.160))
+import sys; sys.path.insert(0,__file__.rsplit('/',2)[0]); import handkit; HSZ=.965
+for n,p in zip(handkit.BONES,handkit.PARS): BN.append(n); PAR.append(BN.index(p))
+REST.update(handkit.rests({s:REST['ha_'+s] for s in 'rl'},HSZ)); FING=set(handkit.BONES)
 IX={b:i for i,b in enumerate(BN)}
 def rz(a): c,s=np.cos(a),np.sin(a); return np.array([[c,-s,0],[s,c,0],[0,0,1]])
 def bind(): # global rotation and position of every bone in the A-pose the clothes are cut in
     G,T=[],[]
     for b in BN:
-        k=1 if b.endswith('_r') else -1; arm=b[:3] in('ua_','fa_','ha_','f1_','f2_','t1_','t2_')
+        k=1 if b.endswith('_r') else -1; arm=b[:3] in('ua_','fa_','ha_','f1_','f2_','t1_','t2_') or b in FING
         if arm: S=np.array(REST['ua_r' if k>0 else 'ua_l']); M=rz(k*ANG); G.append(M); T.append(S+M@(np.array(REST[b])-S))
         else: G.append(np.eye(3)); T.append(np.array(REST[b],float))
     return G,T

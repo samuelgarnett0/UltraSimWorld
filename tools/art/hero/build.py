@@ -1,5 +1,5 @@
 """Packs Aethel for the game: assets/hero/hero.bin, atlas.png, face.png, eyes.png."""
-import sys,json,time; T0=time.time(); from kit import *; import vroid,vhair,hairdo,trimesh; from scipy.spatial import cKDTree
+import sys,json,time; T0=time.time(); from kit import *; import vroid,vhair,hairdo,trimesh,handkit; from rig import HSZ; from scipy.spatial import cKDTree
 from paths import OUT
 GAME=__file__.rsplit('/tools/',1)[0]+'/assets/hero/'; say=lambda *a: print(*a,round(time.time()-T0,1),flush=True); NB=len(BN); Gb,Tb=bind()
 # ------------------------------------------------ weights
@@ -22,9 +22,10 @@ def legw(P,s):
     k=1 if s=='r' else -1; w=W0(len(P)); y=P[:,1]; h=ss(.845,.985,y); m=ss(.045,.0,P[:,0]*k)*ss(.78,.86,y); h=np.maximum(h,m*.75); b=1-ss(.455,.555,y); f=(1-ss(.095,.135,y))*.5; w[:,IX['hips']]=h; w[:,IX['th_'+s]]=(1-h)*(1-b); w[:,IX['sh_'+s]]=(1-h)*b*(1-f); w[:,IX['ft_'+s]]=(1-h)*b*f; return w
 def one(P,**k): w=W0(len(P)); [w.__setitem__((slice(None),IX[b]),v) for b,v in k.items()]; return w
 def shoew(P,s): w=W0(len(P)); f=ss(-.085,-.125,P[:,2])*.9; a=ss(.135,.175,P[:,1])*.55; w[:,IX['to_'+s]]=f; w[:,IX['sh_'+s]]=a; w[:,IX['ft_'+s]]=1-f-a; return w
-def handw(P,s):
-    k=1 if s=='r' else -1; H=A('ha_'+s); d=H-A('fa_'+s); d/=np.linalg.norm(d); u=(P-H)@d; w=W0(len(P)); q=P-H; z=-q[:,2]; th=ss(.020,.034,z-.018*ss(.02,.05,u))*ss(.012,.030,u)*(1-ss(.085,.10,u)); f1=ss(.078,.100,u)*(1-th); f2=ss(.120,.140,u)*f1; e=(1-ss(-.02,.012,u))*.5
-    w[:,IX['t1_'+s]]=th*(1-ss(.05,.07,u)); w[:,IX['t2_'+s]]=th*ss(.05,.07,u); w[:,IX['f2_'+s]]=f2; w[:,IX['f1_'+s]]=f1-f2; w[:,IX['fa_'+s]]=e; w[:,IX['ha_'+s]]=np.clip(1-w.sum(1),0,1); return w
+def hand(s): # the shared hand, on the end of his arm
+    V,T,N,Wh,uv,_=handkit.side(s,HSZ,True); u_=np.unique(T); q_=np.zeros(len(V),int); q_[u_]=np.arange(len(u_)); T=q_[T]; V,N,Wh,uv=V[u_],N[u_],Wh[u_],uv[u_]; i=IX['ha_'+s]; w=W0(len(V)); w[:,i]=Wh[:,0]; e=ss(-.010,.030,V[:,1])*.8; w*=(1-e)[:,None]
+    for j in range(15): w[:,IX[f'{handkit.FN[j//3]}{j%3+1}_{s}']]=Wh[:,j+1]*(1-e)
+    w[:,IX['fa_'+s]]+=e; V=V*np.where(V[:,1:2]>0,[[.93,1,.93]],1.); return V@Gb[i].T+Tb[i],T,N@Gb[i].T,uv,w
 # ------------------------------------------------ mesh bucket
 class Bucket:
     def __init__(s): s.r=[]; s.n=0
@@ -94,7 +95,7 @@ def head():
         _,_,V,F,U,N=base[n]; f,o=sub(F,V,U,*[mo[k][n]-V for k in names]); x,y,w,hh=TX[n]; u=o[1][:,:2]%1.0001; u=np.c_[x+4/2048+u[:,0]*(w-8/2048),y+4/1024+u[:,1]*(hh-8/1024)]; E.add(i,o[0]+at_,f,np.tile(R(0,0,-1.),(len(o[0]),1)),u,u,hw(o[0])); [q.append(d) for q,d in zip(mE,o[2:])]
     n=26; C=cat(np.array([R(0,1.418,.018),R(0,1.480,.028),R(0,1.535,.022),R(0,1.590,.024)]),n); ph=np.linspace(0,2*np.pi,48,endpoint=False); t=np.linspace(0,1,n); a=lerpk(t,[(0,.092),(.22,.063),(.45,.0555),(.7,.0525),(1,.054)]); d=lerpk(t,[(0,.076),(.25,.060),(1,.0575)]); P=C[:,None]+np.stack([a[:,None]*np.sin(ph),0*a[:,None]*ph,-d[:,None]*np.cos(ph)],-1); fr=np.exp(-((ph-np.pi)/.5)**2)*0+np.cos(ph).clip(0,1)[None]**10; P[...,2]-=fr*.0045*np.exp(-((t-.52)/.10)**2)[:,None]
     V,T=grid(P,True); b=ss(.05,.40,np.repeat(t,48)); c=ss(.55,.95,np.repeat(t,48)); w=W0(len(V)); w[:,IX['chest']]=1-b; w[:,IX['neck']]=b*(1-c); w[:,IX['head']]=b*c; S.add(1,V,T,w=w,cen=np.repeat(C,1,0)[np.clip(T[:,0]//48,0,n-1)]); [q.append(0*V) for q in mS]
-    for s in 'rl': V,T=hand(s); S.add(2,V,T,w=handw(V,s),limb=1. if s=='r' else 2.); [q.append(0*V) for q in mS]
+    for s in 'rl': V,T,N,uv,w=hand(s); S.add(2,V,T,N=N,uv=uv,w=w,limb=1. if s=='r' else 2.); [q.append(0*V) for q in mS]
     hairdo.SEG=.62; V,N,U,C,T=vhair.build(h); V=V+at_; hs=Bucket(); w=one(V,head=1.); y=V[:,1]; x=V[:,0]; z=V[:,2]; t=C[:,2]*ss(1.70,1.60,y); fr=ss(-.040,-.075,z)*ss(.085,.055,np.abs(x)); bk=ss(.03,.07,z); sd=(1-fr)*(1-bk); q=ss(.35,1.,C[:,2])*ss(1.72,1.62,y)
     for f_,b1,b2 in((fr,'hf1','hf2'),(bk,'hb1','hb2'),(sd*(x>0),'hs1_r','hs2_r'),(sd*(x<=0),'hs1_l','hs2_l')): g_=q*f_; e=ss(.5,1,q); w[:,IX[b1]]+=g_*(1-e); w[:,IX[b2]]+=g_*e; w[:,IX['head']]-=g_
     tf=ss(1.785,1.800,y)*ss(.05,.03,np.hypot(x,z-.02)); w*=(1-tf)[:,None]; w[:,IX['ht1']]+=tf; hs.add(0,V,T,N,U,U,w); hs.r[-1]=hs.r[-1][:4]+(C,)+hs.r[-1][5:]

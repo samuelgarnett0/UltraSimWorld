@@ -84,7 +84,7 @@ void fragment() {
 		float q = r.x + r.y * 0.7 - 0.1;
 		if (!(abs(q) < 0.055 || abs(q - 0.13) < 0.018)) discard;
 	} else if (kind == 1.0) { // skin, with the shadow the head throws on the neck
-		float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0; cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09);
+		if (layer > 30.5) { c = nails(c, UV); cast = 0.0; } else { float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0; cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09); }
 		k -= (1.0 - ao) * 0.35; k = mix(k, min(k, -0.35), cast); float f = form(k, 0.02, 0.62); e = rim(c, wn, K, nv, ao) * 0.6; c = skin_tone(c, f, k, 0.02);
 	} else {
 		k -= (1.0 - ao) * 0.60; float f = form(k, 0.05, 0.60); e = rim(c, wn, K, nv, ao); c = cloth_tone(c, f);

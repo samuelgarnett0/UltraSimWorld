@@ -11,3 +11,8 @@ vec3 skin_tone(vec3 c, float f, float k, float cut_) { float l = dot(c, vec3(0.3
 // a thin bright edge on the side the light comes from, a dimmer blue one opposite
 vec3 rim(vec3 c, vec3 wn, vec3 K, float nv, float ao) { float side = dot(wn, K); float e = 1.0 - nv; float a = fwidth(e) * 0.7 + 0.01; return ((c * 0.55 + 0.055) * smoothstep(0.60 - a, 0.60 + a, e) * smoothstep(0.12, 0.45, side) + (c * 0.22 + vec3(0.010, 0.018, 0.032)) * smoothstep(0.66 - a, 0.66 + a, e) * smoothstep(0.0, -0.5, side)) * ao; }
 const float SUN_SHARE = 0.55; // how much of the real sun is added over the painted form
+// Nails, drawn on the back of each fingertip. u: x across (-1 to 1), y back from the tip in nail lengths; 9 where there is none.
+vec3 nails(vec3 c, vec2 u) {
+	vec2 q = vec2(u.x / 0.62, (u.y - 0.52) / 0.50); float r = pow(abs(q.x), 2.6) + pow(abs(q.y), 2.6); float e = fwidth(r) * 0.8 + 0.02; float far = smoothstep(0.35, 1.2, fwidth(u.y)); float in_ = smoothstep(1.0 + e, 1.0 - e, r);
+	float line = smoothstep(1.0 + e, 1.0, r) * smoothstep(0.62 - e, 0.80, r); c = mix(c, mix(c, vec3(1.0, 0.90, 0.88), 0.42), in_ * (1.0 - far)); return mix(c, c * vec3(0.66, 0.46, 0.44), line * (1.0 - far) * 0.75);
+}

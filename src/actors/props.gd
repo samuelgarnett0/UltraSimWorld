@@ -5,12 +5,8 @@ extends RefCounted
 static func held(k: String) -> MeshInstance3D:
 	var m := MK.new()
 	match k:
-		"phone":
-			# lies slantwise across the palm, screen outwards; Human.hold() gives it the slant
-			m.box(Vector3(-.026, -.022, .0), Vector3(.009, .146, .070), Color("15151f")); m.box(Vector3(-.0205, -.072, -.016), Vector3(.004, .030, .022), Color("2b3038"))
-			m.kind = 5; m.box(Vector3(-.0312, -.022, .0), Vector3(.001, .134, .063), Color("7fd8ff"))
-		"handset": # the same phone at an ear, screen dark
-			m.box(Vector3(-.026, -.022, .0), Vector3(.009, .146, .070), Color("15151f")); m.box(Vector3(-.0205, -.072, -.016), Vector3(.004, .030, .022), Color("2b3038"))
+		# whatever sits in the hand is built round the point it is held at; Fingers knows where that is and how the fingers close on it
+		"phone", "handset": _phone(m, k == "phone")
 		"bat":
 			m.cyl(Vector3(0, 0, .08), Vector3(0, 0, -.16), .016, .016, 8, Color("1a1c2c"))
 			m.box(Vector3(0, 0, -.44), Vector3(.038, .10, .56), Color("d8b47a"))
@@ -20,22 +16,19 @@ static func held(k: String) -> MeshInstance3D:
 		"knife":
 			m.cyl(Vector3(0, 0, .06), Vector3(0, 0, -.05), .012, .012, 6, Color("15151f"))
 			m.kind = 3; m.box(Vector3(0, .004, -.13), Vector3(.005, .030, .16), Color("cfd6e4"), Vector2(1, .85))
-		"pistol":
-			m.box(Vector3(0, .035, -.07), Vector3(.026, .036, .18), Color("23252f"))
-			m.box(Vector3(0, -.02, .0), Vector3(.024, .09, .042), Color("15151f"))
-		"cig":
-			# between the first two fingers, sticking out past the back of the hand
-			m.cyl(Vector3(-.036, -.018, -.008), Vector3(-.018, -.027, -.008), .0042, .0042, 7, Color("d9a35c")); m.cyl(Vector3(-.018, -.027, -.008), Vector3(.034, -.054, -.008), .0042, .0042, 7, Color("f4f1ea"))
-			m.kind = 5; m.cyl(Vector3(.034, -.054, -.008), Vector3(.039, -.0566, -.008), .0044, .003, 7, Color("ff7a2f"))
+		"pistol": # the grip runs across the palm, the barrel out along the pointing finger
+			m.box(Vector3(0, 0, .004), Vector3(.024, .042, .092), Color("15151f")); m.box(Vector3(0, -.052, -.060), Vector3(.026, .190, .034), Color("23252f")); m.box(Vector3(0, -.050, -.040), Vector3(.020, .120, .012), Color("15151f")); m.box(Vector3(0, .030, -.0785), Vector3(.012, .008, .005), Color("8d97a3")); m.box(Vector3(0, -.138, -.0785), Vector3(.004, .008, .005), Color("8d97a3")); m.cyl(Vector3(0, -.146, -.062), Vector3(0, -.149, -.062), .007, .006, 10, Color("0b0d14")); m.box(Vector3(0, -.052, -.016), Vector3(.008, .062, .004), Color("15151f")); m.box(Vector3(0, -.082, -.026), Vector3(.008, .004, .022), Color("15151f"))
+		"cig": # between the first two fingers, filter on the palm side
+			m.cyl(Vector3(0, -.030, 0), Vector3(0, -.010, 0), .0040, .0040, 8, Color("d9a35c")); m.cyl(Vector3(0, -.010, 0), Vector3(0, .046, 0), .0040, .0040, 8, Color("f4f1ea")); m.kind = 5; m.cyl(Vector3(0, .046, 0), Vector3(0, .051, 0), .0041, .003, 8, Color("ff7a2f"))
 		"book":
 			m.box(Vector3(-.02, -.02, -.08), Vector3(.03, .20, .15), Color("3f63c9"))
 			m.box(Vector3(-.02, -.02, -.083), Vector3(.022, .19, .15), Color("f4f1ea"))
 		"bag":
 			m.box(Vector3(0, -.24, 0), Vector3(.10, .28, .22), Color("ff8a3c"), Vector2(.8, .9))
 		"spade":
-			m.cyl(Vector3(0, .05, .28), Vector3(0, -.05, -.62), .014, .014, 7, Color("b98a55")); m.cyl(Vector3(-.055, .055, .30), Vector3(.055, .055, .30), .012, .012, 6, Color("2b3038")); m.kind = 3; m.box(Vector3(0, -.068, -.76), Vector3(.165, .012, .27), Color("8d97a3"), Vector2(1, .8))
+			m.cyl(Vector3(0, .032, .28), Vector3(0, -.068, -.62), .014, .014, 7, Color("b98a55")); m.cyl(Vector3(-.055, .037, .30), Vector3(.055, .037, .30), .012, .012, 6, Color("2b3038")); m.kind = 3; m.box(Vector3(0, -.086, -.76), Vector3(.165, .012, .27), Color("8d97a3"), Vector2(1, .8))
 		"axe":
-			m.cyl(Vector3(0, .05, .1), Vector3(0, 0, -.58), .015, .013, 7, Color("c79a62")); m.kind = 3; m.box(Vector3(0, -.05, -.55), Vector3(.022, .15, .075), Color("8d97a3"), Vector2(1, .8))
+			m.cyl(Vector3(0, .008, .1), Vector3(0, -.042, -.58), .015, .013, 7, Color("c79a62")); m.kind = 3; m.box(Vector3(0, -.092, -.55), Vector3(.022, .15, .075), Color("8d97a3"), Vector2(1, .8))
 		"can":
 			m.cyl(Vector3(0, -.30, -.02), Vector3(0, -.09, -.02), .085, .080, 12, Color("4f8a6a")); m.cyl(Vector3(0, -.26, -.08), Vector3(0, -.07, -.33), .016, .012, 7, Color("4f8a6a")); m.cyl(Vector3(0, -.075, -.32), Vector3(0, -.055, -.37), .036, .040, 10, Color("d8d4c6")); m.cyl(Vector3(0, -.10, .06), Vector3(0, 0, .02), .008, .008, 6, Color("3d6b52")); m.cyl(Vector3(0, 0, .02), Vector3(0, -.01, -.07), .008, .008, 6, Color("3d6b52"))
 		"crate":
@@ -45,7 +38,7 @@ static func held(k: String) -> MeshInstance3D:
 		"brush":
 			m.cyl(Vector3(0, .08, 0), Vector3(0, -.13, .01), .005, .007, 6, Color("c79a62")); m.cyl(Vector3(0, -.13, .01), Vector3(0, -.17, .012), .009, .002, 6, Color("3f78a8"))
 		"rod":
-			var R := Vector3(0, -.87, -.50); m.cyl(-R * .22, R * .30, .013, .011, 7, Color("2b2622")); m.cyl(R * .30, R * 2.5, .008, .002, 6, Color("2f4a66")); m.box(R * .05 + Vector3(0, .02, .05), Vector3(.05, .06, .06), Color("8d97a3")); m.cyl(R * 2.5, R * 2.5 + Vector3(0, -.10, 2.9), .0016, .0016, 3, Color("d9e2ea"))
+			var R := Vector3(0, -.463, -.887); m.cyl(-R * .22, R * .30, .013, .011, 7, Color("2b2622")); m.cyl(R * .30, R * 2.5, .008, .002, 6, Color("2f4a66")); m.box(R * .05 + Vector3(0, .02, .05), Vector3(.05, .06, .06), Color("8d97a3")); m.cyl(R * 2.5, R * 2.5 + Vector3(0, -.10, 2.9), .0016, .0016, 3, Color("d9e2ea"))
 		"guitar": # across the stomach, neck to the player's left
 			var B := Vector3(.10, .02, -.185); var Wd := Color("d2954d"); var Ed := Color("8f5a2c"); var F := Vector3(0, 0, .044)
 			for q: Array in [[.115, .172], [.02, .118], [-.105, .134]]: m.cyl(B + Vector3(q[0], 0, 0) - F, B + Vector3(q[0], 0, 0) + F, q[1], q[1], 26, Wd); m.cyl(B + Vector3(q[0], 0, 0) - F * .82, B + Vector3(q[0], 0, 0) + F * .82, q[1] + .004, q[1] + .004, 26, Ed)
@@ -59,3 +52,25 @@ static func held(k: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = m.commit(Mats.toon(0.0035))
 	return mi
+
+static func _pill(w: float, h: float, r: float, at := Vector2.ZERO) -> PackedVector2Array: # a rectangle with round corners
+	var o := PackedVector2Array()
+	for q in 4:
+		for i in 5: var t := PI * .5 * (q + i / 4.0); o.append(at + Vector2([1, -1, -1, 1][q] * (w - r) + cos(t) * r, [1, 1, -1, -1][q] * (h - r) + sin(t) * r))
+	return o
+static func _face(m: MK, o: PackedVector2Array, z: float, c: Color, front := true) -> void:
+	for i in range(1, o.size() - 1):
+		var a := Vector3(o[0].x, o[0].y, z); var b := Vector3(o[i].x, o[i].y, z); var d := Vector3(o[i + 1].x, o[i + 1].y, z)
+		if front: m.tri(a, b, d, c)
+		else: m.tri(a, d, b, c)
+static func _band(m: MK, o: PackedVector2Array, z0: float, p: PackedVector2Array, z1: float, c: Color) -> void:
+	for i in o.size(): var j := (i + 1) % o.size(); m.quad(Vector3(o[i].x, o[i].y, z0), Vector3(o[j].x, o[j].y, z0), Vector3(p[j].x, p[j].y, z1), Vector3(p[i].x, p[i].y, z1), c)
+## x across, y towards the top, z out of the screen.
+static func _phone(m: MK, lit: bool) -> void:
+	var O := _pill(.0355, .0735, .010); var N := _pill(.0343, .0723, .009); var E := Color("2a3142")
+	_band(m, N, -.0044, O, -.0030, E); _band(m, O, -.0030, O, .0030, E); _band(m, O, .0030, N, .0044, E); _face(m, N, -.0044, Color("171b27"), false); _face(m, N, .0044, Color("0b0d14"))
+	m.box(Vector3(-.018, .050, -.0056), Vector3(.026, .032, .0026), Color("232a3a"))
+	for q: Vector2 in [Vector2(-.0245, .057), Vector2(-.0115, .057), Vector2(-.0245, .043)]: m.cyl(Vector3(q.x, q.y, -.0068), Vector3(q.x, q.y, -.0078), .0048, .0044, 12, Color("0b0d14"))
+	if not lit: return
+	m.kind = 5; _face(m, _pill(.0322, .0702, .007), .00455, Color("16324a")) # somebody's messages
+	for q: Array in [[-.010, .046, .018, .0075, "4fb7c8"], [.012, .024, .015, .0075, "d6eef2"], [-.013, .003, .014, .0075, "4fb7c8"], [.008, -.018, .019, .0075, "d6eef2"], [0.0, -.056, .027, .006, "2a5a72"]]: _face(m, _pill(q[2], q[3], .005, Vector2(q[0], q[1])), .0047, Color(q[4]))

@@ -34,7 +34,7 @@ static func data() -> Dictionary:
 		a[Mesh.ARRAY_INDEX] = raw.slice(p, p + int(e.ni) * 4).to_int32_array(); p += int(e.ni) * 4
 		var bs := []
 		for i in int(e.nm): var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = raw.slice(p, p + nv * 12).to_vector3_array(); p += nv * 12; var z := PackedVector3Array(); z.resize(nv); b[Mesh.ARRAY_NORMAL] = z; bs.append(b.slice(0, 3))
-		var lods := {}; for i in 3: if lt.has("%s%d" % [e.name, i + 1]): lods[[.0010, .009, .022][i]] = (lt["%s%d" % [e.name, i + 1]] as PackedByteArray).to_int32_array() # thinner orders of the same corners, taken up by themselves as he gets smaller in the picture
+		var lods := {}; for i in 3: if lt.has("%s%d" % [e.name, i + 1]): lods[([.0010, .009, .022] if e.name != "skin" else [.0035, .010, .024])[i]] = (lt["%s%d" % [e.name, i + 1]] as PackedByteArray).to_int32_array() # thinner orders of the same corners, taken up by themselves as he gets smaller in the picture
 		(face_m if bs.size() else body_m).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs, lods, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var s := Skin.new(); var k := 0
 	for m in j.bind: s.add_bind(k, Transform3D(Basis(Vector3(m[0], m[1], m[2]), Vector3(m[3], m[4], m[5]), Vector3(m[6], m[7], m[8])), Vector3(m[9], m[10], m[11])).affine_inverse()); k += 1
@@ -60,7 +60,7 @@ func build(l: Dictionary) -> void:
 	face = ShaderMaterial.new(); face.shader = Mats.shader("hero_skin"); face.set_shader_parameter("tex", load("res://assets/hero/face.png"))
 	eyes = ShaderMaterial.new(); eyes.shader = Mats.shader("hero_eyes"); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes.png")); body = cloth
 	mi.set_surface_override_material(0, cloth); mi.set_surface_override_material(1, hair); mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
-	hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R
+	hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R; fing = Fingers.new(skel)
 	ap = AnimationPlayer.new(); add_child(ap); if not _lib: _lib = Anims.library()
 	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_g"; play("idle")
 
@@ -93,7 +93,7 @@ func _process(d: float) -> void:
 		want[["A", "E", "I", "O", "A", "U", "E"][v]] = amt
 	for i in D.morphs.size():
 		var k: String = D.morphs[i]; var fast := k == "blink"; _w[k] = lerpf(_w.get(k, 0.0), want.get(k, 0.0), 1.0 - exp(-d * (60.0 if fast else 13.0))); mf.set_blend_shape_value(i, _w[k])
-	_hands(d); _sway(d); _shadow(d)
+	_hands(d); fing.step(d); _sway(d); _shadow(d)
 
 func hand_size() -> float: return 1.0
 func bone(n: String) -> Transform3D: return skel.get_bone_global_pose(_ix[n])

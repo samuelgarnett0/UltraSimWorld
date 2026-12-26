@@ -45,6 +45,9 @@ def game(P): # decimetres facing +Z -> metres facing -Z
 BN = ["hips", "spine", "chest", "neck", "head", "ua_r", "fa_r", "ha_r", "ua_l", "fa_l", "ha_l", "th_r", "sh_r", "ft_r", "th_l", "sh_l", "ft_l",
       "cl_r", "cl_l", "f1_r", "f2_r", "t1_r", "t2_r", "f1_l", "f2_l", "t1_l", "t2_l", "to_r", "to_l"]
 PAR = [-1, 0, 1, 2, 3, 17, 5, 6, 18, 8, 9, 0, 11, 12, 0, 14, 15, 2, 2, 7, 19, 7, 21, 10, 23, 10, 25, 13, 16]
+HANDS = {'male': .93, 'female': .85} # the shared hand (handkit.py) at each one's size
+def _fingers(): import handkit as K; BN.extend(K.BONES); PAR.extend(BN.index(q) for q in K.PARS)
+def finger(b): return b[0] in 'himnp' and b[1:3] in ('1_', '2_', '3_')
 ABD = np.radians(42.0) # arm angle of the bind pose
 # game's right is +X. The source model's left side (+x) becomes -X after turning round, so game right = source right.
 SX = {'male': dict(sx=.182, cx=.03), 'female': dict(sx=.160, cx=.028)}
@@ -56,14 +59,14 @@ def rest(sex):
         P['cl_' + k] = (cx * s, 1.435, -.01); P['ua_' + k] = (sx * s, 1.408, .004); P['fa_' + k] = (sx * s, 1.408 - .262, .004); P['ha_' + k] = (sx * s, 1.408 - .262 - .25, .004)
         h = np.array(P['ha_' + k]); P['f1_' + k] = h + (0, -.090, -.004); P['f2_' + k] = h + (0, -.130, -.004); P['t1_' + k] = h + (0, -.022, -.022); P['t2_' + k] = h + (0, -.060, -.045)
         P['th_' + k] = (hx * s, .92, 0); P['sh_' + k] = (hx * s + .004 * s, .50, .002); P['ft_' + k] = (hx * s + .006 * s, .085, .012); P['to_' + k] = (hx * s + .010 * s, .022, -.105)
-    return np.array([P[b] for b in BN], float)
+    import handkit as K; P.update(K.rests({k: P['ha_' + k] for k in 'rl'}, HANDS[sex])); return np.array([P[b] for b in BN], float)
 def rotz(a): c, s = np.cos(a), np.sin(a); return np.array([[c, -s, 0], [s, c, 0], [0, 0, 1.]])
 def bind(sex):
     """Global (rotation, position) of each bone in the bind pose: arms lifted by ABD."""
     R0 = rest(sex); R = [np.eye(3) for _ in BN]; T = R0.copy()
     for i, b in enumerate(BN):
         k = b[-1]
-        if b[:2] in ('ua', 'fa', 'ha', 'f1', 'f2', 't1', 't2'):
+        if b[:2] in ('ua', 'fa', 'ha', 'f1', 'f2', 't1', 't2') or finger(b):
             q = rotz(ABD if k == 'r' else -ABD); p = BN.index('ua_' + k); R[i] = q; T[i] = T[p] + q @ (R0[i] - R0[p])
     return R, T
 _w = None
@@ -114,3 +117,4 @@ def retarget(V, sex):
         M[1] = [0, .085 / (an[1] - y0), 0]
         for n in ('ft_', 'to_'): i = BN.index(n + k); A[i, :, :3] = M; A[i, :, 3] = g('ft_' + k) - M @ an
     Wd = W; out = np.einsum('vb,bij,vj->vi', Wd, A, np.c_[P, np.ones(len(P))]); return out
+if __name__ != '__main__' and not any(b == 'h1_r' for b in BN): _fingers()
