@@ -44,7 +44,7 @@ func build(l: Dictionary) -> void:
 	mi = MeshInstance3D.new(); mi.name = "M"
 	skel.add_child(mi)
 	face = ShaderMaterial.new(); face.shader = Mats.shader("folk"); face.set_shader_parameter("marks", load("res://assets/people/folk_face.png")); face.set_shader_parameter("eyes", load("res://assets/people/folk_eyes.png"))
-	body = ShaderMaterial.new(); body.shader = Mats.shader("person"); body.set_shader_parameter("cloth", People.cloth())
+	body = ShaderMaterial.new(); body.shader = Mats.shader("person"); body.set_shader_parameter("cloth", People.cloth()); body.set_shader_parameter("wear", People.wear_art())
 	if lod == 0: mh = MeshInstance3D.new(); mh.name = "F"; skel.add_child(mh); mh.skeleton = NodePath(".."); mh.extra_cull_margin = 1.0; mh.material_override = face
 	mi.skeleton = NodePath("..")
 	mi.extra_cull_margin = 1.0
@@ -67,11 +67,13 @@ func _dress() -> void:
 	skel.set_bone_pose_scale(HEAD, Vector3.ONE * 1.02); skel.set_bone_pose_position(HEAD, skel.get_bone_pose_position(HEAD) + Vector3(0, -.030, -.004)); skel.set_bone_pose_position(NECK, skel.get_bone_pose_position(NECK) + Vector3(0, -.012, 0))
 	for b in [CL_R, CL_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) + Vector3(0, -.008, 0))
 	for b in [UA_R, UA_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) * Vector3(.90, 1, 1))
+	if _near > 0: _back()
 	mi.mesh = People.mesh(look, lod)
 	mi.skin = People.skin(look.sex)
 	if mh: mh.mesh = People.head(look); mh.skin = mi.skin
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if lod > 0 and i == mi.mesh.get_surface_count() - 1 else body)
 	body.set_shader_parameter("pal", People.palette(look))
+	for q in [["top_pat", "top_print"], ["leg_pat", "leg_print"]]: var pt: Array = look.get(q[0], [0, 1.0, "ffffff"]); body.set_shader_parameter(q[0], Vector2(pt[0], pt[1])); body.set_shader_parameter(q[1], Color(pt[2])) # [kind, size, colour]
 	_style_face(); _scale()
 
 func _scale() -> void:
@@ -125,7 +127,39 @@ var feel := "rest"
 var _w := {}
 var _vis := 0.0
 
+## Someone who comes close is redrawn with full detail and a face that moves, put together out of the way on another thread.
+const NEAR := 7.5
+const NEAR_MAX := 4
+static var closeups := 0
+var close_ok := true
+var _near := 0 # 0 far, 1 being made, 2 close
+var _nt := randf() * .5
+var _far: Mesh
+var _got := []
+var _task := -1
+func _closer(d: float) -> void:
+	_nt -= d
+	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
+		WorkerThreadPool.wait_for_task_completion(_task); _task = -1
+		if _near == 1 and _got.size() == 2 and _got[0] == look: _near = 2; _far = mi.mesh; var m: Array = _got[1]; mi.mesh = m[0]; mi.set_surface_override_material(0, body); mh = MeshInstance3D.new(); mh.name = "F"; skel.add_child(mh); mh.skeleton = NodePath(".."); mh.extra_cull_margin = 1.0; mh.material_override = face; mh.mesh = m[1]; mh.skin = mi.skin; mh.cast_shadow = mi.cast_shadow; face.set_shader_parameter("blink", 0.0)
+		elif _near == 1: _near = 0; closeups -= 1
+		_got = []
+	if _nt > 0.0: return
+	_nt = .35; var cam := get_viewport().get_camera_3d(); var far := cam.global_position.distance_to(global_position + Vector3(0, 1.2, 0)) if cam and is_visible_in_tree() else 99.0
+	if _near == 0 and far < NEAR and closeups < NEAR_MAX and _task < 0:
+		_near = 1; closeups += 1; var l := look.duplicate(true); var got := _got
+		_task = WorkerThreadPool.add_task(func() -> void: var a := People.mesh(l, 0, true); var b := People.head(l); got.append_array([l, [a, b]]))
+	elif _near == 2 and far > NEAR + 2.5: _back()
+func _back() -> void: # plain version again
+	if _near == 2: mi.mesh = _far; _far = null; mh.queue_free(); mh = null; _w.clear(); for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if i == mi.mesh.get_surface_count() - 1 else body)
+	if _near > 0: closeups -= 1
+	_near = 0
+func _exit_tree() -> void:
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _got = []
+	_back()
+
 func _process(d: float) -> void:
+	if lod > 0 and close_ok: _closer(d)
 	if lod > 0 and not visible: return
 	_blink -= d
 	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3

@@ -14,6 +14,8 @@ func _ready() -> void:
 	if E("SHOPSEED", "") != "": # the people a shop would draw
 		var r := RandomNumberGenerator.new(); r.seed = hash(E("SHOPSEED", "")); set_ = []
 		for i in 5: var l := Look.default(); l.merge(Look.random(r), true); set_.append(l); r.randf(); print("LOG ", i, " sex ", l.sex, " top ", Look.TOP_N[l.top], " col ", Look.CLOTH[l.top_col], " skin ", Look.SKINS[l.skin])
+	if E("LOOKS", "") != "": set_ = str_to_var(E("LOOKS", ""))
+	if E("HERO", "") != "": set_ = set_.duplicate(); set_[2] = {hero = true}
 	for i in set_.size():
 		var l := Look.default(); l.merge(set_[i], true); var h := Human.make(l, int(E("LOD", "0"))); add_child(h); h.position.x = (i - 2) * (-.80 if close == 0 else (-.42 if E("FACE","") == "" else -.31)); h.rotation_degrees.y = float(E("Y", "0")) + (i - 2) * 3; h.ap.play(E("A", "idle"), 0.0); h.ap.seek(float(E("T", ".3")) * h.ap.current_animation_length, true); h.ap.pause()
 	print("LOG built in %d ms" % (Time.get_ticks_msec() - t0))

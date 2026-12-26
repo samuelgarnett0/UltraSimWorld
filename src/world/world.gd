@@ -27,7 +27,7 @@ func populate(step := Callable()) -> void:
 		if step.is_valid(): step.call(float(i) / n); await get_tree().process_frame
 	life.staff(r)
 	for i in 5:
-		var l := Look.random(r); l.top = 4; l.top_col = 1; l.top_col2 = 7; l.legs = 4; l.legs_col = 1; l.shoes = 2; l.shoes_col = 1; l.hat = 7; l.beard = 0; l.glasses = 0; var p := Ped.make(self, l, true); add_child(p); cops.append(p); p.reset(); p.state = "off"; p.visible = false; p.global_position = Vector3(0, -50, 0)
+		var l := Look.random(r); l.top = 26; l.top_col = 1; l.top_col2 = 1; l.top_pat = [0, 1.0, "ffffff"]; l.leg_pat = [0, 1.0, "ffffff"]; l.legs = 4; l.legs_col = 1; l.shoes = 2; l.shoes_col = 1; l.hat = 7; l.beard = 0; l.glasses = 0; var p := Ped.make(self, l, true); add_child(p); cops.append(p); p.reset(); p.state = "off"; p.visible = false; p.global_position = Vector3(0, -50, 0)
 	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 2.6, 0, fp.z + 10); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
 	for i in [6, 9, 12][G.settings.quality]:
 		var c := Car.make(["hatch", "city", "saloon", "estate", "suv", "van", "estate", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)

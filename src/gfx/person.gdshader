@@ -4,19 +4,41 @@ render_mode cull_disabled, specular_disabled;
 global uniform float night;
 uniform vec4 pal[12] : source_color;
 uniform sampler2DArray cloth : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2DArray wear : filter_linear_mipmap_anisotropic, repeat_disable; // tailored garments: R second colour, G ink and shade, B third colour
+uniform vec2 top_pat = vec2(0.0, 1.0); // printed or woven pattern: kind, size
+uniform vec2 leg_pat = vec2(0.0, 1.0);
+uniform vec4 top_print : source_color = vec4(1.0);
+uniform vec4 leg_print : source_color = vec4(1.0);
 uniform float shade = 0.0; // 1 when something stands between the person and the sun
 uniform vec4 flash : source_color = vec4(0.0);
 varying flat vec4 slot;
 varying flat float kind;
 varying flat float layer;
+varying flat float cut; // metres across the sheet for tailored pieces, else 0
 varying float ao;
 varying float tint;
 varying float cast;
 varying vec3 rn;
+float hh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
+float band(float x, float w) { float f = abs(fract(x) - 0.5); float a = fwidth(x) + 0.001; return smoothstep(w + a, w - a, f) * (1.0 - smoothstep(0.35, 1.0, a)) + 2.0 * w * smoothstep(0.35, 1.0, a); }
+vec3 printed(vec3 c, vec2 u, float kind_, float z, vec3 k) { // cloth patterns in metres
+	if (kind_ < 1.5) { c = mix(c, k, (band(u.x * z, 0.16) + band(u.y * z, 0.16)) * 0.36); return mix(c, vec3(0.85, 0.78, 0.5), max(band(u.x * z + 0.5, 0.025), band(u.y * z + 0.5, 0.025)) * 0.5); } // tartan
+	if (kind_ < 2.5) return mix(c, k, band(u.y * z, 0.22)); // hoops
+	if (kind_ < 3.5) return mix(c, k, band(u.x * z, z > 60.0 ? 0.24 : 0.05) * (z > 60.0 ? 0.6 : 0.55)); // pinstripe, cord
+	if (kind_ < 4.5) { float a = vn(u * z * 1.6 + 3.0) * 0.65 + vn(u * z * 3.7) * 0.35; c = mix(c, k, step(0.52, a)); return mix(c, mix(c, vec3(0.55, 0.50, 0.38), 0.55), step(0.60, vn(u * z * 1.9 + 21.0) * 0.7 + vn(u * z * 4.1 + 9.0) * 0.3)); } // camouflage
+	if (kind_ < 5.5) { vec2 q = u * z, i = floor(q); vec2 o = fract(q) - 0.5 - (vec2(hh(i), hh(i + 7.0)) - 0.5) * 0.45; float a = atan(o.y, o.x) + hh(i + 3.0) * 6.0; float r = length(o); float e = fwidth(q.x) + 0.02; float f = smoothstep(0.27 + e, 0.27 - e, r / (0.78 + 0.22 * cos(a * 5.0))); c = mix(c, k, f); return mix(c, vec3(0.95, 0.86, 0.55), smoothstep(0.08 + e, 0.08 - e, r)); } // flowers
+	if (kind_ < 6.5) return mix(c, k, vn(u * z * vec2(1.0, 1.4)) * 0.55); // marl
+	if (kind_ < 7.5) return mix(c, k, 0.30 * smoothstep(0.35, 0.75, vn(u * vec2(7.0, 4.0))) + 0.14 * vn(u * vec2(260.0, 40.0))); // denim
+	if (kind_ < 8.5) { c = mix(c, k, band(u.x * z, 0.25) * 0.42 + band(u.y * z, 0.25) * 0.42); return mix(c, vec3(0.92), max(band(u.x * z + 0.5, 0.02), band(u.y * z + 0.5, 0.02)) * 0.35); } // flannel check
+	if (kind_ < 9.5) { vec2 q = u * z; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 o = fract(q) - 0.5; float e = fwidth(q.x) + 0.02; return mix(c, k, smoothstep(0.24 + e, 0.24 - e, length(o))); } // spots
+	float t = abs(fract(u.x * z * 0.5) * 2.0 - 1.0); return mix(c, k, band(u.y * z * 2.0 + t * 1.2, 0.22) * 0.45); // herringbone
+}
 void vertex() {
 	float k = floor(UV2.x + 0.5);
 	kind = floor(k / 64.0); layer = k - kind * 64.0;
 	slot = floor(COLOR * 255.0 + 0.5);
+	cut = UV2.y > 1.5 ? UV2.y - 2.0 : 0.0;
 	ao = COLOR.b; tint = COLOR.g; rn = NORMAL;
 	if (kind == 5.0) { // shirts under open jackets: held back so they never break through
 		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
@@ -27,7 +49,17 @@ void fragment() {
 	cast = 0.0;
 	vec3 c = pal[int(slot.r)].rgb;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
-	if (layer < 22.5) {
+	if (cut > 0.0) {
+		vec2 u = UV * cut;
+		if (slot.r < 0.5 && top_pat.x > 0.5) c = printed(c, u, top_pat.x, top_pat.y, top_print.rgb);
+		else if (slot.r > 4.5 && slot.r < 5.5 && leg_pat.x > 0.5) c = printed(c, u, leg_pat.x, leg_pat.y, leg_print.rgb);
+		vec3 m = texture(wear, vec3(UV, layer)).rgb;
+		c = mix(c, pal[int(slot.g)].rgb, smoothstep(0.35, 0.65, m.r));
+		c = mix(c, pal[int(slot.a)].rgb, smoothstep(0.35, 0.65, m.b));
+		float g = m.g * 2.0;
+		c = g < 1.0 ? c * mix(vec3(0.13, 0.13, 0.19), vec3(1.0), g) : mix(c, c * 1.35 + 0.07, g - 1.0);
+		vec2 w = u * 900.0; float px = max(length(dFdx(w)), length(dFdy(w))); c *= 1.0 + (abs(fract(w.x + w.y * 0.6) - 0.5) * 2.0 - 0.5) * 0.07 * (1.0 - smoothstep(0.15, 0.45, px)); // twill, gone before it can shimmer
+	} else if (layer < 22.5) {
 		vec2 uv = layer < 13.5 && UV.y < 0.73 ? vec2(1.0 - UV.x, UV.y) : UV;
 		vec2 dx = dFdx(UV), dy = dFdy(UV);
 		if (layer < 13.5 && UV.y > 0.735) uv.y = 0.74 + fract((UV.y - 0.74) * 4.0) * 0.25;
@@ -64,7 +96,7 @@ void light() {
 	if (kind == 2.0) {
 		float id = tint, x = UV.x * 2.0 - 1.0, t = UV.y; nl += (ao - 1.0) * 0.9 + (h1(id * 3.0) - 0.5) * 0.16; float aa = fwidth(nl) + 0.02;
 		float l = smoothstep(0.04 - aa, 0.04 + aa, nl) * 0.72 + smoothstep(0.35, 0.95, nl) * 0.40; float wx = fwidth(x) * 0.7 + 0.02;
-		float ink = smoothstep(0.88 - wx, 0.88 + wx, abs(x)) * 0.70; float x0 = (h1(id * 7.0) - 0.5) * 0.9;
+		float ink = smoothstep(0.90 - wx, 0.90 + wx, abs(x)) * 0.55 * step(0.38, h1(id * 61.0)); float x0 = (h1(id * 7.0) - 0.5) * 0.9;
 		ink = max(ink, (1.0 - smoothstep(0.05, 0.05 + wx, abs(x - x0))) * step(0.20 + 0.3 * h1(id * 5.0), t) * step(0.45, h1(id * 43.0)) * 0.8); ink *= 1.0 - smoothstep(0.10, 0.45, wx);
 		float saw = pow(1.0 - abs(fract(x * 1.1 + id * 5.0) * 2.0 - 1.0), 1.5); float el = degrees(asin(clamp(rn.y, -1.0, 1.0)));
 		float st = smoothstep(1.8, -1.8, abs(el - 46.0 - (h1(id * 11.0) - 0.5) * 10.0 - x * 3.0) - (3.0 + 9.0 * h1(id * 19.0)) * saw) * step(0.22, h1(id * 23.0));

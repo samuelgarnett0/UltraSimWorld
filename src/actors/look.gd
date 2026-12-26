@@ -2,13 +2,13 @@ class_name Look
 extends RefCounted
 ## Every customisable option for a person, plus randomisation for the townsfolk.
 
-const SKINS := ["f7dccb", "f2c9ae", "e6b08d", "d99e78", "c68a5f", "ad7148", "8f5735", "744327", "5a321d", "422416", "efd0b8", "b98a6a"]
+const SKINS := ["f7dccb", "f2c9ae", "e6b08d", "d99e78", "c68a5f", "ad7148", "9a6040", "885036", "77442d", "673a28", "efd0b8", "b98a6a"]
 const HAIRS := ["1a1b22", "2b211e", "4a3226", "6e4a33", "93643f", "b8935a", "d2bb88", "9a4a33", "6b2a28", "84878d", "d5d6d6", "b8606a", "3a8a90", "5f5290", "3f6fae", "7f9a58"]
 const EYES := ["4a3222", "6b4a2e", "55704e", "4d6f8a", "6d8b9a", "7d8794", "6e6184", "8f6a35", "7a4438", "2a2420"]
-const CLOTH := ["e6e2d8", "23262e", "2c3a52", "46617f", "3f7f86", "44664f", "7f8a58", "c9a857", "b57a4c", "a4574c", "7d3230", "5a3148", "75628f", "c4a0a4", "6d5340", "b3966c", "868b91", "4a4f58", "575f42", "cfc6b2"]
-const HAIR_N := ["Bald", "Buzz cut", "Messy", "Quiff", "Curtains", "Afro", "Dreads", "Long straight", "Bob", "Ponytail", "Bun", "Twin braids", "Big curls", "Mohawk", "Broccoli", "Slick back", "Mullet", "Side shave"]
-const TOP_N := ["T-shirt", "Hoodie", "Tracksuit top", "Shirt & tie", "Bomber jacket", "Tank top", "Jumper", "Long coat", "Polo", "Blazer", "Football shirt", "Work tabard", "Crop top", "Puffer"]
-const LEG_N := ["Skinny jeans", "Joggers", "Cargo trousers", "Shorts", "Suit trousers", "Mini skirt", "Long skirt", "Ripped jeans", "Leggings"]
+const CLOTH := ["e6e2d8", "23262e", "2c3a52", "46617f", "3f7f86", "44664f", "7f8a58", "c9a857", "b57a4c", "a4574c", "7d3230", "5a3148", "75628f", "c4a0a4", "6d5340", "b3966c", "868b91", "4a4f58", "575f42", "cfc6b2", "d8b23a", "c6d83c", "dd7a35", "9fbace", "b9a9c9", "c86b62", "8fae98", "323a3c"]
+const HAIR_N := ["Bald", "Buzz cut", "Messy", "Quiff", "Curtains", "Afro", "Dreads", "Long straight", "Bob", "Ponytail", "Bun", "Twin braids", "Big curls", "Mohawk", "Broccoli", "Slick back", "Mullet", "Side shave", "Side parting", "Loose waves", "Pixie", "Shaggy layers", "Thinning", "Set perm"]
+const TOP_N := ["T-shirt", "Hoodie", "Tracksuit top", "Shirt & tie", "Bomber jacket", "Tank top", "Jumper", "Long coat", "Polo", "Blazer", "Football shirt", "Work tabard", "Crop top", "Puffer", "Denim jacket", "Biker jacket", "Flannel overshirt", "Trench coat", "Raincoat", "Gilet", "Cardigan", "Blouse", "Hi-vis", "Fleece", "Parka", "Rollneck", "Stab vest", "Zip hoodie", "Open-neck shirt"]
+const LEG_N := ["Skinny jeans", "Joggers", "Cargo trousers", "Shorts", "Suit trousers", "Mini skirt", "Long skirt", "Ripped jeans", "Leggings", "Straight jeans", "Chinos", "Wide trousers", "Pleated skirt", "Pencil skirt", "Midi skirt"]
 const SHOE_N := ["Trainers", "High tops", "Boots", "Smart shoes", "Sliders"]
 const HAT_N := ["None", "Beanie", "Flat cap", "Baseball cap", "Bucket hat", "Headphones", "Hood up", "Police hat"]
 const GLASS_N := ["None", "Round", "Square", "Shades", "Visor"]
@@ -51,6 +51,47 @@ static func default() -> Dictionary:
 		hair = 2, hair_col = 1, beard = 0, detail = 3, makeup = 0, top = 11, top_col = 9, top_col2 = 7, legs = 0, legs_col = 1,
 		shoes = 0, shoes_col = 0, hat = 0, hat_col = 1, glasses = 0, voice = 1}
 
+## Who you see on a south coast high street in April. Everything a kind of person might own goes with everything else on their row.
+const RAIL := [ # weight, 0 men 1 women 2 either, ages, tops, colours, second colours, legs, leg colours, shoes, shoe colours, hats
+	[10, 0, [0, 1], [1, 2, 27, 13, 10], [1, 17, 2, 16, 5, 3], [0, 4, 9, 7], [1, 1, 0, 2], [1, 17, 16, 2], [0, 0, 1], [0, 0, 1, 23], [0, 0, 0, 1, 3]], # lads
+	[9, 2, [0], [14, 16, 27, 24, 1, 15, 0], [3, 2, 10, 5, 18, 13, 7], [0, 19, 1, 23], [0, 9, 9, 7, 11], [2, 3, 1, 1, 19], [1, 1, 0, 2], [1, 0, 10, 4], [0, 0, 0, 1, 4]], # students
+	[7, 2, [1], [17, 9, 7, 28, 25], [2, 17, 15, 1, 16, 3], [0, 23, 19, 1], [4, 4, 10], [1, 17, 2, 19], [3, 3], [1, 14, 14], [0]], # office
+	[8, 0, [1, 2], [19, 6, 23, 24, 7, 16, 25], [2, 5, 18, 14, 3, 17, 10], [0, 19, 23, 16], [9, 10, 2, 9], [2, 3, 15, 19, 18, 14], [2, 0, 3], [14, 1, 17], [0, 0, 0, 1, 2]], # dads and dog walkers
+	[9, 1, [1], [7, 17, 24, 20, 6, 13, 19, 14], [15, 2, 4, 25, 5, 10, 16, 13, 19], [0, 19, 1, 23], [0, 9, 11, 8, 14, 10], [2, 3, 1, 1, 17, 19], [2, 0, 3], [1, 14, 0], [0, 0, 0, 0, 1]], # mums, sisters, shoppers
+	[7, 1, [0], [14, 1, 21, 6, 15, 12, 4], [13, 0, 4, 24, 5, 3, 25, 1], [1, 0, 13, 19], [11, 12, 0, 5, 9, 7], [2, 1, 19, 3, 15], [1, 2, 0], [0, 1, 10], [0, 0, 0, 4]], # out with friends
+	[8, 1, [2], [20, 7, 18, 23, 6], [24, 13, 4, 10, 2, 23, 26, 15], [0, 19, 13], [14, 6, 4, 10], [2, 17, 14, 11, 16], [3, 0], [14, 1, 16], [0, 0, 0, 1]], # nans
+	[8, 0, [2], [7, 20, 19, 9, 18, 6], [15, 14, 5, 2, 17, 18], [0, 19, 23], [4, 10, 9], [17, 14, 19, 2], [3, 3, 0], [14, 1], [0, 2, 2, 2]], # grandads
+	[4, 0, [0, 1], [22], [21, 22], [1, 2, 17], [2], [2, 1, 17], [2], [14, 15], [0, 0, 1, 3]], # builders
+	[4, 0, [1, 2], [25, 6, 18], [2, 1, 20, 0], [0, 1], [2, 9], [2, 18, 1], [2], [1, 5], [1, 1, 2]], # off the boats
+	[4, 2, [0, 1], [18], [20, 20, 4, 9, 2], [1, 2], [0, 8, 9], [2, 1, 3], [2], [1, 5, 10], [0, 0, 4]], # caught in the rain before
+	[4, 2, [0], [15, 24, 27], [1, 11, 10], [1, 16, 11], [7, 12, 0, 2], [1, 1, 17], [2, 1], [1, 1, 11], [0, 0, 1]], # goths and band T-shirts
+	[4, 2, [1, 2], [0, 8, 28, 3], [23, 0, 25, 4, 20], [0, 2, 9], [3, 3, 10], [19, 15, 3], [0, 4], [0, 19], [4, 3, 0]]] # tourists who believed the forecast
+const WOVEN := { # garment -> patterns it comes in: [kind, size, colour, how often]. 1 tartan 2 hoops 3 stripe or cord 4 camouflage 5 flowers 6 marl 7 denim 8 check 9 spots 10 herringbone
+	overshirt = [[8, 9.0, "1d2028", 1.0], [8, 12.0, "e4ddcc", 1.0], [1, 9.0, "2a2430", 1.0]], coat = [[10, 60.0, "2a2c33", .5], [8, 14.0, "3a3036", .4], [0, 1.0, "ffffff", 1.6]], openshirt = [[3, 34.0, "46617f", .8], [8, 26.0, "46617f", .6], [5, 16.0, "44664f", .5]], shirt = [[3, 40.0, "7d93ab", .7], [0, 1.0, "ffffff", 1.0]],
+	blouse = [[5, 17.0, "f1e6d8", 1.0], [9, 34.0, "f4efe6", .8], [3, 30.0, "e9e4d8", .5]], tee = [[2, 26.0, "2c4a72", .8], [6, 90.0, "8d949e", .6], [0, 1.0, "ffffff", .8]], jumper = [[6, 120.0, "e8e4da", .7], [0, 1.0, "ffffff", 1.0]], rollneck = [[6, 130.0, "d8d4ca", .6], [2, 22.0, "2c3a52", .5], [0, 1.0, "ffffff", .8]], cardigan = [[6, 110.0, "efe9dc", .7], [0, 1.0, "ffffff", .7]],
+	denim = [[7, 1.0, "9db4cc", 1.0]], blazer = [[3, 34.0, "8d97a8", .5], [10, 70.0, "3a3c44", .6], [0, 1.0, "ffffff", 1.2]], hoodie = [[6, 100.0, "e4e4e4", .5], [0, 1.0, "ffffff", 1.4]], ziphood = [[6, 100.0, "e4e4e4", .5], [0, 1.0, "ffffff", 1.0]], gilet = [[0, 1.0, "ffffff", 1.0]], bomber = [[4, 7.0, "33392e", .25], [0, 1.0, "ffffff", 1.0]],
+	jeans = [[7, 1.0, "9db4cc", 1.0]], straight = [[7, 1.0, "a6bcd2", 1.0]], ripped = [[7, 1.0, "b4c6d8", 1.0]], suit = [[3, 34.0, "8d97a8", .4], [0, 1.0, "ffffff", 1.0]], pleat = [[1, 11.0, "a8433f", 1.0], [1, 9.0, "44664f", .8], [0, 1.0, "ffffff", .5]], mini = [[3, 90.0, "1d2028", .8], [1, 13.0, "b3966c", .5]], midi = [[5, 30.0, "e9d8c6", .7], [9, 64.0, "efe9dc", .5], [0, 1.0, "ffffff", 1.2]], long = [[5, 30.0, "d8b8a8", .6], [0, 1.0, "ffffff", 1.2]], chinos = [[3, 90.0, "2a2620", .3], [0, 1.0, "ffffff", 1.0]], cargo = [[4, 7.0, "363c30", .2], [0, 1.0, "ffffff", 1.0]], wide = [[3, 90.0, "2a2620", .5], [0, 1.0, "ffffff", .8]]}
+static func _of(r: RandomNumberGenerator, a: Array) -> Variant: return a[r.randi() % a.size()]
+static func woven(r: RandomNumberGenerator, garment: String) -> Array:
+	var t := 0.0; var a: Array = WOVEN.get(garment, []); for q in a: t += q[3]
+	var x := r.randf() * t
+	for q in a: x -= q[3]; if x <= 0.0: return [q[0], q[1], q[2]]
+	return [0, 1.0, "ffffff"]
+static func dress(l: Dictionary, r: RandomNumberGenerator, age: int) -> void:
+	var t := 0.0; var fit := RAIL.filter(func(q): return (q[1] == 2 or q[1] == l.sex) and age in q[2]); for q in fit: t += q[0]
+	var x := r.randf() * t; var row: Array = fit[0]
+	for q in fit: x -= q[0]; if x <= 0.0: row = q; break
+	l.top = _of(r, row[3]); l.top_col = _of(r, row[4]); l.top_col2 = _of(r, row[5]); l.legs = _of(r, row[6]); l.legs_col = _of(r, row[7]); l.shoes = _of(r, row[8]); l.shoes_col = _of(r, row[9]); l.hat = _of(r, row[10]) if r.randf() < .55 else 0; l.hat_col = _of(r, [1, 2, 17, 18, 10, 14, 16])
+	if l.sex == 0 and l.legs in [5, 6, 8, 12, 13, 14]: l.legs = 9
+	if l.top in [7, 17, 18, 24] and l.legs in [5, 6, 12, 14]: l.legs = [9, 13, 8, 10][r.randi() % 4] # a full skirt never sits right under a long coat
+	var skin := Color(SKINS[l.skin]); var tries := [2, 17, 1, 18, 14, 5]
+	for i in 6: # never a top the colour of the person in it, never top and trousers the same
+		var c := Color(CLOTH[l.top_col]); if l.top != 22 and (absf(c.h - skin.h) < .09 and c.s > .2 and absf(c.v - skin.v) < .30) or (l.top_col == l.legs_col and l.top_col != 1 and l.top != 22): l.top_col = tries[i]
+		else: break
+	if l.top_col2 == l.top_col: l.top_col2 = 0 if l.top_col != 0 else 2
+	if People.LEGS[l.legs] in ["jeans", "straight", "ripped"]: l.legs_col = _of(r, [2, 3, 3, 1, 27, 23]) # denim is denim
+	l.top_pat = woven(r, People.TOPS[l.top]); l.leg_pat = woven(r, People.LEGS[l.legs])
+
 static func random(r: RandomNumberGenerator) -> Dictionary:
 	var l := default()
 	l.sex = r.randi() % 2
@@ -58,26 +99,14 @@ static func random(r: RandomNumberGenerator) -> Dictionary:
 	l.skin = r.randi() % SKINS.size(); l.jaw = r.randf()
 	l.eyes = r.randi() % EYE_N.size(); l.eye_col = r.randi() % 8; l.brow = r.randi() % 5; l.mouth = r.randf()
 	var age := r.randf() # students, workers, pensioners
-	l.hair = ([1, 2, 3, 4, 5, 6, 13, 14, 15, 16, 17] if l.sex == 0 else [2, 4, 5, 6, 7, 7, 8, 8, 9, 10, 11, 12])[r.randi() % (11 if l.sex == 0 else 12)]
+	l.hair = _of(r, [1, 2, 2, 3, 3, 4, 5, 6, 13, 14, 14, 15, 16, 18, 18, 21] if l.sex == 0 else [5, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 12, 17, 19, 19, 20, 21])
 	l.hair_col = [0, 0, 1, 1, 2, 2, 3, 4, 5, 7][r.randi() % 10] if r.randf() < .93 else 11 + r.randi() % 5
 	if age > .84: l.old = true
-	if age > .74: l.hair_col = 9 + r.randi() % 2; l.hair = ([0, 1, 15, 3] if l.sex == 0 else [8, 8, 10, 12])[r.randi() % 4]
+	if age > .74: l.hair_col = 9 + r.randi() % 2; l.hair = _of(r, [0, 1, 15, 18, 22, 22] if l.sex == 0 else [8, 10, 20, 23, 23, 23])
 	l.beard = [0, 0, 1, 1, 2, 3, 4][r.randi() % 7] if l.sex == 0 else 0
 	l.detail = [0, 0, 0, 1, 3][r.randi() % 5]
 	l.makeup = 0 if l.sex == 0 else [0, 1, 1, 2, 0, 0][r.randi() % 6]
-	# it is April on the south coast: coats, jumpers, sensible shoes
-	l.top = [7, 7, 7, 13, 13, 4, 6, 6, 9, 1, 1, 2, 8][r.randi() % 13]
-	var warm := [18, 5, 12, 1, 2, 17, 5, 10, 16, 3, 8, 11, 19, 4]
-	l.top_col = warm[r.randi() % (9 if age > .5 else 14)]
-	for i in 6: # never a top the colour of the person in it
-		var c := Color(CLOTH[l.top_col]); var k := Color(SKINS[l.skin]); if absf(c.h - k.h) < .09 and c.s > .2 and absf(c.v - k.v) < .45: l.top_col = [2, 17, 1, 18, 14, 5][i]
-		else: break
-	l.top_col2 = [0, 19, 1, 16, 9, 3][r.randi() % 6]
-	l.legs = [0, 0, 0, 4, 4, 2, 1][r.randi() % 7]
-	if l.sex == 1 and r.randf() < .30: l.legs = [6, 8, 8][r.randi() % 3]
-	l.legs_col = [1, 2, 3, 3, 17, 14, 2][r.randi() % 7]
-	l.shoes = [0, 0, 2, 3, 1][r.randi() % 5]; l.shoes_col = [1, 14, 1, 0, 17][r.randi() % 5]
-	l.hat = [0, 0, 0, 0, 0, 0, 0, 1, 2, 3][r.randi() % 10]; l.hat_col = warm[r.randi() % 9]
+	dress(l, r, 0 if age < .42 else (1 if age < .74 else 2))
 	l.glasses = [0, 0, 0, 0, 0, 1, 2][r.randi() % 7]
 	l.voice = r.randi() % 4
 	return l

@@ -86,11 +86,11 @@ func set_driver(h: Human) -> void:
 func seat() -> Transform3D: return Transform3D(Basis().scaled(Vector3.ONE * .9), Vector3(L.seat[0], float(L.seat[1]) - .47, float(L.seat[2]) + .02))
 func _face() -> Dictionary:
 	var r := RandomNumberGenerator.new(); r.randomize(); var l := Look.random(r); l.hat = 0
-	if type == "police": l.merge({top = 4, top_col = 1, top_col2 = 7, legs = 4, legs_col = 1, shoes = 2, shoes_col = 1, hat = 7, beard = 0, glasses = 0}, true)
+	if type == "police": l.merge({top = 26, top_col = 1, top_col2 = 1, top_pat = [0, 1.0, "ffffff"], leg_pat = [0, 1.0, "ffffff"], legs = 4, legs_col = 1, shoes = 2, shoes_col = 1, hat = 7, beard = 0, glasses = 0}, true)
 	return l
 ## Somebody at the wheel of the cars you can see into. Made once, sat still, and only drawn close by.
 func crew(d: float) -> void:
-	if driver == null and d < 26.0: set_driver(Human.make(_face(), 1))
+	if driver == null and d < 26.0: var dv := Human.make(_face(), 1); dv.close_ok = false; set_driver(dv)
 	if driver and is_instance_valid(driver): driver.visible = d < 32.0
 
 func enter_traffic(tw: Town, a: int, b: int, tt: float) -> void:

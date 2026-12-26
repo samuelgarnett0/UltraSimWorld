@@ -32,6 +32,8 @@ def anime(V, sex, W_=None, arm=None):
     V = np.array(V, float); sx = SX[sex]['sx']; k = 1 - KS[sex]; y = V[:, 1].copy(); a = W_[:, ARM['r'] + ARM['l']].sum(1) if arm is None else arm; tr = k * ss(.98, 1.14, y); V[:, 0] *= 1 - .06 * (1 - a) * (1 - ss(.98, 1.14, y)); V[:, 0] -= np.sign(V[:, 0]) * (tr * np.minimum(np.abs(V[:, 0]), sx) * (1 - a) + k * sx * a)
     neck = ss(1.455, 1.50, y) * (1 - ss(1.56, 1.60, y)); hd = W_[:, BN.index('head')] + W_[:, BN.index('neck')] if W_ is not None else np.zeros(len(V)); r = np.hypot(V[:, 0], V[:, 2] - .008); q = 1 - .15 * neck * (r < .075) * (hd > .25); V[:, 0] *= q; V[:, 2] = .008 + (V[:, 2] - .008) * q
     t = ss(1.47, 1.545, y)[:, None]; pv = np.array([0, 1.535, .010]); return V * (1 - t) + (pv + (V - pv) * 1.13 - [0, .030, 0]) * t
+def jaw(P): # fuller cheeks, a rounder and slightly higher chin. Head space, eyes at the origin
+    P = np.array(P, float); y = P[:, 1]; f = ss(.012, -.030, P[:, 2]); lo = np.clip(-y - .014, 0, 1); b = np.exp(-((y + .068) / .034) ** 2); c = np.exp(-((y + .104) / .016) ** 2) * ss(-.05, -.08, P[:, 2]); P[:, 0] *= 1 + f * (.085 * b + .16 * c); P[:, 1] += f * lo * .115; return P
 def bonepos(P, sex): P = np.array(P, float); arm = np.array([1.0 if b[:3] in ('ua_', 'fa_', 'ha_', 'f1_', 'f2_', 't1_', 't2_') else 0 for b in BN]); return anime(P, sex, None, arm)
 def write(name, d, fat, target, extra=None):
     d = dict(d); d['uv2'] = np.c_[d['lay'] + 64 * d['kind'], d['ol']]; d['col'] = np.c_[d['a'] / 255, d['b'] / 255, d['ao'], d['c'] / 255]; D = fat(d['V']) if fat is not None else None
@@ -55,7 +57,7 @@ def main():
     reset(); man = dict(hem={}, parts=idx)
     for sex, s in (('male', 'm'), ('female', 'f')):
         fat = Fat(sex); sk = load('skin', sex); sk['T'], T1 = simp(sk['V'], sk['T'], 7600, .003), simp(sk['V'], sk['T'], 1100); 
-        for n in TOPS + LEGS:
+        for n in []: # tops and legs are cut by tailor.py now and live in wear.bin
             d = load(n, sex)
             if n in SKIRTS: # opaque shorts beneath
                 u = load('leggings', sex); k = u['P'][u['T']].mean(1)[:, 1] > .64; u = compact(u, u['T'][k]); u['a'][:] = u['b'][:] = u['c'][:] = DARK; u['lay'][:] = LAYER['plain']; u['ol'][:] = 1; d = join(d, u)
@@ -70,20 +72,15 @@ def main():
             c = compact({k: sk[k] for k in ('V', 'N', 'UV', 'W', 'T', 'a', 'b', 'c', 'ao', 'kind', 'lay', 'ol')}, T); o, w = bones4(c['W']); D = fat(c['V']); put(f'skin_{s}{l}', V=(q_(anime(c['V'], sex, c['W']), 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(q_(anime(c['V'], sex, c['W'])[:, :2], 4096), '<f4'), UV2=(np.c_[c['lay'] + 64 * c['kind'], c['ol']], '<f4'), C=(np.c_[c['a'] / 255, c['b'] / 255, q_(c['ao'], 128), c['c'] / 255], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(c['T'][:, ::-1], '<i4'), **{f'D{i}': (q_(D[:, i], 4096), '<f4') for i in range(4)})
         for i in range(1, 8): write(f'hat{i}_{s}', load(f'hat{i}', sex), None, 420)
         for i in range(1, 5): write(f'glasses{i}_{s}', load(f'glasses{i}', sex), None, 160)
-        for i in range(2, 5): write(f'beard{i}_{s}', load(f'beard{i}', sex), None, 200)
-        h = dict(np.load(f'{OUT}/folk_{sex}.npz')); h['P'] = np.where((h['P'] == 2) & (h['V'][:, 1] < -.055) & (h['V'][:, 2] < -.02), 1, h['P']); V = h['V'] + EYE_; W_ = one('head', len(V)); o, w = bones4(W_); base = anime(V, sex, W_); mv = lambda D: anime(V + D, sex, W_) - base
+        for i in range(2, 5): write(f'beard{i}_{s}', (lambda d: dict(d, V=jaw(d['V'] - EYE_) + EYE_))(load(f'beard{i}', sex)), None, 200)
+        h = dict(np.load(f'{OUT}/folk_{sex}.npz')); h['P'] = np.where((h['P'] == 2) & (h['V'][:, 1] < -.055) & (h['V'][:, 2] < -.02), 1, h['P']); V = h['V'] + EYE_; W_ = one('head', len(V)); o, w = bones4(W_); base = anime(V, sex, W_); fj = lambda Q: anime(jaw(Q - EYE_) + EYE_, sex, W_); base = fj(V); mv = lambda D: fj(V + D) - base
         for l in (0, 1):
             T = h['T'] if l == 0 else h['T1']; c = compact(dict(V=base, N=h['N'], UV=h['UV'], U2=np.c_[h['P'], np.zeros(len(V))], o=o, w=w, T=T, **{f'C{i}': mv(D) for i, D in enumerate(h['C'])}, **({f'M{i}': mv(D) for i, D in enumerate(h['M'])} if l == 0 else {})), T)
             put(f'head_{s}{l}', V=(q_(c['V'], 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(c['UV'], '<f4'), UV2=(c['U2'], '<f4'), B=(c['o'], '<i4'), W=(c['w'], '<f4'), I=(c['T'][:, ::-1], '<i4'), **{k: (q_(c[k], 8192), '<f4') for k in c if k[0] in 'CM' and len(k) == 2})
         man['shape'] = [str(x) for x in h['cn']]; man['feel'] = [str(x) for x in h['mn']]
         BR, BT = bind(sex); man['bind_' + s] = [[*map(float, R.T.ravel()), *map(float, T_)] for R, T_ in zip(BR, bonepos(BT, sex))]; man['rest_' + s] = [list(map(float, x)) for x in bonepos(rest(sex), sex)]
-    for i in range(1, 18):
-        for suf in ('', 'h'):
-            for l in (0, 1):
-                z = np.load(f'{OUT}/hair{i}_{l}{suf}.npz'); V = z['V'] + EYE_; n = len(V); W_ = one('head', n); k = np.clip((-.085 - z['V'][:, 1]) / .10, 0, 1) * .85; W_[:, BN.index('head')] = 1 - k; W_[:, BN.index('chest')] = k; T = z['T']; N = z['N']; fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T = np.where((fn * N[T].sum(1)).sum(1)[:, None] < 0, T[:, ::-1], T); o, w = bones4(W_)
-                put(f'hair{i}{suf}{l}', V=(q_(anime(V, 'male', W_), 8192), '<f4'), N=(q_(N, 256), '<f4'), UV=(q_(z['UV'], 256), '<f4'), UV2=(np.c_[np.full(n, LAYER['hair'] + 64 * 2.), np.zeros(n)], '<f4'), C=(np.c_[np.full(n, HR / 255), z['C'][:, 0], z['C'][:, 1], np.full(n, HR / 255)], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(T[:, ::-1], '<i4'))
     man['bones'] = BN; man['par'] = PAR; j = json.dumps(man, separators=(',', ':')).encode()
     with open(DST, 'wb') as f: f.write(struct.pack('<I', len(j))); f.write(j); [f.write(b) for b in blobs]
     print('OK', round((off + len(j)) / 1e6, 2), 'MB', len(idx), 'parts'); print(man['hem'])
-    for k in ('tee_m', 'coat_m', 'jeans_m', 'skin_m', 'trainers_m', 'hat1_m', 'head_m', 'hair7'): print(k, [idx[k + str(l)]['a']['I'][1] // 12 for l in (0, 1)], end=' ')
-main()
+    for k in ('skin_m', 'trainers_m', 'hat1_m', 'head_m'): print(k, [idx[k + str(l)]['a']['I'][1] // 12 for l in (0, 1)], end=' ')
+if __name__ == "__main__": main()

@@ -2,29 +2,34 @@ class_name People
 extends RefCounted
 ## Loads the character parts built by tools/art and assembles them into meshes for any look.
 
-const TOPS := ["tee", "hoodie", "track", "shirt", "bomber", "tank", "jumper", "coat", "polo", "blazer", "football", "tabard", "crop", "puffer"]
-const LEGS := ["jeans", "joggers", "cargo", "shorts", "suit", "mini", "long", "ripped", "leggings"]
+const TOPS := ["tee", "hoodie", "track", "shirt", "bomber", "tank", "jumper", "coat", "polo", "blazer", "football", "tabard", "crop", "puffer", "denim", "biker", "overshirt", "trench", "raincoat", "gilet", "cardigan", "blouse", "hivis", "fleece", "parka", "rollneck", "police", "ziphood", "openshirt"]
+const LEGS := ["jeans", "joggers", "cargo", "shorts", "suit", "mini", "long", "ripped", "leggings", "straight", "chinos", "wide", "pleat", "pencil", "midi"]
+const TUCKED := ["shirt", "crop", "blouse", "police"]
 const SHOES := ["trainers", "hightops", "boots", "smart", "sliders"]
 static var man := {}
-static var _base := 0
+static var _where := {} ## part name -> [file, offset, entry]. Later files replace anything of the same name in earlier ones
 static var _parts := {}
 static var _skins := {}
 static var _cloth: TextureLayered
 
 static func _open() -> void:
 	if not man.is_empty(): return
-	var f := FileAccess.open("res://assets/people/people.bin", FileAccess.READ)
-	var n := f.get_32()
-	man = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
-	_base = 4 + n
+	for nm in ["people", "wear", "hair"]:
+		var path := "res://assets/people/%s.bin" % nm; var f := FileAccess.open(path, FileAccess.READ); var n := f.get_32(); var d: Dictionary = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
+		if man.is_empty(): man = d
+		elif d.has("hem"): man.hem.merge(d.hem, true)
+		for k in d.parts: _where[k] = [path, 4 + n, d.parts[k]]
+		man.erase("parts")
 
-static func part(nm: String) -> Dictionary:
+static var _mx := Mutex.new() ## close-ups are put together on worker threads
+static func part(nm: String) -> Dictionary: _mx.lock(); var o := _part(nm); _mx.unlock(); return o
+static func _part(nm: String) -> Dictionary:
 	if _parts.has(nm): return _parts[nm]
 	_open()
-	if not man.parts.has(nm): return {}
-	var e: Dictionary = man.parts[nm]
-	var f := FileAccess.open("res://assets/people/people.bin", FileAccess.READ)
-	f.seek(_base + int(e.o))
+	if not _where.has(nm): return {}
+	var at: Array = _where[nm]; var e: Dictionary = at[2]
+	var f := FileAccess.open(at[0], FileAccess.READ)
+	f.seek(int(at[1]) + int(e.o))
 	var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
 	var o := {}
 	for k in e.a:
@@ -54,6 +59,11 @@ static func skin(sex: int) -> Skin:
 static func cloth() -> TextureLayered:
 	if not _cloth: _cloth = load("res://assets/people/cloth.png")
 	return _cloth
+
+static var _wear: TextureLayered
+static func wear_art() -> TextureLayered:
+	if not _wear: _wear = load("res://assets/people/wear.png")
+	return _wear
 
 static func _morph(p: Dictionary, look: Dictionary) -> PackedVector3Array:
 	var w: float = look.weight; var m: float = look.muscle
@@ -85,12 +95,18 @@ static func _under(p: Dictionary, V0: PackedVector3Array, y: float) -> PackedVec
 		if v.y > y: var k := 1.0 - .16 * smoothstep(y, y + .05, v.y); V[i] = Vector3(v.x * k, v.y, v.z * k)
 	return V
 
+static func _boot(V0: PackedVector3Array, y: float) -> PackedVector3Array: # the shaft of a boot goes up inside the trouser leg
+	var V := V0.duplicate()
+	for i in V.size(): var v := V[i]; if v.y > y: var k := .30 * smoothstep(y, y + .018, v.y); var c := Vector3(signf(v.x) * .088, v.y, .016); V[i] = v.lerp(c, k)
+	return V
+
 static func names(l: Dictionary) -> Dictionary:
 	var s := "_m" if l.sex == 0 else "_f"
 	return {top = TOPS[l.top] + s, legs = LEGS[l.legs] + s, shoes = SHOES[l.shoes] + s, s = s}
 
 ## Returns surfaces: body parts first (drawn with the outfit material), the head last (drawn with the face material).
-static func mesh(l: Dictionary, lod: int) -> ArrayMesh:
+static func mesh(l: Dictionary, lod: int, one := false) -> ArrayMesh: ## one: a close-up joined into a single surface
+	if man.is_empty(): _open()
 	var L := str(lod); var n := names(l); var am := ArrayMesh.new(); var parts := []
 	var add := func(nm: String, I = null, morph := true) -> void:
 		var p := part(nm)
@@ -99,13 +115,14 @@ static func mesh(l: Dictionary, lod: int) -> ArrayMesh:
 	add.call("skin" + n.s + L, _filter(part("skin" + n.s + L).I, [part("h_" + n.top + L).H, part("h_" + n.legs + L).H, part("h_" + n.shoes + L).H]))
 	add.call(n.top + L)
 	add.call(n.legs + L)
-	if not l.top in [3, 12]: parts[-1][1] = _under(parts[-1][0], parts[-1][1], float(man.hem[n.top]) - .004)
+	if not TOPS[l.top] in TUCKED: parts[-1][1] = _under(parts[-1][0], parts[-1][1], float(man.hem[n.top]) - .004)
 	add.call(n.shoes + L)
+	var hem := float(man.hem[n.legs]); if hem < .13 and LEGS[l.legs] != "leggings": parts[-1][1] = _boot(parts[-1][1], hem + .012)
 	if l.hair > 0 and l.hat != 6: add.call("hair%d%s%s" % [l.hair, "h" if l.hat in [1, 2, 3, 4, 7] else "", L])
 	if l.hat > 0: add.call("hat%d%s%s" % [l.hat, n.s, L])
 	if l.glasses > 0: add.call("glasses%d%s%s" % [l.glasses, n.s, L])
 	if l.beard > 1: add.call("beard%d%s%s" % [l.beard, n.s, L])
-	if lod == 0:
+	if lod == 0 and not one:
 		for p in parts: _surface(am, p[0], p[1], p[2])
 	else: _merge(am, parts)
 	if lod > 0: var h := part("head" + n.s + L); _surface(am, h, _shaped(h, l), h.I)
@@ -123,13 +140,13 @@ static func _shaped(h: Dictionary, l: Dictionary) -> PackedVector3Array:
 	return V
 static var _heads := {}
 static func head(l: Dictionary) -> ArrayMesh: ## the close-up head, with every expression as a blend shape
-	var key := hash([l.sex, features(l)]); if _heads.has(key): return _heads[key]
+	var key := hash([l.sex, features(l)]); _mx.lock(); var got: ArrayMesh = _heads.get(key); _mx.unlock(); if got: return got
 	var h := part("head_m0" if l.sex == 0 else "head_f0"); var am := ArrayMesh.new(); for m in man.feel: am.add_blend_shape(m)
 	am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE; var a := []; a.resize(Mesh.ARRAY_MAX); var z := PackedVector3Array(); z.resize(h.V.size()); var bs := []
 	a[Mesh.ARRAY_VERTEX] = _shaped(h, l); a[Mesh.ARRAY_NORMAL] = h.N; a[Mesh.ARRAY_TEX_UV] = h.UV; a[Mesh.ARRAY_TEX_UV2] = h.UV2; a[Mesh.ARRAY_BONES] = h.B; a[Mesh.ARRAY_WEIGHTS] = h.W; a[Mesh.ARRAY_INDEX] = h.I
 	for j in man.feel.size(): var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = h["M%d" % j]; b[Mesh.ARRAY_NORMAL] = z; bs.append(b.slice(0, 3))
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs); if _heads.size() > 12: _heads.clear()
-	_heads[key] = am; return am
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs); _mx.lock(); if _heads.size() > 12: _heads.clear()
+	_heads[key] = am; _mx.unlock(); return am
 
 static func _surface(am: ArrayMesh, p: Dictionary, V: PackedVector3Array, I: PackedInt32Array) -> void:
 	if I.is_empty(): I = PackedInt32Array([0, 0, 0])
