@@ -1,6 +1,6 @@
 """Fittings for every trade in town: butcher's counter, bread racks, record bins, shoe walls, cookers and fridges with price cards on.
 Same rules as rooms.py (stand on y=0, look towards -Z, back to +Z). They are added to assets/street/rooms.bin, so run this after rooms.py.   python trade_kit.py [names]"""
-import sys, json, struct, numpy as np; from parts import *; import rooms as R, windows as Q
+import sys, json, struct, numpy as np; from parts import *; import rooms as R, windows as Q, goods_kit as GK
 from rooms import bx, tb, la, ba, soft, legs, glow, bottle, cup, plantlet, shoe_, cake, slice_, goods, books, leaf, IR, CH, WH, BK, pi, SW, rr
 from windows import teddy, jar, specs, board_, joint, tray, scoop, cone_, lampstand, cover, riser
 A, B, W, P, X, D = range(6); K = {}
@@ -267,6 +267,10 @@ def spiral(m): # iron stair going up out of sight
     la(m, [(0, 0), (.09, 0), (.09, 3.3), (0, 3.3)], '3f5f4a', (0, 0, 0), 12)
     for i in range(16): a = i * .42 - pi / 2; y = .20 + i * .20; c, s = np.cos(a), np.sin(a); m.push(.55 * c, y, .55 * s, -np.degrees(a)); bx(m, (0, 0, 0), (.96, .035, .30), '4a6a58', 1., .004, 10); m.pop(); tb(m, [(1.0 * c, y, 1.0 * s), (1.0 * c, y + .92, 1.0 * s)], .010, '3f5f4a', 1., 5, 10)
     tb(m, [(1.0 * np.cos(i * .42 - pi / 2), 1.12 + i * .20, 1.0 * np.sin(i * .42 - pi / 2)) for i in range(16)], .020, 'c9a24a', 1., 7, 10)
+@part
+def k_micro(m): # a bit of worktop with a microwave and a toaster on it, and no cooker
+    R.kbase(m); R.tiles(m, .6); m.push(-.055, .905, .06, 0, 0, 0, .92); GK.K['microwave'](m); m.pop(); m.push(.21, .905, -.16, 78, 0, 0, .80); GK.K['toaster'](m); m.pop()
+    bx(m, (0, 1.52, .22), (.58, .025, .18), W, 1., .004); [la(m, [(0, 0), (.030, 0), (.034, .08), (.030, .08), (0, .06)], c, (-.18 + .12 * i, 1.533, .22), 12) for i, c in enumerate(('c9d3d8', 'b9674a', 'c9d3d8'))]
 def make(n):
     m = Mesh(sum(map(ord, n))); K[n](m); g = Mesh(1); V = np.concatenate(m.V); return n, {sf + '0': d for sf, d in R.finish(m, g, 0).items()}, [round(float(x), 3) for x in (V[:, 0].min(), V[:, 0].max(), V[:, 1].max(), V[:, 2].min(), V[:, 2].max())]
 if __name__ == '__main__':

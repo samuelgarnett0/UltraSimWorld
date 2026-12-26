@@ -10,7 +10,7 @@ func _ready() -> void:
 	for c in pal.split(","): pc.append(Color(c))
 	Mats.named("street").set_shader_parameter("pal", pc)
 	for k in ks.slice(n, n + per):
-		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh(f, k); var bb := mi.mesh.get_aabb(); var sw := bb.size.x + .7
+		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh(f, k); var nk := 1.0 / maxf(.05, mi.mesh.get_aabb().size[mi.mesh.get_aabb().size.max_axis_index()]) if OS.has_environment("NORM") else 1.0; mi.scale = Vector3.ONE * nk; var bb := mi.mesh.get_aabb(); bb.position *= nk; bb.size *= nk; var sw := bb.size.x + .7
 		if x + sw > half: x = -half; z += deep + 1.2; deep = 0.0
 		mi.position = Vector3(-(x + sw * .5) - bb.get_center().x, 0, z - bb.position.z); add_child(mi); x += sw; deep = maxf(deep, bb.size.z)
 		var t := Label3D.new(); t.text = k; t.font_size = 60; t.pixel_size = .006; t.position = Vector3(-(x - sw * .5), .02, z - .5); t.rotation = Vector3(-PI / 2, PI, 0); add_child(t)
