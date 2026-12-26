@@ -26,6 +26,12 @@ func t_move() -> void:
 	await street(); var a := w.player.global_position; UI.pad.move = Vector2(0, 1); await wait(2); var d := a.distance_to(w.player.global_position); ok(d > 5, "walks", d)
 	UI.pad.held.run = true; a = w.player.global_position; await wait(2); d = a.distance_to(w.player.global_position); ok(d > 8, "runs", d); UI.pad.reset(); await wait(.5)
 	UI.pad.hit.jump = true; await wait(.25); ok(w.player.global_position.y > Town.height(w.player.global_position.x, w.player.global_position.z) + .3, "jumps", w.player.global_position); await wait(1); ok(w.player.grounded, "lands")
+	# bodies answer back: a kerb lifts one foot, a sprint into a wall knocks you off it, people give way or fall over
+	for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
+	w.place(Vector3(-60, 0, -36)); var fx: Flex = w.player.h.flex; await wait(.3); ok(fx != null and absf(fx._f[0]) < .02, "feet flat on flat ground", fx._f)
+	var pd: Ped = w.peds[0]; pd.reset(); pd.nerve = .5; pd.state = "static"; pd.visible = true; pd.global_position = w.player.global_position + Vector3(0, 0, -1.6); w.cam_yaw = 0; UI.pad.move = Vector2(0, -.4); await wait(1.4); ok(pd.bump_t > 0 or pd.off.length() > .02, "walking into somebody bumps them", [pd.bump_t, pd.off]); ok(pd.state == "static", "a nudge does not floor them", pd.state)
+	pd.reset(); pd.nerve = .5; pd.state = "static"; pd.global_position = w.player.global_position + Vector3(0, 0, -7); UI.pad.move = Vector2(0, -1); UI.pad.held.run = true; G.s.stam = 100.0; await wait(1.5); ok(pd.state == "tumble" or pd.bump_t > 0, "sprinting into somebody flattens them", [pd.state, pd.global_position, w.player.global_position]); UI.pad.reset(); await wait(3.2); ok(pd.state in ["walk", "fight"], "and they get back up", pd.state)
+	pd.state = "off"; pd.global_position = Vector3(0, -500, 0)
 	# every door in town must be reachable from the street
 	for k in w.town.places:
 		var p: Dictionary = w.town.places[k]
@@ -133,7 +139,7 @@ func t_fight() -> void:
 	while w.bust < 1 and t < 40 and not w.busyact: await wait(.25); t += .25; G.s.hp = 100.0
 	ok(t < 40, "standing still gets you nicked", [w.bust, G.wanted]); UI.auto = [-1]; print("LOG bust after %.1fs" % t)
 func t_escape() -> void:
-	await street(); G.commit("Robbery", 4.0); ok(G.stars() == 3, "three stars", G.stars()); w.clear_heat(); G.commit("Robbery", 4.0); w.cop_cd = 999; var t := 0.0
+	await street(); G.commit("Robbery", 4.0); ok(G.stars() == 3, "three stars", G.stars()); w.clear_heat(); G.commit("Robbery", 4.0); w.cop_cd = 999; w.place(Vector3(34, 0, 92.3)); var t := 0.0
 	while G.stars() > 0 and t < 120: await wait(.5); t += .5
 	ok(t < 120 and G.charges.is_empty(), "hiding clears the heat", G.wanted); print("LOG hid for %.0fs" % t)
 	G.s.car = {type = "sport", col = "ff4f5e"}; w.refresh_car(); await wait(.2); w.enter(w.my_car)
@@ -151,7 +157,7 @@ func t_story() -> void:
 		if UI.auto.is_empty(): UI.auto = [0]
 		await wait(.1); t += .1
 	ok(w.live and w.inside != null, "intro ends in the flat", [w.live, w.inside, UI.depth]); ok(G.s.path != "", "path chosen", G.s.path); ok(G.has_save(), "autosaved"); UI.auto = []; await idle()
-	G.s.cash = 77.5; G.s.quals = ["gcse"]; G.s.look.hair = 5; G.save(); var before: Dictionary = G.s.duplicate(true); G.s = G.fresh(); ok(G.load_save(), "loads"); ok(G.s.cash == 77.5 and G.s.quals == ["gcse"] and G.s.look.hair == 5 and G.s.look.hair is int, "save round trip", G.s.cash)
+	G.s.cash = 77.5; G.s.quals = ["gcse"]; G.s.look.hair = 5; G.save(); var before: Dictionary = G.s.duplicate(true); G.s = G.fresh(); ok(G.load_save(), "loads"); ok(G.s.cash == 77.5 and G.s.quals == ["gcse"] and G.s.look.get("hero", false), "save round trip", G.s.cash)
 	for k in before: ok(G.s.has(k), "save keeps " + k)
 	await w.go_out(); G.save(); UI.auto = []; m.resume(); await wait(1.5); ok(w.player.global_position.y < 60 and w.player.visible, "resumes outside", w.player.global_position)
 	for i in 30: G.advance(1440)

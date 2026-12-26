@@ -17,7 +17,7 @@ ex('hf1','head',(0,1.735,-.050)); ex('hf2','hf1',(0,1.655,-.105)); ex('hf3','hf2
 for s,k in(('r',1),('l',-1)): ex('hs1_'+s,'head',(k*.075,1.700,-.010)); ex('hs2_'+s,'hs1_'+s,(k*.100,1.620,-.025)); ex('hs3_'+s,'hs2_'+s,(k*.098,1.550,-.030))
 ex('hb1','head',(0,1.680,.100)); ex('hb2','hb1',(0,1.590,.115)); ex('hb3','hb2',(0,1.520,.105))
 ex('ht1','head',(0,1.785,.010)); ex('ht2','ht1',(-.02,1.825,.005))
-ex('bag1','chest',(.128,1.440,.030)); ex('bag2','bag1',(.225,1.060,.110))
+ex('bag1','chest',(.128,1.440,.030)); ex('bag2','bag1',(.188,1.270,.160))
 IX={b:i for i,b in enumerate(BN)}
 def rz(a): c,s=np.cos(a),np.sin(a); return np.array([[c,-s,0],[s,c,0],[0,0,1]])
 def bind(): # global rotation and position of every bone in the A-pose the clothes are cut in

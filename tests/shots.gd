@@ -85,6 +85,25 @@ func s_hero(w: World) -> void:
 	var tg := p.global_position + Vector3(0, ty, 0); var dir := Vector3(-sin(p.rotation.y + yaw), .06, -cos(p.rotation.y + yaw)).normalized(); var dist := sp * .5 / tan(deg_to_rad(14)); w.cam_over = [Transform3D(Basis(), tg + dir * dist).looking_at(tg), 28.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 28.0; UI.hud.visible = false
 	for i in 60: await get_tree().process_frame
 
+## A strip of poses from one clip, side on. KEY: clip[,count[,yaw[,sex or h]]]
+func s_clip(w: World) -> void:
+	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var n := int(q[1]) if q.size() > 1 else 8; var ya := deg_to_rad(float(q[2]) if q.size() > 2 else 90.0); var o := Vector3(-100, 0, -420); UI.hud.visible = false; await get_tree().process_frame
+	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("a8a49c"); fl.material_override = fm; add_child(fl)
+	for i in n:
+		var l: Dictionary = Look.random(G.rng) if q.size() > 3 and q[3] != "h" else G.s.look.duplicate(); if q.size() > 3 and q[3] != "h": l.sex = int(q[3])
+		var h := Human.make(l, 0); add_child(h); h.position = o + Vector3((i - (n - 1) * .5) * 1.25, 0, 0); h.rotation.y = ya; h.cur = q[0]; h.ap.stop(); h.ap.play(q[0], 0.0); h.ap.seek(h.ap.current_animation_length * i / n, true); h.ap.speed_scale = 0
+	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, .95, 0)), 1.0]; var fv := rad_to_deg(2 * atan(n * 1.25 * .5 / 14.0 / 16.0 * 9.0)); w.cam_over[1] = fv; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; Engine.set_meta("part", true); for i in 20: await get_tree().process_frame
+
+## Gestures caught half way. KEY: yaw,act,act,...
+func s_acts(w: World) -> void:
+	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var n := q.size() - 1; UI.hud.visible = false; await get_tree().process_frame
+	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("a8a49c"); fl.material_override = fm; add_child(fl); var hs := []
+	for i in n: var h := Human.make(G.s.look.duplicate(), 0); add_child(h); h.position = o + Vector3((i - (n - 1) * .5) * 1.25, 0, 0); h.rotation.y = deg_to_rad(float(q[0])); h.loosen().floor_y = 0.0; h.flex.feet = false; hs.append(h)
+	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, 1.0, 0)), 1.0]; var fv := rad_to_deg(2 * atan(n * 1.25 * .5 / 14.0 / 16.0 * 9.0)); w.cam_over[1] = fv; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; Engine.set_meta("part", true)
+	for k in 20:
+		for i in n: hs[i].flex.acts = [[q[i + 1], Flex.ACTS[q[i + 1]][0] * .45, 1.0]]
+		await get_tree().process_frame
+
 ## One modelled street piece on its own. KEY: file,name,yaw,distance,height[,lod]
 func s_part(w: World) -> void:
 	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var g := MeshInstance3D.new(); g.mesh = Street.mesh(q[0], q[1], int(q[5]) if q.size() > 5 else 0); g.position = o; add_child(g); var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o + Vector3(0, -.01, 0); var fm := StandardMaterial3D.new(); fm.albedo_color = Color("b8ab98"); fl.material_override = fm; add_child(fl)

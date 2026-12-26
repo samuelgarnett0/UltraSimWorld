@@ -22,7 +22,7 @@ class Canvas: # paint and relief share one drawing, measured in metres
     def line(s,pts,w,c,smooth=0): q=s.P(cat([(a,b,0) for a,b in pts],smooth)[:,:2] if smooth else pts); s.d.line(q,fill=c,width=max(1,int(w*s.k)),joint='curve')
     def poly(s,pts,c=None,h=None): q=s.P(pts); c and s.d.polygon(q,fill=c); h is not None and s.g.polygon(q,fill=float(h))
     def ridge(s,pts,w,h,smooth=0): q=s.P(cat([(a,b,0) for a,b in pts],smooth)[:,:2] if smooth else pts); s.g.line(q,fill=float(h),width=max(1,int(w*s.k)),joint='curve')
-    def stitch(s,pts,c=(150,160,185,255),w=.0009,on=.0036,off=.0022,smooth=60):
+    def stitch(s,pts,c=(20,22,34,120),w=.0009,on=.0036,off=.0022,smooth=60):
         p=cat([(a,b,0) for a,b in pts],smooth)[:,:2]; L=np.r_[0,np.cumsum(np.linalg.norm(np.diff(p,axis=0),axis=1))]; x=0
         while x<L[-1]-on: q=[tuple(np.array([np.interp(v,L,p[:,0]),np.interp(v,L,p[:,1])])*s.k) for v in(x,x+on)]; s.d.line(q,fill=c,width=max(1,int(w*s.k))); x+=on+off
     def dots(s,box,c,p=.0032,f=lambda u,v:.6):

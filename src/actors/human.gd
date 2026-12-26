@@ -22,6 +22,7 @@ var _blink := 1.0
 var _talk := 0.0
 var mood := 0.0
 var rng := RandomNumberGenerator.new()
+var flex: Flex # reactions laid over the clips
 
 static func make(l: Dictionary, detail := 0) -> Human:
 	var h: Human = load("res://src/actors/hero.gd").new() if l.get("hero", false) else Human.new()
@@ -74,15 +75,23 @@ func _dress() -> void:
 func _scale() -> void:
 	scale = Vector3.ONE * lerpf(0.93, 1.07, look.height)
 
+func loosen() -> Flex:
+	if flex == null: flex = Flex.new(); flex.h = self; skel.add_child(flex)
+	return flex
+
 func play(a: String, speed := 1.0, restart := false) -> void:
 	if not ap.has_animation(a): return
 	if cur == a and not restart and ap.is_playing():
 		ap.speed_scale = speed
 		return
+	var ph := ap.current_animation_position / maxf(ap.current_animation_length, .01) if stride(cur) and stride(a) and ap.is_playing() else -1.0
 	cur = a
 	if restart: ap.stop(true)
-	ap.play(a)
+	ap.play(a, .22 if ph >= 0.0 else -1.0)
+	if ph >= 0.0: ap.seek(ph * ap.current_animation_length) # keep the same foot forward when the pace changes
 	ap.speed_scale = speed
+
+static func stride(a: String) -> bool: return a.begins_with("walk") or a in ["run", "sprint", "sneak"]
 
 func hold(kind: String) -> void:
 	if held: held.queue_free(); held = null

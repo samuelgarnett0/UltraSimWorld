@@ -58,12 +58,12 @@ void fragment() {
 		gloss = smoothstep(0.50, 0.55, tex(1.0, w.xz / 6.0 + 0.2));
 	} else if (style == 20.0) { // big warm stone slabs, laid in courses across the walk
 		vec3 b = lay(vec2(w.x, w.z), vec2(0.86, 0.46), 0.5, 0.016, a); float near = 1.0 - smoothstep(0.05, 0.22, a);
-		vec3 k = c * (0.91 + 0.18 * b.y); k = mix(k, c * vec3(1.03, 0.93, 0.84), step(0.80, b.z) * 0.8); k = mix(k, c * vec3(0.86, 0.87, 0.88), step(b.z, 0.13) * 0.8); c = mix(c, k, near);
+		vec3 k = c * (0.91 + 0.18 * b.y); k = mix(k, c * vec3(1.00, 0.95, 0.90), step(0.80, b.z) * 0.7); k = mix(k, c * vec3(0.86, 0.87, 0.88), step(b.z, 0.13) * 0.8); c = mix(c, k, near);
 		c *= 1.0 + (tex(1.0, w.xz / 2.3) - 0.5) * 0.22 + (big - 0.5) * 0.30; float st = tex(1.0, w.xz / 4.7 + 0.21); c = mix(c, c * vec3(0.84, 0.81, 0.79), smoothstep(0.545, 0.56, st) * 0.55);
 		c = mix(c, c * vec3(0.46, 0.41, 0.38), b.x * 0.85); gloss = smoothstep(0.50, 0.55, tex(1.0, w.xz / 6.0 + 0.2));
 	} else if (style == 21.0) { // small brick blocks
 		vec3 b = lay(vec2(w.x, w.z), vec2(0.31, 0.135), 0.0, 0.012, a); float near = 1.0 - smoothstep(0.03, 0.12, a);
-		vec3 k = c * (0.88 + 0.22 * b.y); k = mix(k, c * vec3(1.08, 0.94, 0.86), step(0.84, b.z) * 0.8); k = mix(k, c * vec3(0.80, 0.81, 0.84), step(b.z, 0.12) * 0.8); c = mix(c, k, near);
+		vec3 k = c * (0.88 + 0.22 * b.y); k = mix(k, c * vec3(1.02, 0.95, 0.90), step(0.84, b.z) * 0.7); k = mix(k, c * vec3(0.80, 0.81, 0.84), step(b.z, 0.12) * 0.8); c = mix(c, k, near);
 		c *= 1.0 + (tex(1.0, w.xz / 2.9) - 0.5) * 0.20 + (big - 0.5) * 0.34; float st = tex(1.0, w.xz / 5.3 + 0.61); c = mix(c, c * vec3(0.84, 0.82, 0.82), smoothstep(0.545, 0.56, st) * 0.6);
 		c = mix(c, c * vec3(0.48, 0.44, 0.43), b.x * 0.80); gloss = smoothstep(0.49, 0.54, tex(1.0, w.xz / vec2(7.0, 11.0) + 0.7));
 	} else if (style == 23.0) { c = mix(c, vec3(0.30, 0.27, 0.25), step(tex(5.0, w.xz / 1.1), 0.43) * 0.6);

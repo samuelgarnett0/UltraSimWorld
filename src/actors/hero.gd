@@ -16,6 +16,7 @@ var _w := {}
 var _sh := Vector3.ZERO
 var _ix := {}
 var _vis := 0.0
+var _wince := 0.0
 var _t := 0.0
 var live := true # false for menu portraits, which stand in their own light
 
@@ -39,7 +40,7 @@ static func data() -> Dictionary:
 	D = {body = body_m, face = face_m, skin = s, bones = j.bones, par = j.par, rest = j.rest, morphs = j.morphs}; return D
 
 static func colours() -> Array: # coat lining cyan tee trouser shoe sole tread lace metal bag strap ink belt
-	return ["39404f", "2a2f3c", "3fb4c0", "e9edf2", "2f2f35", "ffffff", "dfe3ea", "8b909c", "a9afbd", "a8afbd", "37445a", "7d8088", "101015", "18181d"]
+	return ["363947", "262a36", "3fb4c0", "e9edf2", "2f2f35", "ffffff", "dfe3ea", "8b909c", "a9afbd", "a8afbd", "37445a", "7d8088", "101015", "18181d"]
 
 func build(l: Dictionary) -> void:
 	look = l.duplicate(); if skel: return
@@ -62,11 +63,12 @@ func build(l: Dictionary) -> void:
 	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); play("idle")
 
 func emote(m: float) -> void: mood = m; feel = "rest" if absf(m) < .2 else ("smile" if m > 0 else "sad")
+func wince(t := .6) -> void: _wince = t
 func express(k: String) -> void: feel = k if FEEL.has(k) else "rest"
 
 func _process(d: float) -> void:
 	_t += d; _blink -= d; if _blink < 0.0: _blink = rng.randf_range(1.6, 5.2) if rng.randf() > .16 else .30
-	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0; var want: Dictionary = FEEL[feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b)
+	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0; _wince -= d; var want: Dictionary = FEEL["hurt" if _wince > 0.0 else feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b)
 	if _talk > 0.0: # lips
 		_talk -= d; _vis += d * 9.5; var v := int(_vis) % 7; var amt := .35 + .35 * absf(sin(_vis * PI)); for k in ["smirk", "smile", "sad", "grit", "grin"]: if want.has(k): want[k] *= .45
 		want[["A", "E", "I", "O", "A", "U", "E"][v]] = amt

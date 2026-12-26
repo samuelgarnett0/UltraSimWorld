@@ -3,7 +3,7 @@ shader_type spatial;
 render_mode cull_disabled, specular_disabled;
 stencil_mode write, compare_always, 2;
 global uniform float night;
-uniform vec4 base : source_color = vec4(0.150, 0.170, 0.250, 1.0);
+uniform vec4 base : source_color = vec4(0.205, 0.230, 0.315, 1.0);
 uniform vec4 sheen : source_color = vec4(0.42, 0.55, 0.70, 1.0);
 uniform vec3 sh3 = vec3(0.0);
 uniform vec4 flash : source_color = vec4(0.0);

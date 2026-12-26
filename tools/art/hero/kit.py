@@ -12,8 +12,8 @@ def cuff(at,sl,s):
     x,y=q(112,.5); r=.0062; e=lambda r: [(x+np.cos(t)*r,y+np.sin(t)*r) for t in np.linspace(0,6.283,24)]; cv.poly(e(r*1.25),INK,.0036); cv.poly(e(r),hx('#9ca3b4'),.0052); cv.poly(e(r*.5),hx('#6b7288'),.0040)
     D=cv.relief(X,Y)[:,:m]; q_=Surf(P,True,cen); P=P+q_.N*D[...,None]; q_=Surf(P,True,cen); q_.uv=at.uv(at.put(cv),cv,X,Y); q_.m=np.stack([X,Y],-1); q_.C=cen[:,0]; return q_
 def bag(at):
-    c=R(.214,1.040,.150); th0=np.radians(40); M=np.stack([R(np.cos(th0),0,-np.sin(th0)),R(0,1,0),R(np.sin(th0),0,np.cos(th0))],1); h=R(.128,.112,.058) # x across, y up, z out from the hip
-    tilt=np.radians(-7); T_=np.array([[np.cos(tilt),-np.sin(tilt),0],[np.sin(tilt),np.cos(tilt),0],[0,0,1]]); M=M@T_
+    c=R(.188,1.128,.186); th0=np.radians(-20); M=np.stack([R(np.cos(th0),0,-np.sin(th0)),R(0,1,0),R(np.sin(th0),0,np.cos(th0))],1); h=R(.094,.142,.060) # x across, y up, z out from the hip
+    tilt=np.radians(-4); T_=np.array([[np.cos(tilt),-np.sin(tilt),0],[np.sin(tilt),np.cos(tilt),0],[0,0,1]]); M=M@T_
     n,m=44,120; ph=np.linspace(0,2*np.pi,m,endpoint=False); v=np.linspace(1,-1,n); P=np.zeros((n,m,3))
     for i,y in enumerate(v): f=(1-abs(y)**7)**.34; tp=1-.10*ss(-.2,1,y); P[i]=np.stack([h[0]*tp*f*sp(np.sin(ph),.36)*(1+.03*np.sin(y*4)),np.full(m,h[1]*y),h[2]*tp*f*sp(np.cos(ph),.46)*(1+.16*ss(.6,-.6,y))],-1)
     P=P@M.T+c; cen=np.broadcast_to(c,P.shape); X,Y,Lx,Ly=metric(P,True); q=lambda a,y: (float(np.interp(a%(2*np.pi),np.r_[ph,2*np.pi],X[0])),float(np.interp(-y,-v,Y[:,0])))
@@ -31,7 +31,7 @@ def bag(at):
     D=cv.relief(X,Y)[:,:m]*np.minimum(1,ss(1.,.9,np.abs(v)))[:,None]; s=Surf(P,True,cen); P=P+s.N*D[...,None]; s=Surf(P,True,cen); s.uv=at.uv(at.put(cv),cv,X,Y); s.m=np.stack([X,Y],-1); s.c=c; s.M=M; s.h=h; return s
 def strap(jac,bg): # over the right shoulder, down to both top corners of the bag
     th=lambda y,t: jac.p(jac.irow(y),jac.jc(t,y))[0]; nm=lambda y,t: jac.n(jac.irow(y),jac.jc(t,y))[0]
-    K=[(1.18,1.30),(1.26,1.18),(1.34,1.06),(1.41,1.02),(1.452,1.14),(1.470,1.57),(1.452,2.02),(1.41,2.14),(1.34,2.10),(1.26,1.98),(1.18,1.86)]
+    K=[(1.18,1.40),(1.26,1.22),(1.34,1.08),(1.41,1.02),(1.448,1.18),(1.462,1.57),(1.446,1.98),(1.41,2.12),(1.37,2.16),(1.33,2.19)]
     P=[th(y,t)+nm(y,t)*.0065 for y,t in K]; N=[nm(y,t) for y,t in K]; c,M,h=bg.c,bg.M,bg.h; a=c+M@R(h[0]*.86,h[1]*.78,-.012); b=c+M@R(-h[0]*.86,h[1]*.78,-.012); 
     if a[2]>b[2]: a,b=b,a
     e=R(1,0,0); P=[a,(a+P[0])/2+e*.010]+P+[(b+P[-1])/2+e*.010,b]; N=[e,e]+N+[e,e]; p=cat(P,120); n=cat(N,120); D=np.gradient(p,axis=0); D/=np.linalg.norm(D,axis=1,keepdims=True); n-=D*(n*D).sum(1,keepdims=True); n/=np.linalg.norm(n,axis=1,keepdims=True); x=np.cross(D,n); return p,n,x

@@ -188,7 +188,7 @@ func _drive(dt: float) -> void:
 	if c.hp <= 0 and absf(c.speed) > .5: c.speed = move_toward(c.speed, 0, 10 * dt)
 	if p.take("horn"): Au.play("horn")
 	if p.take("exit") and absf(c.speed) < 9: leave_car(); return
-	for q in peds + [dazza]: if absf(c.speed) > 4 and q.visible and not (q.state in ["down", "dead"]) and hits_car(c, q.global_position): _run_over(q, c)
+	for q in peds + [dazza]: if absf(c.speed) > 4 and q.visible and not (q.state in ["down", "dead", "tumble"]) and hits_car(c, q.global_position): _run_over(q, c)
 	for o in cops: if absf(c.speed) > 5 and o.visible and not (o.state in ["down", "dead"]) and hits_car(c, o.global_position): _run_over(o, c)
 func hits_car(c: Car, p: Vector3) -> bool: var l := c.global_transform.affine_inverse() * p; return absf(l.x) < c.spec[1] * .5 + .3 and absf(l.z) < c.spec[0] * .5 + .3 and absf(l.y) < 2
 func _run_over(q: Ped, c: Car) -> void:
@@ -226,8 +226,10 @@ func _showtime(q: Ped) -> void:
 	player.hits = 0; busyact = true; await UI.splash("SHOWTIME", "Finish them", UI.ACID, .75); busyact = false; q.hurt(999, player.global_position); smack(q.global_position + Vector3(0, 1.4, 0), true); panic(q.global_position, 16); G.add_xp("brawling", 60); on_hit(q, false)
 
 func police_near() -> bool:
-	for c in cops: if c.visible and c.state == "fight" and c.global_position.distance_to(outside_pos()) < 26: return true
-	for c in pcars: if c.visible and c.global_position.distance_to(outside_pos()) < 34: return true
+	## Being near is not enough: they have to have eyes on you, or be close enough to hear you breathe.
+	var o := outside_pos() + Vector3(0, 1.2, 0)
+	for c in cops: if c.visible and c.state == "fight": var d: float = c.global_position.distance_to(o); if d < 9 or (d < 26 and not wall_between(c.global_position + Vector3(0, 1.6, 0), o)): return true
+	for c in pcars: if c.visible: var d: float = c.global_position.distance_to(o); if d < 11 or (d < 34 and not wall_between(c.global_position + Vector3(0, 1.5, 0), o)): return true
 	return false
 func _police(dt: float) -> void:
 	var st := G.stars(); var pp := player.global_position; bust = maxf(0, bust - dt * .16)
@@ -327,6 +329,11 @@ func _burst(p: Vector3, n: int, col: Color, sp: float, sz: float, life: float, g
 	var c := CPUParticles3D.new(); c.one_shot = true; c.explosiveness = 1; c.amount = n; c.lifetime = life; c.direction = Vector3.UP; c.spread = 85; c.initial_velocity_min = sp * .5; c.initial_velocity_max = sp; c.gravity = Vector3(0, grav, 0); c.scale_amount_min = .5; c.scale_amount_max = 1.2; var b := BoxMesh.new(); b.size = Vector3.ONE * sz; var mt := StandardMaterial3D.new(); mt.albedo_color = col; mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; b.material = mt; c.mesh = b; add_child(c); c.global_position = p; c.emitting = true; get_tree().create_timer(life + .3).timeout.connect(c.queue_free)
 func blood(p: Vector3, k: float) -> void: _burst(p, int(8 + 18 * k), Color("b3001e"), 3.2, .05, .7)
 func muzzle(p: Vector3) -> void: _burst(p, 9, Color("ffd23f"), 5, .07, .12, 0)
+var _bark: Label3D
+func bark(who: Node3D, l: String, t := 1.9) -> void: # a line over somebody's head
+	if _bark and is_instance_valid(_bark): _bark.queue_free()
+	var b := Label3D.new(); _bark = b; b.text = l; b.font = UI.F_BODY; b.font_size = 52; b.pixel_size = .0030; b.outline_size = 22; b.modulate = Color.WHITE; b.outline_modulate = Color(.03, .05, .09, .95); b.billboard = BaseMaterial3D.BILLBOARD_ENABLED; b.no_depth_test = true; b.width = 620; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	who.add_child(b); b.position = Vector3(0, 2.02, 0); b.scale = Vector3.ONE * .3; var tw := b.create_tween(); tw.tween_property(b, "scale", Vector3.ONE, .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_interval(t); tw.tween_property(b, "modulate:a", 0.0, .25); tw.parallel().tween_property(b, "outline_modulate:a", 0.0, .25); tw.tween_callback(b.queue_free)
 func smack(p: Vector3, big: bool) -> void:
 	var l := Label3D.new(); l.text = ["WHACK", "THUD", "CRACK", "OOF", "SMACK"].pick_random() if not big else ["KA-BOSH", "NIGHT NIGHT", "GOOD NIGHT, IRENE"].pick_random(); l.font = UI.F_TITLE; l.font_size = 90; l.pixel_size = .0042 if not big else .0062; l.outline_size = 28; l.modulate = UI.ACID if not big else UI.CORAL; l.outline_modulate = UI.INK; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; add_child(l); l.global_position = p + Vector3(randf_range(-.3, .3), .35, 0); var tw := l.create_tween(); l.scale = Vector3.ONE * .4; tw.tween_property(l, "scale", Vector3.ONE, .08); tw.tween_property(l, "position:y", l.position.y + .5, .35); tw.tween_callback(l.queue_free)
 
@@ -390,7 +397,7 @@ func _context() -> void:
 			var d: float = q.global_position.distance_to(pp)
 			if d > 2.1 or o.size() > 1: continue
 			if q == dazza: o.append(["TALK TO DAZZA", "friend:dazza", q, Color("5fd35f")]); o.append(["DAZZA'S STOCK", "supplier", q, UI.PAPER])
-			elif q.state in ["down", "dead"]: if not q.robbed: o.append(["GO THROUGH POCKETS", "rob", q, UI.CORAL])
+			elif q.state in ["down", "dead", "tumble"]: if not q.robbed: o.append(["GO THROUGH POCKETS", "rob", q, UI.CORAL])
 			elif q.cop: pass
 			elif q.state == "hands": o.append(["TAKE THEIR WALLET", "rob", q, UI.CORAL])
 			elif q.state in ["walk", "chat"]:

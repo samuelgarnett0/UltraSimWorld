@@ -3,10 +3,41 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], sad = [4.0, 1], walk = [0.98, 1], run = [0.66, 1], sprint = [0.52, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], run = [0.66, 1], sprint = [0.52, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
 	down = [0.8, 0], dead = [1.0, 1], getup = [0.9, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [1.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
+
+const BODY := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 27, 28]
+## One stride of each way of moving. d: ground covered per cycle, hold: share of the cycle a foot is planted, front: how far ahead it lands, hip: height, lift/kick: swing foot height, strike/push: foot angle landing and leaving.
+const GAITS := {
+	"walk": {d = 1.47, hold = .60, front = .335, hip = .912, sink = .010, swing = [[.0, .0, .165, -.90], [.22, .10, .205, -.80], [.48, .47, .160, -.20], [.75, .86, .118, .20], [1.0, 1.0, .100, .30]], strike = .30, push = -.90, arm = .40, elb = .24, elf = .26, lean = .045, twist = .13, hipy = .10, sway = .016, wide = .050, tilt = .040},
+	"walk_f": {d = 1.36, hold = .60, front = .315, hip = .915, sink = .008, swing = [[.0, .0, .165, -.95], [.22, .10, .205, -.85], [.48, .47, .160, -.22], [.75, .86, .116, .16], [1.0, 1.0, .098, .26]], strike = .26, push = -.95, arm = .34, elb = .30, elf = .22, lean = .02, twist = .11, hipy = .15, sway = .026, wide = .022, tilt = .085},
+	"walk_old": {d = 1.02, hold = .66, front = .245, hip = .895, sink = .010, swing = [[.0, .0, .135, -.55], [.25, .14, .150, -.42], [.5, .52, .125, -.10], [.75, .88, .104, .10], [1.0, 1.0, .095, .16]], strike = .16, push = -.55, arm = .18, elb = .55, elf = .10, lean = .24, twist = .07, hipy = .06, sway = .024, wide = .070, tilt = .030},
+	"sneak": {d = 1.55, hold = .62, front = .36, hip = .74, sink = .0, swing = [[.0, .0, .165, -.95], [.25, .14, .26, -.85], [.5, .52, .27, -.30], [.78, .90, .17, .12], [1.0, 1.0, .092, .10]], strike = .10, push = -.95, arm = .10, elb = 1.15, elf = .15, lean = .62, twist = .10, hipy = .12, sway = .012, wide = .085, tilt = .02},
+	"run": {d = 2.77, hold = .335, front = .37, hip = .885, sink = .045, swing = [[.0, .0, .205, -1.10], [.14, -.10, .330, -1.55], [.34, .13, .470, -1.60], [.58, .70, .400, -.75], [.80, 1.08, .230, .02], [.92, 1.09, .135, .16], [1.0, 1.0, .097, .12]], strike = .12, push = -1.10, arm = .72, elb = 1.42, elf = .30, lean = .20, twist = .22, hipy = .14, sway = .010, wide = .030, tilt = .045},
+	"sprint": {d = 3.43, hold = .265, front = .40, hip = .880, sink = .055, swing = [[.0, .0, .235, -1.25], [.12, -.13, .400, -1.80], [.32, .08, .580, -1.90], [.56, .74, .520, -.95], [.78, 1.17, .330, -.05], [.92, 1.13, .165, .05], [1.0, 1.0, .110, -.08]], strike = -.08, push = -1.25, arm = 1.02, elb = 1.50, elf = .38, lean = .36, twist = .27, hipy = .17, sway = .008, wide = .022, tilt = .05}}
+const HIP := Vector3(.086, -.030, 0.0); const THIGH := .415; const SHIN := .417; const ANKLE := .088
+
+static func keyed(k: Array, t: float, c: int) -> float: # smooth curve through keyed values
+	var i := 0
+	while i < k.size() - 2 and t > k[i + 1][0]: i += 1
+	var a: Array = k[i]; var b: Array = k[i + 1]; var h: float = b[0] - a[0]; var u := clampf((t - a[0]) / h, 0, 1)
+	var m0: float = (b[c] - k[i - 1][c]) / (b[0] - k[i - 1][0]) * h if i > 0 else (b[c] - a[c]) * .4
+	var m1: float = (k[i + 2][c] - a[c]) / (k[i + 2][0] - a[0]) * h if i + 2 < k.size() else (b[c] - a[c]) * .4
+	return (2 * u * u * u - 3 * u * u + 1) * a[c] + (u * u * u - 2 * u * u + u) * m0 + (3 * u * u - 2 * u * u * u) * b[c] + (u * u * u - u * u) * m1
+
+static func planted(g: Dictionary, u: float) -> Vector3: # forward, height, pitch of the ankle while the foot carries weight: rolls over heel, then ball
+	var f: float = g.front - g.d * u; var k: float = u / g.hold; var p := 0.0
+	if k < .16 and g.strike > 0.0: p = g.strike * pow(1.0 - k / .16, 1.3); return Vector3(f - .05 + .05 * cos(p) - (ANKLE * sin(p)) + .05 * (1.0 - cos(p)), .05 * sin(p) + ANKLE * cos(p), p)
+	if k > .52: p = -g.push * pow((k - .52) / .48, 1.7); return Vector3(f + .13 - .13 * cos(p) + .068 * sin(p), .020 + .13 * sin(p) + .068 * cos(p), -p)
+	return Vector3(f, ANKLE, minf(g.strike, 0.0) * maxf(0.0, 1.0 - k / .3))
+
+static func foot(g: Dictionary, u: float) -> Vector3:
+	u = fposmod(u, 1.0)
+	if u <= g.hold: return planted(g, u)
+	var w: float = (u - g.hold) / (1.0 - g.hold); var a := planted(g, g.hold - .0001); var b := planted(g, 0.0); var e: float = 1.0 - smoothstep(0.0, .3, w); var l: float = smoothstep(.75, 1.0, w)
+	return Vector3(lerpf(a.x, b.x, keyed(g.swing, w, 1)), keyed(g.swing, w, 2) + (a.y - g.swing[0][2]) * e + (b.y - g.swing[-1][2]) * l, keyed(g.swing, w, 3) + (a.z - g.swing[0][3]) * e + (b.z - g.swing[-1][3]) * l)
 
 static func library() -> AnimationLibrary:
 	var lib := AnimationLibrary.new()
@@ -17,19 +48,19 @@ static func library() -> AnimationLibrary:
 		a.loop_mode = Animation.LOOP_LINEAR if LIST[nm][1] else Animation.LOOP_NONE
 		var tr := {}
 		var fg := fingers(nm)
-		for b in range(17, Human.BN.size()):
+		for b in range(17, 27):
 			var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b]); a.rotation_track_insert_key(t, 0, Quaternion.from_euler(fg.get(b, Vector3.ZERO)))
-		for b in 17:
+		for b in BODY:
 			var t := a.add_track(Animation.TYPE_ROTATION_3D)
 			a.track_set_path(t, "S:" + Human.BN[b])
 			tr[b] = t
 		var pt := a.add_track(Animation.TYPE_POSITION_3D)
 		a.track_set_path(pt, "S:hips")
-		var steps := maxi(8, int(len * 16))
+		var steps := maxi(8, int(len * (30 if GAITS.has(nm) else 18)))
 		for i in steps + 1:
 			var t := float(i) / steps
 			var p := pose(nm, t)
-			for b in 17:
+			for b in BODY:
 				a.rotation_track_insert_key(tr[b], t * len, Quaternion.from_euler(p.get(b, Vector3.ZERO) + (v(0, 0, .17) if b == 5 else (v(0, 0, -.17) if b == 8 else Vector3.ZERO))))
 			a.position_track_insert_key(pt, t * len, Vector3(0, .95, 0) + p.get("p", Vector3.ZERO))
 		lib.add_animation(nm, a)
@@ -45,15 +76,24 @@ static func bump(t: float, a: float, b: float, c: float) -> float: # 0 -> 1 -> 0
 	if t < a or t > c: return 0.0
 	return smoothstep(a, b, t) if t < b else 1.0 - smoothstep(b, c, t)
 
-static func gait(t: float, st: float, kn: float, arm: float, elb: float, lean: float, bob: float) -> Dictionary:
-	var w := t * TAU
-	var s := sin(w); var c := cos(w)
-	var knee := func(ph: float) -> float: return -(.12 + kn * maxf(0.0, sin(ph + .55)) + kn * .18 * maxf(0.0, -sin(ph)))
-	return {"p": v(0, absf(c) * bob - bob * 1.1 - st * .03, 0),
-		0: v(-lean * .4, s * .10, c * .035), 1: v(-lean * .4, -s * .12, -c * .03), 2: v(-lean * .3, -s * .14, 0), 3: v(lean * .3, 0, 0), 4: v(lean * .5, s * .10, 0),
-		11: v(s * st + lean * .3, 0, .02), 12: v(knee.call(w + PI / 2)), 13: v(-s * .18 + .05),
-		14: v(-s * st + lean * .3, 0, -.02), 15: v(knee.call(w - PI / 2)), 16: v(s * .18 + .05),
-		5: v(-s * arm, 0, .10), 6: v(elb + maxf(0, -s) * elb * .5), 7: v(.1, 0, 0), 8: v(s * arm, 0, -.10), 9: v(elb + maxf(0, s) * elb * .5), 10: v(.1, 0, 0)}
+## A stride worked out from where the feet must be, so planted feet never slide: hips ride over them, legs are solved to reach.
+static func gait(n: String, t: float) -> Dictionary:
+	var g: Dictionary = GAITS[n]; var hold: float = g.hold; var w := (t - hold * .5) * TAU; var c := cos(w) # right foot is mid-stance at t = hold / 2
+	var air: float = 1.0 if hold < .5 else 0.0; var hy: float = -g.hipy * sin(t * TAU + (.9 if air < .5 else .3)); var roll: float = g.tilt * cos(w + .35); var side: float = g.sway * c; var pit: float = -g.lean * .38
+	var fr := foot(g, t); var fl := foot(g, t + .5); var y: float = g.hip + g.sink * (-cos(2.0 * w) if air > .5 else cos(2.0 * w)); var o := {}
+	for i in 2: # never higher than the planted legs can reach
+		var f := fr if i == 0 else fl; var ph := fposmod(t + .5 * i, 1.0); var sx := 1.0 if i == 0 else -1.0; var hf := sx * HIP.x * sin(hy); var dx := f.x - hf; var mx: float = (THIGH + SHIN) * .9965
+		if ph <= hold or air < .5: y = minf(y, f.y + sqrt(maxf(.01, mx * mx - dx * dx)) - HIP.y - sx * HIP.x * sin(roll))
+	for i in 2:
+		var f := fr if i == 0 else fl; var sx := 1.0 if i == 0 else -1.0; var hf := sx * HIP.x * sin(hy); var hh: float = y + HIP.y + sx * HIP.x * sin(roll); var dx := f.x - hf; var dy: float = hh - f.y; var d: float = clampf(sqrt(dx * dx + dy * dy), .12, (THIGH + SHIN) * .999)
+		var ka := PI - acos(clampf((THIGH * THIGH + SHIN * SHIN - d * d) / (2 * THIGH * SHIN), -1, 1)); var ta := atan2(dx, dy) + acos(clampf((THIGH * THIGH + d * d - SHIN * SHIN) / (2 * THIGH * d), -1, 1)); var lat: float = (sx * g.wide - side - sx * HIP.x) / maxf(dy, .4)
+		var ph := fposmod(t + .5 * i, 1.0); var toe: float = maxf(0.0, -f.z) * (1.0 if ph <= hold else maxf(0.0, 1.0 - (ph - hold) / (1.0 - hold) * 3.0))
+		o[11 + i * 3] = v(ta - pit, -hy * .85 + sx * -.05, lat - roll * .8); o[12 + i * 3] = v(-ka); o[13 + i * 3] = v(f.z - (ta - ka), 0, -lat); o[27 + i] = v(minf(toe, .75))
+	var tw: float = g.twist * sin(t * TAU + .55); var A: float = g.arm; var sr := -cos(t * TAU + .45); var sl := -sr; var ln: float = g.lean; var nod := cos(2.0 * w + .6)
+	o.p = v(side, y - .95, 0); o[0] = v(pit, hy, roll); o[1] = v(-ln * .34 + nod * .010, tw * .45 - hy * .5, -roll * .62); o[2] = v(-ln * .28 + nod * .014, tw * .75 - hy * .5, -roll * .50); o[3] = v(ln * .38 - nod * .008, -tw * .40, 0); o[4] = v(ln * .56 - nod * .012, -tw * .75, roll * .15)
+	var ab: float = .05 + .06 * air
+	o[5] = v(A * (sr + .10), sr * .10, ab - .03 * sr); o[6] = v(g.elb + g.elf * maxf(-.35, sr + .1), 0, -.10 * air); o[7] = v(.10 - .12 * cos(t * TAU - .2), 0, 0); o[8] = v(A * (sl + .10), -sl * .10, -ab + .03 * sl); o[9] = v(g.elb + g.elf * maxf(-.35, sl + .1), 0, .10 * air); o[10] = v(.10 + .12 * cos(t * TAU - .2), 0, 0)
+	return o
 
 static func guard() -> Dictionary:
 	return {"p": v(0, -.075, 0), 0: v(-.05, -.45, 0), 1: v(-.10, .05, 0), 2: v(-.12, .05, 0), 4: v(.12, .35, 0),
@@ -77,17 +117,20 @@ static func pose(n: String, t: float) -> Dictionary:
 	match n:
 		"idle": return {"p": v(.012, -.006 + s * .003, 0), 0: v(0, .05, -.03), 1: v(-.02 + s * .012, 0, .02), 2: v(-.02 + s * .015, -.04, .02), 4: v(.03 - s * .01, 0, 0), 5: v(.04 + s * .015, 0, .10), 6: v(.22), 8: v(-.02 + s * .015, 0, -.10), 9: v(.20), 11: v(.02, -.12, .05), 12: v(-.06), 13: v(.04), 14: v(.04, .16, -.05), 15: v(-.10), 16: v(.06)}
 		"sad": return {"p": v(0, -.012 + s * .004, 0), 1: v(-.12), 2: v(-.16 + s * .02), 3: v(-.14), 4: v(-.28, s * .05, 0), 5: v(.10, 0, .06), 6: v(.18), 8: v(.10, 0, -.06), 9: v(.18), 11: v(.03, 0, .02), 12: v(-.08), 13: v(.05), 14: v(.03, 0, -.02), 15: v(-.08), 16: v(.05)}
-		"walk": return gait(t, .46, .85, .42, .28, .05, .020)
-		"run": return gait(t, .78, 1.55, .85, 1.35, .22, .045)
-		"sprint": return gait(t, 1.0, 1.95, 1.15, 1.55, .36, .055)
+		"idle2": return {"p": v(-.020, -.008 + s * .003, 0), 0: v(0, -.10, .045), 1: v(-.02 + s * .012, .03, -.03), 2: v(-.02 + s * .015, .05, -.03), 3: v(.02), 4: v(.02 - s * .01, .06 * sin(w * .5), 0), 5: v(.10 + s * .015, .2, .08), 6: v(.30), 8: v(-.06 + s * .015, 0, -.14), 9: v(.26), 11: v(.10, -.20, .09), 12: v(-.24), 13: v(.14), 14: v(.0, .10, -.02), 15: v(-.04), 16: v(.03)}
+		"walk", "walk_f", "run", "sprint": return gait(n, t)
+		"walk_old":
+			var p := gait(n, t); p[4] += v(.10); return p
+		"walk_phone": # thumbing a phone, eyes down
+			var p := gait("walk", t); p[5] = v(.62 + c * .015, 0, -.14); p[6] = v(1.50 + s * .02); p[7] = v(.1); p[4] += v(-.36); p[3] += v(-.14); return p
+		"walk_bag": # shopping in one hand: that arm hangs, the body leans away
+			var p := gait("walk", t); p[8] = p[8] * .22 + v(.02, 0, -.04); p[9] = v(.08); p[1] += v(0, 0, -.035); p[2] += v(0, 0, -.03); return p
+		"walk_cold": # hands deep in pockets, shoulders up
+			var p := gait("walk", t); p[5] = v(-.10 + s * .03, .45, .16); p[6] = v(.78, 0, -.52); p[8] = v(-.10 - s * .03, -.45, -.16); p[9] = v(.78, 0, .52); p[2] += v(-.05); p[4] += v(-.06); return p
+		"walk_sad":
+			var p := gait("walk", t); p[1] += v(-.09); p[2] += v(-.12); p[3] += v(-.10); p[4] += v(-.20); p[5] = p[5] * .55; p[8] = p[8] * .55; return p
 		"sneak":
-			var p := gait(t, .40, .7, .12, 1.0, .5, .01)
-			p.p += v(0, -.20, 0)
-			for b in [11, 14]: p[b] += v(.65)
-			for b in [12, 15]: p[b] += v(-.95)
-			for b in [13, 16]: p[b] += v(.3)
-			for b in [5, 8]: p[b] += v(.35)
-			p[4] += v(.35); return p
+			var p := gait(n, t); p[5] += v(.45); p[8] += v(.45); p[4] += v(.12); return p
 		"sit", "drive", "type", "read":
 			var p := {"p": v(0, -.44, 0), 1: v(-.05 + s * .01), 2: v(-.05), 4: v(.05), 11: v(1.5, 0, .10), 12: v(-1.45), 14: v(1.5, 0, -.10), 15: v(-1.45), 5: v(.45, 0, .08), 6: v(.75), 8: v(.45, 0, -.08), 9: v(.75)}
 			if n == "drive": add(p, {5: v(.72 + s * .03, 0, -.08), 6: v(.18), 8: v(.72 - s * .03, 0, .08), 9: v(.18), 11: v(-.15), 14: v(-.10), 12: v(.45), 15: v(.4), 1: v(.18)}, 1)

@@ -36,6 +36,7 @@ static func random(r: RandomNumberGenerator) -> Dictionary:
 	var age := r.randf() # students, workers, pensioners
 	l.hair = ([1, 2, 3, 4, 5, 6, 13, 14, 15, 16, 17] if l.sex == 0 else [2, 4, 5, 6, 7, 7, 8, 8, 9, 10, 11, 12])[r.randi() % (11 if l.sex == 0 else 12)]
 	l.hair_col = [0, 0, 1, 1, 2, 2, 3, 4, 5, 7][r.randi() % 10] if r.randf() < .93 else 11 + r.randi() % 5
+	if age > .84: l.old = true
 	if age > .74: l.hair_col = 9 + r.randi() % 2; l.hair = ([0, 1, 15, 3] if l.sex == 0 else [8, 8, 10, 12])[r.randi() % 4]
 	l.beard = [0, 0, 1, 1, 2, 3, 4][r.randi() % 7] if l.sex == 0 else 0
 	l.detail = [0, 0, 0, 1, 3][r.randi() % 5]

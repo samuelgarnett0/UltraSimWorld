@@ -47,7 +47,7 @@ def outfit():
     global k_hem
     at=Atlas(); jac=jacket(at); col=collar(at); sl={s:sleeve(at,s) for s in 'rl'}; lg={s:leg(at,s) for s in 'rl'}; te=tee(at,jac); cf={s:cuff(at,sl[s],s) for s in 'rl'}; bg=bag(at); art=shoe_art(); at.x+0
     if at.x+art.width+8>at.W: at.x=4; at.y+=at.row+8; at.row=0
-    rect=(at.x,at.y,art.width,art.height); at.im.paste(art,rect[:2]); at.row=max(at.row,art.height); print('atlas used',at.y+at.row); say('cloth'); b=Bucket(); m=jac.P.shape[1]; jw=lambda P: tails(P,torso(P)); iv=int(jac.irow(.958))
+    rect=(at.x,at.y,art.width,art.height); at.im.paste(art,rect[:2]); at.row=max(at.row,art.height); print('atlas used',at.y+at.row); say('cloth'); b=Bucket(); m=jac.P.shape[1]; jw=lambda P: tails(P,torso(P)); iv=int(jac.irow(VENT))
     half=[np.unique(np.r_[np.arange(0,m//2,2),m//2-1]),np.unique(np.r_[np.arange(m//2,m,2),m-1])]; n=jac.P.shape[0]; up=np.unique(np.r_[np.arange(0,iv,2),iv]); lo=np.unique(np.r_[np.arange(iv,n,2),n-1]); k_hem=True
     allc=np.unique(np.r_[half[0],half[1]]); p,nn,_=sheet(b,0,jac,jw,rows=up,cols=allc); back(b,1,p[::3,::3] if 0 else p,nn,jw,.0035,edges='lr')
     for h in half: p,nn,_=sheet(b,0,jac,jw,rows=lo,cols=h); back(b,1,p,nn,jw,.0035,edges='blr')
@@ -58,8 +58,11 @@ def outfit():
         b.r[-1]=(b.r[-1][0],)+(np.tile((cf[s].C[-1]-cf[s].C[-5])/np.linalg.norm(cf[s].C[-1]-cf[s].C[-5]),(len(V),1)),)+b.r[-1][2:]
         sheet(b,4,lg[s],lambda V: legw(V,s),3. if s=='r' else 4.,step=(2,2))
         for mt,V,T,uv in shoe(at,s,rect): b.add(mt,V,T,uv=uv,w=shoew(V,s),limb=3. if s=='r' else 4.)
-    sheet(b,3,te,torso,5.,step=(2,2)); bw=lambda P: one(P,bag2=1.); sheet(b,10,bg,bw,6.,step=(1,2)); p,nn,x=strap(jac,bg); q=band(p,nn,x,.034,.0036); V,T=grid(q,True); hi=ss(1.12,1.36,V[:,1])[:,None]; w=bw(V)*(1-hi)+torso(V)*hi; b.add(11,V,T,w=w,limb=6.,cen=np.repeat(p,1,0)[np.clip(T[:,0]//q.shape[1],0,len(p)-1)])
-    for i in(28,86): # sliders on the strap
+    sheet(b,3,te,torso,5.,step=(2,2)); bw=lambda P: one(P,bag2=1.); sheet(b,10,bg,bw,6.,step=(1,2)); p,nn,x=strap(jac,bg); q=band(p,nn,x,.034,.0036); V,T=grid(q,True); hi=ss(1.20,1.40,V[:,1])[:,None]; w=bw(V)*(1-hi)+torso(V)*hi; b.add(11,V,T,w=w,limb=6.,cen=np.repeat(p,1,0)[np.clip(T[:,0]//q.shape[1],0,len(p)-1)])
+    # second strap leaves the buckle and runs down the outer side of the bag
+    c_,M_,h_=bg.c,bg.M,bg.h; loc=lambda *v: c_+M_@R(*v); e_=M_@R(0,0,1.); K2=np.array([p[84]+nn[84]*.004,(p[84]*.55+loc(.050,.165,.035)*.45)+e_*.012,loc(.066,.146,h_[2]*.72),loc(.076,.105,h_[2]*1.07),loc(.078,.02,h_[2]*1.16),loc(.076,-.055,h_[2]*1.20)]); p2=cat(K2,60); n2=cat(np.array([nn[84],(nn[84]+e_)/2,(e_+R(0,.7,0))/1.2,e_,e_,e_]),60); D2=np.gradient(p2,axis=0); D2/=np.linalg.norm(D2,axis=1,keepdims=True); n2-=D2*(n2*D2).sum(1,keepdims=True); n2/=np.linalg.norm(n2,axis=1,keepdims=True); x2=np.cross(D2,n2)
+    q=band(p2,n2,x2,.030,.0034); V,T=grid(q,True); hi=ss(1.20,1.40,V[:,1])[:,None]; b.add(11,V,T,w=bw(V)*(1-hi)+torso(V)*hi,limb=6.,cen=np.repeat(p2,1,0)[np.clip(T[:,0]//q.shape[1],0,len(p2)-1)])
+    for i in(30,84): # sliders on the strap
         q=np.stack([p[i-3+j]+x[i]*a*.021+nn[i]*o for j,(a,o) in enumerate(((0,0),)*0)],0) if 0 else None; c=p[i]+nn[i]*.0030; D=np.cross(nn[i],x[i]); ring=[]; 
         for a in np.linspace(0,2*np.pi,28,endpoint=False): ring.append([c+x[i]*sp(np.cos(a),.35)*(.021+r_*np.cos(t))+D*sp(np.sin(a),.35)*(.013+r_*np.cos(t))+nn[i]*(np.sin(t)*r_+.001) for r_,t in [(.0032,t) for t in np.linspace(0,2*np.pi,6,endpoint=False)]])
         V,T=grid(np.array(ring+[ring[0]]),True); hi=ss(1.12,1.36,V[:,1])[:,None]; b.add(9,V,T,w=bw(V)*(1-hi)+torso(V)*hi,limb=6.,cen=np.repeat(c[None],len(T),0))
@@ -89,7 +92,7 @@ def head():
     skn=np.r_[base['face'][2],base['scalp'][2]]+at_
     for i,n in enumerate(('white','mouthin','iris','lash','brow')):
         _,_,V,F,U,N=base[n]; f,o=sub(F,V,U,*[mo[k][n]-V for k in names]); x,y,w,hh=TX[n]; u=o[1][:,:2]%1.0001; u=np.c_[x+4/2048+u[:,0]*(w-8/2048),y+4/1024+u[:,1]*(hh-8/1024)]; E.add(i,o[0]+at_,f,np.tile(R(0,0,-1.),(len(o[0]),1)),u,u,hw(o[0])); [q.append(d) for q,d in zip(mE,o[2:])]
-    n=26; C=cat(np.array([R(0,1.418,.036),R(0,1.480,.028),R(0,1.535,.022),R(0,1.590,.024)]),n); ph=np.linspace(0,2*np.pi,48,endpoint=False); t=np.linspace(0,1,n); a=lerpk(t,[(0,.092),(.22,.063),(.45,.0555),(.7,.0525),(1,.054)]); d=lerpk(t,[(0,.076),(.25,.060),(1,.0575)]); P=C[:,None]+np.stack([a[:,None]*np.sin(ph),0*a[:,None]*ph,-d[:,None]*np.cos(ph)],-1); fr=np.exp(-((ph-np.pi)/.5)**2)*0+np.cos(ph).clip(0,1)[None]**10; P[...,2]-=fr*.0045*np.exp(-((t-.52)/.10)**2)[:,None]
+    n=26; C=cat(np.array([R(0,1.418,.018),R(0,1.480,.028),R(0,1.535,.022),R(0,1.590,.024)]),n); ph=np.linspace(0,2*np.pi,48,endpoint=False); t=np.linspace(0,1,n); a=lerpk(t,[(0,.092),(.22,.063),(.45,.0555),(.7,.0525),(1,.054)]); d=lerpk(t,[(0,.076),(.25,.060),(1,.0575)]); P=C[:,None]+np.stack([a[:,None]*np.sin(ph),0*a[:,None]*ph,-d[:,None]*np.cos(ph)],-1); fr=np.exp(-((ph-np.pi)/.5)**2)*0+np.cos(ph).clip(0,1)[None]**10; P[...,2]-=fr*.0045*np.exp(-((t-.52)/.10)**2)[:,None]
     V,T=grid(P,True); b=ss(.05,.40,np.repeat(t,48)); c=ss(.55,.95,np.repeat(t,48)); w=W0(len(V)); w[:,IX['chest']]=1-b; w[:,IX['neck']]=b*(1-c); w[:,IX['head']]=b*c; S.add(1,V,T,w=w,cen=np.repeat(C,1,0)[np.clip(T[:,0]//48,0,n-1)]); [q.append(0*V) for q in mS]
     for s in 'rl': V,T=hand(s); S.add(2,V,T,w=handw(V,s),limb=1. if s=='r' else 2.); [q.append(0*V) for q in mS]
     hairdo.SEG=.62; V,N,U,C,T=vhair.build(h); V=V+at_; hs=Bucket(); w=one(V,head=1.); y=V[:,1]; x=V[:,0]; z=V[:,2]; t=C[:,2]*ss(1.70,1.60,y); fr=ss(-.040,-.075,z)*ss(.085,.055,np.abs(x)); bk=ss(.03,.07,z); sd=(1-fr)*(1-bk); q=ss(.35,1.,C[:,2])*ss(1.72,1.62,y)
