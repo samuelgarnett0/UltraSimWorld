@@ -43,7 +43,7 @@ static func build(t: Town) -> void:
 	t.bit("bin2", Vector3(hw + .75, 0, 131.0), W, .33, 1.3); t.bit("bin2", Vector3(hw + .75, 0, 20.0), W, .33, 1.3); t.bit("pillarbox", Vector3(-hw - .7, 0, 138.0), E, .27, 1.6)
 	t.col_box(Vector3(Town.ALLEY[2] + .2, .5, 92.3), Vector3(.3, 1.0, 3.0))
 	# people wander down the middle as well as along the shopfronts
-	t.blocks.append(Town.Walk.new(Rect2(-5.75, -33.0, 11.6, 177.0), .35)); t.blocks.append(Town.Walk.new(Rect2(.2, 62.0, 2.6, 80.0), .8)); t.blocks.append(Town.Walk.new(Rect2(.2, -32.0, 2.6, 86.0), .8))
+	t.blocks.append(Town.Walk.new(Rect2(-5.75, -33.0, 11.6, 177.0), .35, 8.0)); t.blocks.append(Town.Walk.new(Rect2(.2, 62.0, 2.6, 80.0), .8, 5.0)); t.blocks.append(Town.Walk.new(Rect2(.2, -32.0, 2.6, 86.0), .8, 5.0))
 	# harbour end
 	t.bit("marquee", Vector3(9.4, 0, 160.2), N, 0.0); t.col_box(Vector3(9.4, 1.0, 160.2), Vector3(3.8, 2.0, 3.8)); t.bit("clocktower", Vector3(-13.5, 0, 220.4), N, 1.75, 12.0)
 	t.kit.put("s:yacht", Transform3D(Basis(U, 1.45) * Basis.from_scale(Vector3.ONE * 1.35), Vector3(11.5, Town.SEA, 171.5)))

@@ -18,7 +18,7 @@ func setup(ww: World) -> void:
 		var b := Beast.make("cat", cc[i % cc.size()], randf_range(.95, 1.12)); add_child(b); cats.append({b = b, name = CATS[i], p = Vector3(0, -600, 0), v = 0.0, st = "off", t = 0.0, to = Vector3.ZERO, cd = 0.0, a = Vector3.ZERO, z = Vector3.ZERO, dur = 1.0}); b.visible = false
 ## People for the spots. They join the ordinary crowd, so they can be talked to, robbed, bumped and run over like anyone else.
 func staff(r: RandomNumberGenerator) -> void:
-	for i in [8, 14, 18][G.settings.quality]:
+	for i in [10, 18, 26][G.settings.quality]:
 		var l := Look.random(r); if i < 5: l.sex = 1; l.old = true; l.hair_col = 9 + i % 2; l.hair = [8, 10, 12, 8, 10][i]; l.top = [7, 6, 9, 13, 6][i]; l.legs = [0, 4, 0, 4, 0][i]
 		var p := Ped.make(w, l); w.add_child(p); w.peds.append(p); p.reset(); p.resident = true; p.state = "off"; p.visible = false; p.global_position = Vector3(0, -500, 0); folk.append(p)
 
@@ -52,7 +52,7 @@ func fresh() -> void: # the scene has just loaded
 
 # ---------------------------------------------------------------- dogs
 func walkies(p: Ped) -> void: ## this person has a dog with them today
-	if p.cop or p.dog or p.gait == "jog" and randf() < .5: return
+	if p.cop or p.dog or p.together or p.gait == "jog" and randf() < .5: return
 	for d in dogs:
 		if d.own == null or not is_instance_valid(d.own) or d.own.state == "off" or d.own.dog != d:
 			if d.p.distance_to(w.outside_pos()) < 60.0 and d.st != "off": continue

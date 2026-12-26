@@ -45,9 +45,9 @@ var backs: Backs
 
 ## A loop people stroll round, with rounded corners and room to pass.
 class Walk:
-	var rect: Rect2; var pts: PackedVector2Array; var cum := PackedFloat32Array(); var total := 0.0; var room := .5
-	func _init(r: Rect2, slack := .5) -> void:
-		rect = r; room = slack; pts = Town.fillet(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), minf(1.5, minf(r.size.x, r.size.y) * .45)); pts.append(pts[0])
+	var rect: Rect2; var pts: PackedVector2Array; var cum := PackedFloat32Array(); var total := 0.0; var room := .5; var busy := 1.0 # how many more people use this pavement than a quiet one
+	func _init(r: Rect2, slack := .5, footfall := 1.0) -> void:
+		rect = r; room = slack; busy = footfall; pts = Town.fillet(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), minf(1.5, minf(r.size.x, r.size.y) * .45)); pts.append(pts[0])
 		for i in pts.size(): total += pts[i].distance_to(pts[i - 1]) if i > 0 else 0.0; cum.append(total)
 	func at(a: float, side := 0.0) -> Vector3:
 		var q := fposmod(a, total); var i := maxi(1, cum.bsearch(q)); var u := pts[i - 1]; var v := pts[i]; var p := u.lerp(v, (q - cum[i - 1]) / maxf(.001, cum[i] - cum[i - 1])) + (v - u).normalized().orthogonal() * side

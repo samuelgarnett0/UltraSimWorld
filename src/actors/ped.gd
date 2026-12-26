@@ -15,6 +15,33 @@ const DOING := {phone = ["phone", "phone"], smoke = ["smoke", "cig"], dig = ["di
 func take_spot(i: int, p: Vector3, f: Vector3, act: String) -> void:
 	reset(); spot = i; at = Vector3(p.x, maxf(p.y, Town.height(p.x, p.z)), p.z); facing = f; doing = act; mate = null; state = "spot"; visible = true; st = randf() * 4.0; turn_t = randf_range(1, 5); global_position = at; rotation.y = atan2(-f.x, -f.z); h.position = Vector3.ZERO; along = 0.0; sgn = 1.0; var d: Array = DOING.get(act, ["idle", ""]); h.hold(d[1]); h.wear("guitar" if act == "guitar" else "")
 	if act in ["dig", "water", "harvest", "yoga"]: nerve = minf(nerve, .7)
+# out with somebody: the second of the pair keeps step with the first
+var lead: Ped; var together := false; var slow := false; var owed := 0.0
+func join() -> void:
+	loop = lead.loop; sgn = lead.sgn; along = lead.along - sgn * .15; lead.side = -.37; side = .37; pace = lead.pace; if look.get("old", false) or lead.look.get("old", false): pace = minf(pace, 1.05); lead.pace = pace
+	if lead.gait == "walk_phone": lead.gait = "walk"
+	global_position = lp(along); state = "walk"; together = true; turn_t = randf_range(3, 14); if gait == "walk_phone": gait = "walk"
+## Returns true while the pair is standing still.
+func _paired(dt: float, d: float) -> bool:
+	if not is_instance_valid(lead) or not lead.visible or lead.state in ["off", "spot"] or lead.loop != loop: together = false; return false
+	if lead.state in ["fight", "flee", "tumble", "down", "dead", "hands"]: # whatever has happened to them, it is your problem too
+		together = false; h.play("idle")
+		if lead.state == "fight" or (lead.state in ["down", "dead"] and nerve > .7): state = "fight" if nerve > .55 else "flee"; st = 1.0; bark(["Leave them alone!", "Get off!", "Oi! Oi!", "Somebody ring the police!"], 2.2)
+		elif lead.state == "tumble": wait = 4.5; minding = lead; bark(["You alright? Oh my God.", "Did you see that? Did you SEE that?", "Watch where you're going, mate!"], 2.4)
+		elif lead.state in ["down", "dead"]: state = "flee"; st = 1.0; bark(["Help! Somebody help!", "Oh my God. Oh my God."], 2.4)
+		return false
+	pace = lead.pace * (1.0 + clampf(((lead.along - along) * lead.sgn - .15) * .8, -.35, .35)); sgn = lead.sgn; turn_t -= dt
+	if h.flex and h.flex.active and look_t > .5: h.flex.aim = lead if fmod(st, 5.0) < 2.2 else null
+	if turn_t < 0.0:
+		turn_t = randf_range(9, 20); if d < 10.0: _natter()
+	if lead.vis_speed < .1 and lead.st > .2:
+		vis_speed = 0.0; h.play("idle"); face(lead.global_position - global_position, 4, dt); if lead.bump_t > .3 and said <= 0.0: bark(["You alright?", "What was that about?", "Some people.", "Leave it. Not worth it."], 2.0)
+		return true
+	return false
+func _natter() -> void:
+	var n: Array = Life.NATTER.pick_random(); lead.said = 0.0; lead.bark([n[0]], 2.6); if lead.h.flex: lead.h.flex.aim = self
+	await get_tree().create_timer(2.9).timeout
+	if is_instance_valid(self) and together and state == "walk": said = 0.0; bark([n[1]], 2.6); if h.flex and h.flex.active: h.flex.act(["nod", "shrug", "shake"].pick_random())
 ## Getting on with it, with a glance at anyone who comes near and a chat with whoever they are with.
 func _busy(dt: float, pl: Player, to: Vector3, d: float) -> void:
 	var gap := at - global_position; gap.y = 0
@@ -60,7 +87,7 @@ static func make(ww: World, l: Dictionary, is_cop := false) -> Ped:
 	var p := Ped.new(); p.w = ww; p.look = l; p.cop = is_cop; p.h = Human.make(l, 1); p.add_child(p.h); return p
 
 func reset() -> void:
-	hp = 60.0 if not cop else 95.0; state = "walk"; robbed = false; chatted = false; stun = 0.0; vel = Vector3.ZERO; nerve = randf(); wealth = randf(); power = randf_range(4, 8) + (4.0 if cop else 0.0); pace = randf_range(1.15, 1.7)
+	together = false; hp = 60.0 if not cop else 95.0; state = "walk"; robbed = false; chatted = false; stun = 0.0; vel = Vector3.ZERO; nerve = randf(); wealth = randf(); power = randf_range(4, 8) + (4.0 if cop else 0.0); pace = randf_range(1.15, 1.7)
 	h.rotation = Vector3.ZERO; h.position = Vector3.ZERO; h.hold(""); wait = 0.0; minding = null; if dog and dog.own == self: dog.own = null; dog.st = "off"
 	dog = null; off = Vector3.ZERO; dodge = 0.0; dodge_to = 0.0; stare = randf(); _pick_gait(); buyer = not cop and randf() < (.34 if G.is_night() else .14); under = buyer and randf() < .08
 
@@ -143,6 +170,7 @@ func tick(dt: float) -> void:
 		"walk":
 			if spot >= 0: state = "spot"; h.hold(DOING.get(doing, ["", ""])[1]); return
 			if resident: state = "off"; visible = false; global_position = Vector3(0, -500, 0); return
+			if together and stun <= 0.0 and wait <= 0.0 and _paired(dt, d): return
 			vis_speed = 0.0
 			if wait > 0.0 and stun <= 0.0: # the dog has stopped
 				wait -= dt; h.play("idle"); if minding and is_instance_valid(minding) and d > 2.4: face(minding.global_position - global_position, 3, dt)

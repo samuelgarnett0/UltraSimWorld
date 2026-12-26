@@ -25,6 +25,10 @@ func s_peds(w: World) -> void: # a row of townsfolk in daylight
 	for i in 30: await get_tree().process_frame
 func s_street(w: World) -> void: # KEY: x,z,yaw degrees[,hour]
 	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(Vector3(float(q[0]), 0, float(q[1]))); w.cam_yaw = deg_to_rad(float(q[2])); w.cam_pitch = 0.0; w.player.rotation.y = w.cam_yaw; G.s.min = (float(q[3]) if q.size() > 3 else 14.0) * 60; for i in 60: await get_tree().process_frame
+func s_spots(w: World) -> void: # who is where near KEY x,z
+	await s_street(w); var me := w.outside_pos(); var S: Array = w.town.backs.spots
+	for i in S.size(): if S[i][0].distance_to(me) < 25: print("LOG spot ", i, S[i], " d ", S[i][0].distance_to(me), " used ", w.life.used.has(i))
+	for p in w.life.folk: print("LOG folk ", p.spot, " ", p.state, " ", p.doing, " ", p.global_position, " vis ", p.visible)
 func s_flat(w: World) -> void: await street(w, "flat", 9)
 func s_home(w: World) -> void: w.start(true); for i in 40: await get_tree().process_frame
 func s_opening(_w: World) -> void: # straight after the intro, as a new player sees it

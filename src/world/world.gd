@@ -21,9 +21,9 @@ func build() -> void:
 	Mats.named("glow"); quality()
 
 func populate(step := Callable()) -> void:
-	var r := RandomNumberGenerator.new(); r.seed = 77; var n: int = [12, 18, 24][G.settings.quality]
+	var r := RandomNumberGenerator.new(); r.seed = 77; var n: int = [15, 27, 40][G.settings.quality]
 	for i in n:
-		var p := Ped.make(self, Look.random(r)); add_child(p); peds.append(p); p.reset(); p.global_position = Vector3(0, -50, 0)
+		var p := Ped.make(self, Look.random(r)); add_child(p); peds.append(p); p.reset(); p.global_position = Vector3(0, -50, 0); if i % 5 == 1 or i % 5 == 4: p.lead = peds[i - 1] # two in every five have somebody with them
 		if step.is_valid(): step.call(float(i) / n); await get_tree().process_frame
 	life.staff(r)
 	for i in 5:
@@ -112,20 +112,27 @@ func _crowd(dt: float) -> void:
 	var pp := player.global_position; var n := crowd(); scan = (scan + 1) % maxi(1, peds.size())
 	for i in peds.size():
 		var p: Ped = peds[i]; var d := p.global_position.distance_to(pp)
-		if d > 70 and i == scan and not p.resident: _place_ped(p, i < n)
-		p.visible = d < 75 and p.state != "off"; p.h.ap.active = d < 60
+		if d > 70 and i == scan and not p.resident and not p.together: _place_ped(p, i < n)
+		p.visible = d < 75 and p.state != "off"; var ap := p.h.ap; ap.active = p.visible and d < 60
+		var slow := d > 20.0 # further off, limbs are worked out every second or third frame, and not at all behind your back
+		if slow != p.slow: p.slow = slow; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if slow else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
+		if slow and ap.active: p.owed += dt; if (Engine.get_process_frames() + i) % (2 if d < 38.0 else 3) == 0: if on_screen(p.global_position): ap.advance(p.owed); p.owed = 0.0
 		if p.visible: p.tick(dt)
 	for c in cops: if c.visible: c.tick(dt)
 	life.tick(dt, true); dazza.tick(dt); dazza.visible = dazza.global_position.distance_to(pp) < 90
 func _place_ped(p: Ped, on := true, fresh := false) -> void:
 	## Drops a pedestrian on a pavement near the player, out of sight unless the scene has just loaded.
 	var pp := player.global_position; var near := []
+	if p.lead and is_instance_valid(p.lead) and p.lead.state == "walk" and p.lead.visible and not p.lead.dog and on and (fresh or not on_screen(p.lead.global_position)) and p.lead.global_position.distance_to(pp) < 62.0: p.reset(); p.join(); return
+	var sum := 0.0
 	if on:
-		for r: Town.Walk in town.blocks: if r.rect.grow(48).has_point(Vector2(pp.x, pp.z)): near.append(r)
-	for q in 16 if not near.is_empty() else 0:
-		var r: Town.Walk = near.pick_random(); p.reset(); p.on_loop(r, randf() * r.total); var d := p.global_position.distance_to(pp)
+		for r: Town.Walk in town.blocks: if r.rect.grow(48).has_point(Vector2(pp.x, pp.z)): sum += r.busy; near.append([sum, r])
+	for q in 24 if not near.is_empty() else 0:
+		var x := randf() * sum; var r: Town.Walk = near[-1][1]; for e in near: if e[0] >= x: r = e[1]; break
+		p.reset(); p.on_loop(r, randf() * r.total); var d := p.global_position.distance_to(pp)
+		if fresh and q < 6 and not on_screen(p.global_position): continue
 		if d > (6.0 if fresh else 20.0) and d < 62 and (fresh or not on_screen(p.global_position)):
-			if randf() < .34 and not fresh: life.walkies(p)
+			if randf() < .30 and not fresh: life.walkies(p)
 			return
 	p.global_position = Vector3(0, -500, 0); p.state = "off"; p.visible = false
 func fill_streets() -> void: # after a cut or a door, the town is already going about its day
