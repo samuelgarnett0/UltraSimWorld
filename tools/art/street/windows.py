@@ -372,6 +372,52 @@ def _(s, id): s.shell('dde2de', '8f989a', 4.4, lit=.76, tile=('838c8e', .60), da
 def _(s, id): T['barber'](s, 'hair')
 @theme('club')
 def _(s, id): s.shell('3a3450', '2a2633', 4.4, '2b2838', .50, dado='23202e'); s.back(['dj']); s.wall('neonfish', .14, .1); s.wall('poster_a', .86); s.q('dball', .5, 2.2, 0, -.1); s.q('dfloor', .5, 2.1); s.q('booth', .10, 2.6, 90); [s.q('ropes', .5, .7)]; s.lights('pendant', (.2, .8), (1.0,))
+@theme('white')
+def _(s, id):
+    s.shell('dfe8ec', 'a9b4ba', 4.4, 'f4f8fa', .80, ('9aa6ad', .60), '3f7f9c'); s.back(['ff_new', 'ff_us', 'ff_new', 'ff_us', 'ff_new', 'ff_new']); s.side(['wm_new', 'dw_new', 'wm_new'], True, 1.6); s.side(['ck_new', 'ck_new', 'wm_new'], False, 1.6); s.q('counter', .30, 3.0) if s.dx < 0 else s.q('counter', .70, 3.0)
+    for i, (a, b) in enumerate(s.bays):
+        n = int((b - a) / .66); [s.at(['wm_new', 'ck_new', 'dw_new', 'ff_new', 'wm_new', 'ck_new'][(j + i * 2) % 6], a + (b - a) * (j + .5) / n, .62 + .04 * (j % 2)) for j in range(n)]
+    s.lights('striplight', (.3, .7), (1.2, 2.9)); s.who(.34 if s.dx < 0 else .66, 3.6, 0, 'idle', 'staff').who(.55, 2.2, 160, 'browse')
+@theme('brown')
+def _(s, id):
+    s.shell('4a566c', '3a4454', 4.4, 'c9d2de', .56, ('323b49', .60), '2f3f58'); s.back(['tvbank', 'hifi', 'hifi']); s.side(['hifi'], True, 1.7); s.side(['tvwall'], False, 1.7); s.q('counter', .5, 2.7); s.bed('26303f', .46)
+    for i, (a, b) in enumerate(s.bays):
+        c = (a + b) / 2; k = min(1., (b - a - .1) / 1.92); s.at('tvstage', c, .52, 0, s.by - Y0, k) if i == 0 else s.at('hifi', c, .52, 0, s.by - Y0, min(.9, (b - a - .1) / 1.96))
+    s.lights('pendant', (.25, .75), (1.0, 2.6)); s.who(.46, 3.3, 0, 'idle', 'staff').who(.76, 1.9, 190, 'idle')
+@theme('secondhand')
+def _(s, id):
+    m = s.m; s.shell('cdbb98', '8f7452', 4.6, 'e9ddc4', .62, ('83683f', .14)); s.back(['wardrobe', 'drawers_t', 'shelf_bk', 'dresser', 'gclock', 'wardrobe']); s.side(['drawers', 'bookw'], True, 1.7); s.side(['trunk', 'shelf_bk'], False, 1.7); s.wall('w_o_sale', .5, .05, 4.52); s.q('stack', .30, 3.3); s.q('rug_f', .5, 2.4)
+    for i, (a, b) in enumerate(s.bays):
+        c = (a + b) / 2
+        if i == 0: s.at('sofa_tat' if b - a > 2. else 'arm', c, .95); s.at('lamp_f', b - .28, 1.55); s.at('sidet', a + .30, .60)
+        else: s.at('curios', c, .85, 0, 0, min(1., (b - a - .1) / 1.72)); s.at('wm_new' if b - a > 2.6 else 'plant_m', a + .4, 1.7)
+    s.lights('lamp_c', (.25, .75), (1.4, 3.0)); s.who(.55, 3.4, 20, 'idle', 'staff').who(.36, 2.2, 150, 'browse')
+@theme('bookies')
+def _(s, id):
+    s.shell('cfd9d0', '7d8a80', 4.4, 'eef2ec', .70, ('6f7c72', .30), '2f6a4c'); s.back(['tvbank'], z=4.1); s.q('counter', .5, 3.0); s.side(['tvwall'], True, 1.8); s.side(['leaflets', 'noticeb'], False, 1.6); [s.at('stool_b', (a + b) / 2 + d, 1.3) for a, b in s.bays for d in (-.45, .45)]; cards(s, 'p_deals', 1, 1.35, .50, .42); s.bed('2f6a4c', .50, .46); s.lights('striplight', (.3, .7), (1.3, 3.0)); s.who(.5, 3.6, 0, 'idle', 'staff').who(.20, 2.2, 150, 'idle').who(.74, 2.4, 190, 'lean')
+@theme('pets')
+def _(s, id):
+    m = s.m; s.shell('dfe0c4', '9a8a68', 4.2, 'f6f4e4', .72, ('8d7d5c', .14), '6a7a4a'); s.back(['shelfr', 'tank', 'shelfr', 'tank', 'shelfr'], .05); s.side(['shelfr'], True, 1.4); s.side(['tank', 'shelfr'], False, 1.4); s.q('counter', .5, 2.9); s.bed('b98a5a', .42)
+    def f(x, y, z, i):
+        j = i % 5
+        if j == 0: # a bed with the shop cat asleep in it
+            la(m, [(0, .02), (.20, .02), (.25, .07), (.24, .13), (.20, .10), (0, .05)], '7a5a7a', (x, y, z), 20); soft(m, (x, y + .12, z + .01), (.30, .13, .22), 'd98a4a', 1., .9, 16, 8, 20); ba(m, (x - .13, y + .15, z - .06), (.066, .056, .058), 'd98a4a', 1.05, 12, 8); [la(m, [(.026, 0), (0, .055)], 'd98a4a', (x - .13 + k * .036, y + .188, z - .05), 6) for k in (-1, 1)]; tb(m, [(x + .13, y + .08, z), (x + .10, y + .08, z - .12), (x - .03, y + .09, z - .15)], [.024, .020, .012], 'c97a3a', 1., 7)
+        elif j == 1: [(la(m, [(0, 0), (.09, 0), (.10, .03), (.085, .06), (.075, .035), (0, .03)], c, (x + k * .13, y, z - .06 * abs(k)), 16)) for k, c in ((-1, '3f86ae'), (1, 'c9594a'))]; tb(m, [(x - .08, y + .03, z + .10), (x + .08, y + .03, z + .10)], .016, 'f3efe4', 1., 7); [ba(m, (x + a, y + .03 + b, z + .10), .024, 'f3efe4', 1., 7, 5) for a in (-.09, .09) for b in (-.012, .012)]
+        elif j == 2: soft(m, (x, y + .22, z), (.32, .44, .16), 'c9a04a', 1., .5, 14, 8); bx(m, (x, y + .24, z - .078), (.20, .18, .006), 'f6f0dc', 1., .003); [ba(m, (x + a, y + .24 + b, z - .084), q, '7a5a3a', 1., 8, 5) for a, b, q in ((0, -.02, .034), (-.04, .025, .016), (0, .038, .016), (.04, .025, .016))]
+        elif j == 3: la(m, [(.13, 0), (.14, 0), (.14, .26), (.02, .40), (0, .41)], 'cfd6da', (x, y, z), 14, 1., 10) if False else [tb(m, [(x + np.cos(a) * .13, y + .02, z + np.sin(a) * .13), (x + np.cos(a) * .13, y + .28, z + np.sin(a) * .13), (x, y + .40, z)], .004, 'c9a24a', 1., 4, 10) for a in np.arange(12) * pi / 6]; la(m, [(0, 0), (.14, 0), (.14, .03), (0, .03)], 'c9a24a', (x, y, z), 16, 1., 10); ba(m, (x, y + .19, z), (.032, .044, .036), 'f0c84a', 1., 9, 6); ba(m, (x, y + .24, z - .015), .022, 'f0c84a', 1., 8, 5)
+        else: [ba(m, (x + k * .11, y + .055, z), .055, c, 1., 12, 8) for k, c in ((-1, 'c9e05a'), (0, 'e4643c'), (1, '4ac0cf'))]
+    s.spread(f, 5); s.lights('striplight', (.3, .7), (1.3, 2.9)); s.who(.46, 3.4, 0, 'idle', 'staff')
+@theme('cards')
+def _(s, id):
+    m = s.m; s.shell('5a5478', '4a4658', 4.2, 'bdb8d0', .60, dado='4a4470'); s.back(['cabinet_g', 'shelf_cu', 'cabinet_g', 'shelf_cu'], .05); s.side(['cabinet_g'], True, 1.4); s.side(['shelf_cu', 'gumball'], False, 1.4); s.q('table_s', .5, 2.4); s.wall('poster_a', .25); s.wall('poster_b', .76); s.bed('2c2844'); FO = ['e0b04a', '4ac0cf', 'e07ab0', '8f6be0', '5fd3a0', 'e4643c']
+    def f(x, y, z, i):
+        j = i % 4
+        if j < 2: # three foil cards on a stand
+            for k in (-1, 0, 1): m.push(x + k * .115, y + .10 + (.05 if k == 0 else 0), z + .03 * abs(k), k * 14, 10); bx(m, (0, .02, 0), (.10, .15, .005), FO[(i + k) % 6], 1., .004, 10); bx(m, (0, .035, -.0035), (.080, .075, .002), ['26344a', 'f3efe4', '5a2f4a'][(i + k) % 3], 1., 0); ba(m, (0, .035, -.005), (.022, .026, .003), FO[(i + k + 2) % 6], 1., 8, 5); bx(m, (0, -.030, -.0035), (.080, .030, .002), 'f6f0e0', 1., 0); m.pop()
+            bx(m, (x, y + .015, z + .02), (.36, .03, .12), '1d1b2a', 1., .006)
+        elif j == 2: [(bx(m, (x - .09 + .09 * (k % 3), y + .065 + .13 * (k // 3), z), (.082, .125, .10), FO[(k + i) % 6], 1., .004), bx(m, (x - .09 + .09 * (k % 3), y + .08 + .13 * (k // 3), z - .0505), (.05, .05, .002), 'f6f0e0', 1., 0)) for k in range(6)]
+        else: t = riser(m, x, y, z, .14, .12, '1d1b2a'); la(m, [(0, 0), (.05, 0), (.045, .06), (.07, .15), (.04, .22), (.03, .25)], '8f6be0', (x, t, z), 14); ba(m, (x, t + .29, z), .045, 'e0b890', 1., 10, 7); tb(m, [(x + .06, t + .17, z), (x + .13, t + .24, z - .03), (x + .13, t + .44, z - .03)], .010, 'cfd6da', 1., 6, 10)
+    s.spread(f, 5); s.lights('pendant', (.25, .75), (1.1, 2.6)); s.who(.52, 3.3, 0, 'idle', 'staff').who(.62, 1.8, 180, 'idle')
 @theme('empty')
 def _(s, id): s.shell('b4afa2', '8a8378', 3.6, 'cfcbc0', .30); s.back(['boxes', 'stack', 'boxes']); s.q('ladder', .22, 2.0, 30); s.q('boxes', .62, 1.3, 15); s.q('stack', .84, 2.2); s.q('paintst', .5, 2.9); s.q('sweep', .36, 1.4, 60)
 @theme('super')
@@ -381,7 +427,7 @@ def _(s, id):
     [s.at('stand', s.x1 - .7 - i * 1.22, 1.15, 0) for i in range(4)]; [s.at('till', x, 1.95, 90) for x in (s.x0 + 1.1, s.x0 + 2.9)]; s.at('dumpbin', s.x1 - 5.9, 1.1); s.at('flowers', s.x0 + 4.3, 1.0); s.at('crates_b', s.x1 - 6.8, 1.2)
     [s.q('hang_a%d' % (i + 1), .15 + i * .19, 3.3, 0, .35) for i in range(4)]; s.lights('striplight', (.12, .37, .62, .87), (1.6, 4.0, 6.2), .62)
     s.who(.905, 1.9, 90, 'scan', 'staff').who(.70, 2.6, 60, 'phone').who(.18, 2.2, 180, 'browse').who(.42, 2.9, 200, 'browse')
-WHICH = dict(chippy='cool', kebab='warm', cafe='warm', curry='rich', pizza='green', clothes='cool', shoes='warm', barber='navy', hair='rose', estate='green', travel='cool', bank='navy', law='rich', furniture='warm', tech='white', phones='white', hardware='green', chandler='navy', antiques='rich', pawn='green', toys='warm', music='dark', books='rich', library='navy', charity='rose', cycles='cool', surf='warm', gallery='white', optician='white', vape='dark', tattoo='dark', offie='rich', news='cool', sweets='rose', bakery='warm', butcher='white', grocer='green', icecream='rose', chemist='white', launderette='cool', flowers='green', gym='dark', jobs='cool', club='dark', empty='cool', super='green', pub='pub', kipper='pub')
+WHICH = dict(chippy='cool', kebab='warm', cafe='warm', curry='rich', pizza='green', clothes='cool', shoes='warm', barber='navy', hair='rose', estate='green', travel='cool', bank='navy', law='rich', furniture='warm', tech='white', phones='white', hardware='green', chandler='navy', antiques='rich', pawn='green', toys='warm', music='dark', books='rich', library='navy', charity='rose', cycles='cool', surf='warm', gallery='white', optician='white', vape='dark', tattoo='dark', offie='rich', news='cool', sweets='rose', bakery='warm', butcher='white', grocer='green', icecream='rose', chemist='white', launderette='cool', flowers='green', gym='dark', jobs='cool', club='dark', empty='cool', white='cool', brown='navy', secondhand='warm', bookies='green', pets='green', cards='dark', super='green', pub='pub', kipper='pub')
 def seen(V, F, s, rays=56): # only what can be seen from outside, looking in through the glass, is kept
     import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
     P = V[F]; c = P.mean(1); n = np.cross(P[:, 2] - P[:, 0], P[:, 1] - P[:, 0]); ar = np.linalg.norm(n, axis=1) / 2; n /= np.maximum(ar[:, None] * 2, 1e-12); x0, x1, lo, hi = s.x0, s.x1, .30, s.high; q = np.array([(x, y, .05) for x in (x0, x1) for y in (lo, hi)])
@@ -391,6 +437,7 @@ def seen(V, F, s, rays=56): # only what can be seen from outside, looking in thr
         loc, ri, _ = it.intersects_location(O.reshape(-1, 3), D.reshape(-1, 3), multiple_hits=False); d = np.full(len(j) * rays, 1e9); d[ri] = np.linalg.norm(loc - O.reshape(-1, 3)[ri], axis=1); free = (d.reshape(-1, rays) > L - .01) & f; out[j] = free.any(1)
     return F[out]
 def make(k):
+    if 'wm_new' not in R.K: import trade_kit; R.K.update(trade_kit.K); BB.update(json.load(open(H + '/../../../assets/street/rooms.box.json')))
     if k == 'super': fw = 14.4 - 1.28; s = Room({}, -fw / 2 + .06, fw / 2 - .06, -1.84, .06, .40, 77); th = 'super'; s.high = 3.12
     else:
         sp = dict(next(q for q in S.S_ if q['id'] == k)); hw = sp['w'] / 2; L, R_ = -hw + .36, hw - .36; d = sp.get('door', 'c'); dw = .98; dx = 0. if d == 'c' else (R_ - dw / 2 - .10 if d == 'l' else L + dw / 2 + .10); rec = .55 if d == 'c' and R_ - L > 3.6 and not sp.get('flush') else .06

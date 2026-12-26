@@ -28,6 +28,7 @@ const PAL := [
 	[3, 4, ["3a3f4a", "9fd0dc", "8a8f98", "1f242c", "4ac0cf", "15171c"], [10, "4a545f", "000000"], [0, "56626e", "000000"], [0, "3a444f", "000000"], [8, "39434d", "4c5a66"], [26, "8f979d", "000000"], [21, "59626c", "000000"], [25, "4a525a", "7f8d96"], [25, "3f4750", "8fa0aa"]]]
 static var box := {}
 
+static func box_has(k: String) -> bool: bb(k); return box.has(mesh_of(k))
 static func mesh_of(k: String) -> String: return MESH.get(k, k)
 ## How far a piece reaches, as [left, right, height, front, back] with its back to +z
 static func bb(k: String) -> Array:

@@ -21,7 +21,9 @@ const SHUT := ["3c5f86", "7f3a3a", "2d4560", "456a58", "5d6f7a"]
 const SHOPC := ["3f6488", "26384f", "3f6b56", "2b2b2f", "7f3636", "46586a", "2c5674", "5f7480"]
 
 const PLACE := {"super": ["costless", "Fresh & Save"], "pub": ["pub", "The Harbour Inn"], "chippy": ["chippy", "The Salty Plaice"], "cafe": ["cafe", "Bean Machine"], "pawn": ["pawn", "Cash Cow Pawnbrokers"], "vape": ["vape", "Vape Escape"], "offie": ["offie", "Booze Brothers"], "hardware": ["hardware", "Gale's Hardware"], "kebab": ["kebab", "Kebabylon"], "launderette": ["launderette", "Spin Cycle Launderette"], "estate": ["estate", "Hartley & Crumb Estates"], "bank": ["bank", "Weymouth Savings"], "jobs": ["jobs", "Job Centre"], "clothes": ["clothes", "Threadbare"], "barber": ["barber", "Fade Away Barbers"], "furniture": ["furniture", "Home Truths Furniture"], "law": ["law", "Pike & Daughters Law"], "tech": ["tech", "Saltwire Digital"], "gym": ["gym", "The Iron Kipper Gym"], "library": ["library", "Weymouth Library"], "club": ["club", "Neon Herring"], "phones": ["phones", "Phone Home"], "cycles": ["cycles", "Tyred & Emotional"], "news": ["news", "Corner Stores"]}
-const FILL := ["bakery", "charity", "shoes", "music", "hair", "toys", "antiques", "pizza", "optician", "travel", "sweets", "cycles", "flowers", "surf", "butcher", "phones", "tattoo", "chemist", "icecream", "empty", "curry", "news", "books", "gallery", "chandler", "kipper"]
+const FILL := ["bakery", "charity", "shoes", "music", "hair", "toys", "antiques", "pizza", "optician", "travel", "sweets", "cycles", "flowers", "surf", "butcher", "phones", "tattoo", "chemist", "icecream", "empty", "curry", "news", "books", "gallery", "chandler", "kipper", "white", "secondhand", "brown", "pets", "bookies", "cards", "grocer"]
+var shops := []       # every shop with a door you can use: {k what kind, n which one of that kind, uid, name, pos, out, b}
+var _nth := {}
 var ch := {}          # chunk key -> {f, g, t, l}
 var buildings := []   # houses and units: {id, kind, addr, price, pos, door, out, w, d, h, tier, name, place}
 var places := {}      # named destinations
@@ -490,18 +492,24 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	if b.place != "": places[b.place] = {name = b.name, pos = b.door, out = out, kind = o.get("pk", b.place), b = b.id}
 	return b
 
+static func nice(n: String) -> String: ## a painted sign, written down: capitals only where they belong
+	if n != n.to_upper(): return n
+	var o := []; for w in n.split(" "): o.append(w.to_lower() if w in ["OF", "AND", "TO", "THE", "IN"] and not o.is_empty() else w.left(1) + w.substr(1).to_lower())
+	return " ".join(o)
 ## One of the modelled shops (assets/street/shops.bin). sx stretches it a touch so a row fills its plot exactly.
 func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String, o := {}) -> Dictionary:
 	var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", id); var inf: Dictionary = Street.info[id]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", id, 1); var box := far.get_aabb()
+	var key: String = PLACE[id][0] if PLACE.has(id) else id; var nth: int = _nth.get(key, 0); _nth[key] = nth + 1; var alt: Array = Street.names().get(id, []); var nm: String = o.get("name", nice(inf.name)); var ms := id
+	if nth > 0 and not alt.is_empty() and nth % (alt.size() + 1) > 0: var q: Dictionary = alt[nth % (alt.size() + 1) - 1]; nm = nice(q.n); ms = "%s~%d" % [id, nth % (alt.size() + 1)]; far = Street.mesh("shops", ms, 1)
 	for i in 3: # detailed close up, light far away, and the light one alone for the shadow
-		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("shops", id) if i == 0 else far; mi.transform = g; add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("shops", ms) if i == 0 else far; mi.transform = g; add_child(mi)
 		if i == 1: mi.visibility_range_begin = 48.0
 		else: mi.visibility_range_end = 48.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	var ins := MeshInstance3D.new(); ins.mesh = Street.mesh("inside", id); ins.transform = g; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ins.visibility_range_end = 48.0; add_child(ins)
 	var h := minf(box.end.y, 11.0); var d := 9.0; shade(xf, Vector3(0, .02, 0), w + .3, .9, .85); col_box(xf * Vector3(0, h * .5, d * .5), Vector3(w, h, d), xf.basis.get_euler().y)
 	num[street] = num.get(street, 0) + 1
-	var b := {id = buildings.size(), kind = "shop", addr = "%d %s" % [num[street], street], price = 0, pos = xf * Vector3(0, 0, d * .5), door = xf * Vector3(inf.door * sx, 0, -1.0), out = out, w = w, d = d, h = h, tier = 0, name = o.get("name", str(inf.name).capitalize() if inf.name == str(inf.name).to_upper() else inf.name), place = o.get("place", ""), dodgy = false}
-	buildings.append(b)
+	var b := {id = buildings.size(), kind = "shop", addr = "%d %s" % [num[street], street], price = 0, pos = xf * Vector3(0, 0, d * .5), door = xf * Vector3(inf.door * sx, 0, -1.0), out = out, w = w, d = d, h = h, tier = 0, name = nm, place = o.get("place", ""), dodgy = false, trade = key, nth = nth}
+	buildings.append(b); shops.append({k = key, n = nth, uid = "%s#%d" % [key, nth], name = nm if nm != "" else "Empty shop", pos = b.door, out = out, b = b.id})
 	if b.place != "": places[b.place] = {name = b.name, pos = b.door, out = out, kind = b.place, b = b.id}
 	return b
 
@@ -674,7 +682,7 @@ func _blocks() -> void:
 				Vector2i(3, 1): for s in "nsew": front(s, rc, "semi" if s in "nw" else "terr", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(0, 2): for s in "nsew": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(1, 2):
-					plot("big", Vector3(rc.end.x - 34, 0, rc.get_center().y - 6), Vector3(1, 0, 0), 46, {d = 30, h = 6.2, style = 6, side = 6, col = "f2efe6", name = "Bodge & Son DIY", scol = "3f5f7a", ink = "f4f1ea", sy = 4.9, sz = 1.7, street = S.call("e")})
+					plot("big", Vector3(rc.end.x - 34, 0, rc.get_center().y - 6), Vector3(1, 0, 0), 46, {d = 30, h = 6.2, style = 6, side = 6, col = "f2efe6", name = "Bodge & Son DIY", place = "diy", scol = "3f5f7a", ink = "f4f1ea", sy = 4.9, sz = 1.7, street = S.call("e")})
 					pass; green = "7f9a5a"
 				Vector2i(2, 2):
 					plot("big", Vector3(rc.end.x - 12, 0, rc.get_center().y), Vector3(1, 0, 0), 60, {d = 18, h = 9.0, style = 5, side = 5, col = "c9b08a", name = "Weymouth College", place = "college", scol = "19808a", street = S.call("e")})

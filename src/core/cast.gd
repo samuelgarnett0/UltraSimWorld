@@ -448,3 +448,14 @@ dev = ["Dev Nair", 0, 24, "Programmer, Saltwire Digital", "tech", "Sweet, scatte
 	[["aisha", "Aisha Chowdhury once told me my shoelace was undone. I haven't tied it since. In case."], ["priya", "My sister's going to change the world. She's just got to stop doing everybody's shifts first."]],
 	[["I looked at what the program's for. It gives everybody in the town a number. Most people get a nought.", "Eleven people get a one. I don't know what the one means. You've got a one."], [["Who else has?", 10, "I've only seen the initials. There's an E.V., but his is different. His is a two."], ["Delete it.", 7, "I did. On Monday. It thanked me, and it restored itself."]]]],
 }
+
+## A person as a list has: name 0, sex 1, age 2, job 3, where 4, nature 5, likes 6, ties 7, greetings 8, topics 9, gossip 10, on their mind 11
+static var _at := {}
+static func at(place: String) -> Array: ## who works at a shop or a place
+	if _at.is_empty(): for id in P: var w: String = P[id][4]; if w != "": _at[w] = _at.get(w, []) + [id]
+	return _at.get(place, [])
+static func first(id: String) -> String: ## what you would call them: past any title, nicknames included
+	var w := (P[id][0] as String).split(" ")
+	for q in w:
+		if not q in ["PC", "DI", "Dr", "Councillor", "Reverend", "'Honest'", "Big", "'Tiny'"]: return q
+	return w[0]

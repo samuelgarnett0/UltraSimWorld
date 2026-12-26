@@ -76,6 +76,14 @@ func s_cops(w: World) -> void: await street(w); G.commit("Robbery", 6.0); G.s.hp
 func s_plan(w: World) -> void: # a shop from above
 	await street(w); w.live = true; await w.go_in(OS.get_environment("KEY"), w.town.places[OS.get_environment("KEY")], 0, -1, false, false); w.player.visible = false; var z := w.inside.size; var h := maxf(z.y * 1.25, z.x * .85); w.cam_over = [Transform3D(Basis(), World.IN + Vector3(0, h * 1.45, h * .95)).looking_at(World.IN + Vector3(0, 0, .2)), 38.0]
 	for n in 40: await get_tree().process_frame
+func s_rooms(w: World) -> void: # shop after shop from just inside the window, one picture each. KEY=bakery:0,charity:1
+	await street(w); UI.hud.visible = false; w.player.visible = false; var hd := OS.has_environment("HR"); G.s.min = float(OS.get_environment("HR")) * 60.0 if hd else 13.0 * 60.0
+	for q in OS.get_environment("KEY").split(","):
+		var p := q.split(":"); var n := int(p[1]) if p.size() > 1 else 0; await w.go_in(p[0], {pos = Vector3(0, 0, 70), out = Vector3.BACK, name = p[0], n = n}, 0, -1, false, false); w.player.visible = false; var z := w.inside.size
+		var c := World.IN + Vector3(z.x * .10, minf(w.inside.hi + 1.0, 4.6) + z.y * .10, z.y * .5 + 3.4 + z.y * .16); w.live = false; w.cam_over = [Transform3D(Basis(), c).looking_at(World.IN + Vector3(0, .7, -z.y * .10)), 52.0 if z.x < 12 else 58.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]
+		RenderingServer.render_loop_enabled = true
+		for i in 8: w.inside.see(c, World.IN + Vector3(0, 0, 0), 1.0); w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]; await get_tree().process_frame
+		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.save_png("res://shots/room_%s_%d.png" % [p[0], n]); print("LOG room %s people %d" % [q, w.inside.people.size()]); RenderingServer.render_loop_enabled = false
 func s_in(w: World) -> void: await street(w); var k := OS.get_environment("KEY"); await w.go_in(k, w.town.places[k], 0, -1, false, false); w.player.position = World.IN + Vector3(.6, 0, 1.6); w.cam_yaw = .3; for i in 30: await get_tree().process_frame
 func s_big(w: World) -> void: w.start(false); await w.go_in("home", w.town.places.flat, 5, 9, false, false); for i in 30: await get_tree().process_frame
 func s_mini(w: World) -> void: await street(w); Mini.play(OS.get_environment("KEY"), {}); for i in 40: await get_tree().process_frame

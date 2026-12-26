@@ -40,14 +40,28 @@ FAS = { # id: (width, text, font, letter colour, board colour, small text)
  'icecream': (4.4, 'Cone Heads', 'script', 'ffffff', '86b3bd', 'GELATO'), 'pizza': (4.6, 'LITTLE ITALY', 'cond', 'f7f1e2', '476a50', 'PIZZA & PASTA'), 'sweets': (4.4, 'SHIP SHAPE SWEETS', 'bree', '5a2f3c', 'e6cdc7', 'SEASIDE ROCK'), 'surf': (5.0, 'SWELL TIMES', 'cond', 'f5f1e4', '3b7f93', 'SURF & SAIL'), 'tattoo': (4.4, 'INK SPOTS', 'slab', 'e9e4d8', '2d2b2f', 'TATTOO STUDIO'),
  'travel': (4.8, 'GULL WINGS', 'deco', 'ffffff', '5c86a8', 'TRAVEL'), 'news': (4.6, 'CORNER STORES', 'sans', 'fff8e8', '3f6f9e', 'NEWS  SWEETS  POST'), 'curry': (5.0, 'THE BENGAL BAY', 'serif', 'eed8a0', '5b2f3b', 'RESTAURANT'), 'cycles': (5.0, 'TYRED & EMOTIONAL', 'cond', 'f4f1e6', '53605c', 'CYCLES'), 'empty': (5.0, '', 'sans', 'ffffff', '8d9290', ''),
  'library': (9.8, 'WEYMOUTH LIBRARY', 'serif', 'f4efe2', '3f5f7a', ''), 'club': (5.8, 'NEON HERRING', 'deco', 'f08fb8', '2b2433', ''),
- 'gallery': (5.0, 'THE SLIPWAY GALLERY', 'deco', '2e3a42', 'dfe0da', ''), 'chandler': (5.4, 'TOPSAIL & SONS', 'slab', 'ecdcb2', '27384c', 'SHIP CHANDLERS'), 'chemist': (5.0, 'BELL & WEATHERBY', 'serif', 'f5f5ee', '3e6e62', 'DISPENSING CHEMIST'), 'kipper': (5.0, 'THE DROWNED RAT', 'slab', 'dcb866', '2e3b3a', '')}
+ 'gallery': (5.0, 'THE SLIPWAY GALLERY', 'deco', '2e3a42', 'dfe0da', ''), 'chandler': (5.4, 'TOPSAIL & SONS', 'slab', 'ecdcb2', '27384c', 'SHIP CHANDLERS'), 'chemist': (5.0, 'BELL & WEATHERBY', 'serif', 'f5f5ee', '3e6e62', 'DISPENSING CHEMIST'), 'kipper': (5.0, 'THE DROWNED RAT', 'slab', 'dcb866', '2e3b3a', ''),
+ 'white': (5.4, 'FRIDGE MAGNATE', 'cond', 'f4f8fa', '3f7f9c', 'WASHERS  COOKERS  FRIDGES'), 'brown': (5.2, 'REMOTE CHANCE', 'deco', 'f6e7c4', '2f3f58', 'TELEVISION & HI-FI'), 'secondhand': (5.4, 'SECOND WIND', 'slab', 'f6ead0', '7a5a36', 'USED FURNITURE BOUGHT & SOLD'),
+ 'bookies': (4.8, 'DEAD CERT', 'cond', 'f7f3da', '2f6a4c', 'BOOKMAKERS'), 'pets': (4.8, 'Paws For Thought', 'script', 'fbf3e2', '6a7a4a', 'PET SUPPLIES'), 'cards': (4.6, 'FOIL PLAY', 'patua', 'f6e6a8', '4a4470', 'TRADING CARDS & GAMES')}
+ALT = { # what the second and third shop of a kind in town is called: (text, small text); same board, so the letters can be swapped as the town is built
+ 'bakery': [('Loaf Story', 'BAKERY'), ('The Upper Crust', 'BAKERY')], 'charity': [('THE LIFEBOAT SHOP', 'CHARITY SHOP'), ('SECOND HELPING', 'CHARITY SHOP')], 'shoes': [('HEEL & TOE', 'SHOES & REPAIRS'), ('BEST FOOT FORWARD', 'SHOES')], 'music': [('SPIN DOCTOR', 'RECORDS'), ('THE B SIDE', 'RECORDS')],
+ 'hair': [('THE MANE EVENT', ''), ('HAIR AFFAIR', '')], 'toys': [('BRICKS & BEARS', ''), ('THE ROCKING HORSE', '')], 'antiques': [('PAST CARING', 'ANTIQUES'), ('OLD HAT', 'ANTIQUES')], 'pizza': [('SLICE OF LIFE', 'PIZZA & PASTA'), ('PIZZA THE ACTION', 'PIZZA & PASTA')],
+ 'optician': [('EYE EYE, CAPTAIN', ''), ('CLEAR VIEW', '')], 'travel': [('FAR & AWAY', 'TRAVEL'), ('PLANE SAILING', 'TRAVEL')], 'sweets': [('SUGAR & SPICE', 'SEASIDE ROCK'), ('THE ROCK SHOP', 'SEASIDE ROCK')], 'cycles': [('SPOKE TOO SOON', 'CYCLES'), ('WHEELIE GOOD', 'CYCLES')],
+ 'flowers': [('Petal Pushers', ''), ('Budding Genius', '')], 'surf': [('BOARD STIFF', 'SURF & SAIL'), ('DRY RUN', 'SURF & SAIL')], 'butcher': [('CHOP & CHANGE', 'BUTCHER'), ('PRIME TIME', 'BUTCHER')], 'phones': [('RING THE CHANGES', 'REPAIRS'), ('CRACKING PHONES', 'REPAIRS')],
+ 'tattoo': [('THICK SKIN', 'TATTOO STUDIO'), ('NEEDLE POINT', 'TATTOO STUDIO')], 'chemist': [('HARBOUR PHARMACY', 'DISPENSING CHEMIST'), ('DOSE & SONS', 'DISPENSING CHEMIST')], 'icecream': [('The Big Chill', 'GELATO'), ('Scoop Dreams', 'GELATO')], 'curry': [('NAAN THE WISER', 'RESTAURANT'), ('SPICE HARBOUR', 'RESTAURANT')],
+ 'news': [('THE PAPER ROUND', 'NEWS  SWEETS  POST'), ("PENNY'S", 'NEWS  SWEETS  POST')], 'books': [('NOVEL IDEA', 'BOOKS OLD & NEW'), ('CHAPTER & VERSE', 'BOOKS OLD & NEW')], 'gallery': [('EASEL DOES IT', ''), ('THE WHITE ROOM', '')], 'chandler': [('KNOTS & FATHOMS', 'SHIP CHANDLERS'), ('THE BOSUN', 'SHIP CHANDLERS')],
+ 'kipper': [('THE LOBSTER POT', ''), ('THE OLD SMUGGLER', '')], 'grocer': [('PEAS IN A POD', 'GREENGROCER'), ('GRAPE EXPECTATIONS', 'GREENGROCER')], 'white': [('SPIN & CHILL', 'WASHERS  COOKERS  FRIDGES')], 'brown': [('SQUARE EYES', 'TELEVISION & HI-FI')], 'secondhand': [('NEARLY NEW', 'USED FURNITURE BOUGHT & SOLD')],
+ 'bookies': [('SAFE BET', 'BOOKMAKERS')], 'pets': [('Bark & Ride', 'PET SUPPLIES')], 'cards': [('FULL DECK', 'TRADING CARDS & GAMES')]}
+for k_, l_ in ALT.items():
+    for i_, (t_, sm_) in enumerate(l_): w_, _, f_, c_, bg_, _ = FAS[k_]; FAS['%s_%d' % (k_, i_ + 2)] = (w_, t_, f_, c_, bg_, sm_)
 def fascias():
     for k, (w, t, f, c, bg, sm) in FAS.items():
-        b = B(w, .56, bg); shade = '%02x%02x%02x' % mix(h(bg), (0, 0, 0), .45); b.border(.045, '%02x%02x%02x' % mix(h(bg), h(c), .28), .009)
+        b = B(w, .56, bg, 118 if k[-2:] in ('_2', '_3') else 170); shade = '%02x%02x%02x' % mix(h(bg), (0, 0, 0), .45); b.border(.045, '%02x%02x%02x' % mix(h(bg), h(c), .28), .009)
         if t and sm: b.text(t, w / 2, .235, .30, f, c, w - .7, .012, shade); b.text(sm, w / 2, .44, .105, 'thin', c, w - .8, .022)
         elif t: b.text(t, w / 2, .285, .37 if f != 'script' else .42, f, c, w - .6, .014 if f != 'script' else 0, shade)
         b.save('f_' + k)
 def pic(b, k, x, y, r, c, bg): # small emblems for hanging signs
+    k = k.split('_')[0]
     if k in ('pub', 'chandler', 'kipper'): # anchor in a rope ring
         b.disc(x, y, r, c, r * .10); b.disc(x, y, r * .82, c, r * .04); b.line([(x, y - r * .45), (x, y + r * .55)], c, r * .11); b.disc(x, y - r * .52, r * .12, c, r * .07); b.line([(x - r * .28, y - r * .25), (x + r * .28, y - r * .25)], c, r * .09); b.line([(x + math.cos(a) * r * .5, y + r * .08 + math.sin(a) * r * .5) for a in np.linspace(.25, math.pi - .25, 14)], c, r * .10)
     elif k in ('chippy',): b.g.ellipse([(x - r) * b.d, (y - r * .42) * b.d, (x + r * .55) * b.d, (y + r * .42) * b.d], h(c)); b.poly([(x + r * .4, y), (x + r, y - r * .5), (x + r, y + r * .5)], c); b.disc(x - r * .62, y - r * .1, r * .09, bg); b.line([(x - r * .3, y - r * .3), (x - r * .22, y), (x - r * .3, y + r * .3)], bg, r * .05)
@@ -62,7 +76,8 @@ def pic(b, k, x, y, r, c, bg): # small emblems for hanging signs
 def hanging():
     b = B(.86, 1.20, '1e1d1c', 330); b.border(.035, 'c9a350', .014); b.border(.062, 'c9a350', .005); b.text('THE', .43, .16, .10, 'slab', 'dcb660'); b.text('HARBOUR', .43, .285, .145, 'slab', 'dcb660', .70); b.text('INN', .43, .425, .145, 'slab', 'dcb660'); pic(b, 'pub', .43, .72, .19, 'dcb660', '1e1d1c'); b.text('EST. 1782', .43, 1.04, .095, 'slab', 'dcb660', .66); b.save('h_pub')
     for k in ('chippy', 'barber', 'books', 'cafe', 'music', 'flowers', 'tattoo', 'antiques', 'hair', 'bakery', 'optician', 'chandler', 'pawn', 'law', 'curry', 'sweets', 'kipper'):
-        w, t, f, c, bg, sm = FAS[k]; b = B(.80, .62, bg, 220); b.border(.03, c, .010); pic(b, k, .40, .235, .13, c, bg); b.text(t, .40, .47, .15, f, c, .66); b.save('h_' + k)
+      for k in [k] + [q for q in FAS if q.startswith(k + '_')]:
+        w, t, f, c, bg, sm = FAS[k]; b = B(.80, .62, bg, 130 if k[-2:] in ('_2', '_3') else 220); b.border(.03, c, .010); pic(b, k, .40, .235, .13, c, bg); b.text(t, .40, .47, .15, f, c, .66); b.save('h_' + k)
     b = B(1.0, .98, '3a4d60', 300); b.text('WEYMOUTH', .5, .235, .135, 'sans', 'e9eef2', .8, .006); b.text('FRESH', .5, .455, .24, 'sans', 'ffffff', .8, .006); b.text('& SAVE', .5, .70, .24, 'sans', 'ffffff', .8, .006); b.save('h_super')
 def supermarket():
     w = 14.4; b = B(w, 1.55, '3a4d60', 141); c = 'e8edf1'; x = 6.3
@@ -160,10 +175,10 @@ def pack():
         w, ht = im.size
         if w + P * 2 > W: im = im.resize((W - P * 2, round(ht * (W - P * 2) / w)), Image.LANCZOS)
         items[n] = im
-    for H in range(1536, 6200, 256):
+    for H in range(1536, 8200, 256):
         k = rectpack.newPacker(rotation=False, sort_algo=rectpack.SORT_AREA, pack_algo=rectpack.MaxRectsBssf); k.add_bin(W, H); [k.add_rect(im.size[0] + P * 2, im.size[1] + P * 2, n) for n, im in items.items()]; k.pack(); L = k.rect_list()
         if len(L) == len(items): break
     A = Image.new('RGB', (W, H), (90, 90, 90)); J = {}
     for _, x, y, w, ht, n in L: im = items[n]; A.paste(Image.fromarray(np.pad(np.asarray(im), ((P, P), (P, P), (0, 0)), 'edge')), (x, y)); J[n] = [(x + P) / W, (y + P) / H, (x + w - P) / W, (y + ht - P) / H, im.size[0] / im.size[1]]
-    os.makedirs(OUT, exist_ok=True); A.save(OUT + 'signs.png'); json.dump(J, open(os.path.dirname(os.path.abspath(__file__)) + '/signs.json', 'w')); print('signs', A.size, len(J))
+    os.makedirs(OUT, exist_ok=True); A.save(OUT + 'signs.png'); json.dump(J, open(os.path.dirname(os.path.abspath(__file__)) + '/signs.json', 'w')); print('signs', A.size, len(J)); alt = {k: [dict(n=t, m=[[J[p + k][:4], J['%s%s_%d' % (p, k, i + 2)][:4]] for p in ('f_', 'h_') if p + k in J]) for i, (t, _) in enumerate(l)] for k, l in ALT.items()}; json.dump(alt, open(OUT + 'names.json', 'w'))
 if __name__ == '__main__': fascias(); hanging(); supermarket(); posters(); plates(); railway(); carparks(); square(); walls(); pack()

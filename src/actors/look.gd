@@ -46,6 +46,7 @@ const OUTFITS := [ # name, what the assistant says about it, {part: which}
 	["Regatta", "For standing near boats you don't own.", {jacket = 12, trim = 2, tee = 0, trousers = 2, trainers = 2, bag = 1}],
 	["Bad influence", "Oxblood and gold. Lock up your fruit machines.", {jacket = 13, trim = 6, tee = 1, trousers = 8, trainers = 8, bag = 1}]]
 static func lead() -> Dictionary: var l := default(); l.hero = true; l.sex = 0; l.height = .62; return l
+static func cloth(v) -> Color: return Color(v) if v is String else Color(CLOTH[int(v)])
 static func default() -> Dictionary:
 	return {sex = 0, height = 0.5, weight = 0.35, muscle = 0.35, skin = 1, jaw = 0.45, eyes = 0, eye_col = 3, brow = 0, mouth = 0.5,
 		hair = 2, hair_col = 1, beard = 0, detail = 3, makeup = 0, top = 11, top_col = 9, top_col2 = 7, legs = 0, legs_col = 1,

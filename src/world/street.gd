@@ -14,10 +14,26 @@ static func _index(file: String) -> Dictionary:
 static func mesh(file: String, nm: String, lod := 0) -> ArrayMesh:
 	var key := "%s/%s/%d" % [file, nm, lod]
 	if _m.has(key): return _m[key]
-	var ix := _index(file); var e: Dictionary = ix.man[nm]; var f := FileAccess.open("res://assets/street/%s.bin" % file, FileAccess.READ); f.seek(ix.base + int(e.o)); var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
-	for l in 1 if file == "inside" else 2: _m["%s/%s/%d" % [file, nm, l]] = _build(raw, e.a, str(l), file == "shops", file == "inside")
+	var swap := []; var id := nm.get_slice("~", 0)
+	if id != nm: swap = names()[id][int(nm.get_slice("~", 1)) - 1].m
+	var ix := _index(file); var e: Dictionary = ix.man[id]; var f := FileAccess.open("res://assets/street/%s.bin" % file, FileAccess.READ); f.seek(ix.base + int(e.o)); var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
+	for l in 1 if file == "inside" else 2: _m["%s/%s/%d" % [file, nm, l]] = _build(raw, e.a, str(l), file == "shops", file == "inside", swap)
 	return _m[key]
 
+## The same shop under another name: the second and third of a kind in town have their own boards (tools/art/street/signs.py, ALT)
+static var _n := {}
+static func names() -> Dictionary:
+	if _n.is_empty(): _n = JSON.parse_string(FileAccess.get_file_as_string("res://assets/street/names.json"))
+	return _n
+static func _resign(U: PackedVector2Array, K: PackedByteArray, swap: Array) -> PackedVector2Array:
+	var from := []; var to := []
+	for q in swap: from.append(Rect2(q[0][0], q[0][1], q[0][2] - q[0][0], q[0][3] - q[0][1])); to.append(Rect2(q[1][0], q[1][1], q[1][2] - q[1][0], q[1][3] - q[1][1]))
+	for i in U.size():
+		if K[i * 4] != 6: continue
+		for j in from.size():
+			var a: Rect2 = from[j]
+			if a.grow(.0004).has_point(U[i]): var b: Rect2 = to[j]; U[i] = b.position + (U[i] - a.position) / a.size * b.size; break
+	return U
 static func cut(K: PackedByteArray) -> String: ## which version of the shader a piece needs, from the kinds of surface in it
 	for i in range(0, K.size(), 4):
 		if K[i] == 7: return "street_leaf"
@@ -34,13 +50,14 @@ static func _leafy(I: PackedInt32Array, K: PackedByteArray) -> Array:
 		if K[I[i] * 4] == 7: b.append(I[i]); b.append(I[i + 1]); b.append(I[i + 2])
 		else: a.append(I[i]); a.append(I[i + 1]); a.append(I[i + 2])
 	return [a, b]
-static func _build(raw: PackedByteArray, a: Dictionary, l: String, split := false, shop := false) -> ArrayMesh:
+static func _build(raw: PackedByteArray, a: Dictionary, l: String, split := false, shop := false, swap := []) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	for sf in ["a", "g", "p"]:
 		var p: String = sf + l
 		if not a.has(p + "V"): continue
 		var g := func(k: String) -> PackedByteArray: return raw.slice(int(a[p + k][0]), int(a[p + k][0]) + int(a[p + k][1]))
 		var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = g.call("V").to_vector3_array(); r[Mesh.ARRAY_NORMAL] = g.call("N").to_vector3_array(); r[Mesh.ARRAY_TEX_UV] = g.call("U").to_vector2_array(); r[Mesh.ARRAY_CUSTOM0] = g.call("C"); r[Mesh.ARRAY_CUSTOM1] = g.call("K"); r[Mesh.ARRAY_INDEX] = g.call("I").to_int32_array()
+		if not swap.is_empty() and sf == "a": r[Mesh.ARRAY_TEX_UV] = _resign(r[Mesh.ARRAY_TEX_UV], r[Mesh.ARRAY_CUSTOM1], swap)
 		var far := orders(a, p, g); if sf == "a": m.set_meta("far", far.duplicate())
 		var sets := [[r[Mesh.ARRAY_INDEX], ("street_shop" if shop else cut(r[Mesh.ARRAY_CUSTOM1])) if sf == "a" else ("glass" if sf == "g" else "street"), far]]
 		if split and sets[0][1] == "street_leaf": # a shop front with a few hanging baskets: only the baskets need the slower leaf drawing

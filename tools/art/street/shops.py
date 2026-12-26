@@ -264,6 +264,12 @@ S_ = [ # id = sign; w; wall; extras
  dict(id='travel', w=5.2, wall=C3, fl=3, win=2, col='5c86a8', panes=3, pots=3, chimc=B4),
  dict(id='cycles', w=5.6, wall=B4, brick=1, fl=2, win=2, col='53605c', panes=3, pots=3),
  dict(id='chemist', w=5.4, wall=C2, fl=3, win=2, col='3e6e62', panes=3, oriel=(-1.1, 2.2), pots=3, chimc=B2),
+ dict(id='white', w=6.4, wall=B2, brick=1, fl=3, win=3, col='3f7f9c', panes=3, door='r', head='key', band=1, pots=3),
+ dict(id='brown', w=6.0, wall=C2, fl=3, win=2, ww=1.2, col='2f3f58', panes=3, head='hood', parapet=1, flat=1, bars=(1, 1)),
+ dict(id='secondhand', w=6.4, wall=B4, brick=1, fl=2, win=3, col='7a5a36', panes=4, door='l', dormer=[-1.5, 1.5], pots=4),
+ dict(id='bookies', w=5.4, wall=C3, fl=3, win=2, col='2f6a4c', panes=2, head='flat', pots=3, chimc=B1),
+ dict(id='pets', w=5.2, wall=B1, brick=1, fl=2, win=2, col='6a7a4a', panes=3, baskets=[(1.9, 3.9)], dormer=[0], pots=3),
+ dict(id='cards', w=5.0, wall=C4, fl=3, win=2, col='4a4470', panes=3, oriel=(-1.0, 2.2), pots=3, chimc=B3),
  dict(id='empty', w=5.2, wall=C3, fl=3, win=2, col='8d9290', panes=3, post=[('p_live', 1.4, 1.5, .5), ('p_sea', .85, 1.5, .5)], pots=2, chimc=B3)]
 def make(k):
     o = {}
@@ -271,7 +277,7 @@ def make(k):
         m, g, dx = superm(lod) if k == 'super' else shop(dict(next(q for q in S_ if q['id'] == k), sign=k), lod)
         for sf, d in finish(m, g, lod).items(): o['ag'[sf == 'g'] + str(lod)] = d
     return k, o, dx
-NAMES = {m.group(1): m.group(2) for m in __import__('re').finditer(r"'(\w+)': \([\d.]+, '([^']*)'", open(H + '/signs.py').read())}; NAMES['super'] = 'Fresh & Save'
+NAMES = {m.group(1): m.group(2) for m in __import__('re').finditer(r"'(\w+)': \([\d.]+, ['\"](.*?)['\"], '", open(H + '/signs.py').read())}; NAMES['super'] = 'Fresh & Save'
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
     names = sys.argv[1:] or ['super'] + [q['id'] for q in S_]

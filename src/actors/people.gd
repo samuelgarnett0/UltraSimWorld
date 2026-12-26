@@ -210,7 +210,7 @@ static func caster(l: Dictionary) -> ArrayMesh:
 	return shade_mesh(V, B, W, I)
 
 static func palette(l: Dictionary) -> PackedColorArray:
-	var shoe := Color(Look.CLOTH[l.shoes_col]); var acc := Color(Look.CLOTH[l.top_col])
+	var shoe := Color(Look.cloth(l.shoes_col)); var acc := Color(Look.cloth(l.top_col))
 	if absf(shoe.get_luminance() - acc.get_luminance()) < .12: acc = Color("f4f1ea") if shoe.get_luminance() < .4 else Color("1a1c2c")
-	return PackedColorArray([Color(Look.CLOTH[l.top_col]), Color(Look.CLOTH[l.top_col2]), Color("f1ece0"), Color("20202e"), Color("a9afbd"), Color(Look.CLOTH[l.legs_col]), shoe, acc,
-		Color(Look.CLOTH[l.hat_col]) if l.hat != 7 else Color("20243a"), Color(Look.SKINS[l.skin]), Color(Look.HAIRS[l.hair_col]), Color("cfe6f2")])
+	return PackedColorArray([Color(Look.cloth(l.top_col)), Color(Look.cloth(l.top_col2)), Color("f1ece0"), Color("20202e"), Color("a9afbd"), Color(Look.cloth(l.legs_col)), shoe, acc,
+		Color(Look.cloth(l.hat_col)) if l.hat != 7 else Color("20243a"), Color(Look.SKINS[l.skin]), Color(Look.HAIRS[l.hair_col]), Color("cfe6f2")])

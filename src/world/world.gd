@@ -400,13 +400,14 @@ func smack(p: Vector3, big: bool) -> void:
 	var l := Label3D.new(); l.text = ["WHACK", "THUD", "CRACK", "OOF", "SMACK"].pick_random() if not big else ["KA-BOSH", "NIGHT NIGHT", "GOOD NIGHT, IRENE"].pick_random(); l.font = UI.F_TITLE; l.font_size = 90; l.pixel_size = .0042 if not big else .0062; l.outline_size = 28; l.modulate = UI.ACID if not big else UI.CORAL; l.outline_modulate = UI.INK; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; add_child(l); l.global_position = p + Vector3(randf_range(-.3, .3), .35, 0); var tw := l.create_tween(); l.scale = Vector3.ONE * .4; tw.tween_property(l, "scale", Vector3.ONE, .08); tw.tween_property(l, "position:y", l.position.y + .5, .35); tw.tween_callback(l.queue_free)
 
 # ---------------------------------------------------------------- interiors
+static func hrs(k: String) -> Array: return HOURS[k] if HOURS.has(k) else (Trades.T[k].hrs if Trades.has(k) else [])
 func open_now(k: String) -> bool:
-	if not HOURS.has(k): return true
-	var a: Array = HOURS[k]; var hh := G.h(); return (hh >= a[0] and hh < a[1]) or hh + 24 < a[1]
+	if hrs(k).is_empty(): return true
+	var a: Array = hrs(k); var hh := G.h(); return (hh >= a[0] and hh < a[1]) or hh + 24 < a[1]
 ## Opening times the way a person would say them.
 func hours(k: String) -> String:
-	if not HOURS.has(k): return "Open all hours"
-	var a: Array = HOURS[k]; var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
+	if hrs(k).is_empty(): return "Open all hours"
+	var a: Array = hrs(k); var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
 	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
 	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
 const ICON := {exit = "exit", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
@@ -423,7 +424,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	if inside: inside.queue_free()
 	inside = Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
-	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
+	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	if wipe: # in through the door, which closes behind him
@@ -525,8 +526,9 @@ func _context() -> void:
 		if o.is_empty() or o[0][1] != "pick":
 			var k := ""; var kd := 2.4 # the nearest door, not every door in reach
 			for j in town.places: var d: float = town.places[j].pos.distance_to(pp); if d < kd and (j in ["flat", "clock"] or Interior.has(j)): kd = d; k = j
+			var pl := {}; if k != "": pl = town.places[k]
+			for q in town.shops: var d: float = q.pos.distance_to(pp); if d < kd - .01: kd = d; k = q.k; pl = q
 			if k != "":
-				var pl: Dictionary = town.places[k]
 				if k == "flat": gate.append(["GO HOME" if G.s.home < 0 else "FLAT 2B", "flat", pl, UI.ACID, "Flat 2B" if G.s.home < 0 else "Not yours any more"])
 				elif k == "clock": gate.append(["BURGER VAN PITCH", "biz:van", pl, UI.PAPER])
 				elif open_now(k): gate.append(["ENTER", "enter:" + k, pl, UI.ACID, pl.name + "  ·  " + hours(k)])

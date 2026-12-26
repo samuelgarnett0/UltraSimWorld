@@ -85,7 +85,8 @@ var front: MeshInstance3D # the front door's leaf, which swings
 var lid: MeshInstance3D # the ceiling: only there when the camera is under it
 var shades := []    # ceiling lights, put away when they would hang in front of the camera
 
-static func has(k: String) -> bool: return SETS.has(k) or SHOPS.has(k)
+static func has(k: String) -> bool: return SETS.has(k) or SHOPS.has(k) or Trades.has(k)
+var at := 0         # which one of its kind: the second bakery is not the first bakery
 static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.detail = 0; l.top_col2 = 7; l.merge(DB.FRIENDS[k].look, true); return l
 static func foot(k: String) -> Vector2: return Plan.foot(k)
 
@@ -109,6 +110,7 @@ func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 	if burg: _loot(tier)
 
 func _shop(k: String) -> void:
+	if Trades.has(k): _trade(k); return
 	var st: Array = SETS[SHOPS[k][0]] if SHOPS.has(k) else SETS[k]; size = Vector2(st[0][0], st[0][1]); hi = 3.5; var D: Array = DRESS.get(k, DRESS.get(SHOPS[k][0] if SHOPS.has(k) else k)); _pal(D[2]); stage = STAGE.get(k)
 	var fur: Array = st[3].duplicate(true); var ex: Array = D[4].duplicate(true)
 	if ex.size() > 0 and ex[0] is String: ex.pop_front(); fur = ex
@@ -117,25 +119,50 @@ func _shop(k: String) -> void:
 	for it in fur: # nothing pokes into a wall
 		if (it[0] as String).begins_with("car:"): continue
 		var q := Plan.rect_of(it[0], it[1], it[2], it[3]); var lim := hw0 - Vector2.ONE * .08; it[1] += maxf(0.0, -lim.x - q.position.x) - maxf(0.0, q.end.x - lim.x); it[2] += maxf(0.0, -lim.y - q.position.y) - maxf(0.0, q.end.y - lim.y)
-	var ppl: Array = FO.get("p", MOVE.get(k, st[4])); var points: Array = SPOT.get(k, SHOPS[k][2] if SHOPS.has(k) else st[5]); var hw := size * .5
-	plan = Plan.new(); plan.size = size; var R := plan._room(k, Rect2(-hw, size)); R.ext = [true, true, true, true]; plan.rooms = [R]; R.gaps[2].append([-.62, .62]); _floor(R.r, D[1])
+	var ppl: Array = _regulars(k, FO.get("p", MOVE.get(k, st[4]))); _fit(k, D, fur, ppl, SPOT.get(k, SHOPS[k][2] if SHOPS.has(k) else st[5]), FO.get("win", []), FO.get("w", []))
+## One of the many other shops (src/world/trades.gd): laid out from its list, with whoever is in at this hour.
+func _trade(k: String) -> void:
+	var t: Dictionary = Trades.T[k]; var q := Trades.lay(k, at); size = q.size; hi = t.get("hi", 3.5 if size.x < 13 else 4.2); if k == "lighthouse": hi = 4.3
+	var D := Trades.look(k, at); _pal(D[2]); if t.has("stage"): stage = Vector3(t.stage[0] * (-1 if at % 2 else 1), 0, t.stage[1])
+	var ppl: Array = q.p.duplicate(true); var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5)]); var free: Array = q.spots + q.seats; var n := int(round(t.get("n", 0) * Trades.full(k) * r.randf_range(.65, 1.15)))
+	for i in free.size(): var j := r.randi_range(i, free.size() - 1); var x = free[i]; free[i] = free[j]; free[j] = x
+	var got := []
+	for p in free:
+		if got.size() >= n: break
+		if got.any(func(e): return Vector2(e[0] - p[0], e[1] - p[1]).length() < .75) or (absf(p[0]) < .75 and p[1] > size.y * .5 - 2.0) or absf(p[0]) > size.x * .5 - .3 or p[1] > size.y * .5 - .3: continue
+		if p[3] in ["browse", "idle", "phone"]:
+			var bad := false; for it in q.f: if Plan.box_has(it[0]) and not Plan.flat(it[0]) and Plan.rect_of(it[0], it[1], it[2], it[3]).grow(.16).has_point(Vector2(p[0], p[1])): bad = true; break
+			if bad: continue
+		got.append([p[0], p[1], p[2], p[3] if r.randf() < .8 or not p[3] in ["browse", "idle"] else "phone", ""])
+	_fit(k, D, q.f, ppl + got, q.pts, [], q.w)
+## The first shops have their people by hand; how many of the customers are in depends on the hour.
+func _regulars(k: String, l: Array) -> Array:
+	var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5)]); var f := clampf(Trades.full(k) * 1.15, .12, 1.0); return l.filter(func(p): return p[4] != "" or p[3] in ["scan", "type"] or r.randf() < f)
+
+func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Array, hang: Array) -> void:
+	var hw := size * .5; plan = Plan.new(); plan.size = size; var R := plan._room(k, Rect2(-hw, size)); R.ext = [true, true, true, true]; plan.rooms = [R]; R.gaps[2].append([-.62, .62]); _floor(R.r, D[1])
 	for s in 4: _side(0, R, s, D[0])
 	for s: float in [-1.0, 1.0]: if hw.x > 3.4: plan.win.append([0, 2, "shopwin", s * minf(hw.x * .5 + .5, 4.4)])
-	for q in FO.get("win", []): plan.win.append([0, q[0], "window_f" if k in ["library", "bank", "law"] else "window_b", float(q[1])])
-	for q in FO.get("w", []): plan.hang.append([0, q[0], q[2], float(q[1])])
+	for q in wins: plan.win.append([0, q[0], "window_f" if k in ["library", "bank", "law"] else "window_b", float(q[1])])
+	for q in hang: plan.hang.append([0, q[0], q[2], float(q[1])])
 	var nx := maxi(1, int(size.x / 4.2)); var nz := maxi(1, int(size.y / 4.2))
 	if D[3] != "": for i in nx: for j in nz: fur.append([D[3], -hw.x + (i + .5) * size.x / nx, -hw.y + (j + .5) * size.y / nz, 0])
 	layout = fur; _boxes(); _things(false); _hangings(G.is_night())
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
-	var r := RandomNumberGenerator.new(); r.seed = hash(k)
+	var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5), 7]); var crew := Trades.staff(k, at).duplicate(); var steady := RandomNumberGenerator.new(); steady.seed = hash([k, at])
 	for p in ppl:
-		var lk: Dictionary = DB.FRIENDS[p[4]].look if DB.FRIENDS.has(p[4]) else Look.random(r); var full := Look.default(); full.merge(lk, true)
-		if p[4] in ["clerk", "staff", "guard"] or (k == "costless" and p[3] == "scan" and p[4] == ""): full.merge(Fitout.PLAIN, true); full.merge(Fitout.UNIFORM.get("guard" if p[4] == "guard" else k, {}), true); full.hat = Fitout.UNIFORM.get(k, {}).get("hat", 0)
+		var who := ""; var on: bool = p[4] in ["clerk", "staff", "guard"] or (k == "costless" and p[3] == "scan" and p[4] == ""); if on and p[4] != "guard" and not crew.is_empty(): who = crew.pop_front()
+		var full := Look.default(); full.merge(DB.FRIENDS[p[4]].look if DB.FRIENDS.has(p[4]) else (CastLooks.of(who) if who != "" else Look.random(steady if on else r)), true)
+		if on: _uniform(k, p[4], full)
 		if p[4] != "" and DB.FRIENDS.has(p[4]): full = friend_look(p[4])
 		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); hm.ap.seek(r.randf() * 2.0); people.append(hm)
+		hm.set_meta("who", {look = full, cast = who, chatted = false, nerve = .2, on = on, friend = p[4] if DB.FRIENDS.has(p[4]) else "", k = k})
 		if p[4] != "" and not p[4] in ["staff", "guard"]: folk[p[4]] = hm
 		if p[3] == "scan": Checkout.at(self, hm, people.size() * 2)
 		if p[3] in ["scan", "idle", "serve", "browse", "talk", "phone", "tea", "use"]: _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))
+func _uniform(k: String, role: String, full: Dictionary) -> void:
+	if Trades.has(k): var c: Array = Trades.T[k].wear; full.merge(Fitout.PLAIN, true); full.merge({top = 11, top_col = c[0], top_col2 = c[1], hat = 0}, true); return
+	full.merge(Fitout.PLAIN, true); full.merge(Fitout.UNIFORM.get("guard" if role == "guard" else k, {}), true); full.hat = Fitout.UNIFORM.get(k, {}).get("hat", 0)
 
 # ---------------------------------------------------------------- walls and floors
 class Shell: # quads with a painter's notes on them
@@ -211,7 +238,7 @@ static func bits(k: String, x: Transform3D) -> Array: # a piece, or all the unit
 func _mesh(l: Array) -> MeshInstance3D:
 	var j := Backs._join(l, Vector3.ZERO); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[0], [], j[1], (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, mat); var mi := MeshInstance3D.new(); mi.mesh = m; add_child(mi); return mi
 const USE := {energy = ["SLEEP", "sleep"], fun = ["RELAX", "relax"], hygiene = ["WASH", "washself"], cook = ["COOK", "cook"], study = ["STUDY", "homestudy"], gym = ["WORK OUT", "homegym"], safe = ["SAFE", "safe"]}
-const ONWALL := ["fairy", "gall", "trophy", "bunt", "shelfw", "hplant", "noticeb", "board", "clock", "pic_abs", "pic_por", "pic_sea", "pic_3", "poster_a", "poster_b", "poster", "toolwall", "hooks"]
+const ONWALL := ["fairy", "gall", "trophy", "bunt", "shelfw", "hplant", "noticeb", "board", "clock", "pic_abs", "pic_por", "pic_sea", "pic_3", "poster_a", "poster_b", "poster", "toolwall", "hooks", "hangrail", "eyechart", "flash", "shipwheel", "depboard", "gtrs", "neonfish"]
 const SOFT := ["pic_abs", "pic_3", "clock", "poster_a", "poster_b", "hooks", "rug", "poster", "board", "noticeb", "chand", "heap", "l_art", "pic_sea", "pic_por", "toolwall"]
 func room_at(p: Vector3): # the room a point is in
 	for i in range(plan.rooms.size() - 1, -1, -1): if (plan.rooms[i].r as Rect2).has_point(Vector2(p.x, p.z)): return i
