@@ -75,6 +75,31 @@ func s_casino(w: World) -> void: await street(w); Casino.play(OS.get_environment
 func s_court(w: World) -> void: await street(w); G.commit("Armed robbery", 4); G.commit("Assault", 1); w.arrest(); for i in 190: await get_tree().process_frame
 func s_pass(w: World) -> void: await street(w); UI.pass_time("Sleeping, badly", 600); for i in 24: await get_tree().process_frame
 func s_splash(w: World) -> void: await street(w); UI.splash("Promoted", "Supervisor. £14 an hour.", UI.ACID, 9); for i in 20: await get_tree().process_frame
+## Acting at the till, as a strip. KEY: clip[,x,y,forward of the camera[,x,y,forward it looks at[,fov]]] measured from where he stands
+func s_till(w: World) -> void:
+	await street(w); await w.go_in("costless", w.town.places.costless, 0, -1, false, false); w.live = false; w.busyact = true; UI.hud.visible = false; var q := OS.get_environment("KEY").split(","); var P := []; var p := w.player; Opening.stand(w); var clip: String = q[0]
+	var a := Opening.at(float(q[1]), float(q[2]), float(q[3])) if q.size() > 3 else Opening.at(.55, 1.7, 1.5); var b := Opening.at(float(q[4]), float(q[5]), float(q[6])) if q.size() > 6 else Opening.at(0, 1.1, .2); var fv := float(q[7]) if q.size() > 7 else 40.0
+	if clip == "till_phone": p.h.hold("phone")
+	p.h.play(clip, 1.0, true); p.h.ap.speed_scale = 1.0; w.cam_over = [Transform3D(Basis.IDENTITY, a).looking_at(b, Vector3.UP), fv]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; w.inside.dark_peek = true; w.inside.see(a, p.global_position, 1.0); Opening.focus(w, a.distance_to(b))
+	for i in 8:
+		var T := p.h.ap.current_animation_length * (i + .3) / 8.0
+		while p.h.ap.current_animation_position < T - .02 and p.h.ap.is_playing(): await get_tree().process_frame
+		P.append(await _snap())
+	_strip(P, 4, "till_" + clip)
+func _snap() -> Image: # draw just long enough for one picture
+	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
+	var a := get_viewport().get_texture().get_image(); RenderingServer.render_loop_enabled = false; return a
+func _strip(P: Array, cols: int, nm: String) -> void:
+	var a: Image = P[0]; var W := a.get_width(); var H := a.get_height(); var out := Image.create(W * cols, H * ceili(P.size() / float(cols)), false, Image.FORMAT_RGB8)
+	for i in P.size(): var q: Image = P[i]; q.convert(Image.FORMAT_RGB8); out.blit_rect(q, Rect2i(0, 0, W, H), Vector2i(i % cols * W, i / cols * H))
+	out.save_png("res://shots/strip_%s.png" % nm)
+## The opening, caught at the seconds listed in KEY
+func s_opening_strip(_w: World) -> void: # first number: how many lines to pass over
+	var Q := Array(OS.get_environment("KEY").split(",")); Opening.jump = int(Q.pop_front()); var T := Q.map(func(q): return int(float(q) * float(OS.get_environment("FPS")))); m.intro(); var n := 0; var P := []; RenderingServer.render_loop_enabled = false
+	for t: int in T:
+		while n < t: await get_tree().process_frame; n += 1
+		P.append(await _snap()); n += 3
+	_strip(P, 4 if P.size() > 6 else 2, "opening_" + OS.get_environment("KEY").get_slice(",", 0))
 func s_intro(_w: World) -> void: # not drawing the frames nobody sees; needs --fixed-fps, which shot.sh passes
 	m.intro(); RenderingServer.render_loop_enabled = false
 	for i in int(OS.get_environment("FR")): await get_tree().process_frame

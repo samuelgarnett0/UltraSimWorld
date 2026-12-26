@@ -128,6 +128,7 @@ func _shop(k: String) -> void:
 		if p[4] != "" and DB.FRIENDS.has(p[4]): full = friend_look(p[4])
 		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); hm.ap.seek(r.randf() * 2.0); people.append(hm)
 		if p[4] != "" and not p[4] in ["staff", "guard"]: folk[p[4]] = hm
+		if p[3] == "scan": Checkout.at(self, hm, people.size() * 2)
 		if p[3] in ["scan", "idle", "serve", "browse", "talk", "phone", "tea", "use"]: _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))
 
 # ---------------------------------------------------------------- walls and floors

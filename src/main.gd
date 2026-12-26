@@ -74,36 +74,8 @@ func new_life() -> void:
 	await UI.close_wipe(); await intro()
 
 # ------------------------------------------------------------ opening
-class Bars extends Control: ## letterbox plus handwritten monologue
-	var tx := ""; var n := 0.0; var skip := false; var t := 0.0; var place := ""
-	func _process(d: float) -> void: t += d; n += d * 34; queue_redraw()
-	func _gui_input(e: InputEvent) -> void: if e is InputEventMouseButton and e.pressed: skip = true
-	func _draw() -> void:
-		var s := size; var h := s.y * .13; draw_rect(Rect2(0, 0, s.x, h), Color.BLACK); draw_rect(Rect2(0, s.y - h * 1.5, s.x, h * 1.5), Color.BLACK); draw_colored_polygon(PackedVector2Array([Vector2(0, h), Vector2(s.x, h), Vector2(s.x, h + 5), Vector2(0, h + 12)]), UI.ACID); var w := minf(s.x - 120, 1000.0)
-		draw_multiline_string(UI.F_HAND, Vector2((s.x - w) * .5, s.y - h * .92), tx.substr(0, int(n)), HORIZONTAL_ALIGNMENT_CENTER, w, 30, 2, UI.PAPER)
-		if place != "": var a := clampf(t, 0, 1); draw_string(UI.F_TITLE, Vector2(UI.margin(), h * .72), place, HORIZONTAL_ALIGNMENT_LEFT, -1, 30, Color(UI.ACID, a))
-func _line(b: Bars, tx: String, from: Transform3D, to: Transform3D, fov := 34.0) -> void:
-	b.tx = tx; b.n = 0; b.skip = false; var t := 0.0; var dur := maxf(2.6, tx.length() / 34.0 + 1.7)
-	if not UI.auto.is_empty(): dur = .05
-	while t < dur:
-		if b.skip:
-			if b.n < tx.length(): b.n = tx.length(); b.skip = false
-			else: break
-		var k := smoothstep(0.0, 1.0, minf(1, t / dur)); world.cam.global_transform = from.interpolate_with(to, k); world.cam_over = [world.cam.global_transform, fov]; world.cam.fov = fov
-		if world.inside: world.inside.dark_peek = true; world.inside.see(world.cam.global_position, world.player.global_position, get_process_delta_time())
-		await get_tree().process_frame; t += get_process_delta_time()
-func _look(p: Vector3, at: Vector3) -> Transform3D: return Transform3D(Basis.IDENTITY, p).looking_at(at, Vector3.UP)
 func intro() -> void:
-	G.s.min = 17.2 * 60; var pl: Player = world.player; pl.visible = true; pl.dress(); await world.go_in("costless", world.town.places.costless, 0, -1, false, false); world.busyact = true; world.live = false; Au.music("sad"); var o := World.IN
-	pl.global_position = o + Vector3(-2.3, 0, 2.72); pl.rotation.y = PI; pl.h.play("scan"); pl.h.emote(-1.0); G.s.look = G.s.look; var cust: Human = world.inside.people[2]; cust.position = Vector3(-2.3, 0, 4.7); cust.rotation.y = 0; cust.play("phone"); var b := Bars.new(); b.place = "FRESH & SAVE SUPERMARKET, WEYMOUTH.  17:12"; b.set_anchors_preset(Control.PRESET_FULL_RECT); UI._open(b); UI.open_wipe(); var me_p := o + Vector3(-2.3, 1.47, 2.72); var nm: String = G.s.name
-	await _line(b, "Beep.", _look(o + Vector3(-7.5, 3.4, 7.2), o + Vector3(-1, .8, 0)), _look(o + Vector3(-5.6, 2.6, 6.6), o + Vector3(-1.6, 1, 1.4)), 46)
-	await _line(b, "Eight hours of beep. Ten pounds forty-two for each one of them.", _look(me_p + Vector3(1.5, .35, 2.1), me_p), _look(me_p + Vector3(.9, .25, 1.9), me_p + Vector3(0, .05, 0)), 30)
-	pl.h.play("sad"); await _line(b, "\"Unexpected item in the bagging area.\" Yeah. Me. Every fucking day.", _look(me_p + Vector3(-.62, -.30, 1.35), me_p + Vector3(0, .02, .12)), _look(me_p + Vector3(-.42, -.32, 1.12), me_p + Vector3(0, .03, .12)), 34)
-	await _line(b, "Eight pounds forty-five to my name. Black mould in the bathroom. Rent's gone up again.", _look(me_p + Vector3(1.8, 1.2, 3.8), me_p), _look(me_p + Vector3(-1.2, .5, 2.6), me_p), 36)
-	pl.h.play("idle"); await _line(b, "Dazza downstairs clears four hundred a night. Off a moped. With a cracked phone.", _look(me_p + Vector3(-1.0, .0, 1.6), me_p + Vector3(.15, .05, 0)), _look(me_p + Vector3(-.7, .05, 1.35), me_p + Vector3(.1, .08, 0)), 32)
-	await _line(b, "That till's got more in it than I've had in my whole life. Camera's been broken since March.", _look(me_p + Vector3(.7, .3, -1.6), o + Vector3(-2.3, 1.0, 3.2)), _look(me_p + Vector3(.35, .5, -1.0), o + Vector3(-2.3, 1.1, 2.7)), 44)
-	await _line(b, "Or there's the college. Priya says anyone can go. Read the right books. Get properly, boringly rich.", _look(o + Vector3(1.6, 1.9, 5.2), o + Vector3(4.9, 1.35, 2.5)), _look(o + Vector3(2.8, 1.7, 4.9), o + Vector3(4.9, 1.4, 2.5)), 34)
-	pl.h.play("scan"); await _line(b, "Something's got to change, though. Before I turn into the beep.", _look(me_p + Vector3(.35, .1, 1.3), me_p + Vector3(0, .1, 0)), _look(me_p + Vector3(.12, .12, .78), me_p + Vector3(0, .14, 0)), 32); UI._close(b)
+	await Opening.run(world); var pl: Player = world.player; var nm: String = G.s.name
 	var r: int = await UI.talk(nm.to_upper(), ["So what's it going to be, %s?" % nm], {look = G.s.look, mood = -1.0, anim = "sad", choices = ["Books. I'm getting out of here clean.", "Dazza. I'm done being skint.", "Money. A business, a house, the lot.", "Fuck knows. Let's see what happens."]}); r = clampi(r, 0, 3)
 	G.s.path = ["MIND", "STREET", "MONEY", "STORY"][r]; await UI.splash("Skint in Weymouth", ["Knowledge is power. Power is money.", "Crime pays. Until it doesn't.", "Somebody's got to own this town.", "One day at a time."][r], [UI.TEAL, UI.CORAL, UI.ACID, UI.BLUE][r], 2.6)
 	await UI.close_wipe(); world.cam_over = null; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45 + float(G.s.flags.get("nan", 0)); G.s.flags.onshift = 4; G.s.track = "clockout"; world._drop_inside(); world.busyact = false; world.start(false); world.place(Vector3(-2.5, 0, 79.8)); world.cam_yaw = PI; world.cam_pitch = 0.0; pl.rotation.y = PI; pl.h.emote(0); UI.hud.visible = UI.depth == 0; G.save(); await UI.open_wipe()

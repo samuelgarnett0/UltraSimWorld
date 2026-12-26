@@ -200,6 +200,9 @@ func t_story() -> void:
 	while t < 60 and not (G.s.day == 4 and w.live and w.inside == null and G.running): 
 		if UI.auto.is_empty(): UI.auto = [0]
 		await wait(.1); t += .1
+	for i in 25: # the note about the controls still has to be read
+		if UI.auto.is_empty(): UI.auto = [0]
+		await wait(.1)
 	ok(w.live and w.inside == null and w.player.global_position.distance_to(w.town.places.costless.pos) < 13, "intro ends outside the shop", [w.live, w.inside, w.player.global_position]); ok(G.s.path != "", "path chosen", G.s.path); ok(G.has_save(), "autosaved"); UI.auto = []; await idle()
 	ok(G.s.day == 4 and G.s.cash >= 8.45 and G.s.cash < 200 and w.on_shift() and G.s.track == "clockout", "Friday, quarter past five", [G.s.day, G.s.cash, G.s.track]); w._context(); ok(w.ctx_acts.size() >= 3 and w.ctx_acts[0][1] == "shiftend", "shift choices offered", w.ctx_acts.map(func(a): return a[0]))
 	var bk: float = G.s.bank; await act("shiftend", null, [0, .9]); ok(G.s.bank > bk + 80 and G.s.flags.has("clocked") and "clockout" in G.s.goals and G.s.track != "clockout", "first shift finished", [G.s.bank, G.s.track, G.clock()]); ok(w.inside == null and not w.on_shift(), "back on the street"); await act("shiftlog"); await act("bedsits", null, [-1])
