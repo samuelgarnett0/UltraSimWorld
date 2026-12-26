@@ -113,7 +113,7 @@ func s_clip(w: World) -> void:
 	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var n := int(q[1]) if q.size() > 1 else 8; var ya := deg_to_rad(float(q[2]) if q.size() > 2 else 90.0); var o := Vector3(-100, 0, -420); UI.hud.visible = false; await get_tree().process_frame
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("a8a49c"); fl.material_override = fm; add_child(fl)
 	for i in n:
-		var l: Dictionary = Look.random(G.rng) if q.size() > 3 and q[3] != "h" else G.s.look.duplicate(); if q.size() > 3 and q[3] != "h": l.sex = int(q[3])
+		var l: Dictionary = Look.random(RandomNumberGenerator.new()) if q.size() > 3 and q[3] != "h" else G.s.look.duplicate(); if q.size() > 3 and q[3] != "h": l.sex = int(q[3])
 		var h := Human.make(l, 0); add_child(h); h.position = o + Vector3((i - (n - 1) * .5) * 1.25, 0, 0); h.rotation.y = ya; h.cur = q[0]; h.ap.stop(); h.ap.play(q[0], 0.0); h.ap.seek(h.ap.current_animation_length * i / n, true); h.ap.speed_scale = 0
 	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, .95, 0)), 1.0]; var fv := rad_to_deg(2 * atan(n * 1.25 * .5 / 14.0 / get_viewport().get_visible_rect().size.aspect())); w.cam_over[1] = fv; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; Engine.set_meta("part", true); for i in 20: await get_tree().process_frame
 
@@ -270,3 +270,9 @@ func s_wheel(w: World) -> void:
 		UI.pad.held.gas = true; if q.size() > 5: UI.pad.move = Vector2(float(q[5]) if i > n * .6 else 0.0, 0)
 		var x := c.global_transform; w.cam_over = [Transform3D(Basis(), x.origin + x.basis * (Vector3(0, float(q[3]), 0) + Basis(Vector3.UP, deg_to_rad(float(q[1]))) * Vector3(0, 0, float(q[2])))).looking_at(x.origin + Vector3(0, .8, 0)), 42.0]; await get_tree().process_frame
 	print("HERO vis=", w.player.visible, " ", w.player.global_position - c.global_position, " sc=", w.player.scale, " hvis=", w.player.h.visible, " car ", c.global_position, " v=", c.speed)
+
+## Greenhill Park. KEY: x,z from the middle,yaw[,height[,hour[,distance to look]]]
+func s_park(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); G.s.min = 60.0 * (float(q[4]) if q.size() > 4 else 13.0); await street(w); UI.hud.visible = false; var c := w.town.park_rc.get_center(); var o := Vector3(c.x + float(q[0]), 0, c.y + float(q[1])); print("LOG park ", w.town.park_rc)
+	w.place(o + Vector3(0, 0, 0)); w.life.fresh(); w.player.visible = false; var ya := deg_to_rad(float(q[2])); var hh := float(q[3]) if q.size() > 3 else 1.9; var f := Vector3(sin(ya), 0, -cos(ya))
+	w.cam_over = [Transform3D(Basis(), o + Vector3(0, hh, 0)).looking_at(o + f * 12.0 + Vector3(0, 1.0 if hh < 4.0 else -hh * .1, 0)), 58.0]; for i in 60: await get_tree().physics_frame

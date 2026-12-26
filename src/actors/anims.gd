@@ -3,7 +3,7 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], preach = [3.4, 1], tea = [4.8, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
 	trip = [.80, 0], trip_up = [1.15, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [1.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
@@ -202,6 +202,8 @@ static func pose(n: String, t: float) -> Dictionary:
 			if n == "type": add(p, {5: v(.35 + s * .05), 6: v(.45 + c * .06), 8: v(.35 - s * .05), 9: v(.45 - c * .06), 4: v(-.15)}, 1)
 			if n == "read": add(p, {5: v(.5, 0, -.12), 6: v(.7), 8: v(.5, 0, .12), 9: v(.7), 4: v(-.42, s * .08, 0), 1: v(-.10)}, 1)
 			return p
+		"lounge": # sat on the grass, one knee up, leaning back on a hand
+			return {"p": v(0, -.835, 0), 0: v(.16, .06, 0), 1: v(.10 + s * .008), 2: v(-.10 + s * .012), 3: v(-.06), 4: v(-.06 + c * .03, .16 * s, 0), 11: v(1.92, 0, .14), 12: v(-1.62), 13: v(-.42), 14: v(1.40, 0, -.16), 15: v(-.12), 16: v(-.10), 5: v(.95 + s * .05, 0, -.05), 6: v(.62 + c * .05), 8: v(-.62, 0, -.30), 9: v(.06), 10: v(-.85)}
 		"talk": return add(pose("idle", t), {5: v(.45 + s * .22, 0, .05), 6: v(1.0 + c * .35, 0, -.2), 8: v(.15 + c * .1), 9: v(.35), 4: v(s * .06, c * .08, 0), 2: v(0, s * .06, 0)}, 1)
 		"phone": return add(pose("idle", t), {5: v(.72, 0, -.16), 6: v(1.45), 4: v(-.38 + s * .02), 3: v(-.12)}, 1)
 		"scan": return add(pose("idle", 0), {0: v(0, s * .10, 0), 2: v(-.10, s * .22, 0), 4: v(-.22, s * .1, 0), 5: v(.75 - c * .2, 0, .10 + s * .25), 6: v(.95 + c * .15), 8: v(.75 + c * .2, 0, -.10 + s * .25), 9: v(.95 - c * .15)}, 1)

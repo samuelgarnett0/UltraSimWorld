@@ -128,13 +128,13 @@ func t_crime() -> void:
 	await street("flat", 12); G.s.cash = 400.0; await act("supplier", null, [0, 3]); ok(G.s.stash.green == 5, "buys green", G.s.stash); ok(G.s.inv.has("lockpick"), "buys lockpick"); var q: Ped = w.peds[0]
 	for i in 4: q.reset(); q.under = false; q.buyer = true; await act("deal", q, [0])
 	ok(G.s.stats.deals >= 2 and G.s.dirty > 30, "sells", [G.s.stats.deals, G.s.dirty]); G.set_wanted(0); q.reset(); q.global_position = w.player.global_position + Vector3(1, 0, 0); await act("pick", q, [1.0]); ok(G.s.stats.picks == 1, "picks pocket")
-	q.reset(); await act("pick", q, [0.0]); ok(q.state in ["fight", "flee"], "victim reacts", q.state); G.set_wanted(0)
+	q.reset(); q.global_position = w.player.global_position + Vector3(1, 0, 0); await act("pick", q, [0.0]); ok(q.state in ["fight", "flee"], "victim reacts", q.state); G.set_wanted(0)
 	var h: Dictionary = w.town.buildings.filter(func(b): return b.tier == 1)[4]; w.place(h.door + h.out); await act("burgle", h, [1.0]); ok(w.inside != null and not w.burgle.is_empty(), "breaks in"); var l := w.inside.pts.filter(func(p): return p.act.begins_with("loot"))
 	ok(l.size() >= 2, "has loot", l.size())
 	for p in l: await act(p.act, p)
 	ok(G.s.stats.burgles == 1, "burglary counted"); await act("exit"); ok(w.inside == null and w.burgle.is_empty(), "gets away"); await act("pawn", null, [0]); G.s.inv.bat = 1; G.s.weapon = "bat"; await w.go_in("offie", w.town.places.offie, 0, -1, false, false); var dd: float = G.s.dirty
 	await act("holdup:offie", null, [0, .9]); ok(G.s.dirty > dd + 100, "till emptied", G.s.dirty - dd); ok(G.stars() >= 1, "police called", G.wanted); await wait(6); ok(w.cops.any(func(c): return c.visible), "police turn up"); G.s.hp = 100.0; w.player.dead = false
-	UI.auto = [0, 1, 1]; w.arrest(); await wait(1); UI.auto = [G.sentence().names.size(), -1, 0, -1, 1, -1, 2, -1, 0, -1, 1, -1, 2, -1, -1, -1, -1, -1, -1, -1]; var t := 0.0
+	UI.auto = [0, 1, 1]; w.arrest(); await wait(1); UI.auto = [G.sentence().names.size(), -1, 0, -1, 1, -1, 2, -1, 0, -1, 1, -1, 2, -1, -1, -1, -1, -1, -1, -1] + range(40).map(func(_i): return -1); var t := 0.0
 	while w.busyact and t < 90: await wait(.2); t += .2
 	ok(t < 90, "court finishes", UI.auto); ok(G.s.stats.arrests == 1, "arrest counted"); ok(G.s.dirty == 0, "dirty money seized"); ok(G.s.record > 0, "has a record", G.s.record); ok(G.wanted == 0, "heat cleared"); ok(not w.player.dead and w.inside == null, "released")
 	print("LOG after court: day %d, job '%s', record %.1f, days inside %d" % [G.s.day, G.s.job.id, G.s.record, G.s.stats.days_inside])

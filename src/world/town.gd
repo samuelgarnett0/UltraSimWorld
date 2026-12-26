@@ -804,22 +804,17 @@ func _park(rc: Rect2) -> void:
 	m.quad(Vector3(rc.position.x, .03, ctr.y + 2), Vector3(rc.end.x, .03, ctr.y + 2), Vector3(rc.end.x, .03, ctr.y - 2), Vector3(rc.position.x, .03, ctr.y - 2), Color("d8c7a4"))
 	m.quad(Vector3(ctr.x - 2, .032, rc.end.y), Vector3(ctr.x + 2, .032, rc.end.y), Vector3(ctr.x + 2, .032, rc.position.y), Vector3(ctr.x - 2, .032, rc.position.y), Color("d8c7a4"))
 	var lake := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 1; cy.bottom_radius = 1; cy.height = .02; lake.mesh = cy; lake.scale = Vector3(17, 1, 13); lake.position = p + Vector3(-22, .045, 22); lake.material_override = Mats.named("sea"); add_child(lake)
-	t.kind = 0
-	for q in 34: var a := TAU * q / 34; t.ball(p + Vector3(-22 + cos(a) * 17.2, .02, 22 + sin(a) * 13.2), Vector3(.8, .28, .7), Color("a9a9b4"), 6, 4)
-	col_box(p + Vector3(-22, .5, 22), Vector3(27, 1.4, 20))
-	# bandstand
-	t.cyl(p, p + Vector3(0, .5, 0), 4.6, 4.6, 8, Color("e9e4d2"))
-	for q in 8: var a := TAU * (q + .5) / 8; t.cyl(p + Vector3(cos(a) * 4.0, .5, sin(a) * 4.0), p + Vector3(cos(a) * 4.0, 3.4, sin(a) * 4.0), .07, .07, 6, Color("19808a"))
-	t.cyl(p + Vector3(0, 3.4, 0), p + Vector3(0, 5.2, 0), 5.0, .2, 8, Color("ff4f5e")); t.cyl(p + Vector3(0, 3.25, 0), p + Vector3(0, 3.42, 0), 5.0, 5.0, 8, Color("f4f1ea"))
-	col_box(p + Vector3(0, .25, 0), Vector3(7, .5, 7))
+	park_rc = rc # the planting, playground, tea hut and people are laid out in Backs
+	for q in 40: # a round walk by the bandstand and another right round the water
+		var a := TAU * q / 40; var b := TAU * (q + 1) / 40; var k := func(o: Vector3, rx: float, rz: float, an: float) -> Vector3: return p + o + Vector3(cos(an) * rx, 0, sin(an) * rz)
+		m.quad(k.call(Vector3(0, .034, 0), 8.6, 8.6, a), k.call(Vector3(0, .034, 0), 5.0, 5.0, a), k.call(Vector3(0, .034, 0), 5.0, 5.0, b), k.call(Vector3(0, .034, 0), 8.6, 8.6, b), Color("d8c7a4"))
+		m.quad(k.call(Vector3(-22, .031, 22), 21.0, 17.0, a), k.call(Vector3(-22, .031, 22), 18.9, 14.9, a), k.call(Vector3(-22, .031, 22), 18.9, 14.9, b), k.call(Vector3(-22, .031, 22), 21.0, 17.0, b), Color("d8c7a4"))
+	for q in 14: # the bank
+		var a := TAU * q / 14; col_box(p + Vector3(-22 + cos(a) * 15.6, .5, 22 + sin(a) * 11.8), Vector3(6.6 if absf(sin(a)) > .5 else 2.4, 1.4, 2.0 if absf(sin(a)) > .5 else 5.4))
 	places["park"] = {name = "Greenhill Park", pos = p + Vector3(0, 0, 9), out = Vector3(0, 0, 1), kind = "park", b = -1}
-	for q in 26:
-		var a := rng.randf() * TAU; var r := rng.randf_range(14, 38); var g := p + Vector3(cos(a) * r, 0, sin(a) * r)
-		if absf(g.x - p.x) < 4 or absf(g.z - p.z) < 4 or Vector2((g.x - p.x + 22) / 20, (g.z - p.z - 22) / 16).length() < 1.0: continue
-		_tree(t, g, rng.randf_range(1.0, 1.7)); col_box(g + Vector3(0, 1, 0), Vector3(.5, 2, .5))
-	for q in 6: var b := p + Vector3(10 if q % 2 else -10, 0, -14 + q * 5.5); _prop("bench", b, Vector3(-1 if q % 2 else 1, 0, 0), .8)
-	for q in 60: var g2 := p + Vector3(r2.randf_range(-40, 40), 0, r2.randf_range(-40, 40)); kit.put("tuft" if q % 4 else "shrub", Transform3D(Basis(Vector3.UP, r2.randf() * TAU), g2), Color.WHITE, r2.randf()) if absf(g2.x - p.x) > 3 and absf(g2.z - p.z) > 3 and Vector2((g2.x - p.x + 22) / 19, (g2.z - p.z - 22) / 15).length() > 1.0 else null
+	for q in 60: var g2 := p + Vector3(r2.randf_range(-40, 40), 0, r2.randf_range(-40, 40)); kit.put("tuft" if q % 5 or g2.x < p.x else "shrub", Transform3D(Basis(Vector3.UP, r2.randf() * TAU), g2), Color.WHITE, r2.randf()) if absf(g2.x - p.x) > 3 and absf(g2.z - p.z) > 3 and Vector2(g2.x - p.x, g2.z - p.z).length() > 9.5 and Vector2((g2.x - p.x + 22) / 22, (g2.z - p.z - 22) / 18).length() > 1.0 else null
 	for q in 4: _prop("bin_", p + Vector3([-3, 3, -3, 3][q], 0, [-12, -12, 12, 12][q]), Vector3(0, 0, 1), .25)
+var park_rc := Rect2()
 
 func _gull_court(pos: Vector3) -> void:
 	# deck-access council block; the player's flat is 2B on the first deck

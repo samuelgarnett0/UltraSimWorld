@@ -103,7 +103,7 @@ func _fly(q: Dictionary, dt: float, me: Vector3) -> void:
 				if c != Vector3.INF: q.land = _spot(c, 2.6)
 	else:
 		var to: Vector3 = q.land - q.p; var dist := to.length(); var want := to.normalized() * clampf(dist * 1.3, .9, 6.5); if Vector2(to.x, to.z).length() > 2.0: want.y = maxf(want.y, -2.4)
-		v = v.lerp(want, 1.0 - exp(-dt * 3.2))
+		v = v.lerp(want, 1.0 - exp(-dt * lerpf(11.0, 3.2, clampf(dist - .4, 0.0, 1.0)))) # surer the closer it gets
 		if dist < .14: q.p = q.land; q.erase("land"); q.st = "ground"; q.v = Vector3.ZERO; q.t = randf_range(.3, 1.0); q.pitch = 0.0; q.roll = 0.0; q.amp = 0.0; q.fold = 1.0; return
 		if dist < .5: q.fold = 0.0; q.pitch = lerpf(q.get("pitch", 0.0), .55, dt * 8.0) # flares to brake
 	q.v = v; q.p += v * dt; q.yaw = atan2(-v.x, -v.z)

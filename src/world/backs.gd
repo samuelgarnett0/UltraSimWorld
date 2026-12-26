@@ -388,7 +388,89 @@ func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the 
 		if r.randf() < .8: var p := B + back * .9 - side * r.randf_range(.2, b.w * .3); var nm: String = pick(["b:eurobin", "b:crates", "b:boxes", "b:acunit", "b:pallets", "b:binbags"]); put(nm, p, back); solid(p, Vector3(1.3, 1.0, .9), back); soft(p, 1.8)
 
 ## Things going on around town: you come across them, nobody announces them.
+func _gardens(rc: Rect2) -> void: # Greenhill Park
+	if rc.size.x < 1.0: return
+	r.seed = 4417; var p := _mid(rc); var hx := rc.size.x * .5; var hz := rc.size.y * .5; var lk := p + Vector3(-22, 0, 22); var full: Array = [] # [centre, radius] already used
+	var wet := func(q: Vector3, m: float) -> bool: return Vector2((q.x - lk.x) / (17.0 + m), (q.z - lk.z) / (13.0 + m)).length() < 1.0
+	ring(rc.grow(-1.0), "b:hedge", .95, 4, 5.4)
+	for e: Array in [[Vector3(0, 0, hz - 1), Vector3.BACK], [Vector3(0, 0, -hz + 1), Vector3.FORWARD], [Vector3(hx - 1, 0, 0), Vector3.RIGHT], [Vector3(-hx + 1, 0, 0), Vector3.LEFT]]: put("b:rosearch", p + e[0], e[1], Vector3(1.75, 1.35, 1.6)); var sd: Vector3 = (e[1] as Vector3).cross(Vector3.UP); for s: float in [-1.0, 1.0]: solid(p + e[0] + sd * s * 1.85, Vector3(.4, 2.6, .8), e[1]); put("b:topiary", p + e[0] - e[1] * 1.6 + sd * s * 2.7)
+	# bandstand, with a way up from the south
+	put("b:bandstand", p); soft(p, 12.0); var cv := ConvexPolygonShape3D.new(); var pts := PackedVector3Array(); for i in 8: var a := (i + .5) * TAU / 8; pts.append(Vector3(cos(a) * 5.7, 0, sin(a) * 5.7)); pts.append(Vector3(cos(a) * 4.35, .54, sin(a) * 4.35))
+	cv.points = pts; var cs := CollisionShape3D.new(); cs.shape = cv; cs.position = p; T.sbody.add_child(cs)
+	for i in 8: var a := (i + 1) * TAU / 8; if i != 1: solid(p + Vector3(cos(a), 0, sin(a)) * 3.70 + Vector3(0, .5, 0), Vector3(3.0, 1.0, .12), Vector3(cos(a), 0, sin(a)))
+	spots.append([p + Vector3(.2, .54, -.6), Vector3.BACK, "guitar"]); put("b:amp", p + Vector3(1.4, .54, -.8), Vector3.BACK); for i in 4: var a := PI * .5 + (i - 1.5) * .42; var d := Vector3(cos(a), 0, sin(a)); spots.append([p + d * (7.4 + (i % 2) * .7), -d, ["listen", "idle", "listen", "phone"][i]])
+	for q: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]: var b := p + Vector3(q.x * 9.2, 0, q.y * 9.2); put("b:bed_round", b); solid(b, Vector3(3.6, .5, 3.6)); full.append([b, 3.4])
+	# down both walks: borders, benches facing in, lamps
+	for ax in 2:
+		var u := Vector3.RIGHT if ax == 0 else Vector3.BACK; var v := Vector3.BACK if ax == 0 else Vector3.RIGHT; var far: float = (hx if ax == 0 else hz) - 6.0; var i := 0; var x := 13.5
+		while x < far:
+			for su: float in [-1.0, 1.0]:
+				for sv: float in [-1.0, 1.0]:
+					var q := p + u * su * x + v * sv * 3.2; if wet.call(q, 2.6): continue
+					match (i + (1 if sv > 0 else 0)) % 3:
+						0: put("b:bed_long", q, v * -sv); solid(q, Vector3(4.0, .5, 1.4), v); full.append([q, 2.6])
+						1:
+							put("s:bench", q, v * -sv); solid(q, Vector3(1.7, .9, .6), v); full.append([q, 1.8]); if (i + int(su)) % 2 == 0: spots.append([q + v * -sv * .06, v * -sv, "sit"])
+						_: put("s:lamppost", q); solid(q, Vector3(.3, 4, .3)); full.append([q, 1.2])
+			x += 5.4; i += 1
+	# the water: reeds and stones round the edge, a jetty, swan boats, somewhere for the ducks
+	for i in 46:
+		var a := i * TAU / 46; if absf(wrapf(a, -PI, PI)) < .20: continue
+		var q := lk + Vector3(cos(a) * 17.1, -.02, sin(a) * 13.1); put("b:reeds" if i % 4 == 1 else "b:boulders", q, Vector3(cos(a), 0, sin(a)), Vector3.ONE * r.randf_range(.8, 1.25), r.randf_range(-.6, .6))
+	put("b:jetty", lk + Vector3(15.6, 0, 0), Vector3.LEFT); for i in 3: put("b:swanboat", lk + Vector3(12.4 - (i / 2) * .6, .02, [-2.3, 2.3, 5.0][i]), Vector3.LEFT, Vector3.ONE, [.1, -.15, .5][i])
+	put("b:swanboat", lk + Vector3(-5, .02, -4), Vector3(1, 0, .4).normalized()); put("b:duckhouse", lk + Vector3(-3, .02, 3.5), Vector3.RIGHT); for i in 5: put("s:swan", lk + Vector3(-8 + i * 2.6, .02, 5.4 + sin(i * 2.1) * 2.4), Vector3(sin(i * 1.9), 0, cos(i * 1.9)))
+	spots.append([lk + Vector3(18.0, 0, -1.6), Vector3.LEFT, "talk"]); var ea := lk + Vector3(0, 0, -15.8); put("b:easel", ea + Vector3(0, 0, .72), Vector3.FORWARD); put("b:stool", ea + Vector3(.5, 0, -.5)); spots.append([ea, Vector3.BACK, "paint"]); full.append([ea, 2.0])
+	# tea hut and tables, south-east
+	var th := p + Vector3(24, 0, 20); put("b:teahut", th, Vector3.LEFT); solid(th, Vector3(3.5, 2.6, 2.6), Vector3.LEFT); soft(th, 5.5); full.append([th, 4.0]); spots.append([th + Vector3(.7, .1, .3), Vector3.LEFT, "serve"]); ground(Rect2(th.x - 11.5, th.z - 5.5, 10.0, 11.0), .033, 9, "cfc1a4"); full.append([th + Vector3(-6.5, 0, 0), 7.4]); for i in 3: spots.append([th + Vector3(-2.7 - i * .95, 0, .1 * i), Vector3.RIGHT, ["idle", "phone", "idle"][i]]) # the queue
+	for i in 5: var q := th + Vector3([-8.5, -9.5, -5.5, -10.0, -6.2][i], 0, [-3.6, .2, -3.9, 3.9, 3.9][i]); put("b:cafeset", q, Vector3.FORWARD, Vector3.ONE, i * 1.3); solid(q, Vector3(.8, .75, .8)); if i % 2 == 0: var an := i * 1.3 + .4; var sd := Vector3(sin(an), 0, cos(an)); spots.append([q + sd * .72, -sd, "sit"])
+	for i in 3: var q := th + Vector3(-9.0 + i * 4.6, 0, 9.4); put("b:picnic", q, Vector3.FORWARD, Vector3.ONE, .1 * i); solid(q, Vector3(1.7, .8, 1.5)); full.append([q, 2.0])
+	# playground, north-east
+	var pg := Rect2(p.x + 14.0, p.z - hz + 5.0, minf(26.0, hx - 18.0), minf(25.0, hz - 14.0)); m_play(pg); full.append([_mid(pg), maxf(pg.size.x, pg.size.y) * .62])
+	# the big lawn, north-west: a class, a kickabout, rugs on the grass
+	var y := p + Vector3(-14, 0, -15); full.append([y + Vector3(0, 0, -1), 5.2])
+	for i in 6: var q := y + (Vector3(0, 0, -3.4) if i == 0 else Vector3(-3.2 + (i - 1) * 1.6, 0, .2 + ((i - 1) % 2) * 1.5)); put("b:yogamat" if i % 2 == 0 else "b:yogamat_b", q, Vector3.BACK if i == 0 else Vector3.FORWARD); spots.append([q, Vector3.BACK if i == 0 else Vector3.FORWARD, "yoga"])
+	for s: float in [-1.0, 1.0]: put("b:goal", p + Vector3(-hx + 13.0, 0, -hz * .5 + s * 11.0), Vector3(0, 0, -s))
+	var pt := Rect2(p.x - hx + 4.5, p.z - hz * .5 - 11.0, 17.0, 22.0); for i in 6: ground(Rect2(pt.position.x, pt.position.y + i * 3.667, 17.0, 3.667), .022, 0, "6fae52" if i % 2 else "5d9a45")
+	for l: Array in [[0, 0, 17, .1], [0, 21.9, 17, .1], [0, 0, .1, 22], [16.9, 0, .1, 22], [0, 10.95, 17, .1], [4, 3.4, 9, .1], [4, 18.5, 9, .1], [4, 0, .1, 3.5], [12.9, 0, .1, 3.5], [4, 18.5, .1, 3.5], [12.9, 18.5, .1, 3.5]]: ground(Rect2(pt.position.x + l[0], pt.position.y + l[1], l[2], l[3]), .03, 2, "e9ebe4")
+	for i in 8: ground(Rect2(p.x + 5.6 + i * 4.4, p.z - 2.2 - (hz - 4.0), 2.2, hz - 4.0), .021, 0, "67a64c"); ground(Rect2(p.x + 5.6 + i * 4.4, p.z + 2.2, 2.2, hz - 4.0), .021, 0, "67a64c")
+	put("b:football", p + Vector3(-hx + 14.0, 0, -hz * .5 + 1.5)); full.append([p + Vector3(-hx + 13.0, 0, -hz * .5), 9.5])
+	for i in 7:
+		var q := Vector3.INF; for k in 30: var c := inside(rc, 6.0); if not wet.call(c, 5.0) and absf(c.x - p.x) > 5.5 and absf(c.z - p.z) > 5.5 and not full.any(func(f): return Vector2(f[0].x - c.x, f[0].z - c.z).length() < float(f[1]) + 1.8): q = c; break
+		if q == Vector3.INF: continue
+		var an := r.randf() * TAU; put("b:rug" if i % 2 else "b:rug_b", q, Vector3.FORWARD, Vector3.ONE, an); full.append([q, 2.2]); for s: float in [-1.0, 1.0]: var o := Vector3(sin(an + PI * .5), 0, cos(an + PI * .5)) * s; spots.append([q + o * 1.15, -o, "lounge"])
+	for k in 220: # trees fill what is left
+		var c := inside(rc, 3.4); if trees.size() > 0 and trees.any(func(t): return Vector2(t.x - c.x, t.z - c.z).length() < 6.4) or wet.call(c, 5.2) or absf(c.x - p.x) < 5.4 or absf(c.z - p.z) < 5.4 or Vector2(c.x - p.x, c.z - p.z).length() < 11.0 or full.any(func(f): return Vector2(f[0].x - c.x, f[0].z - c.z).length() < float(f[1]) + 1.0): continue
+		tree(c, r.randf_range(1.0, 1.65)); if r.randf() < .3: tufts(Rect2(c.x - 1.4, c.z - 1.4, 2.8, 2.8), 5)
+func _sand(d: float, z: float, y := 0.0) -> Vector3: var x := Town.esp(z) + d; return Vector3(x, Town.height(x, z) + y, z)
+func _beach() -> void: # the front, from the station end down to the harbour
+	r.seed = 7120; var sea := Vector3.RIGHT; var used := []; for o: Vector3 in T.beach: used.append([o, 2.6])
+	var at := func(o: Vector3, f: Vector3, x: float, z: float) -> Vector3: return o + f.cross(Vector3.UP) * x - f * z
+	for z: float in [-262.0, -184.0, -104.0, -36.0, 40.0, 112.0]: # boards down to the water, a flag at the end
+		for i in 15: var q := _sand(14.0 + i * 2.0, z, .01); put("b:boardwalk", q, sea); used.append([q, 2.2])
+		put("b:flags", _sand(45.0, z + 1.8), sea)
+	for e: Array in [["b:helter", -14.0, 25.0, 7.0, Vector3(4.2, 9, 4.2)], ["b:puppets", 24.0, 21.0, 7.0, Vector3(1.7, 3, 1.3)], ["b:sandart", 58.0, 21.5, 4.6, Vector3(4.4, .9, 3.6)], ["b:sandart", -212.0, 22.0, 4.6, Vector3(4.4, .9, 3.6)], ["b:helter", -236.0, 26.0, 7.0, Vector3(4.2, 9, 4.2)]]:
+		var o := _sand(e[2], e[1]); put(e[0], o, Vector3.LEFT if e[0] == "b:helter" else sea); solid(o, e[4], sea); used.append([o + (sea * 2.5 if e[0] == "b:puppets" else Vector3.ZERO), e[3]]); soft(o, 4.0)
+		if e[0] == "b:puppets": for i in 4: var q: Vector3 = at.call(o, sea, [-1.4, .8, 1.3, -.7][i], [-2.6, -2.6, -3.5, -4.4][i]); spots.append([q, -sea, "sit"])
+		elif e[0] == "b:sandart": spots.append([o + sea * 3.6 + Vector3(0, 0, .6), -sea, "listen"]); spots.append([o + sea * 3.5 + Vector3(0, 0, -.8), -sea, "phone"]); spots.append([o + Vector3(-1.4, 0, 3.2), Vector3.FORWARD, "dig"])
+		else: spots.append([o + Vector3(-5.2, 0, .8), sea, "idle"]); spots.append([o + Vector3(-5.6, 0, -.6), sea, "talk"])
+	for z: float in [-138.0, 90.0]: # beach cafe on its own deck
+		var h := _sand(18.0, z); put("b:teahut", h, sea); solid(h, Vector3(3.5, 2.6, 2.6), sea); used.append([h, 4.5]); spots.append([h - sea * .3 + Vector3(0, .1, .7), sea, "serve"]); var dk := _sand(25.4, z, -.02); put("b:beachdeck", dk - Vector3(0, .20, 0), -sea); solid(dk, Vector3(8.0, .10, 6.0), sea); used.append([dk, 6.4]); solid(dk + sea * 3.0, Vector3(8.0, 1.1, .1), sea); for s: float in [-1.0, 1.0]: solid(dk + Vector3(0, 0, s * 4.0), Vector3(.1, 1.1, 6.0), sea)
+		for i in 5: var q := dk + Vector3([-1.2, 1.4, 1.5, -1.0, .2][i], .10, [-2.6, -2.2, 2.4, 2.6, 0][i]); put("b:cafeset", q, Vector3.FORWARD, Vector3.ONE, i * 1.7); solid(q, Vector3(.8, .75, .8)); if i < 4: var an := i * 1.7 + .4; var sd := Vector3(sin(an), 0, cos(an)); spots.append([q + sd * .72, -sd, "sit"])
+	for z: float in [-160.0, 130.0]: var o := _sand(31.0, z); put("b:volley", o); used.append([o, 9.0]); for s: float in [-1.0, 1.0]: solid(o + Vector3(s * 4.3, 0, 0), Vector3(.15, 2.4, .15)); spots.append([o + Vector3(1.5, 0, 9.0), Vector3.FORWARD, "talk"])
+	for z: float in [-120.0, -78.0, 12.0, 74.0]: var o := _sand(41.0, z); put("b:kayaks", o, sea); used.append([o, 3.6]); solid(o, Vector3(3.8, .4, 3.0), sea); var b := _sand(42.0, z + 6.0); put("s:dinghy", b, sea.rotated(Vector3.UP, .3)); used.append([b, 3.0]); solid(b, Vector3(1.5, .8, 3.0), sea)
+	for i in 4: var o := _sand(20.0 + (i % 2) * 4.2, -4.0 + (i / 2) * 4.2); put("b:trampoline", o); solid(o, Vector3(2.6, .8, 2.6)); used.append([o, 2.8])
+	for i in 70: if r.randf() < .8: put("b:wrack", _sand(48.6 + sin(i * .7) * .8, -340.0 + i * 7.1, .02), sea, Vector3.ONE, PI * .5 * 0 + r.randf_range(-.2, .2))
+	var z := -338.0
+	while z < 150.0:
+		for row in 4:
+			var o := _sand([18.0, 25.5, 33.0, 40.5][row] + r.randf_range(-1.6, 1.6), z + r.randf_range(-1.6, 1.6)); if absf(o.z + 60.0) < 10.0 or r.randf() > .84 or used.any(func(u): return Vector2(u[0].x - o.x, u[0].z - o.z).length() < float(u[1]) + 1.9): continue
+			var k := r.randi() % 6; if k == 5: put("b:sandfort", o, sea, Vector3.ONE, r.randf() * TAU); used.append([o, 1.6]); T.beach.append(o); continue
+			var f := sea.rotated(Vector3.UP, r.randf_range(-.35, .35)); put("b:camp_" + "abcde"[k], o, f); used.append([o, 2.6]); T.beach.append(o); if k in [0, 1, 3]: soft(at.call(o, f, [-2.0, 0.0, 0, -2.4][k], .5), 2.4)
+			var seats: Array = [[[-1.0, .35], [.2, .3]], [[-.55, .02], [.55, .12]], [[-.4, -.8], [.7, -.7]], [[-1.7, .3], [-.6, .4], [.5, .5]], [[-.5, .4], [.55, .5]]][k]
+			for st in seats: if r.randf() < .62: spots.append([at.call(o, f, st[0], st[1]), f, "sit" if k == 1 else "lounge"])
+		z += 6.6
 func _scenes() -> void:
+	_gardens(T.park_rc); _beach()
 	r.seed = 991; var g := _mid(mids[Vector2i(3, 0)]) + Vector3((mids[Vector2i(3, 0)] as Rect2).size.x * .25, 0, -(mids[Vector2i(3, 0)] as Rect2).size.y * .24) # Maureen's yoga class on the green
 	for i in 5: var p := g + (Vector3(0, 0, -2.6) if i == 0 else Vector3(-1.65 + ((i - 1) % 2) * 1.3 + (i - 1) / 2 * 1.3 - .3, 0, .2 + ((i - 1) % 2) * 1.7)); put("b:yogamat" if i % 2 == 0 else "b:yogamat_b", p, Vector3.BACK if i == 0 else Vector3.FORWARD); spots.append([p, Vector3.BACK if i == 0 else Vector3.FORWARD, "yoga"])
 	for z: float in [-172.0, -96.0, -18.0, 58.0, 122.0]: # combing the beach, and painting it

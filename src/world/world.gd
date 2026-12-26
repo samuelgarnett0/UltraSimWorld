@@ -31,7 +31,7 @@ func populate(step := Callable()) -> void:
 	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 2.6, 0, fp.z + 10); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
 	for i in [6, 9, 12][G.settings.quality]:
 		var c := Car.make(["hatch", "city", "saloon", "estate", "suv", "van", "estate", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
-	for i in 9: var c := Car.make(["hatch", "saloon", "city", "van", "suv", "estate", "sport", "hatch", "city"][i]); add_child(c); parked.append(c); c.town = town; c.global_position = Vector3(0, -120, i * 9)
+	for i in 16: var c := Car.make(["hatch", "saloon", "city", "van", "suv", "estate", "sport", "hatch", "city", "saloon", "hatch", "estate", "van", "city", "suv", "hatch"][i]); add_child(c); parked.append(c); c.town = town; c.global_position = Vector3(0, -120, i * 9)
 	for i in 3: var c := Car.make("police"); add_child(c); pcars.append(c); c.town = town; c.mode = "off"; c.visible = false; c.global_position = Vector3(0, -160, i * 9)
 	refresh_car()
 
@@ -170,6 +170,11 @@ func _traffic(dt: float) -> void:
 			elif c.mode == "traffic" and c.stuck > 1.2 and c.honk <= 0.0 and -c.global_basis.z.dot(to.normalized()) > .7: c.honk = randf_range(2.5, 5.0); Au.play("horn", randf_range(.9, 1.15), -4); player.h.flex.act("flinch", .6); player.h.flex.shove(to.normalized(), .5)
 func dn_night() -> float: return 1.0 if G.is_night() else 0.0
 func _park(c: Car, fresh := false) -> void: # kerbside, facing with the traffic
+	var lots: Array = town.backs.parks; var yard := parked.find(c) % 2 == 1 and not lots.is_empty()
+	for q in 24 if yard else 0: # drives, yards and the car parks round the back
+		var l: Array = lots.pick_random(); var at: Vector3 = l[0]; var far := at.distance_to(player.global_position)
+		if far < (8 if fresh else 45) or far > (80 if fresh else 112) or (on_screen(at) and not fresh) or parked.any(func(o): return o != c and o.global_position.distance_to(at) < 5.2): continue
+		c.mode = "parked"; c.speed = 0; c.hp = 100; at.y = Town.height(at.x, at.z); c.global_position = at; c.rotation.y = atan2(-l[1].x, -l[1].z); c.lights(0); return
 	for q in 6:
 		var a: int = randi() % town.nodes.size(); var b: int = town.tadj[a].pick_random() if town.tadj[a].size() > 0 else a
 		if a == b: continue

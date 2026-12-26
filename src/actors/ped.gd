@@ -11,7 +11,7 @@ const SHY := ["Oh! Sorry, love.", "Whoops, my fault.", "Sorry, miles away.", "Pa
 
 # people with something to do: which spot, where exactly, what they are doing, who they are with
 var resident := false; var spot := -1; var at := Vector3.ZERO; var facing := Vector3.FORWARD; var doing := ""; var mate: Ped; var turn_t := 0.0; var dog = null; var wait := 0.0; var minding: Node3D; var vis_speed := 0.0
-const DOING := {phone = ["phone", "phone"], smoke = ["smoke", "cig"], dig = ["dig", "spade"], water = ["water", "can"], harvest = ["harvest", ""], chop = ["chop", "axe"], use = ["kneel", ""], idle = ["foldarms", ""], sit = ["sit", ""], swing = ["sit", ""], walk_carry = ["walk_carry", "crate"], yoga = ["yoga", ""], detect = ["walk_detect", "detector"], serve = ["foldarms", ""], read = ["read", "book"], sing = ["talk", ""], paint = ["paint", "brush"], fish = ["fish", "rod"], push = ["walk_push", ""], listen = ["listen", ""], guitar = ["guitar", ""], preach = ["preach", ""], tea = ["tea", ""]}
+const DOING := {phone = ["phone", "phone"], smoke = ["smoke", "cig"], dig = ["dig", "spade"], water = ["water", "can"], harvest = ["harvest", ""], chop = ["chop", "axe"], use = ["kneel", ""], idle = ["foldarms", ""], sit = ["sit", ""], lounge = ["lounge", ""], swing = ["sit", ""], walk_carry = ["walk_carry", "crate"], yoga = ["yoga", ""], detect = ["walk_detect", "detector"], serve = ["foldarms", ""], read = ["read", "book"], sing = ["talk", ""], paint = ["paint", "brush"], fish = ["fish", "rod"], push = ["walk_push", ""], listen = ["listen", ""], guitar = ["guitar", ""], preach = ["preach", ""], tea = ["tea", ""]}
 func take_spot(i: int, p: Vector3, f: Vector3, act: String) -> void:
 	reset(); spot = i; at = Vector3(p.x, maxf(p.y, Town.height(p.x, p.z)), p.z); facing = f; doing = act; mate = null; state = "spot"; visible = true; st = randf() * 4.0; turn_t = randf_range(1, 5); global_position = at; rotation.y = atan2(-f.x, -f.z); h.position = Vector3.ZERO; along = 0.0; sgn = 1.0; var d: Array = DOING.get(act, ["idle", ""]); h.hold(d[1]); h.wear("guitar" if act == "guitar" else "")
 	if act in ["dig", "water", "harvest", "yoga"]: nerve = minf(nerve, .7)
@@ -31,7 +31,7 @@ func _busy(dt: float, pl: Player, to: Vector3, d: float) -> void:
 		if mv.length() > .6: step(mv, 1.4, dt); h.go(1.4)
 		else: global_position = np; face(mv, 5, dt); h.play(DOING[doing][0], 1.0 if doing == "walk_carry" else .55)
 		return
-	if gap.length() > .35 and not doing in ["sit", "swing"]: h.position = Vector3.ZERO; step(gap, 1.35, dt); h.go(1.35); return
+	if gap.length() > .35 and not doing in ["sit", "swing", "lounge"]: h.position = Vector3.ZERO; step(gap, 1.35, dt); h.go(1.35); return
 	if gap.length() > .02: global_position = global_position.move_toward(at, dt * .8)
 	if doing in ["sit", "swing"]: h.position.y = .0; h.position.z = 0.0
 	face(facing, 5, dt)
