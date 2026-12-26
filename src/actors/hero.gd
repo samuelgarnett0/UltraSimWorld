@@ -11,11 +11,8 @@ var mf: MeshInstance3D
 var cloth: ShaderMaterial
 var hair: ShaderMaterial
 var eyes: ShaderMaterial
-var feel := "rest"
-var _w := {}
 var _sh := Vector3.ZERO
 var _ix := {}
-var _vis := 0.0
 var _wince := 0.0
 var _t := 0.0
 var live := true # false for menu portraits, which stand in their own light

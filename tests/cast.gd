@@ -8,7 +8,7 @@ const SETS := [
 func E(n: String, d: String) -> String: return OS.get_environment(n) if OS.has_environment(n) else d
 func _ready() -> void:
 	RenderingServer.global_shader_parameter_set("night", 0.0)
-	var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("c8283c"); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("8f86b8"); e.ambient_light_energy = .55; env.environment = e; add_child(env)
+	var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("aebcc6"); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("c4cede"); e.ambient_light_energy = .62; env.environment = e; add_child(env)
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-38, -145 + 180 - 180, 0); s.light_energy = 1.0; s.shadow_enabled = true; s.directional_shadow_max_distance = 12; add_child(s)
 	var c := Camera3D.new(); add_child(c); var close := float(E("CLOSE", "0")); var set_: Array = SETS[int(E("SET", "0"))]; var t0 := Time.get_ticks_msec()
 	for i in set_.size():

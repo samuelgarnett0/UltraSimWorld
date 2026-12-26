@@ -95,7 +95,7 @@ def brim(pt, line, h, L, a, spread=62, drop=.02, curve=.016, th=.004, n=15):
 def hat(i, sex):
     pt = Part(); lvl = lambda f, b: (lambda az: f + (b - f) * (.5 - .5 * np.cos(np.radians(az))))
     if i == 1: # beanie
-        L = lvl(38, 4); cap_shell(pt, .022, L, HT, vol=lambda a, e, t: .016 * t ** 2 + .0016 * np.sin(np.radians(a) * 22) * (1 - t)); band(pt, L, .021, .024, .040, HT, th=.008); V = pt.V[-1]; b = Part(); s = H.Style(1); s.ball(np.array([0, .175, .012]), .024, 14, 9); f = np.array(s.T); add(pt, np.array(s.V) + EYE_, f, one('head', len(s.V)), SH2 if False else WHITE)
+        L = lvl(35, 3); cap_shell(pt, .022, L, HT, vol=lambda a, e, t: .016 * t ** 2 + .0016 * np.sin(np.radians(a) * 22) * (1 - t)); band(pt, L, .021, .024, .040, HT, th=.008); V = pt.V[-1]; b = Part(); s = H.Style(1); s.ball(np.array([0, .175, .012]), .024, 14, 9); f = np.array(s.T); add(pt, np.array(s.V) + EYE_, f, one('head', len(s.V)), SH2 if False else WHITE)
     if i == 2: # flat cap
         L = lvl(37, 2); cap_shell(pt, .018, L, HT, vol=lambda a, e, t: .020 * np.sin(np.pi * min(1, t * 1.6)) * (.5 + .5 * np.cos(np.radians(a))) - .018 * t ** 3); brim(pt, L, .019, .042, HT, spread=58, drop=.022)
     if i == 3: # baseball cap
@@ -134,13 +134,13 @@ def hat(i, sex):
         s = H.Style(1); s.ball(H.on(0, L(0), .025) + [0, .034, 0], (.010, .013, .004), 10, 6); add(pt, np.array(s.V) + EYE_, np.array(s.T), one('head', len(s.V)), METAL, kind=3)
     return pt
 def glasses(i, sex):
-    pt = Part(); fz = -.101; E = EYE_; col = DARK
+    pt = Part(); fz = -.103; E = EYE_ + [0, -.0010 if sex == 'male' else -.0078, 0]; col = DARK
     def rim(P, a=DARK, r=.0021): tube(pt, np.array(P) + E, r, 'head', a, closed=True)
     def lens(P, a, kind): P = np.array(P) + E; V = np.r_[P, [P.mean(0)]]; n = len(P); add(pt, V, [(n, k, (k + 1) % n) for k in range(n)], one('head', n + 1), a, kind, ol=1, out=np.tile([0, 0, -1.], (n + 1, 1)))
     wrap = lambda x: fz + 3.2 * x * x
     if i in (1, 2, 3):
         for s in (1, -1):
-            t = np.arange(24) * 2 * np.pi / 24; sq = {1: 1.0, 2: .45, 3: .60}[i]; w, h = {1: (.0265, .0255), 2: (.0290, .0205), 3: (.0315, .0225)}[i]; c, q = np.cos(t), np.sin(t); x = s * .0335 + np.sign(c) * np.abs(c) ** sq * w; y = np.sign(q) * np.abs(q) ** sq * h - .001; y -= (q < 0) * np.abs(x - s * .03) * .10 if i == 3 else 0; P = np.c_[x, y, wrap(x)]; rim(P, r=.0026 if i > 1 else .0018); lens(P, DARK if i == 3 else 11, 3 if i == 3 else 4)
+            t = np.arange(24) * 2 * np.pi / 24; sq = {1: 1.0, 2: .45, 3: .60}[i]; w, h = {1: (.0265, .0255), 2: (.0290, .0205), 3: (.0315, .0225)}[i]; c, q = np.cos(t), np.sin(t); x = s * .0362 + np.sign(c) * np.abs(c) ** sq * w; y = np.sign(q) * np.abs(q) ** sq * h - .001; y -= (q < 0) * np.abs(x - s * .03) * .10 if i == 3 else 0; P = np.c_[x, y, wrap(x)]; rim(P, r=.0026 if i > 1 else .0018); lens(P, DARK if i == 3 else 11, 3 if i == 3 else 4)
             hx = np.abs(x).max(); tube(pt, np.array([[s * hx, .006, wrap(hx)], [s * .0745, .007, -.060], [s * .0765, .006, .0], [s * .0765, -.004, .026]]) + E, .0022, 'head', DARK)
         tube(pt, np.array([[-.0085, .004, fz - .001], [0, .0075, fz - .004], [.0085, .004, fz - .001]]) + E, .0020, 'head', DARK)
     if i == 4:
@@ -148,8 +148,8 @@ def glasses(i, sex):
         for s in (1, -1): tube(pt, np.array([[s * .079, 0, -.014], [s * .078, .002, .030]]) + E, .005, 'head', DARK)
     return pt
 def beard(i, sex): # clumps on the jaw; stubble is painted by the face shader
-    pt = Part(); d = np.load(f'{OUT}/head_{sex}.npz'); tree = BVHTree.FromPolygons([Vector(v) for v in d['V']], [tuple(t) for t in d['T']]); s = H.Style(50 + i); s.r = np.random.default_rng(3)
-    def P(az, y, off): c = np.array([0, y, .012]); v = np.array([np.sin(np.radians(az)), 0, -np.cos(np.radians(az))]); h = tree.ray_cast(Vector(c + v * .3), Vector(-v)); q = np.array(h[0]) if h[0] is not None else c + v * .02; return q + v * off
+    pt = Part(); d = np.load(f'{OUT}/folk_{sex}.npz'); tree = BVHTree.FromPolygons([Vector(v) for v in d['V']], [tuple(t) for t in d['T'] if d['P'][t[0]] < 3]); s = H.Style(50 + i); s.r = np.random.default_rng(3)
+    def P(az, y, off): y -= .0125; c = np.array([0, y, .012]); v = np.array([np.sin(np.radians(az)), 0, -np.cos(np.radians(az))]); h = tree.ray_cast(Vector(c + v * .3), Vector(-v)); q = np.array(h[0]) if h[0] is not None else c + v * .02; return q + v * off
     if i in (2, 3): # chin
         w = 24 if i == 2 else 92
         for r, (y0, y1, o) in enumerate(((-.070, -.108, .006), (-.082, -.122, .009), (-.094, -.128, .012)) if i == 2 else ((-.052, -.098, .005), (-.068, -.112, .008), (-.084, -.126, .011))):

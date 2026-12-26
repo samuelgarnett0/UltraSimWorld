@@ -11,6 +11,7 @@ static var _lib: AnimationLibrary
 var look := {}
 var skel: Skeleton3D
 var mi: MeshInstance3D
+var mh: MeshInstance3D # the close-up head, only on portraits and cutscenes
 var ap: AnimationPlayer
 var face: ShaderMaterial
 var body: ShaderMaterial
@@ -42,9 +43,9 @@ func build(l: Dictionary) -> void:
 		if PAR[i] >= 0: skel.set_bone_parent(i, PAR[i])
 	mi = MeshInstance3D.new(); mi.name = "M"
 	skel.add_child(mi)
-	face = ShaderMaterial.new(); face.shader = Mats.shader("face")
+	face = ShaderMaterial.new(); face.shader = Mats.shader("folk"); face.set_shader_parameter("marks", load("res://assets/people/folk_face.png")); face.set_shader_parameter("eyes", load("res://assets/people/folk_eyes.png"))
 	body = ShaderMaterial.new(); body.shader = Mats.shader("person"); body.set_shader_parameter("cloth", People.cloth())
-	if lod == 0: face.next_pass = Mats.line(1.0); body.next_pass = Mats.line(1.0)
+	if lod == 0: mh = MeshInstance3D.new(); mh.name = "F"; skel.add_child(mh); mh.skeleton = NodePath(".."); mh.extra_cull_margin = 1.0; mh.material_override = face
 	mi.skeleton = NodePath("..")
 	mi.extra_cull_margin = 1.0
 	_dress()
@@ -63,12 +64,13 @@ func _dress() -> void:
 		skel.set_bone_rest(i, Transform3D(Basis(), p - Vector3(q[0], q[1], q[2]))); skel.set_bone_pose_position(i, p - Vector3(q[0], q[1], q[2]))
 	for b in [HA_R, HA_L]: skel.set_bone_pose_scale(b, Vector3.ONE * (.92 if look.sex == 0 else .88))
 	# grown-up proportions: a smaller head on a shorter neck, sloping shoulders
-	skel.set_bone_pose_scale(HEAD, Vector3.ONE * .91); skel.set_bone_pose_position(HEAD, skel.get_bone_pose_position(HEAD) + Vector3(0, -.030, -.004)); skel.set_bone_pose_position(NECK, skel.get_bone_pose_position(NECK) + Vector3(0, -.012, 0))
+	skel.set_bone_pose_scale(HEAD, Vector3.ONE * 1.02); skel.set_bone_pose_position(HEAD, skel.get_bone_pose_position(HEAD) + Vector3(0, -.030, -.004)); skel.set_bone_pose_position(NECK, skel.get_bone_pose_position(NECK) + Vector3(0, -.012, 0))
 	for b in [CL_R, CL_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) + Vector3(0, -.008, 0))
 	for b in [UA_R, UA_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) * Vector3(.90, 1, 1))
 	mi.mesh = People.mesh(look, lod)
 	mi.skin = People.skin(look.sex)
-	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if i == mi.mesh.get_surface_count() - 1 else body)
+	if mh: mh.mesh = People.head(look); mh.skin = mi.skin
+	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if lod > 0 and i == mi.mesh.get_surface_count() - 1 else body)
 	body.set_shader_parameter("pal", People.palette(look))
 	_style_face(); _scale()
 
@@ -102,33 +104,32 @@ func hold(kind: String) -> void:
 
 func talk(t: float) -> void: _talk = maxf(_talk, t)
 
-func emote(m: float) -> void:
-	mood = m
-	face.set_shader_parameter("mouth_curve", m)
-	face.set_shader_parameter("brow_tilt", (0.0 if m > -0.3 else 0.25) + [0.0, 0.0, 0.0, 0.35, -0.35][look.brow])
+func emote(m: float) -> void: mood = m; feel = "rest" if absf(m) < .2 else ("smile" if m > 0 else "sad")
+func express(k: String) -> void: feel = k if MOODS.has(k) else "rest"
+const MOODS := {rest = {}, smile = {smile = .85}, joy = {joy = .9}, sad = {sad = .85}, angry = {angry = .9}, hurt = {angry = .5, blink = .8, A = .35}, shock = {O = .7}}
+var feel := "rest"
+var _w := {}
+var _vis := 0.0
 
 func _process(d: float) -> void:
 	if lod > 0 and not visible: return
 	_blink -= d
-	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0)
-	var b := 1.0 - absf(_blink - 0.08) / 0.08 if _blink < 0.16 else 0.0
-	face.set_shader_parameter("blink", clampf(b, 0.0, 1.0))
-	if _talk > 0.0:
-		_talk -= d
-		face.set_shader_parameter("mouth_open", (0.35 + 0.35 * sin(Time.get_ticks_msec() * 0.024)) * (0.6 + 0.4 * sin(Time.get_ticks_msec() * 0.011)) if _talk > 0.0 else 0.0)
+	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3
+	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0
+	if mh == null: face.set_shader_parameter("blink", b); return
+	var want: Dictionary = MOODS[feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b); var own: float = [0.0, 0.0, 0.0, .40, -.45][look.brow]; if own > 0: want.angry = maxf(want.get("angry", 0.0), own)
+	elif own < 0: want.sad = maxf(want.get("sad", 0.0), -own)
+	if look.eyes in [2, 5]: want.blink = maxf(want.blink, .16)
+	if _talk > 0.0: # lips
+		_talk -= d; _vis += d * 9.0; for k in ["smile", "joy", "sad"]: if want.has(k): want[k] *= .5
+		want[["A", "O", "A", "A", "O"][int(_vis) % 5]] = .30 + .40 * absf(sin(_vis * PI))
+	for i in People.man.feel.size():
+		var k: String = People.man.feel[i]; _w[k] = lerpf(_w.get(k, 0.0), want.get(k, 0.0), 1.0 - exp(-d * (60.0 if k == "blink" else 13.0))); mh.set_blend_shape_value(i, _w[k])
 
 func _style_face() -> void:
-	var e: Array = Look.EYE_P[look.eyes]
-	var fem: bool = look.sex == 1
-	var f := {
-		skin = Color(Look.SKINS[look.skin]), iris = Color(Look.EYES[look.eye_col]), brow_col = Color(Look.HAIRS[look.hair_col]).darkened(0.3),
-		eye_w = e[0] * (.84 if fem else .76), eye_h = e[1] * (.70 if fem else .56), slant = e[2] + (0.0 if fem else 0.05), lash = e[3] * (1.1 if fem else 0.35), brow_y = .0205 if fem else .0185,
-		brow_t = [0.0026, 0.0036, 0.0017, 0.0032, 0.0025][look.brow] * (0.75 if fem else 1.15), brow_tilt = [0.0, 0.0, 0.0, 0.35, -0.35][look.brow],
-		mouth_w = lerpf(0.0145, 0.024, look.mouth), mouth_curve = mood,
-		freckles = 1.0 if look.detail == 1 else 0.0, scar = 1.0 if look.detail == 2 else 0.0, bags = 1.0 if look.detail == 3 else 0.0, bruise = 1.0 if look.detail == 4 else 0.0,
-		hair_paint = 0.0, hair_col = Color(Look.HAIRS[look.hair_col]).darkened(.12),
-		stubble = [0.0, 0.75, 0.3, 0.6, 0.15][look.beard],
-		lipstick = [0.0, 0.85, 0.0, 0.95, 1.0][look.makeup], eyeshadow = [0.0, 0.0, 0.8, 0.9, 1.0][look.makeup],
-		lip = [Color("a04048"), Color("b8434d"), Color("a04048"), Color("c4203c"), Color("2a1020")][look.makeup],
-		shadow_col = [Color.BLACK, Color.BLACK, Color("8a4fa8"), Color("c06a4a"), Color("1a1020")][look.makeup]}
+	var fem: bool = look.sex == 1; var hc := Color(Look.HAIRS[look.hair_col]); var sk := Color(Look.SKINS[look.skin]); var old: float = 1.0 if look.get("old", false) else 0.0
+	var f := {skin = sk, iris = Color(Look.EYES[look.eye_col]).lightened(.10), brow_col = hc.darkened(.34).lerp(Color("2a1f1c"), .25 if old == 0.0 else 0.0), hair_col = hc.darkened(.12), age = old,
+		freckles = 1.0 if look.detail == 1 else 0.0, scar = 1.0 if look.detail == 2 else 0.0, bruise = 1.0 if look.detail == 4 else 0.0, buzz = .85 if look.hair == 1 else 0.0,
+		stubble = 0.0 if fem else [0.0, 0.9, 0.35, 0.7, 0.2][look.beard], lipstick = [0.0, 0.75, 0.0, 0.85, 1.0][look.makeup], eyeshadow = [0.0, 0.0, 0.8, 0.9, 1.0][look.makeup],
+		lip = [Color("a04048"), Color("b8434d"), Color("a04048"), Color("c4203c"), Color("2a1020")][look.makeup], shadow_col = [Color.BLACK, Color.BLACK, Color("8a4fa8"), Color("c06a4a"), Color("1a1020")][look.makeup]}
 	for k in f: face.set_shader_parameter(k, f[k])

@@ -10,7 +10,7 @@ def table(): # true distance from C to the skin in every direction, the larger o
         from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
         ga, ge = np.meshgrid(np.arange(-180, 181, 4.), np.arange(-60, 91, 3.)); best = 0
         for sex in ('male', 'female'):
-            V = np.load(f'{OUT}/head_{sex}.npz')['V'] - C; r = np.linalg.norm(V, axis=1); az = np.degrees(np.arctan2(V[:, 0], -V[:, 2])); el = np.degrees(np.arcsin(V[:, 1] / r)); a3 = np.r_[az - 360, az, az + 360]; e3 = np.tile(el, 3); r3 = np.tile(r, 3); q = LinearNDInterpolator(np.c_[a3, e3], r3)(ga, ge); m = np.isnan(q); q[m] = NearestNDInterpolator(np.c_[a3, e3], r3)(ga, ge)[m]; best = np.maximum(best, q)
+            h = np.load(f'{OUT}/folk_{sex}.npz'); V = h['V'][h['P'] < 3] - C; r = np.linalg.norm(V, axis=1); az = np.degrees(np.arctan2(V[:, 0], -V[:, 2])); el = np.degrees(np.arcsin(V[:, 1] / r)); a3 = np.r_[az - 360, az, az + 360]; e3 = np.tile(el, 3); r3 = np.tile(r, 3); q = LinearNDInterpolator(np.c_[a3, e3], r3)(ga, ge); m = np.isnan(q); q[m] = NearestNDInterpolator(np.c_[a3, e3], r3)(ga, ge)[m]; best = np.maximum(best, q)
         best[-1] = best[-1].mean(); _tab = best
     return _tab
 def dirv(az, el): a, e = rad(az), rad(el); return np.array([np.sin(a) * np.cos(e), np.sin(e), -np.cos(a) * np.cos(e)])
@@ -32,7 +32,7 @@ class Style:
         if s.hat is not None: # squash whatever a hat would cover
             for i in range(seg):
                 y = P[i][1] - s.hat - .22 * (P[i][2])
-                if y > -.004: d = P[i] - C; q = np.sqrt(((d / R_) ** 2).sum()); k = np.clip((y + .004) / .012, 0, 1); P[i] = P[i] * (1 - k) + (C + d / q * 1.01) * k
+                if y > -.004: d = P[i] - C; q = np.sqrt(((d / R_) ** 2).sum()); k = np.clip((y + .004) / .012, 0, 1); a_ = np.degrees(np.arctan2(d[0], -d[2])); e_ = np.degrees(np.arcsin(np.clip(d[1] / np.linalg.norm(d), -1, 1))); P[i] = P[i] * (1 - k) + (C + (on(a_, e_, -.006) - C)) * k
         t = np.linspace(0, 1, seg); W = w * np.where(t < bulge, root + (1 - root) * np.sin(t / bulge * np.pi / 2), tip + (1 - tip) * np.cos((t - bulge) / (1 - bulge) * np.pi / 2) ** .85); D = np.gradient(P, axis=0); D /= np.maximum(np.linalg.norm(D, axis=1, keepdims=True), 1e-9); tint = s.r.uniform(.0, 1.0); n0 = s.n; prev = None
         prof = [(-1, 0), (-.55, .75), (0, 1), (.55, .75), (1, 0), (0, -.35)] if not s.lod else [(-1, 0), (0, 1), (1, 0)]
         for i in range(seg):
@@ -83,6 +83,7 @@ def crown(s, rows, a0=68, a1=292, swirl=14, w=.019, vol=1.0, flick=0.0, shade=1.
 def fringe(s, spec, w=.015, h=.016, lift=.010, th=.26):
     """spec: (root az, root el, tip x, tip y), tip on the face plane in metres. Roots fan out across the front of the crown."""
     for (a0, e0, x, y) in spec:
+        if s.hat is not None and abs(x) < .052: continue # tucked up under the hat
         ax = np.degrees(np.arctan2(x, .080)); a0 = ax * .85; e0 = 88 - abs(ax) * .10 + s.j(2); r = on(a0, e0, .015); m1 = on(ax * .95, 62, h + .004 + lift * .45); z = -.0950 - lift * .45 + 6.2 * x * x + 0; tip = np.array([x, y, z]); m2 = on(ax, 38, .010 + lift * .5); m3 = (m2 + tip) / 2 + np.array([0, .002, -.004]); s.lock([r, m1, m2, m3, tip], w * s.r.uniform(.92, 1.14), root=.75, tip=.03, bulge=.38, th=th, seg=10)
 def free(s, a0, e0, pts, w, **k): s.lock([on(a0, e0, .004)] + [np.array(p, float) for p in pts], w, **k)
 def hang(s, az, y_end, spread=1.0, e0=62, h=.014, wave=0.0, w=.019, ph=0.0, tipw=.12, back=0.0, inx=0.0, **k):

@@ -108,10 +108,28 @@ static func mesh(l: Dictionary, lod: int) -> ArrayMesh:
 	if lod == 0:
 		for p in parts: _surface(am, p[0], p[1], p[2])
 	else: _merge(am, parts)
-	var h := part("head" + n.s + L); var V: PackedVector3Array = h.V.duplicate(); var J: PackedVector3Array = h.J; var k: float = (l.jaw - .45) * 1.1
-	for i in V.size(): V[i] += J[i] * k
-	_surface(am, h, V, h.I)
+	if lod > 0: var h := part("head" + n.s + L); _surface(am, h, _shaped(h, l), h.I)
 	return am
+
+## Nobody shares a face: the look's own dials plus a few drawn from everything else about them.
+static func features(l: Dictionary) -> Dictionary:
+	var r := RandomNumberGenerator.new(); r.seed = hash([l.skin, l.hair, l.hair_col, l.eye_col, l.voice, snappedf(l.height, .01), snappedf(l.mouth, .01)]); var e: Array = [[.45, 0.0], [-.35, .45], [-.30, -.35], [.05, .75], [.55, -.45], [-.50, .10]][l.eyes]
+	return {jaw = clampf((l.jaw - .45) * 1.6, -.8, .9), long = r.randf_range(-.75, .75), nose = r.randf_range(-.7, .9), eye = e[0] + r.randf_range(-.12, .12), tilt = e[1], full = clampf((l.weight - .35) * 1.3 + r.randf_range(-.25, .25), -.6, 1.0)}
+static func _shaped(h: Dictionary, l: Dictionary) -> PackedVector3Array:
+	var V: PackedVector3Array = h.V.duplicate(); var f: Dictionary = l.get("features", {}); if f.is_empty(): f = features(l)
+	for j in man.shape.size():
+		var k: float = f.get(man.shape[j], 0.0); if absf(k) < .02: continue
+		var D: PackedVector3Array = h["C%d" % j]; for i in V.size(): V[i] += D[i] * k
+	return V
+static var _heads := {}
+static func head(l: Dictionary) -> ArrayMesh: ## the close-up head, with every expression as a blend shape
+	var key := hash([l.sex, features(l)]); if _heads.has(key): return _heads[key]
+	var h := part("head_m0" if l.sex == 0 else "head_f0"); var am := ArrayMesh.new(); for m in man.feel: am.add_blend_shape(m)
+	am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE; var a := []; a.resize(Mesh.ARRAY_MAX); var z := PackedVector3Array(); z.resize(h.V.size()); var bs := []
+	a[Mesh.ARRAY_VERTEX] = _shaped(h, l); a[Mesh.ARRAY_NORMAL] = h.N; a[Mesh.ARRAY_TEX_UV] = h.UV; a[Mesh.ARRAY_TEX_UV2] = h.UV2; a[Mesh.ARRAY_BONES] = h.B; a[Mesh.ARRAY_WEIGHTS] = h.W; a[Mesh.ARRAY_INDEX] = h.I
+	for j in man.feel.size(): var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = h["M%d" % j]; b[Mesh.ARRAY_NORMAL] = z; bs.append(b.slice(0, 3))
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs); if _heads.size() > 12: _heads.clear()
+	_heads[key] = am; return am
 
 static func _surface(am: ArrayMesh, p: Dictionary, V: PackedVector3Array, I: PackedInt32Array) -> void:
 	if I.is_empty(): I = PackedInt32Array([0, 0, 0])

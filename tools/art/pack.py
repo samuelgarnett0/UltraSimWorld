@@ -71,7 +71,7 @@ def main():
         for i in range(1, 8): write(f'hat{i}_{s}', load(f'hat{i}', sex), None, 420)
         for i in range(1, 5): write(f'glasses{i}_{s}', load(f'glasses{i}', sex), None, 160)
         for i in range(2, 5): write(f'beard{i}_{s}', load(f'beard{i}', sex), None, 200)
-        h = np.load(f'{OUT}/folk_{sex}.npz'); V = h['V'] + EYE_; W_ = one('head', len(V)); o, w = bones4(W_); base = anime(V, sex, W_); mv = lambda D: anime(V + D, sex, W_) - base
+        h = dict(np.load(f'{OUT}/folk_{sex}.npz')); h['P'] = np.where((h['P'] == 2) & (h['V'][:, 1] < -.055) & (h['V'][:, 2] < -.02), 1, h['P']); V = h['V'] + EYE_; W_ = one('head', len(V)); o, w = bones4(W_); base = anime(V, sex, W_); mv = lambda D: anime(V + D, sex, W_) - base
         for l in (0, 1):
             T = h['T'] if l == 0 else h['T1']; c = compact(dict(V=base, N=h['N'], UV=h['UV'], U2=np.c_[h['P'], np.zeros(len(V))], o=o, w=w, T=T, **{f'C{i}': mv(D) for i, D in enumerate(h['C'])}, **({f'M{i}': mv(D) for i, D in enumerate(h['M'])} if l == 0 else {})), T)
             put(f'head_{s}{l}', V=(q_(c['V'], 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(c['UV'], '<f4'), UV2=(c['U2'], '<f4'), B=(c['o'], '<i4'), W=(c['w'], '<f4'), I=(c['T'][:, ::-1], '<i4'), **{k: (q_(c[k], 8192), '<f4') for k in c if k[0] in 'CM' and len(k) == 2})
