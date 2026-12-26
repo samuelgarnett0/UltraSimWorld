@@ -52,10 +52,12 @@ func build(l: Dictionary) -> void:
 	mi = MeshInstance3D.new(); mi.name = "M"; mi.mesh = d.body; mi.skin = d.skin; mf = MeshInstance3D.new(); mf.name = "F"; mf.mesh = d.face; mf.skin = d.skin
 	for m in [mi, mf]: skel.add_child(m); m.skeleton = NodePath(".."); m.extra_cull_margin = 1.0
 	cloth = ShaderMaterial.new(); cloth.shader = Mats.shader("hero_cloth"); cloth.set_shader_parameter("atlas", load("res://assets/hero/atlas.png")); var cs := []; for c in colours(): cs.append(Color(c))
+	var ft: Dictionary = l.get("fit", {}); for k in ft: if k != "hair": var o: Dictionary = Look.FIT[k][int(ft[k]) % Look.FIT[k].size()][1]; for i in o: cs[i] = Color(o[i])
 	while cs.size() < 16: cs.append(Color.BLACK)
 	cloth.set_shader_parameter("base", cs)
 	cloth.set_shader_parameter("prop", [Vector4(420, .16, .22, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, .3, 2), Vector4(620, .05, 0, 0), Vector4(460, .16, .14, 0), Vector4(0, 0, .25, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 0, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 1, 1), Vector4(300, .20, .20, 0), Vector4(260, .22, .1, 0), Vector4.ZERO, Vector4(0, 0, .4, 0), Vector4.ZERO, Vector4.ZERO])
-	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair"); face = ShaderMaterial.new(); face.shader = Mats.shader("hero_skin"); face.set_shader_parameter("tex", load("res://assets/hero/face.png"))
+	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair"); var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; if hc.size() == 2: hair.set_shader_parameter("base", Color(hc[0])); hair.set_shader_parameter("sheen", Color(hc[1]))
+	face = ShaderMaterial.new(); face.shader = Mats.shader("hero_skin"); face.set_shader_parameter("tex", load("res://assets/hero/face.png"))
 	eyes = ShaderMaterial.new(); eyes.shader = Mats.shader("hero_eyes"); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes.png")); body = cloth
 	mi.set_surface_override_material(0, cloth); mi.set_surface_override_material(1, hair); mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
 	hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R

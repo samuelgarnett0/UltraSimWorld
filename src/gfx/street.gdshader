@@ -6,6 +6,7 @@ global uniform float wet;
 uniform sampler2DArray surf : filter_linear_mipmap, repeat_enable;
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 instance uniform float ph = 0.0;
+instance uniform vec4 pose = vec4(1.0, 0.0, 0.0, 0.0); // birds: folded 0..1, head down 0..1, beat phase, beat size
 varying flat float kind;
 varying flat float aux;
 varying flat vec3 raw;
@@ -19,6 +20,18 @@ void vertex() {
 	kind = floor(CUSTOM1.x * 255.0 + 0.5); aux = CUSTOM1.y * 2.55; raw = CUSTOM0.rgb; paint = lin(CUSTOM0.rgb); shade = CUSTOM0.a;
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 	if (kind == 14.0) { float go = smoothstep(-0.2, 0.5, sin(TIME * 0.55 + ph * 6.3)); float b = sin(TIME * 8.5 + ph * 20.0) * go; float ax = abs(VERTEX.x); VERTEX.y += ax * (0.16 + 0.42 * b) + max(ax - 0.35, 0.0) * (0.55 * cos(TIME * 8.5 + ph * 20.0) * go - 0.30); VERTEX.y -= 0.03 * b; }
+	if (kind == 15.0) {
+		float side = sign(VERTEX.x), fo = pose.x;
+		if (aux > 0.75 && aux < 1.25) {
+			float b = sin(pose.z), b2 = sin(pose.z - 0.9), ax = max(abs(VERTEX.x) - 0.045, 0.0); vec3 q = VERTEX;
+			q.y += pose.w * (ax * b * 1.15 + max(ax - 0.13, 0.0) * b2) + ax * 0.12; q.x = side * (0.045 + ax * (1.0 - 0.22 * abs(b) * pose.w));
+			vec3 r = vec3(side * (0.059 + 0.010 * UV.y - 0.042 * UV.x), 0.224 - 0.088 * UV.y * (1.0 - 0.7 * UV.x) - 0.045 * UV.x, -0.070 + 0.275 * UV.x + 0.03 * UV.y);
+			VERTEX = mix(q, r, fo); NORMAL = normalize(mix(NORMAL, vec3(side, 0.55, 0.0), fo));
+		} else if (aux > 0.25 && aux < 0.75) {
+			float a = pose.y * 1.45, cs = cos(a), sn = sin(a); vec3 pv = vec3(0.0, 0.205, -0.055), q = VERTEX - pv; VERTEX = vec3(q.x, q.y * cs + q.z * sn, q.z * cs - q.y * sn) + pv + vec3(0.0, -0.062, -0.030) * pose.y; NORMAL = vec3(NORMAL.x, NORMAL.y * cs + NORMAL.z * sn, NORMAL.z * cs - NORMAL.y * sn);
+		} else if (aux > 1.25) { float dn = clamp((0.12 - VERTEX.y) / 0.12, 0.0, 1.0); VERTEX.z += sin(pose.z) * side * 0.032 * dn * fo * pose.w; VERTEX.y = mix(0.13 + (VERTEX.y - 0.13) * 0.30, VERTEX.y, fo); VERTEX.z += (1.0 - fo) * 0.07 * dn; }
+		aux = 0.0;
+	}
 	if (kind == 7.0) { float a = sin(TIME * 1.3 + wp.x * 0.9 + wp.z * 0.7) * 0.6 + sin(TIME * 2.9 + wp.x * 2.7 + wp.y * 3.1) * 0.3; VERTEX.xz += vec2(a, a * 0.6) * 0.008; }
 }
 // courses of stone or brick: x = joint line 0..1, y = tone of this one, z = second random

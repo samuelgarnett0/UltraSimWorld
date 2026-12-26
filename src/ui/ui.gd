@@ -5,7 +5,7 @@ const F_TITLE := preload("res://assets/fonts/title.tres")
 const F_BODY := preload("res://assets/fonts/body.tres")
 const F_BOLD := preload("res://assets/fonts/bold.tres")
 const F_HAND := preload("res://assets/fonts/hand.tres")
-const NAVY := Color("0e1824"); const INK := Color("040506"); const CORAL := Color("d9535b"); const ACID := Color("5cc4d1"); const TEAL := Color("63c9b4"); const PAPER := Color("f6f9fb"); const MUTE := Color("8797a6"); const BLUE := Color("2d7fa6"); const DEEP := Color("173247")
+const NAVY := Color("0e1824"); const INK := Color("040506"); const CORAL := Color("d9535b"); const ACID := Color("5cc4d1"); const TEAL := Color("3f93bd"); const PAPER := Color("f6f9fb"); const MUTE := Color("8797a6"); const BLUE := Color("2d7fa6"); const DEEP := Color("173247")
 ## Pad ring colours, in order: A, X, Y, B.
 const RING := [Color("7fc561"), Color("4a97e0"), Color("e0ae48"), Color("d0484f")]
 
@@ -225,6 +225,7 @@ class TalkBox extends Control:
 	func _draw() -> void:
 		var s := size; var m := UI.margin(); var y := s.y - 212.0; var k := 1.0 - pow(1.0 - clampf(t * 4, 0, 1), 3); var x0 := m + (s.x * .27 if st else 0.0)
 		var a := Vector2(x0 - 16, y + 24); var w := (s.x - x0 - m + 10) * k; var h := 160.0
+		if w < 160.0: return
 		draw_colored_polygon(PackedVector2Array([a, a + Vector2(w, 0), a + Vector2(w - 44, h), a + Vector2(26, h), a + Vector2(14, 112), a + Vector2(-40, 126), a + Vector2(5, 70)]), Color(0, 0, 0, .94))
 		draw_colored_polygon(PackedVector2Array([a + Vector2(26, h), a + Vector2(w - 44, h), a + Vector2(w, 0), a + Vector2(w + 6, 0), a + Vector2(w - 39, h + 6), a + Vector2(27, h + 6)]), UI.ACID)
 		draw_multiline_string(UI.F_BODY, a + Vector2(38, 56), full.substr(0, int(shown)), HORIZONTAL_ALIGNMENT_LEFT, w - 104, 26, 4, UI.PAPER)
@@ -330,4 +331,4 @@ func pass_time(txt: String, mins: float, rest := {}) -> void:
 	G.day_started.connect(cb); G.advance(mins, false, rest); G.day_started.disconnect(cb)
 	if G.world: G.world.refresh()
 	_close(p)
-	for r in reps: if r.lines.size() > 0: await report("The Morning Post", r.lines, CORAL, "%s %d %s" % [G.date()[2], G.date()[0], G.date()[1]])
+	for r in reps: if r.lines.size() > 0: await report("The Morning Post", r.lines, BLUE, "%s %d %s" % [G.date()[2], G.date()[0], G.date()[1]])

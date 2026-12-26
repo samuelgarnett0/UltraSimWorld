@@ -29,7 +29,7 @@ static func skills() -> void:
 	while true:
 		var ks := DB.SKILLS.keys(); var it := []
 		for k in ks: var l: int = G.lvl(k); var x: float = G.xp_for(l); it.append({t = DB.SKILLS[k][0].to_upper(), right = str(l), bar = (G.s.xp.get(k, 0.0) - x) / maxf(1, G.xp_for(l + 1) - x), hot = Color(DB.SKILLS[k][2])})
-		var i := await UI.menu("Skills", it, {cols = 3, w = .93, sub = "Total level %d. Tap a skill to see what it unlocks." % G.total_level(), hue = Color("3a2f8a")})
+		var i := await UI.menu("Skills", it, {cols = 3, w = .93, sub = "Total level %d. Tap a skill to see what it unlocks." % G.total_level(), hue = UI.BLUE})
 		if i < 0: return
 		var k: String = ks[i]; var un := []
 		for u in DB.UNLOCKS[k]: un.append({t = u[1], right = str(u[0]), off = G.lvl(k) < u[0], tick = G.lvl(k) >= u[0]})
@@ -73,7 +73,7 @@ static func freelance() -> void:
 static func settings(w: World) -> bool:
 	while true:
 		var S: Dictionary = G.settings; var q := ["LOW", "MEDIUM", "HIGH"]
-		var i := await UI.menu("Settings", [{t = "SAVE NOW", sub = "Also saves by itself whenever you leave a building or sleep", col = UI.ACID}, {t = "MUSIC", right = "%d%%" % int(S.music * 100), bar = S.music}, {t = "SOUND", right = "%d%%" % int(S.sfx * 100), bar = S.sfx}, {t = "CAMERA SPEED", right = "%.1f" % S.sens}, {t = "GRAPHICS", right = q[S.quality], sub = "Crowds change next time you load"}, {t = "SCREEN SHAKE & BUZZ", right = "ON" if S.shake else "OFF"}, {t = "QUIT TO TITLE", col = Color("ffc4c4")}], {hue = Color("3a2f8a")})
+		var i := await UI.menu("Settings", [{t = "SAVE NOW", sub = "Also saves by itself whenever you leave a building or sleep", col = UI.ACID}, {t = "MUSIC", right = "%d%%" % int(S.music * 100), bar = S.music}, {t = "SOUND", right = "%d%%" % int(S.sfx * 100), bar = S.sfx}, {t = "CAMERA SPEED", right = "%.1f" % S.sens}, {t = "GRAPHICS", right = q[S.quality], sub = "Crowds change next time you load"}, {t = "SCREEN SHAKE & BUZZ", right = "ON" if S.shake else "OFF"}, {t = "QUIT TO TITLE", col = Color("ffc4c4")}], {hue = UI.BLUE})
 		match i:
 			-1: return false
 			0:

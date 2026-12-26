@@ -16,7 +16,7 @@ func street(w: World, k := "costless", back := 9.0) -> void:
 	w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = atan2(p.out.x, p.out.z); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
 func s_foot(w: World) -> void: await street(w)
 func s_target(w: World) -> void: # the reference picture: St. Mary Street, a quarter past five
-	w.start(false); w.place(Vector3(-2.5, 0, 79.8)); w.cam_yaw = PI; w.cam_pitch = 0.0; w.player.rotation.y = PI; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45; for i in 60: await get_tree().process_frame
+	w.start(false); w.place(Vector3(-2.5, 0, 79.8)); w.cam_yaw = PI; w.cam_pitch = 0.0; w.player.rotation.y = PI; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45; G.s.flags.onshift = 4; G.s.track = "clockout"; for i in 60: await get_tree().process_frame
 func s_peds(w: World) -> void: # a row of townsfolk in daylight
 	w.start(false); w.place(Vector3(2.2, 0, 70)); G.s.min = 17.0 * 60; w.cam_yaw = PI; UI.hud.visible = false; await get_tree().process_frame
 	for i in w.peds.size():
@@ -27,9 +27,13 @@ func s_street(w: World) -> void: # KEY: x,z,yaw degrees[,hour]
 	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(Vector3(float(q[0]), 0, float(q[1]))); w.cam_yaw = deg_to_rad(float(q[2])); w.cam_pitch = 0.0; w.player.rotation.y = w.cam_yaw; G.s.min = (float(q[3]) if q.size() > 3 else 14.0) * 60; for i in 60: await get_tree().process_frame
 func s_flat(w: World) -> void: await street(w, "flat", 9)
 func s_home(w: World) -> void: w.start(true); for i in 40: await get_tree().process_frame
+func s_opening(_w: World) -> void: # straight after the intro, as a new player sees it
+	UI.auto = [0, 1]; m.new_life(); var t := 0.0
+	while t < 60 and not (m.world.live and m.world.inside == null and G.s.day == 4):
+		t += .1; if UI.auto.is_empty(): UI.auto = [0]
+		await get_tree().create_timer(.1).timeout
+	UI.auto = []; for i in 40: await get_tree().process_frame
 func s_title(_w: World) -> void: m.title(); for i in 60: await get_tree().process_frame
-func s_creator(_w: World) -> void: Creator.open(Look.default(), "all", "THAT'S ME"); for i in 20: await get_tree().process_frame
-func s_creator2(_w: World) -> void: var l := Look.default(); l.sex = 1; l.hair = 8; l.hair_col = 11; l.makeup = 3; Creator.open(l, "hair", "PAY £18"); for i in 20: await get_tree().process_frame
 func s_phone(w: World) -> void: await street(w); w.acts.run("phone", null); for i in 30: await get_tree().process_frame
 func s_map(w: World) -> void: # KEY: uk, sel, far
 	await street(w); var key := OS.get_environment("KEY"); for z in range(-120, 150, 18): TownMap.mark(Vector3(0, 0, z), 46.0)
@@ -113,6 +117,21 @@ func s_acts(w: World) -> void:
 		for i in n: hs[i].flex.acts = [[q[i + 1], Flex.ACTS[q[i + 1]][0] * .45, 1.0]]
 		await get_tree().process_frame
 
+func s_birds(w: World) -> void: # KEY: kinds (the models close up), flock, scatter
+	var k := OS.get_environment("KEY"); await s_target(w); UI.hud.visible = false
+	if k == "kinds":
+		var o := Vector3(-3.4, Town.height(-3.4, 82), 82.0); var i := 0; for p in w.peds: p.state = "off"; p.global_position = Vector3(0, -500, 0)
+		w.birds.visible = false; w.birds.set_process(false); w.birds.w = w; for q in w.birds.b: q.st = "off"
+		for r in [["pigeon", Vector4(1, 0, 0, 0), 1.0], ["pigeon2", Vector4(1, 1, 0, 0), 1.0], ["pigeon", Vector4(0, 0, 1.4, 1), 1.0], ["gull", Vector4(1, 0, 0, 0), 1.42], ["gull", Vector4(0, 0, -.9, 1), 1.42], ["sparrow", Vector4(1, 0, 0, 0), .5]]:
+			var m := MeshInstance3D.new(); m.mesh = Street.mesh("bits", r[0]); add_child(m); m.scale = Vector3.ONE * float(r[2]); m.position = o + Vector3(1.05 - i * .42 - (.25 if i > 3 else 0.0), .10 if r[1].x < .5 else 0.0, 0); m.rotation.y = 2.2 if r[1].x > .5 else 2.7; m.set_instance_shader_parameter("pose", r[1]); i += 1
+		w.player.visible = false; w.cam_over = [Transform3D(Basis(), o + Vector3(0, .75, -1.9)).looking_at(o + Vector3(0, .16, 0)), 42.0]
+	else:
+		var f: Dictionary = w.birds.flocks[0]; f.c = Vector3(-2.6, Town.height(-2.6, 84), 84.5); f.t = 99.0; var i := 0
+		for q in w.birds.b: if q.fl == 0: q.p = w.birds._spot(f.c, 1.7); q.st = "ground"; q.t = randf(); i += 1
+		w.cam_pitch = -.10; for j in 80: await get_tree().process_frame
+		if k == "scatter": w.birds.startle(w.player.global_position + Vector3(0, 0, 1), 12.0); for j in 26: await get_tree().process_frame
+		for q in w.birds.b: print("LOG bird ", q.kind, " ", q.st, " ", q.p.snapped(Vector3.ONE * .1), " fold ", snappedf(q.fold, .01))
+	for j in 10: await get_tree().process_frame
 ## One modelled street piece on its own. KEY: file,name,yaw,distance,height[,lod]
 func s_part(w: World) -> void:
 	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var g := MeshInstance3D.new(); g.mesh = Street.mesh(q[0], q[1], int(q[5]) if q.size() > 5 else 0); g.position = o; add_child(g); var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o + Vector3(0, -.01, 0); var fm := StandardMaterial3D.new(); fm.albedo_color = Color("b8ab98"); fl.material_override = fm; add_child(fl)

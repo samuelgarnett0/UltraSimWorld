@@ -130,9 +130,10 @@ const TRAITS := {
 	scally = ["Scally", "Light fingers, fast feet.", {pickpocket = 260, stealth = 220, fitness = 120}], bruiser = ["Bruiser", "Two older brothers. You won.", {brawling = 340, strength = 200}], charmer = ["Charmer", "Could sell sand to Weymouth beach.", {charisma = 340, business = 180}]}
 
 const GOALS := [ # id, path, title, description, waypoint, reward cash, check expression
-	["shift1", "STORY", "Clock in", "Work a shift at Fresh & Save. Start 9am, till 6.", "costless", 20, "s.stats.shifts >= 1"],
+	["clockout", "STORY", "Finish Shift at Supermarket", "Stock final produce aisle or Clock Out at the Till", "costless", 0, "int(s.flags.get('onshift', -1)) != s.day or s.flags.has('clocked')"],
 	["eat", "STORY", "Something hot", "Eat or cook a meal. You can't live on spite.", "chippy", 5, "s.stats.meals >= 1"],
 	["friend", "STORY", "Somebody to talk to", "Rank up a friendship. Try Priya at Fresh & Save or Dazza outside Gull Court.", "flat", 25, "best_friend() >= 1"],
+	["shift1", "STORY", "Clock in", "Work a weekday shift at Fresh & Save. Start 9am.", "costless", 20, "s.stats.shifts >= 1"],
 	["study1", "MIND", "Crack a book", "Study at Weymouth Library.", "library", 15, "s.stats.study >= 1"],
 	["enrol", "MIND", "Back to school", "Enrol on a course at Weymouth College.", "college", 25, "s.course.id != '' or s.quals.size() > 0"],
 	["gcse", "MIND", "Prove Hopkins wrong", "Pass your Maths & English resits.", "college", 150, "'gcse' in s.quals"],

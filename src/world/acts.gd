@@ -36,6 +36,9 @@ func _do(act: String, d) -> void:
 		"supplier": await supplier()
 		"holdup": await holdup(a)
 		"work": await work(a)
+		"shiftend": await shiftend()
+		"shiftlog": await shiftlog()
+		"bedsits": await bedsits()
 		"shop": await shop(a)
 		"class": await class_()
 		"enrol": await enrol()
@@ -80,6 +83,29 @@ func swap() -> void:
 	G.s.weapon = o[(o.find(G.s.weapon) + 1) % o.size()]; w.player.arm(); Au.play("tick"); UI.toast(DB.GEAR[G.s.weapon][0] if G.s.weapon != "" else "Fists")
 
 # ---------------------------------------------------------------- work
+func shiftend() -> void: ## the last hour of the first shift, three ways to play it
+	var i := await UI.menu("Fresh & Save", [{t = "STOCK THE PRODUCE AISLE", sub = "The last job of the day. Full pay, and somebody might even notice."}, {t = "CLOCK OUT AT THE TILL", sub = "Badge, beep, gone. Paid up to now."}, {t = "FILL YOUR POCKETS ON THE WAY", sub = "That camera's been broken since March."}], {sub = "17:15. Forty-five minutes left on the clock.", hue = UI.TEAL})
+	if i < 0: return
+	var c: Dictionary = DB.CAREERS.retail; var j: Dictionary = G.s.job; var rate: float = c.ranks[j.rank][1]; var pay := rate * 8.0; var log := []
+	await w.go_in("costless", w.town.places.costless)
+	match i:
+		0: var sc := await Mini.play("scan", {n = 5, title = "Produce"}); pay = rate * 9.0 + 4.0 * sc; j.perf = clampf(j.perf + 8.0 + sc * 12.0, 0, 100); G.add_xp("retail", 40 + 60 * sc); await UI.pass_time("Stacking the last of the apples", 45, {energy = -4.0}); log.append(["Produce aisle", "%d%% tidy" % int(sc * 100)])
+		1: await UI.pass_time("Clocking out", 5)
+		2:
+			var sc := await Mini.play("pick", {title = "Look natural"}); G.add_xp("stealth", 30 + 40 * sc); await UI.pass_time("Clocking out, slowly", 10)
+			if sc > .45: G.s.food += 2; G.earn(14.0, true); log.append(["In your coat", "2 shops and £14"]); log.append(["Anyone notice?", "No"])
+			else: j.perf = maxf(0, j.perf - 20); log.append(["In your coat", "One bruised pear"]); log.append(["Anyone notice?", "Your manager"])
+	G.earn(snappedf(pay, .01), false, true); j.worked = G.s.day; G.s.flags.clocked = true; log.push_front(["Pay (into bank)", snappedf(pay, .01)]); log.append(["Boss's opinion", "%d%%" % int(j.perf)])
+	await UI.report("Shift done", log, UI.TEAL, "Friday night. Two days before the beep starts again."); G.check_goals(); await w.go_out()
+	UI.pad.tip("The night's yours. Follow the marker, or don't.", 6)
+func shiftlog() -> void:
+	var j: Dictionary = G.s.job; var c: Dictionary = DB.CAREERS.retail; var rt: float = c.ranks[j.rank][1]
+	await UI.report("Shift log", [["Mon to Thu", "36 hours"], ["Today", "9:00 to 18:00"], ["Rate", G.gbp(rt) + " an hour"], ["Breaks taken", "1 of 10"], ["Boss's opinion", "%d%%" % int(j.perf)], ["Next shift", "Monday 9:00"]], UI.TEAL, "%s, badge 0417" % G.s.name.to_upper())
+func bedsits() -> void: ## the cheapest rooms in town, from the window
+	var L: Array = w.town.buildings.filter(func(b): return b.price > 0 and b.kind != "flat" and b.tier > 0 and not G.s.props.has(str(b.id))); L.sort_custom(func(a, b): return a.price < b.price); L = L.slice(0, 12); var it := []
+	for b in L: it.append({t = b.addr.to_upper(), sub = "Rough end of town" if b.get("dodgy", false) else "Nice street", right = G.gbp(G.prop_price(b))})
+	var i := await UI.menu("Bedsits and studios", it, {hue = UI.TEAL, sub = "The cheapest dozen in Weymouth. Viewings through Hartley & Crumb.", w = .6})
+	if i >= 0: await _offer(L[i])
 func work(id: String) -> void:
 	var c: Dictionary = DB.CAREERS[id]
 	if G.s.job.id != id:
@@ -234,8 +260,15 @@ func cook(item: String) -> void:
 func style(kind: String) -> void:
 	var cost := 18.0 if kind == "hair" else 45.0
 	if not G.can_pay(cost): UI.toast("You need " + G.gbp(cost), UI.CORAL); return
-	var r = await Creator.open(G.s.look, kind, "PAY " + G.gbp(cost))
-	if r != null and G.pay(cost): G.s.look = r; w.player.dress(); G.s.needs.fun = minf(100, G.s.needs.fun + 12); UI.toast("Looking sharp." if kind == "hair" else "New threads.")
+	var l: Dictionary = G.s.look.duplicate(true); var f: Dictionary = l.get("fit", {}).duplicate(); var ks: Array = ["hair"] if kind == "hair" else ["jacket", "trim", "tee", "trousers", "trainers"]
+	while true:
+		var it := []; for k in ks: var n: Array = Look.FIT[k]; it.append({t = {hair = "COLOUR", jacket = "JACKET", trim = "PIPING", tee = "T-SHIRT", trousers = "TROUSERS", trainers = "TRAINERS"}[k], right = n[int(f.get(k, 0)) % n.size()][0]})
+		it.append({t = "PAY " + G.gbp(cost), sub = "Trim, wash and colour" if kind == "hair" else "Take the lot", col = UI.ACID}); l.fit = f
+		var i := await UI.menu("The usual?" if kind == "hair" else "Try it on", it, {look = l, sub = "Tap to change it. You only pay if you like it.", w = .5, hue = UI.TEAL})
+		if i < 0: return
+		if i == ks.size(): break
+		f = f.duplicate(); f[ks[i]] = (int(f.get(ks[i], 0)) + 1) % Look.FIT[ks[i]].size()
+	if G.pay(cost): G.s.look = l; w.player.dress(); G.add_xp("charisma", 15); G.s.needs.fun = minf(100, G.s.needs.fun + 12); UI.toast("Looking sharp." if kind == "hair" else "New threads.")
 func pawn() -> void:
 	while true:
 		var it := []; var ids := []

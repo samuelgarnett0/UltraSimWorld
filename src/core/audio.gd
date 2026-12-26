@@ -7,7 +7,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for n in ["Music", "Sfx"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), AudioEffectLowPassFilter.new()); AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0, false)
-	for k in ["tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "step", "alarm", "horn", "crash", "cuffs", "gull"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
+	for k in ["tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "step", "alarm", "horn", "crash", "cuffs", "gull", "flap", "coo"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Sfx"; add_child(p); pool.append(p)
 	ma = _mp("Music"); mb = _mp("Music")
 	for k in ["sea", "rain", "engine", "siren"]:

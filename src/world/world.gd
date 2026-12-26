@@ -8,13 +8,15 @@ var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var act
 var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}
 var gulls: Gulls
+var birds: Birds
+var drift: Drift
 var cam_yaw := 0.0; var cam_pitch := -.02; var cam_d := 3.4; var shake := 0.0; var live := false; var bust := 0.0; var hurt_flash := 0.0; var ctx_acts := []; var t := 0.0; var slow := 0.0; var cop_cd := 0.0; var mug_cd := 60.0; var fxq := []; var pops3 := []; var busyact := false; var weather_t := 0.0; var my_car: Car; var npc_scan := 0; var drive_xp := 0.0; var cam_over = null; var scan := 0
 
 func build() -> void:
 	G.world = self; town = Town.new(); add_child(town); town.build(); G.town = town
 	dn = DayNight.new(); add_child(dn); dn.town = town; cam = Camera3D.new(); add_child(cam); cam.far = 2600; cam.fov = 62; cam.near = .08; cam.current = true
 	player = Player.new(); player.w = self; add_child(player); player.dress(); acts = Acts.new(); acts.w = self; add_child(acts)
-	gulls = Gulls.new(); add_child(gulls)
+	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
 
 func populate(step := Callable()) -> void:
@@ -76,6 +78,7 @@ func _process(dt: float) -> void:
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
 	dn.apply(G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
 	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
+	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)
 	if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
 
@@ -181,12 +184,13 @@ func leave_car() -> void:
 func _drive(dt: float) -> void:
 	var c := player.car; var p := UI.pad; c.steer_in = p.move.x; c.throttle = 1.0 if p.held.has("gas") else 0.0; c.brake = 1.0 if p.held.has("brake") else 0.0; c.hand = p.held.has("hand") or p.held.has("jump")
 	var imp := c.drive_step(dt, G.lvl("driving")); player.global_position = c.global_position; c.lights(dn_night())
+	if imp > 5: birds.startle(c.global_position, 25.0)
 	if imp > 5: kick(clampf(imp * .02, .05, .4)); Au.play("crash", 1.0, linear_to_db(clampf(imp / 18.0, .2, 1)))
 	if imp > 14: player.hurt(imp * .5, c.global_position)
 	drive_xp += absf(c.speed) * dt
 	if drive_xp > 260: drive_xp = 0; G.add_xp("driving", 14)
 	if c.hp <= 0 and absf(c.speed) > .5: c.speed = move_toward(c.speed, 0, 10 * dt)
-	if p.take("horn"): Au.play("horn")
+	if p.take("horn"): Au.play("horn"); birds.startle(c.global_position, 16.0)
 	if p.take("exit") and absf(c.speed) < 9: leave_car(); return
 	for q in peds + [dazza]: if absf(c.speed) > 4 and q.visible and not (q.state in ["down", "dead", "tumble"]) and hits_car(c, q.global_position): _run_over(q, c)
 	for o in cops: if absf(c.speed) > 5 and o.visible and not (o.state in ["down", "dead"]) and hits_car(c, o.global_position): _run_over(o, c)
@@ -203,7 +207,9 @@ func crime(n: String, sev: float, radius := 22.0) -> bool:
 	G.commit(n, sev, seen)
 	if seen and G.stars() == 1 and not G.s.flags.has("tip_w"): G.s.flags.tip_w = true; UI.pad.tip("You've been seen. Get out of sight until the stars fade.", 6)
 	return seen
-func panic(p: Vector3, r: float) -> void: for q in peds: if q.visible and q.state in ["walk", "chat"] and q.global_position.distance_to(p) < r: q.state = "flee"; q.st = 1
+func panic(p: Vector3, r: float) -> void:
+	birds.startle(p, r)
+	for q in peds: if q.visible and q.state in ["walk", "chat"] and q.global_position.distance_to(p) < r: q.state = "flee"; q.st = 1
 func fighting() -> bool: return nearest_foe(7.0, false, true) != null
 func nearest_foe(r: float, aim: bool, hostile := false) -> Ped:
 	var b: Ped = null; var bs := 1e9; var pp := player.global_position; var f := -Basis(Vector3.UP, cam_yaw).z if aim else -player.global_basis.z
@@ -381,6 +387,7 @@ func _buttons() -> void:
 	elif p.take("map"): acts.run("map", null)
 	elif p.take("swap"): acts.swap()
 	p.hit.erase("ctx0"); p.hit.erase("ctx1")
+func on_shift() -> bool: return int(G.s.flags.get("onshift", -1)) == G.s.day and not G.s.flags.has("clocked") and open_now("costless")
 func _context() -> void:
 	var o := []; var pp := player.global_position
 	if player.car: pass
@@ -392,9 +399,13 @@ func _context() -> void:
 			if b.act in ["shop:chippy", "shop:cafe", "shop:kebab", "shop:offie", "pawn", "bank"] and burgle.is_empty(): o.append(["HOLD THEM UP", "holdup:" + in_key, b, UI.CORAL])
 		if in_key == "home" and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
+		var shift: bool = on_shift() and town.places.costless.pos.distance_to(pp) < 13.0
+		if shift: o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID])
 		for q in peds + cops + [dazza]:
 			if not q.visible: continue
 			var d: float = q.global_position.distance_to(pp)
+			if shift and o.size() == 1 and d < 6.0 and q in peds and q.state in ["walk", "chat"]: o.append(["PICKPOCKET", "pick", q, UI.CORAL])
+			if shift: continue
 			if d > 2.1 or o.size() > 1: continue
 			if q == dazza: o.append(["TALK TO DAZZA", "friend:dazza", q, Color("5fd35f")]); o.append(["DAZZA'S STOCK", "supplier", q, UI.PAPER])
 			elif q.state in ["down", "dead", "tumble"]: if not q.robbed: o.append(["GO THROUGH POCKETS", "rob", q, UI.CORAL])
@@ -406,6 +417,7 @@ func _context() -> void:
 				elif q.buyer and G.s.stash.values().any(func(v): return v > 0): o.append(["SELL TO THEM", "deal", q, Color("5fd35f")])
 				elif G.s.weapon != "" and not q.chatted: o.append(["CHAT", "chat", q, UI.PAPER]); o.append(["MUG THEM", "mug", q, UI.CORAL])
 				else: o.append(["CHAT", "chat", q, UI.PAPER])
+		if shift: o.append(["VIEW HOUSING (BEDSITS)", "bedsits", null, UI.TEAL]); o.append(["CHECK SHIFT LOG", "shiftlog", null, UI.PAPER])
 		if o.is_empty():
 			for k in town.places:
 				var pl: Dictionary = town.places[k]

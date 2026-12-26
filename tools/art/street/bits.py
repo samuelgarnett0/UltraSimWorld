@@ -71,6 +71,43 @@ def flygull(m): # wings along X; the shader beats them (kind 14)
         X = [.05, .30, .55, .80]; lead = [-.10, -.17, -.10, .10]; trail = [.12, .10, .10, .14]; cols = ['c9ced2', 'aab2b9', '98a1a9', '3a3f45']
         for i in range(3): a, b = (s * X[i], .03, lead[i]), (s * X[i + 1], .03, lead[i + 1]); c, d = (s * X[i + 1], .025, trail[i + 1]), (s * X[i], .025, trail[i]); m.add([a, b, c, d], [(0, 1, 2), (0, 2, 3)] if s > 0 else [(0, 2, 1), (0, 3, 2)], cols[i + (i == 2)]); m.add([a, b, c, d], [(0, 2, 1), (0, 3, 2)] if s > 0 else [(0, 1, 2), (0, 2, 3)], 'eceae4' if i < 2 else '5a6067')
     m.kind = 0
+def bird(m, body, back, neck, wing, tip, beak, leg, eye='1b1c20', bars=None, tail=None, plump=1.): # standing on the ground, facing -Z; the shader folds and beats the wings (kind 15). aux: .5 head, 1 wing, 1.5 legs
+    m.kind = 15; m.aux = 0.; m.push(0, .158, .012, 0, -12); m.ball((0, 0, 0), (.058 * plump, .060 * plump, .128), body, 11, 8); m.pop(); m.push(0, .186, .03, 0, -10); m.ball((0, 0, 0), (.046 * plump, .040, .105), back, 9, 6); m.pop(); m.ball((0, .178, -.070), (.046 * plump, .054, .054), neck, 9, 7)
+    t = tail or tip; [m.add([(-.024, .150 + d, .09), (.024, .150 + d, .09), (.040, .118 + d, .235), (-.040, .118 + d, .235)], F, t) for d, F in ((.004, [(0, 1, 2), (0, 2, 3)]), (0, [(0, 2, 1), (0, 3, 2)]))]
+    m.aux = .5; m.ball((0, .222, -.082), (.031, .046, .033), neck, 8, 6); m.ball((0, .258, -.100), (.029, .028, .034), body if body == 'f6f5f0' else sh(neck, .92), 9, 7); m.push(0, .252, -.128, 0, 0); m.lathe([(.0095, 0), (.007, .018), (0, .036)], beak, 5, (0, 0, 0), True, 2); m.pop(); [m.ball((q * .0265, .264, -.110), (.004, .0065, .0065), eye, 5, 4) for q in (-1, 1)]
+    m.aux = 1.5; [(m.tube([(q * .024, .115, .015), (q * .026, .055, .022), (q * .026, .006, .010)], .0052, leg, 4), m.tube([(q * .026, .005, .026), (q * .026, .005, -.030)], .0042, leg, 3), m.tube([(q * .044, .004, -.022), (q * .026, .005, .006), (q * .010, .004, -.022)], .0036, leg, 3)) for q in (-1, 1)]
+    m.aux = 1.; S_ = [0, .25, .5, .75, 1.]; X = [.045, .125, .205, .280, .345]; lead = [-.055, -.085, -.080, -.040, .030]; ch = [.150, .150, .135, .105, .035]
+    for q in (-1, 1):
+        for i in range(4):
+            for j in range(3):
+                c0, c1 = j / 3, (j + 1) / 3; P = [(q * X[k], .195 - .004 * c, lead[k] + ch[k] * c) for k, c in ((i, c0), (i + 1, c0), (i + 1, c1), (i, c1))]; U = [(S_[k], c) for k, c in ((i, c0), (i + 1, c0), (i + 1, c1), (i, c1))]; f = [(0, 1, 2), (0, 2, 3)] if q > 0 else [(0, 2, 1), (0, 3, 2)]
+                col = tip if i == 3 or (i == 2 and j > 0) else (bars if bars and j == 2 and i in (0, 1) else sh(wing, [1.06, 1., .93][j])); m.add(P, f, col, None, U); m.add([(x, y - .003, z) for x, y, z in P], [(a_, c_, b_) for a_, b_, c_ in f], sh(wing, 1.12) if i < 3 else sh(tip, 1.2), None, U)
+    m.kind = 0; m.aux = 0.
+@part
+def pigeon(m): bird(m, '9aa3ae', 'aab2bc', '5f7a78', 'a7afb9', '4b515b', '4a4644', 'c0645c', 'c9702e', '3f454f')
+@part
+def pigeon2(m): bird(m, '7b7470', '8d8681', '574f5c', '948c86', '3a3634', '4a4644', 'c0645c', 'c9702e', '554c48')
+@part
+def gull(m): bird(m, 'f6f5f0', 'c3c9ce', 'f6f5f0', 'b0b8bf', '30343a', 'e3a83c', 'd9a08c', tail='f1f0ea', plump=.95)
+@part
+def sparrow(m): bird(m, 'c9b9a2', '8a6a4c', '7d7166', '8f6b4a', '5b4636', '4a423c', '8a6a58', bars='d8c7ac', plump=1.12)
+@part
+def leaf(m): # a curled dry leaf, about 9 cm
+    P = [(0, .006, -.050), (.022, .016, -.028), (.030, .020, .002), (.018, .014, .030), (0, .004, .046), (-.018, .014, .030), (-.030, .020, .002), (-.022, .016, -.028)]; F = [(0, 1, 7), (1, 6, 7), (1, 2, 6), (2, 5, 6), (2, 3, 5), (3, 4, 5)]; m.add(P, F, 'b0713a'); m.add([(x, y - .001, z) for x, y, z in P], [f[::-1] for f in F], '8f5a30'); m.tube([(0, .004, .044), (.006, .012, .066)], .0016, '6a4527', 3)
+@part
+def leaf2(m): # a round one, still a bit green
+    n = 9; A_ = np.linspace(0, 6.283, n + 1)[:-1]; P = [(0, 0, 0)] + [(np.cos(a) * .030, .010 + .006 * np.sin(a * 2), np.sin(a) * .038) for a in A_]; F = [(0, 1 + (i + 1) % n, 1 + i) for i in range(n)]; m.add(P, F, 'a8953f'); m.add([(x, y - .001, z) for x, y, z in P], [f[::-1] for f in F], '7f7434')
+@part
+def packet(m): # an empty crisp packet
+    V = [(-.055, .004, -.075), (.055, .010, -.075), (.060, .004, 0), (.054, .012, .075), (-.055, .003, .075), (-.060, .012, 0), (0, .034, 0)]; F = [(0, 6, 1), (1, 6, 2), (2, 6, 3), (3, 6, 4), (4, 6, 5), (5, 6, 0)]; F = [f[::-1] for f in F]; m.add(V, F, '3f7fb0'); m.add([(x, -y * .4, z) for x, y, z in V], [f[::-1] for f in F], 'c9ced2'); [m.add([(-.055, .0045, z - .008), (.055, .0105, z - .008), (.055, .0105, z + .008), (-.055, .0045, z + .008)], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], 'e9e4d4') for z in (-.080, .080)]; m.ball((.004, .022, .008), (.026, .013, .026), 'e8c04a', 7, 4)
+@part
+def receipt(m): # till receipt
+    X = np.linspace(-.06, .06, 6); Y = .006 + .012 * np.sin(np.linspace(0, 5.5, 6)); [(m.add([(-.026, Y[i], X[i]), (.026, Y[i], X[i]), (.026, Y[i + 1], X[i + 1]), (-.026, Y[i + 1], X[i + 1])], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], 'ece8dc'), m.add([(-.018, Y[i] + .0008, X[i] + .006), (.012, Y[i] + .0008, X[i] + .006), (.012, Y[i] + .0010, X[i] + .010), (-.018, Y[i] + .0010, X[i] + .010)], [(0, 2, 1), (0, 3, 2)], '8d8f94')) for i in range(5)]
+@part
+def swan(m): # rides on the water line, y = 0
+    w = 'f5f4ee'; m.push(0, .13, .05, 0, -5); m.ball((0, 0, 0), (.24, .20, .52), w, 12, 8); m.pop(); m.tube([(0, .16, -.36), (0, .34, -.50), (0, .56, -.47), (0, .74, -.40), (0, .86, -.44), (0, .87, -.52)], .052, w, 8); m.ball((0, .865, -.55), (.050, .050, .085), w, 9, 7); m.push(0, .845, -.62, 0, 12); m.lathe([(.032, 0), (.030, .05), (.014, .12), (0, .125)], 'e08a3a', 6, (0, 0, 0), True, 2); m.pop(); m.ball((0, .872, -.612), (.026, .022, .030), '24252a', 6, 5); [m.ball((q * .040, .878, -.585), .010, '1b1c20', 5, 4) for q in (-1, 1)]
+    for q in (-1, 1): m.push(q * .16, .26, .10, q * -7, -10, q * 16); m.ball((0, 0, 0), (.080, .165, .42), 'fbfaf5', 10, 8); [m.ball((q * .02, .02 - .05 * i, .18 + .05 * i), (.055, .06, .30), sh(w, .97 - .03 * i), 7, 5) for i in range(3)]; m.pop()
+    m.push(0, .20, .55, 0, -22); m.ball((0, 0, 0), (.10, .045, .17), w, 8, 5); m.pop()
 def hull(m, L, bw, col, deck='b99a72'):
     n = 9; T = np.linspace(0, 1, n); V = [];
     for t in T: w = bw * np.sin(np.pi * (t * .86 + .14) ** .75) ** .8 if t < .999 else .02; w = max(w, .03); h_ = .85 + .35 * t ** 2; z = L * (.5 - t); V.append([(-w, h_, z), (-w * .92, h_ * .45, z + .1), (-w * .30, -.35, z + .3 * t), (w * .30, -.35, z + .3 * t), (w * .92, h_ * .45, z + .1), (w, h_, z)])

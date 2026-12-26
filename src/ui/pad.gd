@@ -97,7 +97,7 @@ func _draw() -> void:
 	# current job
 	var g: Array = G.goal(G.s.track)
 	if not g.is_empty():
-		var head := "CURRENT JOB:" if g[0] == "shift1" or g[1] == "MONEY" else "CURRENT GOAL:"; var nm: String = str(g[2]) + (" (%s/hr)" % G.gbp(DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][1]) if g[0] == "shift1" and G.s.job.id != "" else "")
+		var head := "CURRENT JOB:" if g[0] in ["shift1", "clockout"] or g[1] == "MONEY" else "CURRENT GOAL:"; var nm: String = str(g[2]) + (" (%s/hr)" % G.gbp(DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][1]) if g[0] in ["shift1", "clockout"] and G.s.job.id != "" else "")
 		UI.bar(self, Rect2(0, 80, tl + _w(UI.F_BOLD, head, 17) + 18, 24), blk, 1); _text(UI.F_BOLD, Vector2(tl, 98), head, 17, UI.ACID); w = _w(UI.F_BOLD, nm, 20); var room := minf(330.0, s.x * .30); var ln := PackedStringArray(); var cur := ""
 		for wd in g[3].split(" "): 
 			if cur != "" and _w(UI.F_BODY, cur + " " + wd, 17) > room: ln.append(cur); cur = wd
@@ -148,7 +148,7 @@ func _tag() -> void: ## name tag over the nearest door
 	if best == "": return
 	var pl: Dictionary = w.town.places[best]; var wp: Vector3 = pl.pos + Vector3(0, 2.2, 0) - pl.out * .6; if w.cam.is_position_behind(wp): return
 	var p: Vector2 = w.cam.unproject_position(wp) * (size / Vector2(w.get_viewport().get_visible_rect().size)); var a := smoothstep(15.0, 12.0, bd); var nm: String = pl.name.to_upper(); var act := ("Go in" if w.open_now(best) or best == "flat" else "Shut till %d:00" % (World.HOURS[best][0] % 24)) if Interior.has(best) or best == "flat" else ""
-	if best == "costless" and w.open_now(best): act = "Start shift / Shop"
+	if best == "costless" and w.open_now(best): act = "Resume Shift / Clock Out" if w.on_shift() else "Start shift / Shop"; nm = "WEYMOUTH SUPERMARKET"
 	var w1 := _w(UI.F_TITLE, nm, 18) + 22; var w2 := _w(UI.F_BODY, act, 17) + 28; var W := maxf(w1, w2 if act != "" else 0.0) + 28; var r := Rect2(p.x - W * .5, p.y - 26, W, 54 if act != "" else 32); r.position.x = clampf(r.position.x, UI.margin(), size.x - W - UI.margin())
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(.02, .025, .03, .76 * a); sb.set_corner_radius_all(6); draw_style_box(sb, r); var c := r.position + Vector2((W - w1) * .5 + 6, 17); draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), Color("4fb4e6", a)); _text(UI.F_TITLE, c + Vector2(14, 6.4), nm, 18, Color(UI.PAPER, a))
 	if act != "": var q := r.position + Vector2((W - w2) * .5 + 9, 38); draw_arc(q, 8.5, 0, TAU, 24, Color(UI.RING[0], a), 1.6, true); _text(UI.F_BOLD, q + Vector2(-4.2, 4.4), "A", 12, Color(UI.RING[0], a)); _text(UI.F_BODY, q + Vector2(17, 6), act, 17, Color(UI.PAPER, a))

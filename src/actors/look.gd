@@ -21,6 +21,13 @@ const VOICE_N := ["Low", "Mid", "High", "Gravelly"]
 const EYE_P := [[0.0235, 0.0172, 0.12, 1.0], [0.0245, 0.0132, 0.34, 1.0], [0.0235, 0.0118, -0.06, 0.6], [0.0250, 0.0145, 0.5, 1.5], [0.0230, 0.0182, -0.1, 1.2], [0.0235, 0.0125, 0.15, 0.9]]
 
 ## The lead has one face: his own.
+const FIT := { # what the shops will change on him: part -> [[name, colours for the numbered cloth slots]]
+	jacket = [["Midnight", {}], ["Black", {0: "26272d", 1: "1b1c21"}], ["Slate", {0: "566173", 1: "363f4e"}], ["Deep plum", {0: "4a3650", 1: "33253a"}], ["Bottle green", {0: "2f4a43", 1: "21342f"}], ["Storm grey", {0: "7a828e", 1: "4d535e"}]],
+	trim = [["Cyan", {}], ["Ice", {2: "cfe8f2"}], ["Electric blue", {2: "3f7fe0"}], ["Violet", {2: "8f6be0"}], ["Mint", {2: "58cfa0"}], ["Signal red", {2: "d8485a"}]],
+	tee = [["White", {}], ["Black", {3: "2a2b31"}], ["Sky", {3: "a9cfe2"}], ["Grey marl", {3: "b3b8c0"}]],
+	trousers = [["Charcoal", {}], ["Navy", {4: "2a3348"}], ["Stone", {4: "a39a8a"}], ["Washed denim", {4: "566f8c"}]],
+	trainers = [["White", {}], ["Black", {5: "33353c", 6: "e4e7ec"}], ["Blue", {5: "3f6fa8"}], ["Teal", {5: "3fa0a8"}]],
+	hair = [["Blue-black", []], ["Black", ["1e2027", "59616f"]], ["Dark brown", ["4a372f", "a08370"]], ["Silver", ["b9c0ca", "f2f6fa"]], ["Royal blue", ["2f4f93", "7fb2ee"]], ["Violet", ["54407f", "b79be6"]]]}
 static func lead() -> Dictionary: var l := default(); l.hero = true; l.sex = 0; l.height = .62; return l
 static func default() -> Dictionary:
 	return {sex = 0, height = 0.5, weight = 0.35, muscle = 0.35, skin = 1, jaw = 0.45, eyes = 0, eye_col = 3, brow = 0, mouth = 0.5,

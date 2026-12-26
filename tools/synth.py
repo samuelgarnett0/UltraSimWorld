@@ -138,6 +138,7 @@ def fx():
     t = T(.35); S['door'] = nz(.35, 120, 1600) * (np.exp(-t * 60) + np.where(t > .13, np.exp(-(t - .13) * 34), 0)) * .9; S['step'] = nz(.07, 180, 1500) * np.exp(-T(.07) * 70) * .4; t = T(1.6); S['alarm'] = np.sign(np.sin(2 * np.pi * np.where((t * 5) % 1 < .5, 1250, 960) * t)) * .13; t = T(.45); S['horn'] = np.tanh(sum(np.sin(2 * np.pi * q * n * t) / n for q in (392, 494) for n in range(1, 6))) * env(t, .02, 0, .05, .45) * .4
     t = T(.9); S['crash'] = np.tanh(nz(.9, 80, 6000) * np.exp(-t * 8) * 2) * .7 + sum(np.sin(2 * np.pi * q * t) * np.exp(-t * 14) for q in (817, 1343, 2210)) * .1; S['cuffs'] = sum(np.pad(nz(.04, 2500, 9000) * np.exp(-T(.04) * 90), (int(d * SR), SR))[:int(.6 * SR)] for d in (0, .05, .09, .3, .34, .37)) * .8; t = T(1.1)
     S['gull'] = sum(np.pad(np.sin(2 * np.pi * np.cumsum(1500 + 700 * np.sin(np.pi * T(.26) / .26)) / SR) * np.sin(np.pi * T(.26) / .26), (int(d * SR), SR * 2))[:len(t)] for d in (0, .3, .58)) * .16
+    S['flap'] = sum(np.pad(nz(.07, 350, 3800) * np.sin(np.pi * T(.07) / .07) ** 2 * (.9 - .075 * i), (int((.085 * i + .006 * (i % 3)) * SR), SR))[:int(1.0 * SR)] for i in range(10)) * .55; cu = lambda d, f0: np.sin(2 * np.pi * np.cumsum(f0 + 55 * np.sin(np.pi * T(d) / d)) / SR) * np.sin(np.pi * T(d) / d) ** .7 * (1 + .35 * np.sin(2 * np.pi * 27 * T(d))); S['coo'] = np.concatenate([cu(.26, 330), np.zeros(int(.05 * SR)), cu(.52, 395), np.zeros(int(.06 * SR)), cu(.30, 335)]) * .20
     for k, x in S.items(): wr('s_' + k, np.clip(x, -1, 1), .4)
 def loops():
     n = SR * 8; t = np.arange(n) / SR

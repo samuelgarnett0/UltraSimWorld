@@ -40,6 +40,17 @@ func t_move() -> void:
 		ok(w.ctx_acts.any(func(c): return c[1].ends_with(k) or c[1] == "shut" or c[1] == "flat"), "door works: " + k, [w.player.global_position, p.pos, w.ctx_acts.map(func(c): return c[0])])
 	# climb the outside stairs on foot
 	var f: Dictionary = w.town.places.flat; ok(f.pos.y > 2.5, "flat is upstairs", f.pos)
+func t_birds() -> void:
+	await street(); G.s.min = 14 * 60; w.dn.rainy = 0; w.dn.wet = 0; await wait(4)
+	var up := func() -> int: return w.birds.b.filter(func(q): return q.st == "fly").size()
+	ok(w.birds.b.filter(func(q): return q.st == "ground").size() >= 6, "birds on the pavement"); ok(w.birds.b.any(func(q): return q.st == "perch"), "gulls sat on the lamps")
+	var f: Dictionary = w.birds.flocks[0]; var me := w.player.global_position; f.c = me + Vector3(2.5, 0, 0); for q in w.birds.b: if q.fl == 0: q.p = me + Vector3(2.5 + randf(), 0, randf()); q.p.y = Town.height(q.p.x, q.p.z); q.st = "ground"; q.erase("land")
+	await wait(2.0); var pecks := 0; for q in w.birds.b: pecks += q.n if q.fl == 0 else 0
+	ok(pecks > 6, "they peck about", pecks); w.birds.startle(me, 9.0); await wait(.3); ok(up.call() >= 7, "a fright sends them up", up.call()); await wait(1.0); ok(w.birds.b.filter(func(q): return q.fl == 0).all(func(q): return q.p.y > Town.height(q.p.x, q.p.z) + 1.0), "well off the ground")
+	await wait(16.0); ok(w.birds.b.filter(func(q): return q.fl == 0 and q.st == "ground").size() >= 5, "and they come back down", w.birds.b.filter(func(q): return q.fl == 0).map(func(q): return [q.st, snappedf(q.t, .1), q.has("land")]))
+	ok(w.birds.b.filter(func(q): return q.st == "ground").all(func(q): return absf(q.p.y - Town.height(q.p.x, q.p.z)) < .2), "feet on the floor"); ok(w.drift.b.filter(func(q): return q.m.visible).size() > 10, "leaves about", w.drift.b.filter(func(q): return q.m.visible).size())
+	var p0: Array = w.drift.b.map(func(q): return q.p); await wait(14.0); var mv := 0; for i in p0.size(): mv += int(p0[i].distance_to(w.drift.b[i].p) > .4)
+	ok(mv > 5, "wind moves them", mv)
 func t_drive() -> void:
 	await street(); var c := Car.make("hatch"); w.add_child(c); c.town = w.town
 	for q in w.cars: q.global_position = Vector3(0, -80, 0); q.mode = "off"
@@ -156,7 +167,11 @@ func t_story() -> void:
 	while t < 40 and not (w.live and G.running): 
 		if UI.auto.is_empty(): UI.auto = [0]
 		await wait(.1); t += .1
-	ok(w.live and w.inside != null, "intro ends in the flat", [w.live, w.inside, UI.depth]); ok(G.s.path != "", "path chosen", G.s.path); ok(G.has_save(), "autosaved"); UI.auto = []; await idle()
+	ok(w.live and w.inside == null and w.player.global_position.distance_to(w.town.places.costless.pos) < 13, "intro ends outside the shop", [w.live, w.inside, w.player.global_position]); ok(G.s.path != "", "path chosen", G.s.path); ok(G.has_save(), "autosaved"); UI.auto = []; await idle()
+	ok(G.s.day == 4 and G.s.cash == 8.45 and w.on_shift() and G.s.track == "clockout", "Friday, quarter past five", [G.s.day, G.s.cash, G.s.track]); w._context(); ok(w.ctx_acts.size() >= 3 and w.ctx_acts[0][1] == "shiftend", "shift choices offered", w.ctx_acts.map(func(a): return a[0]))
+	var bk: float = G.s.bank; await act("shiftend", null, [0, .9]); ok(G.s.bank > bk + 80 and G.s.flags.has("clocked") and "clockout" in G.s.goals and G.s.track != "clockout", "first shift finished", [G.s.bank, G.s.track, G.clock()]); ok(w.inside == null and not w.on_shift(), "back on the street"); await act("shiftlog"); await act("bedsits", null, [-1])
+	var old: Dictionary = G.s.duplicate(true); G.s.v = 1; G.s.bank = 100.0; G.s.props = {"5": {addr = "1 Gone Street", price = 90000.0, mort = 40000.0, let = false, tier = 1, kind = "terrace"}}; G.s.home = 5; G.save(); G.s = G.fresh(); G.load_save(); ok(G.s.props.is_empty() and G.s.home == -1 and absf(G.s.bank - 50100.0) < 1.0, "old homes bought back", [G.s.props, G.s.home, G.s.bank]); G.s = old
+	G.s.cash = 100.0; await act("style:clothes", null, [0, 1, 5]); ok(int(G.s.look.fit.jacket) == 1 and int(G.s.look.fit.trim) == 1 and G.s.cash == 55.0, "new clothes", [G.s.look.get("fit"), G.s.cash]); await act("style:hair", null, [0, 1])
 	G.s.cash = 77.5; G.s.quals = ["gcse"]; G.s.look.hair = 5; G.save(); var before: Dictionary = G.s.duplicate(true); G.s = G.fresh(); ok(G.load_save(), "loads"); ok(G.s.cash == 77.5 and G.s.quals == ["gcse"] and G.s.look.get("hero", false), "save round trip", G.s.cash)
 	for k in before: ok(G.s.has(k), "save keeps " + k)
 	await w.go_out(); G.save(); UI.auto = []; m.resume(); await wait(1.5); ok(w.player.global_position.y < 60 and w.player.visible, "resumes outside", w.player.global_position)

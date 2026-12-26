@@ -9,6 +9,7 @@ signal wanted_change()
 signal hour(h: int)
 
 const SAVE := "user://save.json"
+const SAVE_V := 2
 const MONTHS := ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 const DAYS := ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 var s := {}
@@ -21,11 +22,11 @@ var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true}
 var _last_h := -1
 
 func fresh() -> Dictionary:
-	return {v = 1, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
+	return {v = SAVE_V, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 34.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
 		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 1, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
-		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = ""}
+		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth"}
 
 func _ready() -> void:
 	s = fresh()
@@ -247,7 +248,8 @@ func check_goals() -> void:
 		if e.parse(g[6], ["wanted"]) != OK: continue
 		var ok = e.execute([wanted], self)
 		if ok is bool and ok:
-			s.goals.append(g[0]); s.bank += g[5]; say("GOAL: %s  +%s" % [g[2], gbp(g[5])], Color("19d3c5")); Au.play("goal")
+			s.goals.append(g[0]); s.bank += g[5]
+			if g[5] > 0: say("GOAL: %s  +%s" % [g[2], gbp(g[5])], Color("19d3c5")); Au.play("goal")
 			if s.track == g[0]: _next_track(g[1])
 func _next_track(path: String) -> void:
 	for pass_n in 2:
@@ -276,12 +278,18 @@ func load_save() -> bool:
 		if d.has(k):
 			if b[k] is Dictionary and d[k] is Dictionary and k in ["needs", "stats", "stash", "job", "course", "friends"]: b[k].merge(d[k], true)
 			else: b[k] = d[k]
-	b.look = Look.lead(); b.name = "Aethel" # one lead character: older saves carry on as him
+	var fit: Dictionary = d.look.get("fit", {}) if d.get("look") is Dictionary else {}; b.look = Look.lead(); if not fit.is_empty(): b.look.fit = fit
+	b.name = "Aethel" # one lead character: older saves carry on as him
 	for k in ["day", "home", "food"]: b[k] = int(b[k])
 	for k in b.stash: b.stash[k] = int(b.stash[k])
 	for k in b.friends: b.friends[k][0] = int(b.friends[k][0]); b.friends[k][2] = int(b.friends[k][2])
 	for k in ["rank", "worked", "missed"]: b.job[k] = int(b.job[k])
 	b.course.done = int(b.course.done)
+	if int(d.get("v", 1)) < 2: # the streets were rebuilt: old front doors no longer exist, so every home is bought back at full price
+		for id in b.props: b.bank += maxf(0.0, float(b.props[id].price) - float(b.props[id].mort))
+		b.props = {}; b.home = -1; b.furn = {}; b.pos = [0, 0, 0]; b.flags.erase("short"); b.flags.erase("wp"); b.seen = ""
+		for k in b.flags.keys(): if str(k).length() > 1 and str(k)[0] == "b" and str(k).substr(1).is_valid_int(): b.flags.erase(k)
+	b.v = SAVE_V
 	s = b; wanted = 0.0; charges.clear(); return true
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED and running: save()
