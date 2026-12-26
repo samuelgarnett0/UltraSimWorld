@@ -8,6 +8,7 @@ uniform vec4 pat[16];                   // x pattern (-1 leaves the piece off), 
 uniform vec3 recolour = vec3(0.0, 0.0, 1.0); // piping, trainers, does the piping glow at night
 uniform vec4 patc[16] : source_color;
 uniform sampler2D atlas : source_color, filter_linear_mipmap_anisotropic;
+uniform sampler2D folds : filter_linear_mipmap_anisotropic, hint_default_black; // drawn folds: shade, pen, light. tools/art/hero/clothpaint.py
 uniform vec4 cap_a[8]; // limbs that throw shadows, world space, w radius
 uniform vec4 cap_b[8]; // w: which limb's own cloth ignores it
 uniform vec3 sh3 = vec3(0.0); // how much of the sun is blocked at his feet, waist and head
@@ -55,6 +56,7 @@ void fragment() {
 		else if (pp.x < 7.5) { c = mix(c, k, 0.34 * smoothstep(0.35, 0.75, vn(u * vec2(7.0, 4.0))) + 0.16 * vn(u * vec2(260.0, 40.0))); }
 		else { float a = band(u.x * z, 0.25), b = band(u.y * z, 0.25); c = mix(c, k, a * 0.42 + b * 0.42); c = mix(c, vec3(0.92), max(band(u.x * z + 0.5, 0.02), band(u.y * z + 0.5, 0.02)) * 0.35); }
 	}
+	vec3 fo = vec3(0.0); if (UV.x >= 0.0) fo = texture(folds, UV).rgb;
 	if (UV.x >= 0.0) { vec4 t = texture(atlas, UV); float cy = smoothstep(0.10, 0.25, min(t.g, t.b) - t.r); float lm = dot(t.rgb, vec3(0.3, 0.6, 0.1));
 		t.rgb = mix(t.rgb, base[2].rgb * clamp(lm / 0.36, 0.55, 1.35), cy * recolour.x);
 		if (m == 5) t.rgb = mix(t.rgb, base[5].rgb * clamp(0.62 + lm * 3.0, 0.6, 1.1), recolour.y * (1.0 - cy) * (1.0 - smoothstep(0.10, 0.25, lm)));
@@ -67,22 +69,16 @@ void fragment() {
 	ROUGHNESS = 1.0; METALLIC = 0.0; NORMAL = n;
 	float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw);
 	AO = mix(0.55, 1.0, smoothstep(0.10, 0.80, ao)) * mix(0.90, 1.02, wn.y * 0.5 + 0.5); AO_LIGHT_AFFECT = 0.0;
-	float k = dot(wn, K) - (1.0 - ao) * 0.60; float cs = caps(wpos, K); k = mix(min(k, -0.30), k, cs); float f = form(k, 0.05, 0.60); float day = mix(1.0, 0.30, night);
+	float k = dot(wn, K) - (1.0 - ao) * 0.60; float cs = caps(wpos, K); k = mix(min(k, -0.30), k, cs); float f = form(k, 0.02, 0.86); float lum = dot(c, vec3(0.3, 0.6, 0.1)); f *= 1.0 - fo.r * mix(0.70, 0.88, lum); c *= 1.0 - fo.r * (1.0 - smoothstep(0.0, 0.5, f)) * 0.20; c *= 1.0 - fo.g * mix(0.55, 0.70, lum); c += (c * 0.45 + 0.018) * fo.b * (1.0 - lum) * (0.35 + 0.65 * f); float day = mix(1.0, 0.30, night);
 	vec3 e = rim(c, wn, K, nv, ao) * day; vec3 lit = cloth_tone(c, f); float hl = pow(clamp(dot(wn, normalize(K + vw)), 0.0, 1.0), 14.0); lit += (c * 0.5 + 0.035) * spec * smoothstep(0.35, 0.85, hl) * f * 0.8; // nylon and leather catch the light
 	ALBEDO = lit; e += c * glow * mix(0.08, 1.35, night);
 	if (kind == 1.0) { vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; e += c * day * (smoothstep(-0.05, 0.02, r.y) * 0.30 + smoothstep(0.55, 0.60, r.y) * 0.45); }
 	EMISSION = mix(e, flash.rgb, flash.a);
 	if (!FRONT_FACING) { NORMAL = -n; ALBEDO = c * 0.10 + vec3(0.004, 0.006, 0.010); EMISSION = flash.rgb * flash.a; spec = 0.0; } // up a sleeve, inside a collar
 }
-void light() {
-	float at = ATTENUATION; float cs = 1.0;
-	if (LIGHT_IS_DIRECTIONAL) { float h = wpos.y - y0; at = 1.0 - mix(mix(sh3.x, sh3.y, clamp(h / 0.95, 0.0, 1.0)), sh3.z, clamp((h - 0.95) / 0.75, 0.0, 1.0)); cs = caps(wpos, (INV_VIEW_MATRIX * vec4(LIGHT, 0.0)).xyz); }
-	float nl = dot(NORMAL, LIGHT) - (1.0 - ao) * 0.55;
-	float aa = fwidth(nl) + 0.02;
-	float l1 = smoothstep(0.05 - aa, 0.05 + aa, nl) * cs; // the drawn edge
-	float l2 = smoothstep(0.05, 0.75, nl) * cs;           // painted roll-off inside it
-	vec3 col = vec3(mix(l1, l2, 0.45) * 1.10);
-	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0);
-	col += (0.8 + 0.035 / max(ALBEDO, vec3(0.02))) * spec * smoothstep(0.55, 0.95, pow(nh, kind == 1.0 ? 60.0 : 10.0)) * l1;
+void light() { // folds, form and the shade of his own limbs are drawn above; the sun sets how bright and what colour
+	float at = ATTENUATION * smoothstep(-0.30, 0.55, dot(NORMAL, LIGHT));
+	if (LIGHT_IS_DIRECTIONAL) { float h = wpos.y - y0; at = (1.0 - mix(mix(sh3.x, sh3.y, clamp(h / 0.95, 0.0, 1.0)), sh3.z, clamp((h - 0.95) / 0.75, 0.0, 1.0))) * mix(0.72, 1.0, smoothstep(-0.55, 0.35, dot(NORMAL, LIGHT))); }
+	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0); vec3 col = vec3(1.0) + (0.8 + 0.035 / max(ALBEDO, vec3(0.02))) * spec * smoothstep(0.55, 0.95, pow(nh, kind == 1.0 ? 60.0 : 10.0));
 	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI * at * (LIGHT_IS_DIRECTIONAL ? SUN_SHARE : 1.0) * (1.0 - flash.a);
 }
