@@ -40,7 +40,7 @@ func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, size), Color("14306a")); var tw := w.town; var land := PackedVector2Array(); var z := -430.0
 	while z <= 420: land.append(pt(Vector3(Town.esp(z), 0, z))); z += 25
 	land.append(pt(Vector3(-1200, 0, 420))); land.append(pt(Vector3(-1200, 0, -430))); draw_colored_polygon(land, UI.INK); UI.dots(self, Rect2(0, 0, size.x, size.y), Color(UI.TEAL, .06), 26)
-	for b in tw.blocks: draw_rect(Rect2(pt(Vector3(b.position.x, 0, b.position.y)), b.size * k), Color("1c2550"))
+	for b in tw.blocks: if b.rect.size.x > 20.0: draw_rect(Rect2(pt(Vector3(b.rect.position.x, 0, b.rect.position.y)), b.rect.size * k), Color("1c2550"))
 	for b in tw.buildings:
 		var o: Vector3 = b.out; var p: Vector3 = b.pos - o * (float(b.d) * .5); var ex := Vector2(b.d if absf(o.x) > .5 else b.w, b.w if absf(o.x) > .5 else b.d) * k; draw_rect(Rect2(pt(p) - ex * .5, ex), UI.TEAL if G.s.props.has(str(b.id)) else Color("34407c"))
 	for i in tw.nodes.size(): for j in tw.adj[i]: if j > i: draw_line(pt(tw.nodes[i]), pt(tw.nodes[j]), Color("5d6ab0"), 7 * k)

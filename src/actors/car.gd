@@ -178,7 +178,7 @@ func traffic_step(dt: float, blockers: Array) -> void:
 	t += speed * dt
 	if t >= elen - 3.0:
 		var opts := []
-		for x in town.adj[node_b]: if x != node_a: opts.append(x)
+		for x in town.tadj[node_b]: if x != node_a: opts.append(x)
 		if opts.is_empty(): opts = [node_a]
 		var nx: int = opts.pick_random(); node_a = node_b; node_b = nx; elen = town.nodes[node_a].distance_to(town.nodes[node_b]); t = 3.0
 		a = town.nodes[node_a]; b = town.nodes[node_b]; d = (b - a).normalized()

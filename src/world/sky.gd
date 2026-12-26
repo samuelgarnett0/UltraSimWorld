@@ -17,13 +17,13 @@ var town: Town
 const K := [ # hour, top, mid, low, sun colour, sun energy, ambient, amb energy, night
 	[0.0, "0a1430", "13264c", "23486c", "a4c0f0", .34, "3f5a88", 1.05, 1.0],
 	[5.0, "14264a", "2b466f", "5f7f9c", "a4c0f0", .32, "4a6690", 1.05, 1.0],
-	[6.6, "7ba3c4", "c9d3d8", "f3dcc4", "ffd9b0", .62, "9aa6bc", 1.15, .35],
-	[8.5, "a3c8de", "cbe0eb", "ecf3f5", "fff0da", .74, "b0bacb", 1.24, 0.0],
-	[13.0, "98c3de", "c8e0ec", "ecf4f6", "fff8ec", .80, "b3becf", 1.26, 0.0],
-	[16.2, "a5cadf", "d0e3ea", "edf3f3", "fff0d8", .76, "b0b9c9", 1.24, 0.0],
-	[18.2, "6f8fb8", "c3bcc6", "f2cfae", "ffc48a", .66, "949cba", 1.16, .25],
-	[19.6, "233d6b", "4f6c96", "c39a98", "b0b4ea", .40, "566fa0", 1.10, .85],
-	[21.0, "0a1430", "13264c", "23486c", "a4c0f0", .34, "3f5a88", 1.05, 1.0],
+	[6.6, "7ba3c4", "c9d3d8", "f3dcc4", "ffd9b0", .40, "c4c4cc", 1.0, .30],
+	[8.5, "b4d3e2", "d2e4eb", "eef4f6", "fff0da", .42, "d4d4d8", 1.0, 0.0],
+	[13.0, "aed0e2", "d0e4ec", "eff5f7", "fff8ec", .46, "d8d9dc", 1.0, 0.0],
+	[17.8, "bcd7e3", "d4e6ec", "eef4f5", "fff1dc", .43, "d8d5d3", 1.0, 0.0],
+	[19.3, "7f9dc0", "d2c5c6", "f5d2ac", "ffbe80", .50, "b4aeba", 1.02, .22],
+	[20.3, "2b4775", "6d7fa0", "d09a90", "c4a8c8", .34, "7484ae", 1.05, .72],
+	[21.4, "0a1430", "13264c", "23486c", "a4c0f0", .34, "3f5a88", 1.05, 1.0],
 	[24.0, "0a1430", "13264c", "23486c", "a4c0f0", .34, "3f5a88", 1.05, 1.0]]
 
 func _ready() -> void:
@@ -59,14 +59,15 @@ func apply(hour: float, focus: Vector3) -> void:
 	var cl: Color = mx.call(3).lerp(Color.WHITE, .55 * (1.0 - night)); if night > .6: cl = mx.call(2).lightened(.18)
 	sm.set_shader_parameter("cloud", cl.lerp(grey.lightened(.2), g * .8)); sm.set_shader_parameter("cloud_sh", mx.call(2).lerp(mx.call(1), .35).lerp(grey.darkened(.15), g * .7))
 	sm.set_shader_parameter("cover", lerpf(.55, 1.0, g)); sm.set_shader_parameter("stars", smoothstep(.6, 1.0, night) * (1.0 - g)); sm.set_shader_parameter("moon", smoothstep(.7, 1.0, night) * (1.0 - g)); sm.set_shader_parameter("sun_col", mx.call(4) * (1.0 - g))
-	var day_t := clampf((hour - 5.6) / 14.4, 0, 1); var az := lerpf(-1.25, 1.35, day_t); var el := sin(day_t * PI) * .85 + .16
-	var dir := Vector3(-sin(az), 0, .55).normalized() * cos(el) + Vector3(0, sin(el), 0)
+	var day_t := clampf((hour - 5.6) / 14.8, 0, 1); var az := lerpf(-1.15, -.62, day_t) # the light always comes over the bay, so the high street keeps its long soft shadows
+	var el := sin(day_t * PI) * .85 + .16
+	var dir := Vector3(-sin(az), 0, .72).normalized() * cos(el) + Vector3(0, sin(el), 0)
 	if night > .7: dir = Vector3(.55, .62, .35).normalized()
 	sm.set_shader_parameter("sun", dir if night <= .7 else Vector3(0, -1, 0))
 	sun.look_at_from_position(focus + dir * 40.0, focus, Vector3.UP)
 	sun.light_color = mx.call(4).lerp(Color("c8d0e8"), g * .8); sun.light_energy = lerpf(a[5], b[5], t) * lerpf(1.0, .45, g)
 	env.ambient_light_color = mx.call(6).lerp(Color("8a94b8"), g * .4 * (1.0 - night)); env.ambient_light_energy = lerpf(a[7], b[7], t) * lerpf(1.0, 1.15, g)
-	env.fog_light_color = mx.call(3).lerp(mx.call(2), .45).lerp(grey, g * .8); env.fog_depth_begin = lerpf(lerpf(18, 40, night), 8, g); env.fog_depth_end = lerpf(lerpf(520, 800, night), 260, g)
+	env.fog_light_color = mx.call(3).lerp(mx.call(2), .45).lerp(grey, g * .8); env.fog_depth_begin = lerpf(lerpf(18, 40, night), 8, g); env.fog_depth_end = lerpf(lerpf(360, 800, night), 220, g)
 	if indoor:
 		sun.light_energy = .62; sun.light_color = Color("fff3e0"); sun.look_at_from_position(focus + Vector3(5, 12, 4), focus, Vector3.UP); env.ambient_light_color = Color("b4bccb"); env.ambient_light_energy = 1.15; night = 0.0
 		env.background_mode = Environment.BG_COLOR; env.background_color = Color("0b1029"); env.fog_enabled = false

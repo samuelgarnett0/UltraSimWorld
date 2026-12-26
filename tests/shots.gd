@@ -15,6 +15,10 @@ func _ready() -> void:
 func street(w: World, k := "costless", back := 9.0) -> void:
 	w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = atan2(p.out.x, p.out.z); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
 func s_foot(w: World) -> void: await street(w)
+func s_target(w: World) -> void: # the reference picture: St. Mary Street, a quarter past five
+	w.start(false); w.place(Vector3(-2.5, 0, 79.8)); w.cam_yaw = PI; w.cam_pitch = 0.0; w.player.rotation.y = PI; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45; for i in 60: await get_tree().process_frame
+func s_street(w: World) -> void: # KEY: x,z,yaw degrees[,hour]
+	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(Vector3(float(q[0]), 0, float(q[1]))); w.cam_yaw = deg_to_rad(float(q[2])); w.cam_pitch = 0.0; w.player.rotation.y = w.cam_yaw; G.s.min = (float(q[3]) if q.size() > 3 else 14.0) * 60; for i in 60: await get_tree().process_frame
 func s_flat(w: World) -> void: await street(w, "flat", 9)
 func s_home(w: World) -> void: w.start(true); for i in 40: await get_tree().process_frame
 func s_title(_w: World) -> void: m.title(); for i in 60: await get_tree().process_frame
@@ -74,3 +78,10 @@ func s_hero(w: World) -> void:
 	for c in w.peds: c.visible = false
 	var tg := p.global_position + Vector3(0, ty, 0); var dir := Vector3(-sin(p.rotation.y + yaw), .06, -cos(p.rotation.y + yaw)).normalized(); var dist := sp * .5 / tan(deg_to_rad(14)); w.cam_over = [Transform3D(Basis(), tg + dir * dist).looking_at(tg), 28.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 28.0; UI.hud.visible = false
 	for i in 60: await get_tree().process_frame
+
+## One modelled street piece on its own. KEY: file,name,yaw,distance,height[,lod]
+func s_part(w: World) -> void:
+	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var g := MeshInstance3D.new(); g.mesh = Street.mesh(q[0], q[1], int(q[5]) if q.size() > 5 else 0); g.position = o; add_child(g); var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o + Vector3(0, -.01, 0); var fm := StandardMaterial3D.new(); fm.albedo_color = Color("b8ab98"); fl.material_override = fm; add_child(fl)
+	var ya := deg_to_rad(float(q[2])); var d := float(q[3]); var hh := float(q[4]); UI.hud.visible = false; await get_tree().process_frame
+	var tg := o + Vector3(0, hh, 0); w.cam_over = [Transform3D(Basis(), tg + Vector3(sin(ya) * d, 1.65 - hh, -cos(ya) * d)).looking_at(tg), 50.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 50.0; Engine.set_meta("part", true)
+	for i in 30: await get_tree().process_frame

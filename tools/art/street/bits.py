@@ -1,0 +1,125 @@
+"""Street pieces: litter bin, post box, bollard, lamp, trolleys, roll cages, signs, gulls, yachts, the clock tower and the wharves across the water. python bits.py -> assets/street/bits.bin"""
+import sys, numpy as np; from parts import *; import shops as S; from shops import IRON, WH, STONE, crate, finish, PACK
+K = {}
+def part(f): K[f.__name__] = f; return f
+GAL = 'aab2b8'
+@part
+def bin2(m): # square black litter bin with a hood
+    c = '2c3034'; m.box((0, .05, 0), (.66, .10, .66), sh(c, .8), .015); w = .60
+    for ry in (0, 90, 180, 270):
+        m.push(0, 0, 0, ry); m.quad((-.29, .10, -.29), (.29, .10, -.29), (.31, .86, -.31), (-.31, .86, -.31), c); m.quad((-.22, .16, -.300), (.22, .16, -.300), (.235, .80, -.318), (-.235, .80, -.318), sh(c, 1.12)); [m.tube([(-.31, y, -.300 - q), (.31, y, -.300 - q)], .006, 'b98f45', 4) for y, q in ((.20, .003), (.79, .017))]
+        [m.box((s * .285, 1.02, -.285), (.07, .32, .07), c, .008) for s in (-1,)]; m.quad((-.25, .88, -.20), (.25, .88, -.20), (.25, 1.18, -.20), (-.25, 1.18, -.20), 'b4b9ba' if ry in (0, 180) else sh(c, .6)); m.sign('l_text', 0, .66, .40, -.322); m.sign('l_icon', 0, .42, .15, -.313); m.pop()
+    m.box((0, .87, 0), (.66, .05, .66), sh(c, 1.15), .012); m.box((0, 1.20, 0), (.70, .07, .70), sh(c, 1.15), .015); V = [(-.35, 1.235, -.35), (.35, 1.235, -.35), (.35, 1.235, .35), (-.35, 1.235, .35), (-.17, 1.33, -.17), (.17, 1.33, -.17), (.17, 1.33, .17), (-.17, 1.33, .17)]; [m.quad(V[a], V[b], V[b + 4], V[a + 4], sh(c, 1.25)) for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]; m.quad(V[4], V[5], V[6], V[7], sh(c, 1.35))
+@part
+def pillarbox(m): # red pillar box
+    c = 'b23a35'; m.lathe([(.27, 0), (.27, .28), (.255, .30)], '26272a', 24); m.lathe([(.245, .30), (.245, 1.30), (.262, 1.32), (.262, 1.36)], c, 24); n = 24
+    m.lathe([(.262, 1.36), (.30, 1.385), (.305, 1.42), (.305, 1.49), (.29, 1.51)], c, 24); [m.box((np.cos(a) * .305, 1.455, np.sin(a) * .305), (.022, .055, .022), sh(c, 1.15), 0) for a in np.linspace(0, 6.283, 29)[:-1]]; m.lathe([(.29, 1.51), (.25, 1.55), (.12, 1.585), (0, 1.59)], sh(c, 1.06), 24)
+    m.box((.0, 1.17, -.235), (.26, .09, .06), sh(c, 1.08), .012); m.box((0, 1.165, -.262), (.20, .035, .02), '1d1a1a', 0); m.sign('l_post', -.0, .93, .15, -.252); m.box((0, .93, -.243), (.18, .24, .02), sh(c, .8), .004); m.lathe([(.0, 0), (.028, .0), (.028, .012), (0, .014)], 'c9a350', 8, (.12, 1.17, -.255), True, 2)
+    m.sign('l_box', 0, .60, .24, -.249); m.tube([(-.12, .34, -.216), (-.12, 1.26, -.216)], .004, sh(c, .6), 3)
+@part
+def bollard(m): c = '34373b'; m.lathe([(.115, 0), (.115, .10), (.095, .13), (.075, .16), (.068, .74), (.095, .77), (.095, .82), (.070, .85), (.088, .90), (.085, .96), (.05, 1.01), (0, 1.02)], c, 14); m.lathe([(.082, .30), (.086, .32), (.082, .34)], sh(c, 1.3), 14)
+@part
+def signpost(m): # no vehicles + loading plate
+    m.lathe([(.075, 0), (.075, .95), (.042, 1.0), (.042, 3.32), (0, 3.35)], '4b4f54', 10); [m.box((0, y, -.05), (.12, .05, .05), '6d7277', 0) for y in (2.55, 3.05, 2.12)]; m.box((0, 2.80, -.078), (.62, .86, .02), '8d9398', .006); m.sign('s_ped', 0, 2.80, .60, -.090); m.box((0, 2.18, -.078), (.60, .30, .02), '8d9398', .006); m.sign('s_load', 0, 2.18, .58, -.090)
+@part
+def lamppost(m): # black heritage lantern
+    c = '2f3337'; m.lathe([(.17, 0), (.17, .12), (.13, .16), (.12, .62), (.15, .66), (.15, .72), (.075, .80), (.055, 1.5), (.07, 1.53), (.05, 1.57), (.042, 3.55), (.07, 3.60), (.07, 3.66), (.03, 3.72)], c, 12); m.tube([(-.32, 3.42, 0), (.32, 3.42, 0)], .016, c, 5); [m.ball((s * .33, 3.42, 0), .032, c, 6, 5) for s in (-1, 1)]
+    m.lathe([(.09, 3.72), (.13, 3.76), (.13, 3.79)], c, 4); a = np.pi / 4; [m.tube([(np.cos(a + i * np.pi / 2) * .13, 3.78, np.sin(a + i * np.pi / 2) * .13), (np.cos(a + i * np.pi / 2) * .21, 4.22, np.sin(a + i * np.pi / 2) * .21)], .012, c, 4) for i in range(4)]; m.kind = 11; m.aux = .35; m.lathe([(.115, 3.80), (.19, 4.20)], 'f4e3b4', 4); m.kind = 0; m.aux = 0; m.push(0, 0, 0, 45); m.pop(); m.lathe([(.25, 4.21), (.25, 4.25), (.12, 4.42), (.07, 4.44), (.06, 4.52), (0, 4.60)], c, 8)
+@part
+def nameplate(m): m.sign('n_mary', 0, 0, 1.30, -.03, None, .02)
+@part
+def nameplate2(m): m.sign('n_market', 0, 0, 1.30, -.03, None, .02)
+def trolley(m, z):
+    m.push(0, 0, z); r = .009; y0, y1 = .52, .98; F = lambda t, y: .20 + .06 * (y - y0) / (y1 - y0) # half width
+    zf, zb = -.42, .38
+    for y in np.linspace(y0, y1, 6): q = (y - y0) / (y1 - y0); w = .20 + .06 * q; a = zf - .06 * q; m.tube([(-w, y, zb), (-w, y, a), (w, y, a), (w, y, zb)], r * (1.5 if y == y1 else .6), GAL, 3)
+    for t in np.linspace(0, 1, 7): z_ = zb + (zf - zb) * t; [m.tube([(s * .20, y0, z_), (s * .26, y1, z_ - .06 * t)], r * .5, GAL, 3) for s in (-1, 1)]
+    for t in np.linspace(-1, 1, 5): m.tube([(t * .20, y0, zf), (t * .26, y1, zf - .06)], r * .5, GAL, 3); m.tube([(t * .20, y0, zf), (t * .20, y0, zb)], r * .5, GAL, 3)
+    [m.tube([(s * .24, .10, zf + .04), (s * .24, .14, zb), (s * .23, .50, zb + .02), (s * .27, 1.00, zb + .12)], r * 1.5, GAL, 4) for s in (-1, 1)]; m.tube([(-.28, 1.01, zb + .13), (.28, 1.01, zb + .13)], .020, 'b8413c', 6); m.box((0, .82, zb + .01), (.28, .16, .01), 'b8413c', 0)
+    [m.lathe([(0, -.012), (.055, -.012), (.055, .012), (0, .012)], '2b2d30', 8, (s * .24, .055, z_), True, 0) for s in (-1, 1) for z_ in (zf + .04, zb)]; m.pop()
+@part
+def trolleys(m): # a nested line in its rail
+    [trolley(m, i * .27) for i in range(6)]
+    for s in (-1, 1): m.tube([(s * .46, 0, 1.95), (s * .46, .84, 1.95), (s * .46, .95, 1.84), (s * .46, .95, -.62), (s * .46, .84, -.74), (s * .46, 0, -.74)], .030, 'b9c0c4', 7); m.tube([(s * .46, .48, 1.95), (s * .46, .48, -.74)], .020, 'b9c0c4', 5); m.tube([(s * .46, .95, .6), (s * .46, 0, .6)], .026, 'b9c0c4', 6)
+def cage(m, w, d, h_, n): # wire sided cage on castors
+    c = '9aa3a9'; [m.tube([(x, .12, z), (x, h_, z)], .017, c, 5) for x in (-w / 2, w / 2) for z in (-d / 2, d / 2)]; [m.tube([(-w / 2, y, z), (w / 2, y, z)], .013, c, 4) for y in (.14, h_ - .02) for z in (-d / 2, d / 2)]; [m.tube([(x, y, -d / 2), (x, y, d / 2)], .013, c, 4) for y in (.14, h_ - .02) for x in (-w / 2, w / 2)]
+    for x in (-w / 2, w / 2): [m.tube([(x, .14, z), (x, h_, z)], .005, c, 3) for z in np.linspace(-d / 2, d / 2, 8)[1:-1]]; [m.tube([(x, y, -d / 2), (x, y, d / 2)], .005, c, 3) for y in np.linspace(.14, h_, n)[1:-1]]
+    [m.tube([(x, .14, d / 2), (x, h_, d / 2)], .005, c, 3) for x in np.linspace(-w / 2, w / 2, 9)[1:-1]]
+    m.box((0, .13, 0), (w, .03, d), sh(c, .8), 0); [m.lathe([(0, -.018), (.055, -.018), (.055, .018), (0, .018)], '2b2d30', 9, (x, .055, z), True, 0) for x in (-w / 2 + .06, w / 2 - .06) for z in (-d / 2 + .06, d / 2 - .06)]
+def packs(m, w, d, y, hmax, cols, seed):
+    r = np.random.default_rng(seed); nx = max(2, int(w / .21))
+    for i in range(nx):
+        for j in range(2): q = r.uniform(.65, 1) * hmax; c = cols[r.integers(len(cols))]; x, z = -w / 2 + (i + .5) * w / nx, (j - .5) * d / 2; m.push(x, y, z, r.uniform(-10, 10), 0, r.uniform(-4, 4)); m.box((0, q / 2, 0), (w / nx - .03, q, d / 2 - .04), c, .02); m.box((0, q * .52, -(d / 4 - .02) - .002), (w / nx * .55, q * .40, .004), sh(c, 1.35), 0); m.pop()
+@part
+def rollcage(m): # tall cage of groceries
+    w, d = .86, .72; cage(m, w, d, 1.78, 9)
+    for i, y in enumerate((.15, .66, 1.18)): m.box((0, y + .005, 0), (w - .03, .02, d - .03), '8d959b', 0); packs(m, w - .06, d - .06, y + .02, .36, [['c79a55', 'b98a4f', '9f7a4a'], ['7f9f4a', 'c9803a', 'd9b04a', '5f86b0'], ['8fae5a', 'c9604a', 'd9a04a', '7f9f4a']][i], 5 + i)
+@part
+def lowcage(m): w, d = .92, .62; cage(m, w, d, .92, 7); packs(m, w - .06, d - .06, .15, .30, ['8fae5a', 'c9803a', 'd9b04a', 'b9603f'], 3); packs(m, w - .08, d - .08, .45, .32, ['9fbf62', 'd9893f', 'c9604a', 'b8c97a'], 8)
+@part
+def aboard(m):
+    for s in (-1, 1): m.push(0, 0, s * .16, 0 if s < 0 else 180, 11); m.box((0, .52, 0), (.60, .96, .025), '6b4a34', .006); m.sign('p_chalk', 0, .53, .50, -.015); [m.box((x, .47, -.004), (.055, 1.04, .04), '8a6246', .006) for x in (-.29, .29)]; [m.box((0, y, -.004), (.60, .055, .04), '8a6246', .006) for y in (.05, 1.0)]; m.pop()
+@part
+def bench(m): [m.box((s * .72, .22, .02), (.06, .44, .50), '34373b', .01) for s in (-1, 1)]; [m.box((0, .46, -.18 + i * .11), (1.72, .035, .085), '9a6f4a', .008, '', 8) for i in range(4)]; [m.push(0, .58 + i * .125, .25 + i * .035, 0, 14).box((0, 0, 0), (1.72, .09, .03), '9a6f4a', .008, '', 8).__class__ if False else (m.push(0, .58 + i * .125, .25 + i * .035, 0, -14), m.box((0, 0, 0), (1.72, .09, .03), '9a6f4a', .008, '', 8), m.pop()) for i in range(3)]; [m.tube([(s * .72, .44, -.20), (s * .72, .68, -.20), (s * .72, .70, .22)], .022, '34373b', 5) for s in (-1, 1)]; [m.tube([(s * .72, .42, .22), (s * .72, .94, .38)], .022, '34373b', 5) for s in (-1, 1)]
+@part
+def tub(m): # stone flower tub
+    m.kind = 9; m.lathe([(.30, 0), (.34, .06), (.36, .40), (.42, .46), (.42, .54), (.36, .55)], 'b9ab96', 14); m.kind = 7; r = np.random.default_rng(6); [m.ball((np.cos(a) * q, .58 + r.uniform(0, .20) * (1.2 - q * 2), np.sin(a) * q), r.uniform(.07, .12), ['4c7a42', '5f9150', '3f6b3c'][i % 3], 5, 4) for i, (a, q) in enumerate(zip(r.uniform(0, 6.28, 30), r.uniform(0, .36, 30)))]; [m.ball((np.cos(a) * q, .68 + r.uniform(0, .18) * (1.2 - q * 2), np.sin(a) * q), r.uniform(.03, .045), ['d9566a', 'f0c14a', 'e9e2ee', '8a6ac0', 'e8873e'][i % 5], 5, 3) for i, (a, q) in enumerate(zip(r.uniform(0, 6.28, 46), r.uniform(0, .40, 46)))]; m.kind = 0
+@part
+def flygull(m): # wings along X; the shader beats them (kind 14)
+    m.kind = 14; m.ball((0, 0, .02), (.075, .070, .23), 'f3f2ec', 9, 7); m.ball((0, .035, -.21), (.050, .048, .062), 'f6f5f0', 8, 6); m.lathe([(.017, 0), (0, .07)], 'e0a63a', 5, (0, .028, -.265), True, 2); [m.ball((s * .038, .050, -.235), .009, '1b1c20', 5, 3) for s in (-1, 1)]; m.add([(-.05, 0, .20), (.05, 0, .20), (.10, .005, .38), (-.10, .005, .38)], [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)], 'e9e8e2')
+    for s in (-1, 1):
+        X = [.05, .30, .55, .80]; lead = [-.10, -.17, -.10, .10]; trail = [.12, .10, .10, .14]; cols = ['c9ced2', 'aab2b9', '98a1a9', '3a3f45']
+        for i in range(3): a, b = (s * X[i], .03, lead[i]), (s * X[i + 1], .03, lead[i + 1]); c, d = (s * X[i + 1], .025, trail[i + 1]), (s * X[i], .025, trail[i]); m.add([a, b, c, d], [(0, 1, 2), (0, 2, 3)] if s > 0 else [(0, 2, 1), (0, 3, 2)], cols[i + (i == 2)]); m.add([a, b, c, d], [(0, 2, 1), (0, 3, 2)] if s > 0 else [(0, 1, 2), (0, 2, 3)], 'eceae4' if i < 2 else '5a6067')
+    m.kind = 0
+def hull(m, L, bw, col, deck='b99a72'):
+    n = 9; T = np.linspace(0, 1, n); V = [];
+    for t in T: w = bw * np.sin(np.pi * (t * .86 + .14) ** .75) ** .8 if t < .999 else .02; w = max(w, .03); h_ = .85 + .35 * t ** 2; z = L * (.5 - t); V.append([(-w, h_, z), (-w * .92, h_ * .45, z + .1), (-w * .30, -.35, z + .3 * t), (w * .30, -.35, z + .3 * t), (w * .92, h_ * .45, z + .1), (w, h_, z)])
+    V = np.array(V); Q = V.reshape(-1, 3); F = [t for i in range(n - 1) for j in range(5) for t in ((i * 6 + j, i * 6 + j + 1, (i + 1) * 6 + j + 1), (i * 6 + j, (i + 1) * 6 + j + 1, (i + 1) * 6 + j))]; N = np.zeros_like(Q); N[:] = Q - np.array([0, .4, 0]); N[:, 2] *= .1; N /= np.linalg.norm(N, axis=1, keepdims=True); m.add(Q, face(Q, N, F), col, N); D_ = [t for i in range(n - 1) for t in ((i * 2, i * 2 + 1, i * 2 + 3), (i * 2, i * 2 + 3, i * 2 + 2))]; DV = np.array([p for r_ in V for p in ((r_[0][0] * .94, r_[0][1] - .05, r_[0][2]), (r_[5][0] * .94, r_[5][1] - .05, r_[5][2]))]); m.add(DV, face(DV, np.tile([0, 1., 0], (len(DV), 1)), D_), deck, np.tile([0, 1., 0], (len(DV), 1))); [m.tube([(s * r_[5][0], r_[5][1], r_[5][2]) for r_ in V], .035, 'f1f0ea', 4) for s in (-1, 1)]; m.box((0, V[0][0][1] * .5, L * .5), (V[0][5][0] * 1.7, V[0][0][1], .05), sh(col, .92), 0)
+@part
+def yacht(m):
+    hull(m, 8.4, 1.25, 'eef0ee'); m.box((0, 1.12, .3), (1.5, .45, 2.8), 'f3f3ee', .08); [m.box((s * .755, 1.17, .3), (.02, .18, 2.0), '39464f', 0) for s in (-1, 1)]; m.lathe([(.06, .9), (.05, 11.6), (0, 11.7)], 'd3d8da', 6, (0, 0, -.6)); m.tube([(0, 2.05, -.6), (0, 2.0, 2.9)], .05, 'd3d8da', 5); m.lathe([(.11, 0), (.14, .8), (.12, 2.4), (.05, 3.2)], '3f5f86', 7, (0, 2.16, -.3), True, 2) if False else m.box((0, 2.18, 1.1), (.20, .24, 3.2), '3f5f86', .08); m.tube([(-1.0, 7.6, -.6), (1.0, 7.6, -.6)], .02, 'd3d8da', 4); [m.tube(P, .010, '6d7479', 3) for P in ([(0, 11.5, -.6), (0, 1.1, -4.1)], [(0, 11.5, -.6), (0, 1.0, 4.1)], [(0, 11.4, -.6), (-1.0, 7.6, -.6), (-1.1, .95, -.4)], [(0, 11.4, -.6), (1.0, 7.6, -.6), (1.1, .95, -.4)])]
+@part
+def trawler(m):
+    hull(m, 9.6, 1.6, '3f6284'); m.box((0, 1.9, 1.5), (1.9, 1.9, 2.0), 'eceae2', .05); m.box((0, 2.30, 1.5), (1.94, .5, 2.04), '39464f', 0); m.box((0, 2.92, 1.5), (2.2, .12, 2.4), 'b8504a', .03); m.lathe([(.07, .9), (.05, 6.4)], '6d7277', 6, (0, 0, .2)); m.tube([(0, 5.4, .2), (0, 3.2, -3.4)], .05, '6d7277', 5); [m.tube(P, .010, '4a4f54', 3) for P in ([(0, 6.3, .2), (0, 1.3, -4.6)], [(0, 6.3, .2), (0, 1.0, 4.6)])]; [m.box((x, 1.1, z), (.6, .35, .5), c, .02) for x, z, c in ((-.7, -1.4, 'c9803a'), (.6, -1.8, '4f8f98'), (.1, -2.6, 'c9803a'))]
+@part
+def dinghy(m): hull(m, 4.2, .85, '8a5a42'); [m.box((0, .74, z), (1.4, .05, .28), 'b99a72', 0, '', 8) for z in (-.6, .5, 1.4)]
+@part
+def marquee(m): # white pointed pavilion with a striped skirt
+    [m.tube([(x, 0, z), (x, 2.4, z)], .04, 'd9dcdb', 5) for x in (-1.9, 1.9) for z in (-1.9, 1.9)]
+    for ry in (0, 90, 180, 270):
+        m.push(0, 0, 0, ry); m.quad((-2.05, 2.42, -2.05), (2.05, 2.42, -2.05), (.5, 3.2, -.5), (-.5, 3.2, -.5), 'f1f2ee'); m.quad((-.5, 3.2, -.5), (.5, 3.2, -.5), (.03, 4.4, -.03), (-.03, 4.4, -.03), 'e7e9e6'); n = 12; [m.quad((-2.05 + 4.1 * i / n, 2.12, -2.06), (-2.05 + 4.1 * (i + 1) / n, 2.12, -2.06), (-2.05 + 4.1 * (i + 1) / n, 2.42, -2.05), (-2.05 + 4.1 * i / n, 2.42, -2.05), 'f1f2ee' if i % 2 else '5f86a6') for i in range(n)]; m.pop()
+    m.box((0, .5, -1.2), (3.2, 1.0, .7), '5f86a6', .02); [crate(m, -1.1 + i * .73, 1.0, -1.2, .62, .5, [['c9694c', 'd99a3e'], ['8fae5a', '7d9f4c'], ['d9c06a', 'c98a4a'], ['b0a0b8', '7f5f86']][i], 40 + i) for i in range(4)]; S.person(m, .4, -.3, 0, '4a6a5a', '6b4a34', y=0)
+@part
+def clocktower(m): # stone tower with four faces
+    c = 'c9b99c'; m.kind = 9; m.box((0, .6, 0), (3.4, 1.2, 3.4), sh(c, .85), .04); m.box((0, 1.3, 0), (3.0, .2, 3.0), c, .03); m.box((0, 5.2, 0), (2.5, 7.6, 2.5), c, .03); [m.box((s * 1.2, 5.2, z * 1.2), (.34, 7.7, .34), sh(c, 1.06), .02) for s in (-1, 1) for z in (-1, 1)]; m.box((0, 9.1, 0), (3.0, .30, 3.0), sh(c, 1.08), .03); m.box((0, 10.4, 0), (2.6, 2.3, 2.6), c, .03); m.box((0, 11.7, 0), (3.1, .30, 3.1), sh(c, 1.08), .03)
+    for ry in (0, 90, 180, 270):
+        m.push(0, 0, 0, ry); m.kind = 11; m.aux = .85; m.lathe([(.86, 0), (.86, .03), (0, .03)], 'f2eedd', 24, (0, 10.45, -1.31), True, 2); m.aux = 0; m.kind = 0; m.lathe([(.86, .0), (.98, .02), (.98, .07), (.88, .07)], '4a4036', 24, (0, 10.45, -1.30), True, 2); [m.box((np.cos(a) * .70, 10.45 + np.sin(a) * .70, -1.345), (.05, .05, .01), '2a2c2f', 0) for a in np.linspace(0, 6.283, 13)[:-1]]; m.push(0, 10.45, -1.36, 0, 0, 25); m.box((0, .24, 0), (.06, .56, .01), '2a2c2f', 0); m.pop(); m.push(0, 10.45, -1.37, 0, 0, -80); m.box((0, .33, 0), (.045, .74, .01), '2a2c2f', 0); m.pop()
+        for y, h_ in ((3.0, 1.5), (6.0, 1.7)): m.box((0, y, -1.24), (.62, h_, .06), '3d4a54', 0); m.kind = 9; m.box((0, y - h_ / 2 - .08, -1.32), (.9, .14, .2), c, .01); m.poly([(-.46, y + h_ / 2), (.46, y + h_ / 2), (.46, y + h_ / 2 + .12), (0, y + h_ / 2 + .42), (-.46, y + h_ / 2 + .12)], -1.36, -1.2, sh(c, 1.05)); m.kind = 0
+        m.kind = 3; m.add([(-1.5, 11.85, -1.5), (1.5, 11.85, -1.5), (0, 14.6, 0)], [(0, 1, 2)], '5f6b73', None, [(0, 0), (3, 0), (1.5, 3)]); m.kind = 0; m.pop()
+    m.kind = 0; m.tube([(0, 14.5, 0), (0, 16.0, 0)], .04, 'b99a50', 5); m.ball((0, 15.1, 0), .12, 'c9a350', 7, 5); m.box((.22, 15.7, 0), (.44, .06, .02), 'b99a50', 0)
+def wharf(m, w, fl, col, gab, seed, lod, brick=1, bay=3): # tall gabled quayside building
+    r = np.random.default_rng(seed); H_ = fl * 2.9 + .5; hw = w / 2; holes, wins = [], []
+    for f in range(fl):
+        for i in range(bay): cx = -hw + w * (i + .5) / bay; ht = 1.55 if f else 1.9; ys = f * 2.9 + (.85 if f else .55); holes.append((cx - .5, cx + .5, ys, ys + ht)); wins.append((cx, ys, 1.0, ht))
+    k = 1 if brick else 2; m.wall(-hw, hw, 0, H_, holes if not lod else [], col, k, seed, 1. if not lod else 9.); [S.sash(m, *q, lod, col, (1, 1), 'd3cab6', 'flat', WH, -.05 if lod else 0.) for q in wins]
+    for s in (-1, 1): m.push(s * hw, 0, 5, 90 if s < 0 else -90); m.wall(-5, 5, 0, H_, [], sh(col, .96), k, seed + s, 9.); m.pop()
+    m.push(0, 0, 10, 180); m.wall(-hw, hw, 0, H_, [], col, k, 0, 9.); m.pop(); m.kind = k
+    if gab: rh = w * .46; m.add([(-hw, H_, 0), (hw, H_, 0), (0, H_ + rh, 0)], [(0, 1, 2)], col, None, [(0, H_), (w, H_), (hw, H_ + rh)]); m.kind = 3; sl = np.hypot(hw, rh); [m.quad((s * (hw + .2), H_ - .15, -.25 if s < 0 else 10.2), (s * (hw + .2), H_ - .15, 10.2 if s < 0 else -.25), (0, H_ + rh + .05, 10.2 if s < 0 else -.25), (0, H_ + rh + .05, -.25 if s < 0 else 10.2), '6f757c', [(0, 0), (10.4, 0), (10.4, sl), (0, sl)]) for s in (-1, 1)]; m.kind = 0; S.sash(m, 0, H_ + .55, 1.0, 1.5, 1 if lod else 1, col, (1, 1), 'd3cab6', 'flat', WH, -.05); [m.tube([(s * (hw + .2), H_ - .15, -.26), (0, H_ + rh + .05, -.26)], .09, 'd9d4c8', 4) for s in (-1, 1)]
+    else: m.kind = 3; rh = 3.0; m.quad((-hw, H_, -.25), (hw, H_, -.25), (hw, H_ + rh, 5), (-hw, H_ + rh, 5), '737a80', [(0, 0), (w, 0), (w, 6), (0, 6)]); m.quad((hw, H_, 10.2), (-hw, H_, 10.2), (-hw, H_ + rh, 5), (hw, H_ + rh, 5), '737a80', [(0, 0), (w, 0), (w, 6), (0, 6)]); m.kind = k; [m.add([(s * hw, H_, 0), (s * hw, H_, 10), (s * hw, H_ + rh, 5)], [(0, 1, 2)] if s > 0 else [(0, 2, 1)], col, None, [(0, 0), (10, 0), (5, rh)]) for s in (-1, 1)]; m.kind = 9; m.box((0, H_ - .05, -.14), (w, .22, .30), 'd3cab6', 0); m.kind = 0
+    S.chimney(m, hw * .5, 6, H_ + (w * .20 if gab else 2.6), col if brick else 'a5664f', lod, 3)
+def _w(*a): return lambda m, lod=0: wharf(m, *a[:5], lod, *a[5:])
+K.update(wharf_a=_w(8.6, 4, 'ab7259', 1, 4), wharf_b=_w(10.4, 4, 'a2664e', 0, 9, 1, 4), wharf_c=_w(8.0, 3, 'ddd3c0', 1, 14, 0), wharf_d=_w(9.6, 5, 'b27c64', 1, 21), wharf_e=_w(9.0, 3, 'cfd3d1', 0, 27, 0))
+def make(n):
+    o = {}
+    for lod in (0, 1):
+        m = Mesh(sum(map(ord, n)))
+        if n.startswith('wharf'): K[n](m, lod)
+        elif lod == 0: K[n](m)
+        else: break
+        for sf, d in finish(m, Mesh(1), lod).items(): o[sf + str(lod)] = d
+    return n, o
+if __name__ == '__main__':
+    from concurrent.futures import ProcessPoolExecutor
+    names = sys.argv[1:] or list(K)
+    with ProcessPoolExecutor(4) as ex: R = dict(ex.map(make, names))
+    pack(R, H + '/../../../assets/street/bits.bin'); print({k: len(o['a0'][6]) for k, o in R.items()})

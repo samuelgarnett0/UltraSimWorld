@@ -27,7 +27,7 @@ func _draw() -> void:
 	back.reverse(); sand.append_array(PackedVector2Array(back)); draw_colored_polygon(sand, SAND)
 	draw_colored_polygon(PackedVector2Array([at(R.position.x, 215), at(150, 215), at(178, 240), at(170, R.end.y), at(R.position.x, R.end.y)]), LAND)
 	draw_rect(Rect2(at(-7, 160), Vector2(14, 60) * k), LAND)
-	for b in town.blocks: draw_rect(Rect2(at(b.position.x, b.position.y), b.size * k), BLOCK)
+	for b in town.blocks: if b.rect.size.x > 20.0: draw_rect(Rect2(at(b.rect.position.x, b.rect.position.y), b.rect.size * k), BLOCK)
 	for t in town.trees: draw_circle(at(t.x, t.z), 4.0 * k * .5, Color(PARK, .55))
 	if town.places.has("park"): var p: Vector3 = town.places.park.pos; draw_rect(Rect2(at(p.x - 36, p.z - 44), Vector2(72, 72) * k), PARK)
 	for b in town.buildings:

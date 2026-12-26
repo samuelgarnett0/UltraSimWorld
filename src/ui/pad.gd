@@ -91,7 +91,7 @@ func _star5(c: Vector2, r: float, on: bool, col: Color) -> void:
 
 func _draw() -> void:
 	var s := size; var m := UI.margin(); if not G.world or not G.world.live: return
-	var tl := m; var blk := Color(0, 0, 0, .97); _tag()
+	var tl := m; var blk := Color(0, 0, 0, .97); _goal(); _tag()
 	# date and time
 	var dt: Array = G.date(); var tx := "%s %d %s | %s" % [dt[2], dt[0], dt[1], G.clock()]; var w := _w(UI.F_TITLE, tx, 27); UI.bar(self, Rect2(0, 24, tl + w + 22, 40), blk, 1, UI.ACID); _text(UI.F_TITLE, Vector2(tl, 54), tx, 27)
 	# current job
@@ -132,6 +132,15 @@ func _draw() -> void:
 func _glyph(k: String, c: Vector2, r: float, col: Color) -> void: TownMap.icon(self, k, c, r, col, Color(0, 0, 0, 0), false)
 func _otext(p: Vector2, tx: String, f: Font, sz: int, c: Color, o := 7) -> void: draw_string_outline(f, p, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, o, Color(UI.INK, c.a)); draw_string(f, p, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
 
+func _goal() -> void: ## cyan diamond floating over wherever you are headed
+	var w: Node = G.world; var wp: Vector3 = w.waypoint(); if wp == Vector3.INF or w.inside or not w.cam or w.blocked(): return
+	var me: Vector3 = w.outside_pos(); var d := me.distance_to(wp); if d < 6.0: return
+	var at3 := wp + Vector3(0, 2.6 + minf(d * .02, 2.0), 0); var l: Vector3 = w.cam.global_transform.affine_inverse() * at3; var p: Vector2 = w.cam.unproject_position(at3) * (size / Vector2(w.get_viewport().get_visible_rect().size)); var m := 74.0 + UI.margin()
+	if l.z > -.5: p = Vector2(size.x - m if l.x > 0 else m, size.y * .5)
+	p = p.clamp(Vector2(m, 200), size - Vector2(m, 300)); var r := 8.5 + sin(t * 3.0) * .8; var q := func(k: float) -> PackedVector2Array: return PackedVector2Array([p + Vector2(0, -k * 1.25), p + Vector2(k, 0), p + Vector2(0, k * 1.25), p + Vector2(-k, 0)])
+	draw_colored_polygon(q.call(r + 3.0), Color(0, 0, 0, .85)); draw_colored_polygon(q.call(r), UI.ACID); draw_colored_polygon(q.call(r * .42), Color.WHITE)
+	var tx := "%d m" % int(d) if d < 1000 else "%.1f km" % (d / 1000.0); var tw := _w(UI.F_TITLE, tx, 15); var b := Rect2(p.x - tw * .5 - 7, p.y + r + 8, tw + 14, 21); draw_rect(b, Color(.02, .025, .03, .78)); _text(UI.F_TITLE, Vector2(b.position.x + 7, b.position.y + 16), tx, 15)
+
 func _tag() -> void: ## name tag over the nearest door
 	var w: Node = G.world; if w.inside or mode != "foot" or not w.cam: return
 	var best := ""; var bd := 15.0
@@ -154,9 +163,13 @@ func _minimap() -> void:
 	for i in 48: var a := TAU * i / 48.0; var v := Vector2(cos(a), sin(a)); pts.append(c + v * r); uvs.append(u0 + (v * r / k).rotated(-yaw) / TownMap.R.size)
 	draw_colored_polygon(pts, Color.WHITE, uvs, TownMap.tex)
 	var f := func(p: Vector3) -> Vector2: return c + (Vector2(p.x - pp.x, p.z - pp.z) * k).rotated(yaw)
-	for id in w.town.places:
-		var pl: Dictionary = w.town.places[id]; if not TownMap.KIND.has(id): continue
-		var q: Vector2 = f.call(pl.pos); if (q - c).length() < r - 7: TownMap.icon(self, TownMap.KIND[id], q, 7.6)
+	var near := []; var shown := [c]
+	for id in w.town.places: if TownMap.KIND.has(id): near.append([w.town.places[id].pos.distance_squared_to(pp), id])
+	near.sort_custom(func(x, y): return x[0] < y[0])
+	for e in near: # nearest first, and never on top of each other
+		var q: Vector2 = f.call(w.town.places[e[1]].pos); if (q - c).length() > r - 8: continue
+		if shown.any(func(o): return o.distance_to(q) < 19.0): continue
+		shown.append(q); TownMap.icon(self, TownMap.KIND[e[1]], q, 7.6)
 	for id in G.s.props: var b: Dictionary = w.town.buildings[int(id)]; var q: Vector2 = f.call(b.door); if (q - c).length() < r - 6: TownMap.icon(self, "home", q, 6.5, Color.WHITE, UI.BLUE)
 	for q in w.pcars + w.cops: if q.visible: var v: Vector2 = f.call(q.global_position); if (v - c).length() < r - 4: draw_circle(v, 5, Color.WHITE); draw_circle(v, 3.8, Color("2f6fe0") if int(t * 4) % 2 else UI.CORAL)
 	var wp: Vector3 = w.waypoint(); if wp != Vector3.INF: var q: Vector2 = f.call(wp); q = c + (q - c).limit_length(r - 6); TownMap.pin(self, q, 7.5)

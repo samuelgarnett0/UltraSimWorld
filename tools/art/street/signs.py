@@ -1,0 +1,110 @@
+"""Every painted board on the street, drawn onto one sheet: fascias, hanging signs, posters, plates. python signs.py -> assets/street/signs.png + signs.json"""
+import json, math, sys, os, numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+FD = os.environ.get('SIGN_FONTS', '/home/user/art/f2/ttf/'); OUT = os.path.dirname(os.path.abspath(__file__)) + '/../../../assets/street/'
+F = dict(slab='bitter-800', cond='oswald-500', deco='josefin-sans-600', serif='playfair-display-sc-700', script='lobster-400', patua='patua-one-400', bree='bree-serif-400', sans='roboto-condensed-700', thin='roboto-condensed-500')
+h = lambda c: tuple(int(c[i:i + 2], 16) for i in (0, 2, 4)); mix = lambda a, b, t: tuple(int(x + (y - x) * t) for x, y in zip(a, b))
+SS = 2; R = {}; rng = np.random.default_rng(4)
+class B: # a board, w x h metres at `d` pixels a metre
+    def __init__(s, w, ht, bg, d=170, wear=.5):
+        s.w, s.h, s.d = w, ht, d * SS; s.W, s.H = round(w * d) * SS, round(ht * d) * SS; s.bg = h(bg); s.im = Image.new('RGB', (s.W, s.H), s.bg); s.g = ImageDraw.Draw(s.im); s.wear = wear
+    def font(s, f, sz): return ImageFont.truetype(FD + F[f] + '.ttf', max(4, int(sz * s.d)))
+    def text(s, t, x, y, sz, f='sans', c='ffffff', maxw=None, track=0., shade=None, anchor='mm'):
+        q = s.font(f, sz); w = s.g.textlength(t, q) + track * s.d * (len(t) - 1)
+        if maxw and w > maxw * s.d: k = maxw * s.d / w; return s.text(t, x, y, sz * k, f, c, None, track * k, shade, anchor)
+        X = x * s.d - (w / 2 if anchor[0] == 'm' else 0); Y = y * s.d
+        for dx, dy, cc in ([(.012, .014, shade)] if shade else []) + [(0, 0, c)]:
+            px = X + dx * s.d
+            for ch in (t if track else [t]): s.g.text((px, Y + dy * s.d), ch, h(cc), q, anchor='l' + anchor[1]); px += s.g.textlength(ch, q) + track * s.d
+        return w / s.d
+    def rect(s, x0, y0, x1, y1, c, w=0, r=0): a = [v * s.d for v in (x0, y0, x1, y1)]; s.g.rounded_rectangle(a, r * s.d, fill=None if w else h(c), outline=h(c) if w else None, width=max(1, int(w * s.d)))
+    def line(s, P, c, w): s.g.line([(x * s.d, y * s.d) for x, y in P], h(c), max(1, int(w * s.d)), 'curve')
+    def disc(s, x, y, r, c, w=0, ry=None): ry = ry or r; a = [(x - r) * s.d, (y - ry) * s.d, (x + r) * s.d, (y + ry) * s.d]; s.g.ellipse(a, fill=None if w else h(c), outline=h(c) if w else None, width=max(1, int(w * s.d)))
+    def poly(s, P, c): s.g.polygon([(x * s.d, y * s.d) for x, y in P], h(c))
+    def border(s, m, c, w): s.rect(m, m, s.w - m, s.h - m, c, w)
+    def save(s, n, paint=True):
+        im = s.im.resize((s.W // SS, s.H // SS), Image.LANCZOS)
+        if paint: # soft hand-painted tone: light at the top, faint streaks, worn edges
+            a = np.asarray(im).astype(float); H, W = a.shape[:2]; y = np.linspace(0, 1, H)[:, None]; st = np.repeat(rng.normal(0, 1, W)[None], H, 0); k = np.ones(9) / 9; st = np.apply_along_axis(lambda v: np.convolve(v, k, 'same'), 1, st); t = 1.045 - .09 * y + st * .018 * s.wear
+            a *= t[..., None]; im = Image.fromarray(np.clip(a, 0, 255).astype('u1'))
+        R[n] = im
+# ---------------------------------------------------------------- fascias
+FAS = { # id: (width, text, font, letter colour, board colour, small text)
+ 'pub': (6.6, 'THE HARBOUR INN', 'slab', 'd9b25c', '2b2622', ''), 'chippy': (4.5, 'FISH & CHIPS', 'cond', 'f2f5f6', '2f5f97', ''), 'cafe': (5.0, 'Bean Machine', 'script', 'f3e6cf', '4c3a2f', ''), 'pawn': (4.8, 'CASH COW', 'slab', 'f0e3b4', '2f4a3c', 'PAWNBROKERS & JEWELLERS'),
+ 'vape': (4.4, 'VAPE ESCAPE', 'deco', 'e8edf4', '564a6e', ''), 'offie': (5.0, 'BOOZE BROTHERS', 'cond', 'f3e9d6', '7c3233', 'WINES  BEERS  SPIRITS'), 'hardware': (5.6, "GALE'S HARDWARE", 'slab', 'f1ead7', '3d5f4d', 'EST. 1931'), 'kebab': (4.6, 'KEBABYLON', 'patua', 'f5ecd8', '9a3f35', 'CHARCOAL GRILL'),
+ 'launderette': (5.2, 'Spin Cycle', 'script', 'ffffff', '4f7f9c', 'LAUNDERETTE'), 'estate': (5.6, 'HARTLEY & CRUMB', 'serif', 'f0ead9', '2f5547', 'ESTATE AGENTS & LETTINGS'), 'bank': (6.2, 'WEYMOUTH SAVINGS', 'deco', 'f4f6f8', '26405f', ''), 'jobs': (5.4, 'JOB CENTRE', 'sans', 'ffffff', '3a6f7d', ''),
+ 'clothes': (5.2, 'THREADBARE', 'deco', 'f4f0ea', '2c2d33', ''), 'barber': (4.6, 'FADE AWAY', 'cond', 'f4efe6', '37475c', 'BARBERS'), 'furniture': (6.4, 'HOME TRUTHS', 'bree', 'f7efe2', 'a4623f', 'FURNITURE'), 'law': (5.4, 'PIKE & DAUGHTERS', 'serif', 'd8b978', '30292a', 'SOLICITORS'), 'tech': (5.4, 'SALTWIRE', 'deco', 'dff2f5', '253a4a', 'DIGITAL'),
+ 'gym': (6.4, 'THE IRON KIPPER', 'cond', 'f2f2ee', '2b2c31', 'GYM'), 'books': (5.2, 'THE DOG-EARED PAGE', 'serif', 'f2e8d2', '3f5a6b', 'BOOKS OLD & NEW'), 'bakery': (5.0, 'Bread Pitt', 'script', 'fff6e6', 'b9875a', 'BAKERY'), 'charity': (5.2, "NAN'S ATTIC", 'bree', 'f8f2ea', '7d5a78', 'CHARITY SHOP'),
+ 'hair': (4.6, 'CURL UP & DYE', 'deco', '3b3436', 'd9b9b4', ''), 'flowers': (4.6, 'Floral & Hardy', 'script', 'f6f3e6', '55755a', ''), 'music': (4.8, 'VINYL COUNTDOWN', 'cond', 'f3e7cf', '3b3140', 'RECORDS'), 'toys': (5.0, 'JOLLY ROGER TOYS', 'patua', 'fdf6e4', '3f7a86', ''), 'antiques': (5.2, 'CODSWALLOP', 'serif', 'e9d9b0', '4a4038', 'ANTIQUES'),
+ 'optician': (4.8, 'SPEX IN THE CITY', 'deco', '20303c', 'c9d5d8', ''), 'phones': (4.4, 'PHONE HOME', 'sans', 'ffffff', '4b5f86', 'REPAIRS'), 'shoes': (4.8, 'SOLE TRADER', 'slab', 'f3ead8', '6b4a35', 'SHOES'), 'grocer': (5.0, 'MELON CAULI', 'bree', 'fbf6e3', '4e7a4a', 'GREENGROCER'), 'butcher': (5.0, 'THE MERCHANT OF VENISON', 'slab', 'f5efe2', '7a3a3a', 'BUTCHER'),
+ 'icecream': (4.4, 'Cone Heads', 'script', 'ffffff', '86b3bd', 'GELATO'), 'pizza': (4.6, 'LITTLE ITALY', 'cond', 'f7f1e2', '476a50', 'PIZZA & PASTA'), 'sweets': (4.4, 'SHIP SHAPE SWEETS', 'bree', '5a2f3c', 'e6cdc7', 'SEASIDE ROCK'), 'surf': (5.0, 'SWELL TIMES', 'cond', 'f5f1e4', '3b7f93', 'SURF & SAIL'), 'tattoo': (4.4, 'INK SPOTS', 'slab', 'e9e4d8', '2d2b2f', 'TATTOO STUDIO'),
+ 'travel': (4.8, 'GULL WINGS', 'deco', 'ffffff', '5c86a8', 'TRAVEL'), 'news': (4.6, 'CORNER STORES', 'sans', 'fff8e8', '3f6f9e', 'NEWS  SWEETS  POST'), 'curry': (5.0, 'THE BENGAL BAY', 'serif', 'eed8a0', '5b2f3b', 'RESTAURANT'), 'cycles': (5.0, 'TYRED & EMOTIONAL', 'cond', 'f4f1e6', '53605c', 'CYCLES'), 'empty': (5.0, '', 'sans', 'ffffff', '8d9290', ''),
+ 'library': (9.8, 'WEYMOUTH LIBRARY', 'serif', 'f4efe2', '3f5f7a', ''), 'club': (5.8, 'NEON HERRING', 'deco', 'f08fb8', '2b2433', ''),
+ 'gallery': (5.0, 'THE SLIPWAY GALLERY', 'deco', '2e3a42', 'dfe0da', ''), 'chandler': (5.4, 'TOPSAIL & SONS', 'slab', 'ecdcb2', '27384c', 'SHIP CHANDLERS'), 'chemist': (5.0, 'BELL & WEATHERBY', 'serif', 'f5f5ee', '3e6e62', 'DISPENSING CHEMIST'), 'kipper': (5.0, 'THE DROWNED RAT', 'slab', 'dcb866', '2e3b3a', '')}
+def fascias():
+    for k, (w, t, f, c, bg, sm) in FAS.items():
+        b = B(w, .56, bg); shade = '%02x%02x%02x' % mix(h(bg), (0, 0, 0), .45); b.border(.045, '%02x%02x%02x' % mix(h(bg), h(c), .28), .009)
+        if t and sm: b.text(t, w / 2, .235, .30, f, c, w - .7, .012, shade); b.text(sm, w / 2, .44, .105, 'thin', c, w - .8, .022)
+        elif t: b.text(t, w / 2, .285, .37 if f != 'script' else .42, f, c, w - .6, .014 if f != 'script' else 0, shade)
+        b.save('f_' + k)
+def pic(b, k, x, y, r, c, bg): # small emblems for hanging signs
+    if k in ('pub', 'chandler', 'kipper'): # anchor in a rope ring
+        b.disc(x, y, r, c, r * .10); b.disc(x, y, r * .82, c, r * .04); b.line([(x, y - r * .45), (x, y + r * .55)], c, r * .11); b.disc(x, y - r * .52, r * .12, c, r * .07); b.line([(x - r * .28, y - r * .25), (x + r * .28, y - r * .25)], c, r * .09); b.line([(x + math.cos(a) * r * .5, y + r * .08 + math.sin(a) * r * .5) for a in np.linspace(.25, math.pi - .25, 14)], c, r * .10)
+    elif k in ('chippy',): b.g.ellipse([(x - r) * b.d, (y - r * .42) * b.d, (x + r * .55) * b.d, (y + r * .42) * b.d], h(c)); b.poly([(x + r * .4, y), (x + r, y - r * .5), (x + r, y + r * .5)], c); b.disc(x - r * .62, y - r * .1, r * .09, bg); b.line([(x - r * .3, y - r * .3), (x - r * .22, y), (x - r * .3, y + r * .3)], bg, r * .05)
+    elif k in ('barber', 'hair'): b.line([(x - r * .6, y - r * .8), (x + r * .45, y + r * .45)], c, r * .13); b.line([(x + r * .6, y - r * .8), (x - r * .45, y + r * .45)], c, r * .13); b.disc(x + r * .55, y + r * .62, r * .24, c, r * .11); b.disc(x - r * .55, y + r * .62, r * .24, c, r * .11)
+    elif k in ('cafe', 'bakery'): b.poly([(x - r * .7, y - r * .1), (x + r * .5, y - r * .1), (x + r * .3, y + r * .7), (x - r * .5, y + r * .7)], c); b.disc(x + r * .55, y + r * .2, r * .26, c, r * .1); [b.line([(x + q * r, y - r * .25), (x + q * r + r * .1, y - r * .5), (x + q * r, y - r * .8)], c, r * .08) for q in (-.4, -.1, .2)]
+    elif k in ('books', 'law'): b.poly([(x, y - r * .5), (x - r * .9, y - r * .7), (x - r * .9, y + r * .55), (x, y + r * .75)], c); b.poly([(x, y - r * .5), (x + r * .9, y - r * .7), (x + r * .9, y + r * .55), (x, y + r * .75)], c); b.line([(x, y - r * .5), (x, y + r * .75)], bg, r * .08)
+    elif k in ('music',): b.disc(x, y, r * .9, c); b.disc(x, y, r * .62, bg, r * .03); b.disc(x, y, r * .45, bg, r * .03); b.disc(x, y, r * .3, bg); b.disc(x, y, r * .08, c)
+    elif k in ('flowers',): [b.disc(x + math.cos(a) * r * .5, y + math.sin(a) * r * .5, r * .32, c) for a in np.linspace(0, 6.283, 7)[:-1]]; b.disc(x, y, r * .28, bg)
+    elif k in ('tattoo', 'pawn'): [b.disc(x + q * r * .55, y + (r * .35 if q else -r * .35), r * .36, c) for q in (-1, 0, 1)]
+    elif k in ('optician',): [b.disc(x + q * r * .5, y, r * .4, c, r * .12) for q in (-1, 1)]; b.line([(x - r * .12, y), (x + r * .12, y)], c, r * .1)
+    else: b.poly([(x + math.cos(a) * r * (1 if i % 2 == 0 else .42), y + math.sin(a) * r * (1 if i % 2 == 0 else .42)) for i, a in enumerate(np.linspace(-math.pi / 2, 1.5 * math.pi, 11)[:-1])], c)
+def hanging():
+    b = B(.86, 1.20, '1e1d1c', 330); b.border(.035, 'c9a350', .014); b.border(.062, 'c9a350', .005); b.text('THE', .43, .16, .10, 'slab', 'dcb660'); b.text('HARBOUR', .43, .285, .145, 'slab', 'dcb660', .70); b.text('INN', .43, .425, .145, 'slab', 'dcb660'); pic(b, 'pub', .43, .72, .19, 'dcb660', '1e1d1c'); b.text('EST. 1782', .43, 1.04, .095, 'slab', 'dcb660', .66); b.save('h_pub')
+    for k in ('chippy', 'barber', 'books', 'cafe', 'music', 'flowers', 'tattoo', 'antiques', 'hair', 'bakery', 'optician', 'chandler', 'pawn', 'law', 'curry', 'sweets', 'kipper'):
+        w, t, f, c, bg, sm = FAS[k]; b = B(.80, .62, bg, 220); b.border(.03, c, .010); pic(b, k, .40, .235, .13, c, bg); b.text(t, .40, .47, .15, f, c, .66); b.save('h_' + k)
+    b = B(1.0, .98, '2a3d56', 300); b.text('WEYMOUTH', .5, .235, .135, 'sans', 'e9eef2', .8, .006); b.text('FRESH', .5, .455, .24, 'sans', 'ffffff', .8, .006); b.text('& SAVE', .5, .70, .24, 'sans', 'ffffff', .8, .006); b.save('h_super')
+def supermarket():
+    w = 14.4; b = B(w, 1.55, '2a3d56', 141); c = 'e8edf1'; x = 6.3
+    b.text('WEYMOUTH', x, .27, .30, 'sans', c, None, .02); b.text('FRESH & SAVE', x, .74, .60, 'sans', 'f6f9fb', None, .02); b.text('LOCAL SUPERMARKET', x, 1.24, .25, 'sans', c, None, .016)
+    b.text('OPEN 7 AM - 11 PM', .45, 1.28, .20, 'sans', c, None, .008, None, 'lm'); b.text('LOCAL PRODUCE', 10.2, .80, .36, 'sans', c, None, .016, None, 'lm'); b.save('f_super')
+    # lower window film: teal with a lime sweep
+    b = B(4.0, .82, '3e97a2', 120); b.poly([(0, .10), (1.2, .02), (2.6, .16), (4.0, .04), (4.0, 0), (0, 0)], 'a9c94d'); b.poly([(0, .21), (1.3, .10), (2.7, .25), (4.0, .13), (4.0, .05), (2.6, .17), (1.2, .03), (0, .11)], '6cb7a0'); b.save('film')
+def veg(b, x, y, k): # a pile of painted produce
+    b.disc(x - .10 * k, y, .105 * k, 'c8553d'); b.disc(x - .13 * k, y - .03 * k, .03 * k, 'e08a70'); b.line([(x - .10 * k, y - .10 * k), (x - .07 * k, y - .15 * k)], '5b7a3c', .02 * k); b.disc(x + .06 * k, y + .015 * k, .09 * k, 'd99a3e'); b.disc(x + .035 * k, y - .015 * k, .025 * k, 'ecc27d'); b.rect(x + .13 * k, y - .17 * k, x + .25 * k, y + .10 * k, 'd8b56a', 0, .03 * k); b.rect(x + .13 * k, y - .06 * k, x + .25 * k, y + .03 * k, 'f3e9d2'); b.disc(x - .23 * k, y + .03 * k, .07 * k, '7f9f4a'); b.disc(x, y + .07 * k, .055 * k, '9ab157')
+def posters():
+    b = B(.62, .86, 'f3f1ea', 340); b.poly([(0, 0), (.62, 0), (.62, .20), (0, .34)], '3f9a98'); b.text('FRESH', .31, .11, .11, 'sans', 'ffffff'); b.text('TODAY', .24, .20, .07, 'thin', 'ffffff'); veg(b, .31, .55, 1.0); b.text('GROWN IN DORSET', .31, .77, .055, 'sans', '3b4a50', .5); b.save('p_veg')
+    b = B(.50, .74, 'f1f3f4', 340); b.rect(.0, .07, .50, .20, '3c6f9f'); b.text('HOT DEALS', .25, .135, .10, 'sans', 'ffffff', .42); [(b.rect(.06, .26 + i * .062, .06 + q, .28 + i * .062, '7f8a92'), b.rect(.37, .255 + i * .062, .44, .285 + i * .062, 'b8504a')) for i, q in enumerate((.24, .20, .26, .17, .23, .21, .15))]; b.save('p_deals')
+    b = B(.42, .60, 'fbf6ea', 340); b.rect(.04, .05, .38, .15, 'b8504a'); b.text('2 FOR £3', .21, .10, .075, 'sans', 'ffffff', .3); veg(b, .20, .33, .62); [b.rect(.07, .45 + i * .04, .07 + q, .463 + i * .04, '9aa2a6') for i, q in enumerate((.27, .22, .25))]; b.save('p_two')
+    b = B(.42, .60, 'e9eef0', 340); b.text('STAFF', .21, .10, .10, 'sans', '2a3d56'); b.text('WANTED', .21, .20, .10, 'sans', '2a3d56', .34); [b.rect(.06, .29 + i * .042, .06 + q, .303 + i * .042, '8b969c') for i, q in enumerate((.29, .25, .30, .20))]; b.rect(.06, .49, .36, .55, 'a9c94d'); b.text('£10.42 / HR', .21, .52, .045, 'sans', '20303c'); b.save('p_staff')
+    b = B(.17, .20, 'f1f4f5', 340); b.line([(.035, .10), (.135, .10)], '2b3036', .018); b.line([(.075, .06), (.035, .10), (.075, .14)], '2b3036', .018); b.save('p_arrow')
+    b = B(.30, .42, 'f7f4ec', 340); b.rect(.03, .04, .27, .22, '9fb4b9'); b.poly([(.06, .20), (.06, .13), (.13, .08), (.20, .13), (.20, .20)], 'b0694f'); b.rect(.11, .15, .15, .20, 'f3efe4'); [b.rect(.03, .25 + i * .032, .03 + q, .262 + i * .032, '858f94') for i, q in enumerate((.20, .16, .22))]; b.rect(.03, .36, .15, .395, '2f5547'); b.save('p_house')
+    b = B(.60, .84, 'e4e8ea', 300); b.poly([(0, .84), (0, .42), (.25, .30), (.60, .52), (.60, .84)], '4d8ea3'); b.disc(.42, .20, .09, 'eec56b'); b.poly([(.20, .62), (.34, .28), (.34, .62)], 'fbfbf8'); b.poly([(.15, .64), (.46, .64), (.40, .71), (.20, .71)], '9c4a3f'); b.text('WEYMOUTH', .30, .10, .085, 'deco', '2a3d56', .5); b.text('BY THE SEA', .30, .78, .06, 'deco', 'ffffff', .5); b.save('p_sea')
+    b = B(.60, .84, '26364a', 300); [b.line([(.30, .42), (.30 + math.cos(a) * .6, .42 + math.sin(a) * .6)], '35506a', .03) for a in np.linspace(0, 6.283, 13)]; b.text('LIVE', .30, .22, .17, 'cond', 'f0ddae'); b.text('MUSIC', .30, .40, .17, 'cond', 'f0ddae', .5); b.text('FRIDAYS 8PM', .30, .60, .07, 'thin', 'ffffff'); b.text('ON THE QUAY', .30, .70, .07, 'thin', '8fcbd6'); b.save('p_live')
+    b = B(.58, .92, '26282a', 340); c = 'e9e6dc'; b.text("TODAY'S", .29, .10, .10, 'patua', c); b.text('TABLE', .29, .205, .10, 'patua', c); [b.text(t, .29, .33 + i * .083, .062, 'thin', q, .48) for i, (t, q) in enumerate((('Crab sandwich', c), ('Leek & potato soup', c), ('Fish pie of the day', c), ('Sticky toffee pud', 'e8c874'), ('Mug of tea  £1.80', '9fd0c9')))]; b.line([(.08, .78), (.50, .78)], c, .006); b.text('TILL THREE', .29, .85, .07, 'patua', 'e8a08f'); b.save('p_chalk')
+    b = B(.36, .50, 'f4efe2', 340); b.text('MENU', .18, .06, .06, 'serif', '3a3431'); [b.rect(.05, .11 + i * .034, .05 + q, .119 + i * .034, '8d877d') for i, q in enumerate((.2, .24, .17, .22, .25, .19, .23, .16, .21, .24, .18))]; b.save('p_menu')
+    b = B(.36, .14, 'f6f4ec', 340); b.border(.012, '2c4a68', .006); b.text('OPEN', .18, .072, .10, 'sans', '2c4a68'); b.save('p_open')
+    b = B(1.6, .60, '23262a', 260); [(b.rect(.06 + i * .50, .06, .50 + i * .50, .54, '33383d'), b.text(t, .28 + i * .50, .12, .055, 'sans', 'e6c468'), [(b.rect(.10 + i * .50, .20 + j * .06, .10 + i * .50 + q, .215 + j * .06, 'cfd2cf'), b.rect(.41 + i * .50, .20 + j * .06, .46 + i * .50, .215 + j * .06, 'e6c468')) for j, q in enumerate((.22, .18, .25, .2, .15))]) for i, t in enumerate(('COD', 'CHIPS', 'EXTRAS'))]; b.save('p_board')
+def plates():
+    for k, t in (('mary', 'ST. MARY STREET'), ('market', 'MARKET STREET'), ('king', 'KING STREET'), ('quay', 'CUSTOM HOUSE QUAY')): b = B(1.36, .25, 'eceae3', 340); b.border(.014, '2a2c2f', .008); b.text(t, .68, .131, .155, 'sans', '26282b', 1.2, .004); b.save('n_' + k)
+    b = B(.60, .84, 'f0f1ef', 340); b.border(.012, '2a2c2f', .006); b.text('PEDESTRIAN', .30, .085, .075, 'sans', '26282b', .52); b.text('ZONE', .30, .19, .13, 'sans', '26282b'); b.disc(.30, .47, .185, 'c43f3c'); b.disc(.30, .47, .137, 'f4f4f1'); b.disc(.222, .52, .040, '26282b', .014); b.disc(.378, .52, .040, '26282b', .014); b.line([(.222, .52), (.27, .46), (.35, .46), (.378, .52)], '26282b', .016); b.disc(.30, .385, .024, '26282b'); b.line([(.30, .405), (.29, .455), (.33, .47)], '26282b', .020); b.text('EXCEPT ACCESS', .30, .73, .060, 'sans', '26282b', .5); b.save('s_ped')
+    b = B(.60, .30, 'd9a53a', 340); b.border(.012, '3a2f18', .006); b.rect(.05, .06, .20, .24, '26405f'); b.text('P', .125, .152, .14, 'sans', 'ffffff'); b.text('No loading', .39, .10, .07, 'sans', '2b2518', .34); b.text('at any time', .39, .19, .07, 'sans', '2b2518', .34); b.save('s_load')
+    b = B(.56, .22, '1d2024', 340); b.text('LITTER', .28, .115, .15, 'slab', 'b98f45', .48, .008); b.save('l_text', False)
+    b = B(.20, .26, '1d2024', 340); b.rect(.02, .02, .18, .24, 'b98f45', .008, .02); b.disc(.085, .075, .020, 'b98f45'); b.line([(.085, .10), (.085, .16), (.065, .215)], 'b98f45', .018); b.line([(.085, .115), (.125, .125)], 'b98f45', .014); b.line([(.115, .155), (.12, .215), (.155, .215), (.16, .155)], 'b98f45', .010); b.save('l_icon', False)
+    b = B(.26, .36, 'f2f0e8', 340); b.border(.008, '3a3a3a', .004); b.text('POST', .13, .05, .055, 'sans', 'a03230'); [b.rect(.03, .10 + i * .035, .03 + q, .11 + i * .035, '6d7276') for i, q in enumerate((.18, .20, .14, .19, .16, .20))]; b.save('l_post')
+    b = B(.62, .16, 'b03a36', 420, 0); b.text('POST OFFICE', .31, .08, .095, 'slab', 'e8b9a8', .56); b.save('l_box', False)
+    b = B(.80, .40, '3f6a8d', 260); b.text('TAXIS', .4, .2, .2, 'sans', 'ffffff'); b.save('s_taxi')
+    b = B(2.6, .5, '3f5f7a', 200); b.text('WEYMOUTH LIBRARY', 1.3, .25, .30, 'serif', 'f4efe2', 2.4); b.save('f_library')
+def pack():
+    import rectpack; W = 2048; P = 6; items = {}
+    for n, im in R.items():
+        w, ht = im.size
+        if w + P * 2 > W: im = im.resize((W - P * 2, round(ht * (W - P * 2) / w)), Image.LANCZOS)
+        items[n] = im
+    for H in range(1536, 6200, 256):
+        k = rectpack.newPacker(rotation=False, sort_algo=rectpack.SORT_AREA, pack_algo=rectpack.MaxRectsBssf); k.add_bin(W, H); [k.add_rect(im.size[0] + P * 2, im.size[1] + P * 2, n) for n, im in items.items()]; k.pack(); L = k.rect_list()
+        if len(L) == len(items): break
+    A = Image.new('RGB', (W, H), (90, 90, 90)); J = {}
+    for _, x, y, w, ht, n in L: im = items[n]; A.paste(Image.fromarray(np.pad(np.asarray(im), ((P, P), (P, P), (0, 0)), 'edge')), (x, y)); J[n] = [(x + P) / W, (y + P) / H, (x + w - P) / W, (y + ht - P) / H, im.size[0] / im.size[1]]
+    os.makedirs(OUT, exist_ok=True); A.save(OUT + 'signs.png'); json.dump(J, open(os.path.dirname(os.path.abspath(__file__)) + '/signs.json', 'w')); print('signs', A.size, len(J))
+if __name__ == '__main__': fascias(); hanging(); supermarket(); posters(); plates(); pack()

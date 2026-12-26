@@ -4,7 +4,7 @@ extends Node3D
 
 var h: Human; var look := {}; var w: World
 var cop := false; var armed := false; var state := "walk"; var hp := 60.0; var nerve := .5; var wealth := .4; var power := 5.0
-var loop: Rect2; var along := 0.0; var sgn := 1.0; var pace := 1.4; var cd := 0.0; var st := 0.0; var robbed := false; var buyer := false; var under := false; var chatted := false; var fdir := Vector3.FORWARD; var home_anim := ""; var fid := ""; var stun := 0.0; var vel := Vector3.ZERO
+var loop: Town.Walk; var side := 0.0; var along := 0.0; var sgn := 1.0; var pace := 1.4; var cd := 0.0; var st := 0.0; var robbed := false; var buyer := false; var under := false; var chatted := false; var fdir := Vector3.FORWARD; var home_anim := ""; var fid := ""; var stun := 0.0; var vel := Vector3.ZERO
 
 static func make(ww: World, l: Dictionary, is_cop := false) -> Ped:
 	var p := Ped.new(); p.w = ww; p.look = l; p.cop = is_cop; p.h = Human.make(l, 1); p.add_child(p.h); return p
@@ -13,14 +13,8 @@ func reset() -> void:
 	hp = 60.0 if not cop else 95.0; state = "walk"; robbed = false; chatted = false; stun = 0.0; vel = Vector3.ZERO; nerve = randf(); wealth = randf(); power = randf_range(4, 8) + (4.0 if cop else 0.0); pace = randf_range(1.15, 1.7)
 	h.rotation = Vector3.ZERO; h.position = Vector3.ZERO; h.hold(""); buyer = not cop and randf() < (.34 if G.is_night() else .14); under = buyer and randf() < .08
 
-func on_loop(r: Rect2, a: float) -> void: loop = r; along = a; sgn = 1.0 if randf() < .5 else -1.0; global_position = lp(along); state = "walk"
-func lp(a: float) -> Vector3:
-	var W := loop.size.x; var D := loop.size.y; var q := fposmod(a, 2 * (W + D)); var p := loop.position
-	if q < W: p += Vector2(q, 0)
-	elif q < W + D: p += Vector2(W, q - W)
-	elif q < 2 * W + D: p += Vector2(W - (q - W - D), D)
-	else: p += Vector2(0, D - (q - 2 * W - D))
-	return Vector3(p.x, Town.height(p.x, p.y), p.y)
+func on_loop(r: Town.Walk, a: float) -> void: loop = r; side = randf_range(-r.room, r.room); along = a; sgn = 1.0 if randf() < .5 else -1.0; global_position = lp(along); state = "walk"
+func lp(a: float) -> Vector3: return loop.at(a, side)
 
 func face(d: Vector3, k := 10.0, dt := .016) -> void: if d.length_squared() > .0001: rotation.y = lerp_angle(rotation.y, atan2(-d.x, -d.z), 1.0 - exp(-dt * k))
 func step(d: Vector3, sp: float, dt: float) -> void:
@@ -83,8 +77,8 @@ func tick(dt: float) -> void:
 					if is_instance_valid(self) and state == "fight" and stun <= 0 and pl.global_position.distance_to(global_position) < 1.9: pl.hurt(power, global_position)
 				elif cd < .5 and h.cur != "guard": h.play("guard")
 func _rejoin() -> void: # back onto the nearest pavement loop
-	var b: Rect2 = w.town.blocks[0]; var bd := 1e9; var g := Vector2(global_position.x, global_position.z)
-	for r in w.town.blocks: var q := g.distance_to(r.get_center()); if q < bd: bd = q; b = r
-	loop = b; var best := 0.0; var L := 2 * (b.size.x + b.size.y); bd = 1e9
-	for i in 60: var a := L * i / 60.0; var q := lp(a).distance_to(global_position); if q < bd: bd = q; best = a
+	var b: Town.Walk = w.town.blocks[0]; var bd := 1e9; var g := Vector2(global_position.x, global_position.z)
+	for r: Town.Walk in w.town.blocks: var q := g.distance_to(g.clamp(r.rect.position, r.rect.end)); if q < bd: bd = q; b = r
+	loop = b; var best := 0.0; bd = 1e9
+	for i in 60: var a := b.total * i / 60.0; var q := lp(a).distance_to(global_position); if q < bd: bd = q; best = a
 	along = best; h.hold("")

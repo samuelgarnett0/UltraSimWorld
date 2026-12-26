@@ -11,6 +11,12 @@ float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32);
 float ns(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 vec3 toned(vec3 c, float t) { return t < 0.5 ? mix(c * vec3(0.42, 0.40, 0.44), c, t * 2.0) : c * (1.0 + (t - 0.5) * 1.1); }
 float tex(float l, vec2 uv) { return texture(surf, vec3(uv, l)).r; }
+vec3 lay(vec2 q, vec2 sz, float vary, float joint, float a) { // courses of blocks: joint line, tone, second random
+	q += (texture(surf, vec3(q * 0.31, 1.0)).gb - 0.5) * joint * 0.9; float r = floor(q.y / sz.y); float rr = h21(vec2(r, 3.7)); float wd = sz.x * (1.0 + (rr - 0.5) * vary); float x = q.x / wd + (vary > 0.0 ? h21(vec2(r, 9.1)) : 0.5 * mod(r, 2.0)); float i = floor(x);
+	float s0 = vary > 0.0 ? (h21(vec2(i, r)) - 0.5) * 0.42 : 0.0; float s1 = vary > 0.0 ? (h21(vec2(i + 1.0, r)) - 0.5) * 0.42 : 0.0; float fx = x - i; float id = i; float l = s0; float h = 1.0 + s1; if (fx < s0) { id = i - 1.0; h = s0; l = -1.0 + (vary > 0.0 ? (h21(vec2(i - 1.0, r)) - 0.5) * 0.42 : 0.0); } else if (fx > h) { id = i + 1.0; l = h; h = 2.0; }
+	float dx = min(fx - l, h - fx) * wd; float dy = min(q.y - r * sz.y, (r + 1.0) * sz.y - q.y); float d = min(dx, dy); float ln = 1.0 - smoothstep(joint * 0.5 - a * 0.4, joint * 0.5 + a, d); ln *= clamp(joint / max(a, 1e-4) * 1.2, 0.0, 1.0);
+	return vec3(ln, h21(vec2(id, r) + 7.3), h21(vec2(id, r) * 1.7 + 31.0));
+}
 void vertex() { len = floor(COLOR.a * 255.0 + 0.5); style = floor(UV2.x + 0.5); wide = UV2.y; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 p = UV; vec3 c = COLOR.rgb;
@@ -50,9 +56,20 @@ void fragment() {
 		float t = style == 2.0 ? tex(6.0, w.xz / 3.2) : tex(15.0, w.xz / 2.4); c = toned(c, t); c *= 0.86 + 0.28 * big; c = mix(c, c * vec3(0.80, 0.78, 0.86), smoothstep(0.55, 0.58, mid) * 0.7);
 		vec2 gc = floor(w.xz * 1.7); vec2 gf = fract(w.xz * 1.7) - 0.5 - (vec2(h21(gc + 5.0), h21(gc + 9.0)) - 0.5) * 0.8; float gh = h21(gc); c = mix(c, c * (gh > 0.95 ? 1.25 : 0.62), step(0.88, gh) * (1.0 - smoothstep(0.028, 0.034, length(gf * vec2(1.0, 0.8)))) * (1.0 - far)); // chewing gum
 		gloss = smoothstep(0.50, 0.55, tex(1.0, w.xz / 6.0 + 0.2));
+	} else if (style == 20.0) { // big warm stone slabs, laid in courses across the walk
+		vec3 b = lay(vec2(w.x, w.z), vec2(0.86, 0.46), 0.5, 0.016, a); float near = 1.0 - smoothstep(0.05, 0.22, a);
+		vec3 k = c * (0.91 + 0.18 * b.y); k = mix(k, c * vec3(1.03, 0.93, 0.84), step(0.80, b.z) * 0.8); k = mix(k, c * vec3(0.86, 0.87, 0.88), step(b.z, 0.13) * 0.8); c = mix(c, k, near);
+		c *= 1.0 + (tex(1.0, w.xz / 2.3) - 0.5) * 0.22 + (big - 0.5) * 0.30; float st = tex(1.0, w.xz / 4.7 + 0.21); c = mix(c, c * vec3(0.84, 0.81, 0.79), smoothstep(0.545, 0.56, st) * 0.55);
+		c = mix(c, c * vec3(0.46, 0.41, 0.38), b.x * 0.85); gloss = smoothstep(0.50, 0.55, tex(1.0, w.xz / 6.0 + 0.2));
+	} else if (style == 21.0) { // small brick blocks
+		vec3 b = lay(vec2(w.x, w.z), vec2(0.31, 0.135), 0.0, 0.012, a); float near = 1.0 - smoothstep(0.03, 0.12, a);
+		vec3 k = c * (0.88 + 0.22 * b.y); k = mix(k, c * vec3(1.08, 0.94, 0.86), step(0.84, b.z) * 0.8); k = mix(k, c * vec3(0.80, 0.81, 0.84), step(b.z, 0.12) * 0.8); c = mix(c, k, near);
+		c *= 1.0 + (tex(1.0, w.xz / 2.9) - 0.5) * 0.20 + (big - 0.5) * 0.34; float st = tex(1.0, w.xz / 5.3 + 0.61); c = mix(c, c * vec3(0.84, 0.82, 0.82), smoothstep(0.545, 0.56, st) * 0.6);
+		c = mix(c, c * vec3(0.48, 0.44, 0.43), b.x * 0.80); gloss = smoothstep(0.49, 0.54, tex(1.0, w.xz / vec2(7.0, 11.0) + 0.7));
+	} else if (style == 23.0) { c = mix(c, vec3(0.30, 0.27, 0.25), step(tex(5.0, w.xz / 1.1), 0.43) * 0.6);
 	} else if (style == 14.0) { // kerb stones
 		c = toned(c, tex(1.0, w.xz / 2.0)); float j = abs(fract(p.y / 0.92) - 0.5) * 0.92; c *= 0.88 + 0.22 * h21(vec2(floor(p.y / 0.92), 3.0));
-		c = mix(c, c * 0.42, (1.0 - smoothstep(0.012, 0.012 + a, abs(j - 0.46))) * (1.0 - far)); c = mix(c, c * 0.55, 1.0 - smoothstep(0.03, 0.03 + a, 1.0 - p.x)); c = mix(c, c * 1.35, 1.0 - smoothstep(0.10, 0.14, p.x));
+		c = mix(c, c * 0.42, (1.0 - smoothstep(0.012, 0.012 + a, abs(j - 0.46))) * (1.0 - far)); c = mix(c, c * 0.55, 1.0 - smoothstep(0.05, 0.05 + a * 4.0, 1.0 - p.x)); c = mix(c, c * 1.12, 1.0 - smoothstep(0.10, 0.14, p.x));
 	} else if (style == 8.0) { c = toned(c, tex(11.0, w.xz / 1.1));
 	} else if (style == 3.0) {
 		float d = smoothstep(-0.9, -1.7, w.y); c = mix(c, c * vec3(0.62, 0.55, 0.5), d);
@@ -71,11 +88,11 @@ void fragment() {
 	} else if (style == 11.0) { c = toned(c, tex(8.0, w.xz / vec2(1.5, 2.6))); gloss = 0.0;
 	} else if (style == 12.0) { vec2 q = floor(w.xz / 0.4); c = toned(c, tex(14.0, w.xz / 1.6)); c *= mix(0.78, 1.0, mod(q.x + q.y, 2.0));
 	}
-	c *= 1.0 - wet * 0.35 * step(style, 9.0);
+	c *= 1.0 - wet * 0.35 * (style < 9.5 || style > 13.5 ? 1.0 : 0.0);
 	float pud = gloss * wet;
 	vec3 r = reflect(-VIEW, NORMAL); vec3 wr = (INV_VIEW_MATRIX * vec4(r, 0.0)).xyz;
 	vec3 sky = mix(vec3(0.55, 0.68, 0.82), vec3(0.10, 0.09, 0.26), night);
-	c = mix(c, sky, pud * 0.42 * step(style, 9.0));
+	c = mix(c, sky, pud * 0.42 * (style < 9.5 || style > 13.5 ? 1.0 : 0.0));
 	ALBEDO = c; ROUGHNESS = mix(1.0, 0.12, pud); SPECULAR = 0.4 * pud;
 }
 void light() {
