@@ -93,6 +93,24 @@ func _strip(P: Array, cols: int, nm: String) -> void:
 	var a: Image = P[0]; var W := a.get_width(); var H := a.get_height(); var out := Image.create(W * cols, H * ceili(P.size() / float(cols)), false, Image.FORMAT_RGB8)
 	for i in P.size(): var q: Image = P[i]; q.convert(Image.FORMAT_RGB8); out.blit_rect(q, Rect2i(0, 0, W, H), Vector2i(i % cols * W, i / cols * H))
 	out.save_png("res://shots/strip_%s.png" % nm)
+## Shop windows close up. KEY: first shop, how many, metres back, hour, 1 = the version drawn far away
+func s_fronts(w: World) -> void:
+	var q := Array(OS.get_environment("KEY").split(",")).map(func(e): return float(e)); w.start(false); UI.hud.visible = false; G.s.min = q[3] * 60; w.dn.apply(q[3], w.player.global_position); var P := []; var seen := {}; w.live = false; w.player.visible = false
+	for b: Dictionary in w.town.buildings:
+		if b.kind != "shop" or seen.has(b.name): continue
+		seen[b.name] = 1; if seen.size() <= int(q[0]) or seen.size() > int(q[0] + q[1]): continue
+		var c: Vector3 = b.pos + b.out * (b.d * .5); w.place(c + b.out * 2.0); w.cam_over = [Transform3D(Basis.IDENTITY, c + b.out * q[2] + Vector3(.4, 1.65, 0)).looking_at(c + Vector3(0, 1.62, 0), Vector3.UP), 62.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 62.0
+		if q.size() > 4 and q[4] > 0:
+			for mi in w.town.get_children(): if mi is MeshInstance3D and mi.global_position.distance_to(c) < 1.0: mi.visible = mi.visibility_range_begin > 0; mi.visibility_range_begin = 0.0
+		for i in 6: await get_tree().process_frame
+		P.append(await _snap()); print("LOG front ", seen.size(), " ", b.name)
+	_strip(P, 4, "fronts_%d%s" % [int(q[0]), "f" if q.size() > 4 and q[4] > 0 else ""])
+## Looking in at one shop from where a player would stand. KEY: part of the name, sideways, metres back, hour
+func s_peer(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); w.start(false); UI.hud.visible = false; G.s.min = float(q[3]) * 60; var hit: Dictionary = {}
+	for b: Dictionary in w.town.buildings: if hit.is_empty() and q[0].to_lower() in str(b.name).to_lower(): hit = b
+	var c: Vector3 = hit.pos + hit.out * (hit.d * .5); var side: Vector3 = hit.out.cross(Vector3.UP); w.place(c + hit.out * float(q[2]) + side * float(q[1])); w.player.visible = false; w.dn.apply(float(q[3]), c); w.live = false
+	w.cam_over = [Transform3D(Basis.IDENTITY, c + hit.out * float(q[2]) + side * float(q[1]) + Vector3(0, 1.62, 0)).looking_at(c + Vector3(0, 1.45, 0) - hit.out * .8, Vector3.UP), 58.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 58.0; for i in 40: await get_tree().process_frame
 ## The opening, caught at the seconds listed in KEY
 func s_opening_strip(_w: World) -> void: # first number: how many lines to pass over
 	var Q := Array(OS.get_environment("KEY").split(",")); Opening.jump = int(Q.pop_front()); var T := Q.map(func(q): return int(float(q) * float(OS.get_environment("FPS")))); m.intro(); var n := 0; var P := []; RenderingServer.render_loop_enabled = false

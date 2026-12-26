@@ -44,75 +44,8 @@ def oriel(m, cx, y0, y1, w, lod, fc=WH, pr=.62): # projecting three-sided bay on
     def band(e0, y0_, e1, y1_, c): A, B_ = ring(e0, y0_), ring(e1, y1_); [m.quad((A[i][0], A[i][2], A[i][1]), (A[i + 1][0], A[i + 1][2], A[i + 1][1]), (B_[i + 1][0], B_[i + 1][2], B_[i + 1][1]), (B_[i][0], B_[i][2], B_[i][1]), c) for i in range(3)]
     for e0, ya, e1, yb, c in ((.0, y1 + .42, .16, y1 + .06, LEAD), (.16, y1 + .06, .16, y1 - .02, sh(fc, 1.05)), (.16, y1 - .02, .08, y1 - .05, sh(fc, .8)), (.08, y1 - .05, .08, y1 - .13, fc), (.08, y1 - .13, .02, y1 - .17, sh(fc, .8)), (.05, y0 + .02, .05, y0 - .06, sh(fc, 1.04)), (.05, y0 - .06, -.02, y0 - .10, sh(fc, .82)), (-.02, y0 - .10, -.16, y0 - .30, fc), (-.16, y0 - .30, -.38, y0 - .46, sh(fc, .92))): band(e0, ya, e1, yb, c)
     A = ring(.0, y1 + .42); m.add([(p[0], p[2], p[1]) for p in A], [(0, 1, 2), (0, 2, 3)], LEAD)
-# ------------------------------------------------------------------ inside a shop: real, shallow rooms behind the glass
-def ibox(m, c, d, col, b=0): m.box(c, d, col, b)
-def goods(m, x0, x1, y, z, dep, cols, hmax=.24, wmin=.08, wmax=.18, gap=.02, face=-1): # a shelf of packs
-    x = x0; r = m.rng
-    while x < x1 - wmin: w = min(r.uniform(wmin, wmax), x1 - x); q = r.uniform(.55, 1) * hmax; c = sh(cols[r.integers(len(cols))], r.uniform(.86, 1.08)); m.box((x + w / 2, y + q / 2, z), (w - gap, q, dep), c, 0, '-y +z' if face < 0 else '-y'); x += w
-def person(m, x, z, ry, coat, hair, legs='3c4250', y=.12): # somebody inside, kept simple
-    m.push(x, y, z, ry); m.box((0, .42, 0), (.28, .84, .18), legs, .04); m.lathe([(.14, .80), (.19, 1.0), (.21, 1.30), (.13, 1.46), (.055, 1.50)], coat, 8); [m.tube([(s * .20, 1.36, 0), (s * .25, 1.10, -.04), (s * .20, .92, -.16)], .05, coat, 5) for s in (-1, 1)]; m.ball((0, 1.60, 0), (.085, .11, .095), 'd9ab8e'); m.ball((0, 1.64, .02), (.10, .105, .105), hair); m.pop()
-PACK = ['b9cf8e', '7f9f5a', 'd8a35a', 'c9694c', 'e4d9b4', '8fb0b8', '5f8f7c', 'd9c06a', 'a8573f']; SOFT = ['b7aa95', '9aa7a8', 'c3b7a4', '8f9b8c', 'b59a86', '7f8b97']
-def room(m, x0, x1, y1, dep, wall, floor, light=.55): # shell of the room, open to the street
-    m.aux = light; y0 = .10; z0 = .16
-    m.quad((x0, y0, dep), (x1, y0, dep), (x1, y1, dep), (x0, y1, dep), wall); m.quad((x0, y0, z0), (x1, y0, z0), (x1, y0, dep), (x0, y0, dep), floor); m.quad((x0, y1, dep), (x1, y1, dep), (x1, y1, z0), (x0, y1, z0), sh(wall, 1.06))
-    m.quad((x1, y0, dep), (x1, y0, z0), (x1, y1, z0), (x1, y1, dep), sh(wall, .92)); m.quad((x0, y0, z0), (x0, y0, dep), (x0, y1, dep), (x0, y1, z0), sh(wall, .92))
-def shelfwall(m, x0, x1, z, cols, rows=4, y0=.35, y1=2.2, hmax=.32, wmax=.2, c='7d6a56'):
-    for i in range(rows): y = y0 + (y1 - y0) * i / rows; m.box(((x0 + x1) / 2, y - .02, z), (x1 - x0, .04, .34), c, 0, '+z'); goods(m, x0 + .04, x1 - .04, y, z - .02, .22, cols, hmax, .07, wmax)
-def lampshade(m, x, z, y=2.2, c='e9d2a0', top=2.9): m.tube([(x, y, z), (x, top, z)], .008, IRON, 3); a = m.aux; m.aux = 1.0; m.kind = 11; m.lathe([(.16, y - .14), (.05, y + .02), (.03, y + .05)], c, 8, (x, 0, z)); m.kind = 0; m.aux = a
-def table(m, x, z, c='7b5b42', y=.74): m.box((x, y, z), (.74, .05, .62), c, 0); m.tube([(x, .1, z), (x, y, z)], .035, IRON, 5); [m.box((x + s * .58, .52, z), (.36, .05, .36), sh(c, .85), 0) for s in (-1, 1)]; [m.box((x + s * .74, .78, z), (.05, .50, .34), sh(c, .85), 0) for s in (-1, 1)]
-def display(m, theme, x0, x1, y1, r):
-    w = x1 - x0; c = (x0 + x1) / 2; X = lambda t: x0 + w * t
-    if theme == 'pub':
-        room(m, x0, x1, y1, 2.6, '6a4d38', '4b3a2f', .62); m.box((c, .62, 2.1), (w * .9, 1.05, .5), '54382a', .02); m.box((c, 1.17, 2.05), (w * .92, .06, .62), '7a5439', 0); shelfwall(m, X(.08), X(.92), 2.48, ['9b5b3a', '5b7a5a', 'c79a4a', '7a3a34', 'd9d2bf'], 2, 1.55, 2.4, .30, .10, '5a3f2e'); [m.tube([(X(q), 1.2, 1.95), (X(q), 1.46, 1.95)], .035, 'c9a350', 6) for q in (.35, .42, .49, .56)]
-        [table(m, X(q), 1.0, '6b4a34') for q in (.22, .72)]; [lampshade(m, X(q), 1.1, 2.15, 'f0c57a') for q in (.2, .5, .8)]; person(m, X(.5), 2.45, 0, '5b6b7a', '4a3a30'); person(m, X(.80), 1.55, 160, '7a5a4a', '8a8a88')
-    elif theme == 'chippy':
-        room(m, x0, x1, y1, 2.6, 'c9d3d6', '8a8f92', .8); m.box((c - .3, .62, 1.35), (w * .78, 1.04, .6), '9fb0b8', .02); m.box((c - .3, 1.20, 1.45), (w * .78, .10, .72), 'd5dde0', .01); m.box((c - .3, 1.45, 1.2), (w * .70, .42, .04), 'b9cdd6', 0); m.box((c, 1.05, 2.4), (w * .9, 1.8, .3), 'aab5ba', 0); m.sign('p_board', c - .2, 2.35, 1.9, 1.9, None, .05); person(m, X(.40), 1.95, 0, 'e8ebea', '5a4636'); person(m, X(.72), .85, 180, '6f7f5f', '3b3430'); [lampshade(m, X(q), 1.3, 2.35, 'f3e3b8') for q in (.3, .7)]
-    elif theme == 'cafe':
-        room(m, x0, x1, y1, 2.6, 'a98f74', '7b6450', .6); m.box((c + .4, .62, 2.05), (w * .6, 1.04, .5), '5a4334', .02); m.sign('p_chalk', X(.80), 1.95, .62, 2.55, None, .03); [table(m, X(q), z) for q, z in ((.22, .85), (.70, .95))]; person(m, X(.10), .9, 90, '8a5a4a', '6b4a34', y=-.12); [lampshade(m, X(q), .9, 2.1) for q in (.22, .5, .78)]; shelfwall(m, X(.2), X(.6), 2.5, ['f0e8da', 'c9b7a0', '8a6a52'], 2, 1.5, 2.2, .2, .13)
-    elif theme == 'clothes':
-        room(m, x0, x1, y1, 2.4, 'cfcac2', '9b8f82', .7)
-        for i, q in enumerate((.14, .34, .66, .86)): g = SOFT[(i * 2 + r.integers(3)) % 6] if i % 2 else ['5d6f86', '8a5a52', '4f6157', 'a98a5a'][i]; m.push(X(q), .16, .62, r.uniform(-25, 25)); m.lathe([(.16, 0), (.16, .02), (.02, .03), (.02, .55)], 'b9b4ab', 8); m.lathe([(.15, .55), (.20, .85), (.16, 1.08), (.20, 1.32), (.09, 1.48), (.05, 1.56)], g, 9); m.ball((0, 1.66, 0), (.075, .10, .085), 'd8cfc2'); m.pop()
-        for z in (1.5, 2.1): m.tube([(X(.1), 1.55, z), (X(.9), 1.55, z)], .015, '8c9196', 4); [m.box((X(.12) + i * .11, 1.14, z), (.05, .74, .36), sh(SOFT[r.integers(6)], r.uniform(.8, 1.1)), 0) for i in range(int(w * .76 / .11))]
-    elif theme == 'barber':
-        room(m, x0, x1, y1, 2.4, 'c4ccce', '6f7478', .75)
-        for q in (.25, .68): m.box((X(q), 1.55, 2.33), (.8, 1.0, .05), 'dfe9ec', 0); m.box((X(q), .95, 2.15), (.9, .06, .4), '8a6a50', 0); m.push(X(q), 0, 1.4); m.lathe([(.26, .1), (.26, .14), (.05, .18), (.05, .5)], '9aa3a8', 10); m.box((0, .58, 0), (.52, .14, .5), '7a3a36', .04); m.box((0, .98, -.24), (.48, .70, .12), '7a3a36', .04); m.pop()
-        person(m, X(.40), 1.5, 90, '3f4650', '2b2523')
-    elif theme in ('estate', 'travel'):
-        room(m, x0, x1, y1, 2.4, 'd8d4c8', '8d8678', .7); [m.sign('p_house' if theme == 'estate' else 'p_sea', X((i + .5) / 6), .98 + j * .52, .32 if theme == 'estate' else .34, .40) for i in range(6) for j in range(3 if theme == 'estate' else 2)]; m.box((X(.65), .85, 1.6), (1.2, .06, .6), 'a98a68', 0); m.box((X(.65), .5, 1.6), (1.1, .7, .05), '8d7358', 0); person(m, X(.65), 1.95, 0, '4a5a72', '6b4a34', y=-.15); m.box((X(.55), 1.06, 1.6), (.4, .28, .03), '3a4048', 0)
-    elif theme in ('bank', 'law'):
-        room(m, x0, x1, y1, 2.4, 'cfd3d2' if theme == 'bank' else '9b8670', '7a7f84', .65); m.box((c, .62, 2.0), (w * .85, 1.04, .4), '8b6a4a', .02); m.box((c, 1.6, 2.0), (w * .85, .8, .03), 'b9ccd2', 0); [m.sign(q, X(t), 1.45, .46, .35) for q, t in (('p_sea', .14), ('p_staff', .84))]
-        if theme == 'law': shelfwall(m, X(.05), X(.95), 2.3, ['6b3a33', '3f5a4a', '8a6a3f', '39465c'], 4, .5, 2.4, .32, .08)
-        person(m, X(.45), 2.3, 0, '3c4656', '7a7068')
-    elif theme == 'furniture':
-        room(m, x0, x1, y1, 2.6, 'd6cdbd', '9a8468', .7); m.box((X(.28), .48, 1.0), (1.7, .30, .8), '7f8f86', .06); m.box((X(.28), .82, 1.34), (1.7, .6, .2), '7f8f86', .06); [m.box((X(.28) + s * .85, .62, 1.0), (.2, .5, .8), '7f8f86', .05) for s in (-1, 1)]; m.tube([(X(.60), .1, 1.0), (X(.60), 1.5, 1.0)], .02, IRON, 5); m.aux = 1.0; m.kind = 11; m.lathe([(.22, 1.42), (.13, 1.74)], 'f0dcae', 10, (X(.60), 0, 1.0)); m.kind = 0; m.aux = .7; table(m, X(.82), 1.1, 'a9825a'); m.box((X(.45), 1.6, 2.55), (1.4, .9, .04), '8a9fa8', 0); m.box((X(.80), .9, 2.3), (.9, 1.6, .4), '8b6a4a', .02)
-    elif theme in ('tech', 'phones'):
-        room(m, x0, x1, y1, 2.4, 'aeb9c0', '6b7278', .8); [m.box((X(q), .62, .75), (.9, 1.0, .45), 'dfe4e6', .02) for q in (.2, .8)]
-        for q in (.12, .28, .72, .88): m.box((X(q), 1.32, .75), (.36, .26, .03), '2b3138', 0); m.aux = 1.; m.box((X(q), 1.32, .73), (.32, .22, .01), ['5fb0c0', '7a8fc4', '8fbf9a', 'c98f6a'][int(q * 8) % 4], 0); m.aux = .8
-        shelfwall(m, X(.08), X(.92), 2.3, ['39424c', 'dfe4e6', '5f7f96'], 4, .5, 2.3, .28, .3, '9aa3a8'); person(m, X(.52), 1.7, 0, '4a5f6b', '3a3230')
-    elif theme in ('hardware', 'chandler', 'antiques', 'pawn', 'toys', 'music', 'books', 'charity', 'cycles', 'surf', 'gallery', 'optician', 'shoes', 'vape', 'tattoo', 'offie', 'news', 'sweets'):
-        cols = dict(offie=['5b7a5a', '7a3a34', 'c79a4a', '3f5a4a', 'd9d2bf'], books=['7a4a3c', '4a5f72', '8a7a4a', '5a6b52', 'c9b99a', '6a4a62'], toys=['d08a4a', '5f8fb0', 'c9594a', 'e0c060', '7fa36a'], sweets=['e0a0a8', 'f0dcc0', 'c96a72', '9fc4c4', 'e8c874'], vape=['7a6a9a', '9fb4c4', '4a4f62', 'c0b4d0'], news=PACK).get(theme, SOFT); room(m, x0, x1, y1, 2.4, 'bdb3a2' if theme != 'vape' else '8f8aa0', '7d7264', .6)
-        shelfwall(m, X(.04), X(.96), 2.25, cols, 5, .3, 2.45, .30, .16); [m.box((X(q), .55, .55), (w * .36, .22, .55), '8a7258', 0) for q in (.24, .76)]; [goods(m, X(a), X(b), .66, .55, .3, cols, .46, .14, .30) for a, b in ((.08, .40), (.60, .92))]; [goods(m, X(a), X(b), .66, .72, .2, cols, .74, .16, .30) for a, b in ((.08, .40), (.60, .92))]
-        if theme == 'cycles' or theme == 'surf': [m.box((X(q), 1.2, 1.2), (.42, 1.9, .07), k, .03) for q, k in ((.2, '4f8fa6'), (.34, 'd9a35a'), (.75, 'c9614a'))]
-        if theme == 'music': [m.lathe([(0, 0), (.16, .004), (.16, .012), (0, .016)], '26262b', 14, (X(q), 1.5 + .3 * (i % 2), 2.02), True, 2) for i, q in enumerate((.12, .28, .44, .60, .76, .90))]
-        if theme == 'gallery': [m.box((X(q), 1.55, 1.9), (.7, .9, .04), k, 0) for q, k in ((.18, '7f9fae'), (.5, 'c9a06a'), (.82, '8a5f56'))]
-        person(m, X(.52), 1.55, r.uniform(-60, 60), SOFT[r.integers(6)], ['6b4a34', '3b322e', '9a9a96'][r.integers(3)])
-    elif theme in ('kebab', 'pizza', 'curry', 'bakery', 'icecream', 'butcher', 'grocer', 'chemist'):
-        cols = dict(bakery=['c9925a', 'b87a42', 'dcb27a', 'a8683a'], butcher=['b05a50', 'c98a7a', 'd9d2c4'], grocer=['7f9f4a', 'c9694c', 'd99a3e', '5f7f3f', 'b9cf8e'], icecream=['e8c9c4', 'c4dcc4', 'f0e2b4', '9a6a4a'], chemist=['e4ebe8', '8fb8ac', 'c4d4d8', 'd9a08a']).get(theme, SOFT); room(m, x0, x1, y1, 2.4, 'd9d2c2', '8a8278', .72)
-        m.box((c, .60, 1.25), (w * .86, 1.0, .6), 'c4beb0', .02); m.box((c, 1.28, 1.2), (w * .84, .34, .5), 'cfdcdf', 0); goods(m, X(.10), X(.90), 1.11, .98, .06, cols, .20, .10, .22); shelfwall(m, X(.06), X(.94), 2.28, cols, 3, 1.3, 2.5, .26, .18); goods(m, X(.08), X(.42), .62, .52, .34, cols, .22, .12, .24); m.box((X(.25), .40, .52), (w * .36, .44, .5), '9a7a58', 0); goods(m, X(.60), X(.92), .62, .52, .34, cols, .22, .12, .24); m.box((X(.76), .40, .52), (w * .34, .44, .5), '9a7a58', 0); person(m, X(.45), 1.85, 0, 'e4e4de', '5a4636'); [lampshade(m, X(q), 1.1, 2.3, 'f0dcae') for q in (.25, .5, .75)]
-    elif theme == 'launderette':
-        room(m, x0, x1, y1, 2.4, 'c4d6dc', '9aa4a6', .85)
-        for i in range(int(w / .75)): x = X(.08) + i * .72; m.box((x, .62, 2.1), (.68, 1.04, .5), 'e6eaea', .02); m.lathe([(.22, 0), (.22, .03), (.17, .05), (0, .05)], '8c9aa2', 14, (x, .62, 1.84), True, 2); m.box((x, 1.72, 2.2), (.68, .9, .4), 'dfe4e4', .02); m.lathe([(.24, 0), (.24, .03), (.19, .05), (0, .05)], '5f6f7a', 14, (x, 1.72, 1.98), True, 2)
-        m.box((c, .45, 1.0), (w * .6, .07, .4), '9a7a58', 0); person(m, X(.35), 1.2, 60, '9a6a72', '8a8278')
-    elif theme in ('flowers',):
-        room(m, x0, x1, y1, 2.4, 'c9cfc0', '8a8a78', .7)
-        for i in range(16): x, z = X(r.uniform(.05, .95)), r.uniform(.4, 1.2); y = .14 + (z - .4) * .9; m.lathe([(.09, y), (.13, y + .30)], ['8a9a9a', '6b7a72', 'b98a62'][i % 3], 8, (x, 0, z)); m.kind = 7; [m.ball((x + r.uniform(-.13, .13), y + r.uniform(.34, .62), z + r.uniform(-.1, .1)), r.uniform(.05, .085), k, 5, 4) for k in ['5a8a4a', '4a7a42', '6f9a52'] + [['d9708a', 'e8c04a', 'd9d4e8', 'c9594a', 'e89a5a'][i % 5]] * 5]; m.kind = 0
-        person(m, X(.6), 1.8, 0, '5f7a62', '7a4a34')
-    elif theme == 'gym':
-        room(m, x0, x1, y1, 2.6, '8d8f92', '4a4d52', .7); [(m.tube([(X(q) - .8, 1.05, 1.4), (X(q) + .8, 1.05, 1.4)], .02, 'c9cfd4', 5), [m.lathe([(.22, -.03), (.22, .03), (0, .03)], '2b2d31', 14, (X(q) + s * .72, 1.05, 1.4), True, 0) for s in (-1, 1)], m.box((X(q), .45, 1.5), (.3, .1, 1.1), '7a3a36', .02)) for q in (.28, .74)]; m.tube([(X(.5), 2.8, 1.9), (X(.5), 2.1, 1.9)], .02, IRON, 4); m.lathe([(0, 1.0), (.19, 1.05), (.19, 2.0), (0, 2.1)], '7a3a36', 10, (X(.5), 0, 1.9)); person(m, X(.55), 1.4, 20, 'c9614a', '3b322e'); person(m, X(.15), 1.9, 200, '4f6f8a', '6b4a34')
-    elif theme == 'empty': room(m, x0, x1, y1, 2.0, 'aaa598', '7d776c', .15); [m.box((X(q), .3, 1.2), (.5, .4, .4), 'a58a64', 0) for q in (.3, .42)]
-    else: room(m, x0, x1, y1, 2.4, 'cfc9bc', '8a8278', .6); m.box((c, .6, 1.6), (w * .5, 1.0, .5), '8b7a62', .02); [m.sign('p_staff', X(q), 1.5, .42, .35) for q in (.12, .88)]; person(m, X(.5), 2.0, 0, '4a5a72', '6b4a34')
-    m.aux = 0.; m.kind = 0
-# ------------------------------------------------------------------ shopfronts
+PACK = ['b9cf8e', '7f9f5a', 'd8a35a', 'c9694c', 'e4d9b4', '8fb0b8', '5f8f7c', 'd9c06a', 'a8573f']
+# ------------------------------------------------------------------ shopfronts (what is inside them: windows.py)
 def front(m, g, w, sp, lod): # timber front between two pilasters; returns the opening
     c = sp['col']; hi, lo = sh(c, 1.16), sh(c, .80); r = m.rng; hw = w / 2; pw = .34; TOP = 2.62; FB, FT = 2.74, 3.30; door = sp.get('door', 'c'); th = sp.get('theme', sp['id']); dw = .98; panes = sp.get('panes', 3)
     m.kind = 0
@@ -149,12 +82,15 @@ def front(m, g, w, sp, lod): # timber front between two pilasters; returns the o
     # door leaf, light over it, step
     zz = rec; f = sp.get('dcol', c); m.box((dx, .05, zz * .5 - .04), (dw + .16, .10, zz + .16), 'a9a294', 0, '+z')
     [m.box((dx + s * (dw / 2 + .025), 1.36, .02), (.07, 2.62, .10), hi, 0, '+z') for s in (-1, 1)]; m.box((dx, TOP + .05, .02), (dw + .1, .16, .10), c, 0, '+z')
-    if rec > .1 and not lod: [m.quad((dx + s * dw / 2, .1, .07 if s > 0 else zz), (dx + s * dw / 2, .1, zz if s > 0 else .07), (dx + s * dw / 2, TOP, zz if s > 0 else .07), (dx + s * dw / 2, TOP, .07 if s > 0 else zz), sh(c, .9)) for s in (1, -1)]; m.quad((dx - dw / 2, TOP, zz), (dx + dw / 2, TOP, zz), (dx + dw / 2, TOP, .07), (dx - dw / 2, TOP, .07), sh(c, .9))
+    if rec > .1 and not lod: # the porch: panelled below, glazed above, on both sides
+        for q in (-1, 1):
+            x = dx + q * (dw / 2 + .012); zc = (.07 + zz) / 2; zl = zz - .07; m.box((x, (sr + .10) / 2, zc), (.05, sr - .10, zl), c, 0, '-y'); m.box((x, sr + .03, zc), (.075, .05, zl), hi, 0); m.box((x - q * .028, (sr + .10) / 2, zc), (.01, sr - .30, zl - .14), lo, 0); m.box((x, (sr + TOP) / 2, zz), (.05, TOP - sr, .05), hi, 0, '+y -y'); m.box((x, TOP - .02, zc), (.05, .05, zl), c, 0); tr and m.box((x, tr, zc), (.045, .05, zl), c, 0)
+            P_ = [(x - q * .004, sr, .07), (x - q * .004, sr, zz), (x - q * .004, TOP, zz), (x - q * .004, TOP, .07)]; P_ = P_ if q > 0 else P_[::-1]; g.quad(*P_, np.array([r.random(), 0, 0]), [(p_[2], p_[1]) for p_ in P_])
+        m.quad((dx - dw / 2, TOP, zz), (dx + dw / 2, TOP, zz), (dx + dw / 2, TOP, .07), (dx - dw / 2, TOP, .07), sh(c, .9))
     m.box((dx, .10 + .48, zz + .03), (dw - .02, .94, .05), f, 0, '+z'); [m.box((dx + s * (dw / 2 - .06), 1.60, zz + .03), (.11, 1.12, .05), f, 0, '+z') for s in (-1, 1)]; m.box((dx, 2.11, zz + .03), (dw - .02, .10, .05), f, 0, '+z')
     if not lod: m.box((dx, .56, zz - .002), (dw - .26, .62, .014), sh(f, .78), 0, '+z'); m.box((dx, .56, zz - .012), (dw - .34, .54, .012), f, 0, '+z'); m.box((dx, .17, zz - .006), (dw - .06, .14, .012), 'b9a25c', 0, '+z', 10); m.kind = 10; m.tube([(dx - dw * .34, 1.05, zz - .01), (dx - dw * .34, 1.05, zz - .06), (dx - dw * .34, 1.45, zz - .06), (dx - dw * .34, 1.45, zz - .01)], .014, 'b9a25c', 5); m.kind = 0; m.sign('p_open', dx, 1.62, .30, zz + .012); m.box((dx, 2.40, zz + .03), (dw - .02, .06, .05), f, 0, '+z') if False else None
     if not lod: g.quad((dx - dw / 2 + .11, 1.05, zz + .035), (dx + dw / 2 - .11, 1.05, zz + .035), (dx + dw / 2 - .11, 2.06, zz + .035), (dx - dw / 2 + .11, 2.06, zz + .035), np.array([r.random(), 0, 0]), [(dx - .4, 1.05), (dx + .4, 1.05), (dx + .4, 2.06), (dx - .4, 2.06)]); g.quad((dx - dw / 2, 2.16, zz + .035), (dx + dw / 2, 2.16, zz + .035), (dx + dw / 2, TOP, zz + .035), (dx - dw / 2, TOP, zz + .035), np.array([r.random(), 0, 0]), [(dx - .5, 2.16), (dx + .5, 2.16), (dx + .5, TOP), (dx - .5, TOP)])
     else: glass(m, dx - dw / 2 + .1, dx + dw / 2 - .1, 1.05, TOP, zz + .02, r.random(), 5)
-    if not lod: display(m, th, L + .02, R_ - .02, 2.86, r)
     return dx
 def swanlamps(m, xs, y=3.62): # little brass lamps leaning over the sign
     m.kind = 10
@@ -276,22 +212,6 @@ def superm(lod=0):
     if lod: return m, g, c
     g.quad((a, tr, .02), (b, tr, .02), (b, T, .02), (a, T, .02), np.array([.6, 0, 0]), [(a, tr), (b, tr), (b, T), (a, T)])
     for n, x, y, ww in (('p_veg', R_ - .95, 1.68, .56), ('p_deals', R_ - 2.62, 1.72, .46), ('p_two', R_ - 4.30, 1.66, .38), ('p_staff', R_ - 6.55, 1.70, .38), ('p_deals', R_ - 10.62, 1.74, .50), ('p_veg', R_ - 12.35, 1.78, .66), ('p_two', R_ - 11.75, 1.40, .30)): m.sign(n, x, y, ww, .012)
-    # inside: strip lights, aisles, fruit and veg, tills
-    x0, x1, dep = L + .05, R_ - .05, 7.6; m.aux = .95; y0 = .06; y1 = 3.55
-    m.quad((x0, y0, dep), (x1, y0, dep), (x1, y1, dep), (x0, y1, dep), 'dfe3df'); m.quad((x0, y0, .1), (x1, y0, .1), (x1, y0, dep), (x0, y0, dep), 'b9b9b2'); m.quad((x0, y1, dep), (x1, y1, dep), (x1, y1, .1), (x0, y1, .1), 'e9ece9'); m.quad((x1, y0, dep), (x1, y0, .1), (x1, y1, .1), (x1, y1, dep), 'd3d8d4'); m.quad((x0, y0, .1), (x0, y0, dep), (x0, y1, dep), (x0, y1, .1), 'd3d8d4')
-    m.kind = 11; m.aux = 1.
-    for i in range(6): [m.box((x0 + 1.3 + i * 2.1, 3.36, zz), (1.5, .06, .16), 'ffffff', 0) for zz in (1.2, 3.2, 5.2)]
-    m.kind = 0; m.aux = .95; VEG = ['8fae5a', '7d9f4c', 'c9694c', 'd99a3e', 'b8c97a', 'a8573f', 'd9c06a']
-    def unit(xc, zc, ln, ry, cols, rows=4, h_=1.9, both=False): # shelving, open side local -Z
-        m.push(xc, y0, zc, ry); m.box((0, h_ / 2, .24), (ln, h_, .05), 'cfd4d2', 0); m.box((0, h_ + .10, .05), (ln, .20, .42), ['6f9f86', '3f8f98', '8fae5a'][int(abs(xc * 3)) % 3], 0); m.box((0, .10, .0), (ln, .20, .50), '6f7a80', 0)
-        for i in range(rows): yy = .22 + (h_ - .30) * i / rows; m.box((0, yy, .0), (ln, .03, .46), 'c4cac8', 0); m.box((0, yy - .005, -.235), (ln, .05, .01), 'e8e4cf', 0); goods(m, -ln / 2 + .03, ln / 2 - .03, yy + .015, -.03, .34, cols, (h_ - .30) / rows * .80, .11, .26)
-        m.pop()
-    unit(-3.9, 7.1, 5.2, 0, PACK, 5, 2.3); unit(2.0, 7.1, 6.4, 0, VEG, 4, 2.2)
-    for xc, cols in ((-5.4, PACK), (-2.5, PACK), (3.1, VEG)): unit(xc - .27, 4.6, 3.4, 90, cols); unit(xc + .27, 4.6, 3.4, -90, cols)
-    unit(6.05, 4.0, 4.6, -90 + 180, VEG, 4, 2.0); 
-    for i, xx in enumerate((5.6, 4.35, 3.1, 1.85)): m.box((xx, .42, 1.15), (1.1, .72, .8), '8b7355', 0); [crate(m, xx + s * .27, .78, 1.0 + q * .36, .50, .36, [VEG[(i * 2 + q) % 7], VEG[(i * 2 + 1 + s) % 7]], i * 7 + q * 3 + s + 9) for s in (-1, 1) for q in (0, 1)]
-    for xx in (-5.7, -4.1): m.box((xx, .48, 2.0), (.62, .84, 1.7), 'd5d8d6', .02); m.box((xx, .92, 2.0), (.56, .04, 1.6), '3b4350', 0); m.box((xx + .1, 1.16, 1.5), (.34, .28, .05), '2b3036', .01); m.box((xx, 1.9, 2.0), (.05, 1.7, .05), '9aa3a8', 0); m.box((xx, 2.6, 2.0), (.42, .26, .08), '3f9a98', 0)
-    person(m, -4.9, 2.1, 90, '2f5f6a', '5a4636', y=-.0); person(m, .9, 3.6, 30, '7a5a4a', '8a8a88', y=0); person(m, 4.6, 2.4, 200, '5f6f86', '3b3230', y=0); m.aux = 0
     # outside: projecting sign on the left-hand pier, drainpipe, alarm
     m.kind = 0; x = hw - .30; m.box((x, 4.36, -.72), (.10, 1.02, 1.04), navy, .02); m.push(x, 4.36, -.72, -90); m.sign('h_super', 0, 0, .98, -.055); m.pop(); m.push(x, 4.36, -.72, 90); m.sign('h_super', 0, 0, .98, -.055); m.pop(); [m.box((x, yy, -.20), (.05, .06, .30), IRON, 0) for yy in (4.05, 4.68)]
     m.kind = 10; m.tube([(hw - .10, .2, -.30), (hw - .10, 4.7, -.30), (hw - .10, 4.9, -.09), (hw - .10, Y - .2, -.09)], .05, '3a3f44', 6); m.kind = 0

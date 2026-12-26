@@ -119,7 +119,7 @@ void fragment() {
 	float w = wet * smoothstep(0.0, 0.5, sh); if (kind != 4.0 && kind != 5.0 && aux < 0.01) c *= 1.0 - w * 0.22;
 	// baked shade is painted on as cool, darker colour
 	c *= mix(vec3(0.44, 0.45, 0.52), vec3(1.0), smoothstep(0.12, 0.98, sh));
-	if (aux > 0.01 && kind != 11.0) em += c * aux * mix(vec3(0.40, 0.42, 0.43), vec3(1.15, 0.92, 0.66), night);
+	if (aux > 0.01 && kind != 11.0) em += c * aux * mix(vec3(0.76, 0.75, 0.72), vec3(1.15, 0.92, 0.66), night);
 #ifdef INDOOR
 	c = mix(c, vec3(0.03, 0.05, 0.08), rim); em *= 1.0 - rim;
 	em += glint * (0.5 + 0.5 * sin(TIME * 5.0)) * (vec3(0.10, 0.34, 0.40) + fres * vec3(0.5, 1.1, 1.2));

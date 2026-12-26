@@ -474,6 +474,7 @@ func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String
 		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("shops", id) if i == 0 else far; mi.transform = g; add_child(mi)
 		if i == 1: mi.visibility_range_begin = 48.0
 		else: mi.visibility_range_end = 48.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	var ins := MeshInstance3D.new(); ins.mesh = Street.mesh("inside", id); ins.transform = g; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ins.visibility_range_end = 48.0; add_child(ins)
 	var h := minf(box.end.y, 11.0); var d := 9.0; shade(xf, Vector3(0, .02, 0), w + .3, .9, .85); col_box(xf * Vector3(0, h * .5, d * .5), Vector3(w, h, d), xf.basis.get_euler().y)
 	num[street] = num.get(street, 0) + 1
 	var b := {id = buildings.size(), kind = "shop", addr = "%d %s" % [num[street], street], price = 0, pos = xf * Vector3(0, 0, d * .5), door = xf * Vector3(inf.door * sx, 0, -1.0), out = out, w = w, d = d, h = h, tier = 0, name = o.get("name", str(inf.name).capitalize() if inf.name == str(inf.name).to_upper() else inf.name), place = o.get("place", ""), dodgy = false}

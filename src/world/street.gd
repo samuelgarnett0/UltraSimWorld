@@ -15,7 +15,7 @@ static func mesh(file: String, nm: String, lod := 0) -> ArrayMesh:
 	var key := "%s/%s/%d" % [file, nm, lod]
 	if _m.has(key): return _m[key]
 	var ix := _index(file); var e: Dictionary = ix.man[nm]; var f := FileAccess.open("res://assets/street/%s.bin" % file, FileAccess.READ); f.seek(ix.base + int(e.o)); var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
-	for l in 2: _m["%s/%s/%d" % [file, nm, l]] = _build(raw, e.a, str(l), file == "shops")
+	for l in 1 if file == "inside" else 2: _m["%s/%s/%d" % [file, nm, l]] = _build(raw, e.a, str(l), file == "shops", file == "inside")
 	return _m[key]
 
 static func cut(K: PackedByteArray) -> String: ## which version of the shader a piece needs, from the kinds of surface in it
@@ -23,14 +23,14 @@ static func cut(K: PackedByteArray) -> String: ## which version of the shader a 
 		if K[i] == 7: return "street_leaf"
 		if K[i] == 14 or K[i] == 15: return "street_bird"
 	return "street"
-static func _build(raw: PackedByteArray, a: Dictionary, l: String, split := false) -> ArrayMesh:
+static func _build(raw: PackedByteArray, a: Dictionary, l: String, split := false, shop := false) -> ArrayMesh:
 	var m := ArrayMesh.new()
-	for sf in ["a", "g"]:
+	for sf in ["a", "g", "p"]:
 		var p: String = sf + l
 		if not a.has(p + "V"): continue
 		var g := func(k: String) -> PackedByteArray: return raw.slice(int(a[p + k][0]), int(a[p + k][0]) + int(a[p + k][1]))
 		var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = g.call("V").to_vector3_array(); r[Mesh.ARRAY_NORMAL] = g.call("N").to_vector3_array(); r[Mesh.ARRAY_TEX_UV] = g.call("U").to_vector2_array(); r[Mesh.ARRAY_CUSTOM0] = g.call("C"); r[Mesh.ARRAY_CUSTOM1] = g.call("K"); r[Mesh.ARRAY_INDEX] = g.call("I").to_int32_array()
-		var sets := [[r[Mesh.ARRAY_INDEX], cut(r[Mesh.ARRAY_CUSTOM1]) if sf == "a" else "glass"]]
+		var sets := [[r[Mesh.ARRAY_INDEX], ("street_shop" if shop else cut(r[Mesh.ARRAY_CUSTOM1])) if sf == "a" else ("glass" if sf == "g" else "street")]]
 		if split and sets[0][1] == "street_leaf": # a shop front with a few hanging baskets: only the baskets need the slower leaf drawing
 			var K: PackedByteArray = r[Mesh.ARRAY_CUSTOM1]; var solid := PackedInt32Array(); var leafy := PackedInt32Array(); var I: PackedInt32Array = r[Mesh.ARRAY_INDEX]
 			for i in range(0, I.size(), 3): (leafy if K[I[i] * 4] == 7 else solid).append_array([I[i], I[i + 1], I[i + 2]])
