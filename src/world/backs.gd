@@ -432,7 +432,7 @@ func _gardens(rc: Rect2) -> void: # Greenhill Park
 	for s: float in [-1.0, 1.0]: put("b:goal", p + Vector3(-hx + 13.0, 0, -hz * .5 + s * 11.0), Vector3(0, 0, -s))
 	var pt := Rect2(p.x - hx + 4.5, p.z - hz * .5 - 11.0, 17.0, 22.0); for i in 6: ground(Rect2(pt.position.x, pt.position.y + i * 3.667, 17.0, 3.667), .022, 0, "6fae52" if i % 2 else "5d9a45")
 	for l: Array in [[0, 0, 17, .1], [0, 21.9, 17, .1], [0, 0, .1, 22], [16.9, 0, .1, 22], [0, 10.95, 17, .1], [4, 3.4, 9, .1], [4, 18.5, 9, .1], [4, 0, .1, 3.5], [12.9, 0, .1, 3.5], [4, 18.5, .1, 3.5], [12.9, 18.5, .1, 3.5]]: ground(Rect2(pt.position.x + l[0], pt.position.y + l[1], l[2], l[3]), .03, 2, "e9ebe4")
-	for i in 8: ground(Rect2(p.x + 5.6 + i * 4.4, p.z - 2.2 - (hz - 4.0), 2.2, hz - 4.0), .021, 0, "67a64c"); ground(Rect2(p.x + 5.6 + i * 4.4, p.z + 2.2, 2.2, hz - 4.0), .021, 0, "67a64c")
+	for i in 8: ground(Rect2(p.x + 5.6 + i * 4.4, p.z - 2.2 - (hz - 4.0), 2.2, hz - 4.0), .012, 0, "67a64c"); ground(Rect2(p.x + 5.6 + i * 4.4, p.z + 2.2, 2.2, hz - 4.0), .012, 0, "67a64c")
 	put("b:football", p + Vector3(-hx + 14.0, 0, -hz * .5 + 1.5)); full.append([p + Vector3(-hx + 13.0, 0, -hz * .5), 9.5])
 	for i in 7:
 		var q := Vector3.INF; for k in 30: var c := inside(rc, 6.0); if not wet.call(c, 5.0) and absf(c.x - p.x) > 5.5 and absf(c.z - p.z) > 5.5 and not full.any(func(f): return Vector2(f[0].x - c.x, f[0].z - c.z).length() < float(f[1]) + 1.8): q = c; break

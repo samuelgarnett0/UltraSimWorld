@@ -298,3 +298,14 @@ func t_wheels() -> void:
 		for i in 80: c.throttle = .3; c.drive_step(dt); lift = maxf(lift, absf((c.wy[0] + c.wy[1]) - (c.wy[2] + c.wy[3])) * .5); pit = maxf(pit, absf(c.rocker.rotation.x)); bm = maxf(bm, c.bump)
 		ok(bm > .03 and lift > .05 and pit > .012 and pit < .2, tp + " kerb", [bm, lift, rad_to_deg(pit)]); ok(is_finite(c.global_position.x) and is_finite(c.rocker.rotation.x), tp + " finite")
 		print("LOG %s 0-30 %.1fs top~%.0f mph stop %.0f m  bend %.0f deg/s lean %.1f skid %.2f slide %.0f  kerb lift %.2f pitch %.1f" % [tp, t60, v * 2.237, d, rad_to_deg(turned), rad_to_deg(lean), grip, rad_to_deg(sl), lift, rad_to_deg(pit)]); c.queue_free()
+
+## The opening, answered with real presses, all the way to the result, then asked again once.
+func t_opening() -> void:
+	w.start(false); UI.auto = []; var box := [null]; var go := func(): box[0] = await Origin.run()
+	go.call(); var presses := 0; var again := false; var t := 0.0
+	while box[0] == null and t < 90.0:
+		await wait(.5); t += .5; var bs := []; for r in UI.menus.get_children(): for b in r.get_children(): if b is UI.Btn and not b.is_queued_for_deletion(): bs.append(b)
+		if bs.is_empty(): continue
+		var e: Array = bs.filter(func(b): return b.t == "ASK ME AGAIN"); if not e.is_empty() and not again: again = true; e[0].pressed.emit(); continue
+		bs[0 if not e.is_empty() else presses % bs.size()].pressed.emit(); presses += 1
+	ok(box[0] != null, "opening finishes", [presses, t]); ok(presses >= 19, "nine questions, twice", presses); ok(again, "can be asked again"); if box[0]: print("LOG start: ", str(box[0]).left(300))

@@ -172,11 +172,12 @@ func s_bump(w: World) -> void:
 ## The opening questions. KEY: how many to answer first (9 shows the result)
 func s_origin(_w: World) -> void:
 	var n := int(OS.get_environment("KEY")); m.title_on = false; for c in UI.menus.get_children(): c.queue_free()
+	RenderingServer.render_loop_enabled = false; Engine.time_scale = 6.0 # needs --fixed-fps; only skips frames nobody saves
 	Origin.run(); await get_tree().create_timer(.8).timeout
 	for i in n:
 		var bs := []; for r in UI.menus.get_children(): for b in r.get_children(): if b is UI.Btn and not b.is_queued_for_deletion(): bs.append(b)
 		bs[(i * 3 + 1) % bs.size()].pressed.emit(); await get_tree().create_timer(.9).timeout
-	await get_tree().create_timer(1.6).timeout
+	await get_tree().create_timer(1.6).timeout; Engine.time_scale = 1.0; RenderingServer.render_loop_enabled = true; for i in 5: await get_tree().process_frame
 
 ## From above. KEY: x,z,height,span,tilt
 func s_top(w: World) -> void:
