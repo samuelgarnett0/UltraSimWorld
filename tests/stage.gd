@@ -14,6 +14,7 @@ func _ready() -> void:
 	for i in set_.size():
 		var h := Human.make(set_[i], int(E("LOD", "0"))); add_child(h); h.position = Vector3((i - (set_.size() - 1) * .5) * -gap, 0, 0); h.rotation_degrees.y = y; h.play(clips[i % clips.size()]); h.ap.seek(float(E("T", ".3")) * h.ap.current_animation_length, true); hs.append(h)
 		if E("FEEL", "") != "": h.express(E("FEEL", ""))
+		for q in E("HOLD", "").split(",", false): h.mimed[q.split(":")[0]] = float(q.split(":")[1])
 	var c := Camera3D.new(); add_child(c); c.fov = float(cam[2]); c.position = Vector3(float(E("X", "0")), float(cam[1]) + .05, -float(cam[0])); c.look_at(Vector3(float(E("X", "0")), float(cam[1]), 0)); c.near = .1
 	var bl := E("BLINK", "").split(",", false);
 	for shot in maxi(1, bl.size()):

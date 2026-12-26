@@ -40,8 +40,16 @@ func _rot() -> void: lay[sel][3] = (int(lay[sel][3]) + 270) % 360; _put(lay[sel]
 func _sell() -> void: G.earn(DB.FURN[lay[sel][0]][1] * .5); lay.remove_at(sel); sel = -1; _rebuild(); _ui()
 const CATS := [["BEDS", "Horizontal, mostly", ["energy"], []], ["SEATS", "For the sitting of", [], ["sofa_tat", "sofa", "sofa_3", "sofa2", "sofa_ch", "arm", "arm_w", "bean", "pouffe"]], ["TELLY & FUN", "Things to do instead", ["fun", "gym"], []], ["TABLES & DESKS", "Flat, with legs", [], ["coffee_c", "coffee_w", "coffee_g", "table_s", "table", "table_l", "desk", "desk_pc", "island"]], ["STORAGE", "Where things go to be forgotten", [], ["shelf", "shelf_cu", "drawers_t", "drawers", "wardrobe", "wardrobe_b", "rail", "sideboard", "cabinet_g", "shoes", "safe", "ladders", "trunk", "dresser", "dressing", "hallt", "coats", "umb", "bookp"]], ["KITCHEN & BATHROOM", "Hot and cold", ["cook", "hygiene"], ["basin", "vanity", "toilet", "towels", "laundry", "lbasket", "binp", "airer", "ironb", "hoover"]], ["LIGHTS, PLANTS, RUGS", "Makes it look like you meant it", [], ["sidet", "vasel", "lamp", "lamp_a", "lamp_n", "lamp_c", "pendant", "chand", "plant_s", "plant_m", "plant", "rug_r", "rug", "rug_s"]], ["SHOWING OFF", "Nobody needs these", [], ["fire_t", "fire_s", "fire_m", "poster", "dogbed", "telesc", "globe", "shipc", "drinkst", "winer", "gclock", "bust", "armour"]]]
 func _buy() -> void:
-	busy = true; var c := await UI.menu("Catalogue", CATS.map(func(q): return {t = q[0], sub = q[1]}), {hue = UI.TEAL, sub = "Good Bones Furniture. Free delivery, zero patience."})
+	busy = true; var cs := CATS.map(func(q): return {t = q[0], sub = q[1]})
+	if not (G.s.boxed as Dictionary).is_empty(): cs.append({t = "DELIVERED TO YOU", sub = "Second-hand things waiting to be put somewhere", col = UI.ACID})
+	var c := await UI.menu("Catalogue", cs, {hue = UI.TEAL, sub = "Good Bones Furniture. Free delivery, zero patience."})
 	if c < 0: busy = false; return
+	if c == CATS.size():
+		var bk: Array = G.s.boxed.keys(); var j := await UI.menu("Delivered", bk.map(func(q): return {t = (DB.FURN[q][0] as String).to_upper(), right = "x%d" % int(G.s.boxed[q])}), {hue = UI.TEAL}); busy = false
+		if j < 0: return
+		var bq: String = bk[j]; G.s.boxed[bq] = int(G.s.boxed[bq]) - 1
+		if G.s.boxed[bq] <= 0: G.s.boxed.erase(bq)
+		lay.append([bq, 0.0, .4, 0]); sel = lay.size() - 1; _rebuild(); _ui(); return
 	var ks := []; var it := []
 	for k in DB.FURN: if (CATS[c][2].has(DB.FURN[k][4]) or CATS[c][3].has(k)) and DB.FURN[k][1] > 1 and not (c == 2 and CATS[1][3].has(k)): ks.append(k)
 	ks.sort_custom(func(a, b): return DB.FURN[a][1] < DB.FURN[b][1])

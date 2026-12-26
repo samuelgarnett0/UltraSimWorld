@@ -2,7 +2,7 @@
 One JSON header, then deflated arrays. Each file holds the hair in four thicknesses for near and far, a small body for the shadow, the shade its fringe throws on the face, and the chains that let it swing.
 chains: the first joint is fixed to the head, the rest are loose. Bones: 0 is the head, then one per link in the order listed."""
 import sys, os, json, zlib, numpy as np; HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(1, HERE)
-import hairpatch as P, faceshade as FS; from geo import ss; import trimesh; from scipy.ndimage import gaussian_filter, distance_transform_edt
+import hairpatch as P, faceshade as FS; from geo import ss; import trimesh; from scipy.ndimage import gaussian_filter, distance_transform_edt, zoom
 SRC = '/home/user/art/cuts/'; OUT = P.GAME + 'hair/'; R = lambda *v: np.array(v, float); un = lambda q: q / np.maximum(np.linalg.norm(q, axis=-1, keepdims=True), 1e-9); AZ = [-150, -122, -98, -78, -56, -30, 0, 30, 56, 78, 98, 122, 150, 180]; SPLIT = 87; S = 192
 # SPLIT: hair that leaves the head in front of this direction falls before the shoulder, the rest behind it. S: size of the fringe-shade picture
 def crest(V, T): # the few thin strands that stick up above the rest: a thinner copy would lose them, and they make the outline
@@ -23,12 +23,11 @@ def fringe(V, T, es=(36, 42, 48)): # where the hair keeps the light off his face
         _f = dict(np.load(c)) # read it all now: workers must not share an open file
     p, n, m = _f['P'], _f['N'], _f['m']; ii = np.where(m); O = p[ii] + n[ii] * .0012; hair = trimesh.Trimesh(V, T, process=False); acc = np.zeros(len(O)); Ls = [(a, e) for a in (-9, -3, 3, 9) for e in (es or ())]
     if es == 0: # his own cut: each lock throws a thin even edge of shade, down and to one side, however far off the skin it stands
-        n = n[ii]; t = un(R(.42, .75, -.55)); Ls = (.26, .34, .42); w = ss(.50, .74, np.abs(n[:, 0]))[:, None]; b = un(n * (1 - w) + R(1, 0, 0) * np.sign(n[:, :1]) * w); side = 1 - .55 * w # on the temples, as seen from beside him
-        for q in Ls: L = un(b + t * q * side); acc += hair.ray.intersects_any(O + L * .0005, L)
-
+        n = n[ii]; w = ss(.50, .74, np.abs(n[:, 0]))[:, None]; b = un(R(0, 0, -1) * (1 - w) + R(1, 0, 0) * np.sign(n[:, :1]) * w); e1 = un(np.cross(np.tile(R(0, 1, 0), (len(b), 1)), b)); Ls = (0,)
+        for x, y in ((0, 0), (.0026, .0008), (-.0026, .0008), (.0014, .0030), (-.0014, .0030)): acc = np.maximum(acc, hair.ray.intersects_any(O + e1 * x + R(0, y, 0) + b * .0005, b)) # looking straight at him, everything within a few millimetres of a lock
     else:
       for a, e in Ls: a, e = np.radians(a), np.radians(e); L = R(np.sin(a) * np.cos(e), np.sin(e), -np.cos(a) * np.cos(e)); acc += hair.ray.intersects_any(O + L * .0005, np.tile(L, (len(O), 1)))
-    f = np.zeros((S, S)); f[ii] = acc / len(Ls) * ss(.040, .060, p[ii][:, 1]); f = f[tuple(distance_transform_edt(~m, return_indices=True)[1])]; b = gaussian_filter(f, .9) > .5; sd = distance_transform_edt(~b) - distance_transform_edt(b); return (np.clip(.5 + gaussian_filter(sd, .5) * 4 / 28, 0, 1) * 255 + .5).astype('u1')
+    f = np.zeros((S, S)); f[ii] = acc / len(Ls) * ss(.040, .060, p[ii][:, 1]); f = f[tuple(distance_transform_edt(~m, return_indices=True)[1])]; f = zoom(gaussian_filter(f, .9), 4, order=1, grid_mode=True, mode='nearest'); b = gaussian_filter(f, 2.5) > .5; sd = gaussian_filter((distance_transform_edt(~b) - distance_transform_edt(b)) / 4., 3)[1::4, 1::4]; return (np.clip(.5 + gaussian_filter(sd, .5) * 4 / 28, 0, 1) * 255 + .5).astype('u1')
 def top(a): a = abs(a); return np.interp(a, [0, 32, 62, 91, 120, 180], [.172, .168, .150, .132, .118, .112]) # where hair on this side starts to be loose
 def chains(c, l, o):
     Sp, G, t, az = o['S'].astype(float), o['G'], o['C'][:, 2], o['Z']; H = []; free = (G == 0) & (o['C'][:, 3] > .01)

@@ -87,6 +87,13 @@ func _do(act: String, d) -> void:
 		"safe": await safe()
 		"decorate": await Deco.open(w)
 		"map": await MapView.open(w)
+		"telly": await telly()
+		"fridge": await fridge()
+		"phoneshop": await phoneshop()
+		"bikeshop": await bikeshop()
+		"paper": if G.s.flags.get("paper", -1) == int(G.s.day) or G.pay(1.2): G.s.flags.paper = int(G.s.day); await Ads.open(w, false)
+		"geton": w.rides.hop_on(); UI.pad.tip("Steer with your left thumb. Hold RUN to go flat out.", 4)
+		"getoff": w.rides.hop_off()
 		"phone": await Phone.open(self)
 
 func swap() -> void:
@@ -109,7 +116,7 @@ func shiftend() -> void: ## the last hour of the first shift, three ways to play
 			else: j.perf = maxf(0, j.perf - 20); log.append(["In your coat", "One bruised pear"]); log.append(["Anyone notice?", "Your manager"])
 	G.earn(snappedf(pay, .01), false, true); j.worked = G.s.day; G.s.flags.clocked = true; log.push_front(["Pay (into bank)", snappedf(pay, .01)]); log.append(["Boss's opinion", "%d%%" % int(j.perf)])
 	await UI.report("Shift done", log, UI.TEAL, "Friday night. Two days before the beep starts again."); G.check_goals(); await w.go_out()
-	UI.pad.tip("The night's yours. Follow the marker, or don't.", 6)
+	UI.pad.tip("The evening's yours. The marker shows the next step of the optional tutorial. Change or hide it under GOALS on your phone.", 6)
 func shiftlog() -> void:
 	var j: Dictionary = G.s.job; var c: Dictionary = DB.CAREERS.retail; var rt: float = c.ranks[j.rank][1]
 	await UI.report("Shift log", [["Mon to Thu", "36 hours"], ["Today", "9:00 to 18:00"], ["Rate", G.gbp(rt) + " an hour"], ["Breaks taken", "1 of 10"], ["Boss's opinion", "%d%%" % int(j.perf)], ["Next shift", "Monday 9:00"]], UI.TEAL, "%s, badge 0417" % G.s.name.to_upper())
@@ -244,7 +251,7 @@ func shop(place: String) -> void:
 		var disc := .75 if place == "costless" and G.s.friends.priya[0] >= 4 else 1.0
 		for k in DB.FOOD:
 			var f: Array = DB.FOOD[k]
-			if f[4] == place: ids.append(k); it.append({t = f[0].to_upper(), sub = "Five meals for your kitchen. In the cupboard: %d" % G.s.food if k == "shop" else "Fills you %d, cheers you %d" % [f[2], f[3]], right = G.gbp(f[1] * disc)})
+			if f[4] == place: ids.append(k); it.append({t = f[0].to_upper(), sub = "%s for your kitchen. In the cupboard: %d" % ["Five meals" if k == "shop" else "Two meals", G.s.food] if k in ["shop", "beans"] else ("Fills you %d, cheers you %d" % [f[2], f[3]] if f[2] > 0 else "Cheers you %d" % f[3]), right = G.gbp(f[1] * disc)})
 		for k in DB.GEAR:
 			var g: Array = DB.GEAR[k]
 			if g[2] == place: ids.append(k); it.append({t = g[0].to_upper(), sub = "Owned" if G.s.inv.has(k) else ("Weapons level %d to swing it" % g[3] if g[4] > 0 else "Harder to recognise. Harder to explain."), right = G.gbp(g[1]), off = G.s.inv.has(k)})
@@ -255,14 +262,56 @@ func shop(place: String) -> void:
 			if G.pay(DB.GEAR[k][1]): G.s.inv[k] = 1; UI.toast("Bought: " + DB.GEAR[k][0])
 			continue
 		if not G.pay(DB.FOOD[k][1] * disc): continue
-		if k == "shop": G.s.food += 5; UI.toast("Kitchen stocked: %d meals" % G.s.food); continue
+		if k in ["shop", "beans"]: G.s.food += 5 if k == "shop" else 2; UI.toast("Kitchen stocked: %d meals" % G.s.food); continue
 		var f: Array = DB.FOOD[k]; G.s.needs.hunger = minf(100, G.s.needs.hunger + f[2]); G.s.needs.fun = minf(100, G.s.needs.fun + f[3]); G.s.hp = minf(100, G.s.hp + f[2] * .2)
-		if k in ["coffee", "energy"]: G.s.needs.energy = minf(100, G.s.needs.energy + 14)
-		if k == "pint": G.s.needs.social = minf(100, G.s.needs.social + 10); G.s.needs.energy -= 4
+		if place == "vape": G.advance(5); UI.toast("Smells of a sweet shop on fire."); continue
+		if k in ["coffee", "energy", "teac"]: G.s.needs.energy = minf(100, G.s.needs.energy + 14)
+		if k in ["pint", "half", "cans", "wine"]: G.s.needs.social = minf(100, G.s.needs.social + 10); G.s.needs.energy -= 4
 		if f[2] > 15: G.s.stats.meals += 1
 		G.advance(12); UI.toast(["Hits the spot.", "Tastes of vinegar and hope.", "You barely chewed.", "Worth every penny. Nearly."].pick_random())
+func fridge() -> void:
+	while true:
+		var it := []
+		if G.s.beer > 0: it.append({t = "DRINK THE BEER", sub = "The only thing in there" if G.s.food <= 0 else "Still warm"})
+		it.append({t = "COOK SOMETHING", sub = "Ingredients for %d meals" % G.s.food if G.s.food > 0 else "Nothing to cook with", off = G.s.food <= 0}); it.append({t = "MARK FRESH & SAVE ON THE MAP", sub = "A weekly shop is £18 and makes five meals"})
+		var i := await UI.menu("Fridge", it, {hue = UI.TEAL, w = .56, look = G.s.look, info = "You need to do a food shop." if G.s.food <= 0 else "", sub = ("One beer, one light bulb." if G.s.beer > 0 else "One light bulb.") if G.s.food <= 0 else "%d meals' worth in here." % G.s.food})
+		if i < 0: return
+		match it[i].t:
+			"DRINK THE BEER": G.s.beer = 0; G.s.needs.fun = minf(100, G.s.needs.fun + 10); G.advance(12); UI.toast("Warm. The fridge might be on its way out too.")
+			"COOK SOMETHING": await cook("kitchen_s"); return
+			_: var p: Vector3 = w.town.places.costless.pos; G.s.flags.wp = [p.x, p.z]; UI.toast("Fresh & Save is on your map", UI.TEAL); return
+func telly() -> void:
+	var free := Folk.perk("builder"); var i := await UI.menu("Broken telly", [{t = "MEND IT YOURSELF", sub = "Fiddly. You'll want Repair level 4", right = "LV 4", off = G.lvl("repair") < 4}, {t = "TAKE IT APART AND LEARN", sub = "Teaches you Repair. Once a day", off = G.s.flags.get("tinker", -1) == int(G.s.day)}, {t = "RING A HANDYMAN", sub = "A mate's doing it for nothing" if free else "Costs more than the telly did", right = "FREE" if free else "£65"}, {t = "WATCH IT ANYWAY", sub = "It's a black screen. There's a face in it. It's yours."}], {hue = UI.NAVY.lightened(.2), w = .6, sub = "Twenty-four inches, bought for £15, dead by Tuesday"})
+	match i:
+		0:
+			var sc := await Mini.play("pick", {rounds = 3, title = "Solder the board"}); G.add_xp("repair", 60 + 80 * sc); await UI.pass_time("Mending the telly", 60, {fun = -1.0})
+			if sc > .4: await _telly_on()
+			else: UI.toast("It hummed, then it stopped humming. Try again.")
+		1: var sc := await Mini.play("pick", {rounds = 3, title = "Which screw goes where"}); G.s.flags.tinker = int(G.s.day); G.add_xp("repair", 120 + 160 * sc); await UI.pass_time("Learning how a telly works", 60, {fun = 1.0})
+		2: if free or G.pay(65): await UI.pass_time("A man called Keith, and his van", 90); await _telly_on()
+		3: G.s.needs.fun = minf(100, G.s.needs.fun + 2); G.advance(15); UI.toast("Not much on tonight.")
+func _telly_on() -> void: G.s.flags.telly = 1; Au.play("good"); await UI.splash("It works", "Four channels and a slight hum", UI.TEAL, 1.8); await w.rebuild_home()
+func phoneshop() -> void:
+	const P := [["PEBBLE 1", "Brick. Calls, texts, a map", 0], ["GULL 5, REFURBISHED", "Smartphone: app store, SwapShop, HomeFinder", 95], ["GULL 12 PRO", "Smartphone: twice the small ads, better pay from gigs", 540]]
+	while true:
+		var it := []
+		for n in 3: it.append({t = P[n][0], sub = P[n][1], right = "YOURS" if n == int(G.s.phone) else (G.gbp(P[n][2]) if n > int(G.s.phone) else ""), off = n <= int(G.s.phone), tick = n == int(G.s.phone)})
+		var i := await UI.menu("Phone Home", it, {hue = UI.BLUE, look = G.s.look, anim = "phone", w = .6, sub = "New, used, and dropped in a toilet once"})
+		if i < 0: return
+		if i > int(G.s.phone) and G.pay(P[i][2]): G.s.phone = i; Au.play("good"); await UI.splash("New phone", "Open it and look in the app store", UI.TEAL, 2.0)
+func bikeshop() -> void:
+	const P := [["bike", 125, "Steady, quiet, never needs charging"], ["scoot", 330, "No pedalling. Quick off the mark"], ["bike2", 480, "The fastest thing here without a number plate"]]
+	while true:
+		var own: Dictionary = G.s.ride; var it := []
+		for q in P: it.append({t = (Rides.KIND[q[0]][0] as String).to_upper(), sub = q[2], right = "YOURS" if own.get("k", "") == q[0] else G.gbp(q[1]), off = own.get("k", "") == q[0]})
+		var i := await UI.menu("Tyred & Emotional", it, {hue = UI.TEAL, w = .6, sub = "Bikes and scooters. We take your old one in part exchange" if not own.is_empty() else "Bikes and scooters. Helmets are encouraged"})
+		if i < 0: return
+		var off := 0.0
+		for q in P: if q[0] == own.get("k", ""): off = q[1] * .4
+		if not G.pay(P[i][1] - off): continue
+		var o: Vector3 = w.in_place.get("out", Vector3.FORWARD); var p: Vector3 = w.in_place.pos + o * 1.5 + Vector3(-o.z, 0, o.x) * 1.4; Rides.give(P[i][0], p); w.rides.refresh(); G.check_goals(); await UI.note("It's yours", "The %s is parked outside. Walk up to it and tap GET ON. It stays wherever you leave it." % (Rides.KIND[P[i][0]][0] as String).to_lower()); return
 func cook(item: String) -> void:
-	if G.s.food <= 0: await UI.note("Bare cupboards", "Half an onion and a sachet of ketchup. Buy a weekly shop from Fresh & Save."); return
+	if G.s.food <= 0: await UI.note("Nothing to cook", "The cupboards are empty. You need to do a food shop: Fresh & Save sells a weekly shop for £18, which makes five meals."); return
 	var it := []
 	for c in DB.COOK: it.append({t = c[0].to_upper(), sub = "Fills %d, fun %d" % [c[2], c[3]], right = "LV %d" % c[1], off = G.lvl("cooking") < c[1]})
 	var i := await UI.menu("Cook", it, {sub = "Ingredients for %d meals" % G.s.food})
@@ -271,6 +320,7 @@ func cook(item: String) -> void:
 	G.s.needs.hunger = minf(100, G.s.needs.hunger + c[2] * k); G.s.needs.fun = minf(100, G.s.needs.fun + c[3] * k); G.s.stats.meals += 1; G.add_xp("cooking", 26 + 34 * sc + i * 14); await UI.pass_time("Cooking " + (c[0] as String).to_lower(), 35 + i * 14)
 func style(kind: String) -> void: await Wardrobe.open(w, kind != "home", kind == "hair")
 func pawn() -> void:
+	if not (G.s.flips as Array).is_empty(): await Ads.sell(.8)
 	while true:
 		var it := []; var ids := []
 		for k in G.s.loot:
@@ -291,7 +341,7 @@ func sleep(item: String) -> void:
 	for f in w.inside.get("layout"): cosy += DB.FURN[f[0]][5]
 	await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()])
 func relax(item: String) -> void:
-	var f: Array = DB.FURN[item]
+	var f: Array = DB.FURN[item]; if Folk.perk("artist"): G.s.needs.fun = minf(100, G.s.needs.fun + 6)
 	if item == "console" or item == "pool": var sc := await Mini.play("pick", {rounds = 4, title = f[0], sub = "Tap in the zone"}); G.s.needs.fun = minf(100, G.s.needs.fun + sc * 15)
 	G.s.needs.fun = minf(100, G.s.needs.fun + 14 + f[5] * .7); await UI.pass_time("Doing nothing, beautifully", 60, {fun = 6.0, energy = 1.0})
 func safe() -> void:
@@ -472,11 +522,8 @@ func pet(a: Dictionary) -> void:
 	if first: G.s.needs.fun = minf(100, G.s.needs.fun + (7 if not is_cat else 6)); UI.toast(("%s likes you. " % a.name) + (["Good judge of character, supposedly.", "First nice thing all day.", "You needed that more than they did."].pick_random()), UI.TEAL)
 	if a.has("own") and a.own and is_instance_valid(a.own) and randf() < .7: a.own.said = 0.0; a.own.bark(["That's %s. He's a softie." % a.name, "She never does that. %s likes you." % a.name, "Careful, %s will have your chips." % a.name, "Don't stop, you'll never hear the end of it."], 2.6)
 func chat(q: Ped) -> void:
-	q.state = "chat"; var i := await UI.talk("STRANGER", [(CHAT.pick_random() as Array).pick_random()], {look = q.look, choices = ["Tell me about it.", "Compliment them", "Insult their entire bloodline"], col = [UI.TEAL, UI.CORAL, Color("8e5bd0")].pick_random()})
-	if i == 2: q.state = "fight" if q.nerve > .4 else "flee"; UI.toast("\"You WHAT?\"", UI.CORAL); G.s.needs.fun = minf(100, G.s.needs.fun + 5); return
-	q.state = "walk"
-	if q.chatted: UI.toast("They've heard enough from you."); return
-	q.chatted = true; G.s.needs.social = minf(100, G.s.needs.social + 9); G.add_xp("charisma", 16 if i == 0 else (26 if randf() < .4 + G.lvl("charisma") * .02 else 6)); G.advance(6)
+	q.state = "chat"; var r := await Folk.chat(q, w); q.state = r
+	if r == "fight": UI.toast("They've had enough. They're squaring up.", UI.CORAL)
 func friend(k: String, d) -> void:
 	var f: Array = G.s.friends[k]; var F: Dictionary = DB.FRIENDS[k]; var lk := Interior.friend_look(k); var opt := {look = lk, col = Color(F.col).darkened(.15)}; var nm: String = (F.name as String).to_upper()
 	if f[1] >= 3.0 + f[0] * 3.0 and f[0] >= 1 and f[0] < 5 or f[0] == 0: # rank scene ready

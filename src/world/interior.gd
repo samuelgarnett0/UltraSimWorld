@@ -22,7 +22,7 @@ const SETS := {
 
 const SHOPS := { # place -> [set, wall override, points]
 	chippy = ["eatery", "bfe6e2", [[0, -.9, "ORDER FOOD", "shop:chippy"], [2.6, -1.0, "WORK YOUR SHIFT", "work:kitchen"]]], cafe = ["eatery", "e2c7a4", [[0, -.9, "ORDER", "shop:cafe"], [2.6, -1, "BUSINESS", "biz:cafe"]]], kebab = ["eatery", "ffd9b0", [[0, -.9, "ORDER FOOD", "shop:kebab"], [2.6, -1, "BUSINESS", "biz:kebab"]]],
-	offie = ["counter", "f3d9d9", [[0, -.4, "BUY DRINKS", "shop:offie"]]], hardware = ["counter", "cfe3cf", [[0, -.4, "BUY TOOLS", "shop:hardware"]]], pawn = ["counter", "fff0c0", [[0, -.4, "SELL GOODS", "pawn"]]], vape = ["counter", "d9c4f0", [[0, -.4, "BUSINESS", "biz:vape"]]], launderette = ["counter", "cfe0ff", [[0, -.4, "BUSINESS", "biz:launderette"], [2.4, 1, "WASH CLOTHES", "wash"]]],
+	offie = ["counter", "f3d9d9", [[0, -.4, "BUY DRINKS", "shop:offie"]]], hardware = ["counter", "cfe3cf", [[0, -.4, "BUY TOOLS", "shop:hardware"]]], pawn = ["counter", "fff0c0", [[0, -.4, "SELL GOODS", "pawn"]]], vape = ["counter", "d9c4f0", [[0, -.4, "BUY SOMETHING", "shop:vape"], [2.4, 1, "BUSINESS", "biz:vape"]]], phones = ["counter", "cfe0f0", [[0, -.4, "LOOK AT PHONES", "phoneshop"]]], cycles = ["counter", "d0e4da", [[0, -.4, "BIKES AND SCOOTERS", "bikeshop"]]], news = ["counter", "f0e6cf", [[0, -.4, "BUY SOMETHING", "shop:news"], [2.4, .6, "BUY A NEWSPAPER", "paper"]]], launderette = ["counter", "cfe0ff", [[0, -.4, "BUSINESS", "biz:launderette"], [2.4, 1, "WASH CLOTHES", "wash"]]],
 	barber = ["counter", "ffd6d6", [[1.5, -.5, "HAIR & BEARD", "style:hair"], [2.4, 1, "BUSINESS", "biz:barber"]]], clothes = ["counter", "f0e2f4", [[0, -.4, "NEW OUTFIT", "style:clothes"]]], furniture = ["counter", "ffe6cf", [[0, -.4, "ABOUT FURNITURE", "furnhelp"]]],
 	estate = ["office", "dcebdc", [[-2.4, .2, "HOMES FOR SALE", "estate"], [2.4, .2, "TALK TO TOBIAS", "friend:tobias"], [0, 2, "MY PORTFOLIO", "portfolio"]]], bank = ["office", "d4dcf2", [[-2.4, .2, "BANKING", "bank"], [2.4, .2, "BUSINESSES FOR SALE", "bizlist"]]], jobs = ["office", "d0ecea", [[-2.4, .2, "FIND A JOB", "jobs"]]],
 	law = ["office", "ddd0c2", [[-2.4, .2, "WORK YOUR SHIFT", "work:law"]]], tech = ["office", "23264a", [[-2.4, .2, "WORK YOUR SHIFT", "work:tech"]]]}
@@ -50,6 +50,9 @@ const DRESS := {
 	offie = [[0, "a9b8c4", "000000"], [23, "bdb8ac", "9a958a"], ["3f6f8f", "d8c8a8", "8f979d", "5a6a74", "c9484f", "34383e"], "striplight", ["=", ["counter", 0, -1.6, 0], ["shelfr", -2.65, -3.2, 0], ["shelfr", 0, -3.2, 0], ["shelfr", 2.65, -3.2, 0], ["fridge", -3.6, .8, 90], ["shelfr", 3.7, .8, 270], ["boxes", 3.4, 2.9, 180], ["stand", -3.2, 2.8, 0]]],
 	hardware = [[10, "7a6a52", "000000"], [20, "8f7452", "000000"], ["3f6f5a", "d8c8a8", "a5804f", "5a6a5f", "d97a4a", "3a332a"], "striplight", ["=", ["counter", 0, -1.6, 0], ["toolwall", -2.5, -3.35, 0], ["toolwall", 0, -3.35, 0], ["toolwall", 2.5, -3.35, 0], ["shelfr", -3.7, .4, 90], ["shelfr", 3.7, .4, 270], ["boxes", -3.2, 2.7, 0], ["crate", 3.0, 2.6, 8]]],
 	pawn = [[1, "a9905a", "9a8350"], [27, "4f3f34", "8a7040"], ["6a2f3a", "d8c8a8", "7a5232", "4a5f58", "c0a060", "2a1f16"], "lamp_c", ["=", ["counter", 0, -1.6, 0], ["shelfr", -2.65, -3.2, 0], ["cabinet_g", 0, -3.2, 0], ["shelfr", 2.65, -3.2, 0], ["pawncase", -3.6, .3, 90], ["pawncase", 3.6, .3, 270], ["console", 3.4, 2.4, 270], ["guitar", -2.6, 2.7, 60], ["tv_unit", -.6, .9, 180], ["bike_x", -3.5, 2.4, 0]]],
+	phones = [[0, "d4dfe8", "000000"], [25, "e4e8ea", "aab6bc"], ["3f7fa8", "cfd6da", "8a8f98", "e9ecee", "4ac0cf", "2f343a"], "striplight", ["=", ["counter", 0, -1.6, 0], ["shelf_cu", -2.6, -3.25, 0], ["cabinet_g", 0, -3.2, 0], ["shelf_cu", 2.6, -3.25, 0], ["plinth", -3.0, 1.0, 0], ["pawncase", 3.6, .3, 270], ["poster_b", -3.95, .4, 90], ["plant_m", 3.4, 2.7, 0], ["poster_a", 3.95, 2.0, 270]]],
+	cycles = [[9, "7d8f8a", "000000"], [20, "8f7452", "000000"], ["3f6f5a", "d8c8a8", "a5804f", "5a6a5f", "d97a4a", "33302a"], "striplight", ["=", ["counter", 0, -1.6, 0], ["toolwall", -2.5, -3.35, 0], ["toolwall", 0, -3.35, 0], ["toolwall", 2.5, -3.35, 0], ["shelfr", 3.7, .4, 270], ["boxes", 3.0, 2.7, 0], ["ride:bike", -3.0, 1.6, 0], ["ride:bike2", -2.2, 1.6, 0], ["ride:scoot", -1.4, 1.7, 0]]],
+	news = [[0, "d9d2c0", "000000"], [22, "d6cfbe", "b9ab94"], ["3f6f9e", "e4d8bc", "a5804f", "dfe4e2", "c9484f", "34383e"], "striplight", ["=", ["counter", 0, -1.6, 0], ["shelfr", -2.65, -3.2, 0], ["shelfr", 0, -3.2, 0], ["shelfr", 2.65, -3.2, 0], ["stand", -3.2, .4, 90], ["stand", 3.3, 1.9, 270], ["fridge", -3.6, 2.6, 90], ["shelfr", 3.7, -.4, 270]]],
 	vape = [[10, "3a4a5f", "000001"], [26, "8a93a0", "000000"], ["8f6be0", "4ac0cf", "8a8f98", "2f3a4a", "e07ab0", "1d2028"], "pendant", ["=", ["counter", 0, -1.6, 0], ["vapecab", -2.6, -3.15, 0], ["vapecab", 0, -3.15, 0], ["vapecab", 2.6, -3.15, 0], ["sofa_3", -3.3, 1.2, 90], ["coffee_g", -2.0, 1.2, 90], ["console", 3.4, .6, 270], ["plant_m", 3.4, 2.7, 0], ["poster", 3.9, 1.8, 270]]],
 	launderette = [[4, "b9d6da", "e4eeee"], [22, "e6ecec", "8fb0b8"], ["3f8fa4", "e0a94a", "b9c2c8", "dfe4e2", "e08a5a", "4a5a64"], "striplight", ["=", ["counter", 0, -1.6, 0], ["washer", -3.6, -3.1, 0], ["washer", -2.8, -3.1, 0], ["washer", 3.6, -3.1, 0], ["washer", 2.8, -3.1, 0], ["washer", 3.6, -.6, 270], ["washer", 3.6, .2, 270], ["washer", 3.6, 1.0, 270], ["washer", 3.6, 1.8, 270], ["washer", -3.6, .2, 90], ["washer", -3.6, 1.0, 90], ["washer", -3.6, 1.8, 90], ["bench", 0, 1.2, 0], ["laundry", 1.5, 1.3, 0], ["laundry", -2.6, 2.7, 0]]],
 	barber = [[4, "2f4f66", "dfe6e8"], [22, "e9ecea", "2f3a44"], ["b5404a", "e9e4d6", "6b4326", "dfe4e2", "c0a060", "1f2226"], "pendant", ["=", ["counter", 1.5, -1.6, 0], ["shelfr", 1.6, -3.2, 0], ["barberm", -3.7, -2.0, 90], ["barberm", -3.7, 0, 90], ["barberm", -3.7, 2.0, 90], ["barberc", -2.3, -2.0, 270], ["barberc", -2.3, 0, 270], ["barberc", -2.3, 2.0, 270], ["bench", 3.6, 1.0, 270], ["plant", 3.4, 2.9, 0], ["coffee_w", 2.4, 1.0, 90]]],
@@ -77,7 +80,7 @@ var plan: Plan
 var sides := []     # {n, at, v, nodes, cut}: one side of one room, which can drop out of the way
 var mat: ShaderMaterial
 var hi := 2.7
-var stage = null
+var stage = null; var whose := -1
 var front: MeshInstance3D # the front door's leaf, which swings
 var lid: MeshInstance3D # the ceiling: only there when the camera is under it
 var shades := []    # ceiling lights, put away when they would hang in front of the camera
@@ -88,13 +91,15 @@ static func foot(k: String) -> Vector2: return Plan.foot(k)
 
 func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
 	key = k; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png"))
+	whose = who
 	if k == "home": _home(tier, lay, burgle, who)
 	else: _shop(k)
 	spawn = Vector3(0, 0, size.y / 2 - 1.2); pts.append({pos = Vector3(0, 0, size.y / 2 - .6), label = "LEAVE", act = "exit", r = 1.0}); see(World.IN + Vector3(0, 6, size.y), World.IN + spawn, 9.0)
 
 func _pal(c: Array) -> void: var o := []; for q in c: o.append(Color(q)); mat.set_shader_parameter("pal", o)
 func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
-	plan = Plan.home(tier, who, style); size = plan.size; _pal(plan.pal.c); layout = (lay if lay.size() > 0 else plan.lay).duplicate(true); var night := G.is_night()
+	plan = Plan.home(tier, who, style); size = plan.size; if who == -2: plan.hang = plan.hang.filter(func(q): return not (q[2] as String).begins_with("poster") and q[2] != "clock")
+	_pal(plan.pal.c); layout = (lay if lay.size() > 0 else plan.lay).duplicate(true); var night := G.is_night()
 	for i in plan.rooms.size():
 		var R: Dictionary = plan.rooms[i]; var kd: String = {bed2 = "bed", kitchen = "kitchen", bath = "bath", bed = "bed"}.get(R.k, "living"); var wl: Array = plan.pal[kd]; var fl: Array = plan.pal["f_" + kd]; if R.k == "study": wl = plan.pal.bed
 		_floor(R.r, fl, R.hole)
@@ -218,6 +223,7 @@ func _things(burg: bool) -> void:
 		if Plan.mesh_of(k) in ONWALL:
 			var q0: Dictionary = sides[0]; for q in sides: if absf((Vector3(it[1], 0, it[2]) - q.at).dot(q.n)) < absf((Vector3(it[1], 0, it[2]) - q0.at).dot(q0.n)): q0 = q
 			q0.list.append_array(bits(k, Plan.xf(it[1], it[2], it[3]))); continue
+		if k.begins_with("ride:"): var rd := Rides.new(); add_child(rd); rd.make(k.substr(5)); rd.position = Vector3(it[1], .0, it[2]); rd.rotation = Vector3(0, .5, .14); rd.set_process(false); _col(Vector3(it[1], .5, it[2]), Vector3(.5, 1.0, 1.2)); continue
 		if k.begins_with("car:"):
 			var cq := k.split(":"); var car := Car.make(cq[1], cq[2]); add_child(car); car.position = Vector3(it[1], .02, it[2]); car.rotation.y = deg_to_rad(it[3]); car.process_mode = Node.PROCESS_MODE_DISABLED; continue
 		if Plan.mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight", "dball", "hang_a1", "hang_a2", "hang_a3", "hang_a4"]: var mi := _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))); shades.append([mi, Vector3(it[1], 2.3, it[2])]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue
@@ -225,7 +231,13 @@ func _things(burg: bool) -> void:
 		l.append_array(bits(k, Plan.xf(it[1], it[2], it[3])))
 		if not Plan.flat(k) and k not in SOFT: var q := Plan.rect_of(k, it[1], it[2], it[3]) if int(it[3]) % 90 == 0 else Rect2(Vector2(it[1], it[2]) - Vector2.ONE * foot(k).x * .5, Vector2.ONE * foot(k).x); var hh: float = clampf(Plan.bb(k)[2], .6, 1.4); _col(Vector3(q.get_center().x, hh * .5, q.get_center().y), Vector3(q.size.x, hh, q.size.y))
 		if key == "home" and not burg and DB.FURN.has(k) and USE.has(DB.FURN[k][4]):
-			var u: Array = USE[DB.FURN[k][4]]; var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
+			var u: Array = USE[DB.FURN[k][4]]
+			if whose == -2 and k == "tv1" and not G.s.flags.has("telly"):
+				u = ["BROKEN TELLY", "telly"]
+				for sz: float in [-.187, .187]: # a dead screen
+					var bm := BoxMesh.new(); bm.size = Vector3(.49, .39, .006); var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = Rides._m("15181e"); add_child(mi); mi.transform = Plan.xf(it[1], it[2], it[3]) * Transform3D(Basis(), Vector3(-.05, .76, sz))
+			if whose != -1 and DB.FURN[k][4] == "cook": var fr := Plan.xf(it[1], it[2], it[3]) * Vector3(-.81 if k == "kitchen_s" else -1.12, 0, 0); pts.append({pos = Vector3(fr.x, 0, fr.z), label = "OPEN THE FRIDGE", act = "fridge", r = .95, room = room_at(fr), first = true})
+			var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
 		if key == "home" and not burg and k in ["wardrobe", "wardrobe_b", "rail"]: var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = "GET CHANGED", act = "style:home", r = foot(k).x * .5 + .8, room = room_at(p)})
 	if key == "home": for q in plan.clutter(layout): l.append([Street.raw("rooms", q[0]), q[1]])
 	if not l.is_empty(): _mesh(l)

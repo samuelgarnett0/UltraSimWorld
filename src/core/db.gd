@@ -4,7 +4,7 @@ extends RefCounted
 
 const SKILLS := {
 	academics = ["Academics", "mind", "19d3c5"], tech = ["Tech", "mind", "3f9bff"], business = ["Business", "mind", "ffe11a"], law = ["Law", "mind", "c9a0ff"], charisma = ["Charisma", "mind", "ff9ecb"], medicine = ["Medicine", "mind", "7bffd0"],
-	fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
+	repair = ["Repair", "body", "d9a35c"], fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
 	brawling = ["Brawling", "street", "ff4f5e"], weapons = ["Weapons", "street", "ff2f6d"], pickpocket = ["Pickpocketing", "street", "ff7ab0"], burglary = ["Burglary", "street", "9a6bff"], dealing = ["Dealing", "street", "5fd35f"], holdups = ["Hold-ups", "street", "ff3b3b"], stealth = ["Stealth", "street", "7a86c8"]}
 
 const UNLOCKS := {
@@ -14,6 +14,7 @@ const UNLOCKS := {
 	law = [[1, "Know your rights: 1% shorter sentences per level"], [15, "Clerk jobs at Pike & Daughters"], [40, "Solicitor"], [60, "Partner"]],
 	charisma = [[1, "Chat to anyone"], [10, "Haggle: 5% better prices"], [25, "Haggle: 10% better prices"], [40, "Talk your way out of 1-star trouble"]],
 	medicine = [[1, "Porter at Weymouth General"], [15, "Nurse"], [40, "Doctor"], [65, "Consultant"]],
+	repair = [[1, "Take things apart"], [4, "Mend a telly"], [10, "Good as new: mended things are worth more"]],
 	fitness = [[1, "Sprint"], [10, "+20% stamina"], [25, "+40% stamina"], [40, "Outrun most coppers"]],
 	strength = [[1, "Lift weights"], [10, "+10% melee damage"], [30, "+30% melee damage"], [50, "+50% melee damage"]],
 	cooking = [[1, "Beans on toast"], [8, "Spag bol"], [18, "Full English"], [30, "Sunday roast"], [45, "Beef wellington"]],
@@ -59,7 +60,15 @@ const DRUGS := {green = ["Green", 14, 26, 1], pills = ["Pills", 30, 58, 15], pow
 const LOOT := {phone = ["Nicked phone", 55], watch = ["Watch", 120], jewels = ["Jewellery", 260], tablet = ["Tablet", 95], console = ["Games console", 140], tv = ["Flat-screen", 180], silver = ["Silverware", 210], art = ["Painting", 640], laptop = ["Laptop", 230], cash = ["Cash", 0]}
 const HOUSE_LOOT := [["cash", "phone", "tablet"], ["cash", "phone", "tablet", "tv"], ["console", "tablet", "laptop", "tv"], ["laptop", "silver", "watch", "tv"], ["silver", "jewels", "watch", "art"], ["art", "jewels", "jewels", "watch", "silver"], ["art", "jewels"]]
 
-const FOOD := {meal = ["Meal deal", 3.5, 28, 5, "costless"], pasty = ["Pasty", 2.8, 24, 2, "costless"], shop = ["Weekly shop (5 cooked meals)", 18, 0, 0, "costless"], chips = ["Fish & chips", 8.5, 55, 12, "chippy"], kebab = ["Large doner", 7.5, 60, 10, "kebab"], coffee = ["Flat white", 3.2, 4, 6, "cafe"], brekkie = ["Full English", 7, 50, 12, "cafe"], pint = ["Pint of Old Barnacle", 4.8, 6, 16, "pub"], energy = ["Energy drink", 1.8, 2, 2, "offie"]}
+const FOOD := {meal = ["Meal deal", 3.5, 28, 5, "costless"], pasty = ["Pasty", 2.8, 24, 2, "costless"], shop = ["Weekly shop (5 cooked meals)", 18, 0, 0, "costless"], chips = ["Fish & chips", 8.5, 55, 12, "chippy"], kebab = ["Large doner", 7.5, 60, 10, "kebab"], coffee = ["Flat white", 3.2, 4, 6, "cafe"], brekkie = ["Full English", 7, 50, 12, "cafe"], pint = ["Pint of Old Barnacle", 4.8, 6, 16, "pub"], energy = ["Energy drink", 1.8, 2, 2, "offie"],
+	soup = ["Tomato soup and a roll", 2.6, 30, 4, "costless"], fruit = ["Bag of apples", 1.9, 16, 2, "costless"], cake = ["Slice of lemon cake", 1.6, 14, 8, "costless"], beans = ["Tins and pasta (2 meals)", 6.5, 0, 0, "costless"],
+	chips_s = ["Small chips", 3.2, 26, 6, "chippy"], sausage = ["Battered sausage", 2.9, 24, 7, "chippy"], fcake = ["Fishcake", 2.7, 22, 5, "chippy"], scampi = ["Scampi and chips", 9.8, 58, 13, "chippy"], peas = ["Mushy peas", 1.5, 11, 2, "chippy"], curry = ["Pot of curry sauce", 1.6, 9, 5, "chippy"], egg = ["Pickled egg", .9, 7, 1, "chippy"], pop = ["Can of pop", 1.3, 3, 4, "chippy"],
+	wrap = ["Chicken wrap", 6.2, 46, 9, "kebab"], kchips = ["Cheesy chips", 4.4, 38, 10, "kebab"], falafel = ["Falafel box", 6.8, 48, 8, "kebab"], kpop = ["Can of cola", 1.3, 3, 4, "kebab"],
+	teac = ["Mug of tea", 1.9, 3, 5, "cafe"], toastie = ["Cheese toastie", 4.5, 34, 8, "cafe"], bun = ["Iced bun", 2.2, 16, 9, "cafe"], bacon = ["Bacon roll", 4.2, 32, 9, "cafe"],
+	half = ["Half of cider", 2.6, 4, 10, "pub"], cola = ["Cola with ice", 2.4, 3, 6, "pub"], crisps = ["Salt and vinegar crisps", 1.4, 9, 4, "pub"], pie = ["Steak pie and mash", 11.5, 62, 14, "pub"],
+	cans = ["Four cans of lager", 5.2, 4, 18, "offie"], wine = ["Bottle of red", 7.5, 3, 18, "offie"], nuts = ["Dry roasted nuts", 1.3, 9, 3, "offie"],
+	v_mint = ["Disposable vape, cool mint", 5.5, 0, 11, "vape"], v_blue = ["Disposable vape, blueberry", 5.5, 0, 12, "vape"], v_kit = ["Refillable kit and a bottle of mango", 24, 0, 26, "vape"], v_pop = ["Can of cherry pop", 1.6, 3, 4, "vape"],
+	choc = ["Bar of chocolate", 1.1, 10, 8, "news"], mints = ["Packet of mints", .8, 2, 3, "news"], ncrisps = ["Bag of crisps", 1.0, 9, 4, "news"], ntea = ["Tea from the machine", 1.2, 2, 3, "news"]}
 const GEAR := {bat = ["Cricket bat", 24, "hardware", 1, 16], crowbar = ["Crowbar", 18, "hardware", 5, 19], knife = ["Knife", 40, "street", 12, 26], pistol = ["Pistol", 1450, "street", 25, 45], lockpick = ["Lockpick set", 35, "street", 1, 0], balaclava = ["Balaclava", 9, "hardware", 1, 0]}
 const COOK := [["Beans on toast", 1, 34, 6], ["Spag bol", 8, 48, 12], ["Full English", 18, 60, 16], ["Sunday roast", 30, 76, 24], ["Beef wellington", 45, 100, 40]]
 
@@ -139,7 +148,9 @@ const RIVALS := ["Beatrix Holloway", "Kwame Mensah", "Imogen Thistlewood", "Rhys
 
 const GOALS := [ # id, path, title, description, waypoint, reward cash, check expression
 	["clockout", "STORY", "Finish Shift at Supermarket", "Stock final produce aisle or Clock Out at the Till", "costless", 0, "int(s.flags.get('onshift', -1)) != s.day or s.flags.has('clocked')"],
-	["eat", "STORY", "Something hot", "Eat or cook a meal. You can't live on spite.", "chippy", 5, "s.stats.meals >= 1"],
+	["foodshop", "STORY", "Do a food shop", "There's one beer in your fridge. Buy a weekly shop at Fresh & Save, then cook at home.", "costless", 10, "s.food >= 2 or s.stats.meals >= 3"],
+	["wheels", "STORY", "Get some wheels", "Tyred & Emotional sells bikes and scooters. There are cheaper ones in the Weymouth Echo.", "cycles", 0, "not s.ride.is_empty()"],
+	["eat", "STORY", "Something hot", "Eat or cook a meal.", "chippy", 5, "s.stats.meals >= 1"],
 	["friend", "STORY", "Somebody to talk to", "Rank up a friendship. Try Priya at Fresh & Save or Dazza outside Gull Court.", "flat", 25, "best_friend() >= 1"],
 	["shift1", "STORY", "Clock in", "Work a weekday shift at Fresh & Save. Start 9am.", "costless", 20, "s.stats.shifts >= 1"],
 	["study1", "MIND", "Crack a book", "Study at Weymouth Library.", "library", 15, "s.stats.study >= 1"],

@@ -440,3 +440,30 @@ func t_opening() -> void:
 		var e: Array = bs.filter(func(b): return b.t == "ASK ME AGAIN"); if not e.is_empty() and not again: again = true; e[0].pressed.emit(); continue
 		bs[0 if not e.is_empty() else presses % bs.size()].pressed.emit(); presses += 1
 	ok(box[0] != null, "opening finishes", [presses, t]); ok(presses >= 19, "nine questions, twice", presses); ok(again, "can be asked again"); if box[0]: print("LOG start: ", str(box[0]).left(300))
+
+func t_newbits() -> void: ## the empty flat, phones, bikes, small ads, people and what they think of you
+	w.start(false); G.s.cash = 5000; await w.go_home(true); var L: Array = w.inside.pts.map(func(q): return q.act)
+	ok(w.inside.pts.any(func(q): return q.act == "fridge") and "telly:tv1" in L and L.any(func(q): return (q as String).begins_with("sleep")) and L.any(func(q): return (q as String).begins_with("washself")), "flat: fridge, dead telly, bed and wash", L); ok(G.s.food == 0 and G.s.beer == 1, "one beer, no food")
+	for q in w.inside.pts: # every point can be reached
+		var got := false
+		for a in 16: var v: Vector3 = q.pos + Vector3(cos(a * TAU / 16), 0, sin(a * TAU / 16)) * q.r * .8; w.player.position = World.IN + v; w._context(); if w.ctx_acts.any(func(c): return c[1] == q.act): got = true; break
+		ok(got, "flat: button for " + q.act)
+	await act("fridge", null, [0, -1]); ok(G.s.beer == 0, "drank the beer"); await act("cook:kitchen_s", null, []); await act("telly", null, [2]); ok(G.s.flags.has("telly"), "handyman mends it"); ok(not w.inside.pts.any(func(q): return (q.act as String).begins_with("telly")), "telly can be watched")
+	for k in ["phones", "cycles", "news", "vape", "chippy", "cafe", "kebab", "offie", "pub", "costless"]:
+		await w.go_in(k, w.town.places[k], 0, -1, false, false); await get_tree().process_frame; ok(w.inside.pts.size() >= 2, "inside " + k); var fed: float = G.s.needs.hunger
+		if k == "phones": await act("phoneshop", null, [1, -1]); ok(int(G.s.phone) == 1, "bought a phone")
+		elif k == "cycles": await act("bikeshop", null, [0]); ok(G.s.ride.get("k", "") == "bike", "bought a bike", G.s.ride)
+		elif k == "news": await act("paper", null, [0, -1]); ok(G.s.ads_paper.l.size() > 2, "paper has ads")
+		if k not in ["phones", "cycles"]: G.s.needs.hunger = 10.0; await act("shop:" + k, null, [0, 1, 2, -1]); ok(k in ["vape", "costless"] or G.s.needs.hunger > 11.0, "ate at " + k, G.s.needs.hunger)
+	await w.go_out(); w.rides.refresh(); w.place(w.rides.global_position + Vector3(.8, .2, 0)); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "geton"), "button to get on", w.ctx_acts.map(func(c): return c[1]))
+	w.place(Vector3(-2, .2, 60)); G.s.ride.x = -2.0; G.s.ride.z = 60.0; w.rides.refresh(); await act("geton"); ok(w.rides.on, "on the bike"); var p0 := w.player.global_position
+	for i in 240: w.player.tick(1.0 / 60, Vector2(0, -1), 0.0); await get_tree().physics_frame
+	ok(w.player.global_position.distance_to(p0) > 6.0, "the bike goes", w.player.global_position.distance_to(p0)); await act("getoff"); ok(not w.rides.on and w.rides.near(w.player.global_position), "off again, bike beside him")
+	G.s.apps = ["swap", "home", "biz", "gigs"]; for q in [1, 4, 7]: await act("phone", null, [q, -1, -1, -1, -1])
+	print("LOG chats"); for n in 14:
+		var q: Ped = w.peds[n]; q.chatted = false; var p := Folk.meet(q); p.rel = [0.0, 30.0, -20.0, 60.0][n % 4]; var a := []; for j in 40: a.append(randi() % 3)
+		UI.auto = a; var r := await Folk.chat(q, w); ok(r in ["walk", "fight", "flee"], "chat %d" % n); UI.auto = []; ok(Folk.meet(q) == p, "same person next time")
+	print("LOG stories"); for k in Folk.KINDS: for st in 3: var p := Folk.fresh(0, k); p.st = st; UI.auto = range(20).map(func(_i): return st % 2); await Folk.chapter(p, {}); UI.auto = []
+	print("LOG calls"); for id in Folk.K().keys().slice(0, 6): Folk.K()[id].num = true; Folk.K()[id].rel = 50.0; UI.auto = [0, 0, 0, 0, 0, 0] + range(20).map(func(_i): return -1); await Folk.call_up(id, w); UI.auto = []
+	G.save(); ok(G.load_save() and G.s.ride.k == "bike" and G.s.known.size() > 5 and int(G.s.phone) == 1, "kept when saved")
+	var wb := Web.new(); wb._lay(); ok(wb.at.size() >= 6, "tree has everybody", wb.at.size()); wb.free()

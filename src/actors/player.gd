@@ -17,18 +17,23 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if combo_t <= 0: combo = 0; hits = 0
 	if dead: return
 	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and G.s.stam > 1 and mv.length() > .2 and not inside
+	var rd: Rides = w.rides if w.rides.on else null
+	if rd: for x in ["sneak", "jump", "dodge", "attack"]: pad.take(x)
 	if pad.take("sneak"): sneaking = not sneaking; Au.play("tick")
 	var sp := 0.0
 	if mv.length() > .05: sp = (1.35 if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length())))) * (.75 if inside else 1.0)
+	if rd and sp > 0: sp = Rides.KIND[rd.kind][2 if run else 1] * smoothstep(.0, .9, mv.length())
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
-	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0))); step_t += dt
+	if run and not sneaking and not (rd and rd.kind == "scoot"): G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0))); step_t += dt
 	else: G.s.stam = minf(100, G.s.stam + dt * 13)
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
 	if busy > 0: sp *= .18
 	var tv := dir.normalized() * sp if sp > 0 else Vector3.ZERO
-	var gr := 1.0 - exp(-dt * (13.0 if sp < .1 else 8.5)); velocity.x = lerpf(velocity.x, tv.x, gr); velocity.z = lerpf(velocity.z, tv.z, gr)
+	var y0 := rotation.y
+	if rd and sp > 0: tv = -global_basis.z * sp * clampf(.35 + .65 * (-global_basis.z).dot(dir.normalized()), .25, 1.0) # wheels go where they point
+	var gr := 1.0 - exp(-dt * ((2.6 if sp < .1 else 2.2) if rd else (13.0 if sp < .1 else 8.5))); velocity.x = lerpf(velocity.x, tv.x, gr); velocity.z = lerpf(velocity.z, tv.z, gr)
 	var cr := h.flex.carry(dt); if cr != Vector3.ZERO: velocity.x = cr.x / dt; velocity.z = cr.z / dt # stepping to keep our balance
-	if sp > .1 and busy <= 0: rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * 11))
+	if sp > .1 and busy <= 0: rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * (3.4 if rd else 11.0)))
 	vy -= 19.0 * dt
 	if grounded and pad.take("jump") and not sneaking: vy = 6.2; grounded = false; Au.play("jump")
 	var pre := Vector3(velocity.x, 0, velocity.z); var fell := -vy; var air := not grounded
@@ -47,6 +52,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if pad.take("attack") and busy <= .06 and not inside: _attack()
 	var v := Vector2(velocity.x, velocity.z).length(); var steady: bool = h.flex.st.is_empty()
 	if not steady and h.cur != "idle" and grounded and Human.stride(h.cur): h.play("idle")
+	if rd: h.flex.feet = false; rd.ride(dt, v, wrapf(rotation.y - y0, -PI, PI) / maxf(dt, .001)); return
 	if busy > 0: return
 	h.flex.feet = grounded; h.flex.floor_y = global_position.y if inside else NAN; h.flex.puff = move_toward(h.flex.puff, 1.0 - G.s.stam / 60.0 if G.s.stam < 60 else 0.0, dt * .5); was_run = maxf(0.0, was_run - dt) if v < 4.6 else 1.5
 	gone = lerpf(gone, v, 1.0 - exp(-dt * 12.0)); still = 0.0 if v > .30 else still + dt; walking = still < .22 if walking else v > .55 # legs settle on a pace, they do not twitch at every knock

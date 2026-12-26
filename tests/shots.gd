@@ -478,3 +478,16 @@ func s_hud(w: World) -> void:
 		for b in w.town.buildings: if b.has("back") and not (b.back as Dictionary).is_empty() and b.pos.distance_to(Vector3(-100, 0, -60)) < 70.0: print("LOG ", b.back.keys(), " ", b.pos); break
 	bare.call(); for i in 40: await get_tree().process_frame
 	print("LOG ", w.ctx_acts.map(func(a): return [a[0], a[4] if a.size() > 4 else ""]))
+func s_twob(w: World) -> void:
+	await street(w); await w.go_home(true); G.s.min = 9 * 60; w.player.position = World.IN + Vector3(.4, 0, w.inside.size.y * .5 - 1.0); w.cam_yaw = .25; w.cam_pitch = -.42; w.cam_d = 6.5; print("LOG lay ", w.inside.layout, " size ", w.inside.size); print("LOG pts ", w.inside.pts.map(func(q): return [q.label, q.act])); for i in 40: await get_tree().process_frame
+func s_ride(w: World) -> void: # KEY: kind,side yaw
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; w.start(false); w.place(Vector3(-2, 0, 60)); await get_tree().process_frame; Rides.give(q[0], w.player.global_position + Vector3(.3, 0, 0)); w.rides.refresh(); w.rides.hop_on(); w.player.rotation.y = 0.0
+	for i in 70: w.player.tick(1.0 / 60, Vector2(0, -1), 0.0); await get_tree().process_frame
+	w.live = false; var p := w.player.global_position; var a := deg_to_rad(float(q[1])); w.cam_over = [Transform3D(Basis(), p + Vector3(sin(a) * 3.0, 1.25, cos(a) * 3.0)).looking_at(p + Vector3(0, .85, 0)), 42.0]; print("LOG ride at ", p, " ", w.rides.global_position); for i in 8: await get_tree().process_frame
+func s_web(w: World) -> void:
+	await street(w); for i in 7: G.s.friends[["priya", "dazza", "mags"][i % 3]] = [i % 4 + 1, 0.0, -1]; var q: Ped = w.peds[i * 2]; var p := Folk.meet(q); p.named = true; p.rel = [62, 24, 8, -30, 48, 15, 80][i]; p.ro = 1 if i == 6 else 0; if i % 2 == 0: Folk.relative(p.id)
+	Web.open(); for i in 50: await get_tree().process_frame
+func s_chat2(w: World) -> void: await street(w); var q: Ped = w.peds[3]; Folk.chat(q, w); for i in 60: await get_tree().process_frame
+func s_dazza(w: World) -> void:
+	await street(w); w.start(false); var d := w.dazza; d.visible = true; w.place(d.global_position + Vector3(0, 0, .95)); w.player.rotation.y = d.rotation.y; w.player.h.play("idle"); var f := -d.global_basis.z; var m := d.global_position + Vector3(0, 0, .48); w.cam_over = [Transform3D(Basis(), m + f * 3.4 + Vector3(0, 1.35, 0)).looking_at(m + Vector3(0, 1.02, 0)), 38.0]; for i in 60: await get_tree().process_frame
+func s_phone2(w: World) -> void: await street(w); G.s.phone = 1; G.s.apps = ["swap", "gigs"]; Phone.open(w.acts); for i in 50: await get_tree().process_frame

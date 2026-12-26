@@ -3,7 +3,7 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
@@ -236,6 +236,14 @@ static func pose(n: String, t: float) -> Dictionary:
 		"listen": return add(easy(t), {4: v(-.05, .18, .16), 3: v(-.08), 2: v(-.06), 5: v(.10), 6: v(.35)}, 1)
 		"sneak":
 			var p := gait(n, t); p[5] += v(.45); p[8] += v(.45); p[4] += v(.12); return p
+		"cycle": # feet follow the pedals: each leg solved from the hip to the pedal
+			var p := {"p": v(0, .055, .235), 0: v(-.30), 1: v(-.20), 2: v(-.16), 4: v(.50), 5: v(.98, 0, -.10), 6: v(.22), 7: v(.2), 8: v(.98, 0, .10), 9: v(.22), 10: v(.2)}
+			for sd in 2:
+				var a := w + (PI if sd == 0 else 0.0); var foot := Vector2(-.02 - sin(a) * .165, .29 + cos(a) * .165 + .10); var hip := Vector2(.235, .985); var d := foot - hip; var L := clampf(d.length(), .3, .845); var A := .435; var B := .42
+				var th := atan2(-d.x, -d.y) + acos(clampf((A * A + L * L - B * B) / (2 * A * L), -1, 1)); var kn := PI - acos(clampf((A * A + B * B - L * L) / (2 * A * B), -1, 1)); var i := 11 if sd == 0 else 14
+				p[i] = v(th + .30, 0, .02 if sd == 0 else -.02); p[i + 1] = v(-kn); p[i + 2] = v(kn - th + .06 + sin(a) * .16)
+			return p
+		"scootride": return {"p": v(0, -.03, 0), 1: v(-.04 + s * .01), 2: v(-.03), 4: v(.04), 5: v(.70, 0, -.02), 6: v(.62), 8: v(.70, 0, .02), 9: v(.62), 11: v(.34, 0, .0), 12: v(-.30), 13: v(-.02), 14: v(-.16, 0, .0), 15: v(-.24), 16: v(.38)}
 		"sit", "drive", "type", "read":
 			var p := {"p": v(0, -.44, 0), 1: v(-.05 + s * .01), 2: v(-.05), 4: v(.05), 11: v(1.5, 0, .10), 12: v(-1.45), 14: v(1.5, 0, -.10), 15: v(-1.45), 5: v(.45, 0, .08), 6: v(.75), 8: v(.45, 0, -.08), 9: v(.75)}
 			if n == "drive": add(p, {5: v(.72 + s * .03, 0, -.08), 6: v(.18), 8: v(.72 - s * .03, 0, .08), 9: v(.18), 11: v(-.15), 14: v(-.10), 12: v(.45), 15: v(.4), 1: v(.18)}, 1)

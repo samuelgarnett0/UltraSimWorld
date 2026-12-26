@@ -110,8 +110,14 @@ func fit() -> void:
 		if e.size() > 3: var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
 	cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
 	cloth.set_shader_parameter("recolour", Vector3(1.0 if int(ft.get("trim", 0)) > 0 else 0.0, 1.0 if int(ft.get("trainers", 0)) > 0 else 0.0, 0.0 if int(ft.get("trim", 0)) == 7 else 1.0))
-	trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
+	visage(int(look.get("visage", int(G.settings.get("visage", 1))))); trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
 	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
+
+## Which drawing of his face: 0 the first, 1 the one from the four-view polish picture (tools/art/hero/face_b.py).
+func visage(k: int) -> void:
+	var b := "_b" if k == 1 else ""; face.set_shader_parameter("tex", load("res://assets/hero/face%s.png" % b)); face.set_shader_parameter("shade_map", load("res://assets/hero/faceshade%s.png" % b)); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes%s.png" % b))
+	for m in [face, eyes]: m.set_shader_parameter("second", float(k))
+	face.set_shader_parameter("skin", Color(1.034, .884, .757) if k == 1 else null); RenderingServer.global_shader_parameter_set("skin_pen", Vector4(.050, .016, .010, float(k)))
 
 ## Facial hair. k: 0 none, 1 stubble, 2 goatee, 3 full beard, 4 moustache; g: how far on the bare parts have grown, 0 to 1.
 var brd: MeshInstance3D; static var _beards := {}
@@ -137,6 +143,7 @@ func trim(k: String) -> void:
 	var d := locks.wear(k); if d.is_empty(): d = locks.wear("0_1")
 	face.set_shader_parameter("fringe", d.fringe); hair.set_shader_parameter("painted", locks.cut.begins_with("0_"))
 
+var mimed := {} # mouth shapes held by hand, for pictures and tests
 func emote(m: float) -> void: mood = m; feel = "rest" if absf(m) < .2 else ("smile" if m > 0 else "sad")
 func wince(t := .6) -> void: _wince = t
 func express(k: String) -> void: feel = k if FEEL.has(k) else "rest"
@@ -144,6 +151,7 @@ func express(k: String) -> void: feel = k if FEEL.has(k) else "rest"
 func _process(d: float) -> void:
 	_t += d; _blink -= d; if _blink < 0.0: _blink = rng.randf_range(1.6, 5.2) if rng.randf() > .16 else .30
 	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0; _wince -= d; var want: Dictionary = FEEL["hurt" if _wince > 0.0 else feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b)
+	want.merge(mimed, true)
 	if _talk > 0.0: # lips
 		_talk -= d; _vis += d * 9.5; var v := int(_vis) % 7; var amt := .35 + .35 * absf(sin(_vis * PI)); for k in ["smirk", "smile", "sad", "grit", "grin"]: if want.has(k): want[k] *= .45
 		want[["A", "E", "I", "O", "A", "U", "E"][v]] = amt
@@ -151,7 +159,7 @@ func _process(d: float) -> void:
 		var k: String = D.morphs[i]; var fast := k == "blink"; _w[k] = lerpf(_w.get(k, 0.0), want.get(k, 0.0), 1.0 - exp(-d * (60.0 if fast else 13.0))); mf.set_blend_shape_value(i, _w[k])
 	_dt -= d; if _dt < 0.0: _dt = .12; _detail()
 	_hands(d); fing.step(d); _sway(d); _shadow(d)
-	var hb := (skel.global_transform.basis * bone("head").basis).orthonormalized(); face.set_shader_parameter("hf", -hb.z); face.set_shader_parameter("hr", hb.x)
+	var hb := (skel.global_transform.basis * bone("head").basis).orthonormalized(); face.set_shader_parameter("hf", -hb.z); face.set_shader_parameter("hr", hb.x); eyes.set_shader_parameter("fwd", -hb.z); eyes.set_shader_parameter("upw", hb.y)
 
 func hand_size() -> float: return 1.0
 func bone(n: String) -> Transform3D: return skel.get_bone_global_pose(_ix[n])

@@ -9,6 +9,8 @@ const N := 0; const E := 1; const S := 2; const W := 3
 const ROT := [0, 270, 180, 90]
 const T := .07 # half a wall
 ## name: [poorest, richest, [fabric, fabric 2, wood, cabinets, accent, dark], living wall, bedroom wall, kitchen, bathroom, floors living/bedroom/kitchen/bathroom]   walls and floors: [pattern, colour, colour 2]
+## Flat 2B: yellowed paper, bare boards that want sanding, a bathroom nobody has scrubbed since the eighties
+const DAMP := [0, 0, ["6a7280", "a89a80", "7d6243", "bdb393", "8f5a48", "3e3833"], [5, "a59b7c", "918763"], [5, "98a09a", "b4b8ac"], [4, "a9a68a", "c2bd9f"], [4, "98a599", "bfc2ad"], [20, "6b5238", "000000"], [21, "6f695c", "000000"], [23, "9c937b", "746c55"], [23, "8b9a94", "66776f"]]
 const PAL := [
 	[0, 0, ["6a7280", "b9ab90", "a5804f", "cfc6b2", "c9694a", "4a4038"], [5, "b9ae94", "d9cfb8"], [5, "a3adb0", "c9cfcc"], [4, "c4bda2", "dcd8c4"], [4, "a9b8b4", "dfe2da"], [23, "a58f70", "8a7456"], [21, "7a7468", "000000"], [23, "b7ad95", "8d8570"], [23, "9fb0ae", "72858a"]],
 	[0, 0, ["7a5548", "8c9a94", "9a7348", "d8d2bf", "4f86a0", "3e3833"], [5, "c2a98c", "dcc8ab"], [2, "c9b79a", "a08058"], [4, "b9c0b2", "e4e2d4"], [8, "d8d6c8", "cfd6d2"], [21, "8a6f5a", "000000"], [21, "6f7a80", "000000"], [22, "d4cdb9", "8f9a92"], [23, "b9b3a0", "8a9290"]],
@@ -58,6 +60,15 @@ static func home(tier: int, id: int, who := "") -> Plan:
 		if best == null: best = p
 	if best == null: best = Plan.new(); best._home(tier, id, who, 0)
 	best._clear(); return best
+## Flat 2B as he found it: a mattress on the boards, a dead telly on a crate, a kitchenette and not much else. The furnished studio lives on in other people's bedsits.
+static func bare() -> Array:
+	var o := []
+	for it in home(0, -2).lay:
+		var k: String = it[0]; var need: String = DB.FURN[k][4] if DB.FURN.has(k) else ""
+		if need == "energy": o.append(["bed_mat", it[1], it[2], it[3]])
+		elif need == "fun" and k.begins_with("tv"): o.append(["tv1", it[1], it[2], it[3]])
+		elif need in ["cook", "hygiene"] or k in ["toilet", "loo", "wc", "basin", "boxes", "lamp_c", "heap", "rubbish", "plant_x"]: o.append(it.duplicate())
+	return o
 func _whole() -> bool: # somewhere to sleep, wash, cook and sit about
 	var n := {}
 	for it in lay: if DB.FURN.has(it[0]): n[DB.FURN[it[0]][4]] = 1
@@ -71,7 +82,7 @@ func _home(tier: int, id: int, who: String, go: int) -> void:
 	if id == -2: like = "stars"; like2 = "books"
 	var ok := []
 	for q in PAL: if cls >= q[0] and cls <= q[1]: ok.append(q)
-	var P: Array = ok[r.randi() % ok.size()] if id != -2 else PAL[2]; pal = {c = P[2], living = P[3], bed = P[4], kitchen = P[5], bath = P[6], f_living = P[7], f_bed = P[8], f_kitchen = P[9], f_bath = P[10]}
+	var P: Array = ok[r.randi() % ok.size()] if id != -2 else DAMP; pal = {c = P[2], living = P[3], bed = P[4], kitchen = P[5], bath = P[6], f_living = P[7], f_bed = P[8], f_kitchen = P[9], f_bath = P[10]}
 	size = Vector2(snappedf(SIZE[tier][0] + r.randf_range(-.4, .6), .1), snappedf(SIZE[tier][1] + r.randf_range(-.3, .4), .1)); var flip := r.randf() < .5
 	if id == -2: size = Vector2(7.4, 6.6); flip = false
 	r.seed = hash([id, tier, 41, go]); var hw := size.x * .5; var hd := size.y * .5

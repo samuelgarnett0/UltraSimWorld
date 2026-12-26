@@ -3,10 +3,10 @@ extends Node3D
 ## Runs the living town: player, camera, crowd, traffic, police, crime and context actions.
 
 const IN := Vector3(0, 400, 0)
-const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate = [9, 18], bank = [9, 17], jobs = [9, 17], clothes = [9, 18], barber = [9, 19], furniture = [9, 18], law = [8, 18], tech = [8, 19], chippy = [11, 23], cafe = [7, 18], pawn = [9, 18], vape = [9, 21], offie = [9, 24], hardware = [8, 18], kebab = [11, 28], launderette = [6, 24], pub = [11, 25], club = [21, 28], gym = [5, 24], docks = [5, 20], dealer = [9, 18]}
+const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate = [9, 18], bank = [9, 17], jobs = [9, 17], clothes = [9, 18], barber = [9, 19], furniture = [9, 18], law = [8, 18], tech = [8, 19], chippy = [11, 23], cafe = [7, 18], pawn = [9, 18], vape = [9, 21], offie = [9, 24], hardware = [8, 18], kebab = [11, 28], launderette = [6, 24], pub = [11, 25], club = [21, 28], gym = [5, 24], docks = [5, 20], dealer = [9, 18], phones = [9, 19], cycles = [9, 18], news = [6, 21]}
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
 var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var dazza: Ped
-var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}
+var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var rides: Rides
 var gulls: Gulls
 var life: Life
 var birds: Birds
@@ -20,6 +20,7 @@ func build() -> void:
 	dn = DayNight.new(); add_child(dn); dn.town = town; cam = Camera3D.new(); add_child(cam); cam.far = 2600; cam.fov = 62; cam.near = .16; cam.current = true; Beast.eye = cam
 	player = Player.new(); player.w = self; add_child(player); player.dress(); acts = Acts.new(); acts.w = self; add_child(acts)
 	var so := Soles.new(); add_child(so); so.setup(self)
+	rides = Rides.new(); rides.w = self; add_child(rides); rides.visible = false
 	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
 
@@ -54,6 +55,7 @@ func start(at_home := true) -> void:
 	refresh()
 func place(p: Vector3) -> void:
 	_walk += 1
+	if rides.on: rides.hop_off()
 	ctx_t = 0.0; player.letgo()
 	town.backs.now(p)
 	if parking and not inside and p.y > -20.0: parking.tick(0.0, p, true)
@@ -399,7 +401,7 @@ func hours(k: String) -> String:
 	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
 	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
 const ICON := {exit = "exit", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
-	shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
+	telly = "relax", fridge = "cook", phoneshop = "shop", bikeshop = "shop", paper = "list", geton = "enter", getoff = "exit", shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
 static func icon_for(act: String) -> String:
 	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
 	return "study" if p[0] == "class" else ICON.get(p[0], "enter")
@@ -411,6 +413,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	if inside: inside.queue_free()
 	inside = Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
+	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
@@ -474,6 +477,7 @@ func on_shift() -> bool: return int(G.s.flags.get("onshift", -1)) == G.s.day and
 func _context() -> void:
 	var o := []; var pp := player.global_position
 	if player.car: pass
+	elif rides.on: o.append(["GET OFF", "getoff", null, UI.ACID, "Leaves it here"])
 	elif inside:
 		var b = null; var bd := 99.0
 		var at = inside.room_at(pp - IN)
@@ -506,7 +510,7 @@ func _context() -> void:
 			elif player.sneaking and back: o.append(["PICKPOCKET", "pick", q, UI.CORAL, "They haven't noticed you"])
 			elif not player.sneaking:
 				if q.buyer and G.s.stash.values().any(func(v): return v > 0): o.append(["SELL TO THEM", "deal", q, UI.ACID])
-				o.append(["TALK", "chat", q, UI.ACID])
+				var kn: Dictionary = G.s.known.get("h%d" % hash(var_to_str(q.look)), {}); o.append(["TALK TO " + (kn.name as String).split(" ")[0].to_upper() if kn.get("named", false) else "TALK", "chat", q, UI.ACID] + ([Folk.rank(kn).capitalize()] if kn.get("named", false) else []))
 				if G.s.weapon != "": o.append(["MUG THEM", "mug", q, UI.CORAL])
 		var gate := []
 		if o.is_empty() or o[0][1] != "pick":
@@ -523,6 +527,7 @@ func _context() -> void:
 			o = o.filter(func(e): return not str(e[1]).begins_with("enter")); o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID, "Your shift ends at 18:00"]); o.append(["VIEW HOUSING", "bedsits", null, UI.PAPER]); o.append(["SHIFT LOG", "shiftlog", null, UI.PAPER])
 		elif o.size() < 3:
 			var pet := life.near_pet(pp); if not pet.is_empty(): o.append(["FUSS " + (pet.name as String).to_upper(), "pet", pet, UI.TEAL])
+		if rides.near(pp): o.append(["GET ON", "geton", null, UI.ACID, Rides.KIND[G.s.ride.k][0]])
 		if o.is_empty():
 			var bb = null; var bd := 2.3
 			for b in town.buildings: if (b.tier > 0 or G.s.props.has(str(b.id))) and b.kind != "flat": var d: float = b.door.distance_to(pp); if d < bd: bd = d; bb = b

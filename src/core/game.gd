@@ -24,7 +24,7 @@ var _last_h := -1
 func fresh() -> Dictionary:
 	return {v = SAVE_V, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 34.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
-		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 1, weapon = "",
+		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 0, beer = 1, phone = 0, apps = [], ride = {}, known = {}, boxed = {}, flips = [], ads_app = {}, ads_paper = {}, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
 		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth", views = [], outfits = [], hair = Groom.fresh()}
 
@@ -73,7 +73,9 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		set_wanted(wanted - mins * r)
 
 func _new_day() -> void:
-	s.day += 1; Groom.grow(s.hair); Groom.wear(s.look, s.hair)
+	s.day += 1
+	if int(s.day) % 3 == 0 and Folk.perk("fisher"): s.food = int(s.food) + 1; say("Fresh fish left on your doorstep")
+	Groom.grow(s.hair); Groom.wear(s.look, s.hair)
 	var rep := {lines = []}
 	var yesterday := weekday(s.day - 1)
 	if s.job.id != "" and yesterday < 5 and s.job.worked != s.day - 1 and s.day > 1:
@@ -144,6 +146,7 @@ func mood_word() -> String: return ["ROCK BOTTOM", "MISERABLE", "MEH", "ALRIGHT"
 func add_xp(k: String, a: float) -> void:
 	var m := lerpf(.6, 1.35, mood())
 	if k in ["law", "academics"] and s.friends.priya[0] >= 3: m *= 1.1
+	if Folk.PERK_XP.has(k) and Folk.perk(Folk.PERK_XP[k]): m *= 1.1
 	var b := lvl(k); m *= 1.0 + b * .025; var amt := int(a * m); s.xp[k] = s.xp.get(k, 0.0) + amt; var n := lvl(k)
 	xp_gain.emit(k, amt, n > b)
 

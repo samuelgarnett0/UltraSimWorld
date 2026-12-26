@@ -1,28 +1,51 @@
 class_name Phone
 extends RefCounted
 ## The phone doubles as the pause menu.
+const STORE := [["swap", "SWAPSHOP", "Second-hand anything. Cheaper than the paper, less careful"], ["home", "HOMEFINDER", "Your properties, rent and tenants"], ["biz", "TILLROLL", "Run a business from your pocket"], ["gigs", "SIDE GIG", "Freelance work by the hour"]]
 static func open(a: Acts) -> void:
 	var w := a.w
 	while true:
-		var it := [{t = "MAP", sub = "Set a marker"}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "PEOPLE", sub = "Who still picks up"}, {t = "PROPERTY", sub = "%d owned" % G.s.props.size()}, {t = "BUSINESS", sub = "%d running" % G.s.biz.size()}, {t = "BAG", sub = "Kit, stash and swag"}, {t = "WORK & RECORD", sub = "Job, quals, rap sheet"}, {t = "FREELANCE", sub = "Tech gigs from your sofa", off = G.lvl("tech") < 20}, {t = "SAVE & SETTINGS"}]
+		var smart: bool = int(G.s.phone) > 0; var kn := 0
+		for k in G.s.known: kn += int(G.s.known[k].look != "")
+		var it := [{t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know, and how they fit together" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "Optional. %d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "BAG", sub = "Kit, stash and swag"}, {t = "WORK & RECORD", sub = "Job, exams, police"}]
+		if smart:
+			for q in STORE: if q[0] in G.s.apps: it.append({t = q[1], sub = {swap = "Second-hand, near you", home = "%d owned" % G.s.props.size(), biz = "%d running" % G.s.biz.size(), gigs = "One a day"}[q[0]], col = Color("bfeaf2")})
+			it.append({t = "APP STORE", sub = "%d apps to get" % (STORE.size() - G.s.apps.size()), col = Color("bfeaf2")})
+		it.append({t = "SAVE & SETTINGS", sub = "" if smart else "Brick phone. Phone Home sells better ones"})
 		var d: Array = G.date(); var i := await UI.menu("%s %d %s" % [d[2], d[0], d[1]], it, {cols = 2, hue = UI.BLUE, look = G.s.look, anim = "phone", sub = "%s   Cash %s   Bank %s   Mood: %s" % [G.clock(), G.gbp(G.s.cash), G.gbp(G.s.bank), G.mood_word()], w = .60})
-		match i:
-			-1: return
-			0: await MapView.open(w)
-			1: await goals()
-			2: await skills()
-			3: await people()
-			4: await a.portfolio()
-			5: await business(a)
-			6: await bag(a)
-			7: await record()
-			8: await freelance()
-			9: if await settings(w): return
+		if i < 0: return
+		match it[i].t:
+			"MAP": await MapView.open(w)
+			"PEOPLE": await people(w)
+			"GOALS": await goals()
+			"SKILLS": await skills()
+			"BAG": await bag(a)
+			"WORK & RECORD": await record()
+			"SWAPSHOP": await swapshop(w)
+			"HOMEFINDER": await a.portfolio()
+			"TILLROLL": await business(a)
+			"SIDE GIG": await freelance()
+			"APP STORE": await store()
+			"SAVE & SETTINGS": if await settings(w): return
+static func store() -> void:
+	while true:
+		var it := []
+		for q in STORE: it.append({t = q[1], sub = q[2], right = "INSTALLED" if q[0] in G.s.apps else "GET", tick = q[0] in G.s.apps})
+		var i := await UI.menu("App store", it, {hue = UI.TEAL, w = .62, look = G.s.look, anim = "phone", sub = "Tap to add or remove. Everything here is free"})
+		if i < 0: return
+		var k: String = STORE[i][0]
+		if k in G.s.apps: G.s.apps.erase(k)
+		else: G.s.apps.append(k); Au.play("good")
+static func swapshop(w: World) -> void:
+	if (G.s.flips as Array).is_empty(): await Ads.open(w, true); return
+	var i := await UI.menu("SwapShop", [{t = "BUY", sub = "Today's ads"}, {t = "SELL", sub = "%d things to sell on" % G.s.flips.size()}], {hue = UI.TEAL, w = .5})
+	if i == 0: await Ads.open(w, true)
+	elif i == 1: await Ads.sell(1.0)
 static func goals() -> void:
 	while true:
 		var it := []
 		for g in DB.GOALS: var dn: bool = g[0] in G.s.goals; it.append({t = g[2].to_upper(), sub = "%s   %s" % [g[1], g[3]], right = "DONE" if dn else "+" + G.gbp(g[5]), off = dn, tick = G.s.track == g[0], col = {STORY = UI.PAPER, MIND = Color("b9f2ec"), STREET = Color("ffc4c9"), MONEY = Color("fff2a0")}[g[1]]})
-		var i := await UI.menu("Goals", it, {w = .68, sub = "Tap one to track it. Nobody's making you do any of them."})
+		var i := await UI.menu("Goals", it, {w = .68, sub = "All optional, in any order. Tap one to put its marker on your map."})
 		if i < 0: return
 		G.s.track = DB.GOALS[i][0]; G.s.flags.erase("wp"); UI.toast("Tracking: " + DB.GOALS[i][2])
 static func skills() -> void:
@@ -34,16 +57,19 @@ static func skills() -> void:
 		var k: String = ks[i]; var un := []
 		for u in DB.UNLOCKS[k]: un.append({t = u[1], right = str(u[0]), off = G.lvl(k) < u[0], tick = G.lvl(k) >= u[0]})
 		await UI.menu("%s  %d" % [DB.SKILLS[k][0], G.lvl(k)], un, {hue = Color(DB.SKILLS[k][2]).darkened(.2), w = .62, sub = "%d xp. Next level in %d." % [int(G.s.xp.get(k, 0.0)), maxi(0, int(G.xp_for(G.lvl(k) + 1) - G.s.xp.get(k, 0.0)))]})
-static func people() -> void:
+static func people(w: World) -> void:
 	while true:
-		var ks := DB.FRIENDS.keys(); var it := []
-		for k in ks: var f: Array = G.s.friends[k]; var F: Dictionary = DB.FRIENDS[k]; it.append({t = "%s  %s" % [F.arc, F.name.to_upper()], sub = F.role, right = "MAX" if f[0] >= 5 else "RANK %d" % f[0], bar = f[0] / 5.0, hot = Color(F.col)})
-		var i := await UI.menu("People", it, {hue = UI.TEAL, w = .62})
-		if i < 0: return
-		var F: Dictionary = DB.FRIENDS[ks[i]]; var pk := []
-		for n in F.perk.size(): pk.append({t = F.perk[n] if F.perk[n] != "" else "They know your name", right = str(n + 1), off = G.s.friends[ks[i]][0] < n + 1, tick = G.s.friends[ks[i]][0] >= n + 1})
-		pk.append({t = "TAKE ME TO THEM", col = UI.ACID})
-		if await UI.menu(F.name, pk, {hue = Color(F.col).darkened(.2), look = Interior.friend_look(ks[i]), sub = F.role, w = .56}) == pk.size() - 1: var p: Vector3 = G.town.places[F.place].pos; G.s.flags.wp = [p.x, p.z]; UI.toast("Marked on your map")
+		var id := await Web.open()
+		if id == "": return
+		if id.begins_with("f:"): await friend(id.substr(2)); continue
+		var p: Dictionary = G.s.known[id]
+		if p.look == "" and not p.kin.is_empty(): var o: String = p.kin.keys()[0]; await UI.note(p.name, "You haven't met yet. %s is their %s. You might run into them about town." % [G.s.known[o].name, p.kin[o]], UI.BLUE); continue
+		await Folk.call_up(id, w)
+static func friend(k: String) -> void:
+	var F: Dictionary = DB.FRIENDS[k]; var pk := []
+	for n in F.perk.size(): pk.append({t = F.perk[n] if F.perk[n] != "" else "They know your name", right = str(n + 1), off = G.s.friends[k][0] < n + 1, tick = G.s.friends[k][0] >= n + 1})
+	pk.append({t = "SHOW ME WHERE THEY ARE", col = UI.ACID})
+	if await UI.menu(F.name, pk, {hue = Color(F.col).darkened(.2), look = Interior.friend_look(k), sub = F.role, w = .56}) == pk.size() - 1: var p: Vector3 = G.town.places[F.place].pos; G.s.flags.wp = [p.x, p.z]; UI.toast("Marked on your map")
 static func business(a: Acts) -> void:
 	var ks: Array = G.s.biz.keys()
 	if ks.is_empty(): await UI.note("Business", "You don't own one yet. Weymouth Savings on the St. Mary Street lists everything for sale. A burger van starts at %s." % G.gbp(DB.BIZ.van.price)); return
@@ -69,5 +95,5 @@ static func record() -> void:
 	var st: Dictionary = G.s.stats; r.append_array([["College ranking", "#%d" % G.college_rank()], ["Criminal record", "%.1f" % G.s.record], ["Arrests", str(int(st.arrests))], ["Days inside", str(int(st.days_inside))], ["Shifts worked", str(int(st.shifts))], ["Deals", str(int(st.deals))], ["Burglaries", str(int(st.burgles))], ["Lifetime earnings", G.gbp(st.earned)]]); await UI.report("Your life so far", r, UI.TEAL)
 static func freelance() -> void:
 	if G.s.flags.get("free_day", -1) == G.s.day: await UI.note("No more tickets", "You've cleared the queue. New gigs tomorrow."); return
-	var sc := await Mini.play("memory", {title = "Freelance"}); G.s.flags.free_day = G.s.day; await UI.pass_time("Fixing somebody's website", 150, {energy = -5.0, fun = -3.0}); G.earn(snappedf((40 + G.lvl("tech") * 3.2) * (.4 + sc * .7), .01), false, true); G.add_xp("tech", 90 + sc * 90)
+	var sc := await Mini.play("memory", {title = "Freelance"}); G.s.flags.free_day = G.s.day; await UI.pass_time("Fixing somebody's website", 150, {energy = -5.0, fun = -3.0}); G.earn(snappedf((40 + G.lvl("tech") * 3.2) * (.4 + sc * .7) * (1.2 if int(G.s.phone) > 1 else 1.0), .01), false, true); G.add_xp("tech", 90 + sc * 90)
 static func settings(w: World) -> bool: return await Prefs.run(w)
