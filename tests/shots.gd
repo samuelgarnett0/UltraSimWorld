@@ -295,3 +295,8 @@ func s_kit(w: World) -> void: # furniture laid out in rows to look at. KEY: a,b,
 func s_who(w: World) -> void: # what everyone in a shop is up to
 	await s_in(w)
 	for p in w.inside.people: print("LOG who ", p.position, " ", p.cur, " ", p.ap.current_animation, " hips ", p.sk.get_bone_pose_position(0) if "sk" in p else "", " ", p.ap.has_animation("eat"))
+func s_air(w: World) -> void: # looking down on the town. KEY: x,z,height
+	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(Vector3(float(q[0]), 0, float(q[1]))); G.s.min = 13.0 * 60; UI.hud.visible = false
+	for i in 30: await get_tree().process_frame
+	var c := Vector3(float(q[0]), 0, float(q[1])); w.town.backs.now(c, 90.0); w.cam_over = [Transform3D(Basis(), c + Vector3(0, float(q[2]), .1)).looking_at(c, Vector3(0, 0, -1)), 50.0]
+	for i in 30: await get_tree().process_frame

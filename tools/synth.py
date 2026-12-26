@@ -155,5 +155,15 @@ def loops():
     def lp(x, c=SR // 2): y = x[:n].copy(); k = np.linspace(0, 1, c); y[:c] = y[:c] * k + x[n:n + c] * (1 - k); return y
     z = lambda lo, hi: lp(nz(9, lo, hi)); sw = .5 - .5 * np.cos(2 * np.pi * t / 8); sw2 = .5 - .5 * np.cos(2 * np.pi * (t / 4 + .3)); wr('l_sea', np.stack([z(60, 900) * (.25 + sw) + z(1200, 5000) * sw ** 3 * .5, z(60, 900) * (.3 + sw2) + z(1200, 5000) * sw2 ** 3 * .4], 1) * .5, .3); wr('l_rain', np.stack([z(900, 9000), z(900, 9000)], 1) * .28, .3)
     t2 = np.arange(SR * 2) / SR; e = sum(np.sin(2 * np.pi * 45 * k * t2 + k * k) / k ** .8 * (1 + .3 * np.sin(2 * np.pi * 22.5 * t2)) for k in range(1, 14)); wr('l_engine', np.tanh(e * .5) * .4, .4); t4 = np.arange(SR * 4) / SR; fr = 900 + 420 * (.5 - .5 * np.cos(2 * np.pi * t4 / 2)); ph = 2 * np.pi * np.cumsum(fr) / SR; ph *= np.round(ph[-1] / 2 / np.pi) * 2 * np.pi / ph[-1]; wr('l_siren', np.tanh(np.sin(ph) * 1.5 + .4 * np.sin(2 * ph)) * .3, .4)
-A = dict(menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
+def rail(): # platform chime, a train running, a whistle, doors
+    S = {}; t = T(1.9); x = np.zeros(len(t))
+    for i, m in enumerate((76, 72, 67)): q = np.maximum(0, t - i * .42); x += (np.sin(2 * np.pi * f(m) * q) + .35 * np.sin(4 * np.pi * f(m) * q) * np.exp(-q * 5) + .12 * np.sin(6 * np.pi * f(m) * q) * np.exp(-q * 9)) * np.exp(-q * 2.6) * (t >= i * .42)
+    S['chime'] = x * .22; t = T(.9); S['whistle'] = (sum(np.sin(2 * np.pi * q * t + 2.2 * np.sin(2 * np.pi * 26 * t)) for q in (2150, 2420, 2710)) * .16 + flt(R.randn(len(t)), 1800, 6000) * .10) * np.minimum(1, t / .03) * np.minimum(1, (.9 - t) / .12)
+    t = T(1.3); S['hiss'] = flt(R.randn(len(t)), 1500, 9000) * np.minimum(1, t / .05) * np.exp(-t * 3.2) * .35 + np.pad(np.sin(2 * np.pi * 70 * T(.2)) * np.exp(-T(.2) * 26) * .5, (int(1.0 * SR), SR))[:len(t)]
+    for k, x in S.items(): wr('s_' + k, np.clip(x, -1, 1), .4)
+    n = SR * 4; t = np.arange(n) / SR; b = nz(4.5, 35, 260); k = np.linspace(0, 1, SR // 2); y = b[:n].copy(); y[:SR // 2] = y[:SR // 2] * k + b[n:n + SR // 2] * (1 - k); h = sum(np.sin(2 * np.pi * q * t) / (i + 1) for i, q in enumerate((118, 236, 355, 471))) * .10; clack = np.zeros(n)
+    for a in np.arange(0, 4, 1.0): 
+        for d in (0, .14): j = int((a + d) * SR); c = nz(.09, 120, 1700) * np.exp(-T(.09) * 60); clack[j:j + len(c)] += c[:max(0, n - j)]
+    wr('l_train', np.tanh(y * .9 + h + clack * .8) * .5, .35)
+A = dict(rail=rail, menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
 for k in (sys.argv[1:] or A): A[k]()

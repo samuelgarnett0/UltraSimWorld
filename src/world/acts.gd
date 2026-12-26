@@ -403,7 +403,8 @@ func loot(it: String, d: Dictionary) -> void:
 	else: G.s.loot[it] = G.s.loot.get(it, 0) + 1; UI.toast("Bagged: " + DB.LOOT[it][0])
 	G.add_xp("burglary", 40 + w.burgle.tier * 38)
 	if w.burgle.got == 1: G.s.stats.burgles += 1
-func car(c: Car) -> void:
+func car(it: Node3D) -> void:
+	var c: Car = w.parking.real(it) if it is Parking.Stood else it
 	if c.owned or c == w.my_car: w.enter(c); return
 	if c.mode == "parked":
 		var sc := await Mini.play("lock", {rounds = 2 if G.lvl("driving") >= 20 else 3, zone = .14 + G.lvl("driving") * .002, title = "Hot-wire"})

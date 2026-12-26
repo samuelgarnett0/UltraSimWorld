@@ -26,12 +26,13 @@ func build(t: Town) -> void:
 			if Vector2i(k, q) in [Vector2i(1, 3), Vector2i(0, 0)]: continue
 			_fill(Vector2i(k, q), T.lots[Vector2i(k, q)])
 	for k in range(1, 4): _fill(Vector2i(k, 9), T.lots[Vector2i(k, 9)])
-	_beyond(); var by := {}
+	_beyond(); var pl := Places.new(); pl.lay(self); var by := {}
 	for b in T.buildings: if b.kind in DEEP: by[b.id] = b
 	occ.clear(); for b in T.buildings: occ.append(_foot(b))
+	occ.append_array(keep)
 	for l in T.lots: if MIDDLE.has(l): _block(l, T.lots[l])
 	for b in T.buildings: if b.kind in ["terr", "semi", "cott", "villa"] and not b.has("back"): _behind(b, 9.0 if b.kind != "villa" else 12.0)
-	_industry(T.lots[Vector2i(0, 0)]); _headland(); _docks(); _shopbacks(); _scenes()
+	_industry(T.lots[Vector2i(0, 0)]); _headland(); _docks(); _shopbacks(); _scenes(); pl.finish()
 	print_verbose("houses %d + %d, cells %d" % [n0, T.buildings.size() - n0, cells.size()])
 
 # ------------------------------------------------------------------ placing
@@ -143,7 +144,9 @@ func _block(bk: Vector2i, rc: Rect2) -> void:
 func _side(o: Vector3) -> String: return ("w" if o.x < 0 else "e") if absf(o.x) > .5 else ("n" if o.z < 0 else "s")
 func _bigs(rc: Rect2) -> Array:
 	var a := []; for b in T.buildings: if b.kind in ["big", "flat"] and rc.has_point(Vector2(b.pos.x, b.pos.z)): a.append(_foot(b))
+	for q in keep: if q.intersects(rc): a.append(q)
 	return a
+var keep: Array[Rect2] = [] # car parks and the like, already spoken for
 func _bit(p: Vector3) -> void:
 	match r.randi() % 9:
 		0: put("b:eurobin", p, pick([Vector3.LEFT, Vector3.BACK])); solid(p, Vector3(1.4, 1.2, 1.1)); soft(p, 2.0)
@@ -313,21 +316,41 @@ func m_market(R: Rect2) -> void:
 		for s: float in [-1.0, 1.0]: var p := c + Vector3((i - (n - 1) * .5) * 4.2, 0, s * minf(4.6, R.size.y * .5 - 2)); put("b:stall", p, Vector3(0, 0, -s)); solid(p, Vector3(2.8, 1.0, 1.0)); soft(p, 3.4, 2.4); spots.append([p + Vector3(.2, 0, s * .75), Vector3(0, 0, -s), "talk"]); if i % 2 == 0: spots.append([p + Vector3(-.5, 0, -s * 1.6), Vector3(0, 0, s), "use"])
 	for q: Vector2 in [R.position + Vector2(1.5, 1.5), R.end - Vector2(1.5, 1.5)]: tree(Vector3(q.x, 0, q.y), 1.0)
 	if R.size.y > 18: for i in 3: var p := c + Vector3(-6 + i * 6.0, 0, R.size.y * .5 - 2.2); put("b:picnic", p); solid(p, Vector3(1.7, .8, 1.5))
-func m_square(R: Rect2) -> void:
-	ground(R, .024, 9, "cbbfae"); var c := _mid(R); put("b:fountain", c); solid(c, Vector3(3.8, .6, 3.8)); solid(c, Vector3(1.2, 1.8, 1.2)); soft(c, 5.4)
-	for i in 8:
-		var a := (i + .5) * TAU / 8; var d := Vector3(cos(a), 0, sin(a)); var p := c + d * minf(R.size.x, R.size.y) * .36
-		if i % 2: tree(p, 1.0)
-		else: put("s:bench", p, -d); solid(p, Vector3(1.7, .9, .6), -d)
-		if i == 2: spots.append([p, -d, "sit"])
-	for q: Vector2 in [R.position + Vector2(2, 2), Vector2(R.end.x - 2, R.position.y + 2), R.end - Vector2(2, 2), Vector2(R.position.x + 2, R.end.y - 2)]: put("s:tub", Vector3(q.x, 0, q.y)); put("s:tub", Vector3(q.x + .9, 0, q.y))
-	for i in 2: put("s:marquee", c + Vector3(-R.size.x * .32 + i * R.size.x * .64, 0, -R.size.y * .33)); 
-	spots.append([c + Vector3(3.4, 0, .4), Vector3.LEFT, "phone"]); spots.append([c + Vector3(-3.2, 0, -1.4), Vector3.RIGHT, "talk"])
-func m_cars(R: Rect2) -> void:
-	ground(R, .024, 5, "74777f", 1.0, [Vector2(0, R.size.y * .5), Vector2(R.size.x, R.size.y * .5), Vector2(R.size.x, -R.size.y * .5), Vector2(0, -R.size.y * .5)]); var c := _mid(R)
-	for i in int(R.size.x / 2.9): if r.randf() < .55: parks.append([Vector3(R.position.x + 1.5 + i * 2.9, 0, c.z + (R.size.y * .5 - 3.0) * (1.0 if i % 2 else -1.0)), Vector3(0, 0, -1.0 if i % 2 else 1.0)])
-	for i in 2: tree(c + Vector3(-R.size.x * .25 + i * R.size.x * .5, 0, 0), 1.0)
-	put("s:signpost", Vector3(R.position.x + 1, 0, c.z), Vector3.LEFT)
+func m_square(R: Rect2) -> void: # the town square: a stage, food trucks, tables, a giant game of chess
+	ground(R, .024, 9, "cbbfae"); var c := _mid(R); var hx := R.size.x * .5; var hz := R.size.y * .5; print_verbose("square ", R)
+	ground(Rect2(c.x - 1.6, R.position.y, 3.2, R.size.y), .03, 6, "a89c8e"); ground(Rect2(R.position.x, c.z - 1.6, R.size.x, 3.2), .032, 6, "a89c8e")
+	put("b:fountain", c); solid(c, Vector3(3.8, .6, 3.8)); solid(c, Vector3(1.2, 1.8, 1.2)); soft(c, 5.4)
+	for i in 4: # raised beds you can sit on, round the fountain
+		var a := (i + .5) * TAU / 4; var p := c + Vector3(cos(a) * minf(hx * .52, 9.0), 0, sin(a) * minf(hz * .40, 8.0)); put("r:planterb", p); solid(p, Vector3(2.9, .55, 2.9)); soft(p, 4.0); tree(p + Vector3(0, .4, 0), 1.1); spots.append([p + Vector3(.3, .12, 1.42 if i > 1 else -1.42), Vector3.BACK if i > 1 else Vector3.FORWARD, "sit"]); if i % 2: spots.append([p + Vector3(1.42, .12, .2), Vector3.RIGHT, "sit"])
+	var st := c + Vector3(0, 0, -hz + 2.6); put("r:stage", st, Vector3.BACK); solid(st + Vector3(0, 0, -1.4), Vector3(6.0, 3.4, .5)); solid(st, Vector3(6.0, .33, 3.6)); soft(st, 7.0, 4.6)
+	spots.append([st + Vector3(0, .33, .5), Vector3.BACK, "guitar"]); for i in 5: spots.append([st + Vector3(-2.8 + i * 1.4, 0, 4.6 + (i % 2) * 1.1), Vector3.FORWARD, ["listen", "idle", "phone", "listen", "idle"][i]])
+	for i in 3: # food trucks down the west side, with a queue each
+		var p := Vector3(R.position.x + 1.7, 0, c.z - hz + 5.2 + i * minf(9.0, (R.size.y - 8.0) / 2.6)); put(["r:truck_a", "r:truck_b", "r:truck_c"][i], p, Vector3.RIGHT); solid(p, Vector3(5.6, 2.9, 2.2), Vector3.RIGHT); soft(p, 3.6, 6.6)
+		for q in 2 + i % 2: spots.append([p + Vector3(2.2 + q * 1.1, 0, -.45 + q * .12), Vector3.LEFT, ["use", "phone", "idle"][q] if q else "idle"])
+		for q in 2: var t := p + Vector3(4.6 + q * 2.6, 0, 3.4 - (q % 2) * .5); put("r:cafeset", t, Vector3.FORWARD, Vector3.ONE, r.randf_range(-.4, .4)); solid(t, Vector3(.7, .8, .7)); soft(t, 2.6)
+	var iv := Vector3(R.end.x - 2.0, 0, c.z - hz + 6.0); put("r:icevan", iv, Vector3.LEFT); solid(iv, Vector3(4.4, 2.4, 2.0), Vector3.LEFT); soft(iv, 3.2, 5.4); for q in 3: spots.append([iv + Vector3(-1.9 - q * .95, 0, .4 + (q % 2) * .2), Vector3.RIGHT, ["idle", "phone", "listen"][q]])
+	var ch := Vector3(R.end.x - 4.2, 0, c.z + hz - 5.0); put("r:chess", ch); spots.append([ch + Vector3(0, 0, 2.7), Vector3.FORWARD, "idle"]); spots.append([ch + Vector3(-.4, 0, -2.7), Vector3.BACK, "phone"]); spots.append([ch + Vector3(-2.7, 0, .6), Vector3.RIGHT, "listen"])
+	var sc := c + Vector3(0, 0, hz - 4.0); put("r:statue", sc, Vector3.BACK); solid(sc, Vector3(2.0, 2.0, 2.0)); soft(sc, 3.6); spots.append([sc + Vector3(1.9, 0, 1.4), Vector3(-1, 0, -1).normalized(), "phone"])
+	for s: float in [-1.0, 1.0]: # bunting right across, four posts each side of the way through
+		for i in 3: var p := c + Vector3(s * 4.0, 0, -hz + 8.0 + i * (R.size.y - 14.0) * .5); put("r:buntpost", p); solid(p, Vector3(.2, 4, .2)); if s < 0: put("r:bunting", p + Vector3(4.0, 0, 0))
+	for q: Vector2 in [Vector2(R.end.x - 2, c.z), Vector2(R.position.x + 2, c.z + hz - 2), Vector2(c.x - 3, c.z + hz - 2)]: put("s:tub", Vector3(q.x, 0, q.y)); solid(Vector3(q.x, 0, q.y), Vector3(.7, .8, .7))
+	for i in 3: var p := Vector3(R.end.x - 1.2, 0, c.z - 1.0 + i * 3.2); if i: put("s:bench", p, Vector3.LEFT); solid(p, Vector3(.6, .9, 1.7))
+	spots.append([c + Vector3(3.4, 0, .4), Vector3.LEFT, "phone"]); spots.append([c + Vector3(-3.2, 0, -1.4), Vector3.RIGHT, "talk"]); spots.append([c + Vector3(-1.9, 0, -2.2), Vector3(-1, 0, -.4).normalized(), "listen"])
+func m_cars(R: Rect2) -> void: bays(R.grow(-.6) if minf(R.size.x, R.size.y) > 18.0 else R, R.size.y > R.size.x, .74); var p := Vector3(R.position.x + 1.2, 0, R.position.y + 1.0); put("r:paym", p, Vector3.BACK); solid(p, Vector3(.5, 1.6, .5)); put("r:tariff", p + Vector3(1.3, 0, 0), Vector3.BACK); spots.append([p + Vector3(.1, 0, .8), Vector3.FORWARD, "use"])
+## A marked-out car park. Rows run along x, or along z if turned; full = how much of it is taken.
+func bays(Q: Rect2, turn := false, full := .62, kinds := [], paints := []) -> void:
+	var across := Q.size.x if turn else Q.size.y; var along := Q.size.y if turn else Q.size.x; var n := maxi(1, int((across + .9) / 16.0)); var h := across / n; var m := int((along - .3) / 2.7); var pad := (along - m * 2.7) * .5; var u0 := 1.35 - pad; var u1 := u0 + along
+	for i in n:
+		var a0 := (Q.position.x if turn else Q.position.y) + i * h; var one := h < 14.4; var v0 := (8.0 - h) if one else -h * .5; var v1 := v0 + h # a narrow one has a single row
+		if turn: ground(Rect2(a0, Q.position.y, h, along), .026, 5, "74777f", 1.0, [Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1), Vector2(u0, v0)])
+		else: ground(Rect2(Q.position.x, a0, along, h), .026, 5, "74777f", 1.0, [Vector2(u0, v1), Vector2(u1, v1), Vector2(u1, v0), Vector2(u0, v0)])
+		for s: float in ([1.0] if one else [-1.0, 1.0]):
+			for k in m:
+				if r.randf() > full: continue
+				var al := (Q.position.y if turn else Q.position.x) + pad + (k + .5) * 2.7; var ac := a0 - v0 + s * 5.6 + r.randf_range(-.22, .22); var f := Vector3(s, 0, 0) if turn else Vector3(0, 0, s); var e := [Vector3(ac, 0, al + r.randf_range(-.12, .12)) if turn else Vector3(al + r.randf_range(-.12, .12), 0, ac), f if r.randf() < .72 else -f]
+				if not kinds.is_empty(): e.append(pick(kinds)); e.append(pick(paints))
+				parks.append(e)
+		if i > 0 and along > 30.0: for k in 2: var al := (Q.position.y if turn else Q.position.x) + along * (.25 + k * .5); var p := Vector3(a0, 0, al) if turn else Vector3(al, 0, a0); put("r:flood", p, Vector3.RIGHT if turn else Vector3.FORWARD); solid(p, Vector3(.4, 5, .4))
 func m_orchard(R: Rect2) -> void:
 	ground(R, .024, 0, "6f9f50"); ring(R, "b:picket", .9, 4, 2.0); var nx := int(R.size.x / 5.5); var nz := int(R.size.y / 5.5)
 	for i in nx:
@@ -378,7 +401,7 @@ func _docks() -> void:
 	for i in 4: spots.append([Vector3(-318 + i * 26, 0, 287), Vector3.BACK, ["walk_carry", "talk", "smoke", "use"][i]])
 func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the shop rows
 	for b in T.buildings:
-		if b.kind != "shop" or absf(b.out.x) < .5: continue
+		if b.kind != "shop": continue
 		r.seed = hash(b.id * 31 + 7); var back: Vector3 = -b.out; var side := Vector3(b.out.z, 0, -b.out.x); var B: Vector3 = b.pos + back * (b.d * .5 + .02); put("b:backdoor", B + side * (b.w * .5 - 1.1), back)
 		for fl in range(1, maxi(2, int((b.h - .6) / 2.9))): # flats over the shops
 			var nw := maxi(1, int(b.w / 2.6))
@@ -502,7 +525,7 @@ func tick(dt: float, p: Vector3) -> void:
 	if best != null and _jobs.size() < 2: var box := {out = []}; var l := _raws(best); var mid: Vector3 = cells[best].mid; _jobs[best] = [WorkerThreadPool.add_task(func(): box.out = _join(l, mid)), box]
 func now(p: Vector3, reach := 45.0) -> void: ## build the nearest cells at once, for when you arrive somewhere
 	for k in cells: if cells[k].mi == null and not _jobs.has(k) and Vector2(cells[k].mid.x - p.x, cells[k].mid.z - p.z).length() < reach: _show(k, _join(_raws(k), cells[k].mid))
-func _raws(k: Vector2i) -> Array: return cells[k].list.map(func(e): return [Street.raw("bits" if e[0][0] == "s" else "backs", e[0].substr(2)), e[1]])
+func _raws(k: Vector2i) -> Array: return cells[k].list.map(func(e): return [Street.raw({s = "bits", b = "backs", r = "rail"}[e[0][0]], e[0].substr(2)), e[1]])
 func _exit_tree() -> void: for k in _jobs: WorkerThreadPool.wait_for_task_completion(_jobs[k][0])
 static func _join(l: Array, mid: Vector3) -> Array:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var C := PackedByteArray(); var K := PackedByteArray(); var I := PackedInt32Array(); var n := 0; var at := 0

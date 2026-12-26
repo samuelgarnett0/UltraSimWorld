@@ -76,8 +76,8 @@ func _touch(_dt: float, pre: Vector3, sp: float) -> void:
 	var f := h.flex; var fast := pre.length(); var fw := -global_basis.z
 	if is_on_wall() and sp > .1 and bump_t <= 0.0 and f.st.is_empty():
 		var n := get_wall_normal(); n.y = 0; n = n.normalized(); var imp := -pre.dot(n); var ang := rad_to_deg(acos(clampf(fw.dot(-n), -1.0, 1.0))); var lat := global_basis.x.dot(-n); var r := lat > 0.0 if absf(lat) > .08 else randf() < .5
-		var c: Car = null
-		for i in get_slide_collision_count(): if get_slide_collision(i).get_collider() is Car: c = get_slide_collision(i).get_collider()
+		var c: PhysicsBody3D = null
+		for i in get_slide_collision_count(): if get_slide_collision(i).get_collider() is Car or get_slide_collision(i).get_collider() is Parking.Stood: c = get_slide_collision(i).get_collider()
 		if imp > 2.2 and ang < 36.0: # square on: a hand and the shoulder meet it, then a step or two back
 			var hard := imp > 4.4; bump_t = 1.0; busy = maxf(busy, .46 if hard else .30); f.act("fend_r" if r else "fend_l", 1.0 if hard else .8); f.shove(n, 1.5 if hard else .8); f.stagger(n, .62 if hard else .24, .56 if hard else .38); Au.play("fall", 1.25, -5 if hard else -11); w.kick(.07 if hard else .02)
 			if hard:

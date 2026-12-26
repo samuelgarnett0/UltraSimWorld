@@ -40,11 +40,12 @@ void fragment() {
 			float worn = 0.62 + 0.38 * step(0.44, tex(5.0, w.xz / 1.1));
 			float z = style == 13.0 ? 4.2 : 0.0;
 			float dash = (1.0 - smoothstep(0.06, 0.06 + a, ax)) * step(fract(p.y / 6.0), 0.5) * step(z + 1.4, e);
-			float yl = ((1.0 - smoothstep(0.045, 0.045 + a, abs(ax - (wide - 0.36)))) + (1.0 - smoothstep(0.045, 0.045 + a, abs(ax - (wide - 0.58))))) * step(z + 0.2, e);
+			float yl = ((1.0 - smoothstep(0.045, 0.045 + a, abs(ax - (wide - 0.36)))) + (1.0 - smoothstep(0.045, 0.045 + a, abs(ax - (wide - 0.58))))) * step(z + 0.2, e) * step(e, 14.0);
+			float bay = wide < 4.0 ? 0.0 : (1.0 - smoothstep(0.04, 0.04 + a, abs(ax - (wide - 1.92)))) * step(fract(p.y / 1.3), 0.55) * step(14.6, e) + step(abs(e - 14.6), 0.05 + a) * step(wide - 1.92, ax); // parking down the kerb
 			float stop = style == 13.0 ? 0.0 : step(abs(e - 0.45), 0.10 + a) * step(fract(p.x / 0.9), 0.62) + step(abs(e - 0.85), 0.10 + a) * step(fract(p.x / 0.9), 0.62) * 0.0;
 			float zeb = style == 13.0 ? step(abs(e - 2.2), 1.35) * step(fract(p.x / 1.05 + 0.25), 0.5) * step(ax, wide - 0.15) : 0.0;
 			float zg = style == 13.0 ? step(abs(abs(e - 2.2) - 1.75), 0.06 + a) * step(fract(p.x / 0.5), 0.5) : 0.0;
-			c = mix(c, vec3(0.80, 0.80, 0.78), clamp(dash + stop + zeb + zg, 0.0, 1.0) * worn);
+			c = mix(c, vec3(0.80, 0.80, 0.78), clamp(dash + stop + zeb + zg + bay, 0.0, 1.0) * worn);
 			c = mix(c, vec3(0.88, 0.60, 0.06), clamp(yl, 0.0, 1.0) * worn);
 			c = mix(c, c * vec3(0.55, 0.50, 0.60), smoothstep(0.32, 0.0, wide - ax)); // gutter
 			float mc = floor(p.y / 17.0); vec2 mp = vec2(p.x - (h21(vec2(mc, floor(w.x / 50.0))) - 0.5) * 3.4, (fract(p.y / 17.0) - 0.5) * 17.0); float md = length(mp); // manholes

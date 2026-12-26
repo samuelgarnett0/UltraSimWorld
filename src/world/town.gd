@@ -103,7 +103,9 @@ static func on_road(x: float, z: float) -> bool:
 		for r in range(1, 5): if absf(x - XS[r]) < HW: return true
 	return false
 
+const PIT := [-91.6, -24.6, -175.4, -172.0, -182.9, -179.5] # the two railway tracks: west end, east end, then each one's sides
 static func height(x: float, z: float) -> float:
+	if x > PIT[0] and x < PIT[1] and z > PIT[4] and z < PIT[3] and (z > PIT[2] or z < PIT[5]): return -1.2 * clampf((PIT[1] - x) / 3.0, 0.0, 1.0)
 	if z < 160.0:
 		var d := x - esp(z)
 		if d > 8.0:
@@ -608,17 +610,16 @@ func _blocks() -> void:
 				Vector2i(4, 0): front("w", rc, "villa", S.call("w"), {}); front("e", rc, "geo", S.call("e"), {})
 				Vector2i(0, 1):
 					plot("big", Vector3(rc.get_center().x + 4, 0, rc.position.y + 26), Vector3(0, 0, -1), 34, {d = 18, h = 5.5, style = 5, side = 6, col = "cfd6e4", name = "Kingfisher Motors", place = "dealer", scol = "2a3560", street = S.call("n")})
-					gquad(rc.position.x, rc.position.y, rc.end.x, rc.position.y + 25, .02, 5, "6a6e7c", 1.0, [Vector2(0, 5), Vector2(80, 5), Vector2(80, -5), Vector2(0, -5)])
 					front("s", rc, "terr", S.call("s"), {dodgy = true})
 				Vector2i(1, 1): for s in "nsew": front(s, rc, "terr", S.call(s), {dodgy = true, inset = 0.0 if s in "ns" else 12.0})
 				Vector2i(2, 1):
 					plot("big", Vector3(rc.get_center().x, 0, rc.end.y - 14), Vector3(0, 0, 1), 46, {d = 12, h = 6.0, style = 1, side = 8, col = "a4553e", roof = "gable", rh = 3.2, rs = 9, name = "Weymouth Station", place = "station", scol = "15151f", street = S.call("s"), sy = 4.6})
-					_station(rc); green = "8a8778"
+					green = "-"
 				Vector2i(3, 1): for s in "nsew": front(s, rc, "semi" if s in "nw" else "terr", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(0, 2): for s in "nsew": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(1, 2):
 					plot("big", Vector3(rc.end.x - 34, 0, rc.get_center().y - 6), Vector3(1, 0, 0), 46, {d = 30, h = 6.2, style = 6, side = 6, col = "f2efe6", name = "Bodge & Son DIY", scol = "3f5f7a", ink = "f4f1ea", sy = 4.9, sz = 1.7, street = S.call("e")})
-					gquad(rc.end.x - 32, rc.position.y + 4, rc.end.x, rc.end.y - 4, .02, 5, "6a6e7c", 1.0, [Vector2(0, 7), Vector2(29, 7), Vector2(29, -7), Vector2(0, -7)]); _trolleys(rc); green = "7f9a5a"
+					pass; green = "7f9a5a"
 				Vector2i(2, 2):
 					plot("big", Vector3(rc.end.x - 12, 0, rc.get_center().y), Vector3(1, 0, 0), 60, {d = 18, h = 9.0, style = 5, side = 5, col = "c9b08a", name = "Weymouth College", place = "college", scol = "19808a", street = S.call("e")})
 					front("w", rc, "terr", S.call("w"), {})
@@ -728,13 +729,18 @@ static func fillet(pts: PackedVector2Array, radius: float, own := {}) -> PackedV
 	return o
 
 ## A raised pavement with stone kerbs all round. The outline runs so that its inside is on the right-hand side seen from above.
-func pave(pts: PackedVector2Array, col: String, style := 20, kw := .24, bare := 1e9) -> void: # no kerb along x = bare
+func pave(pts: PackedVector2Array, col: String, style := 20, kw := .24, bare := 1e9, hole := Rect2()) -> void: # no kerb along x = bare
 	var mid := Vector2.ZERO; var n := pts.size()
 	for p in pts: mid += p / n
 	var nor := PackedVector2Array()
 	for i in n: var d0 := (pts[i] - pts[(i + n - 1) % n]).normalized(); var d1 := (pts[(i + 1) % n] - pts[i]).normalized(); var h := (d0.orthogonal() + d1.orthogonal()).normalized(); nor.append(h / maxf(.5, h.dot(d1.orthogonal())))
 	var sg := 1.0 if (mid - pts[0]).dot(nor[0]) > 0.0 else -1.0; var ins := PackedVector2Array()
 	for i in n: ins.append(pts[i] + nor[i] * sg * kw if absf(pts[i].x - bare) > .01 else Vector2(pts[i].x, pts[i].y + signf(mid.y - pts[i].y) * kw))
+	if hole.has_area(): # a pit in the middle, joined to the edge by a hairline
+		var hp := PackedVector2Array([hole.position, Vector2(hole.position.x, hole.end.y), hole.end, Vector2(hole.end.x, hole.position.y)]); if Geometry2D.is_polygon_clockwise(hp) == Geometry2D.is_polygon_clockwise(ins): hp.reverse()
+		var bi := 0; var bj := 0; var bd := 1e9; for i in ins.size(): for j in 4: if ins[i].distance_to(hp[j]) < bd: bd = ins[i].distance_to(hp[j]); bi = i; bj = j
+		var o := ins.slice(0, bi + 1); for j in 5: o.append(hp[(bj + j) % 4]); 
+		o.append_array(ins.slice(bi)); ins = o
 	var m: MK = c(Vector3(mid.x, 0, mid.y)).g; m.kind = style; m.noline = 1; var ix := Geometry2D.triangulate_polygon(ins); var cc := Color(col)
 	for i in range(0, ix.size(), 3):
 		var u := ins[ix[i]]; var v := ins[ix[i + 1]]; var w := ins[ix[i + 2]]
@@ -765,7 +771,7 @@ func _pave(k: int, _r: int, x0: float, x1: float, z0: float, z1: float) -> void:
 		return
 	if k < 4: o.append_array([Vector2(x1, z0), Vector2(x1, z1)])
 	else: for i in 13: var z := lerpf(z0, z1, i / 12.0); o.append(Vector2(esp(z) - HW, z))
-	pave(fillet(o, 2.0), SLAB); var mary := _r in [3, 4]
+	pave(fillet(o, 2.0), SLAB, 20, .24, 1e9, Rect2(PIT[0], PIT[4], PIT[1] - PIT[0], PIT[3] - PIT[4]) if k == 2 and _r == 1 else Rect2()); var mary := _r in [3, 4]
 	for q in [[x0, z0, k == 3 and mary], [x0, z1 - 2.1, k == 3 and mary], [x1 - 2.1, z0, k == 2 and mary], [x1 - 2.1, z1 - 2.1, k == 2 and mary]]: # road showing in the crook of each rounded corner
 		if k < 4 or q[0] == x0: gquad(q[0], q[1], q[0] + 2.1, q[1] + 2.1, -.122, 21 if q[2] else 4, SETT if q[2] else TAR)
 
@@ -777,26 +783,6 @@ func _ware(rc: Rect2, nm: String, col: String) -> void:
 		var p := Vector3(rc.position.x + 8 + q * 11, 1.3, rc.end.y - 12); var cc := Color(["b3202f", "2a3560", "d9772f", "2d6f5a", "19808a"][q % 5])
 		t.box(p, Vector3(2.5, 2.6, 6.2), cc); col_box(p, Vector3(2.5, 2.6, 6.2))
 		if q % 3 == 1: t.box(p + Vector3(.2, 2.6, 0), Vector3(2.5, 2.6, 6.2), cc.lightened(.15))
-
-func _trolleys(rc: Rect2) -> void:
-	var p := Vector3(rc.end.x - 27, 0, rc.get_center().y + 6); var t: MK = c(p).t; t.kind = 0
-	for q in 5: t.box(p + Vector3(0, .62, q * .35), Vector3(.55, .45, .8), Color("cfd6e4"), Vector2(1.1, 1.05)); t.box(p + Vector3(0, .2, q * .35), Vector3(.5, .05, .7), Color("8d929f"))
-	t.box(p + Vector3(0, 2.2, .8), Vector3(1.6, .08, 3.4), Color("ff4f5e"))
-	for s: float in [-1.0, 1.0]: t.box(p + Vector3(.75 * s, 1.1, .8), Vector3(.06, 2.2, 3.2), Color("cfd6e4"))
-	col_box(p + Vector3(0, 1, .8), Vector3(1.6, 2, 3.4))
-
-func _station(rc: Rect2) -> void:
-	var ctr := rc.get_center(); var t: MK = c(Vector3(ctr.x, 0, ctr.y - 12)).t; t.kind = 0
-	var z := rc.position.y + 24
-	gquad(rc.position.x, z + 4, rc.end.x, z + 12, .05, 9, "c9b9a4")
-	for s: float in [-1.0, 1.0]: t.box(Vector3(ctr.x, .12, z + s * .72), Vector3(rc.size.x, .12, .10), Color("9aa3b8"))
-	for q in int(rc.size.x / .9): t.box(Vector3(rc.position.x + q * .9, .04, z), Vector3(.25, .08, 2.4), Color("6b4a38"))
-	for q in 3: # parked train
-		var p := Vector3(rc.position.x + 14 + q * 21.0, 2.0, z)
-		t.kind = 3; t.box(p, Vector3(20.2, 2.9, 2.7), Color("ffd23f") if q == 0 else Color("2a3560"), Vector2(1, .86)); t.kind = 4
-		for w in 8:
-			for s: float in [-1.0, 1.0]: t.box(p + Vector3(-8.6 + w * 2.45, .35, s * 1.27), Vector3(1.6, .9, .06), Color("ffe2a8"))
-		t.kind = 0; col_box(p, Vector3(20.2, 3, 2.7))
 
 func _park(rc: Rect2) -> void:
 	var ctr := rc.get_center(); var p := Vector3(ctr.x, 0, ctr.y); var m: MK = c(p).g; var t: MK = c(p).t

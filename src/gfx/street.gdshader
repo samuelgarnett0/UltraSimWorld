@@ -13,6 +13,7 @@ instance uniform float lop = 1000000.0; // cut off above this height (walls that
 instance uniform float glint = 0.0;     // worth taking
 uniform vec4 hero = vec4(0.0);          // indoors: where he stands, so that nothing hides him
 uniform vec3 eye = vec3(0.0);
+uniform float west = -1000000.0;        // trains: gone once inside the tunnel
 instance uniform vec4 pose = vec4(1.0, 0.0, 0.0, 0.0); // birds: folded 0..1, head down 0..1, beat phase, beat size
 varying flat float kind;
 varying flat float aux;
@@ -51,7 +52,7 @@ vec3 bond(vec2 p, vec2 sz, float joint, float wob, float a) {
 	return vec3(ln, h21(id + 7.3), h21(id * 1.7 + 31.0));
 }
 void fragment() {
-	if (wp.y > lop) discard;
+	if (wp.y > lop || wp.x < west) discard;
 	float rim = 0.0;
 	if (hero.w > 0.5) { // a clean porthole through whatever stands between the camera and him
 		vec3 d = hero.xyz - eye; float L = length(d); d /= L; float t = dot(wp - eye, d); float r = length(wp - eye - d * t); float hole = 0.60 * smoothstep(L - 0.72, L - 1.15, t);

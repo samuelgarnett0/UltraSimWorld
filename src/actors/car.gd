@@ -147,6 +147,7 @@ func drive_step(dt: float, skill := 1) -> float:
 		var n := get_slide_collision(i).get_normal(); if absf(n.y) > .7: continue
 		var hit := absf(dir.dot(n)) * before; impact = maxf(impact, hit); var other := get_slide_collision(i).get_collider()
 		if other is Car and hit > 3.0: other.speed = 0.0; other.global_position -= n * .15; other.hp -= hit * .8; other.rock(-n, hit)
+		elif other is Parking.Stood and hit > 1.2: other.shove(-n, hit, get_slide_collision(i).get_position())
 		if hit > 1.0: var loc := global_basis.inverse() * n; lat += loc.x * hit * .35; yawr += loc.x * hit * .05 * signf(speed); ride_v += Vector3(-hit * .02, loc.z * hit * .11, -loc.x * hit * .11)
 	if impact > 1.0: speed *= 1.0 - clampf(impact / maxf(before, .1), 0, .85) if impact < before * .9 else -.14
 	if impact > 6.0: hp = maxf(0.0, hp - impact * .7)
