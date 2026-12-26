@@ -4,7 +4,7 @@ extends RefCounted
 
 const SKINS := ["f7dccb", "f2c9ae", "e6b08d", "d99e78", "c68a5f", "ad7148", "8f5735", "744327", "5a321d", "422416", "efd0b8", "b98a6a"]
 const HAIRS := ["1a1b22", "2b211e", "4a3226", "6e4a33", "93643f", "b8935a", "d2bb88", "9a4a33", "6b2a28", "84878d", "d5d6d6", "b8606a", "3a8a90", "5f5290", "3f6fae", "7f9a58"]
-const EYES := ["4a2c18", "7a4a22", "3f7d4a", "2f6fb5", "55a7c9", "7d8794", "8a5fc7", "c98a2a", "b03a3a", "14121a"]
+const EYES := ["4a3222", "6b4a2e", "55704e", "4d6f8a", "6d8b9a", "7d8794", "6e6184", "8f6a35", "7a4438", "2a2420"]
 const CLOTH := ["e6e2d8", "23262e", "2c3a52", "46617f", "3f7f86", "44664f", "7f8a58", "c9a857", "b57a4c", "a4574c", "7d3230", "5a3148", "75628f", "c4a0a4", "6d5340", "b3966c", "868b91", "4a4f58", "575f42", "cfc6b2"]
 const HAIR_N := ["Bald", "Buzz cut", "Messy", "Quiff", "Curtains", "Afro", "Dreads", "Long straight", "Bob", "Ponytail", "Bun", "Twin braids", "Big curls", "Mohawk", "Broccoli", "Slick back", "Mullet", "Side shave"]
 const TOP_N := ["T-shirt", "Hoodie", "Tracksuit top", "Shirt & tie", "Bomber jacket", "Tank top", "Jumper", "Long coat", "Polo", "Blazer", "Football shirt", "Work tabard", "Crop top", "Puffer"]

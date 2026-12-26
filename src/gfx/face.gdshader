@@ -43,7 +43,7 @@ void fragment() {
 	if (front > 0.0) {
 		vec3 f = c;
 		float sx = sign(p.x);
-		vec2 q = vec2(abs(p.x) - 0.0332, p.y);
+		vec2 q = vec2(abs(p.x) - 0.0318, p.y + 0.002);
 		if (freckles > 0.0) {
 			vec2 cell = floor(p * 330.0);
 			float h = hash(cell);
@@ -52,7 +52,7 @@ void fragment() {
 			f = mix(f, c * vec3(0.72, 0.5, 0.42), step(0.72, h) * zone * (1.0 - smoothstep(0.25, 0.35, length(o))) * freckles);
 		}
 		float blush = smoothstep(0.022, 0.0, length((q - vec2(0.012, -0.027)) * vec2(0.75, 1.3)));
-		f = mix(f, f * vec3(1.05, 0.72, 0.68), blush * 0.5);
+		f = mix(f, f * vec3(1.03, 0.82, 0.78), blush * 0.35);
 		float u = q.x / eye_w;
 		float in_x = step(abs(u), 1.0);
 		float cu = sqrt(max(0.0, 1.0 - u * u));
@@ -68,17 +68,17 @@ void fragment() {
 		if (bruise > 0.0 && p.x > 0.0) f = mix(f, vec3(0.2, 0.05, 0.22), bruise * 0.6 * smoothstep(0.03, 0.008, length(q - vec2(0.003, -0.006))));
 		f = mix(f, f * vec3(0.78, 0.6, 0.6), line(q.y - top - 0.0055, 0.0004, aa) * smoothstep(0.95, 0.5, abs(u)) * open);
 		float inside = in_x * smoothstep(-aa, aa, top - q.y) * smoothstep(-aa, aa, q.y - bot);
-		vec3 eye = mix(vec3(0.93, 0.94, 0.97), vec3(0.6, 0.62, 0.75), smoothstep(top - 0.0065, top - 0.002, q.y));
-		vec2 ic = vec2((p.x - sx * 0.0332) - look.x * 0.006 + sx * 0.001, q.y - sl - 0.0005 - look.y * 0.003);
+		vec3 eye = mix(vec3(0.80, 0.80, 0.81), vec3(0.50, 0.50, 0.56), smoothstep(top - 0.0065, top - 0.002, q.y));
+		vec2 ic = vec2((p.x - sx * 0.0318) - look.x * 0.006 + sx * 0.001, q.y - sl - 0.0010 - look.y * 0.003);
 		float ir = length(ic * vec2(1.12, 0.95));
-		float R = eye_h * 0.99;
+		float R = max(eye_h * 0.98, 0.0078);
 		float iw = smoothstep(R + aa, R - aa, ir);
-		vec3 icol = mix(iris.rgb * 1.5 + 0.06, iris.rgb * 0.35, smoothstep(-R * 0.7, R * 0.6, ic.y));
+		vec3 icol = mix(iris.rgb * 1.05 + 0.03, iris.rgb * 0.30, smoothstep(-R * 0.7, R * 0.6, ic.y));
 		icol = mix(icol, iris.rgb * 0.18, smoothstep(R * 0.78, R * 0.92, ir));
 		icol = mix(icol, vec3(0.01), smoothstep(R * 0.42 + aa, R * 0.42 - aa, ir));
 		eye = mix(eye, icol, iw);
 		eye = mix(eye, vec3(1.0), smoothstep(R * 0.26 + aa, R * 0.26 - aa, length(ic - vec2(-R * 0.36, R * 0.42))));
-		eye = mix(eye, iris.rgb * 1.6 + 0.25, smoothstep(R * 0.15 + aa, R * 0.15 - aa, length(ic - vec2(R * 0.32, -R * 0.45))));
+		eye = mix(eye, iris.rgb * 1.2 + 0.10, smoothstep(R * 0.15 + aa, R * 0.15 - aa, length(ic - vec2(R * 0.32, -R * 0.45))));
 		f = mix(f, eye, inside);
 		float lt = 0.0018 + 0.0015 * lash * smoothstep(-0.6, 1.0, u);
 		float ext = step(-1.02, u) * step(u, 1.0 + 0.16 * lash);
@@ -138,9 +138,9 @@ void fragment() {
 void light() {
 	float ndl = dot(NORMAL, LIGHT);
 	float at = LIGHT_IS_DIRECTIONAL ? 1.0 - shade : ATTENUATION;
-	float lit = smoothstep(0.0, 0.02, ndl);
+	float lit = smoothstep(-0.06, 0.16, ndl);
 	vec3 col = LIGHT_COLOR / PI * at * lit;
 	float under = LIGHT_IS_DIRECTIONAL ? 1.0 - lit * at : (1.0 - lit) * ATTENUATION * 0.5;
-	col += LIGHT_COLOR / PI * under * vec3(0.34, 0.12, 0.10);
+	col += LIGHT_COLOR / PI * under * vec3(0.20, 0.09, 0.07);
 	DIFFUSE_LIGHT += col;
 }

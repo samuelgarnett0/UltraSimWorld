@@ -61,6 +61,10 @@ func _dress() -> void:
 		var p := Vector3(r[i][0], r[i][1], r[i][2]); var q: Array = r[PAR[i]] if PAR[i] >= 0 else [0, 0, 0]
 		skel.set_bone_rest(i, Transform3D(Basis(), p - Vector3(q[0], q[1], q[2]))); skel.set_bone_pose_position(i, p - Vector3(q[0], q[1], q[2]))
 	for b in [HA_R, HA_L]: skel.set_bone_pose_scale(b, Vector3.ONE * (.92 if look.sex == 0 else .88))
+	# grown-up proportions: a smaller head on a shorter neck, sloping shoulders
+	skel.set_bone_pose_scale(HEAD, Vector3.ONE * .91); skel.set_bone_pose_position(HEAD, skel.get_bone_pose_position(HEAD) + Vector3(0, -.030, -.004)); skel.set_bone_pose_position(NECK, skel.get_bone_pose_position(NECK) + Vector3(0, -.012, 0))
+	for b in [CL_R, CL_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) + Vector3(0, -.008, 0))
+	for b in [UA_R, UA_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) * Vector3(.90, 1, 1))
 	mi.mesh = People.mesh(look, lod)
 	mi.skin = People.skin(look.sex)
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if i == mi.mesh.get_surface_count() - 1 else body)
@@ -109,8 +113,8 @@ func _style_face() -> void:
 	var fem: bool = look.sex == 1
 	var f := {
 		skin = Color(Look.SKINS[look.skin]), iris = Color(Look.EYES[look.eye_col]), brow_col = Color(Look.HAIRS[look.hair_col]).darkened(0.3),
-		eye_w = e[0] * (1.13 if fem else 1.02), eye_h = e[1] * (1.30 if fem else 1.10), slant = e[2] + (0.0 if fem else 0.05), lash = e[3] * (1.5 if fem else 0.7),
-		brow_t = [0.0029, 0.0044, 0.0016, 0.0036, 0.0027][look.brow] * (0.8 if fem else 1.1), brow_tilt = [0.0, 0.0, 0.0, 0.35, -0.35][look.brow],
+		eye_w = e[0] * (.84 if fem else .76), eye_h = e[1] * (.70 if fem else .56), slant = e[2] + (0.0 if fem else 0.05), lash = e[3] * (1.1 if fem else 0.35), brow_y = .0205 if fem else .0185,
+		brow_t = [0.0026, 0.0036, 0.0017, 0.0032, 0.0025][look.brow] * (0.75 if fem else 1.15), brow_tilt = [0.0, 0.0, 0.0, 0.35, -0.35][look.brow],
 		mouth_w = lerpf(0.0145, 0.024, look.mouth), mouth_curve = mood,
 		freckles = 1.0 if look.detail == 1 else 0.0, scar = 1.0 if look.detail == 2 else 0.0, bags = 1.0 if look.detail == 3 else 0.0, bruise = 1.0 if look.detail == 4 else 0.0,
 		hair_paint = 0.0, hair_col = Color(Look.HAIRS[look.hair_col]).darkened(.12),
