@@ -292,3 +292,6 @@ func s_kit(w: World) -> void: # furniture laid out in rows to look at. KEY: a,b,
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); fl.mesh = pm; fl.position.y = -.005; var sm := StandardMaterial3D.new(); sm.albedo_color = Color("9fb0ba"); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fl.material_override = sm; I.add_child(fl)
 	var c := World.IN + Vector3(-wide * .5, .5, z * .5); I.sides.clear(); I.shades.clear(); w.cam_over = [Transform3D(Basis(), c + Vector3(.4, 2.6 + z * .6, -5.0 - z * .8)).looking_at(c + Vector3(0, .1, 0)), 8.0 + wide * 4.4]
 	for n in 40: await get_tree().process_frame
+func s_who(w: World) -> void: # what everyone in a shop is up to
+	await s_in(w)
+	for p in w.inside.people: print("LOG who ", p.position, " ", p.cur, " ", p.ap.current_animation, " hips ", p.sk.get_bone_pose_position(0) if "sk" in p else "", " ", p.ap.has_animation("eat"))
