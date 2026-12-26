@@ -52,7 +52,11 @@ vec3 bond(vec2 p, vec2 sz, float joint, float wob, float a) {
 }
 void fragment() {
 	if (wp.y > lop) discard;
-	if (hero.w > 0.5) { vec3 d = hero.xyz - eye; float L = length(d); d /= L; float t = dot(wp - eye, d); float r = length(wp - eye - d * t); if (t < L - 0.75 && r < 0.62) { float k = smoothstep(0.62, 0.40, r) * smoothstep(L - 0.75, L - 1.1, t) * 1.05; if (fract(52.9829189 * fract(dot(floor(FRAGCOORD.xy), vec2(0.06711056, 0.00583715)))) < k) discard; } }
+	float rim = 0.0;
+	if (hero.w > 0.5) { // a clean porthole through whatever stands between the camera and him
+		vec3 d = hero.xyz - eye; float L = length(d); d /= L; float t = dot(wp - eye, d); float r = length(wp - eye - d * t); float hole = 0.60 * smoothstep(L - 0.72, L - 1.15, t);
+		if (t < L - 0.72) { if (r < hole) discard; rim = step(r, hole + 0.022) * step(0.05, hole); }
+	}
 	vec3 c = paint; vec3 em = vec3(0.0); ROUGHNESS = 1.0; SPECULAR = 0.0;
 	vec3 rv = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz; float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 	vec2 tp = abs(wn.y) > 0.6 ? wp.xz : vec2(wp.x + wp.z, wp.y); float a = max(length(dFdx(tp)), length(dFdy(tp))) * 0.7 + 0.0004;
@@ -94,6 +98,7 @@ void fragment() {
 	// baked shade is painted on as cool, darker colour
 	c *= mix(vec3(0.44, 0.45, 0.52), vec3(1.0), smoothstep(0.12, 0.98, sh));
 	if (aux > 0.01 && kind != 11.0) em += c * aux * mix(vec3(0.40, 0.42, 0.43), vec3(1.15, 0.92, 0.66), night);
+	c = mix(c, vec3(0.03, 0.05, 0.08), rim); em *= 1.0 - rim;
 	if (kind == 10.0) c += vec3(0.42, 0.50, 0.55) * smoothstep(0.35, 0.60, rv.y) * 0.22 * (1.0 - night);
 	em += glint * (0.5 + 0.5 * sin(TIME * 5.0)) * (vec3(0.10, 0.34, 0.40) + fres * vec3(0.5, 1.1, 1.2));
 	ALBEDO = c; EMISSION = em; if (!FRONT_FACING) NORMAL = -NORMAL;

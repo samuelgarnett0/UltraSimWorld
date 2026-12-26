@@ -86,7 +86,7 @@ static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.det
 static func foot(k: String) -> Vector2: return Plan.foot(k)
 
 func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
-	key = k; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street").duplicate()
+	key = k; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png"))
 	if k == "home": _home(tier, lay, burgle, who)
 	else: _shop(k)
 	spawn = Vector3(0, 0, size.y / 2 - 1.2); pts.append({pos = Vector3(0, 0, size.y / 2 - .6), label = "LEAVE", act = "exit", r = 1.0}); see(World.IN + Vector3(0, 6, size.y), World.IN + spawn, 9.0)
@@ -107,11 +107,16 @@ func _shop(k: String) -> void:
 	var fur: Array = st[3].duplicate(true); var ex: Array = D[4].duplicate(true)
 	if ex.size() > 0 and ex[0] is String: ex.pop_front(); fur = ex
 	else: fur.append_array(ex)
-	var ppl: Array = MOVE.get(k, st[4]); var points: Array = SPOT.get(k, SHOPS[k][2] if SHOPS.has(k) else st[5]); var hw := size * .5
+	var hw0 := size * .5; var FO: Dictionary = Fitout.OF.get(k, {}); if FO.has("f"): fur = FO.f.duplicate(true)
+	for it in fur: # nothing pokes into a wall
+		if (it[0] as String).begins_with("car:"): continue
+		var q := Plan.rect_of(it[0], it[1], it[2], it[3]); var lim := hw0 - Vector2.ONE * .08; it[1] += maxf(0.0, -lim.x - q.position.x) - maxf(0.0, q.end.x - lim.x); it[2] += maxf(0.0, -lim.y - q.position.y) - maxf(0.0, q.end.y - lim.y)
+	var ppl: Array = FO.get("p", MOVE.get(k, st[4])); var points: Array = SPOT.get(k, SHOPS[k][2] if SHOPS.has(k) else st[5]); var hw := size * .5
 	plan = Plan.new(); plan.size = size; var R := plan._room(k, Rect2(-hw, size)); R.ext = [true, true, true, true]; plan.rooms = [R]; R.gaps[2].append([-.62, .62]); _floor(R.r, D[1])
 	for s in 4: _side(0, R, s, D[0])
 	for s: float in [-1.0, 1.0]: if hw.x > 3.4: plan.win.append([0, 2, "shopwin", s * minf(hw.x * .5 + .5, 4.4)])
-	if k in ["library", "college", "hospital", "bank", "law", "pub"]: for s in [1, 3]: for i in 2: plan.win.append([0, s, "window_f" if k in ["library", "bank", "law"] else "window_b", lerpf(-hw.y, hw.y, .62 + i * .22)])
+	for q in FO.get("win", []): plan.win.append([0, q[0], "window_f" if k in ["library", "bank", "law"] else "window_b", float(q[1])])
+	for q in FO.get("w", []): plan.hang.append([0, q[0], q[2], float(q[1])])
 	var nx := maxi(1, int(size.x / 4.2)); var nz := maxi(1, int(size.y / 4.2))
 	if D[3] != "": for i in nx: for j in nz: fur.append([D[3], -hw.x + (i + .5) * size.x / nx, -hw.y + (j + .5) * size.y / nz, 0])
 	layout = fur; _boxes(); _things(false); _hangings(G.is_night())
@@ -119,11 +124,11 @@ func _shop(k: String) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = hash(k)
 	for p in ppl:
 		var lk: Dictionary = DB.FRIENDS[p[4]].look if DB.FRIENDS.has(p[4]) else Look.random(r); var full := Look.default(); full.merge(lk, true)
-		if k == "costless" and p[4] == "" and p[3] == "scan": full.top = 11; full.top_col = 9; full.top_col2 = 7
+		if p[4] in ["clerk", "staff", "guard"] or (k == "costless" and p[3] == "scan" and p[4] == ""): full.merge(Fitout.PLAIN, true); full.merge(Fitout.UNIFORM.get("guard" if p[4] == "guard" else k, {}), true); full.hat = Fitout.UNIFORM.get(k, {}).get("hat", 0)
 		if p[4] != "" and DB.FRIENDS.has(p[4]): full = friend_look(p[4])
-		var hm := Human.make(full, 0 if p[4] != "" else 1); add_child(hm); hm.position = Vector3(p[0], 0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); hm.ap.seek(r.randf() * 2.0); people.append(hm)
-		if p[4] != "": folk[p[4]] = hm
-		if p[3] == "scan" or p[3] == "idle": _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))
+		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); hm.ap.seek(r.randf() * 2.0); people.append(hm)
+		if p[4] != "" and not p[4] in ["staff", "guard"]: folk[p[4]] = hm
+		if p[3] in ["scan", "idle", "serve", "browse", "talk", "phone", "tea", "use"]: _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))
 
 # ---------------------------------------------------------------- walls and floors
 class Shell: # quads with a painter's notes on them
@@ -191,7 +196,7 @@ static func bits(k: String, x: Transform3D) -> Array: # a piece, or all the unit
 func _mesh(l: Array) -> MeshInstance3D:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Backs._join(l, Vector3.ZERO), [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, mat); var mi := MeshInstance3D.new(); mi.mesh = m; add_child(mi); return mi
 const USE := {energy = ["SLEEP", "sleep"], fun = ["RELAX", "relax"], hygiene = ["WASH", "washself"], cook = ["COOK", "cook"], study = ["STUDY", "homestudy"], gym = ["WORK OUT", "homegym"], safe = ["SAFE", "safe"]}
-const ONWALL := ["noticeb", "board", "clock", "pic_abs", "pic_por", "pic_sea", "pic_3", "poster_a", "poster_b", "poster", "toolwall", "hooks"]
+const ONWALL := ["fairy", "gall", "trophy", "bunt", "shelfw", "hplant", "noticeb", "board", "clock", "pic_abs", "pic_por", "pic_sea", "pic_3", "poster_a", "poster_b", "poster", "toolwall", "hooks"]
 const SOFT := ["pic_abs", "pic_3", "clock", "poster_a", "poster_b", "hooks", "rug", "poster", "board", "noticeb", "chand", "heap", "l_art", "pic_sea", "pic_por", "toolwall"]
 func room_at(p: Vector3): # the room a point is in
 	for i in range(plan.rooms.size() - 1, -1, -1): if (plan.rooms[i].r as Rect2).has_point(Vector2(p.x, p.z)): return i
@@ -203,13 +208,16 @@ func _things(burg: bool) -> void:
 		if Plan.mesh_of(k) in ONWALL:
 			var q0: Dictionary = sides[0]; for q in sides: if absf((Vector3(it[1], 0, it[2]) - q.at).dot(q.n)) < absf((Vector3(it[1], 0, it[2]) - q0.at).dot(q0.n)): q0 = q
 			q0.list.append_array(bits(k, Plan.xf(it[1], it[2], it[3]))); continue
-		if Plan.mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight"]: var mi := _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))); shades.append([mi, Vector3(it[1], 2.3, it[2])]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue
+		if k.begins_with("car:"):
+			var cq := k.split(":"); var car := Car.make(cq[1], cq[2]); add_child(car); car.position = Vector3(it[1], .02, it[2]); car.rotation.y = deg_to_rad(it[3]); car.process_mode = Node.PROCESS_MODE_DISABLED; continue
+		if Plan.mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight", "dball", "hang_a1", "hang_a2", "hang_a3", "hang_a4"]: var mi := _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))); shades.append([mi, Vector3(it[1], 2.3, it[2])]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue
 		if not Plan.box.has(Plan.mesh_of(k)) and Plan.bb(k) == [-.5, .5, 1.0, -.5, .5] and not Plan.box.has(Plan.mesh_of(k)): continue
 		l.append_array(bits(k, Plan.xf(it[1], it[2], it[3])))
 		if not Plan.flat(k) and k not in SOFT: var q := Plan.rect_of(k, it[1], it[2], it[3]) if int(it[3]) % 90 == 0 else Rect2(Vector2(it[1], it[2]) - Vector2.ONE * foot(k).x * .5, Vector2.ONE * foot(k).x); var hh: float = clampf(Plan.bb(k)[2], .6, 1.4); _col(Vector3(q.get_center().x, hh * .5, q.get_center().y), Vector3(q.size.x, hh, q.size.y))
 		if key == "home" and not burg and DB.FURN.has(k) and USE.has(DB.FURN[k][4]):
 			var u: Array = USE[DB.FURN[k][4]]; var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
 		if key == "home" and not burg and k in ["wardrobe", "wardrobe_b", "rail"]: var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = "GET CHANGED", act = "style:home", r = foot(k).x * .5 + .8, room = room_at(p)})
+	if key == "home": for q in plan.clutter(layout): l.append([Street.raw("rooms", q[0]), q[1]])
 	if not l.is_empty(): _mesh(l)
 func _side_of(i: int, s: int) -> Dictionary:
 	for q in sides: if q.room == i and q.s == s: return q
@@ -274,8 +282,8 @@ func nooks(r: RandomNumberGenerator) -> Array:
 	return o
 
 ## Surfaces things get left on: height and where
-const TOPS := {drawers = [.835, 0, 0], drawers_t = [1.115, 0, 0], sideboard = [.765, .30, 0], coffee_w = [.44, .02, -.06], coffee_g = [.405, .42, .18], coffee_c = [.375, .28, -.02], desk = [.765, .28, -.1], table = [.775, .40, -.24], table_s = [.775, -.16, -.12], island = [.955, .15, -.2], piano = [1.28, -.3, .12], bed1 = [.62, .1, -.5], bed2 = [.66, -.2, -.3], bed3 = [.70, .4, -.3], bed_mat = [.36, .1, -.4], bed_iron = [.62, .2, -.5], bed_four = [.70, .3, -.3], boxes = [.67, .05, .02], record = [.69, .2, -.1], table_l = [.78, .1, .2], fire_t = [1.2, .25, .0], fire_s = [1.33, .1, 0], fire_m = [1.22, .2, 0]}
-const RUMMAGE := {drawers = "SEARCH THE DRAWERS", drawers_t = "SEARCH THE DRAWERS", wardrobe = "SEARCH THE WARDROBE", wardrobe_b = "SEARCH THE WARDROBE", lamp_n = "SEARCH THE BEDSIDE", sideboard = "SEARCH THE SIDEBOARD", cabinet_g = "SEARCH THE CABINET", desk = "SEARCH THE DESK", kitchen = "CHECK THE BISCUIT TIN", kitchen_s = "CHECK THE BISCUIT TIN", kitchen_m = "CHECK THE BISCUIT TIN", kitchen2 = "CHECK THE BISCUIT TIN"}
+const TOPS := {trunk = [.60, -.25, 0], sewing = [.76, -.05, -.14], dressing = [.745, .1, -.05], hallt = [.82, .18, 0], jigsaw = [.73, .38, -.1], drawers = [.835, 0, 0], drawers_t = [1.115, 0, 0], sideboard = [.765, .30, 0], coffee_w = [.44, .02, -.06], coffee_g = [.405, .42, .18], coffee_c = [.375, .28, -.02], desk = [.765, .28, -.1], table = [.775, .40, -.24], table_s = [.775, -.16, -.12], island = [.955, .15, -.2], piano = [1.28, -.3, .12], bed1 = [.62, .1, -.5], bed2 = [.66, -.2, -.3], bed3 = [.70, .4, -.3], bed_mat = [.36, .1, -.4], bed_iron = [.62, .2, -.5], bed_four = [.70, .3, -.3], boxes = [.67, .05, .02], record = [.69, .2, -.1], table_l = [.78, .1, .2], fire_t = [1.2, .25, .0], fire_s = [1.33, .1, 0], fire_m = [1.22, .2, 0]}
+const RUMMAGE := {trunk = "SEARCH THE TRUNK", dressing = "SEARCH THE DRESSING TABLE", dresser = "SEARCH THE DRESSER", hallt = "CHECK THE HALL TABLE", coats = "CHECK THE COAT POCKETS", sewing = "SEARCH THE SEWING BOX", drawers = "SEARCH THE DRAWERS", drawers_t = "SEARCH THE DRAWERS", wardrobe = "SEARCH THE WARDROBE", wardrobe_b = "SEARCH THE WARDROBE", lamp_n = "SEARCH THE BEDSIDE", sideboard = "SEARCH THE SIDEBOARD", cabinet_g = "SEARCH THE CABINET", desk = "SEARCH THE DESK", kitchen = "CHECK THE BISCUIT TIN", kitchen_s = "CHECK THE BISCUIT TIN", kitchen_m = "CHECK THE BISCUIT TIN", kitchen2 = "CHECK THE BISCUIT TIN"}
 func _loot(tier: int) -> void:
 	var tops := []; var n := 4 + mini(tier, 4)
 	for it in layout: if TOPS.has(it[0]): tops.append(it)

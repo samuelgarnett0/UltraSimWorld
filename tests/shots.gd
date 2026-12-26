@@ -281,3 +281,14 @@ func s_park(w: World) -> void:
 	var q := OS.get_environment("KEY").split(","); G.s.min = 60.0 * (float(q[4]) if q.size() > 4 else 13.0); await street(w); UI.hud.visible = false; var c := w.town.park_rc.get_center(); var o := Vector3(c.x + float(q[0]), 0, c.y + float(q[1])); print("LOG park ", w.town.park_rc)
 	w.place(o + Vector3(0, 0, 0)); w.life.fresh(); w.player.visible = false; var ya := deg_to_rad(float(q[2])); var hh := float(q[3]) if q.size() > 3 else 1.9; var f := Vector3(sin(ya), 0, -cos(ya))
 	w.cam_over = [Transform3D(Basis(), o + Vector3(0, hh, 0)).looking_at(o + f * 12.0 + Vector3(0, 1.0 if hh < 4.0 else -hh * .1, 0)), 58.0]; for i in 60: await get_tree().physics_frame
+func s_kit(w: World) -> void: # furniture laid out in rows to look at. KEY: a,b,c
+	await street(w); w.live = true; await w.go_in("home", w.town.places.flat, 5, -1, false, false, 9); w.player.visible = false; var I := w.inside
+	for c in I.get_children(): if c is MeshInstance3D: c.visible = false
+	var ks := OS.get_environment("KEY").split(","); var cols := 7; var x := 0.0; var z := 0.0; var wide := 0.0
+	for i in ks.size():
+		var b := Plan.bb(ks[i])
+		if i % cols == 0 and i > 0: x = 0.0; z += 3.0
+		x += -b[0] + .25; I._mesh(I.bits(ks[i], Transform3D(Basis(), Vector3(-x, 0, z)))); x += b[1] + .25; wide = maxf(wide, x)
+	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(40, 40); fl.mesh = pm; fl.position.y = -.005; var sm := StandardMaterial3D.new(); sm.albedo_color = Color("9fb0ba"); sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; fl.material_override = sm; I.add_child(fl)
+	var c := World.IN + Vector3(-wide * .5, .5, z * .5); I.sides.clear(); I.shades.clear(); w.cam_over = [Transform3D(Basis(), c + Vector3(.4, 2.6 + z * .6, -5.0 - z * .8)).looking_at(c + Vector3(0, .1, 0)), 8.0 + wide * 4.4]
+	for n in 40: await get_tree().process_frame

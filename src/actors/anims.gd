@@ -3,7 +3,7 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], sofa = [6.4, 1], eat = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
 	trip = [.80, 0], trip_up = [1.15, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [1.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
@@ -202,6 +202,20 @@ static func pose(n: String, t: float) -> Dictionary:
 			if n == "type": add(p, {5: v(.35 + s * .05), 6: v(.45 + c * .06), 8: v(.35 - s * .05), 9: v(.45 - c * .06), 4: v(-.15)}, 1)
 			if n == "read": add(p, {5: v(.5, 0, -.12), 6: v(.7), 8: v(.5, 0, .12), 9: v(.7), 4: v(-.42, s * .08, 0), 1: v(-.10)}, 1)
 			return p
+		"browse": # takes something off the shelf, thinks about it, puts it back
+			var re := bump(t, .08, .17, .27) + bump(t, .70, .79, .89); var ho := smoothstep(.20, .30, t) * (1.0 - smoothstep(.70, .78, t)); var fr := 1.0 - ho
+			return add(pose("idle", t), {"p": v(.018 * sin(w), -.012 * re, 0), 1: v(-.04 * re), 2: v(-.06 * re, .16 * re, 0), 5: v(1.22 * re + .46 * ho, 0, -.10 * ho - .02 * re), 6: v(.22 * re + 1.28 * ho, 0, -.18 * ho), 7: v(.12 * ho, .18 * ho * sin(w * 2.0), 0), 8: v(.40 * ho, 0, .16 * ho), 9: v(1.18 * ho, 0, .34 * ho), 4: v(-.36 * ho - .03 * fr, fr * .30 * sin(w * 1.0 + .6), .05 * ho), 3: v(-.08 * ho), 13: v(.05 * re)}, 1)
+		"sofa": # slouched, one arm along the back of it, foot going
+			return {"p": v(0, -.455, .02), 0: v(.20, .05, 0), 1: v(.05 + s * .008), 2: v(-.06 + s * .010, 0, .03), 3: v(-.10), 4: v(-.08, .22 * sin(w * .5 + .4) * sin(w), .04), 5: v(-.28, 0, 1.18 + .02 * s), 6: v(.42, 0, .10), 7: v(-.10, 0, -.2), 8: v(.42, 0, -.12), 9: v(.66 + .03 * c), 11: v(1.28, 0, .20), 12: v(-1.34), 13: v(.02), 14: v(1.62, 0, .16), 15: v(-1.12), 16: v(-.16 + .10 * sin(w * 4.0))}
+		"eat":
+			var up := bump(t, .06, .17, .30) + bump(t, .42, .53, .66); var ch := sin(w * 9.0) * .02 * (1.0 - up)
+			return add(pose("sit", t), {1: v(-.06 - .04 * up), 2: v(-.05 * up), 4: v(-.20 + .10 * up + ch, .16 * sin(w), 0), 5: v(.26 + .42 * up, 0, -.10 * up), 6: v(.42 + .86 * up, 0, -.20 - .26 * up), 7: v(-.10 * up), 8: v(.28), 9: v(.42, 0, .22)}, 1)
+		"chatsit":
+			var gs := maxf(0.0, sin(w)) ; var g2 := maxf(0.0, sin(w * 2.0 + 1.0)) * (1.0 - gs)
+			return add(pose("sit", t), {1: v(-.05 * gs), 2: v(-.03, .08 * s, 0), 4: v(.03 - .05 * sin(w * 3.0) * gs, .14 * c, .04 * s), 5: v(.16 + .26 * gs, 0, .10 * gs), 6: v(.35 + .40 * gs + .10 * sin(w * 4.0) * gs, 0, -.24 * gs), 7: v(0, .3 * gs, 0), 8: v(.10 + .22 * g2, 0, -.06 * g2), 9: v(.30 + .42 * g2, 0, .20)}, 1)
+		"serve": # busy hands, then a look up at whoever is next
+			var bz := 1.0 - bump(t, .62, .74, .92)
+			return add(pose("idle", t), {1: v(-.05 * bz), 2: v(-.08 * bz, .10 * sin(w * 2.0) * bz, 0), 4: v(-.30 * bz, .10 * sin(w * 2.0), 0), 5: v(.52 + .14 * sin(w * 4.0) * bz, 0, -.06), 6: v(.98 - .16 * sin(w * 4.0) * bz, 0, -.16), 8: v(.50 - .14 * sin(w * 4.0 + .7) * bz, 0, .06), 9: v(1.0 + .14 * sin(w * 4.0 + .7) * bz, 0, .16)}, 1)
 		"lounge": # sat on the grass, one knee up, leaning back on a hand
 			return {"p": v(0, -.835, 0), 0: v(.16, .06, 0), 1: v(.10 + s * .008), 2: v(-.10 + s * .012), 3: v(-.06), 4: v(-.06 + c * .03, .16 * s, 0), 11: v(1.92, 0, .14), 12: v(-1.62), 13: v(-.42), 14: v(1.40, 0, -.16), 15: v(-.12), 16: v(-.10), 5: v(.95 + s * .05, 0, -.05), 6: v(.62 + c * .05), 8: v(-.62, 0, -.30), 9: v(.06), 10: v(-.85)}
 		"talk": return add(pose("idle", t), {5: v(.45 + s * .22, 0, .05), 6: v(1.0 + c * .35, 0, -.2), 8: v(.15 + c * .1), 9: v(.35), 4: v(s * .06, c * .08, 0), 2: v(0, s * .06, 0)}, 1)

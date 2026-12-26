@@ -47,14 +47,14 @@ static func foot(k: String) -> Vector2: var b := bb(k); return Vector2(b[1] - b[
 static func flat(k: String) -> bool: return bb(k)[2] < .16 or mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight"]
 
 var size := Vector2(7, 6); var rooms := []; var doors := []; var lay := []; var hang := []; var win := []; var pal := {}; var cls := 1; var bad := false
-var r := RandomNumberGenerator.new(); var folk := ""
+var r := RandomNumberGenerator.new(); var folk := ""; var like := ""; var like2 := ""; var fussy := true
 
 static func home(tier: int, id: int, who := "") -> Plan:
 	var best: Plan = null
 	for go in 40:
 		var p := Plan.new(); p._home(tier, id, who, go)
 		if not p._whole(): continue
-		if p._walkable(): return p
+		if p._walkable() or (p._mend() and p._whole()): return p
 		if best == null: best = p
 	if best == null: best = Plan.new(); best._home(tier, id, who, 0)
 	best._clear(); return best
@@ -64,9 +64,11 @@ func _whole() -> bool: # somewhere to sleep, wash, cook and sit about
 	return n.has("energy") and n.has("cook") and n.has("hygiene") and n.has("fun")
 
 func _home(tier: int, id: int, who: String, go: int) -> void:
-	folk = who; r.seed = hash([id, tier, 41]); cls = [[0, 0, 1], [0, 1, 1], [1, 2, 2], [2, 2, 3], [3, 3, 4], [4, 4, 4], [3, 4, 3]][tier][r.randi() % 3]
+	folk = who; fussy = go < 16; r.seed = hash([id, tier, 41]); cls = [[0, 0, 1], [0, 1, 1], [1, 2, 2], [2, 2, 3], [3, 3, 4], [4, 4, 4], [3, 4, 3]][tier][r.randi() % 3]
 	if id == -2: cls = 0
 	if who == "posh": cls = mini(4, cls + 1)
+	var ls: Array = FANCY.get(who, LIKES.keys()); like = ls[r.randi() % ls.size()]; like2 = LIKES.keys()[r.randi() % LIKES.size()]
+	if id == -2: like = "stars"; like2 = "books"
 	var ok := []
 	for q in PAL: if cls >= q[0] and cls <= q[1]: ok.append(q)
 	var P: Array = ok[r.randi() % ok.size()] if id != -2 else PAL[2]; pal = {c = P[2], living = P[3], bed = P[4], kitchen = P[5], bath = P[6], f_living = P[7], f_bed = P[8], f_kitchen = P[9], f_bath = P[10]}
@@ -106,6 +108,7 @@ func _home(tier: int, id: int, who: String, go: int) -> void:
 	for R in rooms: R.ext = [absf(R.r.position.y + hd) < .01, absf(R.r.end.x - hw) < .01, absf(R.r.end.y - hd) < .01, absf(R.r.position.x + hw) < .01]
 	for R in rooms: if R.k in ["living", "studio"]: R.used.append(Rect2(-.8, hd - 1.9, 1.6, 1.9)); R.hi[S].append([-.8, .8]); R.gaps[S].append([-.62, .62]) # the front door, and room to come in
 	for R in rooms: call("_r_" + R.k, R)
+	if fussy: for R in rooms: _lived(R, go) # an awkward shape of a flat goes without
 	for R in rooms: _finish(R)
 
 func _room(k: String, q: Rect2) -> Dictionary: return {k = k, r = q, used = [], hi = [[], [], [], []], gaps = [[], [], [], []], ext = [false, false, false, false], hole = null}
@@ -127,7 +130,9 @@ func _free(R: Dictionary, q: Rect2, grow := 0.0) -> bool:
 ## Stand something against a wall. pref: "mid", "end" or "" ; clear: floor to keep in front
 func put(R: Dictionary, k: String, sides: Array, pref := "", clear := .25, near = null) -> Dictionary:
 	var b := bb(k); var L: float = b[1] - b[0]; var bs := -1e9; var best := {}
+	var shy: bool = fussy and b[2] > 1.25 and sides.size() > 1 and not DB.FURN.get(k, ["", 0, 0, 0, ""])[4] in ["energy", "cook", "hygiene"]
 	for i in sides.size():
+		if shy and sides[i] == S: continue # nothing tall along the front, where it would only show its back
 		var s: int = sides[i]; var sp := _span(R, s); var q0 := rect_of(k, 0, 0, ROT[s]); var t := sp.x + L * .5 + T + .02; var mid := (sp.x + sp.y) * .5
 		while t <= sp.y - L * .5 - T - .015:
 			var v := s == E or s == W; var q := Rect2(q0); var rr: Rect2 = R.r
@@ -226,7 +231,9 @@ func _telly(R: Dictionary, sides: Array) -> void: # telly, sofa facing it, somet
 	if cls > 0 or chance(.4): # a chair at the end, turned in
 		var sd := Vector2(-sn.y, sn.x) * (1 if chance(.5) else -1); var ak: String = [["bean"], ["arm", "bean"], ["arm", "arm_w"], ["arm_w", "arm"], ["arm_w"]][cls][r.randi() % [1, 2, 2, 2, 1][cls]]
 		for q in [sd, -sd]: var rt := int(round(rad_to_deg(atan2(-q.x, -q.y)) / 90.0)) * 90; if not at(R, ak, m + q * 1.55, (rt + 360) % 360, .03).is_empty(): break
-	if not put(R, ["lamp", "lamp", "lamp", "lamp_a", "lamp_a"][cls], [N, W, E, S], "", 0, so.q.get_center() + Vector2(-sn.y, sn.x) * 1.5).is_empty(): pass
+	put(R, ["lamp", "lamp", "lamp", "lamp_a", "lamp_a"][cls], [N, W, E, S], "", 0, so.q.get_center() + Vector2(-sn.y, sn.x) * 1.5)
+	if cls > 0 and fussy: for q in [1.0, -1.0]: if chance(.7) and not at(R, "sidet", so.q.get_center() + Vector2(-sn.y, sn.x) * q * (foot(so.k).x * .5 + .30), turn).is_empty(): break
+	if fussy and (like == "games" or cls == 0): at(R, "pizza", so.q.get_center() + sn * 1.0 + Vector2(-sn.y, sn.x) * (.95 if chance(.5) else -.95), turn)
 func _shelves(R: Dictionary, n: int) -> void:
 	var o: Array = [["drawers_t", "boxes"], ["shelf_cu", "shelf", "drawers_t"], ["shelf", "cabinet_g", "sideboard", "shelf_cu"], ["shelf", "sideboard", "shelf_cu"], ["shelf", "cabinet_g", "sideboard"]][cls].duplicate(); if folk == "pensioner" and cls > 0: o = ["cabinet_g", "sideboard", "shelf"]
 	for i in n:
@@ -288,6 +295,90 @@ func _r_study(R: Dictionary) -> void:
 func _r_dining(R: Dictionary) -> void: mid(R, "table_l", [0, 90], .5); put(R, "cabinet_g", [W, E, N], "mid", .2); glass(R, "", 2); put(R, "sideboard", [N, E, W, S], "mid", .2); _green(R, 2); pic(R, "pic_por", [E, W, N, S]); pic(R, "pic_por", [W, E, S]); at(R, "chand", R.r.get_center(), 0)
 func _r_games(R: Dictionary) -> void: mid(R, "pool", [0, 90], .7); put(R, "console", [W, E, N], "end", .4); glass(R, "", 2); put(R, "record", [W, E, S], "", .3); put(R, "sofa_ch", [S, W, E, N], "mid", .4); put(R, "safe", [S, E, W], "end", .2); _art(R, 3); _green(R, 1); at(R, "lamp_c", R.r.get_center(), 0)
 func _r_music(R: Dictionary) -> void: put(R, "piano", [N, W, E], "mid", 1.0); glass(R, "", 2); put(R, "weights" if chance(.4) else "sofa_ch", [E, W, S], "mid", .4); put(R, "guitar", [N, W, E], "end", 0); put(R, "shelf", [S, W, E], "", .4); put(R, "shelf", [S, W, E], "", .4); at(R, "rug", R.r.get_center(), 0); _art(R, 3); _green(R, 2); at(R, "chand", R.r.get_center(), 0)
+# ---------------------------------------------------------------- the people who live here
+## What somebody is into: [things on the floor as [piece, poorest, richest]], [things left lying about], [things on the walls]
+const LIKES := {
+	music = [[["guitar", 0, 4], ["record", 0, 4], ["synth", 0, 3], ["drumkit", 1, 3], ["piano", 2, 4], ["guitar", 0, 2]], ["c_radio", "c_ash"], ["poster_a", "poster_b"]],
+	stars = [[["telesc", 0, 4], ["bookp", 0, 3], ["globe", 2, 4], ["ladders", 1, 3]], ["books_s", "c_lamp"], ["pic_abs", "poster_a"]],
+	paint = [[["easel", 0, 4], ["vasel", 1, 4], ["easel", 0, 4], ["ladders", 1, 4]], ["vase", "c_mugs"], ["gall", "pic_3"]],
+	sew = [[["sewing", 0, 4], ["ironb", 0, 3], ["trunk", 1, 4], ["rail", 0, 3]], ["c_mugs", "vase"], ["bunt", "gall"]],
+	games = [[["pinball", 1, 4], ["bean", 0, 3], ["console", 2, 4], ["pizza", 0, 2], ["shelf_cu", 0, 3]], ["c_pad", "c_pad"], ["poster_a", "poster_b"]],
+	lizard = [[["terr", 0, 4], ["plant_m", 0, 4], ["tank", 0, 4]], ["c_lamp", "vase"], ["hplant", "pic_3"]],
+	cats = [[["catt", 0, 4], ["pouffe", 0, 4], ["dogbed", 0, 4], ["catt", 2, 4]], ["photos", "c_mugs"], ["gall", "hplant"]],
+	fit = [[["weights", 0, 4], ["bike_x", 0, 3], ["dumbr", 2, 4], ["mats_y", 1, 4]], ["c_mugs", "c_fruit"], ["trophy", "poster_b"]],
+	sea = [[["shipc", 1, 4], ["telesc", 1, 4], ["buoys", 0, 2], ["globe", 2, 4], ["trunk", 0, 4]], ["c_radio", "candles"], ["pic_sea", "w_x_tides"]],
+	books = [[["bookp", 0, 4], ["ladders", 0, 4], ["shelf", 0, 4], ["bookp", 0, 3], ["globe", 2, 4]], ["books_s", "c_lamp"], ["shelfw", "shelfw"]],
+	drink = [[["drinkst", 1, 4], ["winer", 1, 4], ["rubbish", 0, 0], ["crates_b", 0, 1], ["juke", 2, 4]], ["c_wine", "bottles"], ["darts", "neonfish"]],
+	old = [[["gclock", 1, 4], ["dresser", 0, 4], ["armour", 2, 4], ["trunk", 0, 4], ["bust", 3, 4]], ["photos", "c_radio"], ["pic_por", "gall"]],
+	jigsaw = [[["jigsaw", 0, 4], ["sidet", 0, 4], ["ladders", 0, 3]], ["c_mugs", "c_radio"], ["gall", "clock"]],
+	green = [[["plant", 0, 4], ["plant_m", 0, 4], ["ladders", 0, 4], ["vasel", 1, 4], ["plant", 1, 4]], ["vase", "c_fruit"], ["hplant", "hplant"]]}
+const FANCY := {pensioner = ["sew", "jigsaw", "old", "sea", "cats", "paint", "green"], student = ["games", "music", "fit", "stars", "lizard", "books"], grafter = ["fit", "music", "drink", "games", "sea"], tired = ["books", "drink", "cats", "sew", "green"], hard = ["fit", "lizard", "games", "drink"], odd = ["stars", "old", "lizard", "paint"], posh = ["old", "drink", "paint", "music", "books"], copper = ["fit", "sea", "books", "jigsaw"]}
+## Signs of life, room by room: [piece, poorest home, richest home]. A caravan gets the cone and the pizza boxes, a mansion the armour.
+const LIVED := {
+	living = [["pizza", 0, 1], ["airer", 0, 2], ["cone", 0, 0], ["crates_b", 0, 0], ["pouffe", 1, 3], ["hallt", 2, 4], ["coats", 1, 4], ["umb", 2, 4], ["ladders", 1, 3], ["trunk", 1, 3], ["hoover", 0, 2], ["drinkst", 3, 4], ["vasel", 2, 4], ["bust", 4, 4], ["gclock", 3, 4], ["bookp", 1, 3], ["sidet", 1, 4], ["binp", 0, 1], ["dogbed", 0, 4]],
+	bed = [["dressing", 1, 4], ["trunk", 1, 4], ["lbasket", 0, 3], ["pouffe", 2, 4], ["bookp", 0, 3], ["airer", 0, 1], ["ladders", 1, 3], ["vasel", 3, 4], ["heap", 0, 2], ["binp", 0, 2]],
+	bed2 = [["lbasket", 0, 3], ["bookp", 0, 4], ["pouffe", 1, 4], ["pizza", 0, 2], ["trunk", 1, 4], ["dressing", 1, 4], ["boxes", 0, 2], ["ladders", 1, 3], ["heap", 0, 2], ["ironb", 1, 3]],
+	kitchen = [["binp", 0, 4], ["dresser", 1, 4], ["winer", 2, 4], ["ironb", 0, 2], ["hoover", 0, 3], ["airer", 0, 1], ["dogbed", 0, 4], ["ladders", 1, 3], ["crates_b", 0, 0]],
+	study = [["globe", 2, 4], ["bookp", 0, 4], ["boxes", 0, 2], ["ladders", 1, 3], ["binp", 0, 4], ["sidet", 1, 4], ["gclock", 4, 4], ["shipc", 3, 4]],
+	dining = [["winer", 3, 4], ["drinkst", 3, 4], ["vasel", 3, 4], ["bust", 4, 4], ["gclock", 4, 4], ["dresser", 3, 4]],
+	games = [["pinball", 3, 4], ["juke", 3, 4], ["drinkst", 3, 4], ["winer", 3, 4], ["sidet", 3, 4]],
+	music = [["drumkit", 3, 4], ["synth", 3, 4], ["bust", 4, 4], ["record", 3, 4], ["arm_w", 3, 4], ["vasel", 3, 4], ["globe", 3, 4]],
+	bath = [["lbasket", 0, 3], ["binp", 2, 4], ["vasel", 4, 4]]}
+const SPACE := ["drumkit", "jigsaw", "easel", "telesc", "pinball", "weights", "mats_y"] # better out in the room than up against a wall
+func _some(l: Array) -> Array: # the ones that suit the money, in no order
+	var o := []
+	for q in l: if cls >= q[1] and cls <= q[2]: o.append(q[0])
+	for i in range(o.size() - 1, 0, -1): var j := r.randi() % (i + 1); var t: String = o[i]; o[i] = o[j]; o[j] = t
+	return o
+func _has(R: Dictionary, k: String) -> bool: # one of those in here already?
+	for e in lay: if e[0] == k and (R.r as Rect2).has_point(Vector2(e[1], e[2])): return true
+	return false
+func _lived(R: Dictionary, go: int) -> void:
+	var a: float = R.r.get_area() - ((R.hole as Rect2).get_area() if R.hole != null else 0.0); var ease := maxf(0.0, 1.0 - go * .035); var home_: bool = R.k in ["living", "studio"]; var key: String = "living" if R.k == "studio" else R.k
+	if home_ or (R.k == "music" and like == "music") or (R.k == "bed2" and chance(.6)): # what they are into takes pride of place
+		var want := 1 + int(a > 18.0) + int(a > 30.0); var mine: Array = _some(LIKES[like][0]) if home_ else _some(LIKES[like2][0])
+		for k in mine:
+			if want <= 0: break
+			if _has(R, k) and not k in ["plant", "plant_m"]: continue
+			if k in SPACE and a > 14.0 and not mid(R, k, [0, 90, 180, 270], .45 * ease).is_empty(): want -= 1; continue
+			if not put(R, k, [W, E, N, S], "", .3).is_empty(): want -= 1
+	if home_ and a > 24.0 and chance(ease): _nook(R)
+	var n := int(a / (6.5 if cls > 0 else 5.0) * (.6 + .4 * ease)); n = clampi(n, 1, 6 if home_ else 3)
+	if R.k == "bath": n = int(a > 5.0) + int(cls > 0)
+	for k in _some(LIVED.get(key, [])):
+		if n <= 0: break
+		if _has(R, k): continue
+		var c := .3 if bb(k)[2] > .7 else .0
+		if not put(R, k, [W, E, N, S], "end" if k in ["binp", "umb", "coats", "vasel", "hoover", "cone", "lbasket"] else "", c).is_empty(): n -= 1
+	var pics: Array = LIKES[like][2] if home_ else (LIKES[like2][2] if R.k in ["bed2", "study"] else [])
+	for k in pics: if chance(.75): pic(R, k, [N, W, E, S])
+	if R.k == "bed" and (folk == "student" or cls == 1 and chance(.4)): pic(R, "fairy", [N, W, E])
+	if R.k == "kitchen": pic(R, "w_x_cal", [E, W, N, S]); if chance(.4): pic(R, "hplant", [N, W, E])
+	if R.k == "bath" and chance(.4): pic(R, "pic_sea", [E, W, S])
+func _nook(R: Dictionary) -> void: # a second place to sit where there's room for one
+	var kind := one(["read", "eat", "read"] if cls > 0 else ["eat"])
+	if kind == "eat": var t := mid(R, "table" if cls > 1 else "table_s", [0, 90], .6); if not t.is_empty(): at(R, "rug" if cls > 1 else "rug_r", t.q.get_center(), int(t.rot))
+	else:
+		var ak: String = ["bean", "arm", "arm", "arm_w", "arm_w"][cls]; var ch := mid(R, ak, [0, 90, 180, 270], 1.0)
+		if ch.is_empty(): return
+		var c: Vector2 = ch.q.get_center(); var f := Vector2(sin(deg_to_rad(ch.rot)), cos(deg_to_rad(ch.rot))); var sd := Vector2(-f.y, f.x); at(R, "rug_s" if cls > 1 else "rug_r", c + f * .7, int(ch.rot))
+		for q in [sd, -sd]: if not at(R, one(["sidet", "sidet", "bookp"]), c + q * .78, int(ch.rot), .0).is_empty(): break
+		at(R, "pouffe", c + f * 1.15, int(ch.rot), .0)
+## Where things get left: [across, height, along] on each piece; loot has first pick of the other end
+const LEFT := {drawers = [[.30, .835, .02], [-.28, .835, .02]], drawers_t = [[-.08, 1.115, .02]], sideboard = [[-.55, .765, .0], [.0, .765, .04]], coffee_w = [[.32, .44, .06]], coffee_g = [[-.36, .405, -.14]], coffee_c = [[-.05, .375, .10]], table_s = [[.18, .775, .14]], island = [[-.05, .955, .18]], piano = [[.42, 1.28, .12]], fire_m = [[-.32, 1.22, .02]], trunk = [], record = [[-.24, .69, .06]]}
+const LEAVE := [["c_ash", "c_post", "c_mugs", "c_pad", "c_mag"], ["c_mugs", "c_post", "c_mag", "photos", "c_lamp", "c_radio"], ["c_mugs", "c_mag", "photos", "books_s", "vase", "c_lamp", "candles"], ["vase", "books_s", "c_lamp", "candles", "photos", "c_wine", "c_mag"], ["vase", "candles", "c_lamp", "c_wine", "photos", "books_s"]]
+func clutter(l: Array) -> Array: # [piece, where] for everything left on top of something
+	var o := []; var g := RandomNumberGenerator.new(); g.seed = hash([like, cls, size]); var pool: Array = LEAVE[cls].duplicate(); if LIKES.has(like): pool += LIKES[like][1] + LIKES[like][1]
+	if folk == "pensioner": pool += ["photos", "c_mugs", "c_radio"]; pool.erase("c_ash")
+	var last := ""
+	for e in l:
+		for q in LEFT.get(e[0], []):
+			if g.randf() > .86: continue
+			var k: String = pool[g.randi() % pool.size()]; if k == last: k = pool[g.randi() % pool.size()]
+			if e[0] in ["table_s", "table"] and g.randf() < .5: k = "c_plate" if e[0] == "table_s" and cls < 4 else "vase"
+			var w := bb(k); if e[0] in ["coffee_c", "drawers_t", "fire_m"] and w[1] - w[0] > .36: k = "c_mugs" if cls < 3 else "candles"
+			last = k; o.append([k, xf(e[1], e[2], e[3]) * Transform3D(Basis(Vector3.UP, g.randf_range(-.3, .3)), Vector3(q[0], q[1], q[2]))])
+	return o
 func _finish(R: Dictionary) -> void: if win.all(func(q): return rooms[q[0]] != R) and R.k != "bath": glass(R, "", 1)
 
 # ---------------------------------------------------------------- can you get about?
@@ -312,9 +403,21 @@ func _walkable(l := []) -> bool:
 	for R in rooms: # a decent share of every room has to be reachable
 		var n := 0; var rr: Rect2 = R.r
 		for z in range(int((rr.position.y - o.y) / c), mini(nz, int((rr.end.y - o.y) / c))): for x in range(int((rr.position.x - o.x) / c), mini(nx, int((rr.end.x - o.x) / c))): if g[z * nx + x] == 2: n += 1
-		if n * c * c < minf(1.1, rr.get_area() * .12): return false
+		if n * c * c < minf(1.1, rr.get_area() * .12): stuck = rooms.find(R); return false
 	return true
-var reach := PackedByteArray(); var gx := 0
+var reach := PackedByteArray(); var gx := 0; var stuck := 0
+func _spare(e: Array) -> bool: return not flat(e[0]) and not (DB.FURN.get(e[0], ["", 0, 0, 0, ""])[4] as String) in ["energy", "cook", "hygiene"] and not e[0] in ["toilet", "basin", "vanity"]
+func _mend() -> bool: # one thing is usually in the way: find it and leave it out
+	for go in 4:
+		var room := stuck; var c := []
+		for i in range(lay.size() - 1, -1, -1): if _spare(lay[i]) and (rooms[room].r as Rect2).has_point(rect_of(lay[i][0], lay[i][1], lay[i][2], lay[i][3]).get_center()): c.append(i)
+		if c.is_empty(): return false
+		for i in c:
+			var l := lay.duplicate(); l.remove_at(i)
+			if _walkable(l): lay = l; return true
+			if stuck != room: lay = l; break
+			if i == c[-1]: lay.remove_at(c[0])
+	return _walkable()
 func can_stand(p: Vector2) -> bool: var c := .2; var x := int((p.x + size.x * .5) / c); var z := int((p.y + size.y * .5) / c); var i := z * gx + x; return x >= 0 and x < gx and i >= 0 and i < reach.size() and reach[i] == 2
 func _clear() -> void: # nothing worked: carry things out until it does
 	var i := lay.size() - 1
