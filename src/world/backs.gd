@@ -55,6 +55,7 @@ func clear(q: Rect2) -> bool:
 	for o in occ: if o.intersects(q): return false
 	return true
 
+const TOPS := {"b:fence_old": .945, "b:fence": 1.008, "b:fence_b": 1.03} # what you grab is where the wood really ends
 ## A run of fence, wall or railing from a to b, solid, with gaps. gaps: [distance along, width]
 func run(a: Vector3, b: Vector3, nm: String, h := 1.8, gaps := []) -> void:
 	var L := a.distance_to(b); if L < .4: return
@@ -65,7 +66,7 @@ func run(a: Vector3, b: Vector3, nm: String, h := 1.8, gaps := []) -> void:
 		var l: float = cuts[i + 1] - cuts[i]; if l < .35: continue
 		var n := maxi(1, roundi(l / 2.0)); var mid: Vector3 = a + d * (cuts[i] + l * .5)
 		for q in n: put(nm, a + d * (cuts[i] + (q + .5) * l / n), face, Vector3(l / n / 2.0, 1, 1))
-		solid(mid, Vector3(l, h, .22), face)
+		solid(mid, Vector3(l, h * TOPS.get(nm, 1.0), .22), face)
 
 func ring(q: Rect2, nm: String, h: float, doors := 2, wide := 2.4) -> void:
 	var c := [Vector3(q.position.x, 0, q.position.y), Vector3(q.end.x, 0, q.position.y), Vector3(q.end.x, 0, q.end.y), Vector3(q.position.x, 0, q.end.y)]

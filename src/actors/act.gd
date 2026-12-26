@@ -1,0 +1,200 @@
+class_name Act
+extends RefCounted
+## Acting by hand positions. Each clip says where the hands, feet, hips and eyes are at certain moments; the limbs are solved to fit and
+## everything flows through those moments instead of stopping at each one. Lengths in metres, times in seconds, person facing -Z, right hand at +X.
+##
+## Channels (any may be left out of a key; each runs on its own timeline):
+##  hp hips offset, hr hips turn, sp lower back, ch chest, hd where the head points (pitch up, yaw left, roll) in the room, not relative to the body
+##  ra/la wrist, rp/lp which way the elbow goes, rf/lf where the fingers point, rn/ln where the palm faces, rc/lc finger curl (knuckles, tips, thumb)
+##  rt/lt ankle, rk/lk which way the knee goes, ro/lo foot turn (pitch, yaw, roll)
+## Hands are given relative to the chest unless the clip says world = true (hands on a counter or the top of a fence).
+const LOOSE := Vector3(.36, .46, -.16); const OPEN := Vector3(.16, .22, -.04); const GRIP := Vector3(1.20, 1.35, .75); const FLAT := Vector3(.02, .05, -.10)
+const REST := {
+	hp = Vector3(.018, -.012, .006), hr = Vector3(.015, .06, .030), sp = Vector3(-.02, -.02, -.022), ch = Vector3(-.035, -.03, -.016), hd = Vector3(.0, .0, .0),
+	ra = Vector3(.202, .915, -.034), rp = Vector3(.45, 0, 1), rf = Vector3(-.10, -1, -.16), rn = Vector3(-1, .08, .45), rc = LOOSE,
+	la = Vector3(-.198, .912, -.022), lp = Vector3(-.45, 0, 1), lf = Vector3(.10, -1, -.16), ln = Vector3(1, .08, .45), lc = LOOSE,
+	rt = Vector3(.080, .088, .012), rk = Vector3(.12, 0, -1), ro = Vector3(0, -.12, 0), lt = Vector3(-.115, .088, -.070), lk = Vector3(-.34, 0, -1), lo = Vector3(0, .34, 0)}
+const POCKET_L := {la = Vector3(-.176, .952, -.052), lp = Vector3(-.85, 0, .9), lf = Vector3(.26, -1, -.24), ln = Vector3(1, .2, .45), lc = Vector3(.3, .3, -.06)}
+const POCKET_R := {ra = Vector3(.176, .952, -.052), rp = Vector3(.85, 0, .9), rf = Vector3(-.26, -1, -.24), rn = Vector3(-1, .2, .45), rc = Vector3(.3, .3, -.06)}
+
+static func v(x := 0.0, y := 0.0, z := 0.0) -> Vector3: return Vector3(x, y, z)
+static func also(a: Dictionary, b: Dictionary) -> Dictionary: var o := a.duplicate(); o.merge(b, true); return o
+
+## len, loops, keys [[seconds, {channel: value}], ...], br: how deep the breathing is, world: hands are in room space
+static func score(n: String) -> Dictionary:
+	match n:
+		"talk": # small and loose: a hand turns over to make the point, drops; later the other one joins in; weight shifts in between
+			var HR := {ra = v(.202, .915, -.034), rp = v(.45, 0, 1), rf = v(-.10, -1, -.16), rn = v(-1, .08, .45), rc = LOOSE}; var HL := {la = v(-.198, .912, -.022), lp = v(-.45, 0, 1), lf = v(.10, -1, -.16), ln = v(1, .08, .45), lc = LOOSE}
+			return {len = 8.4, loop = true, keys = [
+				[.0, also(REST, {hd = v(.02, .03, .02)})], [.25, {ra = v(.203, .925, -.045), rf = v(-.10, -1, -.20)}],
+				[.80, {ra = v(.178, 1.085, -.215), rp = v(.30, -.9, .55), rf = v(-.42, .10, -.90), rn = v(-.86, .36, .36), rc = v(.40, .50, -.12), ch = v(-.03, .02, -.02), hd = v(.04, .05, .05)}],
+				[1.15, {ra = v(.200, 1.062, -.225), rf = v(-.26, -.02, -.96), rn = v(-.62, .76, .15), rc = v(.30, .38, -.06), hd = v(-.05, .02, .03)}],
+				[1.55, {ra = v(.190, 1.092, -.218), rf = v(-.34, .10, -.93), rn = v(-.74, .60, .25), rc = v(.36, .45, -.10), hd = v(.03, -.02, .0)}],
+				[1.95, {ra = v(.212, 1.058, -.226), rf = v(-.18, -.04, -.98), rn = v(-.52, .85, .10), rc = v(.28, .36, -.06), ch = v(-.05, -.05, -.02), hd = v(-.06, -.06, -.04)}],
+				[2.60, {ra = v(.208, 1.050, -.220), rf = v(-.20, -.08, -.97), rn = v(-.56, .82, .10), hd = v(.02, -.08, -.03), hp = v(.018, -.012, .006), hr = v(.015, .06, .030)}],
+				[3.60, also(HR, {hd = v(.0, .10, .0), hp = v(.0, -.010, .006), hr = v(.015, .0, .0), sp = v(-.02, 0, 0), ch = v(-.03, .03, 0)})],
+				[4.40, also(HL, {hp = v(-.016, -.012, .004), hr = v(.015, -.05, -.026), hd = v(.03, .02, -.03)})],
+				[5.05, {la = v(-.180, 1.070, -.212), lp = v(-.30, -.9, .55), lf = v(.40, .06, -.92), ln = v(.84, .40, .36), lc = v(.40, .50, -.12), hd = v(.04, -.03, -.05)}],
+				[5.45, {la = v(-.204, 1.045, -.220), lf = v(.22, -.06, -.97), ln = v(.58, .80, .12), lc = v(.30, .38, -.06), ch = v(-.05, .0, .02), hd = v(-.05, -.02, -.02)}], [6.10, {la = v(-.200, 1.050, -.216), lf = v(.24, -.04, -.97), hd = v(.03, .04, .03)}],
+				[7.20, also(HL, {hd = v(-.02, .04, .0), hp = v(-.010, -.012, .005)})]]}
+		"phone": # thumbing a message, a glance up now and then, the other hand in a pocket
+			var H := {ra = v(.112, 1.185, -.248), rp = v(.22, -1, .30), rf = v(-.55, .36, -.75), rn = v(-.04, .74, .67), rc = v(.16, .66, .55)}
+			return {len = 8.0, loop = true, tap = [.2, 4.4], keys = [
+				[.0, also(also(REST, H), also(POCKET_L, {hd = v(-.33, -.04, .02), ch = v(-.075, -.03, -.016), sp = v(-.03, -.02, -.022)}))],
+				[2.2, {hd = v(-.36, -.05, -.02), ra = v(.110, 1.190, -.246)}], [4.4, {hd = v(-.34, -.04, .02), hp = v(.018, -.012, .006), hr = v(.015, .06, .03)}],
+				[5.0, {hd = v(.0, .30, .02), ra = v(.128, 1.110, -.245), ch = v(-.05, .04, -.016)}], [6.1, {hd = v(.02, .22, .03), ra = v(.130, 1.106, -.243)}],
+				[6.9, {hd = v(-.32, -.04, .02), ra = v(.112, 1.185, -.248), ch = v(-.075, -.03, -.016), hp = v(-.004, -.012, .006), hr = v(.015, .02, .004)}]]}
+		"call": # phone at the ear, the free hand joining in
+			var C := {ra = v(.150, 1.492, -.070), rp = v(.20, -1, -.42), rf = v(-.10, .94, .10), rn = v(-1, -.14, .12), rc = v(.16, .60, .30)}
+			return {len = 8.4, loop = true, keys = [
+				[.0, also(also(REST, C), {hd = v(-.03, .06, -.10)})], [1.3, {hd = v(.02, .14, -.12), ra = v(.150, 1.494, -.070)}],
+				[2.0, {la = v(-.202, .925, -.05), lp = v(-.45, 0, 1), lf = v(.10, -1, -.2), ln = v(1, .1, .45), lc = LOOSE, hp = v(.018, -.012, .006), hr = v(.015, .06, .03)}],
+				[2.6, {la = v(-.240, 1.075, -.245), lp = v(-.75, -.4, .75), lf = v(.02, .06, -1), ln = v(.40, .85, .0), lc = OPEN, hd = v(-.06, .05, -.10)}], [3.0, {la = v(-.262, 1.050, -.255), lf = v(-.10, -.04, -1), hd = v(.03, .0, -.08)}],
+				[3.7, {la = v(-.250, 1.070, -.245), lf = v(-.04, .02, -1), ln = v(.40, .85, .0)}], [4.7, also(POCKET_L, {hd = v(.0, -.20, -.10), hp = v(-.014, -.012, .004), hr = v(.015, -.04, -.022)})], [6.4, also(POCKET_L, {hd = v(-.10, -.26, -.08)})],
+				[7.6, {la = v(-.198, .912, -.022), lp = v(-.45, 0, 1), lf = v(.10, -1, -.16), ln = v(1, .08, .45), lc = LOOSE, hd = v(-.03, .0, -.10)}]]}
+		"sad": # hands in pockets, eyes on the floor, one long breath out
+			return {len = 8.0, loop = true, br = .6, keys = [
+				[.0, also(also(also(REST, POCKET_L), POCKET_R), {hd = v(-.36, .05, .02), ch = v(-.10, -.03, -.016), sp = v(-.06, -.02, -.022), cl = v(-.03, 0, 0)})],
+				[1.6, {hd = v(-.38, .10, .04), ch = v(-.10, -.02, -.016), cl = v(-.03, 0, 0)}], [2.9, {hd = v(-.20, .16, .03), ch = v(-.015, .0, -.016), cl = v(.10, 0, 0), sp = v(-.03, -.02, -.022)}],
+				[4.3, {hd = v(-.44, .06, .0), ch = v(-.135, -.02, -.016), cl = v(-.07, 0, 0), sp = v(-.08, -.02, -.022), hp = v(.018, -.018, .010)}], [6.2, {hd = v(-.34, -.14, -.03), ch = v(-.11, -.05, -.016), cl = v(-.04, 0, 0), hp = v(.012, -.013, .007)}]]}
+		"idle2": # a look down the street, a hand up to settle the bag strap, weight over to the other leg
+			var S := {ra = v(.176, 1.222, -.150), rp = v(.42, -1, .38), rf = v(-.86, .46, .02), rn = v(-.12, .05, 1), rc = v(1.0, 1.05, .45)}; var HR := {ra = v(.202, .915, -.034), rp = v(.45, 0, 1), rf = v(-.10, -1, -.16), rn = v(-1, .08, .45), rc = LOOSE}
+			return {len = 9.6, loop = true, keys = [
+				[.0, also(REST, {hd = v(.0, .06, .0)})], [1.2, also(HR, {hd = v(.03, .34, .02), ch = v(-.03, .06, -.016)})],
+				[1.75, {ra = v(.205, 1.050, -.170), rp = v(.45, -.6, .8), rf = v(-.55, -.05, -.65), rn = v(-.80, .0, .60), rc = v(.45, .5, .04), hd = v(.0, .24, .02)}],
+				[2.35, also(S, {hd = v(-.05, .08, .03), cl = v(.0)})], [2.75, {ra = v(.174, 1.240, -.146), cl = v(.05, 0, 0), ch = v(-.02, .0, -.03)}], [3.2, {ra = v(.176, 1.220, -.150), cl = v(.0), ch = v(-.035, -.02, -.016)}],
+				[5.2, also(S, {hd = v(.02, -.18, .0), hp = v(.018, -.012, .006), hr = v(.015, .06, .03), cl = v(.0)})], [5.9, {ra = v(.206, 1.030, -.165), rp = v(.45, -.6, .8), rf = v(-.40, -.40, -.75), rn = v(-.85, .0, .55), rc = LOOSE}],
+				[6.7, also(HR, {hd = v(.02, -.28, -.02), hp = v(-.012, -.013, .004), hr = v(.015, -.03, -.020), sp = v(-.02, .01, .015), ch = v(-.035, -.05, .010)})], [8.4, {hd = v(.0, -.02, .0), hp = v(-.010, -.012, .005), ch = v(-.035, -.03, .0)}]]}
+		"smoke": # up, a drag, away, a breath out, tap the ash
+			var W := {ra = v(.205, .955, -.090), rp = v(.6, -.1, 1), rf = v(-.10, -.80, -.60), rn = v(-1, .05, .20), rc = v(.45, .30, .18)}; var M := {ra = v(.080, 1.432, -.176), rp = v(1, -.75, .10), rf = v(-.62, .78, .0), rn = v(.0, .05, 1), rc = v(.32, .24, .15)}
+			return {len = 7.0, loop = true, keys = [
+				[.0, also(also(REST, W), also(POCKET_L, {hd = v(.0, .05, .0)}))], [.9, also(M, {hd = v(-.05, .02, .02)})], [1.9, also(M, {hd = v(-.03, .02, .02), ch = v(-.015, -.03, -.016)})],
+				[2.8, also(W, {hd = v(.12, .10, .0), ch = v(-.035, -.03, -.016)})], [3.8, also(W, {hd = v(.05, .22, .0), ra = v(.225, .975, -.130), rf = v(.0, -.65, -.75)})], [4.0, {ra = v(.225, .960, -.130), rf = v(.0, -.80, -.60)}], [4.2, {ra = v(.225, .975, -.130), rf = v(.0, -.65, -.75)}], [5.4, also(W, {hd = v(.0, -.16, .0), hp = v(-.004, -.012, .006), hr = v(.015, .02, .004)})]]}
+	return {}
+
+# ------------------------------------------------------------------ the solver
+## One channel's value at time t: a curve through its keys that never overshoots a hold.
+static func at_time(K: Array, t: float, period: float) -> Vector3:
+	var n := K.size(); if n == 1: return K[0][1]
+	var i := -1; while i < n - 1 and t >= K[i + 1][0]: i += 1
+	var g := func(j: int) -> Array: # neighbours, round the loop if there is one
+		if j >= 0 and j < n: return K[j]
+		if period <= 0.0: return K[clampi(j, 0, n - 1)]
+		return [K[posmod(j, n)][0] + (period if j >= n else -period), K[posmod(j, n)][1]]
+	var a: Array = g.call(i); var b: Array = g.call(i + 1); var z: Array = g.call(i - 1); var c: Array = g.call(i + 2); var h: float = b[0] - a[0]; if h < .0001: return b[1]
+	var u := clampf((t - a[0]) / h, 0, 1); var o := Vector3.ZERO; var h0: float = a[0] - z[0]; var h2: float = c[0] - b[0]
+	for q in 3:
+		var d1: float = (b[1][q] - a[1][q]) / h; var d0: float = (a[1][q] - z[1][q]) / h0 if h0 > .0001 else 0.0; var d2: float = (c[1][q] - b[1][q]) / h2 if h2 > .0001 else 0.0
+		var m0 := 0.0 if d0 * d1 <= 0.0 else 3.0 * (h0 + h) / ((2.0 * h + h0) / d0 + (h + 2.0 * h0) / d1); var m1 := 0.0 if d1 * d2 <= 0.0 else 3.0 * (h + h2) / ((2.0 * h2 + h) / d1 + (h2 + 2.0 * h) / d2)
+		o[q] = (2 * u * u * u - 3 * u * u + 1) * a[1][q] + (u * u * u - 2 * u * u + u) * m0 * h + (3 * u * u - 2 * u * u * u) * b[1][q] + (u * u * u - u * u) * m1 * h
+	return o
+
+static func tracks(keys: Array) -> Dictionary:
+	var T := {}
+	for k: Array in keys: for c: String in k[1]: (T.get_or_add(c, []) as Array).append([float(k[0]), k[1][c]])
+	return T
+
+static func hand(F: Vector3, N: Vector3, sx: float) -> Basis: # bone space: fingers down -Y, thumb -Z, palm towards the body
+	var y := -F.normalized(); var x := (N - y * N.dot(y)).normalized() * -sx; return Basis(x, y, x.cross(y))
+
+## Every bone's rotation, plus the hips' place, for one moment. `far` collects how far wrists are bent, for checking.
+static func solve(P: Dictionary, world := false, far: Array = []) -> Dictionary:
+	var o := {}; var H := Basis.from_euler(P.hr); var hp: Vector3 = Vector3(0, .95, 0) + P.hp; var q1 := Basis.from_euler(P.sp); var q2 := Basis.from_euler(P.ch); var Q1 := H * q1; var Q2 := Q1 * q2; var cp := hp + H * Vector3(0, .13, 0) + Q1 * Vector3(0, .17, 0)
+	o.p = P.hp; o[0] = H; o[1] = q1; o[2] = q2; var hd := (Q2.transposed() * Basis.from_euler(P.hd)).get_rotation_quaternion(); var nk := Quaternion.IDENTITY.slerp(hd, .38); o[3] = Basis(nk); o[4] = Basis(nk.inverse() * hd); var lift: Vector3 = P.get("cl", Vector3.ZERO)
+	for i in 2:
+		var sx := 1.0 if i == 0 else -1.0; var s := "r" if i == 0 else "l"; var A3: Vector3 = P[s + "a"]; var W := A3 if world else cp + Q2 * (A3 - Vector3(0, 1.25, 0)); var R := Basis.IDENTITY if world else Q2
+		var up := clampf((Q2.transposed() * (W - cp)).y - .10, 0.0, .55); var cl := Basis.from_euler(v(0, 0, sx * (-.09 + up * .62 + lift.x))); var sh := cl * Vector3(sx * .130, -.027, .014) + Vector3(sx * .026, .185, -.010)
+		var q := Anims.limb(sh, Q2.transposed() * (W - cp), Q2.transposed() * (R * (P[s + "p"] as Vector3)), .262, .250, 1.0); var A: Basis = Q2 * (q[0] as Basis) * Basis(Vector3.RIGHT, q[1]); var h := (A.transposed() * R * hand(P[s + "f"], P[s + "n"], sx)).orthonormalized()
+		var bend := (h * Vector3.DOWN).angle_to(Vector3.DOWN); if bend > 1.05: h = Basis(Quaternion((h * Vector3.DOWN).normalized(), Vector3.DOWN.rotated(Vector3.DOWN.cross(h * Vector3.DOWN).normalized(), 1.05))) * h # no wrist goes further than this
+		var hq := h.get_rotation_quaternion(); var tw := wrapf(2.0 * atan2(hq.y, hq.w), -PI, PI); far.append(Vector3(rad_to_deg(bend), rad_to_deg(tw), rad_to_deg(q[1]))); tw *= .55
+		o[17 + i] = cl; o[5 + i * 3] = (cl.transposed() * (q[0] as Basis)).orthonormalized(); o[6 + i * 3] = Basis(Vector3.RIGHT, q[1]) * Basis(Vector3.UP, tw); o[7 + i * 3] = Basis(Vector3.UP, -tw) * h
+		var c: Vector3 = P[s + "c"]; o[19 + i * 4] = Basis.from_euler(v(0, 0, -sx * c.x)); o[20 + i * 4] = Basis.from_euler(v(0, 0, -sx * c.y)); o[21 + i * 4] = Basis.from_euler(v(c.z * .4, 0, -sx * c.z)); o[22 + i * 4] = Basis.from_euler(v(0, 0, -sx * c.z))
+		var ft: Vector3 = P[s + "t"]; var L := Anims.limb(Vector3(sx * .083, -.03, 0), H.transposed() * (ft - hp), H.transposed() * (P[s + "k"] as Vector3), Anims.THIGH, Anims.SHIN, -1.0); var S: Basis = H * (L[0] as Basis) * Basis(Vector3.RIGHT, L[1]); var fo: Vector3 = P[s + "o"]
+		o[11 + i * 3] = L[0]; o[12 + i * 3] = Basis(Vector3.RIGHT, L[1]); o[13 + i * 3] = (S.transposed() * Basis.from_euler(fo)).orthonormalized(); o[27 + i] = Basis.from_euler(v(clampf(-fo.x - .12, 0.0, .8) if ft.y < .26 and fo.x < -.12 else 0.0))
+	return o
+
+static func build(sc: Dictionary, fps := 24.0) -> Animation:
+	var a := Animation.new(); var len: float = sc.len; var loop: bool = sc.get("loop", false); a.length = len; a.loop_mode = Animation.LOOP_LINEAR if loop else Animation.LOOP_NONE; var T := tracks(sc.keys); for c in REST: if not T.has(c): T[c] = [[0.0, REST[c]]]
+	var tr := []; for b in 29: var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b]); tr.append(t)
+	var pt := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(pt, "S:hips"); var n := maxi(8, int(len * fps)); var br: float = sc.get("br", 1.0); var cyc := maxf(1.0, roundf(len / 3.6)); var last := []
+	for i in n + 1:
+		var t := len * i / n; var P := {}; for c in T: P[c] = at_time(T[c], fposmod(t, len) if loop else t, len if loop else 0.0)
+		var w := t / len * TAU * cyc; var b := sin(w) * br; P.ch += v(.011 * b); P.cl = P.get("cl", Vector3.ZERO) + v(.018 * b); P.hd += v(.006 * sin(w - .6), .010 * sin(t / len * TAU * 2.0 + 1.0), .006 * sin(t / len * TAU + 2.0)); P.hp += v(0, .002 * b, 0)
+		if sc.has("tap") and t > sc.tap[0] and t < sc.tap[1]: P.rc += v(0, 0, .16 * maxf(0.0, sin(t * 15.0)) * maxf(0.0, sin(t * 3.1 + .4)))
+		var o := solve(P, sc.get("world", false)); a.position_track_insert_key(pt, t, Vector3(0, .95, 0) + o.p)
+		for q in 29:
+			var r := (o[q] as Basis).get_rotation_quaternion(); if last.size() == 29 and last[q].dot(r) < 0.0: r = -r
+			a.rotation_track_insert_key(tr[q], t, r)
+			if last.size() < 29: last.append(r)
+			else: last[q] = r
+	return a
+
+# ------------------------------------------------------------------ over a wall
+## Up and over a wall `T` high, coming down `D` beyond its face onto ground `E` higher or lower. Everything below is measured from the foot of the
+## wall (x right, y up, -z over it), so the hands stay on the real top and the feet on the real brick. Returns {anim, len, root: [Vector3 per 1/30 s], land}
+static var _hops := {}; static var _busy := {}
+static func hop_key(T: float, E: float, D: float) -> String: return "%.2f %.2f %.2f" % [T, E, D]
+static func prepare(T: float, E: float, D: float) -> void: # worked out on another thread as soon as the prompt shows, so pressing it costs nothing
+	var k := hop_key(T, E, D); if _hops.has(k) or _busy.has(k): return
+	if _hops.size() > 30: _hops.clear()
+	_busy[k] = WorkerThreadPool.add_task(func() -> void: var r := _hop(T, E, D); _keep.call_deferred(k, r))
+static func _keep(k: String, r: Dictionary) -> void: _hops[k] = r; if _busy.has(k): WorkerThreadPool.wait_for_task_completion(_busy[k]); _busy.erase(k)
+static func hop(T: float, E: float, D: float) -> Dictionary:
+	var k := hop_key(T, E, D); if not _hops.has(k): _hops[k] = _hop(T, E, D)
+	return _hops[k]
+
+static func _hop(T: float, E: float, D: float) -> Dictionary:
+	var K := []; var land: float; var g := 9.8; var top := v(0, T, 0); var gripr := {ra = v(.21, T + .012, -.045), rf = v(-.10, -.22, -1), rn = v(0, -1, .22), rc = v(.45, .75, .25)}; var gripl := {la = v(-.21, T + .012, -.045), lf = v(.10, -.22, -1), ln = v(0, -1, .22), lc = v(.45, .75, .25)}
+	var fall := func(t0: float, y0: float, vy: float, yl: float) -> float: return (vy + sqrt(maxf(.01, vy * vy + 2.0 * g * maxf(.02, y0 - yl)))) / g
+	if T > 1.15:
+		var hk := maxf(1.0, T - .82); var hm := maxf(1.06, T - .40); var foot := clampf(T - 1.02, .34, 1.1); var tr: float = .34; var tu := tr + .20 + .12 * clampf(T - 1.2, 0, 1); var ts := tu + .20; var tv := ts + .20; var tq := tv + .18; var y0 := T + .16
+		var tf: float = fall.call(tq, y0, .5, E + .90); land = tq + tf
+		K = [[.0, {hp = v(0, .95, .44), hr = v(), sp = v(-.02), ch = v(-.03), hd = v(.12), rt = v(.10, .088, .40), lt = v(-.10, .088, .50), ro = v(0, -.10, 0), lo = v(0, .10, 0), rk = v(.12, 0, -1), lk = v(-.12, 0, -1), ra = v(.215, .92, .40), rp = v(.4, 0, 1), rf = v(-.10, -1, -.2), rn = v(-1, 0, .3), rc = LOOSE, la = v(-.215, .92, .40), lp = v(-.4, 0, 1), lf = v(.10, -1, -.2), ln = v(1, 0, .3), lc = LOOSE}],
+			[.14, {hp = v(0, .78, .42), hr = v(-.10), sp = v(-.26), ch = v(-.16), hd = v(.42), ra = v(.27, .98, .34), rf = v(-.1, -.4, -1), la = v(-.27, .98, .34), lf = v(.1, -.4, -1), rt = v(.10, .088, .40), lt = v(-.10, .088, .50), ro = v(0, -.10, 0), lo = v(0, .10, 0)}],
+			[.26, {hp = v(0, lerpf(.95, hk, .8), .34), hr = v(.04), sp = v(.02), ch = v(.05), hd = v(.55), ra = v(.21, T - .06, .10), rp = v(.6, -.6, .6), rf = v(-.05, 1, -.5), rn = v(0, -.4, -1), rc = OPEN, la = v(-.21, T - .10, .12), lp = v(-.6, -.6, .6), lf = v(.05, 1, -.5), ln = v(0, -.4, -1), lc = OPEN, rt = v(.10, .30, .22), ro = v(.45, -.08, 0), lt = v(-.10, .16, .47), lo = v(-.85, .08, 0)}],
+			[tr, also(also({hp = v(0, hk, .30), hr = v(.02), sp = v(.0), ch = v(.02), hd = v(.42), rp = v(.8, -.5, .7), lp = v(-.8, -.5, .7), rt = v(.10, foot, .115), ro = v(1.05, -.25, 0), rk = v(1, .4, -.45), lt = v(-.10, .30, .42), lo = v(-1.0, .05, 0)}, gripr), gripl)],
+			[(tr + tu) * .5, {hp = v(0, (hk + hm) * .5 + .03, .32), sp = v(-.12), ch = v(-.10), hd = v(.30), rp = v(1, .1, .8), lp = v(-1, .1, .8), rt = v(.12, foot, .115), ro = v(.95, -.35, 0), rk = v(1, .3, -.25), lt = v(-.13, foot + .10, .24), lo = v(.3, .25, 0), lk = v(-1, .3, -.35)}],
+			[tu, {hp = v(.0, hm, .27), hr = v(-.10), sp = v(-.26), ch = v(-.20), hd = v(.18), rp = v(.9, .7, .8), lp = v(-.9, .7, .8), rt = v(.13, foot + .06, .130), ro = v(.45, -.35, 0), rk = v(1, .3, -.1), lt = v(-.15, foot + .30, .125), lo = v(1.0, .45, 0), lk = v(-1, .3, -.1)}],
+			[ts, {hp = v(.03, T + .06, .17), hr = v(-.22, 0, .08), sp = v(-.32, 0, .04), ch = v(-.20), hd = v(-.10, -.05, 0), rp = v(.7, .2, 1), lp = v(-.7, .2, 1), rt = v(.26, T - .30, .30), ro = v(-.6, -.2, 0), rk = v(.7, .2, -1), lt = v(-.15, foot + .36, .130), lo = v(.55, .45, 0), lk = v(-1, .3, .0), ra = v(.21, T + .012, -.045)}],
+			[tv, also({hp = v(.13, T + .27, -.06), hr = v(-.28, .10, .34), sp = v(-.26, 0, -.06), ch = v(-.14, 0, -.08), hd = v(-.42, -.12, .08), lp = v(-.6, .1, 1), ra = v(.46, T + .30, -.12), rp = v(.8, .2, .8), rf = v(.6, -.2, -.8), rn = v(-.1, -1, .1), rc = OPEN, rt = v(.50, T + .10, -.26), ro = v(-.35, -.2, .1), rk = v(.5, .6, -1), lt = v(.26, T + .10, .06), lo = v(-.5, -.1, .1), lk = v(.2, .5, -1)}, gripl)],
+			[tq, also({hp = v(.07, y0, -.34), hr = v(-.10, .06, .14), sp = v(-.16, 0, -.02), ch = v(-.12), hd = v(-.60, -.04, .02), ra = v(.50, T + .36, -.46), rf = v(.7, .0, -.6), rt = v(.20, T - .42, -.52), ro = v(-.45, -.12, 0), rk = v(.2, .3, -1), lt = v(-.02, T - .30, -.42), lo = v(-.55, .05, 0), lk = v(-.1, .4, -1)}, {la = v(-.23, T + .03, -.09), lp = v(-.6, .2, 1), lf = v(.10, -.5, -1), ln = v(0, -1, .4)})]]
+		for j in 2: # the drop is a real fall
+			var u: float = tf * [.45, .85][j]; var y: float = y0 + .5 * u - .5 * g * u * u; var z := lerpf(-.34, -D + .06, u / tf); K.append([tq + u, {hp = v(.03 * (1 - j), y, z), hr = v(-.04, .02, .03 * (1 - j)), sp = v(-.12), ch = v(-.10), hd = v(-.55 + .1 * j), ra = v(.52, y + .30 + .06 * j, z - .22), rp = v(.8, -.4, .6), rf = v(.55, .35, -.7), rn = v(-.2, -1, 0), rc = OPEN, la = v(-.50, y + .28 + .05 * j, z - .18), lp = v(-.8, -.4, .6), lf = v(-.55, .35, -.7), ln = v(.2, -1, 0), lc = OPEN, rt = v(.13, y - .80, z - .10), ro = v(-.30 + .15 * j, -.10, 0), lt = v(-.11, y - .76, z + .02), lo = v(-.35 + .15 * j, .10, 0), rk = v(.15, 0, -1), lk = v(-.15, 0, -1)}])
+	else:
+		var hv := maxf(T + .12, .90); var t1 := .30; var t2 := .46; var tf: float = fall.call(t2, hv, .2, E + .88); land = t2 + tf
+		K = [[.0, {hp = v(0, .95, .50), hr = v(), sp = v(-.04), ch = v(-.05), hd = v(.0), rt = v(.10, .10, .62), ro = v(-.5, -.08, 0), lt = v(-.10, .088, .36), lo = v(0, .1, 0), rk = v(.12, 0, -1), lk = v(-.12, 0, -1), ra = v(.24, 1.0, .32), rp = v(.5, -.2, 1), rf = v(-.1, -.7, -.8), rn = v(-1, 0, .3), rc = LOOSE, la = v(-.23, .95, .60), lp = v(-.4, 0, 1), lf = v(.10, -1, -.2), ln = v(1, 0, .3), lc = LOOSE}],
+			[.13, {hp = v(.02, .90, .30), hr = v(-.14, 0, .06), sp = v(-.18), ch = v(-.12), hd = v(-.10), rt = v(.20, .40, .46), ro = v(-.9, -.1, 0), rk = v(.4, .2, -1), lt = v(-.10, .10, .36), lo = v(-.4, .1, 0), la = v(-.21, T + .10, .06), lp = v(-.7, .1, 1), lf = v(.05, -.1, -1), ln = v(0, -1, .1), lc = OPEN, ra = v(.34, 1.12, .10), rf = v(.1, -.1, -1)}],
+			[.21, also({hp = v(.08, lerpf(.92, hv, .75), .14), hr = v(-.30, .06, .24), sp = v(-.24), ch = v(-.12), hd = v(-.18), rt = v(.42, T + .02, .24), ro = v(-.6, -.2, .2), rk = v(.7, .5, -.8), lt = v(-.04, .30, .34), lo = v(-1.0, .1, 0)}, gripl)],
+			[t1, {hp = v(.14, hv, -.04), hr = v(-.40, .12, .38), sp = v(-.20, 0, -.06), ch = v(-.08, 0, -.06), hd = v(-.24, -.05, .08), la = v(-.21, T + .012, -.045), lf = v(.10, -.22, -1), ln = v(0, -1, .22), rt = v(.54, T + .14, -.14), ro = v(-.2, -.2, .2), rk = v(.5, .7, -.7), lt = v(.38, T + .12, .16), lo = v(-.5, -.1, .2), lk = v(.4, .6, -.8), ra = v(.52, hv + .36, -.16), rp = v(.8, -.1, .8), rf = v(.5, .1, -.8), rn = v(-.1, -1, 0), rc = OPEN}],
+			[t2, {hp = v(.07, hv + .01, -.36), hr = v(-.18, .06, .16), sp = v(-.14), ch = v(-.08), hd = v(-.30), la = v(-.24, T + .04, -.10), lf = v(.10, -.5, -1), ln = v(0, -1, .4), rt = v(.26, T - .24, -.62), ro = v(-.05, -.1, 0), rk = v(.2, .4, -1), lt = v(.20, T - .02, -.18), lo = v(-.7, 0, .1), lk = v(0, .5, -1), ra = v(.46, hv + .30, -.50), rf = v(.4, .2, -.9)}]]
+	# down: heels in, knees soak it up, hands swing through, then stand
+	var z1 := -D; var soak: float = clampf((T - E) * .20, .10, .36) + .10; K.append([land, {hp = v(0, E + .89, z1 + .06), hr = v(-.05), sp = v(-.12), ch = v(-.10), hd = v(-.40), rt = v(.12, E + .088, z1 - .06), ro = v(0, -.12, 0), lt = v(-.12, E + .088, z1 + .10), lo = v(0, .12, 0), rk = v(.25, 0, -1), lk = v(-.25, 0, -1), ra = v(.44, E + 1.10, z1 - .20), rp = v(.7, -.2, .8), rf = v(.3, -.1, -.9), rn = v(-.4, -1, 0), rc = OPEN, la = v(-.42, E + 1.08, z1 - .14), lp = v(-.7, -.2, .8), lf = v(-.3, -.1, -.9), ln = v(.4, -1, 0), lc = OPEN}])
+	K.append([land + .13, {hp = v(0, E + .92 - soak, z1 + .05), hr = v(-.22), sp = v(-.30 - soak * .3), ch = v(-.20), hd = v(-.12), ra = v(.28, E + .86 - soak * .8, z1 - .26), rf = v(-.1, -.7, -.7), rn = v(-1, 0, .2), rc = LOOSE, la = v(-.28, E + .84 - soak * .8, z1 - .22), lf = v(.1, -.7, -.7), ln = v(1, 0, .2), lc = LOOSE}])
+	K.append([land + .34, {hp = v(.0, E + .88, z1 + .01), hr = v(-.08), sp = v(-.14), ch = v(-.10), hd = v(.03), ra = v(.23, E + .90, z1 - .10), la = v(-.23, E + .88, z1 - .08), rt = v(.12, E + .088, z1 - .06), ro = v(0, -.12, 0), lt = v(-.12, E + .088, z1 + .10), lo = v(0, .12, 0)}]); K.append([land + .52, {hp = v(.008, E + .938, z1), hr = v(.0), sp = v(-.02), ch = v(-.035), hd = v(.0), ra = v(.205, E + .915, z1 - .034), rp = v(.45, 0, 1), rf = v(-.1, -1, -.16), rn = v(-1, .08, .45), rc = LOOSE, la = v(-.205, E + .912, z1 - .022), lp = v(-.45, 0, 1), lf = v(.1, -1, -.16), ln = v(1, .08, .45), lc = LOOSE}])
+	# bake: the body's own node follows the hips, everything else is measured back from it
+	var N := tracks(K); var len: float = land + .52; var n := int(ceil(len * 30.0)); var root := []; var a := Animation.new(); a.length = len; var tr2 := []; var last := []
+	for b in 29: var q := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(q, "S:" + Human.BN[b]); tr2.append(q)
+	var pt := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(pt, "S:hips")
+	for i in n + 1:
+		var t := minf(len, i / 30.0); var P := {}; for c in N: P[c] = at_time(N[c], t, 0.0)
+		var h: Vector3 = P.hp; var r := v(0, maxf(h.y - .95, 0.0 if t < land else E), h.z); if t < land and E < 0.0 and h.z < 0.0: r.y = maxf(h.y - .95, E)
+		root.append(r); P.hp = h - r - v(0, .95, 0); for c in ["ra", "la", "rt", "lt"]: P[c] -= r
+		var o := solve(P, true); a.position_track_insert_key(pt, t, v(0, .95, 0) + o.p)
+		for b in 29:
+			var q := (o[b] as Basis).get_rotation_quaternion(); if last.size() == 29 and last[b].dot(q) < 0.0: q = -q
+			a.rotation_track_insert_key(tr2[b], t, q)
+			if last.size() < 29: last.append(q)
+			else: last[b] = q
+	return {anim = a, len = len, root = root, land = land}
+
+## One arm on its own, relative to the chest: for laying over a walk. Returns turns for upper arm, forearm and hand as pose() wants them.
+static func arm(K: Dictionary, i := 0) -> Dictionary:
+	var P := also(REST, K); P.hp = Vector3.ZERO; for c in ["hr", "sp", "ch", "hd"]: P[c] = Vector3.ZERO
+	var o := solve(P); var sx := 1.0 if i == 0 else -1.0; var r := {}; for b in [5, 6, 7]: r[b + i * 3] = (o[b + i * 3] as Basis).get_euler()
+	r[5 + i * 3] -= v(0, 0, sx * .17); return r
+
+const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke"]
+static func into(lib: AnimationLibrary) -> void:
+	for n in CLIPS:
+		if lib.has_animation(n): lib.remove_animation(n)
+		lib.add_animation(n, build(score(n)))

@@ -45,6 +45,7 @@ static func foot(g: Dictionary, u: float) -> Vector3:
 static func library() -> AnimationLibrary:
 	var lib := AnimationLibrary.new()
 	for nm in LIST:
+		if nm in Act.CLIPS: continue
 		var len: float = LIST[nm][0]
 		var a := Animation.new()
 		a.length = len
@@ -67,7 +68,7 @@ static func library() -> AnimationLibrary:
 				a.rotation_track_insert_key(tr[b], t * len, Quaternion.from_euler(p.get(b, Vector3.ZERO) + (v(0, 0, .17) if b == 5 else (v(0, 0, -.17) if b == 8 else Vector3.ZERO))))
 			a.position_track_insert_key(pt, t * len, Vector3(0, .95, 0) + p.get("p", Vector3.ZERO))
 		lib.add_animation(nm, a)
-	_moves(lib)
+	_moves(lib); Act.into(lib)
 	return lib
 
 ## Movement carried over from real performers (tools/art/moves.py). These replace anything of the same name above.
@@ -87,8 +88,9 @@ static func _moves(lib: AnimationLibrary) -> void:
 
 const FIST := ["walk_detect", "walk_push", "paint", "fish", "knock", "guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
 static func fingers(nm: String) -> Dictionary:
-	var c := 1.35 if nm in FIST else .26; var d := 1.5 if nm in FIST else .42; var t := .55 if nm in FIST else .16
-	if nm in ["jog", "run", "sprint"]: c = .85; d = .95; t = .35 # loosely closed
+	if nm == "walk_phone": return {17: v(0, 0, -.09), 18: v(0, 0, .09), 19: v(0, 0, -.16), 20: v(0, 0, -.66), 21: v(.22, 0, -.55), 22: v(0, 0, -.55), 23: v(0, 0, .40), 24: v(0, 0, .50), 25: v(-.06, 0, -.15), 26: v(0, 0, -.15)}
+	var c := 1.35 if nm in FIST else .40; var d := 1.5 if nm in FIST else .50; var t := .55 if nm in FIST else -.15
+	if nm in ["jog", "run", "sprint"]: c = .85; d = .95; t = .0 # loosely closed
 	return {17: v(0, 0, -.09), 18: v(0, 0, .09), 19: v(0, 0, -c), 20: v(0, 0, -d), 21: v(t * .4, 0, -t), 22: v(0, 0, -t), 23: v(0, 0, c), 24: v(0, 0, d), 25: v(t * .4, 0, t), 26: v(0, 0, t)}
 
 static func v(x := 0.0, y := 0.0, z := 0.0) -> Vector3: return Vector3(x, y, z)
@@ -190,7 +192,7 @@ static func pose(n: String, t: float) -> Dictionary:
 		"walk_old":
 			var p := gait(n, t); p[4] += v(.10); return p
 		"walk_phone": # thumbing a phone, eyes down
-			var p := gait("walk", t); p[5] = v(.62 + c * .015, 0, -.14); p[6] = v(1.50 + s * .02); p[7] = v(.1); p[4] += v(-.36); p[3] += v(-.14); return p
+			var p := gait("walk", t); p.merge(Act.arm({ra = v(.112, 1.165 + .006 * sin(w * 2.0), -.248), rp = v(.22, -1, .30), rf = v(-.55, .36, -.75), rn = v(-.04, .74, .67)}), true); p[4] += v(-.36); p[3] += v(-.14); return p
 		"walk_bag": # shopping in one hand: that arm hangs, the body leans away
 			var p := gait("walk", t); p[8] = p[8] * .22 + v(.02, 0, -.04); p[9] = v(.08); p[1] += v(0, 0, -.035); p[2] += v(0, 0, -.03); return p
 		"walk_cold": # hands deep in pockets, shoulders up

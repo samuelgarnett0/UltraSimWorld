@@ -291,12 +291,12 @@ func t_doors() -> void:
 	var got := 0; var tried := 0 # climb over fences
 	for i in 10:
 		var b: Dictionary = hs[(i * 29 + 3) % hs.size()]; var y: Rect2 = b.yard if b.has("yard") else Rect2(); if y.size.x < 1: continue
-		tried += 1; var c := y.get_center(); var out := Vector2(b.out.x, b.out.z)
+		tried += 1; var c := y.get_center(); var out := Vector2(b.out.x, b.out.z); w.player.busy = 0.0
 		for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			if d.dot(out) > .5: continue
 			var e := c + d * (y.size * .5 - Vector2.ONE * .75).abs(); w.place(Vector3(e.x, Town.height(e.x, e.y), e.y)); w.player.rotation.y = atan2(-d.x, -d.y); await wait(.1); var cl := D.climbable()
 			if cl.is_empty(): continue
-			UI.auto = []; w.player.climb(cl); await wait(1.8); var pp := w.player.global_position; if Vector2(pp.x - e.x, pp.z - e.y).dot(d) > .6: got += 1
+			UI.auto = []; w.player.climb(cl); await wait(1.8); var pp := w.player.global_position; var went := Vector2(pp.x - e.x, pp.z - e.y).dot(d); if went > .6: got += 1
 			break
 	ok(tried > 5 and got >= tried * .6, "climbs fences", [got, tried])
 ## try things on, buy one, wear it home

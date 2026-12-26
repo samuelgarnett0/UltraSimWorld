@@ -250,8 +250,11 @@ func enter(b: Dictionary, how: String) -> void:
 		var p := who(b); var q := Human.make(p.look, 0); w.inside.add_child(q); q.position = w.inside.spawn + Vector3(1.3, 0, -1.7); q.rotation.y = PI * .85; q.play("handsup" if how == "force" else "talk"); q.express("shock" if how == "force" else "smile"); w.inside.people.append(q)
 	UI.pad.tip({con = "\"Two sugars?\" shouts the kitchen. Be quick and look official.", force = "They're terrified. Somebody's already ringing it in.", key = "You have a key. That almost makes it worse."}.get(how, "The alarm box was REAL. Grab something and go." if live else ("Somebody's asleep upstairs. Be quick." if s.home and s.asleep else ("Somebody's home. They're in the front room. Be a ghost." if s.home else "Nobody home. Grab what you can and get out."))), 4.5)
 func _through(b: Dictionary) -> void: # one leg, then the other
-	var pl := w.player; w.busyact = true; pl.velocity = Vector3.ZERO; var f: Vector3 = b.out; pl.rotation.y = atan2(-f.x, -f.z); var a: Vector3 = pl.global_position; var z: Vector3 = b.back.sill - f * .34; z.y = a.y; Au.play("slide", 1.0, -6); pl.h.play("scale", 1.0, true); var t := 0.0
-	while t < .85: var dt := get_process_delta_time(); t += dt; var k := clampf(t / .85, 0, 1); pl.global_position = a.lerp(z, smoothstep(0, .35, k)) + Vector3(0, .62 * smoothstep(.25, .9, k), 0); await get_tree().process_frame
+	var pl := w.player; w.busyact = true; pl.velocity = Vector3.ZERO; var f: Vector3 = b.out; var a: Vector3 = pl.global_position; var m := Act.hop(1.18, .4, .85); Au.play("slide", 1.0, -6); pl.h.play("use"); var t := 0.0; var y0 := pl.rotation.y; var y1 := atan2(-f.x, -f.z)
+	while t < .45: t += get_process_delta_time(); pl.rotation.y = lerp_angle(y0, y1, smoothstep(0, .3, t)); await get_tree().process_frame
+	pl.h.flex.stop(); pl.h.flex.feet = false; pl.h.once("over", m.anim); t = 0.0; var o := Vector3(b.back.sill.x, a.y - .08, b.back.sill.z) - f * .02; var bs := Basis(Vector3.UP, y1); var d: Vector3 = a - (o + bs * (m.root[0] as Vector3))
+	while t < 1.02: t += get_process_delta_time(); var g: float = t * 30.0; var i := mini(int(g), m.root.size() - 2); pl.global_position = o + bs * (m.root[i] as Vector3).lerp(m.root[i + 1], g - i) + d * (1.0 - smoothstep(0, .26, t)); await get_tree().process_frame
+	pl.h.flex.feet = true
 	w.busyact = false
 
 # ---------------------------------------------------------------- over the fence
@@ -265,5 +268,5 @@ func climbable() -> Dictionary:
 	var top: float = t.position.y - o.y; if top < .55: return {}
 	for reach: float in [.85, 1.15, 1.5]: # somewhere to come down
 		var q: Vector3 = Vector3(hp.x, o.y, hp.z) - n * reach; var g := w.ray(q + Vector3(0, 2.42, 0), q - Vector3(0, 1.2, 0)); var gy: float = g.position.y if not g.is_empty() else Town.height(q.x, q.z)
-		if gy - o.y < top - .25 and gy - o.y > -1.6 and not w.wall_between(Vector3(q.x, gy + .5, q.z), Vector3(q.x, gy + 1.5, q.z)): q.y = gy; return {top = top, over = q, h = top, wall = Vector3(hp.x, o.y, hp.z), n = n}
+		if gy - o.y < top - .25 and gy - o.y > -1.6 and not w.wall_between(Vector3(q.x, gy + .5, q.z), Vector3(q.x, gy + 1.5, q.z)): q.y = gy; Act.prepare(top, q.y - o.y, reach); return {top = top, over = q, h = top, wall = Vector3(hp.x, o.y, hp.z), n = n}
 	return {}

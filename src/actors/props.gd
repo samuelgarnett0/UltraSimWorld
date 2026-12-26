@@ -6,8 +6,11 @@ static func held(k: String) -> MeshInstance3D:
 	var m := MK.new()
 	match k:
 		"phone":
-			m.box(Vector3(0, 0, -.03), Vector3(.012, .14, .068), Color("15151f"))
-			m.kind = 5; m.box(Vector3(-.007, 0, -.03), Vector3(.002, .125, .058), Color("7fd8ff"))
+			# lies slantwise across the palm, screen outwards; Human.hold() gives it the slant
+			m.box(Vector3(-.026, -.022, .0), Vector3(.009, .146, .070), Color("15151f")); m.box(Vector3(-.0205, -.072, -.016), Vector3(.004, .030, .022), Color("2b3038"))
+			m.kind = 5; m.box(Vector3(-.0312, -.022, .0), Vector3(.001, .134, .063), Color("7fd8ff"))
+		"handset": # the same phone at an ear, screen dark
+			m.box(Vector3(-.026, -.022, .0), Vector3(.009, .146, .070), Color("15151f")); m.box(Vector3(-.0205, -.072, -.016), Vector3(.004, .030, .022), Color("2b3038"))
 		"bat":
 			m.cyl(Vector3(0, 0, .08), Vector3(0, 0, -.16), .016, .016, 8, Color("1a1c2c"))
 			m.box(Vector3(0, 0, -.44), Vector3(.038, .10, .56), Color("d8b47a"))
@@ -21,8 +24,9 @@ static func held(k: String) -> MeshInstance3D:
 			m.box(Vector3(0, .035, -.07), Vector3(.026, .036, .18), Color("23252f"))
 			m.box(Vector3(0, -.02, .0), Vector3(.024, .09, .042), Color("15151f"))
 		"cig":
-			m.cyl(Vector3(0, -.03, -.03), Vector3(0, -.03, -.09), .004, .004, 5, Color("f4f1ea"))
-			m.kind = 5; m.cyl(Vector3(0, -.03, -.09), Vector3(0, -.03, -.097), .0045, .003, 5, Color("ff7a2f"))
+			# between the first two fingers, sticking out past the back of the hand
+			m.cyl(Vector3(-.036, -.018, -.008), Vector3(-.018, -.027, -.008), .0042, .0042, 7, Color("d9a35c")); m.cyl(Vector3(-.018, -.027, -.008), Vector3(.034, -.054, -.008), .0042, .0042, 7, Color("f4f1ea"))
+			m.kind = 5; m.cyl(Vector3(.034, -.054, -.008), Vector3(.039, -.0566, -.008), .0044, .003, 7, Color("ff7a2f"))
 		"book":
 			m.box(Vector3(-.02, -.02, -.08), Vector3(.03, .20, .15), Color("3f63c9"))
 			m.box(Vector3(-.02, -.02, -.083), Vector3(.022, .19, .15), Color("f4f1ea"))

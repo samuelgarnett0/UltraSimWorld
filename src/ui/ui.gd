@@ -186,7 +186,7 @@ func menu(title: String, items: Array, o := {}) -> int:
 	var m := margin(); var sz := size(); var top := 136.0 if bd.sub != "" else 108.0
 	if o.has("look"): # character on the right
 		var st := Stage.new(o.look, o.get("close", false)); root.add_child(st); st.size = Vector2(sz.x * .46, sz.y * (.98 if not o.get("close", false) else .9)); st.position = Vector2(sz.x * .54 + 200, sz.y - st.size.y); var tw := st.create_tween(); tw.tween_property(st, "position:x", sz.x * .54, .35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		if o.has("anim"): st.h.play(o.anim); st.h.hold({phone = "phone", smoke = "cig"}.get(o.anim, ""))
+		if o.has("anim"): st.h.play(o.anim); st.h.hold({phone = "phone", call = "handset", smoke = "cig"}.get(o.anim, ""))
 	if o.has("info"):
 		var iw := sz.x * .36; var pn := _paper(o.info, Vector2(iw, 0)); root.add_child(pn); pn.position = Vector2(sz.x - iw - m, 120 if not o.has("look") else sz.y - 240); pn.rotation = 0.0
 	var sc := ScrollContainer.new(); root.add_child(sc); sc.position = Vector2(m, top); sc.size = Vector2(sz.x * o.get("w", .52), sz.y - top - 20); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 14; sc.get_v_scroll_bar().modulate.a = 0

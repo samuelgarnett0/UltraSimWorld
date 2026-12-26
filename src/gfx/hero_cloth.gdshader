@@ -1,6 +1,6 @@
 shader_type spatial;
 // Aethel's outfit in one draw. Each vertex names its material; the atlas carries seams, stitching, piping and panels.
-render_mode cull_back, specular_disabled;
+render_mode cull_disabled, specular_disabled;
 #include "res://src/gfx/people.gdshaderinc"
 uniform vec4 base[16] : source_color;   // lit colour
 uniform vec4 prop[16];                  // x weave scale (0 none), y weave strength, z sheen, w kind: 0 cloth 1 metal 2 glow
@@ -72,6 +72,7 @@ void fragment() {
 	ALBEDO = lit; e += c * glow * mix(0.08, 1.35, night);
 	if (kind == 1.0) { vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, n), 0.0)).xyz; e += c * day * (smoothstep(-0.05, 0.02, r.y) * 0.30 + smoothstep(0.55, 0.60, r.y) * 0.45); }
 	EMISSION = mix(e, flash.rgb, flash.a);
+	if (!FRONT_FACING) { NORMAL = -n; ALBEDO = c * 0.10 + vec3(0.004, 0.006, 0.010); EMISSION = flash.rgb * flash.a; spec = 0.0; } // up a sleeve, inside a collar
 }
 void light() {
 	float at = ATTENUATION; float cs = 1.0;

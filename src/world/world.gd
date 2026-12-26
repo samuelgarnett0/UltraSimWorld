@@ -49,7 +49,7 @@ func start(at_home := true) -> void:
 	fill_streets.call_deferred()
 	refresh()
 func place(p: Vector3) -> void:
-	ctx_t = 0.0
+	ctx_t = 0.0; player.letgo()
 	town.backs.now(p)
 	if parking and not inside and p.y > -20.0: parking.tick(0.0, p, true)
 	player.global_position = p + Vector3(0, .05, 0); player.velocity = Vector3.ZERO; player.vy = 0

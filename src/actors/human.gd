@@ -103,6 +103,11 @@ func _hands(d: float) -> void:
 	_pk = _pk.lerp(want, 1.0 - exp(-d * (9.0 if want.y < .5 else 22.0))); if (_pk - want).length() < .01: _pk = want
 	var b := hand_size(); skel.set_bone_pose_scale(HA_R, Vector3.ONE * b * lerpf(.10, 1.0, _pk.x)); skel.set_bone_pose_scale(HA_L, Vector3.ONE * b * lerpf(.10, 1.0, _pk.y))
 func _restand() -> void: if cur == "idle" and ap.current_animation != _clip("idle"): play("idle", ap.speed_scale, true)
+## A one-off movement worked out for this very spot. It lives in this person's own shelf, not the shared one.
+func once(n: String, a: Animation) -> void:
+	if not ap.has_animation_library("own"): ap.add_animation_library("own", AnimationLibrary.new())
+	var L := ap.get_animation_library("own"); if L.has_animation(n): L.remove_animation(n)
+	L.add_animation(n, a); cur = "own/" + n; ap.play(cur, .10); ap.speed_scale = 1.0
 func hand_size() -> float: return .92 if look.sex == 0 else .88
 func play(a: String, speed := 1.0, restart := false) -> void:
 	if not ap.has_animation(a): return
@@ -133,7 +138,7 @@ func hold(kind: String) -> void:
 	if kind == "": return
 	held = Props.held(kind)
 	hand.add_child(held)
-	held.position = Vector3(0, -0.085, -0.01)
+	held.position = Vector3(-.027 if kind in ["bat", "crowbar", "knife", "baton", "spade", "axe"] else 0.0, -0.085, -0.01); held.rotation.x = {"handset": .55, "phone": .78}.get(kind, 0.0)
 
 ## Something slung across the body.
 var worn: BoneAttachment3D
