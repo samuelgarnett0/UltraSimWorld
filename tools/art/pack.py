@@ -92,7 +92,7 @@ def main():
         for i in range(2, 5): write(f'beard{i}_{s}', (lambda d: dict(d, V=jaw(d['V'] - EYE_) + EYE_))(load(f'beard{i}', sex)), None, 200)
         h = dict(np.load(f'{OUT}/folk_{sex}.npz')); h['P'] = np.where((h['P'] == 2) & (h['V'][:, 1] < -.055) & (h['V'][:, 2] < -.02), 1, h['P']); V = h['V'] + EYE_; W_ = one('head', len(V)); o, w = bones4(W_); base = anime(V, sex, W_); fj = lambda Q: anime(jaw(Q - EYE_) + EYE_, sex, W_); base = fj(V); mv = lambda D: fj(V + D) - base
         for l in (0, 1):
-            T = h['T'] if l == 0 else h['T1']; c = compact(dict(V=base, N=h['N'], UV=h['UV'], U2=np.c_[h['P'], np.zeros(len(V))], o=o, w=w, T=T, **{f'C{i}': mv(D) for i, D in enumerate(h['C'])}, **({f'M{i}': mv(D) for i, D in enumerate(h['M'])} if l == 0 else {})), T)
+            T = h['T'] if l == 0 else h['T1']; c = compact(dict(V=base, N=h['N'], UV=h['UV'], U2=np.c_[h['P'], h['S']], o=o, w=w, T=T, **{f'C{i}': mv(D) for i, D in enumerate(h['C'])}, **({f'M{i}': mv(D) for i, D in enumerate(h['M'])} if l == 0 else {})), T)
             put(f'head_{s}{l}', V=(q_(c['V'], 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(c['UV'], '<f4'), UV2=(c['U2'], '<f4'), B=(c['o'], '<i4'), W=(c['w'], '<f4'), I=(c['T'][:, ::-1], '<i4'), **{k: (q_(c[k], 8192), '<f4') for k in c if k[0] in 'CM' and len(k) == 2})
         man['shape'] = [str(x) for x in h['cn']]; man['feel'] = [str(x) for x in h['mn']]
         BR, BT = bind(sex); man['bind_' + s] = [[*map(float, R.T.ravel()), *map(float, T_)] for R, T_ in zip(BR, bonepos(BT, sex))]; man['rest_' + s] = [list(map(float, x)) for x in bonepos(rest(sex), sex)]

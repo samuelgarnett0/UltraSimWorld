@@ -19,47 +19,55 @@ uniform float scar = 0.0;
 uniform float bruise = 0.0;
 uniform float buzz = 0.0;     // cropped hair painted on the skull
 uniform float brow_t = 1.0;   // brow thickness
-uniform float fringe = 0.0;    // 1 when there is hair over the forehead
-uniform float brow_sh = 0.44; // where its shadow starts
+uniform sampler2D shade_map : filter_linear_mipmap, repeat_disable; // tools/art/folkshade.py: the drawn shape of the shade for every direction of light
+uniform sampler2D fringe_map : filter_linear, repeat_disable; // what hair and hats throw on the brow
+uniform vec2 shades = vec2(-1.0); // which hair, which hat
+uniform vec3 hf = vec3(0.0);      // which way the head points; nought: the way the body does
 uniform float gape = 0.0; // how open the mouth is
 uniform float blink = 0.0;    // far heads only: the near ones really close
+uniform float shut = 0.0;     // how far the near ones have closed; keeps the iris round behind a falling lid
 uniform vec2 gaze = vec2(0.0);
 uniform float shade = 0.0;
 uniform vec4 flash : source_color = vec4(0.0);
 varying flat float part;
 varying vec3 pos;
+varying vec2 eye_uv;
 void vertex() {
-	part = floor(UV2.x + 0.5); pos = VERTEX;
+	part = floor(UV2.x + 0.5); pos = VERTEX; eye_uv = UV + (part == 5.0 ? vec2(gaze.x * -0.030, gaze.y * 0.022 + UV2.y * shut) : vec2(0.0));
 	if (part > 2.5) {
 		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-		if (part == 5.0) VERTEX.xy += gaze * vec2(0.006, 0.004);
-		VERTEX += normalize(eye - VERTEX) * (part == 5.0 ? 0.0008 : (part == 6.0 ? 0.0016 : (part == 7.0 ? 0.0022 : 0.0)));
+		VERTEX += normalize(eye - VERTEX) * (part == 5.0 ? 0.0018 : (part == 6.0 ? 0.0026 : (part == 7.0 ? 0.0022 : (part == 3.0 ? 0.0014 : 0.0))));
 	}
 }
 void fragment() {
-	vec3 c = skin.rgb; AO = 1.0; ROUGHNESS = 1.0; vec3 em = vec3(0.0); vec3 deep = c * mix(vec3(0.46, 0.24, 0.22), vec3(0.40, 0.30, 0.30), 1.0 - c.r);
+	vec3 c = min(skin.rgb * vec3(1.055, 1.10, 1.18), vec3(1.0)); AO = 1.0; ROUGHNESS = 1.0; vec3 em = vec3(0.0); vec3 deep = c * mix(vec3(0.46, 0.24, 0.22), vec3(0.40, 0.30, 0.30), 1.0 - c.r);
 	if (part < 2.5) {
 		if (part < 0.5) {
 			vec3 a = texture(marks, vec2(UV.x, UV.y * 0.5)).rgb, b = texture(marks, vec2(UV.x, UV.y * 0.5 + 0.5)).rgb;
 			c = mix(c, c * vec3(1.02, 0.80, 0.76), a.g * 0.9);
 			c = mix(c, c * vec3(0.93, 0.70, 0.66), a.b * 0.55); c = mix(c, lip.rgb, a.b * lipstick);
 			c = mix(c, c * vec3(0.72, 0.50, 0.42), smoothstep(0.25, 0.6, b.b) * freckles);
-			c = mix(c, mix(c * 0.72, brow_col.rgb, 0.30), b.g * stubble * 0.62);
+			c = mix(c, mix(c * vec3(0.80, 0.79, 0.82), brow_col.rgb, 0.10), smoothstep(0.1, 0.9, b.g) * stubble * 0.75);
 			c = mix(c, deep, clamp(a.r * 0.85 + b.r * age * 0.62, 0.0, 1.0));
 			vec2 e = vec2(abs(pos.x) - 0.0335, 0.0); 
 			if (bruise > 0.0) c = mix(c, vec3(0.28, 0.10, 0.30), bruise * 0.5 * smoothstep(0.030, 0.012, length(vec2(pos.x - 0.034, (UV.y - 0.60) * 0.23))));
 			if (eyeshadow > 0.0) c = mix(c, shadow_col.rgb, eyeshadow * 0.62 * smoothstep(0.026, 0.012, abs(e.x)) * smoothstep(0.485, 0.525, UV.y) * smoothstep(0.62, 0.57, UV.y));
 			if (scar > 0.0) { float x = pos.x + 0.034 + (UV.y - 0.55) * 0.05; c = mix(c, c * vec3(1.02, 0.60, 0.55), scar * smoothstep(0.0016, 0.0008, abs(x)) * smoothstep(0.40, 0.42, UV.y) * smoothstep(0.70, 0.68, UV.y)); }
 		} else if (part > 1.5 && buzz > 0.0) c = mix(c, hair_col.rgb, buzz);
-		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 K = key_dir((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float k = dot(wn, K) + (part < 0.5 ? 0.22 : 0.0);
-		if (part < 0.5) { k -= smoothstep(brow_sh + 0.012, brow_sh - 0.012, UV.y - abs(pos.x) * 0.5 + 0.007 * sin(pos.x * 260.0)) * 0.8 * fringe; } // the fringe throws a soft shadow over the brow
-		em = rim(c, wn, K, nv, 1.0) * 0.45 * (part < 0.5 ? smoothstep(0.034, 0.052, abs(pos.x)) : 1.0); float f = form(k, 0.02, 0.60); float lum = dot(c, vec3(0.3, 0.6, 0.1)); c = skin_tone(c, f, k, 0.02);
-		if (part < 0.5) { vec3 h = normalize(K + (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz); float sp = pow(clamp(dot(wn, h), 0.0, 1.0), 26.0); c += (vec3(0.10, 0.075, 0.06) * (1.0 - lum) + 0.02) * smoothstep(0.25, 0.75, sp) * f * 0.55; } // a sheen that keeps deep skin rich, not flat
+		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); float k, e;
+		if (part < 0.5) {
+			vec3 f = dot(hf, hf) > 0.1 ? hf : -normalize(MODEL_MATRIX[2].xyz); vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0))); vec3 L = normalize((dot(own_key, own_key) > 0.01 ? own_key : sunward) + vw * 0.75); float az = atan(dot(L, r), dot(L, f)); vec2 m = texture(shade_map, UV).rg;
+			k = (az > 0.0 ? m.r : m.g) - min(abs(az) / 1.5708, 1.0) * 0.74; vec2 q = clamp(vec2(fract(min(UV.x, 0.99999) * 2.0) + clamp(az, -0.9, 0.9) * 0.010, UV.y), 0.01, 0.99); float fr = 1.0;
+			if (shades.x >= 0.0) fr = texture(fringe_map, (vec2(mod(shades.x, 8.0), floor(shades.x / 8.0)) + q) / 8.0).r;
+			if (shades.y >= 0.0) fr = min(fr, texture(fringe_map, (vec2(mod(shades.y, 8.0), floor(shades.y / 8.0)) + q) / 8.0).r);
+			k = min(k, (fr - 0.5) * 0.45); e = fwidth(k) * 0.8 + 0.006;
+		} else { k = dot(wn, K) - 0.10; e = fwidth(k) * 0.8 + 0.012; }
+		if (part > 1.5) k = min(k, -0.2); float lit = smoothstep(-e, e, k), ed = smoothstep(-e * 2.0 - 0.012, 0.0, k) * (1.0 - smoothstep(0.0, e * 2.0 + 0.012, k)); em = rim(c, wn, K, nv, 1.0) * (part < 0.5 ? 0.20 : (part < 1.5 ? 0.30 : 0.0)); c = skin_flat(c, lit, ed * 0.55);
 	} else {
-		vec4 t = texture(eyes, UV); if (t.a < 0.42 || (part == 4.0 && gape < 0.04)) discard;
+		vec2 w = part == 5.0 ? clamp(eye_uv, vec2(UV.x < 0.5 ? 0.255 : 0.505, 0.005), vec2(UV.x < 0.5 ? 0.495 : 0.745, 0.245)) : UV; vec4 t = texture(eyes, w); if (t.a < 0.42 || (part == 4.0 && gape < 0.04)) discard;
 		if (blink > 0.5 && (part == 3.0 || part == 5.0)) discard;
 		c = t.rgb;
-		if (part == 5.0) { c = mix(iris.rgb * 0.20, iris.rgb * 1.30 + 0.06, t.r); c = mix(c, iris.rgb * 0.10, t.b * 0.9); c = mix(c, vec3(1.0), t.g); c *= 1.22; em = c * mix(0.08, 0.40, night); }
+		if (part == 5.0) { c = t.r < 0.6 ? mix(iris.rgb * iris.rgb * 0.10, iris.rgb, t.r / 0.6) : mix(iris.rgb, iris.rgb * 0.75 + vec3(0.36), (t.r - 0.6) / 0.4); c = mix(c, vec3(1.0), t.g); c *= 1.18; em = c * mix(0.06, 0.40, night); }
 		else if (part == 6.0) c = mix(vec3(0.030, 0.026, 0.042), brow_col.rgb * 0.30, 0.25);
 		else if (part == 7.0) c = brow_col.rgb;
 		else c *= 1.16;
@@ -70,9 +78,5 @@ void fragment() {
 void light() {
 	float at = LIGHT_IS_DIRECTIONAL ? 1.0 - shade : ATTENUATION;
 	if (part > 2.5) DIFFUSE_LIGHT += LIGHT_COLOR / PI * (LIGHT_IS_DIRECTIONAL ? mix(0.86, 0.30, shade) * SUN_SHARE : ATTENUATION * 0.7) * (1.0 - flash.a);
-	else {
-		float nl = dot(NORMAL, LIGHT); float l = smoothstep(-0.02, 0.10, nl);
-		vec3 warm = vec3(0.30, 0.07, 0.04) * smoothstep(-0.30, 0.02, nl) * (1.0 - smoothstep(0.02, 0.22, nl));
-		DIFFUSE_LIGHT += (vec3(l) * mix(0.90, 1.04, smoothstep(0.2, 0.9, nl)) + warm * 0.55) * LIGHT_COLOR / PI * at * (LIGHT_IS_DIRECTIONAL ? SUN_SHARE : 1.0) * (1.0 - flash.a);
-	}
+	else DIFFUSE_LIGHT += LIGHT_COLOR / PI * at * (LIGHT_IS_DIRECTIONAL ? SUN_SHARE : smoothstep(-0.35, 0.45, dot(NORMAL, LIGHT))) * (1.0 - flash.a); // the drawing already holds the light and shade
 }

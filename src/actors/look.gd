@@ -2,9 +2,9 @@ class_name Look
 extends RefCounted
 ## Every customisable option for a person, plus randomisation for the townsfolk.
 
-const SKINS := ["f7dccb", "f2c9ae", "e6b08d", "d99e78", "c68a5f", "ad7148", "9a6040", "885036", "77442d", "673a28", "efd0b8", "b98a6a"]
+const SKINS := ["fbe5d6", "f8d9c2", "f2cbac", "e9bb97", "dba678", "c68c62", "ae734d", "935d3f", "7a4a33", "623829", "f6dfcd", "d3a481"]
 const HAIRS := ["1a1b22", "2b211e", "4a3226", "6e4a33", "93643f", "b8935a", "d2bb88", "9a4a33", "6b2a28", "84878d", "d5d6d6", "b8606a", "3a8a90", "5f5290", "3f6fae", "7f9a58"]
-const EYES := ["4a3222", "6b4a2e", "55704e", "4d6f8a", "6d8b9a", "7d8794", "6e6184", "8f6a35", "7a4438", "2a2420"]
+const EYES := ["6e4326", "9c6430", "4f9464", "3d84c8", "6bb4d2", "8c9fbc", "8a72c4", "c08c34", "a65638", "463428"]
 const CLOTH := ["e6e2d8", "23262e", "2c3a52", "46617f", "3f7f86", "44664f", "7f8a58", "c9a857", "b57a4c", "a4574c", "7d3230", "5a3148", "75628f", "c4a0a4", "6d5340", "b3966c", "868b91", "4a4f58", "575f42", "cfc6b2", "d8b23a", "c6d83c", "dd7a35", "9fbace", "b9a9c9", "c86b62", "8fae98", "323a3c"]
 const HAIR_N := ["Bald", "Buzz cut", "Messy", "Quiff", "Curtains", "Afro", "Dreads", "Long straight", "Bob", "Ponytail", "Bun", "Twin braids", "Big curls", "Mohawk", "Broccoli", "Slick back", "Mullet", "Side shave", "Side parting", "Loose waves", "Pixie", "Shaggy layers", "Thinning", "Set perm"]
 const TOP_N := ["T-shirt", "Hoodie", "Tracksuit top", "Shirt & tie", "Bomber jacket", "Tank top", "Jumper", "Long coat", "Polo", "Blazer", "Football shirt", "Work tabard", "Crop top", "Puffer", "Denim jacket", "Biker jacket", "Flannel overshirt", "Trench coat", "Raincoat", "Gilet", "Cardigan", "Blouse", "Hi-vis", "Fleece", "Parka", "Rollneck", "Stab vest", "Zip hoodie", "Open-neck shirt"]
@@ -99,14 +99,14 @@ static func random(r: RandomNumberGenerator) -> Dictionary:
 	var l := default()
 	l.sex = r.randi() % 2
 	l.height = r.randf(); l.weight = pow(r.randf(), 1.4); l.muscle = r.randf() * 0.8
-	l.skin = r.randi() % SKINS.size(); l.jaw = r.randf()
+	l.skin = [0, 0, 0, 1, 1, 1, 1, 10, 10, 10, 2, 2, 3, 11, 4, 5, 6, 7, 8, 9][r.randi() % 20]; l.jaw = r.randf()
 	l.eyes = r.randi() % EYE_N.size(); l.eye_col = r.randi() % 8; l.brow = r.randi() % 5; l.mouth = r.randf()
 	var age := r.randf() # students, workers, pensioners
 	l.hair = _of(r, [1, 2, 2, 3, 3, 4, 5, 6, 13, 14, 14, 15, 16, 18, 18, 21] if l.sex == 0 else [5, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 12, 17, 19, 19, 20, 21])
 	l.hair_col = [0, 0, 1, 1, 2, 2, 3, 4, 5, 7][r.randi() % 10] if r.randf() < .93 else 11 + r.randi() % 5
 	if age > .84: l.old = true
 	if age > .74: l.hair_col = 9 + r.randi() % 2; l.hair = _of(r, [0, 1, 15, 18, 22, 22] if l.sex == 0 else [8, 10, 20, 23, 23, 23])
-	l.beard = [0, 0, 1, 1, 2, 3, 4][r.randi() % 7] if l.sex == 0 else 0
+	l.beard = [0, 0, 0, 0, 1, 1, 1, 2, 3, 3, 4][r.randi() % 11] if l.sex == 0 else 0
 	l.detail = [0, 0, 0, 1, 3][r.randi() % 5]
 	l.makeup = 0 if l.sex == 0 else [0, 1, 1, 2, 0, 0][r.randi() % 6]
 	dress(l, r, 0 if age < .42 else (1 if age < .74 else 2))

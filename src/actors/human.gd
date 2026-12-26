@@ -49,7 +49,7 @@ func build(l: Dictionary) -> void:
 		if PAR[i] >= 0: skel.set_bone_parent(i, PAR[i])
 	mi = MeshInstance3D.new(); mi.name = "M"
 	skel.add_child(mi)
-	face = ShaderMaterial.new(); face.shader = Mats.shader("folk"); face.set_shader_parameter("marks", load("res://assets/people/folk_face.png")); face.set_shader_parameter("eyes", load("res://assets/people/folk_eyes.png"))
+	face = ShaderMaterial.new(); face.shader = Mats.shader("folk"); face.set_shader_parameter("marks", load("res://assets/people/folk_face.png")); face.set_shader_parameter("eyes", load("res://assets/people/folk_eyes.png")); face.set_shader_parameter("shade_map", load("res://assets/people/folk_shade.png")); face.set_shader_parameter("fringe_map", load("res://assets/people/folk_fringe.png"))
 	body = ShaderMaterial.new(); body.shader = Mats.shader("person"); body.set_shader_parameter("cloth", People.cloth()); body.set_shader_parameter("wear", People.wear_art())
 	if lod == 0: mh = MeshInstance3D.new(); mh.name = "F"; skel.add_child(mh); mh.skeleton = NodePath(".."); mh.extra_cull_margin = 1.0; mh.material_override = face
 	mi.skeleton = NodePath("..")
@@ -184,7 +184,7 @@ func _closer(d: float) -> void:
 		_task = WorkerThreadPool.add_task(func() -> void: var a := People.mesh(l, 0, true); var b := People.head(l); got.append_array([l, [a, b]]))
 	elif _near == 2 and far > NEAR + 2.5: _back()
 func _back() -> void: # plain version again
-	if _near == 2: mi.mesh = _far; _far = null; mh.queue_free(); mh = null; _w.clear(); for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if i == mi.mesh.get_surface_count() - 1 else body)
+	if _near == 2: mi.mesh = _far; _far = null; mh.queue_free(); mh = null; _w.clear(); face.set_shader_parameter("hf", Vector3.ZERO); for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if i == mi.mesh.get_surface_count() - 1 else body)
 	if _near > 0: closeups -= 1
 	_near = 0
 func _exit_tree() -> void:
@@ -199,6 +199,7 @@ func _process(d: float) -> void:
 	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3
 	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0
 	if mh == null: face.set_shader_parameter("blink", b); return
+	face.set_shader_parameter("hf", -(skel.global_transform.basis * skel.get_bone_global_pose(HEAD).basis).orthonormalized().z)
 	var want: Dictionary = MOODS[feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b); var own: float = [0.0, 0.0, 0.0, .40, -.45][look.brow]; if own > 0: want.angry = maxf(want.get("angry", 0.0), own)
 	elif own < 0: want.sad = maxf(want.get("sad", 0.0), -own)
 	if look.eyes in [2, 5]: want.blink = maxf(want.blink, .16)
@@ -207,12 +208,13 @@ func _process(d: float) -> void:
 		want[["A", "O", "A", "A", "O"][int(_vis) % 5]] = .30 + .40 * absf(sin(_vis * PI))
 	for i in People.man.feel.size():
 		var k: String = People.man.feel[i]; _w[k] = lerpf(_w.get(k, 0.0), want.get(k, 0.0), 1.0 - exp(-d * (60.0 if k == "blink" else 13.0))); mh.set_blend_shape_value(i, _w[k])
+	face.set_shader_parameter("shut", _w.get("blink", 0.0))
 	face.set_shader_parameter("gape", maxf(maxf(_w.get("A", 0.0), _w.get("O", 0.0)), maxf(_w.get("joy", 0.0), maxf(_w.get("smile", 0.0), _w.get("sad", 0.0)) * .5)))
 
 func _style_face() -> void:
 	var fem: bool = look.sex == 1; var hc := Color(Look.HAIRS[look.hair_col]); var sk := Color(Look.SKINS[look.skin]); var old: float = 1.0 if look.get("old", false) else 0.0
-	var f := {skin = sk, iris = Color(Look.EYES[look.eye_col]).lightened(.10), brow_col = hc.darkened(.34).lerp(Color("2a1f1c"), .25 if old == 0.0 else 0.0), hair_col = hc.darkened(.12), age = old,
+	var f := {skin = sk, iris = Color(Look.EYES[look.eye_col]), brow_col = hc.darkened(.34).lerp(Color("2a1f1c"), .25 if old == 0.0 else 0.0), hair_col = hc.darkened(.12), age = old,
 		freckles = 1.0 if look.detail == 1 else 0.0, scar = 1.0 if look.detail == 2 else 0.0, bruise = 1.0 if look.detail == 4 else 0.0, buzz = .85 if look.hair == 1 else 0.0,
 		stubble = 0.0 if fem else [0.0, 0.9, 0.35, 0.7, 0.2][look.beard], lipstick = [0.0, 0.75, 0.0, 0.85, 1.0][look.makeup], eyeshadow = [0.0, 0.0, 0.8, 0.9, 1.0][look.makeup],
-		fringe = 1.0 if look.hair in [2, 7, 8, 9, 10, 11, 12, 16, 18, 20, 21] else 0.0, lip = [Color("a04048"), Color("b8434d"), Color("a04048"), Color("c4203c"), Color("2a1020")][look.makeup], shadow_col = [Color.BLACK, Color.BLACK, Color("8a4fa8"), Color("c06a4a"), Color("1a1020")][look.makeup]}
+		shades = Vector2(look.hair + (24 if fem else 0) if look.hair > 1 and look.hat != 6 else -1, 48 + look.hat + (8 if fem else 0) if look.hat > 0 else -1), lip = [Color("a04048"), Color("b8434d"), Color("a04048"), Color("c4203c"), Color("2a1020")][look.makeup], shadow_col = [Color.BLACK, Color.BLACK, Color("8a4fa8"), Color("c06a4a"), Color("1a1020")][look.makeup]}
 	for k in f: face.set_shader_parameter(k, f[k])

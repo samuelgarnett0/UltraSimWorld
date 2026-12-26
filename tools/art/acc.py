@@ -92,10 +92,15 @@ def brim(pt, line, h, L, a, spread=62, drop=.02, curve=.016, th=.004, n=15):
     V = np.array(V) + EYE_; f = grid_faces(n, m) + [(a_ + n * m, c_ + n * m, b_ + n * m) for a_, b_, c_ in grid_faces(n, m)]; o = (m - 1) * n; f += [t for i in range(n - 1) for t in ((o + i, o + i + 1, o + i + 1 + n * m), (o + i, o + i + 1 + n * m, o + i + n * m))]; f = np.array(f); N = normals(V, f)
     if N[:n * m, 1].sum() < 0: f = f[:, ::-1]
     pt.add(V, f, one('head', len(V)), np.zeros((len(V), 2)), a=a, b=a, c=a, lay=PL)
+def knit(pt, L, col, h=.036, th=.0065, n=120): # turned-up ribbed cuff that follows the head
+    pr = [(.0, .0135), (-.05, .0165), (.06, .0165 + th), (.5, .0175 + th), (.94, .0165 + th), (1.05, .0165), (1.0, .0130)]; V = []
+    for f, d in pr:
+        for i_ in range(n): a = (360 * i_ / n + 180) % 360 - 180; e0 = L(a) - 3; q = H.on(a, e0 + np.degrees(h / .118) * f, d + (.0011 if i_ % 2 else -.0004) * (0 < f < 1)); V.append(q)
+    V = np.array(V) + EYE_; add(pt, V, grid_faces(n, len(pr), True), one('head', len(V)), col, out=V - EYE_ - [0, .05, .01])
 def hat(i, sex):
     pt = Part(); lvl = lambda f, b: (lambda az: f + (b - f) * (.5 - .5 * np.cos(np.radians(az))))
     if i == 1: # beanie
-        L = lvl(35, 3); cap_shell(pt, .022, L, HT, vol=lambda a, e, t: .016 * t ** 2 + .0016 * np.sin(np.radians(a) * 22) * (1 - t)); band(pt, L, .021, .024, .040, HT, th=.008); V = pt.V[-1]; b = Part(); s = H.Style(1); s.ball(np.array([0, .175, .012]), .024, 14, 9); f = np.array(s.T); add(pt, np.array(s.V) + EYE_, f, one('head', len(s.V)), SH2 if False else WHITE)
+        L = lvl(30, 1); cap_shell(pt, .0165, L, HT, vol=lambda a, e, t: .020 * t ** 1.6 + .0012 * np.sin(np.radians(a) * 30) * (1 - t)); knit(pt, L, HT); V = pt.V[-1]; b = Part(); s = H.Style(1); s.ball(np.array([0, .175, .012]), .024, 14, 9); f = np.array(s.T); add(pt, np.array(s.V) + EYE_, f, one('head', len(s.V)), SH2 if False else WHITE)
     if i == 2: # flat cap
         L = lvl(37, 2); cap_shell(pt, .018, L, HT, vol=lambda a, e, t: .020 * np.sin(np.pi * min(1, t * 1.6)) * (.5 + .5 * np.cos(np.radians(a))) - .018 * t ** 3); brim(pt, L, .019, .042, HT, spread=58, drop=.022)
     if i == 3: # baseball cap
@@ -136,7 +141,7 @@ def hat(i, sex):
 def glasses(i, sex):
     pt = Part(); fz = -.103; E = EYE_ + [0, -.0010 if sex == 'male' else -.0078, 0]; col = DARK
     def rim(P, a=DARK, r=.0021): tube(pt, np.array(P) + E, r, 'head', a, closed=True)
-    def lens(P, a, kind): P = np.array(P) + E; V = np.r_[P, [P.mean(0)]]; n = len(P); add(pt, V, [(n, k, (k + 1) % n) for k in range(n)], one('head', n + 1), a, kind, ol=1, out=np.tile([0, 0, -1.], (n + 1, 1)))
+    def lens(P, a, kind): P = np.array(P) + E; V = np.r_[P, [P.mean(0)]]; n = len(P); add(pt, V, [(n, k, (k + 1) % n) for k in range(n)], one('head', n + 1), a, kind, ol=1, out=np.tile([0, 0, -1.], (n + 1, 1))); q = V - V[-1]; pt.UV[-1] = np.c_[q[:, 0] / np.abs(q[:, 0]).max(), q[:, 1] / np.abs(q[:, 1]).max()]
     wrap = lambda x: fz + 3.2 * x * x
     if i in (1, 2, 3):
         for s in (1, -1):
@@ -173,4 +178,4 @@ if __name__ == '__main__':
         for n in ('trainers', 'hightops', 'boots', 'smart', 'sliders'): w(n, merge([shoe(n, sex, 'r'), shoe(n, sex, 'l')]))
         for i in range(1, 8): w(f'hat{i}', hat(i, sex))
         for i in range(1, 5): w(f'glasses{i}', glasses(i, sex))
-        for i in range(2, 5): w(f'beard{i}', beard(i, sex))
+        pass # beards: whisker.py

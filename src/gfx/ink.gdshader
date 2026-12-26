@@ -18,6 +18,8 @@ void fragment() {
 	float l = iz(SCREEN_UV - vec2(o.x, 0.0), k0, k1), r = iz(SCREEN_UV + vec2(o.x, 0.0), k0, k1), u = iz(SCREEN_UV - vec2(0.0, o.y), k0, k1), d = iz(SCREEN_UV + vec2(0.0, o.y), k0, k1);
 	float pw = 2.0 * w / (VIEWPORT_SIZE.y * abs(PROJECTION_MATRIX[1][1])); // width of the sample step at one metre
 	float ex = abs(l + r - 2.0 * c) / (c * pw), ey = abs(u + d - 2.0 * c) / (c * pw);
+	// a rounded thing turning away from us shows every little facet as a scratch: count a fold by its angle, not by how steep the picture of it is
+	float sx = min(abs(c - l), abs(r - c)) / (c * pw), sy = min(abs(c - u), abs(d - c)) / (c * pw), kg = mix(0.9, 0.12, smoothstep(2.0, 10.0, z)); ex /= 1.0 + kg * sx * sx; ey /= 1.0 + kg * sy * sy;
 	float zz = 1.0 / max(max(max(l, r), max(u, d)), c); // nearest surface here decides how far away the line is
 	float e = max(ex, ey);
 	float s = smoothstep(0.55, 1.35, e);

@@ -15,5 +15,11 @@ func _ready() -> void:
 		var h := Human.make(set_[i], int(E("LOD", "0"))); add_child(h); h.position = Vector3((i - (set_.size() - 1) * .5) * -gap, 0, 0); h.rotation_degrees.y = y; h.play(clips[i % clips.size()]); h.ap.seek(float(E("T", ".3")) * h.ap.current_animation_length, true); hs.append(h)
 		if E("FEEL", "") != "": h.express(E("FEEL", ""))
 	var c := Camera3D.new(); add_child(c); c.fov = float(cam[2]); c.position = Vector3(float(E("X", "0")), float(cam[1]) + .05, -float(cam[0])); c.look_at(Vector3(float(E("X", "0")), float(cam[1]), 0)); c.near = .1
-	for i in int(E("F", "24")): await get_tree().process_frame
-	await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/stage%s.png" % E("TAG", "")); print("LOG ok tris %dk" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000)); get_tree().quit()
+	var bl := E("BLINK", "").split(",", false);
+	for shot in maxi(1, bl.size()):
+		for i in int(E("F", "24")) if shot == 0 else 9:
+			for h in hs: if bl.size() > 0: h._blink = .075 * (2.0 - float(bl[shot])) + get_process_delta_time()
+			await get_tree().process_frame
+			RenderingServer.render_loop_enabled = E("DRAW", "0") == "1" or i > (int(E("F", "24")) if shot == 0 else 9) - 6 # undrawn waits are quick; needs --fixed-fps; remove if the game gets GPU particles
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/stage%s%s.png" % [E("TAG", ""), "_%d" % shot if bl.size() > 1 else ""])
+	print("LOG ok tris %dk" % (Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000)); get_tree().quit()

@@ -16,9 +16,10 @@ varying flat float kind;
 varying flat float layer;
 varying flat float cut; // metres across the sheet for tailored pieces, else 0
 varying float ao;
-varying float tint;
+varying flat float tint;
+varying float alp; // hair: how far along the lock
+varying float far;
 varying float cast;
-varying vec3 rn;
 float hh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
 float band(float x, float w) { float f = abs(fract(x) - 0.5); float a = fwidth(x) + 0.001; return smoothstep(w + a, w - a, f) * (1.0 - smoothstep(0.35, 1.0, a)) + 2.0 * w * smoothstep(0.35, 1.0, a); }
@@ -34,15 +35,23 @@ vec3 printed(vec3 c, vec2 u, float kind_, float z, vec3 k) { // cloth patterns i
 	if (kind_ < 9.5) { vec2 q = u * z; q.x += 0.5 * mod(floor(q.y), 2.0); vec2 o = fract(q) - 0.5; float e = fwidth(q.x) + 0.02; return mix(c, k, smoothstep(0.24 + e, 0.24 - e, length(o))); } // spots
 	float t = abs(fract(u.x * z * 0.5) * 2.0 - 1.0); return mix(c, k, band(u.y * z * 2.0 + t * 1.2, 0.22) * 0.45); // herringbone
 }
+float h1(float x) { return fract(sin(x * 91.7) * 4375.5); }
+float streaks(float x, float el, float id, float at_, float len) { // short pointed streaks in a ring round the head
+	float s = 0.0;
+	for (int i = 0; i < 2; i++) { float q = x * (1.6 + float(i) * 0.9) + id * (5.0 + float(i) * 7.0); float n = floor(q); float r = h1(n * 1.31 + id * 17.0 + float(i) * 3.7); float l = 1.0 - abs(fract(q) * 2.0 - 1.0); float d = abs(el - at_ - (r - 0.5) * 9.0 - x * 2.0) - len * (0.25 + r) * l; float e = fwidth(el) * 0.9 + 0.15; s = max(s, smoothstep(e, -e, d) * step(0.52, h1(n * 2.7 + id * 29.0 + float(i))) * smoothstep(0.30, 0.42, l)); }
+	return s;
+}
 void vertex() {
 	float k = floor(UV2.x + 0.5);
 	kind = floor(k / 64.0); layer = k - kind * 64.0;
 	slot = floor(COLOR * 255.0 + 0.5);
 	cut = UV2.y > 1.5 ? UV2.y - 2.0 : 0.0;
-	ao = COLOR.b; tint = COLOR.g; rn = NORMAL;
+	ao = COLOR.b; tint = COLOR.g; alp = COLOR.a; far = smoothstep(1.2, 5.0, -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z);
 	if (kind == 5.0) { // shirts under open jackets: held back so they never break through
 		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-		VERTEX += normalize(VERTEX - eye) * 0.012;
+		VERTEX += normalize(VERTEX - eye) * 0.030 * clamp(UV2.x - k, 0.0, 0.4); // none at all by the collar
+	} else if (kind == 1.0 && layer < 30.5) { // and skin always sits a little behind whatever covers it
+		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; VERTEX += normalize(VERTEX - eye) * 0.009 * smoothstep(1.475, 1.445, UV.y) * smoothstep(0.17, 0.13, abs(UV.x));
 	}
 }
 void fragment() {
@@ -71,45 +80,35 @@ void fragment() {
 	}
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float day = mix(1.0, 0.30, night); vec3 e = vec3(0.0); vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); float k = dot(wn, K);
 	ROUGHNESS = 1.0; SPECULAR = 0.0; METALLIC = 0.0; AO_LIGHT_AFFECT = 0.0; AO = mix(0.58, 1.0, smoothstep(0.10, 0.80, ao)) * mix(0.90, 1.02, wn.y * 0.5 + 0.5);
-	if (kind == 2.0) { // hair: soft masses, darker between the layers, a broken ring of light that is there in any weather
-		float id = tint, x = UV.x * 2.0 - 1.0; k += (ao - 1.0) * 1.1 + (fract(id * 7.31) - 0.5) * 0.30; float f = form(k, 0.10, 0.55); c *= mix(0.86, 1.16, tint) * mix(1.0, 1.12, smoothstep(0.2, 0.9, UV.y));
-		c = c * mix(vec3(0.50, 0.50, 0.66), vec3(1.20, 1.17, 1.13), f); AO = mix(0.52, 1.0, smoothstep(0.30, 0.92, ao));
-		vec3 hv = normalize(K + vw); float ring = dot(normalize(rn), hv); float saw = pow(1.0 - abs(fract(x * 0.9 + id * 5.0) * 2.0 - 1.0), 1.4); float w = 0.012 + 0.050 * saw * fract(id * 3.7); float rg = smoothstep(w + 0.012, w - 0.012, abs(ring - 0.90 + (fract(id * 11.3) - 0.5) * 0.05)) * step(0.18, fract(id * 23.1)) * smoothstep(0.55, 0.9, ao);
-		c += (c * 1.1 + vec3(0.050, 0.058, 0.070)) * rg * 0.62; e = rim(c, wn, K, nv, ao) * 0.7;
+	if (kind == 2.0) { // hair, drawn as Aethel's is: deep masses, a few pen strokes, pointed cool highlights
+		float along = alp, sid = tint, x = UV.x, el = UV.y * 90.0; float curl = step(0.05, along) * step(along, 0.08); float solid = step(0.08, along); if (fwidth(x) > 1.1 && solid > 0.5) discard;
+		vec3 hn = FRONT_FACING ? wn : -wn; if (!FRONT_FACING) NORMAL = -NORMAL; float t = (along - 0.1) / 0.9; float depth = smoothstep(0.34, 0.80, ao); float kk = dot(hn, K) * 0.5 + 0.5; vec3 c0 = c; float l0 = dot(c, vec3(0.3, 0.6, 0.1)); c *= mix(0.95 + 0.10 * sid, 1.0, far);
+		c *= mix(mix(vec3(0.46, 0.46, 0.60), vec3(0.62, 0.56, 0.62), l0), vec3(1.0), depth) * mix(mix(vec3(0.66, 0.66, 0.80), vec3(0.78, 0.72, 0.78), l0), vec3(1.14, 1.13, 1.10), smoothstep(0.30, 0.85, kk));
+		float fx = fwidth(x); float edge = fx * 0.8 + 0.015, fine = 1.0 - smoothstep(0.10, 0.45, fx); c *= 1.0 - 0.34 * smoothstep(0.80 - edge, 0.80 + edge, abs(x)) * fine;
+		float x0 = (h1(sid * 7.0) - 0.5) * 0.8, x1 = x0 + (sid < 0.5 ? 0.55 : -0.55); float w = 0.022 + fx * 0.6; float ln = max((1.0 - smoothstep(w, w * 2.0, abs(x - x0 * (1.0 - t * 0.5)))) * smoothstep(0.40, 0.52, t + h1(sid * 5.0) * 0.2) * step(0.45, h1(sid * 37.0)), (1.0 - smoothstep(w, w * 2.0, abs(x - x1))) * smoothstep(0.55, 0.65, t) * step(0.5, h1(sid * 13.0))); c *= 1.0 - 0.50 * ln * fine * step(t, 0.97) * solid;
+		float turn = dot(normalize(hn.xz + 1e-4), normalize(vw.xz + 1e-4)); float st = streaks(x, el, sid, 38.0 + (h1(sid * 3.0) - 0.5) * 12.0, 10.0) * step(0.40, h1(sid * 61.0)) * smoothstep(0.10, 0.65, turn) * smoothstep(0.62, 0.80, ao) * solid;
+		c = mix(c, min(c0 * 1.40 + mix(vec3(0.10, 0.14, 0.20), vec3(0.10, 0.09, 0.07), smoothstep(0.02, 0.35, l0)), vec3(0.98)) * (0.74 + 0.26 * kk), st * mix(0.75, 0.42, far)); if (curl > 0.5) { // a curl: round, darker to its edge, one drawn coil and a small crescent of light
+			vec2 q = UV; float r = length(q), g = fwidth(q.x) + fwidth(q.y); float fn = 1.0 - smoothstep(0.12, 0.40, g); float an = atan(q.y, q.x) + sid * 6.283; float turn_ = fract(an / 6.283); float rs = 0.16 + 0.62 * turn_; float lw = (0.030 + 0.045 * sin(turn_ * 3.14)) + g * 0.5; c = c0 * mix(0.95 + 0.10 * sid, 1.0, far) * mix(mix(0.46, 0.66, l0), 1.0, smoothstep(0.46, 0.86, ao)) * mix(0.72, 1.12, smoothstep(0.25, 0.80, kk));
+			c *= 1.0 - 0.42 * smoothstep(lw + g * 0.5, lw - g * 0.5, abs(r - rs)) * step(turn_, 0.94) * fn; float cr = smoothstep(0.10 + g, 0.10 - g, abs(r - 0.62)) * smoothstep(0.50, 0.75, dot(normalize(q + 1e-4), vec2(-0.45, -0.89))) * step(0.35, h1(sid * 13.0)) * smoothstep(0.45, 0.75, kk); c = mix(c, min(c0 * 1.35 + vec3(0.10, 0.11, 0.13), vec3(0.98)), cr * 0.55 * fn); }
+		e = rim(c, hn, K, nv, depth) * 0.8; AO = 1.0;
 	} else if (kind == 3.0) {
 		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
 		c = mix(c, vec3(0.95, 0.98, 1.0) * mix(1.0, 0.35, night), smoothstep(0.35, 0.40, r.y) * 0.75);
 	} else if (kind == 4.0) { // spectacle lens
-		vec3 r = (INV_VIEW_MATRIX * vec4(reflect(-VIEW, NORMAL), 0.0)).xyz;
-		float q = r.x + r.y * 0.7 - 0.1;
-		if (!(abs(q) < 0.055 || abs(q - 0.13) < 0.018)) discard;
+		float q = UV.x * 0.62 + UV.y * 0.78; if (!(abs(q - 0.42) < 0.10 || abs(q - 0.64) < 0.035) || length(UV) > 0.86) discard;
 	} else if (kind == 1.0) { // skin, with the shadow the head throws on the neck
-		if (layer > 30.5) { c = nails(c, UV); cast = 0.0; } else { float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0; cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09); }
-		k -= (1.0 - ao) * 0.35; k = mix(k, min(k, -0.35), cast); float f = form(k, 0.02, 0.62); e = rim(c, wn, K, nv, ao) * 0.6; c = skin_tone(c, f, k, 0.02);
+		c = min(c * vec3(1.055, 1.10, 1.18), vec3(1.0)); if (layer > 30.5) { c = nails(c, UV); cast = 0.0; } else { float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0; cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09); }
+		k = min(k - 0.10, layer > 30.5 ? 1.0 : (ao - 0.50) * 1.4); k = mix(k, min(k, -0.35), cast); float w = fwidth(k) * 0.8 + 0.012; float ed = smoothstep(-w * 2.0 - 0.012, 0.0, k) * (1.0 - smoothstep(0.0, w * 2.0 + 0.012, k)); e = rim(c, wn, K, nv, ao) * 0.35; c = skin_flat(c, smoothstep(-w, w, k), ed * 0.55);
 	} else {
-		k -= (1.0 - ao) * 0.60; float f = form(k, 0.05, 0.60); e = rim(c, wn, K, nv, ao); c = cloth_tone(c, f);
+		k -= (1.0 - ao) * 0.60; float f = form(k, 0.02, 0.80); e = rim(c, wn, K, nv, ao); c = cloth_tone(c, f);
 	}
 	ALBEDO = c;
 	EMISSION = mix(e * day, flash.rgb, flash.a);
 	if (flash.a > 0.0) ALBEDO = mix(ALBEDO, vec3(0.0), flash.a);
 }
-float h1(float x) { return fract(sin(x * 91.7) * 4375.5); }
 void light() {
 	float at = LIGHT_IS_DIRECTIONAL ? 1.0 - shade : ATTENUATION; float nl = dot(NORMAL, LIGHT); vec3 col;
-	if (kind == 2.0) {
-		float id = tint, x = UV.x * 2.0 - 1.0, t = UV.y; nl += (ao - 1.0) * 0.9 + (h1(id * 3.0) - 0.5) * 0.16; float aa = fwidth(nl) + 0.02;
-		float l = smoothstep(0.04 - aa, 0.04 + aa, nl) * 0.72 + smoothstep(0.35, 0.95, nl) * 0.40; float wx = fwidth(x) * 0.7 + 0.02;
-		float ink = smoothstep(0.90 - wx, 0.90 + wx, abs(x)) * 0.55 * step(0.38, h1(id * 61.0)); float x0 = (h1(id * 7.0) - 0.5) * 0.9;
-		ink = max(ink, (1.0 - smoothstep(0.05, 0.05 + wx, abs(x - x0))) * step(0.20 + 0.3 * h1(id * 5.0), t) * step(0.45, h1(id * 43.0)) * 0.8); ink *= 1.0 - smoothstep(0.10, 0.45, wx);
-		float saw = pow(1.0 - abs(fract(x * 1.1 + id * 5.0) * 2.0 - 1.0), 1.5); float el = degrees(asin(clamp(rn.y, -1.0, 1.0)));
-		float st = smoothstep(1.8, -1.8, abs(el - 46.0 - (h1(id * 11.0) - 0.5) * 10.0 - x * 3.0) - (3.0 + 9.0 * h1(id * 19.0)) * saw) * step(0.22, h1(id * 23.0));
-		col = vec3(l) * (1.0 - ink * 0.9) + (ALBEDO * 0.9 + vec3(0.16, 0.18, 0.21)) / max(ALBEDO, vec3(0.03)) * st * 0.30 * smoothstep(0.02, 0.30, nl) * (1.0 - ink);
-	} else if (kind == 1.0) {
-		float l = smoothstep(-0.02, 0.10, nl - (1.0 - ao) * 0.35) * (1.0 - cast * 0.85);
-		col = vec3(l) * mix(0.90, 1.04, smoothstep(0.2, 0.9, nl)) + vec3(0.30, 0.07, 0.04) * smoothstep(-0.30, 0.02, nl) * (1.0 - smoothstep(0.02, 0.22, nl)) * 0.55;
-	} else {
-		nl -= (1.0 - ao) * 0.55; float aa = fwidth(nl) + 0.02; float l1 = smoothstep(0.05 - aa, 0.05 + aa, nl), l2 = smoothstep(0.05, 0.75, nl);
-		col = vec3(l1 * 0.70 + l2 * 0.34);
-	}
+	if (kind == 2.0) col = vec3(smoothstep(-0.25, 0.75, nl) * mix(0.55, 1.0, smoothstep(0.34, 0.80, ao)));
+	else col = vec3(LIGHT_IS_DIRECTIONAL ? (kind == 1.0 ? 1.0 : mix(0.72, 1.0, smoothstep(-0.55, 0.35, nl))) : smoothstep(-0.30, 0.55, nl)); // light, shade and folds are drawn above; the sun sets how bright and what colour
 	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI * at * (LIGHT_IS_DIRECTIONAL ? SUN_SHARE : 1.0) * (1.0 - flash.a);
 }

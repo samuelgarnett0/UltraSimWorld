@@ -98,8 +98,15 @@ def one(P, **k): w = W0(len(P)); [w.__setitem__((slice(None), IX[b]), v) for b, 
 # ------------------------------------------------------------------ pieces
 class Garment:
     def __init__(s, F): s.F = F; s.parts = []; s.shared = {}
-    def add(s, c, wf, slots=(A, B2, WHITE), kind=0, uvof=None, roll=(), cols=2, rows=2, ao=1., deep=.030): # roll: which ends turn inwards
-        c.finish(); s.parts.append(dict(c=c, wf=wf, sl=slots, kind=kind, uvof=uvof, roll=roll, st=(rows, cols), ao=ao, deep=deep)); return c
+    def add(s, c, wf, slots=(A, B2, WHITE), kind=0, uvof=None, roll=(), cols=2, rows=2, ao=1., deep=.030, ride=0.): # roll: which ends turn inwards. ride: lies on whatever is already there, this far off it
+        c.finish(); ride and s.over(c, ride); s.parts.append(dict(c=c, wf=wf, sl=slots, kind=kind, uvof=uvof, roll=roll, st=(rows, cols), ao=ao, deep=deep)); return c
+    def over(s, c, gap): # a lapel or collar never sinks into the cloth below it
+        import trimesh; from scipy.ndimage import gaussian_filter, maximum_filter; V, T, n0 = [], [], 0
+        for p in s.parts:
+            if p['kind'] == 5: continue
+            q = p['c'].P; r, m = q.shape[:2]; i = np.arange(r * m).reshape(r, m); a, b, e, d = i[:-1, :-1].ravel(), i[:-1, 1:].ravel(), i[1:, 1:].ravel(), i[1:, :-1].ravel(); V.append(q.reshape(-1, 3)); T.append(np.r_[np.c_[a, b, e], np.c_[a, e, d]] + n0); n0 += r * m
+        if not V: return
+        M = trimesh.Trimesh(np.concatenate(V), np.concatenate(T), process=False); P = c.P.reshape(-1, 3); N = c.N.reshape(-1, 3); N = N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-9); O = P - N * .012; loc, ir, _ = M.ray.intersects_location(O, N, multiple_hits=True); t = np.full(len(P), -1.); h = np.einsum('ij,ij->i', loc - O[ir], N[ir]) if len(loc) else np.zeros(0); ok = h < .034; np.maximum.at(t, ir[ok], h[ok]); up = np.where(t >= 0, np.maximum(t - .012 + gap, 0), 0).reshape(c.P.shape[:2]); up = np.maximum(gaussian_filter(maximum_filter(up, 5), 1.6, mode='nearest'), up * .9); c.P = c.P + c.N * up[..., None]
     def mesh(s, rects):
         o = dict(V=[], N=[], UV=[], W=[], T=[], a=[], b=[], c=[], ao=[], kind=[]); n0 = 0; i = 0
         for p in s.parts:
@@ -189,7 +196,7 @@ def collar(gm, sh, y0=1.492, gap=.10, fall=.042, pt=.030, out=.0085, slots=(A, B
     m = 96; n = 13; u = np.linspace(-1, 1, m); th = PI + u * (PI - gap); au = np.abs(u); P = np.zeros((n, m, 3)); fr = ss(.62, 1., au)
     for i in range(n):
         v = i / (n - 1); y = y0 + stand * (np.sin(PI * min(v * 2.6, 1) * .5)) * (1 - .30 * fr) - (fall + pt * fr) * max(v - .16, 0) / .84; r = .0010 + out * (np.sin(PI * min(v / .30, 1) * .5)) + .006 * v; t2 = PI + u * (PI - gap - spread * fr * v); yy = y - .022 * fr - .004 * (1 - np.cos((u) * PI)) * 0; P[i] = sh.at(np.minimum(yy, 1.488), t2, r); P[i][:, 1] = yy
-    c = Cloth(P, False, np.broadcast_to(R(0, 0, -.005), P.shape) * [1, 0, 1] + P * [0, 1, 0] - [0, .03, 0], 1900); e = .0045; c.cv.stitch([(e, c.Ly - e * 1.2), (c.Lx - e, c.Ly - e * 1.2)]); [c.cv.stitch([(x, .02), (x, c.Ly - e)]) for x in (e, c.Lx - e)]; art and art(c); gm.add(c, lambda P, t: one(P, chest=.86, neck=.14), slots, kind, rows=1, cols=2, roll=('b',), deep=.006); return c
+    c = Cloth(P, False, np.broadcast_to(R(0, 0, -.005), P.shape) * [1, 0, 1] + P * [0, 1, 0] - [0, .03, 0], 1900); e = .0045; c.cv.stitch([(e, c.Ly - e * 1.2), (c.Lx - e, c.Ly - e * 1.2)]); [c.cv.stitch([(x, .02), (x, c.Ly - e)]) for x in (e, c.Lx - e)]; art and art(c); gm.add(c, lambda P, t: one(P, chest=.86, neck=.14), slots, kind, rows=1, cols=2, roll=('b',), deep=.006, ride=.0040); return c
 def stand(gm, sh, y0=1.462, h=.040, gap=.10, flare=.010, slots=(A, B2, WHITE), art=None, roll=.004, th=.0045): # upright collar
     m = 100; n = 12; u = np.linspace(-1, 1, m); t = PI + u * (PI - gap); au = np.abs(u); P = np.zeros((n, m, 3)); fr = ss(.55, 1., au)
     for i in range(n): v = 1 - i / (n - 1); y = y0 - .020 * fr + h * v * (1 - .10 * fr); q = sh.at(np.full(m, y0 - .020 * fr), t, .003 + flare * v ** 1.3 + roll * np.sin(PI * v)); P[i] = q; P[i][:, 1] = y

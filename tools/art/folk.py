@@ -25,8 +25,8 @@ def build2(sex):
     m = sex == 'male'; o = VRM(f'{SRC}/{FILES[sex]}').face(); V0 = o['V']; pt = lambda k, i=0: o['p'][k][i][0]; mid = lambda k: V0[np.unique(pt(k))]; ey = mid('EyeWhite')[:, 1].mean(); ex = np.abs(mid('EyeWhite')[:, 0]).mean(); chin = V0[np.unique(pt('Face'))][:, 1].min(); top = V0[np.unique(pt('Face'))][:, 1].max(); S = (.234 if m else .229) / (top + .007 - chin); lid = np.percentile(mid('FaceEyeline')[:, 2], 20)
     def fit(P, var={}): # sample space -> our head space (origin where the old eyes were)
         P = P - [0.0005 if m else .0004, 0, 0]; a = np.abs(P[:, 0]); y = P[:, 1] - ey; z = P[:, 2] - lid; P = np.c_[P[:, 0], y, z]
-        e = np.exp(-((a - ex) / .036) ** 6 - (y / .026) ** 4) * ss(.045, .02, z); ch = 1.04 if m else .67; P[:, 1] -= e * (y + .004) * (1 - ch); P[:, 0] += np.sign(P[:, 0]) * e * ((a - ex) * (.155 if m else .075) + (.0014 if m else .0010)) # eyes the size of Aethel's, long rather than tall
-        y = P[:, 1]; lo = np.clip(-y - .012, 0, 1); P[:, 1] -= lo * (.10 if m else .15); a = np.abs(P[:, 0]); P[:, 0] = np.sign(P[:, 0]) * (a * .95 - 3.6 * np.maximum(a - .040, 0) ** 2) * (1.0 if m else .97)
+        e = np.exp(-((a - ex) / .036) ** 6 - (y / .026) ** 4) * ss(.045, .02, z); ch = 1.17 if m else .79; P[:, 1] -= e * (y + .004) * (1 - ch); P[:, 0] += np.sign(P[:, 0]) * e * ((a - ex) * (.30 if m else .21) + (.0014 if m else .0010)) # eyes the size of Aethel's, long rather than tall
+        y = P[:, 1]; lo = np.clip(-y - .012, 0, 1); P[:, 1] -= lo * (.16 if m else .20); a = np.abs(P[:, 0]); P[:, 0] = np.sign(P[:, 0]) * (a * .95 - 3.6 * np.maximum(a - .040, 0) ** 2) * (1.0 if m else .97)
         n = g1(P[:, 0], 0, .011) * g1(P[:, 1], -.032, .013) * ss(.02, -.01, P[:, 2]); P[:, 2] -= n * (.0035 if m else .0005)
         P = P * S; return P + [0, -.0045 if m else -.0085, -.0835]
     V = fit(V0); D = {k: fit(V0 + sum(o['mo'][n] * w for n, w in e.items())) - V for k, e in MO.items()}
@@ -37,11 +37,12 @@ def build2(sex):
     rim_ = np.unique([k for k, c in E.items() if c == 1]); rim = [i for i in u if weld[i] in set(rim_)]; rim = np.array([i for i in rim if not (np.abs(V[i][0]) < .056 and -.075 < V[i][1] < .030 and V[i][2] < -.030)]) # outer edge, not the eye and mouth openings
     d = np.array([np.array(tree.find_nearest(Vector(V[i]))[0]) - V[i] for i in rim]); print(sex, 'rim', len(rim), 'gap mm', (np.linalg.norm(d, axis=1).mean() * 1000).round(1), 'max', (np.linalg.norm(d, axis=1).max() * 1000).round(1)); rt = cKDTree(V[rim]); dd, ii = rt.query(V[u], 8); w = 1 / (dd + .001) ** 2; w /= w.sum(1, keepdims=True); V[u] += (d[ii] * w[..., None]).sum(1) * ss(.034, .0, dd[:, 0])[:, None]
     out = dict(V=[], N=[], UV=[], P=[], T=[], M=[]); n0 = 0; low = []
-    def add(P, T, U, part, M, N=None, q=None):
+    def add(P, T, U, part, M, N=None, q=None, S=None):
         nonlocal n0
-        out['V'].append(P); out['T'].append(T + n0); out['UV'].append(U); out['P'].append(np.full(len(P), part)); out['M'].append(M); out['N'].append(normals(P, T) if N is None else N); low.append((n0, T + n0, q)); n0 += len(P)
+        out['V'].append(P); out['T'].append(T + n0); out['UV'].append(U); out['P'].append(np.full(len(P), part)); out['M'].append(M); out.setdefault('S', []).append(np.zeros(len(P)) if S is None else S); out['N'].append(normals(P, T) if N is None else N); low.append((n0, T + n0, q)); n0 += len(P)
     half = 0 if m else .5
     for k, part in PARTS:
+        if part in (3, 5, 6): continue # eyes_() makes these
         for i, (T, _) in enumerate(o['p'][k][:2 if k == 'Face' else 1]):
             ears = k == 'Face' and i == 1; u, inv = np.unique(T, return_inverse=True); F = inv.reshape(-1, 3); P = V[u].copy(); U = o['U'][u] % 1.00001; M = np.stack([D[x][u] for x in MO])
             if k == 'Face':
@@ -55,16 +56,54 @@ def build2(sex):
             else:
                 P = P - [0, .0045 if k == 'FaceBrow' and not m else 0, 0]; x, y, w, h = TX[k] if k in TX else ((0 if 'Eye' in k else .5), LN[sex][1] + (.125 * 1.5 if k == 'FaceEyelash' else 0), .5, .1875 if 'Eye' in k else .375); g = 3 / 2048
                 add(P, F, np.c_[x + g + U[:, 0] * (w - 2 * g), y + g + U[:, 1] * (h - 2 * g)], part, M, np.tile([0, 0, -1.], (len(P), 1)), {'EyeWhite': 40, 'FaceMouth': 0, 'EyeIris': 40, 'FaceEyeline': 90, 'FaceEyelash': 40, 'FaceBrow': 40}[k])
+    [add(*q) for q in eyes_(out, sex, D, V, o['U'], pt('EyeIris'))]
     ft = BVHTree.FromPolygons([Vector(v) for v in out['V'][0]], [tuple(t) for t in out['T'][0]]); cov = np.array([ft.ray_cast(Vector(p - n * .004), Vector(n), .035)[0] is not None for p, n in zip(sk, Ns)]); keep = ~cov[Ts].all(1); P = sk - Ns * np.where(cov, .0045, .0004)[:, None]
     c = compact2(P, Ts[keep], Ns); add(c[0], c[1], np.zeros((len(c[0]), 2)) + [half + .25, .30], 2, np.zeros((len(MO), len(c[0]), 3)), c[2], 160)
     Vv, Tt, Pp = np.concatenate(out['V']), np.concatenate(out['T']), np.concatenate(out['P']); x, y, z = Vv.T; a = np.abs(x); fr = ss(.03, -.03, z); O = np.zeros_like(x); exn = .0295
-    ch = dict(jaw=np.c_[x * .26 * g1(y, -.072, .034) * ss(.03, -.02, z), O, O], long=np.c_[O, -np.clip(-y - .020, 0, 1) * .16 - ss(.04, .12, y) * 0, O], nose=np.c_[x * .55 * g1(y, -.040, .010) * g1(x, 0, .014) * fr, O, -.0062 * g1(x, 0, .011) * g1(y, -.034, .013) * fr],
-        eye=np.c_[O, -(y - (-.0045 if m else -.0085)) * np.exp(-((a - exn) / .030) ** 6 - ((y + .005) / .019) ** 4) * fr * .34, O], tilt=np.c_[O, (a - exn) * .24 * np.exp(-((a - exn) / .034) ** 6 - ((y - .006) / .030) ** 4) * fr, O], full=np.c_[x * .13 * g1(y, -.052, .036) * ss(.05, -.02, z), -.004 * ss(-.075, -.10, y) * fr, -.003 * g1(y, -.095, .02) * fr])
+    ch = dict(jaw=np.c_[x * .15 * g1(y, -.072, .034) * ss(.03, -.02, z), O, O], long=np.c_[O, -np.clip(-y - .020, 0, 1) * .12 - ss(.04, .12, y) * 0, O], nose=np.c_[x * .55 * g1(y, -.040, .010) * g1(x, 0, .014) * fr, O, -.0062 * g1(x, 0, .011) * g1(y, -.034, .013) * fr],
+        eye=np.c_[O, -(y - (-.0045 if m else -.0085)) * np.exp(-((a - exn) / .030) ** 6 - ((y + .005) / .019) ** 4) * fr * .34, O], tilt=np.c_[O, (a - exn) * .24 * np.exp(-((a - exn) / .034) ** 6 - ((y - .006) / .030) ** 4) * fr, O], full=np.c_[x * .10 * g1(y, -.052, .036) * ss(.05, -.02, z), -.004 * ss(-.075, -.10, y) * fr, -.003 * g1(y, -.095, .02) * fr])
     # distance version: each layer thinned on its own
     T1 = [np.zeros((0, 3), int)]
     for (o0, T, q) in low:
         if q: T1.append(lean(Vv, T, q, np.concatenate(out['UV'])))
-    np.savez(f'{OUT}/folk_{sex}.npz', V=Vv, N=np.concatenate(out['N']), UV=np.concatenate(out['UV']), P=Pp, T=Tt, T1=np.concatenate(T1), M=np.concatenate(out['M'], 1), mn=list(MO), C=np.stack(list(ch.values())), cn=list(ch)); print('OK folk', sex, len(Vv), 'verts', len(Tt), 'tris', len(np.concatenate(T1)), 'far', Vv.min(0).round(3), Vv.max(0).round(3))
+    np.savez(f'{OUT}/folk_{sex}.npz', V=Vv, N=np.concatenate(out['N']), UV=np.concatenate(out['UV']), P=Pp, S=np.concatenate(out['S']), T=Tt, T1=np.concatenate(T1), M=np.concatenate(out['M'], 1), mn=list(MO), C=np.stack(list(ch.values())), cn=list(ch)); print('OK folk', sex, len(Vv), 'verts', len(Tt), 'tris', len(np.concatenate(T1)), 'far', Vv.min(0).round(3), Vv.max(0).round(3))
+def eyes_(out, sex, D, V, U0, IT):
+    """white, iris and lash lines, all grown from the edge of the lids so that nothing can show through them, open or shut"""
+    m = sex == 'male'; P, F, M = out['V'][0], out['T'][0], out['M'][0]; bk = list(MO).index('blink'); inv, rep = trimesh.grouping.unique_rows(P.round(6))[::-1][:2]; E = {}; res = []
+    rep_, inv_ = trimesh.grouping.unique_rows(P.round(6)); inv, rep = np.asarray(inv_), np.asarray(rep_)
+    for f in inv[F]:
+        for a, b in zip(f, np.roll(f, -1)): k = (min(a, b), max(a, b)); E[k] = E.get(k, 0) + 1
+    nb = {}; [(nb.setdefault(a, []).append(b), nb.setdefault(b, []).append(a)) for (a, b), c in E.items() if c == 1]; seen, loops = set(), []
+    for a in nb:
+        if a in seen: continue
+        L, c = [a], a; seen.add(a)
+        while True:
+            q = [b for b in nb[c] if b not in seen]
+            if not q: break
+            c = q[0]; seen.add(c); L.append(c)
+        q = P[rep[L]]; (.012 < abs(q[:, 0].mean()) < .050 and len(L) > 12 and -.030 < q[:, 1].mean() < .025) and loops.append(rep[L])
+    tr = BVHTree.FromPolygons([Vector(v) for v in P], [tuple(t) for t in F]); I_ = np.unique(IT); n = 26; sm = lambda A, k=1: A if k == 0 else sm(np.concatenate([A[:1], (A[:-2] + 2 * A[1:-1] + A[2:]) / 4, A[-1:]]), k - 1)
+    for L in loops:
+        q = P[L]; g = np.sign(q[:, 0].mean()); X = q[:, 0] * g; a, b = X.argmin(), X.argmax(); c1 = np.arange(a, a + ((b - a) % len(L)) + 1) % len(L); c2 = np.arange(a, a - ((a - b) % len(L)) - 1, -1) % len(L); up, lo = (c1, c2) if q[c1][:, 1].mean() > q[c2][:, 1].mean() else (c2, c1)
+        def samp(c): # evenly along the lid, with every expression
+            A = np.concatenate([q[c][None], np.stack([M[k][L[c]] for k in range(len(MO))])]); d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(q[c], axis=0), axis=1))]; t = np.linspace(0, d[-1], n); return sm(np.stack([[np.interp(t, d, A[k, :, j]) for j in range(3)] for k in range(len(A))]).transpose(2, 0, 1), 2)
+        T_, B_ = samp(up), samp(lo); print(sex, g, 'opening mm', np.ptp(X).round(4) * 1000, (T_[:, 0, 1] - B_[:, 0, 1]).max().round(4) * 1000, 'shut gap', (np.abs((T_[:, 0] + T_[:, 1 + bk] - B_[:, 0] - B_[:, 1 + bk])[:, 1]).max() * 1000).round(2))
+        vs = np.r_[-.10, np.linspace(0, 1, 7), 1.10]; G = np.stack([T_ * (1 - v) + B_ * v for v in vs], 1); ed = np.zeros((n, len(vs))); ed[:, [0, -1]] = 1; e0 = G[:1].copy(); e1 = G[-1:].copy(); e0[:, :, 0, 0] -= g * .0010; e1[:, :, 0, 0] += g * .0010; G = np.concatenate([e0, G, e1]); ed = np.pad(ed, ((1, 1), (0, 0)), constant_values=1); w, h = G.shape[:2]
+        G[:, :, 0, 2] += .0009 + .0026 * ed; G[:, :, 1 + bk, 2] += .0022; G = G.reshape(w * h, -1, 3); i, j = np.meshgrid(np.arange(w - 1), np.arange(h - 1), indexing='ij'); k = (i * h + j).ravel(); Q = np.r_[np.c_[k, k + 1, k + h + 1], np.c_[k, k + h + 1, k + h]]; nz = np.cross(G[Q[:, 1], 0] - G[Q[:, 0], 0], G[Q[:, 2], 0] - G[Q[:, 0], 0])[:, 2].sum(); Q = Q if nz < 0 else Q[:, ::-1]; mo = G[:, 1:].transpose(1, 0, 2); N = np.tile([0, 0, -1.], (len(G), 1)); v_ = np.tile(np.clip(vs, 0, 1), w)
+        res.append((G[:, 0], Q, np.c_[np.full(len(G), .125), (.40 + .5 * v_) * .25], 3, mo, N, 40))
+        iv = np.array([i for i in I_ if V[i][0] * g > 0]); A = np.linalg.lstsq(np.c_[V[iv][:, :2], np.ones(len(iv))], U0[iv] % 1.00001, rcond=None)[0]; uv = np.c_[G[:, 0, :2], np.ones(len(G))] @ A; gg = 3 / 2048; uv = np.c_[.25 + gg + uv[:, 0] * (.5 - 2 * gg), gg + uv[:, 1] * (.25 - 2 * gg)]; S_ = mo[bk][:, 1] * A[1, 1] * (.25 - 2 * gg)
+        res.append((G[:, 0] - [0, 0, .0002], Q, uv, 5, mo, N, 60, S_))
+        # upper lash: a brush line that swells towards the outer corner and flicks past it
+        ext = 4 if m else 5; dr = np.array([g, -.10 if m else .42, .42]); dr /= np.linalg.norm(dr); C = np.concatenate([T_] + [T_[-1:] + np.r_[[dr], np.zeros((len(MO), 3))][None] * (.0036 if m else .0054) * e / ext + (np.r_[[[0, .0010 * (e / ext) ** 2 * (0 if m else 1), 0]], np.zeros((len(MO), 3))][None]) for e in range(1, ext + 1)]); nn = len(C); t = np.r_[np.linspace(0, 1, n), 1 + np.arange(1, ext + 1) / ext * .16]
+        wd = np.interp(t, [0, .06, .30, .62, .90, 1.0, 1.08, 1.16], [.0006, .0018, .0034, .0044, .0050, .0044, .0024, .0001] if m else [.0005, .0016, .0032, .0043, .0052, .0050, .0028, .0001]); tn = np.gradient(sm(C[:, 0, :2], 3), axis=0); tn /= np.linalg.norm(tn, axis=1, keepdims=True); no = np.c_[-tn[:, 1], tn[:, 0]]; no *= np.sign(no[:, 1:]); R_ = []
+        for f in (-.42, .10, .58):
+            p = C.copy(); p[:, 1 + bk, :2] -= no * (wd * f)[:, None] * .42; p[:, 0, :2] += no * (wd * f)[:, None]; h_ = [tr.ray_cast(Vector((*x[:2], -.3)), Vector((0, 0, 1)))[0] for x in p[:, 0]]; zs = np.array([z[2] if z is not None and abs(z[2] - y) < .006 else y for z, y in zip(h_, p[:, 0, 2])]); p[:, 0, 2] = np.minimum(np.minimum(zs, p[:, 0, 2]), C[:, 0, 2]) - .0004; R_.append(p)
+        def strip(R_, count, part=6): K = np.stack(R_, 1); r = K.shape[1]; K = K.reshape(-1, 1 + len(MO), 3); i, j = np.meshgrid(np.arange(len(K) // r - 1), np.arange(r - 1), indexing='ij'); k = (i * r + j).ravel(); Q = np.r_[np.c_[k, k + 1, k + r + 1], np.c_[k, k + r + 1, k + r]]; nz = np.cross(K[Q[:, 1], 0] - K[Q[:, 0], 0], K[Q[:, 2], 0] - K[Q[:, 0], 0])[:, 2].sum(); return (K[:, 0], Q if nz < 0 else Q[:, ::-1], np.tile([.80, .20], (len(K), 1)), part, K[:, 1:].transpose(1, 0, 2), np.tile([0, 0, -1.], (len(K), 1)), count)
+        res.append(strip(R_, 70))
+        for t0, ln, a_, w0 in (((.93, .0030, .75, .0011),) if m else ((.84, .0036, 1.05, .0010), (.94, .0042, .80, .0012))): # single lashes by the corner
+            i0 = int(t0 * (n - 1)); c0 = C[i0]; d_ = np.array([g * np.cos(a_), np.sin(a_), .25]); pr = np.array([-d_[1], d_[0], 0]); s_ = np.linspace(0, 1, 5)[:, None]; mid = c0[0] + [0, wd[i0] * .5, -.0008] + d_ * s_ * ln + np.array([0, -.0006, 0]) * np.sin(np.pi * s_); hw = w0 * (1 - s_ ** 1.3) * .5 + .00004; res.append(strip([np.concatenate([(mid + pr * hw * z)[:, None], np.repeat(c0[None, 1:], 5, 0)], 1) for z in (-1, 1)], 0))
+        lt = np.linspace(0, 1, n); lw = np.interp(lt, [0, .30, .55, .85, 1], [.0, .00012, .0004, .0008, .0010]) * (1.2 if m else .9); res.append(strip([B_ + np.concatenate([np.c_[np.zeros(n), -lw * f + .0001, np.full(n, -.0004)][:, None], np.zeros((n, len(MO), 3))], 1) for f in (0, 1)], 24))
+    print(sex, 'eyes', len(loops)); return res
 def compact2(V, T, N): u = np.unique(T); r = np.zeros(len(V), int); r[u] = np.arange(len(u)); return V[u], r[T], N[u]
 import ctypes as ct, meshoptimizer.simplifier as _ms
 _z, _f, _u = ct.c_size_t, ct.POINTER(ct.c_float), ct.POINTER(ct.c_uint); SIMP = _ms.lib.meshopt_simplifyWithAttributes; SIMP.restype = _z # the wheel leaves the signature undeclared
@@ -109,6 +148,7 @@ def sheets():
     I = np.zeros((512, 1024, 4))
     for cx, s in ((251, 1), (773, -1)):
         X_, Y_ = (x - cx) / 118 * s, (y - 256) / 134; r = np.hypot(X_, Y_); m_ = r < 1.02; tone = .22 + .62 * ss(-.7, .75, Y_) + .30 * ss(.2, .8, Y_) * ss(1., .4, np.hypot(X_ / 1.1, (Y_ - .55) / .55)); tone *= 1 - .30 * np.exp(-((r - .60) / .038) ** 2); tone *= 1 - .22 * (np.abs(np.sin(np.arctan2(Y_, X_) * 9)) ** 14) * ss(.62, .66, r) * ss(.88, .84, r); tone *= 1 - .78 * ss(.84, .97, r); tone *= 1 - .5 * ss(-.35, -.85, Y_); hi = np.maximum(1 - ss(.82, 1.12, np.hypot((X_ + .36) / .21, (Y_ + .40) / .20)), .92 * (1 - ss(.8, 1.15, np.hypot((X_ - .50) / .24, (Y_ - .38) / .060)))); pu = 1 - ss(.88, 1.10, np.hypot(X_ / .33, (Y_ + .02) / .37)); q = np.stack([np.clip(tone, 0, 1), np.clip(hi, 0, 1), np.clip(pu, 0, 1), 1 - ss(.985, 1.02, r)], -1); I[m_] = q[m_]
+    I = np.load('/home/user/art/cache/iris.npy') / 255.; at[0:512, 0:512] = np.asarray(Image.open(GAME + '../hero/eyes.png').convert('RGBA').crop((0, 0, 512, 512))) / 255. # both drawn as Aethel's are
     at[0:512, 512:1536] = I
     mt = np.zeros((512, 512, 4)); mt[..., 3] = 1; mt[..., :3] = [.27, .10, .13]; mt[:256, :256, :3] = [.95, .94, .93]; t = np.asarray(VRM(f'{SRC}/{FILES["male"]}').img(VRM(f'{SRC}/{FILES["male"]}').face()['p']['FaceMouth'][0][1]).resize((512, 512))) / 255.; tg = t[:256, 256:, 0] > .60; mt[:256, 256:, :3] = np.where(tg[..., None], [.77, .38, .42], [.27, .10, .13]); at[0:512, 1536:] = mt
     for sex in ('male', 'female'):
