@@ -101,6 +101,7 @@ class Tile extends Button:
 	var k := ""; var i := 0; var own: Wardrobe; var h := 0.0
 	func _process(d: float) -> void: h = lerpf(h, 1.0 if button_pressed else 0.0, 1.0 - exp(-d * 20)); queue_redraw()
 	func _draw() -> void:
+		if size.x < 60.0: return
 		var f := own.set_of(k, i); var on: bool = f.keys().all(func(q): return int(own.fit.get(q, 0)) == int(f[q])); var nm: String = Look.OUTFITS[i][0] if k == "*" else (G.s.outfits[i][0] if k == "+" else Look.FIT[k][i][0]); var c := Wardrobe.cost(f); var r := Rect2(Vector2(2, 2), size - Vector2(4, 4)); var sk := 12.0
 		var q := PackedVector2Array([r.position + Vector2(sk, 0), Vector2(r.end.x, r.position.y), r.end - Vector2(sk, 0), Vector2(r.position.x, r.end.y)]); draw_colored_polygon(q, Color("16222e").lerp(Color("1f4552"), h) if not on else Color("17414c")); var n := f.size(); var j := 0
 		var cs := []

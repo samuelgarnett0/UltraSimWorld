@@ -67,8 +67,12 @@ static func random(r: RandomNumberGenerator) -> Dictionary:
 	l.makeup = 0 if l.sex == 0 else [0, 1, 1, 2, 0, 0][r.randi() % 6]
 	# it is April on the south coast: coats, jumpers, sensible shoes
 	l.top = [7, 7, 7, 13, 13, 4, 6, 6, 9, 1, 1, 2, 8][r.randi() % 13]
-	var warm := [18, 15, 14, 1, 2, 17, 5, 10, 16, 3, 8, 11, 19, 4]
-	l.top_col = warm[r.randi() % (9 if age > .5 else 14)]; l.top_col2 = [0, 19, 1, 16, 9, 3][r.randi() % 6]
+	var warm := [18, 5, 12, 1, 2, 17, 5, 10, 16, 3, 8, 11, 19, 4]
+	l.top_col = warm[r.randi() % (9 if age > .5 else 14)]
+	for i in 6: # never a top the colour of the person in it
+		var c := Color(CLOTH[l.top_col]); var k := Color(SKINS[l.skin]); if absf(c.h - k.h) < .09 and c.s > .2 and absf(c.v - k.v) < .45: l.top_col = [2, 17, 1, 18, 14, 5][i]
+		else: break
+	l.top_col2 = [0, 19, 1, 16, 9, 3][r.randi() % 6]
 	l.legs = [0, 0, 0, 4, 4, 2, 1][r.randi() % 7]
 	if l.sex == 1 and r.randf() < .30: l.legs = [6, 8, 8][r.randi() % 3]
 	l.legs_col = [1, 2, 3, 3, 17, 14, 2][r.randi() % 7]

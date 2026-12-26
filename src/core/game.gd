@@ -9,7 +9,7 @@ signal wanted_change()
 signal hour(h: int)
 
 const SAVE := "user://save.json"
-const SAVE_V := 2
+const SAVE_V := 3
 const MONTHS := ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 const DAYS := ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 var s := {}
@@ -290,6 +290,9 @@ func load_save() -> bool:
 		for id in b.props: b.bank += maxf(0.0, float(b.props[id].price) - float(b.props[id].mort))
 		b.props = {}; b.home = -1; b.furn = {}; b.pos = [0, 0, 0]; b.flags.erase("short"); b.flags.erase("wp"); b.seen = ""
 		for k in b.flags.keys(): if str(k).length() > 1 and str(k)[0] == "b" and str(k).substr(1).is_valid_int(): b.flags.erase(k)
+	if int(d.get("v", 1)) < 3 and not b.furn.is_empty(): # homes were redrawn: old furniture is refunded and the place comes furnished
+		for id in b.furn: for it in b.furn[id]: if DB.FURN.has(it[0]): b.bank += float(DB.FURN[it[0]][1])
+		b.furn = {}
 	b.v = SAVE_V
 	s = b; wanted = 0.0; charges.clear(); return true
 func _notification(w: int) -> void:

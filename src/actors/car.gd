@@ -4,7 +4,7 @@ extends CharacterBody3D
 
 const T := { # length, width, height, wheel r, wheelbase, top speed, accel, grip, price, name
 	hatch = [3.9, 1.72, 1.48, .31, 2.45, 27.0, 9.0, 1.0, 1400, "Corsair Nipper"], saloon = [4.6, 1.82, 1.42, .33, 2.75, 31.0, 10.0, 1.0, 5200, "Baxter 320"], van = [5.0, 1.98, 2.25, .34, 3.0, 23.0, 6.5, .85, 3600, "Tradesman 90"],
-	sport = [4.35, 1.90, 1.18, .34, 2.6, 42.0, 16.0, 1.25, 38000, "Lynx GTi-R"], suv = [4.7, 1.96, 1.78, .38, 2.8, 30.0, 9.5, .95, 17500, "Marquis Tor"], police = [4.6, 1.84, 1.46, .33, 2.75, 37.0, 14.0, 1.2, 0, "Police"], taxi = [4.6, 1.82, 1.42, .33, 2.75, 31.0, 10.0, 1.0, 0, "Taxi"]}
+	sport = [4.35, 1.90, 1.18, .34, 2.6, 42.0, 16.0, 1.25, 38000, "Lynx GTi-R"], suv = [4.7, 1.96, 1.78, .38, 2.8, 30.0, 9.5, .95, 17500, "Marquis Tor"], city = [3.5, 1.64, 1.53, .29, 2.36, 25.0, 8.0, .95, 900, "Pixie 1.0"], estate = [4.7, 1.84, 1.47, .33, 2.8, 30.0, 9.5, 1.0, 4300, "Baxter Tourer"], police = [4.6, 1.84, 1.46, .33, 2.75, 37.0, 14.0, 1.2, 0, "Police"], taxi = [4.6, 1.82, 1.42, .33, 2.75, 31.0, 10.0, 1.0, 0, "Taxi"]}
 const COLS := ["b3202f", "2a3560", "cfd6e4", "f4f1ea", "15151f", "19808a", "ffd23f", "5d6274", "2d6f5a", "d9772f", "6b2350", "7fb4d8"]
 static var _mesh := {}
 
@@ -31,134 +31,67 @@ var steer_in := 0.0
 var hand := false
 var siren: OmniLight3D
 var beams: MeshInstance3D
-var lightbar: MeshInstance3D
 var stuck := 0.0; var rev := 0.0; var replan := 0.0
 var owned := false
 var path := []
 var smoke: CPUParticles3D
 var sway := Vector2.ZERO; var sway_v := Vector2.ZERO; var alarm := 0.0; var honk := 0.0; var rocker: Node3D
 
+var L := {}                  # measurements from the modeller
+var lamps := Vector4.ZERO; var shells := []; var rolls := []; var lat := 0.0; var yawr := 0.0; var skid := 0.0; var bump := 0.0
+var wy := [0.0, 0.0, 0.0, 0.0]; var wv := [0.0, 0.0, 0.0, 0.0]; var ride := Vector3.ZERO; var ride_v := Vector3.ZERO; var acc := Vector2.ZERO; var was_v := 0.0
+static var info := {}; static var _mats := {}
+const RIMS := {hatch = "steel", city = "steel", saloon = "alloy", estate = "alloy", sport = "sport", suv = "tall", van = "van", police = "alloy", taxi = "steel"}
+
 static func make(tp: String, c := "") -> Car:
 	var v := Car.new(); v.type = tp; v.col = c if c != "" else COLS.pick_random(); v._build(); return v
+static func mats(tp: String) -> Array: # [close body, distant body, glass]
+	if not _mats.has(tp):
+		var o := []
+		for i in 3:
+			var m := ShaderMaterial.new(); m.shader = Mats.shader("car" if i < 2 else "carglass"); m.set_shader_parameter("mask", load("res://assets/cars/%s_m.png" % tp))
+			if i < 2: m.set_shader_parameter("sheet", load("res://assets/cars/%s.png" % tp)); m.set_shader_parameter("glyph", load("res://assets/cars/glyphs.png")); m.set_shader_parameter("far", float(i)); var l: Dictionary = info[tp]; m.set_shader_parameter("arch", Vector4(l.f, l.b, l.r, l.ra))
+			o.append(m)
+		_mats[tp] = o
+	return _mats[tp]
 
 func _build() -> void:
-	spec = T[type]; collision_layer = 2; collision_mask = 1 | 2; motion_mode = MOTION_MODE_FLOATING
+	if info.is_empty(): info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cars/cars.json"))
+	L = info[type]; spec = T[type].duplicate(); spec[0] = L.L; spec[1] = L.W; spec[2] = L.H; spec[3] = L.r; spec[4] = L.b - L.f; collision_layer = 2; collision_mask = 1 | 2; motion_mode = MOTION_MODE_FLOATING
 	var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(spec[1], 1.2, spec[0]); cs.shape = bx; cs.position.y = .85; add_child(cs)
-	rocker = Node3D.new(); add_child(rocker); body = Node3D.new(); rocker.add_child(body)
-	var key := type + col
-	if not _mesh.has(key): _mesh[key] = _shape()
-	var mi := MeshInstance3D.new(); mi.mesh = _mesh[key]; body.add_child(mi)
-	if not _mesh.has("w"): _mesh["w"] = _wheel()
+	rocker = Node3D.new(); add_child(rocker); body = Node3D.new(); rocker.add_child(body); var paint := Color(col) if type not in ["police", "taxi"] else (Color("e9edf0") if type == "police" else Color("2b3138")); var M := mats(type); lamps.w = float(randi() % 9000)
+	for lod in 2:
+		var am := Street.mesh("cars", type, lod); am.surface_set_material(0, M[lod]); if am.get_surface_count() > 1: am.surface_set_material(1, M[2])
+		var mi := MeshInstance3D.new(); mi.mesh = am; mi.set_instance_shader_parameter("col", paint); body.add_child(mi); shells.append(mi)
+		if lod == 0: mi.visibility_range_end = 34.0
+		else: mi.visibility_range_begin = 34.0
+	var rim := Street.mesh("cars", "wheel_" + RIMS[type]); rim.surface_set_material(0, M[0])
 	for i in 4:
-		var p := Node3D.new(); p.position = Vector3(spec[1] * .5 - .10 if i % 2 == 0 else -spec[1] * .5 + .10, spec[3], (-spec[4] if i < 2 else spec[4]) * .5); add_child(p)
-		var w := MeshInstance3D.new(); w.mesh = _mesh["w"]; w.scale = Vector3(1, spec[3] / .33, spec[3] / .33); p.add_child(w); wheels.append([p, w])
+		var p := Node3D.new(); var sd := 1.0 if i % 2 == 0 else -1.0; p.position = Vector3(L.tw * sd, L.r, L.f if i < 2 else L.b); add_child(p); var r := Node3D.new(); p.add_child(r)
+		var w := MeshInstance3D.new(); w.mesh = rim; var k: float = L.r / .33; w.scale = Vector3(k * (1.12 if type == "sport" else 1.0), k, k); w.rotation.y = 0.0 if sd > 0 else PI; w.visibility_range_end = 34.0; r.add_child(w); wheels.append([p, r])
 	beams = MeshInstance3D.new()
 	if not _mesh.has("beam"):
 		var m := MK.new(); m.quad(Vector3(-2.4, .06, -2.0), Vector3(2.4, .06, -2.0), Vector3(3.4, .06, -13), Vector3(-3.4, .06, -13), Color("fff0c0"), [Vector2(.1, .5), Vector2(.9, .5), Vector2(.9, 0), Vector2(.1, 0)], Vector3.UP); _mesh["beam"] = m.commit(Mats.named("glow"))
 	beams.mesh = _mesh["beam"]; beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(beams); beams.visible = false
-	if type == "police":
-		siren = OmniLight3D.new(); siren.position.y = 1.9; siren.omni_range = 9; siren.light_energy = 0; siren.light_color = Color("2f6bff"); add_child(siren)
-		lightbar = MeshInstance3D.new(); var m := MK.new(); m.kind = 5; m.box(Vector3(0, 0, 0), Vector3(1.15, .13, .28), Color("2f6bff")); lightbar.mesh = m.commit(Mats.toon(0.0)); lightbar.position = Vector3(0, spec[2] + .06, .1); lightbar.visible = false; body.add_child(lightbar)
-
-func _wheel() -> ArrayMesh:
-	var m := MK.new(); m.cyl(Vector3(-.11, 0, 0), Vector3(.11, 0, 0), .33, .33, 14, Color("1a1b26"))
-	for s: float in [-1.0, 1.0]:
-		m.cyl(Vector3(.112 * s, 0, 0), Vector3(.120 * s, 0, 0), .21, .20, 12, Color("aeb6c8"))
-		for q in 5: m.box(Vector3(.122 * s, sin(q * TAU / 5) * .12, cos(q * TAU / 5) * .12), Vector3(.01, .07, .07), Color("3a3f52"))
-	return m.commit(Mats.toon(0.0))
-
-func _shape() -> ArrayMesh:
-	var m := MK.new(); var L: float = spec[0]; var W: float = spec[1]; var H: float = spec[2]; var r: float = spec[3]
-	var c := Color(col) if type != "police" else Color("f4f6fa"); var g := Color("1b2740"); var hw := W * .5
-	var z := L * .5; var sill := .24; var belt := .86 if type != "suv" else 1.0; var pr: Array # side profile: z, top
-	match type:
-		"van": pr = [[-z, .62], [-z + .12, .95], [-z + .75, 1.12], [-z + 1.45, H], [z - .08, H], [z, H - .1]]
-		"sport": pr = [[-z, .48], [-z + .25, .62], [-z + 1.55, .80], [-z + 2.2, H], [-z + 3.0, H], [z - .35, .86], [z, .78]]
-		"hatch": pr = [[-z, .60], [-z + .12, .80], [-z + .92, .94], [-z + 1.55, H], [z - .75, H], [z - .12, .95], [z, .70]]
-		"suv": pr = [[-z, .72], [-z + .14, .98], [-z + 1.1, 1.10], [-z + 1.7, H], [z - .45, H], [z - .1, 1.1], [z, .8]]
-		_: pr = [[-z, .56], [-z + .15, .76], [-z + 1.25, .92], [-z + 1.95, H], [z - 1.45, H], [z - .72, .98], [z - .06, .92], [z, .66]]
-	var half := func(y: float) -> float: # tumblehome
-		return hw * (1.0 if y <= belt else lerpf(1.0, .80 if type != "van" else .95, clampf((y - belt) / (H - belt), 0, 1)))
-	m.kind = 3
-	var top_at := func(q: float) -> float:
-		for i in pr.size() - 1: if q <= pr[i + 1][0]: return lerpf(pr[i][1], pr[i + 1][1], (q - pr[i][0]) / (pr[i + 1][0] - pr[i][0]))
-		return pr[-1][1]
-	# lower body slab with arches, sliced along z
-	var zs := []; var n := 26
-	for i in n + 1: zs.append(lerpf(-z, z, float(i) / n))
-	for p in pr: zs.append(p[0])
-	zs.sort()
-	for i in zs.size() - 1:
-		var a: float = zs[i]; var b: float = zs[i + 1]
-		if b - a < .004: continue
-		var ta: float = minf(top_at.call(a), belt); var tb: float = minf(top_at.call(b), belt)
-		var arch := func(q: float) -> float:
-			var o := sill
-			for s: float in [-1.0, 1.0]: var dx := absf(q - s * spec[4] * .5); if dx < r + .07: o = maxf(o, r + sqrt(maxf(0, (r + .07) * (r + .07) - dx * dx)) * .98)
-			return o
-		var ba: float = minf(arch.call(a), ta - .05); var bb: float = minf(arch.call(b), tb - .05)
-		var na := hw * (1.0 - .10 * smoothstep(.80, 1.0, absf(a) / z)); var nb := hw * (1.0 - .10 * smoothstep(.80, 1.0, absf(b) / z))
-		var cc := c
-		if type == "police": cc = c
-		for s: float in [-1.0, 1.0]:
-			var q := [Vector3(na * s, ba, a), Vector3(nb * s, bb, b), Vector3(nb * s, tb, b), Vector3(na * s, ta, a)]
-			if s < 0: m.quad(q[0], q[1], q[2], q[3], cc)
-			else: m.quad(q[1], q[0], q[3], q[2], cc)
-		if top_at.call((a + b) * .5) <= belt + .02 or true: m.quad(Vector3(-na, ta, a), Vector3(-nb, tb, b), Vector3(nb, tb, b), Vector3(na, ta, a), c.darkened(.04))
-		m.quad(Vector3(na, ba, a), Vector3(nb, bb, b), Vector3(-nb, bb, b), Vector3(-na, ba, a), Color("15151f"))
-	for s: float in [-1.0, 1.0]: # nose and tail caps
-		var tt: float = pr[0][1] if s < 0 else pr[-1][1]; var w2 := hw * .90
-		if s < 0: m.quad(Vector3(w2, sill, -z), Vector3(-w2, sill, -z), Vector3(-w2, minf(tt, belt), -z), Vector3(w2, minf(tt, belt), -z), c)
-		else: m.quad(Vector3(-w2, sill, z), Vector3(w2, sill, z), Vector3(w2, minf(tt, belt), z), Vector3(-w2, minf(tt, belt), z), c)
-	# greenhouse
-	var gh := pr.filter(func(p): return p[1] > belt - .02); var zz := []
-	for p in gh: zz.append(p)
-	var f0 := [zz[0][0], belt]; var f1 := [zz[-1][0], belt]
-	for i in pr.size() - 1:
-		if pr[i][1] < belt and pr[i + 1][1] >= belt: f0 = [lerpf(pr[i][0], pr[i + 1][0], (belt - pr[i][1]) / (pr[i + 1][1] - pr[i][1])), belt]
-		if pr[i][1] >= belt and pr[i + 1][1] < belt: f1 = [lerpf(pr[i][0], pr[i + 1][0], (belt - pr[i][1]) / (pr[i + 1][1] - pr[i][1])), belt]
-	var line := [f0] + zz.filter(func(p): return p[1] > belt + .001 and p[0] > f0[0] and p[0] < f1[0]) + [f1]
-	for i in line.size() - 1:
-		var a: Array = line[i]; var b: Array = line[i + 1]; var ha: float = half.call(a[1]); var hb: float = half.call(b[1])
-		var roofy: bool = absf(a[1] - H) < .12 and absf(b[1] - H) < .12; var bonnet: bool = maxf(a[1], b[1]) < belt + .28 and type != "sport"
-		var glass: bool = not roofy and not bonnet
-		var cc := g if glass else c
-		m.quad(Vector3(-ha, a[1], a[0]), Vector3(-hb, b[1], b[0]), Vector3(hb, b[1], b[0]), Vector3(ha, a[1], a[0]), cc)
-		if glass: # pillars
-			for s: float in [-1.0, 1.0]:
-				var o := Vector3(0, .012, -.012 if i == 0 else .012); var pw := .07
-				var A := Vector3(ha * s, a[1], a[0]) + o; var B := Vector3(hb * s, b[1], b[0]) + o; var iw := Vector3(-pw * s, 0, 0)
-				if s < 0: m.quad(A, B, B + iw, A + iw, c)
-				else: m.quad(A + iw, B + iw, B, A, c)
-		for s: float in [-1.0, 1.0]:
-			var q := [Vector3(hw * s, belt, a[0]), Vector3(hw * s, belt, b[0]), Vector3(hb * s, b[1], b[0]), Vector3(ha * s, a[1], a[0])]
-			var sidec := g if not (type == "van" and a[0] > -.2) else c
-			if s < 0: m.quad(q[0], q[1], q[2], q[3], sidec)
-			else: m.quad(q[1], q[0], q[3], q[2], sidec)
-			if roofy and type != "van": # B pillar + gutter
-				var mz: float = lerpf(a[0], b[0], .5)
-				m.box(Vector3((hw + half.call(H)) * .5 * s + .004 * s, (belt + H) * .5, mz), Vector3(.05 + (hw - half.call(H)), H - belt, .09), c)
-			if roofy: m.box(Vector3(half.call(H) * s, H - .03, (a[0] + b[0]) * .5), Vector3(.06, .07, b[0] - a[0] + .1), c)
-	# trim: lights, plates, bumpers, handles, mirrors
-	m.kind = 0
-	for s: float in [-1.0, 1.0]:
-		m.kind = 4; m.box(Vector3(s * hw * .66, minf(pr[0][1], belt) - .10, -z - .005), Vector3(.38, .13, .06), Color("fff4d8")); m.box(Vector3(s * hw * .72, minf(pr[-1][1], belt) - .10, z + .005), Vector3(.30, .15, .06), Color("ff2f3f")); m.kind = 0
-		m.box(Vector3(s * (hw + .10), belt + .06, -z + 1.75 if type != "van" else -z + 1.25), Vector3(.16, .12, .08), c.darkened(.2)); m.box(Vector3(s * (hw + .005), belt - .14, .25), Vector3(.03, .03, .16), Color("15151f"))
-		m.box(Vector3(s * (hw + .002), .52, -.42), Vector3(.012, .62, .015), Color("15151f")); m.box(Vector3(s * (hw + .002), .52, .62), Vector3(.012, .62, .015), Color("15151f"))
-	m.box(Vector3(0, .34, -z - .02), Vector3(W * .86, .16, .10), Color("23252f")); m.box(Vector3(0, .34, z + .02), Vector3(W * .86, .16, .10), Color("23252f"))
-	m.box(Vector3(0, .44, -z - .075), Vector3(.52, .115, .012), Color("f4f1ea")); m.box(Vector3(0, .56, z + .045), Vector3(.52, .115, .012), Color("ffd23f"))
-	if type == "police":
-		for s: float in [-1.0, 1.0]:
-			for q in 12: m.box(Vector3(s * (hw + .006), .60 + (q % 2) * .15, -z + .75 + int(q / 2) * .56), Vector3(.012, .15, .28), Color("1f4fd0")); m.box(Vector3(s * (hw + .006), .60 + (q % 2) * .15, -z + 1.03 + int(q / 2) * .56), Vector3(.012, .15, .28), Color("e8ff3a"))
-		m.box(Vector3(0, H + .05, .1), Vector3(1.2, .10, .30), Color("23407a"))
-	if type == "taxi": m.kind = 4; m.box(Vector3(0, H + .09, .1), Vector3(.5, .16, .2), Color("ffd23f"))
-	return m.commit(Mats.toon(0.006))
+	if type == "police": siren = OmniLight3D.new(); siren.position.y = 1.9; siren.omni_range = 9; siren.light_energy = 0; siren.light_color = Color("2f6bff"); add_child(siren)
+	_lamp()
+func _lamp() -> void: for q in shells: q.set_instance_shader_parameter("lamp", lamps)
 
 # ------------------------------------------------------------------ driving
 func set_driver(h: Human) -> void:
 	driver = h; if h == null: return
-	h.reparent(body, false) if h.get_parent() else body.add_child(h)
-	h.transform = Transform3D(Basis().scaled(Vector3.ONE * .9), Vector3(spec[1] * .21, (.42 if type != "sport" else .22) - .45 * .9 + (.25 if type in ["van", "suv"] else 0.0) - .06, .08 if type != "van" else -.75)); h.play("drive")
+	if h.get_parent(): h.reparent(body, false)
+	else: body.add_child(h)
+	h.transform = seat(); h.play("drive")
+func seat() -> Transform3D: return Transform3D(Basis().scaled(Vector3.ONE * .9), Vector3(L.seat[0], float(L.seat[1]) - .47, float(L.seat[2]) + .02))
+func _face() -> Dictionary:
+	var r := RandomNumberGenerator.new(); r.randomize(); var l := Look.random(r); l.hat = 0
+	if type == "police": l.merge({top = 4, top_col = 1, top_col2 = 7, legs = 4, legs_col = 1, shoes = 2, shoes_col = 1, hat = 7, beard = 0, glasses = 0}, true)
+	return l
+## Somebody at the wheel of the cars you can see into. Made once, sat still, and only drawn close by.
+func crew(d: float) -> void:
+	if driver == null and d < 26.0: set_driver(Human.make(_face(), 1))
+	if driver and is_instance_valid(driver): driver.visible = d < 32.0
 
 func enter_traffic(tw: Town, a: int, b: int, tt: float) -> void:
 	town = tw; mode = "traffic"; node_a = a; node_b = b; elen = town.nodes[a].distance_to(town.nodes[b]); t = tt * elen; cruise = randf_range(7.5, 11.5); _lane()
@@ -175,7 +108,7 @@ func traffic_step(dt: float, blockers: Array) -> void:
 		if o == self or not is_instance_valid(o): continue
 		var r: Vector3 = o.global_position - global_position; var ahead := r.dot(f)
 		if ahead > 0.0 and ahead < 4.0 + speed * 1.1 and absf(r.dot(global_basis.x)) < 1.7 and absf(r.y) < 2.0: want = minf(want, maxf(0.0, (ahead - 4.6) * 1.3)); if ahead < 5.0: want = 0.0
-	speed = move_toward(speed, want, (6.0 if want > speed else 16.0) * dt); stuck = stuck + dt if speed < .3 else 0.0
+	braking = want < speed - .4; acc = acc.lerp(Vector2(0, (2.5 if want > speed + .3 else (-6.0 if braking else 0.0))), 1.0 - exp(-dt * 5.0)); speed = move_toward(speed, want, (3.4 if want > speed else 11.0) * dt); stuck = stuck + dt if speed < .3 else 0.0
 	t += speed * dt
 	if t >= elen - 3.0:
 		var opts := []
@@ -187,36 +120,59 @@ func traffic_step(dt: float, blockers: Array) -> void:
 	var pos := global_position.lerp(p, 1.0 - exp(-dt * 7.0)); pos.y = Town.height(pos.x, pos.z)
 	var mv := pos - global_position; global_position = pos
 	if mv.length() > .004: rotation.y = lerp_angle(rotation.y, atan2(-mv.x, -mv.z), 1.0 - exp(-dt * 6.0))
-	_spin(dt, angle_difference(rotation.y, atan2(-d.x, -d.z)))
+	_spin(dt, -angle_difference(rotation.y, atan2(-d.x, -d.z)) * .8)
+	if near: acc.x = lerpf(acc.x, -angle_difference(rotation.y, atan2(-d.x, -d.z)) * speed * 1.4, dt * 4.0); _springs(dt)
 
 func drive_step(dt: float, skill := 1) -> float:
-	## Arcade handling with a drift window. Returns impact speed.
-	var top: float = spec[5] * (1.1 if skill >= 35 else 1.0) * clampf(.4 + hp / 100.0, .4, 1.0); var acc: float = spec[6]; var grip: float = spec[7] * (1.15 if skill >= 10 else 1.0)
-	var off := not Town.on_road(global_position.x, global_position.z); if off: top *= .72
-	if throttle > 0: speed = move_toward(speed, top * throttle, acc * (1.0 - .6 * clampf(speed / top, 0, 1)) * dt * (2.6 if speed < 0 else 1.0))
-	elif brake > 0: speed = move_toward(speed, -8.0, (24.0 if speed > 0 else 6.0) * dt)
-	else: speed = move_toward(speed, 0, 3.5 * dt)
-	if speed > top: speed = move_toward(speed, top, 12 * dt)
-	if hand: speed = move_toward(speed, 0, 9 * dt)
-	steer = lerpf(steer, steer_in, 1.0 - exp(-dt * 9.0))
-	var sp := absf(speed); var turn := steer * lerpf(2.4, 1.15, clampf(sp / 32.0, 0, 1)) * clampf(sp / 5.0, 0, 1) * signf(speed) * (1.45 if hand else 1.0)
-	rotation.y -= turn * dt
-	var want_slip := steer * clampf((sp - 9.0) / 16.0, 0, 1) * (.75 if hand else .22) / grip
-	slip = lerpf(slip, want_slip, 1.0 - exp(-dt * (6.0 if hand else 4.0)))
-	var fwd := -global_basis.z.rotated(Vector3.UP, slip); velocity = fwd * speed; var before := sp
+	## Weight, grip and springs. The tyres can only do so much at once: turn too hard or yank the handbrake and the back steps out. Returns impact speed.
+	var top: float = spec[5] * (1.1 if skill >= 35 else 1.0) * clampf(.4 + hp / 100.0, .4, 1.0); var pull: float = spec[6] * .86; var mu: float = spec[7] * (1.12 if skill >= 10 else 1.0) * 11.5
+	var off := not firm and not Town.on_road(global_position.x, global_position.z); if off: top *= .72; mu *= .80
+	if damp > .3: mu *= .86
+	var sp := absf(speed); var gear := fmod(sp / maxf(top, 1.0) * 4.6, 1.0); var a := 0.0
+	if throttle > 0: a = pull * throttle * (1.0 - pow(clampf(sp / top, 0, 1), 1.6)) * (.80 + .28 * sin(gear * PI)) * (2.2 if speed < -.5 else 1.0) * smoothstep(-.4, 1.2, sp + .5)
+	elif brake > 0: a = -(15.0 * spec[7] if speed > .2 else 4.5 * clampf(1.0 + speed / 7.0, 0, 1))
+	if throttle <= 0 and brake <= 0: a = -signf(speed) * minf(1.3 + sp * .05, sp / maxf(dt, .001))
+	if sp > top: a = -signf(speed) * 6.0
+	if hand and sp > .1: a -= signf(speed) * minf(6.5, sp / maxf(dt, .001))
+	speed += a * dt
+	# steering: quick at a crawl, calm at speed, and it unwinds faster than it winds on
+	var want := steer_in * signf(1.0) * (absf(steer_in) * .45 + .55); steer = lerpf(steer, want, 1.0 - exp(-dt * (6.0 if absf(want) > absf(steer) else 9.5)))
+	var lock := lerpf(.62, .13, clampf(sp / 26.0, 0, 1)) * (1.25 if hand else 1.0); var ask := speed * tan(steer * lock) / float(spec[4]); var most := mu / maxf(sp, 3.0) * (1.95 if hand else 1.06)
+	ask = clampf(ask, -most, most); yawr = lerpf(yawr, ask, 1.0 - exp(-dt * (5.0 if hand else 8.5))); var dy := yawr * dt; rotation.y -= dy
+	var u := speed * cos(dy) - lat * sin(dy); var v := lat * cos(dy) - speed * sin(dy) # the car turned; its momentum has not yet
+	var hold := mu * (.33 if hand else 1.0) * dt; skid = move_toward(skid, clampf((absf(v) - 1.6) / 4.0, 0, 1), dt * 5.0); v = move_toward(v, 0.0, hold + absf(v) * (.6 if hand else 3.2) * dt); speed = u; lat = v; slip = atan2(lat, maxf(absf(speed), .5))
+	var fwd := -global_basis.z; velocity = fwd * speed + global_basis.x * lat; velocity.y = 0.0; var before := velocity.length(); var dir := velocity.normalized()
 	move_and_slide(); var impact := 0.0
-	if get_slide_collision_count() > 0:
-		for i in get_slide_collision_count():
-			var n := get_slide_collision(i).get_normal(); if absf(n.y) > .7: continue
-			var hit := absf(fwd.dot(n)) * before; impact = maxf(impact, hit)
-			var other := get_slide_collision(i).get_collider()
-			if other is Car and hit > 3.0: other.speed = 0.0; other.global_position -= n * .15; other.hp -= hit * .8
-		if impact > 1.0: speed *= 1.0 - clampf(impact / maxf(before, .1), 0, .85)
-	var g := Town.height(global_position.x, global_position.z); global_position.y = lerpf(global_position.y, g, 1.0 - exp(-dt * 14.0))
+	for i in get_slide_collision_count():
+		var n := get_slide_collision(i).get_normal(); if absf(n.y) > .7: continue
+		var hit := absf(dir.dot(n)) * before; impact = maxf(impact, hit); var other := get_slide_collision(i).get_collider()
+		if other is Car and hit > 3.0: other.speed = 0.0; other.global_position -= n * .15; other.hp -= hit * .8; other.rock(-n, hit)
+		if hit > 1.0: var loc := global_basis.inverse() * n; lat += loc.x * hit * .35; yawr += loc.x * hit * .05 * signf(speed); ride_v += Vector3(-hit * .02, loc.z * hit * .11, -loc.x * hit * .11)
+	if impact > 1.0: speed *= 1.0 - clampf(impact / maxf(before, .1), 0, .85) if impact < before * .9 else -.14
 	if impact > 6.0: hp = maxf(0.0, hp - impact * .7)
-	_spin(dt, -steer * .45); body.rotation.z = lerpf(body.rotation.z, steer * clampf(sp / 25.0, 0, 1) * .07, dt * 6); body.rotation.x = lerpf(body.rotation.x, (throttle - brake * signf(speed)) * .022, dt * 5)
+	acc = acc.lerp(Vector2(yawr * speed, (speed - was_v) / maxf(dt, .001)), 1.0 - exp(-dt * 9.0)); was_v = speed; _springs(dt, true); _spin(dt, steer * lock)
+	lamps.y = 1.0 if brake > 0 or hand else 0.0; _lamp()
 	if hp < 35 and not smoke: _smoke()
 	return impact
+static var damp := 0.0; var firm := false
+
+## Each wheel follows its own bit of ground; the body hangs over them on springs, leaning out of corners, squatting and diving.
+func _springs(dt: float, hard := false) -> void:
+	var b := global_basis; var o := global_position; var base := 0.0; bump = 0.0; dt = minf(dt, .034)
+	for i in 4:
+		var q: Vector3 = o + b * Vector3(float(L.tw) * (1.0 if i % 2 == 0 else -1.0), 0, float(L.f) if i < 2 else float(L.b)); var g := Town.height(q.x, q.z); var d: float = g - wy[i]
+		if absf(d) > 1.5: wy[i] = g; wv[i] = 0.0; continue
+		if hard and d > .06: bump = maxf(bump, d * clampf(absf(speed) / 7.0, .15, 1.6)); ride_v.x += d * 3.0; ride_v.y += (1.0 if i < 2 else -1.0) * d * 1.7; ride_v.z += (1.0 if i % 2 == 0 else -1.0) * d * 1.7
+		wy[i] += d * (1.0 - exp(-dt * (34.0 if d > 0 else 22.0)))
+	for i in 4: base += wy[i] * .25
+	if absf(o.y - base) > 1.5: ride = Vector3.ZERO; ride_v = Vector3.ZERO
+	global_position.y = base; var tr: float = L.tw * 2.0; var pit: float = ((wy[0] + wy[1]) - (wy[2] + wy[3])) * .5 / float(spec[4]); var rol: float = ((wy[0] + wy[2]) - (wy[1] + wy[3])) * .5 / tr
+	var soft: float = 1.0 if type not in ["sport", "police"] else .62; if type in ["van", "suv"]: soft = 1.35
+	var aim := Vector3(0.0, pit + clampf(acc.y * .0052, -.07, .055) * soft, rol + clampf(acc.x * .0082, -.10, .10) * soft) # heave, nose up, right side up
+	ride_v += ((aim - ride) * Vector3(150.0, 95.0, 90.0) - ride_v * Vector3(7.5, 6.6, 6.2)) * dt; ride += ride_v * dt; ride.x = clampf(ride.x, -.07, .09)
+	sway_v += (-sway * 120.0 - sway_v * 7.0) * dt; sway += sway_v * dt
+	rocker.position.y = ride.x; rocker.rotation = Vector3(ride.y + sway.y, 0, ride.z - sway.x)
+	for i in 4: wheels[i][0].position.y = float(L.r) + wy[i] - base
 
 func _smoke() -> void:
 	smoke = CPUParticles3D.new(); smoke.amount = 14; smoke.lifetime = 1.4; smoke.position = Vector3(0, 1.0, -spec[0] * .4); smoke.direction = Vector3.UP; smoke.initial_velocity_min = 1; smoke.initial_velocity_max = 2; smoke.gravity = Vector3(0, .8, 0); smoke.scale_amount_min = .5; smoke.scale_amount_max = 1.3
@@ -224,18 +180,21 @@ func _smoke() -> void:
 
 func _spin(dt: float, st: float) -> void:
 	for i in 4:
-		if i < 2: wheels[i][0].rotation.y = clampf(st, -.6, .6)
-		wheels[i][1].rotation.x -= speed * dt / spec[3]
+		if i < 2: wheels[i][0].rotation.y = -clampf(st, -.62, .62)
+		if not (hand and i > 1): wheels[i][1].rotation.x -= speed * dt / float(spec[3])
 
 ## Somebody leaned on it or ran into it.
 func rock(dir: Vector3, k: float) -> void:
 	var l := global_basis.inverse() * dir; sway_v += Vector2(l.x, l.z) * k * .10
 	if mode == "parked" and k > 4.5 and randf() < .25: alarm = 5.0
-func _settle(dt: float) -> void: # springs
-	sway_v += (-sway * 120.0 - sway_v * 7.0) * dt; sway += sway_v * dt; rocker.rotation = Vector3(sway.y, 0, -sway.x)
-
-func lights(night: float) -> void: beams.visible = night > .4 and mode != "parked"
+func _settle(dt: float) -> void: _springs(dt) # parked: just the springs
+func lights(night: float) -> void:
+	var on := night > .4 and mode != "parked"; beams.visible = on; var b := lamps.y; lamps.x = 1.0 if on else 0.0
+	if mode == "traffic": lamps.y = 1.0 if braking else 0.0
+	if lamps.x != _on or b != lamps.y: _on = lamps.x; _lamp()
+var near := true; var _on := -1.0; var braking := false
 
 func flash(on: bool) -> void:
 	if not siren: return
-	var k := int(Time.get_ticks_msec() / 160) % 2 == 0; siren.light_energy = (3.0 if k else .4) if on else 0.0; lightbar.visible = on and k
+	var k := int(Time.get_ticks_msec() / 160) % 2 == 0; siren.light_energy = (3.0 if k else .4) if on else 0.0; var z := (1.0 if k else 2.0) if on else 0.0
+	if z != lamps.z: lamps.z = z; _lamp()

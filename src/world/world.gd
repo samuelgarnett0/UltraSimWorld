@@ -30,8 +30,8 @@ func populate(step := Callable()) -> void:
 		var l := Look.random(r); l.top = 4; l.top_col = 1; l.top_col2 = 7; l.legs = 4; l.legs_col = 1; l.shoes = 2; l.shoes_col = 1; l.hat = 7; l.beard = 0; l.glasses = 0; var p := Ped.make(self, l, true); add_child(p); cops.append(p); p.reset(); p.state = "off"; p.visible = false; p.global_position = Vector3(0, -50, 0)
 	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 2.6, 0, fp.z + 10); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
 	for i in [6, 9, 12][G.settings.quality]:
-		var c := Car.make(["hatch", "hatch", "saloon", "saloon", "suv", "van", "sport", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
-	for i in 9: var c := Car.make(["hatch", "saloon", "hatch", "van", "suv", "saloon", "sport", "hatch", "saloon"][i]); add_child(c); parked.append(c); c.town = town; c.global_position = Vector3(0, -120, i * 9)
+		var c := Car.make(["hatch", "city", "saloon", "estate", "suv", "van", "estate", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
+	for i in 9: var c := Car.make(["hatch", "saloon", "city", "van", "suv", "estate", "sport", "hatch", "city"][i]); add_child(c); parked.append(c); c.town = town; c.global_position = Vector3(0, -120, i * 9)
 	for i in 3: var c := Car.make("police"); add_child(c); pcars.append(c); c.town = town; c.mode = "off"; c.visible = false; c.global_position = Vector3(0, -160, i * 9)
 	refresh_car()
 
@@ -80,7 +80,7 @@ func _process(dt: float) -> void:
 	if weather_t < 0: # maritime climate
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
 	dn.apply(G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
-	town.backs.tick(dt, outside_pos())
+	Car.damp = dn.wet; town.backs.tick(dt, outside_pos())
 	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)
@@ -153,7 +153,7 @@ func _traffic(dt: float) -> void:
 		if c.mode == "player": continue
 		var d: float = c.global_position.distance_to(pp)
 		if d > 190 or (c.stuck > 14 and d > 30): _respawn_car(c)
-		if c.mode == "traffic": c.honk -= dt; c.traffic_step(dt, block); c.lights(dn_night())
+		if c.mode == "traffic": c.near = d < 45.0; c.honk -= dt; c.traffic_step(dt, block); c.lights(dn_night()); c.crew(d)
 	for i in parked.size():
 		var c: Car = parked[i]
 		if c.mode == "player": continue
@@ -191,16 +191,20 @@ func refresh_car() -> void: # the car you own waits near home
 
 # ---------------------------------------------------------------- driving
 func enter(c: Car) -> void:
-	player.car = c; c.mode = "player"; player.visible = false; player.collision_layer = 0; player.collision_mask = 0; cam_yaw = c.rotation.y; Au.play("door"); UI.pad.tip("Right thumb: GO and STOP. Left thumb steers.", 4) if not G.s.flags.has("drove") else null; G.s.flags.drove = true
+	player.car = c; c.mode = "player"; c.was_v = c.speed; if c.driver: c.driver.queue_free(); c.driver = null
+	player.h.flex.stop(); player.h.hold(""); player.h.play("drive"); _sat(c); player.collision_layer = 0; player.collision_mask = 0; cam_yaw = c.rotation.y; Au.play("door"); UI.pad.tip("Right thumb: GO and STOP. Left thumb steers.", 4) if not G.s.flags.has("drove") else null; G.s.flags.drove = true
+func _sat(c: Car) -> void: # him, in the driving seat
+	var x := c.body.global_transform * c.seat(); player.global_transform = Transform3D(Basis(x.basis.get_rotation_quaternion()), x.origin); player.scale = Vector3.ONE * .9
 func leave_car() -> void:
 	var c := player.car
 	if c == null: return
 	var side := c.global_basis.x * 1.9
 	if wall_between(c.global_position + Vector3(0, 1, 0), c.global_position + side + Vector3(0, 1, 0)): side = -side
-	player.car = null; c.mode = "parked"; c.speed = 0; c.lights(0); player.visible = true; player.collision_layer = 2; player.collision_mask = 3; place(c.global_position + side); player.rotation.y = c.rotation.y; Au.play("door"); cam_d = 5
+	player.car = null; c.mode = "parked"; c.speed = 0; c.lat = 0; c.yawr = 0; c.lights(0); player.visible = true; player.scale = Vector3.ONE; player.rotation = Vector3.ZERO; player.h.play("idle"); player.collision_layer = 2; player.collision_mask = 3; place(c.global_position + side); player.rotation.y = c.rotation.y; Au.play("door"); cam_d = 5
 func _drive(dt: float) -> void:
 	var c := player.car; var p := UI.pad; c.steer_in = p.move.x; c.throttle = 1.0 if p.held.has("gas") else 0.0; c.brake = 1.0 if p.held.has("brake") else 0.0; c.hand = p.held.has("hand") or p.held.has("jump")
-	var imp := c.drive_step(dt, G.lvl("driving")); player.global_position = c.global_position; c.lights(dn_night())
+	var imp := c.drive_step(dt, G.lvl("driving")); player.global_position = c.global_position; _sat(c); c.lights(dn_night())
+	if c.bump > .05: Au.play("step", .55, linear_to_db(clampf(c.bump * 5.0, .1, 1))); kick(clampf(c.bump * .5, 0, .12)); c.speed *= 1.0 - clampf(c.bump * .30, 0, .12)
 	if imp > 5: birds.startle(c.global_position, 25.0)
 	if imp > 5: kick(clampf(imp * .02, .05, .4)); Au.play("crash", 1.0, linear_to_db(clampf(imp / 18.0, .2, 1)))
 	if imp > 14: player.hurt(imp * .5, c.global_position)
@@ -266,13 +270,13 @@ func _police(dt: float) -> void:
 		bust = 0; return
 	cop_cd -= dt; var want := mini(st + (0 if player.car else 1), 5); var act := cops.filter(func(c): return c.visible and not (c.state in ["down", "dead"])).size()
 	if act < want and cop_cd <= 0:
-		cop_cd = 5.0 / st + 1.0
+		cop_cd = .4 # nowhere to appear from just now? look again in a moment
 		for c in cops:
 			if c.visible and not (c.state in ["down", "dead"] and c.st > 9): continue
 			for q in 10:
 				var a := randf() * TAU; var p := pp + Vector3(cos(a), 0, sin(a)) * randf_range(26, 42); p.y = Town.height(p.x, p.z)
 				if on_screen(p) or not Town.on_road(p.x, p.z): continue
-				c.reset(); c.armed = st >= 4; c.global_position = p; c.state = "fight"; c.visible = true; c.hp = 95; break
+				c.reset(); c.armed = st >= 4; c.global_position = p; c.state = "fight"; c.visible = true; c.hp = 95; cop_cd = 5.0 / st + 1.0; break
 			break
 	for c in cops: if c.visible and c.state == "fight" and c.global_position.distance_to(pp) > 75: c.visible = false; c.state = "off"
 	var wantc := clampi(st - (0 if player.car else 1), 0, 3)

@@ -53,7 +53,7 @@ func s_deco(w: World) -> void:
 	w.acts.run("decorate", null); for i in 60: await get_tree().process_frame
 func s_talk(w: World) -> void: await street(w, "flat", 9); w.acts.friend("dazza", w.dazza); for i in 90: await get_tree().process_frame
 func s_car(w: World) -> void:
-	await street(w); var c := Car.make("sport"); w.add_child(c); c.town = w.town; var a := w.town.nearest_node(Vector3(180, 0, 60)); c.enter_traffic(w.town, a, w.town.adj[a][0], .1); w.enter(c)
+	await street(w); var c := Car.make(OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "sport"); w.add_child(c); c.town = w.town; var a := w.town.nearest_node(Vector3(180, 0, 60)); c.enter_traffic(w.town, a, w.town.adj[a][0], .1); w.enter(c)
 	for i in 60: UI.pad.held.gas = true; await get_tree().process_frame
 func s_fight(w: World) -> void:
 	await street(w); for i in 2: var q: Ped = w.peds[i]; q.global_position = w.player.global_position + Vector3(-.6 + i * 1.6, 0, -1.2 - i); q.state = "fight"; q.visible = true; q.hp = 60
@@ -61,6 +61,9 @@ func s_fight(w: World) -> void:
 		if i % 12 == 0: UI.pad.hit.attack = true
 		await get_tree().process_frame
 func s_cops(w: World) -> void: await street(w); G.commit("Robbery", 6.0); G.s.hp = 100; for i in 260: await get_tree().process_frame; G.s.hp = 100; w.bust = 0
+func s_plan(w: World) -> void: # a shop from above
+	await street(w); w.live = true; await w.go_in(OS.get_environment("KEY"), w.town.places[OS.get_environment("KEY")], 0, -1, false, false); w.player.visible = false; var z := w.inside.size; var h := maxf(z.y * 1.25, z.x * .85); w.cam_over = [Transform3D(Basis(), World.IN + Vector3(0, h * 1.45, h * .95)).looking_at(World.IN + Vector3(0, 0, .2)), 38.0]
+	for n in 40: await get_tree().process_frame
 func s_in(w: World) -> void: await street(w); var k := OS.get_environment("KEY"); await w.go_in(k, w.town.places[k], 0, -1, false, false); w.player.position = World.IN + Vector3(.6, 0, 1.6); w.cam_yaw = .3; for i in 30: await get_tree().process_frame
 func s_big(w: World) -> void: w.start(false); await w.go_in("home", w.town.places.flat, 5, 9, false, false); for i in 30: await get_tree().process_frame
 func s_mini(w: World) -> void: await street(w); Mini.play(OS.get_environment("KEY"), {}); for i in 40: await get_tree().process_frame
@@ -68,7 +71,11 @@ func s_casino(w: World) -> void: await street(w); Casino.play(OS.get_environment
 func s_court(w: World) -> void: await street(w); G.commit("Armed robbery", 4); G.commit("Assault", 1); w.arrest(); for i in 190: await get_tree().process_frame
 func s_pass(w: World) -> void: await street(w); UI.pass_time("Sleeping, badly", 600); for i in 24: await get_tree().process_frame
 func s_splash(w: World) -> void: await street(w); UI.splash("Promoted", "Supervisor. £14 an hour.", UI.ACID, 9); for i in 20: await get_tree().process_frame
-func s_intro(_w: World) -> void: m.intro(); for i in int(OS.get_environment("FR")): await get_tree().process_frame
+func s_intro(_w: World) -> void: # not drawing the frames nobody sees; needs --fixed-fps, which shot.sh passes
+	m.intro(); RenderingServer.render_loop_enabled = false
+	for i in int(OS.get_environment("FR")): await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	for i in 8: await get_tree().process_frame
 func s_estate(w: World) -> void: # KEY: area or "all", then which house
 	await street(w); G.s.flags.met_t = 1; var q := OS.get_environment("KEY").split(","); EstateMap.open(w); await get_tree().process_frame; var m: EstateMap = null; for n in UI.find_children("*", "Control", true, false): if n is EstateMap: m = n
 	G.s.views = [[int(m.L[3].id), 0, 14, false], [int(m.L[9].id), 1, 10, false]]; if q[0] != "" and q[0] != "all": m._area(q[0]); if q.size() > 1: m._pick(m.L.filter(func(b): return b.area == q[0])[int(q[1])])
@@ -245,3 +252,21 @@ func s_inn(w: World) -> void:
 		for x in 12: for z in 12: var p := rr.position + rr.size * Vector2((x + .5) / 12.0, (z + .5) / 12.0); if P.can_stand(p) and p.distance_to(c + Vector2(0, .5)) < b: b = p.distance_to(c + Vector2(0, .5)); bp = p
 		w.player.position = World.IN + Vector3(bp.x, 0, bp.y); w.cam_yaw = deg_to_rad(float(q[3]) if q.size() > 3 else 0.0); w.player.rotation.y = w.cam_yaw + .5; w.cam_pitch = -.32
 	for n in 40: await get_tree().process_frame
+
+## The cars, side by side on the seafront road. KEY: turn in degrees[, hour[, distance]]
+func s_garage(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); G.s.min = 60.0 * (float(q[1]) if q.size() > 1 else 14.0); await street(w); w.live = false; UI.hud.visible = false; var o := w.town.nearest_node(Vector3(40, 0, 60)); var n: Vector3 = w.town.nodes[o] + Vector3(0, 0, 14)
+	for c in w.cars + w.parked: c.visible = false
+	var ks := ["hatch", "city", "saloon", "estate", "sport", "suv", "van", "police", "taxi"]; var cs := ["b3202f", "7fb4d8", "2a3560", "5d6274", "ffd23f", "2d6f5a", "f4f1ea", "", ""]
+	for i in 9: var c := Car.make(ks[i], cs[i]); w.add_child(c); c.global_position = n + Vector3((i % 3 - 1) * 3.4, 0, (i / 3) * -6.4 + 6); c.rotation.y = deg_to_rad(float(q[0])); c.crew(3.0); c.mode = "traffic"; c.lights(1.0 if G.is_night() else 0.0); for j in 20: c._springs(.03)
+	if q.size() > 3: n += Vector3((int(q[3]) % 3 - 1) * 3.4, 0, (int(q[3]) / 3) * -6.4)
+	var d: float = float(q[2]) if q.size() > 2 else 15.0; w.player.visible = false; w.cam_over = [Transform3D(Basis(), n + Vector3(0, d * .42, 6 + d * .8)).looking_at(n + Vector3(0, .2, .5)), 40.0]
+	for i in 12: w._camera(.03); w.dn.apply(G.h(), n); await get_tree().process_frame
+
+## Driving, seen from outside. KEY: car,turn,distance,height[,frames[,steer]]
+func s_wheel(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); await street(w); UI.hud.visible = false; var c := Car.make(q[0]); w.add_child(c); c.town = w.town; var a := w.town.nearest_node(Vector3(180, 0, 60)); c.enter_traffic(w.town, a, w.town.adj[a][0], .1); w.enter(c); var n := int(q[4]) if q.size() > 4 else 40
+	for i in n:
+		UI.pad.held.gas = true; if q.size() > 5: UI.pad.move = Vector2(float(q[5]) if i > n * .6 else 0.0, 0)
+		var x := c.global_transform; w.cam_over = [Transform3D(Basis(), x.origin + x.basis * (Vector3(0, float(q[3]), 0) + Basis(Vector3.UP, deg_to_rad(float(q[1]))) * Vector3(0, 0, float(q[2])))).looking_at(x.origin + Vector3(0, .8, 0)), 42.0]; await get_tree().process_frame
+	print("HERO vis=", w.player.visible, " ", w.player.global_position - c.global_position, " sc=", w.player.scale, " hvis=", w.player.h.visible, " car ", c.global_position, " v=", c.speed)

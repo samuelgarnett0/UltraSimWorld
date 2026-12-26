@@ -5,7 +5,7 @@ extends Node3D
 
 ## key: size, (old wall, floor), furniture, people [x,z,rot,anim,role], points [x,z,label,act]
 const SETS := {
-	costless = [[22, 15], "f2efe6", "12:dfe7ea", [["aisle", -7, -3, 0], ["aisle", -3.4, -3, 0], ["aisle", .2, -3, 0], ["aisle", 3.8, -3, 0], ["fridge", 9.6, -4, 270], ["fridge", 9.6, -1, 270], ["till", -6, 3.4, 0], ["till", -2.4, 3.4, 0], ["till", 1.2, 3.4, 0], ["till", 4.8, 3.4, 0], ["stand", 8.4, 4, 0]], [[-5.9, 2.5, 180, "scan", ""], [4.9, 2.5, 180, "scan", "priya"], [-3.2, .8, 90, "idle", ""], [2.2, -1.5, 30, "phone", ""]], [[-2.3, 4.5, "WORK YOUR SHIFT", "work:retail"], [8.6, 0, "BUY FOOD", "shop:costless"], [4.9, 4.5, "TALK TO PRIYA", "friend:priya"]]],
+	costless = [[22, 15], "f2efe6", "12:dfe7ea", [["aisle", -7, -3, 0], ["aisle", -3.4, -3, 0], ["aisle", .2, -3, 0], ["aisle", 3.8, -3, 0], ["fridge", 9.6, -4, 270], ["fridge", 9.6, -1, 270], ["till", -6, 3.4, 0], ["till", -2.2, 3.35, 90], ["till", 1.2, 3.4, 0], ["till", 4.8, 3.4, 0], ["stand", 8.4, 4, 0]], [[-5.25, 3.0, 90, "scan", ""], [5.55, 3.0, 90, "scan", "priya"], [-3.2, .8, 90, "idle", ""], [2.2, -1.5, 30, "phone", ""]], [[-2.3, 4.5, "WORK YOUR SHIFT", "work:retail"], [8.6, 0, "BUY FOOD", "shop:costless"], [4.9, 4.5, "TALK TO PRIYA", "friend:priya"]]],
 	counter = [[8, 7], "d9e4e0", "12:d8cdbb", [["counter", 0, -1.6, 0], ["shelfr", -2.65, -3.2, 0], ["shelfr", 0, -3.2, 0], ["shelfr", 2.65, -3.2, 0], ["stand", -3, 1.2, 0], ["plant", 3.4, 2.6, 0]], [[0, -2.4, 180, "idle", "clerk"]], []],
 	eatery = [[9, 8], "ffe9c9", "12:e7c9a0", [["counter", 0, -2.2, 0], ["fryer", -2.6, -3.5, 0], ["fryer", 1.6, -3.5, 0], ["diner", -3, 1, 0], ["diner", 3, 1, 0], ["poster", 0, -3.9, 0]], [[0, -3.0, 180, "idle", "clerk"], [-3.6, 1, 270, "sit", ""]], []],
 	office = [[9, 8], "dfe3ea", "10:59648c", [["deskpc", -2.4, -1.2, 0], ["deskpc", 2.4, -1.2, 0], ["plant", -3.9, 2.9, 0], ["plant", 3.9, 2.9, 0], ["board", 0, -3.9, 0], ["shelf", 4.1, -2.4, 270]], [[-2.4, -2.0, 180, "type", "clerk"], [2.4, -2.0, 180, "type", ""]], []],
@@ -15,7 +15,7 @@ const SETS := {
 	pub = [[12, 9], "4a2f28", "11:5e3a22", [["bar", 0, -3.0, 0], ["diner", -4.2, 1.2, 0], ["diner", 4.2, 1.2, 0], ["pool", -.2, 1.6, 0], ["poster", 0, -4.4, 0], ["lamp", 5.4, -3.8, 0]], [[0, -4.0, 180, "idle", "clerk"], [-4.9, 1.2, 270, "sit", ""], [1.8, -1.7, 0, "talk", ""], [2.6, -1.6, 60, "smoke", ""]], [[0, -1.6, "ORDER", "shop:pub"], [-.2, 3.0, "BET ON POOL", "poolbet"], [2.4, -.6, "PICK A FIGHT", "barfight"]]],
 	club = [[14, 11], "2a1050", "12:4a2a8a", [["bar", -3.6, -4.2, 0], ["dj", 3.6, -4.4, 0], ["plant", -6.2, 4.4, 0]], [[3.6, -5.2, 180, "dance", ""], [1.0, .4, 40, "dance", ""], [2.4, 1.4, 200, "dance", ""], [-.4, 1.8, 120, "dance", ""], [3.8, -.4, 260, "dance", ""], [-3.6, -5.1, 180, "idle", "clerk"]], [[1.6, 2.8, "DANCE", "dance"]]],
 	gym = [[12, 9], "3a3f55", "10:23263a", [["weights", -3.8, -2, 0], ["weights", -1.2, -2, 0], ["tread", 2.0, -2.4, 0], ["tread", 3.8, -2.4, 0], ["bagp", 4.6, 1.6, 0], ["poster", 0, -4.4, 0]], [[-1.2, -1.2, 180, "lift", ""], [3.8, -2.4, 0, "run", ""], [4.6, 2.8, 0, "guard", ""], [-5, 3, 120, "idle", "clerk"]], [[-3.8, -.4, "LIFT WEIGHTS", "train:strength"], [2.0, -.9, "TREADMILL", "train:fitness"], [3.4, 1.6, "HEAVY BAG", "train:brawling"]]],
-	police = [[10, 8], "a9b4c6", "12:8d98b0", [["counter", 0, -1.6, 0], ["board", 0, -3.9, 0], ["bench", -3.8, 2, 90], ["bench", 3.8, 2, 270]], [[0, -2.5, 180, "idle", "okafor"], [-3.8, 2, 270, "sad", ""]], [[0, -.4, "TALK TO SGT. OKAFOR", "friend:okafor"], [2.2, -.6, "PAY OFF CAUTION", "caution"]]],
+	police = [[10, 8], "a9b4c6", "12:8d98b0", [["counter", 0, -1.6, 0], ["noticeb", 0, -3.9, 0], ["bench", -3.8, 2, 90], ["bench", 3.8, 2, 270]], [[0, -2.5, 180, "idle", "okafor"], [-3.8, 2, 270, "sad", ""]], [[0, -.4, "TALK TO SGT. OKAFOR", "friend:okafor"], [2.2, -.6, "PAY OFF CAUTION", "caution"]]],
 	hospital = [[14, 10], "e6f2f2", "12:cfe0e2", [["ward", -5, -3.4, 0], ["ward", -2, -3.4, 0], ["ward", 1, -3.4, 0], ["ward", 4, -3.4, 0], ["counter", 4.4, 1.6, 270], ["bench", -6.4, 2.2, 90]], [[-3.4, -2.6, 250, "talk", ""], [5.4, 1.6, 90, "type", ""], [-6.4, 2.2, 270, "sad", ""]], [[3.2, 1.6, "WORK YOUR SHIFT", "work:health"], [-1.4, 1.6, "GET PATCHED UP", "heal"]]],
 	docks = [[18, 13], "6d7a8c", "2:9aa3b0", [["crate", -6, -4, 0], ["crate", -3.6, -4.2, 20], ["crate", -5, -1.8, 10], ["crate", 5, -4, 0], ["crate", 6.8, -2, 30], ["crate", 3, 3.6, 0]], [[-1, -2, 180, "lift", ""], [3, 0, 90, "phone", ""]], [[0, 1, "WORK YOUR SHIFT", "work:docks"]]],
 	dealer = [[16, 10], "e4e9f0", "12:c4ccd8", [["deskpc", 5.4, -2.6, 0], ["plant", 7.2, -4.2, 0], ["plant", -7.2, -4.2, 0]], [[5.4, -3.5, 180, "type", "clerk"]], [[5.4, -1.2, "BUY A CAR", "cars"]]]}
@@ -30,20 +30,20 @@ const SHOPS := { # place -> [set, wall override, points]
 
 ## how each place is dressed: [wall pattern, colour, colour 2], [floor pattern, colour, colour 2], [fabric, fabric 2, wood, cabinets, accent, dark], light, extra furniture (or a full list after "=")
 const DRESS := {
-	costless = [[0, "dfe8ec", "000000"], [22, "cdd5d8", "bcc8cd"], ["3f86ae", "e9e6dc", "b9c2c8", "3a4d60", "c9484f", "34383e"], "striplight", [["stand", 8.4, 1.6, 0], ["boxes", -10.2, -6.6, 0], ["boxes", 9.9, 6.4, 0]]],
+	costless = [[0, "dfe8ec", "000000"], [22, "cdd5d8", "bcc8cd"], ["3f86ae", "e9e6dc", "b9c2c8", "3a4d60", "c9484f", "34383e"], "striplight", [["stand", 8.4, 1.6, 0], ["stand", 6.9, 2.8, 0], ["boxes", 9.9, 6.4, 0], ["boxes", -10.2, 6.6, 0], ["fridge", -9.2, -7.05, 0], ["fridge", 7.6, -7.05, 0], ["shelfr", -10.7, -4.6, 90], ["shelfr", -10.7, -1.9, 90], ["shelfr", -10.7, .8, 90], ["stand", -10.3, 3.0, 90], ["shelfr", 10.65, 1.6, 270], ["noticeb", -5.6, 7.43, 180], ["flowers", 3.0, 6.8, 180], ["crate", -9.6, 5.0, 12]]],
 	counter = [[0, "c9d6da", "000000"], [23, "d8cdbb", "b9ab94"], ["4f7f94", "d8c8a8", "b98a58", "dfe4e2", "e0a94a", "4a3a30"], "striplight", []],
-	eatery = [[4, "e2c7a4", "eef0ea"], [22, "e9dcc4", "7f9a9c"], ["b5504a", "e4d3b0", "a87a4a", "dfe4e2", "e0a94a", "3a2f28"], "pendant", [["plant_m", -4.1, 3.2, 0], ["plant_m", 4.1, 3.2, 0]]],
-	office = [[0, "cfdbe2", "000000"], [21, "5f7486", "000000"], ["3f6f8f", "cfd6da", "b08a5e", "e9ecee", "e0a94a", "2f343a"], "striplight", [["bench", 0, 2.4, 180], ["plant_m", 0, -2.9, 0]]],
-	college = [[3, "a9bfc4", "000000"], [20, "b58a5a", "000000"], ["4f7f94", "d98a4a", "b98a58", "dfe4e2", "e0a94a", "4a3a30"], "striplight", [["shelf_cu", -8.7, 2.4, 90], ["lamp_a", 7.9, 4.6, 0]]],
+	eatery = [[4, "e2c7a4", "eef0ea"], [22, "e9dcc4", "7f9a9c"], ["b5504a", "e4d3b0", "a87a4a", "dfe4e2", "e0a94a", "3a2f28"], "pendant", [["plant_m", -4.1, 3.2, 0], ["plant_m", 4.1, 3.2, 0], ["noticeb", -4.45, -1.4, 90], ["fridge", 4.1, -2.2, 270]]],
+	office = [[0, "cfdbe2", "000000"], [21, "5f7486", "000000"], ["3f6f8f", "cfd6da", "b08a5e", "e9ecee", "e0a94a", "2f343a"], "striplight", [["bench", 0, 2.6, 180], ["plant_m", 0, -3.2, 0], ["shelf_cu", -4.2, .8, 90], ["noticeb", 4.45, .8, 270], ["shelf", -3.0, -3.7, 0], ["clock", 3, -3.95, 0], ["arm", 3.8, 1.7, 270]]],
+	college = [[3, "a9bfc4", "000000"], [20, "b58a5a", "000000"], ["4f7f94", "d98a4a", "b98a58", "dfe4e2", "e0a94a", "4a3a30"], "striplight", [["shelf_cu", -8.7, 2.4, 90], ["lamp_a", 7.9, 4.6, 0], ["pupil", -5, 3.4, 0], ["pupil", 5, 3.4, 0], ["shelf_cu", 8.7, -1.6, 270], ["shelf", 8.6, -3.4, 270], ["tank", -7.6, -5.6, 0], ["cabinet_g", 5.4, -5.65, 0], ["pic_3", -5, -5.95, 0], ["clock", 3.2, -5.95, 0], ["plant_m", -8.3, 5.2, 0]]],
 	library = [[3, "2f5058", "000001"], [24, "8a5a34", "000000"], ["2f5a5f", "d9c9a4", "7a4e2e", "dfe4e2", "c0a060", "2a1d15"], "pendant", [["arm_w", -1.9, 4.3, 90], ["arm_w", -.2, 4.6, 180], ["plant", -7.6, 4.9, 0]]],
-	casino = [[6, "3a2038", "000001"], [27, "38203f", "6f5034"], ["7a2f4a", "c0a060", "4a2c1e", "2a1a30", "c0a060", "1d1614"], "chand", []],
+	casino = [[6, "3a2038", "000001"], [27, "38203f", "6f5034"], ["7a2f4a", "c0a060", "4a2c1e", "2a1a30", "c0a060", "1d1614"], "chand", [["sofa_ch", -4.0, 6.6, 180], ["sofa_ch", 4.4, 6.6, 180], ["coffee_g", -4.0, 5.3, 0], ["slotm", 9.3, -.4, 270], ["slotm", -9.3, -.6, 90], ["slotm", -9.3, -1.9, 90], ["pic_por", -1.2, -7.4, 0], ["pic_abs", 1.6, -7.4, 0], ["pic_por", 4.4, -7.4, 0], ["backbar", 7.6, -7.2, 0], ["lamp_a", 9.2, -2.2, 270], ["arm_w", 8.9, -3.3, 270]]],
 	pub = [[3, "5a2f34", "000001"], [27, "5f2c30", "8f6238"], ["6a2f3a", "c9a86a", "6b4326", "4a5f58", "c0a060", "2a1a12"], "pendant", [["backbar", 0, -4.24, 0], ["fire_s", -4.6, -4.0, 0], ["diner", -4.2, 3.2, 0], ["diner", 4.2, 3.2, 0], ["pic_sea", 5.8, 1.0, 270], ["pic_por", -5.8, 1.0, 90]]],
-	club = [[10, "23203f", "000001"], [22, "2a2a4a", "1d1d36"], ["4a2f8a", "2f2f4a", "2a2a3a", "2a2a4a", "4ac0cf", "15151f"], "", [["sofa_ch", -6.3, 1.4, 90], ["sofa_ch", 6.3, 1.4, 270], ["coffee_g", -5.0, 1.4, 90], ["coffee_g", 5.0, 1.4, 90]]],
-	gym = [[9, "5f6c78", "000000"], [26, "6a727a", "000000"], ["b5404a", "3a3f48", "8a8f98", "3a3f48", "4ac0cf", "23252b"], "striplight", [["bike_x", 5.2, -2.4, 0], ["mirror_3", -5.0, -4.1, 0], ["bench", -5.5, 1.0, 90]]],
-	police = [[4, "a9bccb", "c4d0d8"], [22, "bcc6ce", "a4b0ba"], ["3f5f8a", "8fa0ae", "8a8f98", "4a5f7a", "e0c24a", "2f343a"], "striplight", [["noticeb", -4.8, -1.4, 90], ["plant_x", 4.4, 3.2, 0], ["shelf_cu", 3.6, -3.7, 0]]],
-	hospital = [[4, "d5e6ea", "e9f2f3"], [23, "cfe0e2", "a9c8cc"], ["5fa8b4", "9fd0d8", "c9d2d4", "eef2f2", "4ab0b8", "4a555c"], "striplight", [["plant_m", 6.4, 4.2, 0], ["noticeb", 0, -4.85, 0], ["basin", 6.2, -4.6, 0]]],
-	docks = [[9, "6f7f8a", "000000"], [26, "8a939a", "000000"], ["3f5f7a", "b9ab90", "a5804f", "5a6a74", "d97a4a", "34383e"], "striplight", [["crate", -7.6, 1.6, 0], ["crate", 7.4, 3.8, 15], ["boxes", -4.2, 4.4, 0], ["boxes", 1.2, -5.4, 0], ["toolwall", 1.0, -6.2, 0]]],
-	dealer = [[0, "d4dde2", "000000"], [25, "e4e8ea", "aab6bc"], ["3f6f8f", "cfd6da", "8a8f98", "e9ecee", "e0a94a", "2f343a"], "striplight", [["sofa_3", -6.6, 2.2, 90], ["coffee_g", -5.2, 2.2, 90], ["lamp_a", -7.0, 4.0, 90]]],
+	club = [[10, "23203f", "000001"], [22, "2a2a4a", "1d1d36"], ["4a2f8a", "2f2f4a", "2a2a3a", "2a2a4a", "4ac0cf", "15151f"], "", [["sofa_ch", -6.4, 1.4, 90], ["sofa_ch", -6.4, -1.2, 90], ["sofa_ch", 6.4, 1.4, 270], ["sofa_ch", 6.4, 3.8, 270], ["coffee_g", -5.2, 1.4, 90], ["coffee_g", 5.2, 1.4, 90], ["coffee_g", -5.2, -1.2, 90], ["backbar", -3.6, -5.24, 0], ["poster", 0.4, -5.4, 0], ["pillar", -2.6, 3.4, 0], ["pillar", 2.8, 3.4, 0], ["plant", 6.2, -4.6, 0]]],
+	gym = [[9, "5f6c78", "000000"], [26, "6a727a", "000000"], ["b5404a", "3a3f48", "8a8f98", "3a3f48", "4ac0cf", "23252b"], "striplight", [["bike_x", 5.4, -2.4, 0], ["bike_x", 5.4, -.7, 270], ["mirror_3", -4.9, -4.0, 0], ["mirror_3", 1.9, -4.1, 0], ["bench", -5.6, .6, 90], ["weights", -3.6, 2.2, 90], ["counter", -4.0, 3.9, 180], ["shelf_cu", -5.7, -2.2, 90], ["bagp", 2.4, 3.4, 0], ["plant_m", 5.4, 3.9, 0]]],
+	police = [[4, "a9bccb", "c4d0d8"], [22, "bcc6ce", "a4b0ba"], ["3f5f8a", "8fa0ae", "8a8f98", "4a5f7a", "e0c24a", "2f343a"], "striplight", [["noticeb", -4.9, -.4, 90], ["plant_x", 4.4, 3.4, 0], ["shelf_cu", 3.9, -3.75, 0], ["deskpc", -3.4, -2.6, 0], ["shelf", 2.4, -3.7, 0], ["poster_b", 4.9, .4, 270], ["coffee_w", 0, 2.1, 0], ["boxes", -4.4, -3.6, 0], ["clock", 2.2, -3.95, 0]]],
+	hospital = [[4, "d5e6ea", "e9f2f3"], [23, "cfe0e2", "a9c8cc"], ["5fa8b4", "9fd0d8", "c9d2d4", "eef2f2", "4ab0b8", "4a555c"], "striplight", [["plant_m", 6.4, 4.2, 0], ["noticeb", 5.4, -4.9, 0], ["basin", 6.4, -2.4, 270], ["bench", -1.6, 4.4, 180], ["bench", 3.2, 4.4, 180], ["coffee_w", -4.8, 2.2, 90], ["ward", -5, .4, 0], ["ward", -2.2, .4, 0], ["shelf_cu", 6.75, -.6, 270], ["plant_m", -6.4, 4.2, 0], ["poster_b", -6.95, .4, 90], ["clock", -.5, -4.95, 0]]],
+	docks = [[9, "6f7f8a", "000000"], [26, "8a939a", "000000"], ["3f5f7a", "b9ab90", "a5804f", "5a6a74", "d97a4a", "34383e"], "striplight", [["crate", -7.9, 1.6, 0], ["crate", -7.7, 3.4, 8], ["crate", 7.4, 3.8, 15], ["crate", 7.9, 1.6, 0], ["boxes", -4.2, 4.4, 0], ["boxes", 1.2, -5.6, 0], ["toolwall", 1.0, -6.4, 0], ["shelfr", -7.2, -6.2, 0], ["shelfr", -4.5, -6.2, 0], ["shelfr", 5.4, -6.2, 0], ["shelfr", 8.0, -6.2, 0], ["deskpc", -6.8, 5.0, 180], ["noticeb", -8.9, -1.6, 90], ["bike_x", 8.2, 5.6, 270], ["crate", 4.6, 3.9, 95], ["shoes", -3.4, 6.2, 180], ["hooks", -3.4, 6.4, 180], ["bench", 5.2, 5.8, 180]]],
+	dealer = [[0, "d4dde2", "000000"], [25, "e4e8ea", "aab6bc"], ["3f6f8f", "cfd6da", "8a8f98", "e9ecee", "e0a94a", "2f343a"], "striplight", [["sofa_3", -6.9, 2.2, 90], ["coffee_g", -5.6, 2.2, 90], ["lamp_a", -7.1, 4.0, 90], ["poster_b", 0, -4.95, 0], ["poster_a", -3, -4.95, 0], ["shelf_cu", 7.75, .6, 270], ["bench", 7.6, 3.0, 270], ["plant_m", 7.3, 4.4, 0], ["cabinet_g", 3.0, -4.65, 0]]],
 	chippy = [[8, "9fd0cc", "bfe0dc"], [22, "e9efec", "4f8f94"], ["3f8f94", "f0e6cc", "b98a58", "dfe4e2", "e0a94a", "3a4a50"], "pendant", []],
 	cafe = [[3, "c98f5f", "000001"], [20, "9a6c42", "000000"], ["7a4f34", "e4d3b0", "8a5a34", "dfe4e2", "5f9a7a", "33241a"], "pendant", ["=", ["counter", 0, -2.2, 0], ["k_open", -3.2, -3.66, 0], ["k_open", -2.6, -3.66, 0], ["k_sink", -1.8, -3.66, 0], ["k_open", 1.2, -3.66, 0], ["k_open", 1.8, -3.66, 0], ["k_unit2", 2.4, -3.66, 0], ["diner", -3, 1, 0], ["diner", 3, 1, 0], ["table_s", 0, 1.4, 0], ["plant_m", 4.0, 3.2, 0], ["shelf", 4.2, -1.4, 270], ["arm_w", -3.7, 3.0, 90], ["record", 3.9, -3.2, 270]]],
 	kebab = [[8, "e0a45a", "ecd0a0"], [22, "e4d6b8", "b5504a"], ["b5404a", "e4d3b0", "a87a4a", "dfe4e2", "e0a94a", "3a2f28"], "striplight", []],
@@ -56,7 +56,7 @@ const DRESS := {
 	clothes = [[6, "c9d9de", "000000"], [24, "b98a58", "000000"], ["2f5f7a", "d9c9a4", "b98a58", "e9ecee", "d98a6a", "2f343a"], "pendant", ["=", ["counter", -1.9, -1.8, 0], ["rail", -3.0, -3.2, 0], ["rail", -1.6, -3.2, 0], ["rail", -.2, -3.2, 0], ["rail", -3.6, .4, 90], ["rail", -3.6, 1.8, 90], ["shelf_t", -1.6, 1.4, 0], ["dummy", -.3, 2.6, 180], ["dummy", -2.6, 2.7, 160], ["mirror_3", 2.5, -3.0, 0], ["plinth", 2.5, -.7, 0], ["rug_r", 2.5, -.7, 0], ["plant", 3.5, 2.8, 0], ["arm", 3.4, 1.5, 270], ["lamp_a", 3.6, -2.0, 270]]],
 	furniture = [[0, "dfe6e6", "000000"], [20, "c49a68", "000000"], ["2f6f80", "d9c9a4", "b98a58", "dfe4e2", "e0a94a", "3a3028"], "pendant", ["=", ["counter", 0, -1.6, 0], ["shelf_cu", -3.0, -3.25, 0], ["shelf", -1.4, -3.3, 0], ["cabinet_g", 1.4, -3.2, 0], ["wardrobe", 3.0, -3.1, 0], ["sofa_3", -3.4, .9, 90], ["coffee_w", -2.1, .9, 90], ["lamp_a", -3.5, 2.7, 90], ["bed2", 3.0, 1.0, 270], ["lamp_n", 3.7, -.2, 270], ["plant_m", -3.5, -1.0, 0]]],
 	estate = [[0, "cfe0d8", "000000"], [21, "5f7a74", "000000"], ["3f7f74", "cfd6da", "b98a58", "e9ecee", "d98a4a", "2f343a"], "pendant", [["noticeb", -4.4, .6, 90], ["sofa", 3.7, 1.0, 270], ["plant_m", 0, -2.9, 0]]],
-	bank = [[3, "8fa6b8", "000001"], [25, "e2e6e8", "9fb0ba"], ["2f4a6a", "c0a060", "6b4326", "e9ecee", "c0a060", "2a1d15"], "chand", [["cage", 0, -3.4, 0], ["bench", 0, 2.4, 180], ["safe", 3.9, -3.4, 0]]],
+	bank = [[3, "8fa6b8", "000001"], [25, "e2e6e8", "9fb0ba"], ["2f4a6a", "c0a060", "6b4326", "e9ecee", "c0a060", "2a1d15"], "chand", ["=", ["cage", 0, -3.4, 0], ["deskpc", -2.7, -1.2, 0], ["deskpc", 2.7, -1.2, 0], ["bench", 0, 2.6, 180], ["safe", 4.0, -3.5, 0], ["safe", 3.2, -3.5, 0], ["plant", -3.9, 2.9, 0], ["plant", 3.9, 2.9, 0], ["shelf", 4.2, -2.0, 270], ["arm_w", -3.9, .9, 90], ["arm_w", 3.9, .9, 270], ["clock", 2.6, -3.95, 0], ["pic_por", -4.45, 2.0, 90], ["rug", 0, .7, 0], ["cabinet_g", -4.15, -2.4, 90]]],
 	law = [[3, "4a5f5a", "000001"], [24, "7a4e2e", "000000"], ["4a2f2a", "c9b48c", "6b4326", "dfe4e2", "c0a060", "2a1d15"], "pendant", [["bookw", -2.7, -3.6, 0], ["arm_w", 0, 2.6, 180], ["cabinet_g", 4.2, .8, 270]]],
 	tech = [[10, "3a4656", "000001"], [21, "3a4454", "000000"], ["4ac0cf", "2f3a4a", "8a8f98", "2a303a", "e07ab0", "1d2028"], "striplight", [["bean", -1.0, 2.4, 160], ["bean", 1.0, 2.6, 200], ["console", 4.0, 1.0, 270], ["poster", 0, -3.9, 0], ["shelf_cu", -4.1, 1.0, 90]]]}
 ## the people who stand somewhere else once a shop has its own layout
@@ -78,6 +78,7 @@ var sides := []     # {n, at, v, nodes, cut}: one side of one room, which can dr
 var mat: ShaderMaterial
 var hi := 2.7
 var stage = null
+var lid: MeshInstance3D # the ceiling: only there when the camera is under it
 var shades := []    # ceiling lights, put away when they would hang in front of the camera
 
 static func has(k: String) -> bool: return SETS.has(k) or SHOPS.has(k)
@@ -177,7 +178,8 @@ func _carve() -> void: # the bedsit's bathroom is boxed off in a corner: paint t
 				for y in [.22, hi]: if y > z[2]: f.quad(P.call(l, y), P.call(rr, y), P.call(rr, y) - n * T, P.call(l, y) - n * T, Vector2.ZERO, Vector2.ONE, Vector2(9, 9), [11, "e9e6de", "000000"])
 			a = q[1]
 		var mi := f.node(); add_child(mi); sides.append({n = n, at = Vector3(e[1], 0, 0) if v else Vector3(0, 0, e[1]), room = -1, s = -1, nodes = [mi], cut = 0.0, list = []})
-func _boxes() -> void: _col(Vector3(0, -.1, 0), Vector3(size.x, .2, size.y))
+func _boxes() -> void:
+	_col(Vector3(0, -.1, 0), Vector3(size.x, .2, size.y)); var f := Shell.new(); var s := size * .5; f.quad(Vector3(-s.x, hi, -s.y), Vector3(s.x, hi, -s.y), Vector3(s.x, hi, s.y), Vector3(-s.x, hi, s.y), Vector2.ZERO, size, Vector2(99, 99), [0, "e6e8e8" if key != "casino" and key != "club" else "2a2036", "000000"]); lid = f.node(); lid.visible = false; add_child(lid)
 func _col(p: Vector3, s: Vector3, rot := 0.0) -> void:
 	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; c.shape = b; c.position = p; c.rotation.y = rot; body.add_child(c)
 
@@ -189,7 +191,8 @@ static func bits(k: String, x: Transform3D) -> Array: # a piece, or all the unit
 func _mesh(l: Array) -> MeshInstance3D:
 	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Backs._join(l, Vector3.ZERO), [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, mat); var mi := MeshInstance3D.new(); mi.mesh = m; add_child(mi); return mi
 const USE := {energy = ["SLEEP", "sleep"], fun = ["RELAX", "relax"], hygiene = ["WASH", "washself"], cook = ["COOK", "cook"], study = ["STUDY", "homestudy"], gym = ["WORK OUT", "homegym"], safe = ["SAFE", "safe"]}
-const SOFT := ["rug", "poster", "board", "noticeb", "chand", "heap", "l_art", "pic_sea", "pic_por", "toolwall"]
+const ONWALL := ["noticeb", "board", "clock", "pic_abs", "pic_por", "pic_sea", "pic_3", "poster_a", "poster_b", "poster", "toolwall", "hooks"]
+const SOFT := ["pic_abs", "pic_3", "clock", "poster_a", "poster_b", "hooks", "rug", "poster", "board", "noticeb", "chand", "heap", "l_art", "pic_sea", "pic_por", "toolwall"]
 func room_at(p: Vector3): # the room a point is in
 	for i in range(plan.rooms.size() - 1, -1, -1): if (plan.rooms[i].r as Rect2).has_point(Vector2(p.x, p.z)): return i
 	return -1
@@ -197,12 +200,16 @@ func _things(burg: bool) -> void:
 	var l := []
 	for it in layout:
 		var k: String = it[0]
+		if Plan.mesh_of(k) in ONWALL:
+			var q0: Dictionary = sides[0]; for q in sides: if absf((Vector3(it[1], 0, it[2]) - q.at).dot(q.n)) < absf((Vector3(it[1], 0, it[2]) - q0.at).dot(q0.n)): q0 = q
+			q0.list.append_array(bits(k, Plan.xf(it[1], it[2], it[3]))); continue
 		if Plan.mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight"]: var mi := _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))); shades.append([mi, Vector3(it[1], 2.3, it[2])]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue
 		if not Plan.box.has(Plan.mesh_of(k)) and Plan.bb(k) == [-.5, .5, 1.0, -.5, .5] and not Plan.box.has(Plan.mesh_of(k)): continue
 		l.append_array(bits(k, Plan.xf(it[1], it[2], it[3])))
 		if not Plan.flat(k) and k not in SOFT: var q := Plan.rect_of(k, it[1], it[2], it[3]) if int(it[3]) % 90 == 0 else Rect2(Vector2(it[1], it[2]) - Vector2.ONE * foot(k).x * .5, Vector2.ONE * foot(k).x); var hh: float = clampf(Plan.bb(k)[2], .6, 1.4); _col(Vector3(q.get_center().x, hh * .5, q.get_center().y), Vector3(q.size.x, hh, q.size.y))
 		if key == "home" and not burg and DB.FURN.has(k) and USE.has(DB.FURN[k][4]):
 			var u: Array = USE[DB.FURN[k][4]]; var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
+		if key == "home" and not burg and k in ["wardrobe", "wardrobe_b", "rail"]: var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = "GET CHANGED", act = "style:home", r = foot(k).x * .5 + .8, room = room_at(p)})
 	if not l.is_empty(): _mesh(l)
 func _side_of(i: int, s: int) -> Dictionary:
 	for q in sides: if q.room == i and q.s == s: return q
@@ -250,6 +257,7 @@ func _lamps() -> void:
 ## Every frame: walls between the camera and the player go down, and nothing tall hides him.
 func see(cam: Vector3, who: Vector3, dt: float) -> void:
 	var c := cam - World.IN; var p := who - World.IN; var over := c.y > 7.0; mat.set_shader_parameter("eye", cam); mat.set_shader_parameter("hero", Vector4(who.x, who.y + 1.0, who.z, 0.0 if over or dark_peek else 1.0))
+	lid.visible = c.y < hi - .12
 	for l in shades: l[0].visible = not over and (l[1] as Vector3).distance_to(c) > (4.6 if hi < 3 else 5.6)
 	for q in sides:
 		var a: float = (c - q.at).dot(q.n); var b: float = (p - q.at).dot(q.n); var down: bool = over or (a < -.02) != (b < 0.0)

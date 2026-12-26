@@ -8,7 +8,7 @@ D = dict(
  city=dict(L=3.50, W=1.64, H=1.53, fo=.62, wb=2.36, r=.295, sill=.20, low=[(0, .70), (.05, .79), (.16, .87), (.38, .935), (.74, .985), (1.8, .99), (2.9, 1.02), (3.36, 1.03), (3.50, .98)], roof=[(.60, .96), (.98, 1.23), (1.36, 1.44), (1.78, 1.525), (2.5, 1.515), (2.98, 1.43), (3.28, 1.20), (3.46, 1.0)], tum=.82, doors=(.96, 2.16, 2.9), rail=0),
  saloon=dict(L=4.66, W=1.83, H=1.435, fo=.86, wb=2.80, r=.330, sill=.20, low=[(0, .62), (.05, .70), (.20, .785), (.60, .87), (1.28, .955), (2.5, .965), (3.6, 1.02), (4.15, 1.065), (4.58, 1.055), (4.66, 1.0)], roof=[(1.14, .93), (1.60, 1.17), (2.05, 1.365), (2.52, 1.435), (3.05, 1.42), (3.60, 1.29), (4.02, 1.13), (4.24, 1.05)], tum=.78, doors=(1.50, 2.62, 3.56), rail=0),
  estate=dict(L=4.72, W=1.84, H=1.47, fo=.86, wb=2.80, r=.330, sill=.21, low=[(0, .64), (.05, .72), (.20, .80), (.60, .885), (1.26, .965), (2.5, .975), (3.6, 1.02), (4.45, 1.05), (4.72, 1.0)], roof=[(1.12, .94), (1.58, 1.19), (2.02, 1.39), (2.50, 1.465), (3.3, 1.46), (4.05, 1.405), (4.46, 1.21), (4.68, 1.02)], tum=.80, doors=(1.48, 2.60, 3.52), rail=1),
- sport=dict(L=4.42, W=1.90, H=1.245, fo=.86, wb=2.60, r=.340, sill=.15, low=[(0, .50), (.05, .56), (.22, .635), (.65, .73), (1.42, .815), (2.4, .845), (3.3, .915), (3.95, .985), (4.30, .985), (4.42, .93)], roof=[(1.28, .79), (1.78, 1.02), (2.18, 1.175), (2.58, 1.243), (2.98, 1.225), (3.45, 1.12), (3.92, .995), (4.10, .96)], tum=.72, doors=(1.62, 2.98, None), rail=0),
+ sport=dict(L=4.42, W=1.90, H=1.245, fo=.86, wb=2.60, r=.340, sill=.15, low=[(0, .50), (.05, .57), (.22, .67), (.65, .785), (1.0, .815), (1.42, .835), (2.4, .845), (3.3, .915), (3.95, .985), (4.30, .985), (4.42, .93)], roof=[(1.28, .79), (1.78, 1.02), (2.18, 1.175), (2.58, 1.243), (2.98, 1.225), (3.45, 1.12), (3.92, .995), (4.10, .96)], tum=.72, doors=(1.62, 2.98, None), rail=0),
  suv=dict(L=4.68, W=1.94, H=1.72, fo=.86, wb=2.78, r=.375, sill=.30, low=[(0, .80), (.05, .90), (.16, .985), (.50, 1.055), (1.12, 1.105), (2.5, 1.115), (3.8, 1.15), (4.50, 1.165), (4.68, 1.12)], roof=[(.98, 1.08), (1.38, 1.33), (1.76, 1.58), (2.20, 1.705), (3.3, 1.70), (4.05, 1.65), (4.42, 1.42), (4.63, 1.15)], tum=.83, doors=(1.34, 2.48, 3.42), rail=1, clad=1),
  van=dict(L=5.28, W=2.02, H=2.28, fo=.90, wb=3.10, r=.345, sill=.25, low=[(0, .84), (.05, .94), (.18, 1.03), (.45, 1.12), (.86, 1.20), (1.6, 1.22), (5.10, 1.22), (5.28, 1.20)], roof=[(.74, 1.17), (1.12, 1.56), (1.50, 1.95), (1.92, 2.22), (2.45, 2.28), (5.0, 2.27), (5.24, 2.24)], tum=.92, doors=(1.10, 2.10, None), rail=0, box=1))
 D['police'] = dict(D['estate'], livery='police'); D['taxi'] = dict(D['saloon'], livery='taxi')
@@ -23,7 +23,7 @@ class Body:
     def sect(s, q, m): # lower shell half section, bottom to centre top
         W, T, S = s.w(q), float(s.low(q)), s.sl(q); ym = S + (T - S) * .55; a = np.linspace(0, 1, 6)[:-1]; y = S + (ym - S) * a; x = W * (1 - .075 * (1 - a) ** 2.0); n = 3.6 + 2.6 * smooth(.6, 1.5, q) * smooth(.1, .8, s.L - q); th = np.linspace(0, 1, m) ** .9 * np.pi / 2; c, k = np.cos(th), np.sin(th); return np.r_[np.c_[x, y], np.c_[W * np.maximum(c, 0) ** (2 / n), ym + (T - ym) * k ** (2 / n)]]
     def gsect(s, q, m):
-        b = float(s.low(q)) - .012; h = max(float(s.roof(q)) - b, .0); n = 7.; th = np.linspace(0, 1, m) * np.pi / 2; c, k = np.maximum(np.cos(th), 0) ** (2 / n), np.sin(th) ** (2 / n); Y = h * k; hb = s.w(q) * .965; ht = s.W / 2 * s.tum; X = (hb + (ht - hb) * np.clip(Y / (s.H - b), 0, 1)) * c; cu = .13 * (1 - smooth(s.q0, s.q0 + 1.0, q)) - (.09 if not s.box else 0) * smooth(s.q1 - .9, s.q1, q); return np.c_[X, b + Y, q + cu * (X / hb) ** 2]
+        b = float(s.low(q)) - .012; h = max(float(s.roof(q)) - b, .0); n = 7.; th = np.linspace(0, 1, m) * np.pi / 2; c, k = np.maximum(np.cos(th), 0) ** (2 / n), np.sin(th) ** (2 / n); Y = h * k; hb = s.w(q) * .965; ht = s.W / 2 * s.tum; X = (hb + (ht - hb) * np.clip(Y / (s.H - b), 0, 1)) * c; cu = .13 * (1 - smooth(s.q0, s.q0 + 1.0, q)) - (.09 if not s.box else 0) * smooth(s.q1 - .9, s.q1, q); o = np.c_[X, b + Y, q + cu * (X / hb) ** 2]; e = float(smooth(.0, .30, min(q - s.q0, s.q1 - q))); return np.r_[[[hb * (.90 + .095 * e), b - .02 - .15 * e, o[0, 2]]], o]
 class Sheet: # charts share one sheet; everything mirrored left to right, so half of each end is enough
     def __init__(s, b):
         L, W, HH = b.L + .06, b.W / 2 + .03, b.H + .04; ar = b.al[-1] + .04
@@ -42,7 +42,7 @@ class Sheet: # charts share one sheet; everything mirrored left to right, so hal
         p = s.px(ch, P); s.dc.polygon(p, fill=(*[int(v * 255) for v in rgb(col)], a)) if col else None; s.dm.polygon(p, fill=mask) if mask is not None else None
     def line(s, ch, P, w=.006, col='0c0d10', a=225): s.dc.line(s.px(ch, P), fill=(*[int(v * 255) for v in rgb(col)], a), width=max(2, int(w * s.k * 2)), joint='curve')
 def rnd(P, r=.04, n=6): # round a polygon's corners
-    P = np.array(P, float); o = []
+    P = np.array(P, float); P = P[np.linalg.norm(P - np.roll(P, 1, 0), axis=1) > 1e-4]; o = []
     for i in range(len(P)):
         a, b, c = P[i - 1], P[i], P[(i + 1) % len(P)]; u, v = a - b, c - b; lu, lv = np.linalg.norm(u), np.linalg.norm(v); k = min(r, lu * .45, lv * .45); p, q = b + u / lu * k, b + v / lv * k; t = np.linspace(0, 1, n)[:, None]; o.extend((1 - t) ** 2 * p + 2 * t * (1 - t) * b + t * t * q)
     return np.array(o)
@@ -103,7 +103,7 @@ def paint(b, s):
     # roof chart: (arc, |x|)
     A = b.arc; hb = lambda q: (b.w(q) * .965 + (b.W / 2 * b.tum - b.w(q) * .965) * np.clip((float(b.roof(q)) - T(q)) / (b.H - T(q)), 0, 1))
     qs = b.q0 + .045; qe = b.q0
-    while float(b.roof(qe)) < b.H - .035: qe += .01
+    while float(b.roof(qe)) < b.H - (.035 if not b.box else .30): qe += .01
     Q = t(qs, qe, 24); ws = [(A(q), hb(q) - .055 - .02 * (q - qs)) for q in Q]; s.poly('roof', [(0, 0), (A(qe) + .055, 0), (A(qe) + .055, hb(qe) - .06)] + [(A(q), hb(q) - .02) for q in Q[::-1]] + [(0, W)], BLK); s.poly('roof', [(A(qs) + .02, 0), (A(qe), 0)] + ws[::-1], '1c2630', (255, 0, 0)); [s.line('roof', [(A(qs) + .05 + o, a), (A(qs) + .10 + o, c)], .016, '0c0d10', 255) for a, c, o in ((.02, W * .50, 0), (W * .54, W * .16, .03))]
     if not b.box:
         qe2 = b.q1 - .035; qs2 = b.q1
@@ -132,6 +132,7 @@ def shell(b, s, lod): # returns V, N, UV, F with chart uvs
     e = np.linspace(0, 1, nq); q = L * (.5 - .5 * np.cos(np.pi * e)) * .45 + L * e * .55; q = np.unique(np.r_[q, .012, .035, .075, L - .012, L - .035, L - .075]) if not lod else q; P = np.array([np.c_[b.sect(x, m), np.full(m + 5, x)] for x in q])
     # noses bulge
     for k, (row, sg) in enumerate(((P[0], -1), (P[-1], 1))):
+        row = np.r_[[[0, row[0, 1], row[0, 2]]], row]
         c = np.array([0, (row[0, 1] + row[-1, 1]) / 2, row[0, 2]]); rings = np.array([[(p - c) * [r, r, 0] + c + [0, 0, sg * (.055 if not b.box or sg < 0 else .012) * (1 - r ** 2.2)] for p in row] for r in ((1, .93, .8, .6, .35, 0) if not lod else (1, .6, 0))]); out.append(('cap', rings if sg > 0 else rings[::-1]))
     out.append(('low', P)); e = np.linspace(0, 1, gq); q = b.q0 + (b.q1 - b.q0) * (e * .5 + .5 * (.5 - .5 * np.cos(np.pi * e))); G = np.array([b.gsect(x, gm) for x in q]); out.append(('top', G))
     if b.box: row = G[-1]; c = np.array([0, float(b.low(b.q1)) + .5, row[0, 2]]); base = np.r_[row, [[0, row[0, 1], row[0, 2]]]]; out.append(('back', np.array([base, np.c_[base[:, 0] * .5, base[:, 1] * .5 + (row[0, 1] + .55) * .5, base[:, 2] + .01], np.repeat([[0, row[0, 1] + .55, row[0, 2] + .012]], len(base), 0)])))
@@ -141,23 +142,24 @@ def shell(b, s, lod): # returns V, N, UV, F with chart uvs
         fn = np.cross(X[T[:, 2]] - X[T[:, 0]], X[T[:, 1]] - X[T[:, 0]]); ar = np.linalg.norm(fn, axis=1); ok = ar > 1e-8; T, fn = T[ok], fn[ok]; cen = X[T].mean(1); ref = cen - [0, .72 if kind != 'top' else .9, 0]; ref[:, 2] = np.where(cen[:, 2] < b.L * .5, np.minimum(cen[:, 2] - b.L * .35, 0), np.maximum(cen[:, 2] - b.L * .65, 0)); fl = (fn * ref).sum(1) < 0
         if kind == 'back' or (kind == 'cap'): sgn = np.sign(cen[:, 2] - b.L / 2); fl = fn[:, 2] * sgn < 0
         T[fl] = T[fl][:, ::-1]; fn[fl] *= -1; VN = np.zeros_like(X); [np.add.at(VN, T[:, k], fn) for k in range(3)]; ctr = np.abs(X[:, 0]) < 1e-6; VN[ctr, 0] = 0; VN /= np.maximum(np.linalg.norm(VN, axis=1, keepdims=True), 1e-12); fn /= np.maximum(np.linalg.norm(fn, axis=1, keepdims=True), 1e-12)
-        if kind == 'low': c = X[T].mean(1); keep = ~((c[:, 2] > b.q0 + .16) & (c[:, 2] < b.q1 - .10) & (c[:, 0] < b.w(c[:, 2]) * .955 - .012) & (c[:, 1] > b.low(c[:, 2]) - .10)); T, fn = T[keep], fn[keep]
+        if kind == 'low': c = X[T].mean(1); keep = ~((c[:, 2] > b.q0 + .16) & (c[:, 2] < b.q1 - .10) & (c[:, 0] < b.w(c[:, 2]) * .925 - .012) & (c[:, 1] > b.low(c[:, 2]) - .10)); T, fn = T[keep], fn[keep]
         a = np.abs(fn) * [1.12, 1, 1]; dom = a.argmax(1); HF, HR = 1.0, (b.H + .04 if b.box else 1.14); c = X[T].mean(1); ch = np.where(dom == 0, 0, np.where(dom == 1, np.where(c[:, 2] < b.L / 2, 1, 2), np.where(c[:, 2] < b.L / 2, 3, 4)))
-        if kind == 'top': ch = np.where(np.abs(fn[:, 0]) > .60, 0, 5)
+        if kind == 'top': ch = np.where((T % C).min(1) < 1 + (gm - 1) / 2, 0, 5)
         if kind == 'cap': ch = np.where(c[:, 2] < b.L / 2, 3, 4)
         if kind == 'back': ch = np.full(len(T), 4)
         for k in np.unique(ch):
-            t = T[ch == k]; u, inv = np.unique(t, return_inverse=True); x = X[u]; w = np.abs(x[:, 0]); uv = [lambda: s.uv('side', x[:, 2], b.H + .04 - x[:, 1]), lambda: s.uv('hood', x[:, 2], w), lambda: s.uv('boot', x[:, 2] - (b.q1 - .45), w), lambda: s.uv('front', HF - x[:, 1], w), lambda: s.uv('rear', HR - x[:, 1], w), lambda: s.uv('roof', b.arc(np.repeat(q, gm)[u]) if kind == 'top' else x[:, 2], w)][k](); t = inv.reshape(-1, 3)
+            t = T[ch == k]; u, inv = np.unique(t, return_inverse=True); x = X[u]; w = np.abs(x[:, 0]); uv = [lambda: s.uv('side', x[:, 2], b.H + .04 - x[:, 1]), lambda: s.uv('hood', x[:, 2], w), lambda: s.uv('boot', x[:, 2] - (b.q1 - .45), w), lambda: s.uv('front', HF - x[:, 1], w), lambda: s.uv('rear', HR - x[:, 1], w), lambda: s.uv('roof', b.arc(np.repeat(q, gm + 1)[u]) if kind == 'top' else x[:, 2], w)][k](); t = inv.reshape(-1, 3)
             for sg in (1, -1): Vs.append(x * [sg, 1, 1] - [0, 0, b.L / 2]); Ns.append(VN[u] * [sg, 1, 1]); Us.append(uv); Fs.append((t if sg > 0 else t[:, ::-1]) + n0); n0 += len(u)
             if kind == 'top': Gs += [Fs[-2], Fs[-1]]
     return np.concatenate(Vs), np.concatenate(Ns), np.concatenate(Us), np.concatenate(Fs), np.concatenate(Gs)
 # part kinds: 1 body paint, 2 plain colour, 3 bright metal, 4 rubber, 5 head lamp, 6 tail lamp, 7 number plate, 8 lettering
+def top_at(b, x, q): P = b.sect(np.clip(q, .02, b.L - .02), 24)[5:]; return float(np.interp(-min(abs(x), P[0, 0]), -P[:, 0], P[:, 1]))
 def parts(b, s, lod):
     m = Mesh(3); Z = lambda q: q - b.L / 2; W = b.W / 2; clad = b.d.get('clad', 0); k0 = '1b1d21'
     for c in b.ax: # wheel wells, and the lip round them
         n = 14 if not lod else 7; a = np.linspace(-.18, np.pi + .18, n); R = b.ra + .012; m.kind = 2
         for sg in (1, -1):
-            xo = sg * (b.w(c) - .02); xi = sg * (W - .40); V = [(x, b.r + np.sin(t) * R, Z(c) + np.cos(t) * R) for x in (xo, xi) for t in a]; F = [q for i in range(n - 1) for q in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))]; F += [q[::-1] for q in F]; m.add(V, F, '15161a'); m.add([(xi, b.r, Z(c))] + V[n:], [q for i in range(1, n) for q in ((0, i, i + 1), (0, i + 1, i))], '121316')
+            xo = sg * (b.w(c) - .02); xi = sg * (W - .40); V = [(x, min(b.r + np.sin(t) * R, top_at(b, x, c + np.cos(t) * R) - .03), Z(c) + np.cos(t) * R) for x in (xo, xi) for t in a]; F = [q for i in range(n - 1) for q in ((i, i + 1, n + i + 1), (i, n + i + 1, n + i))]; F += [q[::-1] for q in F]; m.add(V, F, '15161a'); m.add([(xi, b.r, Z(c))] + V[n:], [q for i in range(1, n) for q in ((0, i, i + 1), (0, i + 1, i))], '121316')
             if not lod: m.kind = 2 if clad else 1; P = [(sg * (np.interp(b.r + np.sin(t) * (b.ra - .004), *zip(*[(y, x) for x, y in b.sect(np.clip(c + np.cos(t) * (b.ra - .004), .02, b.L - .02), 13)[:12]])) + .002), b.r + np.sin(t) * (b.ra - .004), Z(c) + np.cos(t) * (b.ra - .004)) for t in np.linspace(-.12, np.pi + .12, 24)]; m.tube(P, .013 if not clad else .020, TRIM, 6); m.kind = 2
     m.kind = 2; y = b.sill + .035; m.quad((-W + .08, y, Z(.25)), (W - .08, y, Z(.25)), (W - .08, y, Z(b.L - .25)), (-W + .08, y, Z(b.L - .25)), '121316'); m.quad((-W + .08, y, Z(b.L - .25)), (W - .08, y, Z(b.L - .25)), (W - .08, y, Z(.25)), (-W + .08, y, Z(.25)), '1f2126')
     zm = b.q0 + (.42 if not b.box else .40); ym = float(b.low(zm)) + (.075 if not b.box else .16)
@@ -184,7 +186,7 @@ def parts(b, s, lod):
     def seat(x, q, w): m.box((x, sy + .05, Z(q)), (w, .17, .50), sc, .05); m.push(x, sy + .40, Z(q + .27), 0, 14); m.box((0, 0, 0), (w, .60, .14), sc, .05); m.box((0, 0, -.055), (w * .60, .50, .07), sd, .03); m.box((0, .385, .0), (w * .46 if w < .7 else .24, .16, .09), sc, .035); m.pop()
     [seat(sg * W * .42, fs, .50) for sg in (1, -1)]
     if not b.box and b.n != 'sport': q2 = min(fs + .92, b.ax[1] + .02); m.box((0, sy + .05, Z(q2)), (b.W * .72, .17, .48), sc, .05); m.push(0, sy + .36, Z(q2 + .28), 0, 18); m.box((0, 0, 0), (b.W * .72, .56, .13), sc, .05); [m.box((x, .33, 0), (.24, .13, .08), sc, .03) for x in (-.42, 0, .42)]; m.pop(); m.box((0, float(b.low(b.q1 - .30)) - .05, Z(b.q1 - .22)), (b.W * .74, .03, .42), '24272d', .01)
-    if b.box: m.box((0, 1.25, Z(2.12)), (b.W * .90, 1.9, .05), '2a2d33', 0)
+    if b.box: m.box((0, 1.18, Z(2.12)), (b.W * .84, 1.8, .05), '2a2d33', 0)
     return m
 def wheel(kind, lod=0): # radius 1 m scaled later: tyre .33, axle along X, outside +X
     m = Mesh(4); R = .33; n = 28; w = .105; m.kind = 4; rim = {'steel': .205, 'alloy': .225, 'sport': .245, 'tall': .225, 'van': .205}[kind]
@@ -216,4 +218,4 @@ if __name__ == '__main__':
     if len(sys.argv) > 1: [build(n) for n in sys.argv[1:]]; sys.exit()
     with ProcessPoolExecutor(3) as ex: R = list(ex.map(build, list(D))) + list(ex.map(wb, ['steel', 'alloy', 'sport', 'tall', 'van']))
     f = ImageFont.truetype(FN, 58); g = Image.new('L', (36 * 40, 64)); dd = ImageDraw.Draw(g); [dd.text((i * 40 + 20 - dd.textlength(c, font=f) / 2, 0), c, font=f, fill=255) for i, c in enumerate('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789')]; g.save(OUT + 'glyphs.png')
-    pack({n: o for n, o, _ in R}, OUT + 'cars.bin'); json.dump({n: i for n, _, i in R if i}, open(OUT + 'cars.json', 'w'))
+    pack({n: o for n, o, _ in R}, H + '/../../../assets/street/cars.bin'); json.dump({n: i for n, _, i in R if i}, open(OUT + 'cars.json', 'w'))

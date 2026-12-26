@@ -342,7 +342,7 @@ func pick(q: Ped) -> void:
 		G.earn(snappedf(g[2], .01), true)
 		if g[1] != "": G.s.loot[g[1]] = G.s.loot.get(g[1], 0) + 1; UI.toast("Lifted: " + DB.LOOT[g[1]][0])
 		G.s.stats.picks += 1; G.add_xp("pickpocket", 34 + l * 1.6); G.add_xp("stealth", 10); q.robbed = true; q.state = "walk"
-	else: q.state = "fight" if q.nerve > .5 else "flee"; w.crime("Theft from the person", 1.0, 26); UI.toast("\"OI! THIEF!\"", UI.CORAL); G.add_xp("pickpocket", 8); Au.play("no")
+	else: q.state = "fight" if q.nerve > .5 else "flee"; q.st = 1.0; w.crime("Theft from the person", 1.0, 26); UI.toast("\"OI! THIEF!\"", UI.CORAL); G.add_xp("pickpocket", 8); Au.play("no")
 func rob(q: Ped) -> void:
 	q.robbed = true; w.player.h.play("pick", 1.0, true); w.player.busy = .6; var c := snappedf(6 + q.wealth * 70, .01); G.earn(c, true)
 	if randf() < .25: G.s.loot.phone = G.s.loot.get("phone", 0) + 1; UI.toast("And their phone")

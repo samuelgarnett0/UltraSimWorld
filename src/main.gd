@@ -98,14 +98,16 @@ func _line(b: Bars, tx: String, from: Transform3D, to: Transform3D, fov := 34.0)
 		if b.skip:
 			if b.n < tx.length(): b.n = tx.length(); b.skip = false
 			else: break
-		var k := smoothstep(0.0, 1.0, minf(1, t / dur)); world.cam.global_transform = from.interpolate_with(to, k); world.cam_over = [world.cam.global_transform, fov]; world.cam.fov = fov; await get_tree().process_frame; t += get_process_delta_time()
+		var k := smoothstep(0.0, 1.0, minf(1, t / dur)); world.cam.global_transform = from.interpolate_with(to, k); world.cam_over = [world.cam.global_transform, fov]; world.cam.fov = fov
+		if world.inside: world.inside.dark_peek = true; world.inside.see(world.cam.global_position, world.player.global_position, get_process_delta_time())
+		await get_tree().process_frame; t += get_process_delta_time()
 func _look(p: Vector3, at: Vector3) -> Transform3D: return Transform3D(Basis.IDENTITY, p).looking_at(at, Vector3.UP)
 func intro() -> void:
 	G.s.min = 17.2 * 60; var pl: Player = world.player; pl.visible = true; pl.dress(); await world.go_in("costless", world.town.places.costless, 0, -1, false, false); world.busyact = true; world.live = false; Au.music("sad"); var o := World.IN
-	pl.global_position = o + Vector3(-2.3, 0, 2.5); pl.rotation.y = PI; pl.h.play("scan"); pl.h.emote(-1.0); G.s.look = G.s.look; var cust: Human = world.inside.people[2]; cust.position = Vector3(-2.3, 0, 4.7); cust.rotation.y = 0; cust.play("phone"); var b := Bars.new(); b.place = "FRESH & SAVE SUPERMARKET, WEYMOUTH.  17:12"; b.set_anchors_preset(Control.PRESET_FULL_RECT); UI._open(b); UI.open_wipe(); var me_p := o + Vector3(-2.3, 1.45, 2.5); var nm: String = G.s.name
+	pl.global_position = o + Vector3(-2.3, 0, 2.72); pl.rotation.y = PI; pl.h.play("scan"); pl.h.emote(-1.0); G.s.look = G.s.look; var cust: Human = world.inside.people[2]; cust.position = Vector3(-2.3, 0, 4.7); cust.rotation.y = 0; cust.play("phone"); var b := Bars.new(); b.place = "FRESH & SAVE SUPERMARKET, WEYMOUTH.  17:12"; b.set_anchors_preset(Control.PRESET_FULL_RECT); UI._open(b); UI.open_wipe(); var me_p := o + Vector3(-2.3, 1.47, 2.72); var nm: String = G.s.name
 	await _line(b, "Beep.", _look(o + Vector3(-7.5, 3.4, 7.2), o + Vector3(-1, .8, 0)), _look(o + Vector3(-5.6, 2.6, 6.6), o + Vector3(-1.6, 1, 1.4)), 46)
 	await _line(b, "Eight hours of beep. Ten pounds forty-two for each one of them.", _look(me_p + Vector3(1.5, .35, 2.1), me_p), _look(me_p + Vector3(.9, .25, 1.9), me_p + Vector3(0, .05, 0)), 30)
-	pl.h.play("sad"); await _line(b, "\"Unexpected item in the bagging area.\" Yeah. Me. Every fucking day.", _look(me_p + Vector3(-.25, .12, 1.15), me_p + Vector3(0, .1, 0)), _look(me_p + Vector3(-.1, .1, .9), me_p + Vector3(0, .12, 0)), 32)
+	pl.h.play("sad"); await _line(b, "\"Unexpected item in the bagging area.\" Yeah. Me. Every fucking day.", _look(me_p + Vector3(-.62, -.30, 1.35), me_p + Vector3(0, .02, .12)), _look(me_p + Vector3(-.42, -.32, 1.12), me_p + Vector3(0, .03, .12)), 34)
 	await _line(b, "Eight pounds forty-five to my name. Black mould in the bathroom. Rent's gone up again.", _look(me_p + Vector3(1.8, 1.2, 3.8), me_p), _look(me_p + Vector3(-1.2, .5, 2.6), me_p), 36)
 	pl.h.play("idle"); await _line(b, "Dazza downstairs clears four hundred a night. Off a moped. With a cracked phone.", _look(me_p + Vector3(-1.0, .0, 1.6), me_p + Vector3(.15, .05, 0)), _look(me_p + Vector3(-.7, .05, 1.35), me_p + Vector3(.1, .08, 0)), 32)
 	await _line(b, "That till's got more in it than I've had in my whole life. Camera's been broken since March.", _look(me_p + Vector3(.7, .3, -1.6), o + Vector3(-2.3, 1.0, 3.2)), _look(me_p + Vector3(.35, .5, -1.0), o + Vector3(-2.3, 1.1, 2.7)), 44)

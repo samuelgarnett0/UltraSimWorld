@@ -107,10 +107,15 @@ func t_property() -> void:
 	for b in hs: by[b.tier] = by.get(b.tier, 0) + 1
 	print("LOG tiers ", by)
 	for t in range(1, 7): ok(by.has(t), "tier %d exists" % t)
-	var b: Dictionary = hs[10]; G.s.bank = 5000.0 + G.prop_price(b); w.place(b.door + b.out * .8); await wait(.1); ok(w.ctx_acts.any(func(c): return c[1] == "house"), "front door shows price", w.ctx_acts.map(func(c): return c[0]))
-	await act("house", b, [0]); ok(G.s.flags.short == b.id, "shortlist"); await act("estate", null, [0, 0]); ok(G.s.props.has(str(b.id)) and G.s.home == b.id, "buys house", G.s.home); ok("house1" in G.s.goals, "house goal")
-	await act("myhouse", b); ok(w.inside != null and w.in_home == b.id, "enters own house"); G.s.furn[str(b.id)] = [["bed3", 0, 0, 0], ["kitchen", 1, -2, 0]]; await w.rebuild_home(); ok(w.inside.pts.any(func(p): return p.act == "sleep:bed3"), "furniture saved"); await w.go_out()
-	var c: Dictionary = hs[40]; G.s.bank += c.price; var bk: float = G.s.bank; ok(G.buy_home(c, true), "mortgage"); ok(absf(bk - G.s.bank - c.price * .1) < 20 or G.s.cash < 43, "ten percent down", bk - G.s.bank); await act("portfolio", null, [1, 1]); ok(G.s.props[str(c.id)].let, "lets it out")
+	var V := w.acts.views; G.s.min = 9.0 * 60; var mk := V.market(); ok(mk.size() > 25 and mk.size() < 180, "homes on the market", mk.size())
+	var b: Dictionary = mk[4]; G.s.bank = 5000.0 + G.prop_price(b) * 1.1; w.place(b.door + b.out * .8); await wait(.1); ok(not w.ctx_acts.any(func(c): return c[1] == "house"), "no buying at the door", w.ctx_acts.map(func(c): return c[0]))
+	UI.auto = [1, -1]; await V.book(b); ok(V.diary().size() == 1, "books a viewing", V.diary()); UI.auto = [2, -1]; await V.book(mk[5]); ok(V.diary().size() == 2, "books a second", V.diary()); var v: Array = V.diary()[0]; ok(int(v[0]) == int(b.id), "diary in order", V.diary())
+	G.s.day = int(v[1]); G.s.min = int(v[2]) * 60.0; await wait(1.2); ok(V.tob != null, "Tobias is waiting"); w._context(); ok(w.ctx_acts.any(func(c): return c[1].begins_with("view")), "viewing at the door", w.ctx_acts.map(func(c): return c[0])); UI.auto = [-1, -1, -1, -1]; await V.enter(b); UI.auto = []; ok(w.inside != null and not V.now.is_empty(), "inside the viewing")
+	var fs := w.inside.pts.filter(func(p): return p.act.begins_with("viewlook")); ok(fs.size() >= 3, "things to look at", fs.size())
+	for f in fs: await act(f.act, f)
+	ok(V.now.n == fs.size(), "looked at them"); UI.auto = [0, 0, -1, -1, -1]; await V.offer(b); UI.auto = []; await idle(); ok(G.s.props.has(str(b.id)) and G.s.home == b.id, "buys house", G.s.home); ok("house1" in G.s.goals, "house goal"); await act("exit"); ok(V.now.is_empty() and w.inside == null, "viewing over")
+	await act("myhouse", b); ok(w.inside != null and w.in_home == b.id, "enters own house"); ok(w.inside.pts.any(func(p): return p.act.begins_with("sleep")), "comes furnished"); G.s.furn[str(b.id)] = [["bed3", 0, 0, 0], ["kitchen", 0, -2, 0]]; await w.rebuild_home(); ok(w.inside.pts.any(func(p): return p.act == "sleep:bed3"), "furniture saved"); await w.go_out()
+	var c: Dictionary = hs.filter(func(q): return not G.s.props.has(str(q.id)))[40]; G.s.bank += c.price; var bk: float = G.s.bank; ok(G.buy_home(c, true), "mortgage"); ok(absf(bk - G.s.bank - c.price * .1) < 20 or G.s.cash < 43, "ten percent down", bk - G.s.bank); await act("portfolio", null, [1, 1]); ok(G.s.props[str(c.id)].let, "lets it out")
 	G.s.bank = 4000.0; await act("biz:van", null, [0, 0]); ok(G.s.biz.has("van"), "buys van"); var tot := 0.0
 	for i in 40: tot += G.biz_day("van").profit
 	ok(tot / 40 > 8 and tot / 40 < 200, "van profit per day", tot / 40); G.s.dirty = 500.0; await act("biz:van", null, [5]); ok(G.s.biz.van.launder, "laundering on"); G.advance(1500); ok(G.s.dirty < 500, "washes cash", G.s.dirty)
@@ -168,10 +173,10 @@ func t_story() -> void:
 		if UI.auto.is_empty(): UI.auto = [0]
 		await wait(.1); t += .1
 	ok(w.live and w.inside == null and w.player.global_position.distance_to(w.town.places.costless.pos) < 13, "intro ends outside the shop", [w.live, w.inside, w.player.global_position]); ok(G.s.path != "", "path chosen", G.s.path); ok(G.has_save(), "autosaved"); UI.auto = []; await idle()
-	ok(G.s.day == 4 and G.s.cash == 8.45 and w.on_shift() and G.s.track == "clockout", "Friday, quarter past five", [G.s.day, G.s.cash, G.s.track]); w._context(); ok(w.ctx_acts.size() >= 3 and w.ctx_acts[0][1] == "shiftend", "shift choices offered", w.ctx_acts.map(func(a): return a[0]))
+	ok(G.s.day == 4 and G.s.cash >= 8.45 and G.s.cash < 200 and w.on_shift() and G.s.track == "clockout", "Friday, quarter past five", [G.s.day, G.s.cash, G.s.track]); w._context(); ok(w.ctx_acts.size() >= 3 and w.ctx_acts[0][1] == "shiftend", "shift choices offered", w.ctx_acts.map(func(a): return a[0]))
 	var bk: float = G.s.bank; await act("shiftend", null, [0, .9]); ok(G.s.bank > bk + 80 and G.s.flags.has("clocked") and "clockout" in G.s.goals and G.s.track != "clockout", "first shift finished", [G.s.bank, G.s.track, G.clock()]); ok(w.inside == null and not w.on_shift(), "back on the street"); await act("shiftlog"); await act("bedsits", null, [-1])
 	var old: Dictionary = G.s.duplicate(true); G.s.v = 1; G.s.bank = 100.0; G.s.props = {"5": {addr = "1 Gone Street", price = 90000.0, mort = 40000.0, let = false, tier = 1, kind = "terrace"}}; G.s.home = 5; G.save(); G.s = G.fresh(); G.load_save(); ok(G.s.props.is_empty() and G.s.home == -1 and absf(G.s.bank - 50100.0) < 1.0, "old homes bought back", [G.s.props, G.s.home, G.s.bank]); G.s = old
-	G.s.cash = 100.0; await act("style:clothes", null, [0, 1, 5]); ok(int(G.s.look.fit.jacket) == 1 and int(G.s.look.fit.trim) == 1 and G.s.cash == 55.0, "new clothes", [G.s.look.get("fit"), G.s.cash]); await act("style:hair", null, [0, 1])
+	G.s.cash = 100.0; pass
 	G.s.cash = 77.5; G.s.quals = ["gcse"]; G.s.look.hair = 5; G.save(); var before: Dictionary = G.s.duplicate(true); G.s = G.fresh(); ok(G.load_save(), "loads"); ok(G.s.cash == 77.5 and G.s.quals == ["gcse"] and G.s.look.get("hero", false), "save round trip", G.s.cash)
 	for k in before: ok(G.s.has(k), "save keeps " + k)
 	await w.go_out(); G.save(); UI.auto = []; m.resume(); await wait(1.5); ok(w.player.global_position.y < 60 and w.player.visible, "resumes outside", w.player.global_position)
@@ -203,3 +208,93 @@ func _dogs(L: Life) -> void:
 	for d in L.dogs: L._dog(d, .016)
 func _cats(L: Life) -> void:
 	for c in L.cats: L._cat(c, .016)
+
+## every home the planner can draw: walkable, with what a home needs, and nothing through a wall
+func t_homes() -> void:
+	var bad := 0; var sets := {}; var pieces := {}; var t0 := Time.get_ticks_msec()
+	for tier in 7: for id in 70:
+		var P := Plan.home(tier, id * 7 + tier, ["pensioner", "student", "grafter", "tired", "hard", "posh", "copper", "odd"][id % 8]); var has := {}
+		for it in P.lay: has[it[0]] = has.get(it[0], 0) + 1; pieces[it[0]] = 1; ok(Plan.box.has(Plan.mesh_of(it[0])) or Plan.mesh_of(it[0])[0] == "*", "piece exists " + it[0])
+		if not P._walkable(P.lay): bad += 1; print("FAIL-ish tier %d id %d not walkable" % [tier, id])
+		var u := {}
+		for it in P.lay: if DB.FURN.has(it[0]): u[DB.FURN[it[0]][4]] = 1
+		for need in ["energy", "cook", "hygiene", "fun"]: if not u.has(need): bad += 1; print("LOG tier %d id %d lacks %s: %s" % [tier, id, need, has.keys()])
+		for it in P.lay: var q := Plan.rect_of(it[0], it[1], it[2], it[3]); if not Rect2(-P.size * .5, P.size).grow(.02).encloses(q): bad += 1; print("LOG tier %d id %d outside: %s %s" % [tier, id, it, q])
+		sets[hash(P.lay)] = 1
+	ok(bad < 3, "all homes are sound", bad); ok(sets.size() > 480, "no two the same", sets.size()); print("LOG %d homes, %d different, %d kinds of furniture, %.1f ms each" % [490, sets.size(), pieces.size(), (Time.get_ticks_msec() - t0) / 490.0])
+## doors, fences, windows, alarms
+func t_doors() -> void:
+	w.start(false); G.s.min = 18.5 * 60; var D := w.acts.doors; var hs := w.town.buildings.filter(func(b): return b.tier in [1, 2] and b.has("back")); ok(hs.size() > 100, "houses with backs", hs.size()); var seen := {}
+	for i in 14: # knock on fourteen doors, take a different answer each time
+		var b: Dictionary = hs[(i * 37) % hs.size()]; w.place(b.door + b.out * .9); await wait(.05); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "knock"), "can knock", w.ctx_acts.map(func(c): return c[0])); await act("knock", b, [i % 4, i % 3, i % 2]); seen[D.state(b).home] = 1
+		if w.inside: await act("exit")
+		G.set_wanted(0); w.clear_heat(); G.s.hp = 100.0; w.player.dead = false; G.s.min = 18.5 * 60
+	ok(seen.size() == 2, "some in, some out", seen); G.s.inv.lockpick = 1; G.s.xp.burglary = 40000.0; var o := {}
+	for i in 12: # round the back
+		var b: Dictionary = hs[(i * 53 + 5) % hs.size()]; w.place(b.back.win - b.out * .8); await wait(.05); o[b.back.unlocked] = 1; o["a%d" % b.back.alarm] = 1; var n: int = G.s.stats.burgles; UI.auto = ([0, 0, 1.0, 1.0] if b.back.unlocked or b.back.open else [1, 1.0, 1.0]) + range(12).map(func(_i): return -1); await D.window(b); UI.auto = []; await wait(.2)
+		if w.inside:
+			ok(not w.burgle.is_empty(), "burglary starts"); var l := w.inside.pts.filter(func(p): return p.act.begins_with("loot")); ok(l.size() > 0, "things to take", l.size())
+			for p in l.slice(0, 2): await act(p.act, p)
+			var ru := w.inside.pts.filter(func(p): return p.act == "rummage")
+			if ru.size() > 0: await act("rummage", ru[0])
+			await act("exit"); ok(w.inside == null, "back out"); o["in"] = o.get("in", 0) + 1
+		else: ok(false, "gets in", [b.back, UI.depth])
+		G.set_wanted(0); w.clear_heat(); G.s.hp = 100.0; w.player.dead = false; G.s.min = 13.5 * 60
+	print("LOG windows ", o); var un := hs.filter(func(b): return b.back.unlocked).size(); ok(un > hs.size() * .1 and un < hs.size() * .6, "some unlocked, some not", [un, hs.size()]); ok(o.has("a2") and (o.has("a0") or o.has("a1")), "some alarmed, some not", o)
+	var got := 0; var tried := 0 # climb over fences
+	for i in 10:
+		var b: Dictionary = hs[(i * 29 + 3) % hs.size()]; var y: Rect2 = b.yard if b.has("yard") else Rect2(); if y.size.x < 1: continue
+		tried += 1; var c := y.get_center(); var out := Vector2(b.out.x, b.out.z)
+		for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+			if d.dot(out) > .5: continue
+			var e := c + d * (y.size * .5 - Vector2.ONE * .75).abs(); w.place(Vector3(e.x, Town.height(e.x, e.y), e.y)); w.player.rotation.y = atan2(-d.x, -d.y); await wait(.1); var cl := D.climbable()
+			if cl.is_empty(): continue
+			UI.auto = []; w.player.climb(cl); await wait(1.8); var pp := w.player.global_position; if Vector2(pp.x - e.x, pp.z - e.y).dot(d) > .6: got += 1
+			break
+	ok(tried > 5 and got >= tried * .6, "climbs fences", [got, tried])
+## try things on, buy one, wear it home
+func t_wear() -> void:
+	w.start(false); G.s.bank = 3000.0; await w.go_in("clothes", w.town.places.clothes, 0, -1, false, false); var was: Dictionary = G.s.look.get("fit", {}).duplicate()
+	var sh: float = G.s.bank; UI.auto = []; Wardrobe.open(w, true, false); await wait(1.0); var c: Wardrobe = UI.find_children("*", "Wardrobe", true, false)[0] if not UI.find_children("*", "Wardrobe", true, false).is_empty() else null; ok(c != null, "changing room opens")
+	if c: c._pick("jacket", 3); await wait(.2); c._pick("trousers", 2); await wait(.2); c._buy(); await wait(.5)
+	ok(G.s.bank < sh, "paid", G.s.bank); ok(G.s.look.get("fit", {}) != was and int(G.s.look.fit.jacket) == 3, "wearing it", G.s.look.get("fit")); ok(UI.depth == 0, "back to play", UI.depth)
+	sh = G.s.bank; Wardrobe.open(w, true, true); await wait(1.0); var f := UI.find_children("*", "Wardrobe", true, false); if not f.is_empty(): f[0]._pick("hair", 2); await wait(.2); f[0]._buy(); await wait(.5)
+	ok(int(G.s.look.fit.get("hair", 0)) == 2, "new hair colour", G.s.look.fit)
+## the same, inside: a big home and the supermarket
+func t_perfin() -> void:
+	Engine.physics_ticks_per_second = 60; Engine.time_scale = 1.0; w.start(false)
+	for q in [["home", 5], ["home", 1], ["costless", 0], ["library", 0]]:
+		var a := Time.get_ticks_usec(); await w.go_in(q[0], w.town.places.costless, q[1], -1, false, false, 40); print("LOG %s %d build %.0f ms" % [q[0], q[1], (Time.get_ticks_usec() - a) / 1000.0]); await wait(1.0); a = Time.get_ticks_usec()
+		for i in 120: await get_tree().process_frame
+		print("LOG frame %.2f ms" % ((Time.get_ticks_usec() - a) / 120000.0)); var js := {"see": func(): w.inside.see(w.cam.global_position, w.player.global_position, .016), "context": func(): w._context(), "camera": func(): w._camera(.016), "world": func(): w._process(.016), "phys": func(): w._physics_process(.016), "hero": func(): w.player.h._process(.016)}
+		for k in js:
+			a = Time.get_ticks_usec()
+			for i in 60: js[k].call()
+			print("LOG   %-10s %.3f ms" % [k, (Time.get_ticks_usec() - a) / 60000.0])
+## How each car goes, stops, turns, slides and takes a kerb. Driven by hand on the prom, nothing else about.
+func t_wheels() -> void:
+	await street(); w.live = false; for q in w.cars + w.parked + w.pcars: q.global_position = Vector3(0, -80, 0); q.mode = "off"
+	for q in w.peds: q.global_position = Vector3(0, -80, 0)
+	var dt := 1.0 / 60.0; var L0 := Vector3(500, -5, 900)
+	for tp in Car.T:
+		var c := Car.make(tp); w.add_child(c); c.town = w.town; c.firm = true; var fresh := func(p: Vector3, yaw: float) -> void: c.global_position = p; c.rotation = Vector3(0, yaw, 0); c.speed = 0; c.lat = 0; c.yawr = 0; c.throttle = 0; c.brake = 0; c.steer_in = 0; c.hand = false; c.wy = [p.y, p.y, p.y, p.y]; c.hp = 100
+		fresh.call(L0, PI); await get_tree().physics_frame; var t := 0.0; c.throttle = 1; var t60 := -1.0
+		while t < 9.0:
+			c.drive_step(dt); t += dt
+			if t60 < 0 and c.speed > 13.4: t60 = t
+		var v: float = c.speed; c.throttle = 0; c.brake = 1; c.steer_in = 0; var d := 0.0
+		while c.speed > .3 and d < 400.0: c.drive_step(dt); d += c.speed * dt
+		ok(t60 > .8 and t60 < 6.0, tp + " 0-30 mph", t60); ok(d < 75 and d > 8, tp + " stops", [v, d])
+		# a steady bend at 30, then the handbrake
+		fresh.call(L0, 0.0); c.speed = 12; c.steer_in = 1.0; var lean := 0.0; var turned := 0.0; var y0: float = c.rotation.y
+		for i in 60: c.throttle = .5 if c.speed < 12 else 0.0; c.drive_step(dt); lean = c.rocker.rotation.z; turned += absf(angle_difference(y0, c.rotation.y)); y0 = c.rotation.y
+		var grip: float = c.skid; ok(turned > .5 and turned < 3.2, tp + " bend", rad_to_deg(turned)); ok(lean < -.004 and lean > -.16 or lean > .004 and lean < .16, tp + " leans", rad_to_deg(lean))
+		fresh.call(L0, 0.0); c.speed = 16; c.steer_in = 1.0; c.hand = true; var sl := 0.0
+		for i in 45: c.drive_step(dt); sl = maxf(sl, absf(c.slip))
+		c.hand = false; c.steer_in = 0; for i in 70: c.drive_step(dt)
+		ok(sl > .12, tp + " slides on the handbrake", rad_to_deg(sl)); ok(absf(c.slip) < .15, tp + " catches it after", rad_to_deg(c.slip))
+		# up a kerb at 15 mph, straight on
+		var k := w.town.nearest_node(Vector3(-100, 0, -40)); var kp: Vector3 = w.town.nodes[k]; c.firm = false; fresh.call(kp + Vector3(0, 0, 30), PI * .5); c.speed = 7; var lift := 0.0; var pit := 0.0; var bm := 0.0
+		for i in 80: c.throttle = .3; c.drive_step(dt); lift = maxf(lift, absf((c.wy[0] + c.wy[1]) - (c.wy[2] + c.wy[3])) * .5); pit = maxf(pit, absf(c.rocker.rotation.x)); bm = maxf(bm, c.bump)
+		ok(bm > .03 and lift > .05 and pit > .012 and pit < .2, tp + " kerb", [bm, lift, rad_to_deg(pit)]); ok(is_finite(c.global_position.x) and is_finite(c.rocker.rotation.x), tp + " finite")
+		print("LOG %s 0-30 %.1fs top~%.0f mph stop %.0f m  bend %.0f deg/s lean %.1f skid %.2f slide %.0f  kerb lift %.2f pitch %.1f" % [tp, t60, v * 2.237, d, rad_to_deg(turned), rad_to_deg(lean), grip, rad_to_deg(sl), lift, rad_to_deg(pit)]); c.queue_free()

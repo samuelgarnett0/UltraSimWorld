@@ -11,6 +11,9 @@ func _ready() -> void:
 	var env := WorldEnvironment.new(); var e := Environment.new(); e.background_mode = Environment.BG_COLOR; e.background_color = Color("aebcc6"); e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("c4cede"); e.ambient_light_energy = .62; env.environment = e; add_child(env)
 	var s := DirectionalLight3D.new(); s.rotation_degrees = Vector3(-38, -145 + 180 - 180, 0); s.light_energy = 1.0; s.shadow_enabled = true; s.directional_shadow_max_distance = 12; add_child(s)
 	var c := Camera3D.new(); add_child(c); var close := float(E("CLOSE", "0")); var set_: Array = SETS[int(E("SET", "0"))]; var t0 := Time.get_ticks_msec()
+	if E("SHOPSEED", "") != "": # the people a shop would draw
+		var r := RandomNumberGenerator.new(); r.seed = hash(E("SHOPSEED", "")); set_ = []
+		for i in 5: var l := Look.default(); l.merge(Look.random(r), true); set_.append(l); r.randf(); print("LOG ", i, " sex ", l.sex, " top ", Look.TOP_N[l.top], " col ", Look.CLOTH[l.top_col], " skin ", Look.SKINS[l.skin])
 	for i in set_.size():
 		var l := Look.default(); l.merge(set_[i], true); var h := Human.make(l, int(E("LOD", "0"))); add_child(h); h.position.x = (i - 2) * (-.80 if close == 0 else (-.42 if E("FACE","") == "" else -.31)); h.rotation_degrees.y = float(E("Y", "0")) + (i - 2) * 3; h.ap.play(E("A", "idle"), 0.0); h.ap.seek(float(E("T", ".3")) * h.ap.current_animation_length, true); h.ap.pause()
 	print("LOG built in %d ms" % (Time.get_ticks_msec() - t0))

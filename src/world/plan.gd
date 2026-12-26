@@ -51,11 +51,17 @@ var r := RandomNumberGenerator.new(); var folk := ""
 
 static func home(tier: int, id: int, who := "") -> Plan:
 	var best: Plan = null
-	for go in 9:
+	for go in 40:
 		var p := Plan.new(); p._home(tier, id, who, go)
+		if not p._whole(): continue
 		if p._walkable(): return p
 		if best == null: best = p
+	if best == null: best = Plan.new(); best._home(tier, id, who, 0)
 	best._clear(); return best
+func _whole() -> bool: # somewhere to sleep, wash, cook and sit about
+	var n := {}
+	for it in lay: if DB.FURN.has(it[0]): n[DB.FURN[it[0]][4]] = 1
+	return n.has("energy") and n.has("cook") and n.has("hygiene") and n.has("fun")
 
 func _home(tier: int, id: int, who: String, go: int) -> void:
 	folk = who; r.seed = hash([id, tier, 41]); cls = [[0, 0, 1], [0, 1, 1], [1, 2, 2], [2, 2, 3], [3, 3, 4], [4, 4, 4], [3, 4, 3]][tier][r.randi() % 3]
@@ -243,7 +249,8 @@ func _r_living(R: Dictionary) -> void:
 	at(R, "chand" if cls == 4 else "lamp_c", R.r.get_center(), 0)
 func _r_studio(R: Dictionary) -> void:
 	var hr: bool = (R.hole as Rect2).end.x > size.x * .5 - .1; var far := W if hr else E; var by := E if hr else W
-	put(R, "kitchen", [by, S], "mid", .8); put(R, one(["bed1", "bed1", "bed_mat"]) if folk != "home" else "bed1", [N, far], "end", .3); glass(R, "window" if folk == "home" else "", 2); _telly(R, [N, far, S])
+	if put(R, "kitchen", [by, S], "mid", .8).is_empty(): put(R, "kitchen_s", [by, S, far], "", .6)
+	put(R, one(["bed1", "bed1", "bed_mat"]) if folk != "home" else "bed1", [N, far], "end", .3); glass(R, "window" if folk == "home" else "", 2); _telly(R, [N, far, S])
 	put(R, "drawers_t" if chance(.6) else "rail", [far, N, S], "", .4); put(R, "boxes", [S, far, by], "end", 0); mid(R, "table_s", [0, 90], .35); put(R, one(["heap", "rubbish"]), [S, far, N], "", 0); put(R, "guitar" if chance(.5) else "bike_x", [S, far], "end", 0); put(R, "shoes", [S], "", 0); put(R, "plant_x", [N, far], "end", 0)
 	pic(R, "poster_a", [far, N, S]); pic(R, "poster_b", [far, N, S]); pic(R, "clock", [by, S]); pic(R, "hooks", [S], -1.5); pic(R, "radiator", [far, S]); at(R, "lamp_c", R.r.get_center(), 0)
 func _bed(R: Dictionary, k: String) -> void:
@@ -312,5 +319,5 @@ func can_stand(p: Vector2) -> bool: var c := .2; var x := int((p.x + size.x * .5
 func _clear() -> void: # nothing worked: carry things out until it does
 	var i := lay.size() - 1
 	while i >= 0 and not _walkable():
-		if not flat(lay[i][0]) and not (lay[i][0] as String).begins_with("bed") and not (lay[i][0] as String).begins_with("kitchen"): lay.remove_at(i)
+		if not flat(lay[i][0]) and (DB.FURN.get(lay[i][0], ["", 0, 0, 0, ""])[4] as String) not in ["energy", "cook", "hygiene"]: lay.remove_at(i)
 		i -= 1
