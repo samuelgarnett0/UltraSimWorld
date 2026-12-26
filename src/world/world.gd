@@ -368,11 +368,11 @@ func open_now(k: String) -> bool:
 func _drop_inside() -> void:
 	if inside: inside.queue_free(); inside = null
 	town.visible = true; in_home = -1; dn.indoor = false; dazza.visible = true
-func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true) -> void:
+func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true, who := -1) -> void:
 	busyact = true
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	if inside: inside.queue_free()
-	inside = Interior.new(); add_child(inside); inside.position = IN; var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.build(key, tier, layout, burg); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
+	inside = Interior.new(); add_child(inside); inside.position = IN; var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	if wipe: await UI.open_wipe(.34)
@@ -415,7 +415,7 @@ func _context() -> void:
 		if b:
 			o.append([b.label, b.act, b, UI.PAPER if b.act != "exit" else UI.ACID])
 			if b.act in ["shop:chippy", "shop:cafe", "shop:kebab", "shop:offie", "pawn", "bank"] and burgle.is_empty(): o.append(["HOLD THEM UP", "holdup:" + in_key, b, UI.CORAL])
-		if in_key == "home" and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
+		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
 		var shift: bool = on_shift() and town.places.costless.pos.distance_to(pp) < 13.0
 		if shift: o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID])
@@ -452,8 +452,15 @@ func _context() -> void:
 				var own: bool = G.s.props.has(str(bb.id))
 				if own: o.append(["GO IN" if not G.s.props[str(bb.id)].let else "LET TO TENANTS", "myhouse", bb, UI.TEAL])
 				else:
-					o.append(["%s  %s" % [bb.addr.to_upper(), G.gbp(G.prop_price(bb))], "house", bb, UI.PAPER])
-					if G.s.inv.has("lockpick"): o.append(["BREAK IN", "burgle", bb, UI.CORAL])
+					if not acts.views.at_door(bb).is_empty(): o.append(["VIEWING: GO IN WITH TOBIAS", "viewing", bb, UI.ACID])
+					var wh := acts.doors.who(bb); var nw: String = (wh.name as String).split(" ")[0].to_upper(); o.append(["KNOCK: %s" % (nw if G.s.flags.has("met%d" % bb.id) else (bb.addr as String).to_upper()), "knock", bb, UI.PAPER])
+					if int(G.s.flags.get("open%d" % bb.id, -9)) == int(G.s.day): o.append(["THE DOOR'S OPEN", "openhouse", bb, UI.CORAL])
+					elif G.s.flags.has("key%d" % bb.id): o.append(["USE THE KEY", "usekey", bb, UI.TEAL])
+					elif G.s.inv.has("lockpick"): o.append(["PICK THE LOCK", "burgle", bb, UI.CORAL])
+		if o.is_empty():
+			var bk := acts.doors.near_back(pp); if not bk.is_empty(): o.append(["BACK WINDOW" if bk[1] == "win" else "BACK DOOR", "backwin" if bk[1] == "win" else "backdoor", bk[0], UI.CORAL])
+		if o.is_empty():
+			var cl := acts.doors.climbable(); if not cl.is_empty(): o.append(["CLIMB OVER" if cl.top > 1.15 else "VAULT", "climb", cl, UI.ACID])
 		if o.is_empty():
 			for c in parked + cars + ([my_car] if my_car else []): if c.visible and c.global_position.distance_to(pp) < 3.1 and absf(c.speed) < 7: o.append(["GET IN" if c.owned or c == my_car else ("NICK IT" if c.mode == "parked" else "DRAG THEM OUT"), "car", c, UI.ACID if c.owned else UI.CORAL]); break
 	ctx_acts = o; UI.pad.ctx = o.map(func(a): return {label = a[0], col = a[3]})

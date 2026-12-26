@@ -69,7 +69,10 @@ func s_court(w: World) -> void: await street(w); G.commit("Armed robbery", 4); G
 func s_pass(w: World) -> void: await street(w); UI.pass_time("Sleeping, badly", 600); for i in 24: await get_tree().process_frame
 func s_splash(w: World) -> void: await street(w); UI.splash("Promoted", "Supervisor. £14 an hour.", UI.ACID, 9); for i in 20: await get_tree().process_frame
 func s_intro(_w: World) -> void: m.intro(); for i in int(OS.get_environment("FR")): await get_tree().process_frame
-func s_estate(w: World) -> void: await street(w); G.s.flags.met_t = 1; w.acts.estate(); for i in 30: await get_tree().process_frame
+func s_estate(w: World) -> void: # KEY: area or "all", then which house
+	await street(w); G.s.flags.met_t = 1; var q := OS.get_environment("KEY").split(","); EstateMap.open(w); await get_tree().process_frame; var m: EstateMap = null; for n in UI.find_children("*", "Control", true, false): if n is EstateMap: m = n
+	G.s.views = [[int(m.L[3].id), 0, 14, false], [int(m.L[9].id), 1, 10, false]]; if q[0] != "" and q[0] != "all": m._area(q[0]); if q.size() > 1: m._pick(m.L.filter(func(b): return b.area == q[0])[int(q[1])])
+	for i in 90: await get_tree().process_frame
 func s_night(w: World) -> void: await street(w, "club", 16)
 func s_high(w: World) -> void:
 	w.start(false); var p: Dictionary = w.town.places.chippy; w.place(p.pos + p.out * 3.0); w.cam_yaw = 0.15; w.player.rotation.y = 0
@@ -192,3 +195,34 @@ func s_doing(w: World) -> void:
 	for i in ks.size(): var q: Ped = w.peds[i]; q.resident = true; q.take_spot(0, o + Vector3((i - 3.5) * 1.4, 0, 0), Vector3(-.75, 0, 1).normalized(), ks[i]); q.global_position.y = Town.height(q.global_position.x, q.global_position.z)
 	for i in 60 + randi() % 40: await get_tree().physics_frame
 	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.6 + Town.height(o.x, o.z), 11.0)).looking_at(o + Vector3(0, .9 + Town.height(o.x, o.z), 0)), 28.0]; w.cam.global_transform = w.cam_over[0]
+
+## A street scene as you would walk up to it. KEY: activity[,which one[,distance[,yaw]]]
+func s_scene(w: World) -> void:
+	await street(w); UI.hud.visible = false; var q := OS.get_environment("KEY").split(","); var S := w.town.backs.spots.filter(func(e): return e[2] == q[0]); var e: Array = S[int(q[1]) if q.size() > 1 else 0]; var dist := float(q[2]) if q.size() > 2 else 6.0; var dir: Vector3 = (e[1] as Vector3).rotated(Vector3.UP, deg_to_rad(float(q[3]) if q.size() > 3 else 25.0)); var pp: Vector3 = e[0] + dir * (dist + 2.5)
+	w.place(Vector3(pp.x, 0, pp.z)); w.life.fresh(); w.player.visible = false; for i in 70: await get_tree().physics_frame
+	var c: Vector3 = e[0] + Vector3(0, Town.height(e[0].x, e[0].z), 0); w.cam_over = [Transform3D(Basis(), c + dir * dist + Vector3(0, 1.7, 0)).looking_at(c + Vector3(0, .85, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
+
+## Somebody's front door, open. KEY: kind,index[,camera yaw]
+func s_door(w: World) -> void:
+	await street(w); UI.hud.visible = false; var q := OS.get_environment("KEY").split(","); var L := w.town.buildings.filter(func(b): return b.kind == q[0] and b.tier > 0); var b: Dictionary = L[int(q[1])]
+	w.place(b.door); w.cam_yaw = atan2(b.out.x, b.out.z); w.player.rotation.y = w.cam_yaw; for i in 30: await get_tree().physics_frame
+	G.s.min = 12 * 60.0; w.busyact = true; await w.acts.doors._open(b); var a := float(q[2]) if q.size() > 2 else 30.0; var c: Vector3 = b.door - b.out * .9; c.y = b.door.y
+	w.cam_over = [Transform3D(Basis(), c + (b.out as Vector3).rotated(Vector3.UP, deg_to_rad(a)) * 3.4 + Vector3(0, 1.55, 0)).looking_at(c + Vector3(0, 1.10, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
+	for i in 40: await get_tree().process_frame
+
+## Over a garden fence, as a strip. KEY: which house, 1 for a window instead
+func s_climb(w: World) -> void:
+	await street(w); UI.hud.visible = false; var q := OS.get_environment("KEY").split(","); var L := w.town.buildings.filter(func(b): return b.has("yard") and b.has("back")); var b: Dictionary = L[int(q[0])]; var out: Vector3 = b.out; var side := Vector3(-out.z, 0, out.x); var p := w.player; var im := []
+	var gp: Vector3 = b.back.gate; var at := gp + side * 1.4 - out * .15; if q.size() > 1 and q[1] == "1": at = b.back.win
+	w.place(at); w.cam_yaw = atan2(-out.x, -out.z); p.rotation.y = w.cam_yaw; for i in 30: await get_tree().physics_frame
+	var c := p.global_position; var ctx := w.ctx_acts.map(func(a): return a[0]); print("LOG ", b.addr, " ", ctx, " alarm ", b.back.alarm, " unlocked ", b.back.unlocked); w.cam_over = [Transform3D(Basis(), c + side * 3.4 - out * 1.2 + Vector3(0, 2.5, 0)).looking_at(c + out * .4 + Vector3(0, 1.1, 0)), 50.0]
+	if q.size() > 1 and q[1] == "1": w.acts.doors._through(b)
+	else:
+		var cl := w.acts.doors.climbable(); print("LOG ", cl); if cl.is_empty(): return
+		p.climb(cl)
+	RenderingServer.render_loop_enabled = false
+	for i in 8:
+		RenderingServer.render_loop_enabled = true; for z in 2: await RenderingServer.frame_post_draw
+		im.append(get_viewport().get_texture().get_image()); RenderingServer.render_loop_enabled = false; await get_tree().create_timer(float(q[2]) if q.size() > 2 else .10).timeout
+	RenderingServer.render_loop_enabled = true; var W: int = im[0].get_width(); var H: int = im[0].get_height(); var o := Image.create(W * 4, H * 2, false, im[0].get_format()); for i in 8: o.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i((i % 4) * W, (i / 4) * H))
+	o.save_png("res://shots/strip_climb_%s.png" % OS.get_environment("KEY").replace(",", "_"))

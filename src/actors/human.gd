@@ -110,6 +110,12 @@ func hold(kind: String) -> void:
 	hand.add_child(held)
 	held.position = Vector3(0, -0.085, -0.01)
 
+## Something slung across the body.
+var worn: BoneAttachment3D
+func wear(kind: String) -> void:
+	if worn: worn.queue_free(); worn = null
+	if kind == "": return
+	worn = BoneAttachment3D.new(); skel.add_child(worn); worn.bone_idx = 1; var m := Props.held(kind); worn.add_child(m)
 func talk(t: float) -> void: _talk = maxf(_talk, t)
 
 func emote(m: float) -> void: mood = m; feel = "rest" if absf(m) < .2 else ("smile" if m > 0 else "sad")

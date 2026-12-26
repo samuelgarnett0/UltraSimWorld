@@ -19,7 +19,8 @@ func setup(ww: World) -> void:
 ## People for the spots. They join the ordinary crowd, so they can be talked to, robbed, bumped and run over like anyone else.
 func staff(r: RandomNumberGenerator) -> void:
 	for i in [6, 9, 12][G.settings.quality]:
-		var l := Look.random(r); var p := Ped.make(w, l); w.add_child(p); w.peds.append(p); p.reset(); p.resident = true; p.state = "off"; p.visible = false; p.global_position = Vector3(0, -500, 0); folk.append(p)
+		var l := Look.random(r); if i < 5: l.sex = 1; l.old = true; l.hair_col = 9 + i % 2; l.hair = [8, 10, 12, 8, 10][i]; l.top = [7, 6, 9, 13, 6][i]; l.legs = [0, 4, 0, 4, 0][i]
+		var p := Ped.make(w, l); w.add_child(p); w.peds.append(p); p.reset(); p.resident = true; p.state = "off"; p.visible = false; p.global_position = Vector3(0, -500, 0); folk.append(p)
 
 func _hidden(p: Vector3, fresh: bool) -> bool: return fresh or not w.on_screen(p) or p.distance_to(w.cam.global_position) > 62.0
 func _open(i: int) -> bool: return not used.has(i)
@@ -29,7 +30,7 @@ func assign(fresh := false) -> void:
 	for p: Ped in folk:
 		if p.spot >= 0 and p.state != "off" and (p.global_position.distance_to(me) > 84.0 or (fresh and p.global_position.distance_to(me) > 60.0)): _free(p)
 	for i in S.size():
-		var d: float = S[i][0].distance_to(me); if d < 62.0 and d > 3.0 and not used.has(i) and not (night and S[i][2] in ["dig", "water", "harvest", "yoga", "detect", "sit", "swing"]) and _hidden(S[i][0], fresh): near.append([d + (14.0 if S[i][2] == "idle" else 0.0) - (30.0 if S[i][2] in ["yoga", "detect"] else 0.0), i])
+		var d: float = S[i][0].distance_to(me); if d < 62.0 and d > 3.0 and not used.has(i) and not (night and S[i][2] in ["dig", "water", "harvest", "yoga", "detect", "sit", "swing", "tea", "paint", "preach"]) and _hidden(S[i][0], fresh): near.append([d + (14.0 if S[i][2] == "idle" else 0.0) - (30.0 if S[i][2] in ["yoga", "detect", "tea", "guitar", "preach", "paint"] else 0.0), i])
 	near.sort_custom(func(a, b): return a[0] < b[0]); var cap := int(folk.size() * (.35 if night else 1.0))
 	for e in near:
 		var idle := folk.filter(func(p): return p.spot < 0); if folk.size() - idle.size() >= cap or idle.is_empty(): return
@@ -37,6 +38,7 @@ func assign(fresh := false) -> void:
 		if act == "talk":
 			if idle.size() < 2: act = "phone"
 			else: var o: Ped = idle.pop_back(); o.take_spot(int(e[1]), s[0] + s[1] * 1.12, -s[1], "listen"); o.mate = idle[-1]; idle[-1].mate = o
+		if act in ["yoga", "tea"]: var old := idle.filter(func(p): return p.look.get("old", false)); if not old.is_empty(): idle.erase(old[0]); idle.append(old[0])
 		used[int(e[1])] = true; idle[-1].take_spot(int(e[1]), s[0], s[1], act)
 func _free(p: Ped) -> void:
 	used.erase(p.spot); p.spot = -1; p.mate = null; p.state = "off"; p.visible = false; p.global_position = Vector3(0, -500, 0); p.h.hold(""); p.h.position = Vector3.ZERO

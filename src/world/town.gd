@@ -53,6 +53,20 @@ class Walk:
 		var q := fposmod(a, total); var i := maxi(1, cum.bsearch(q)); var u := pts[i - 1]; var v := pts[i]; var p := u.lerp(v, (q - cum[i - 1]) / maxf(.001, cum[i] - cum[i - 1])) + (v - u).normalized().orthogonal() * side
 		return Vector3(p.x, Town.height(p.x, p.y), p.y)
 
+## Buildings close to a point, without walking the whole list.
+var _near := {}
+var beach := [] # where the deckchairs and windbreaks stand
+func near(p: Vector3) -> Array:
+	if _near.is_empty():
+		for b in buildings:
+			var k := Vector2i(floori(b.pos.x / 24.0), floori(b.pos.z / 24.0))
+			for i in range(-1, 2):
+				for j in range(-1, 2):
+					var q := k + Vector2i(i, j)
+					if not _near.has(q): _near[q] = []
+					_near[q].append(b)
+	return _near.get(Vector2i(floori(p.x / 24.0), floori(p.z / 24.0)), [])
+
 static func esp(z: float) -> float: return 180.0 + 0.00035 * (z + 60.0) * (z + 60.0)
 
 func street_at(p: Vector3) -> String: ## name of the road you are on or nearest to
@@ -416,7 +430,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	f.xf = Transform3D.IDENTITY; t.xf = Transform3D.IDENTITY
 	var street: String = o.get("street", "")
 	num[street] = num.get(street, 0) + 1
-	var b := {id = buildings.size(), kind = kind, addr = "%d %s" % [num[street], street], price = int(price / 250.0) * 250, pos = xf * Vector3(0, 0, z0 + d * .5), door = xf * Vector3(door.x, 0, z0 - 1.0), out = out, w = w, d = d, h = h, tier = tier, name = o.get("name", ""), place = o.get("place", ""), dodgy = dodgy}
+	var b := {id = buildings.size(), kind = kind, addr = "%d %s" % [num[street], street], price = int(price / 250.0) * 250, pos = xf * Vector3(0, 0, z0 + d * .5), door = xf * Vector3(door.x, 0, z0 - 1.0), out = out, w = w, d = d, h = h, tier = tier, name = o.get("name", ""), place = o.get("place", ""), dodgy = dodgy, dc = dc}
 	buildings.append(b)
 	if b.place != "": places[b.place] = {name = b.name, pos = b.door, out = out, kind = o.get("pk", b.place), b = b.id}
 	return b
@@ -877,11 +891,12 @@ func _seafront() -> void:
 	for q in 46:
 		var dz := rng.randf_range(-200, 140); if absf(dz + 60) < 12: continue
 		var dd := rng.randf_range(18, 42); var p := Vector3(esp(dz) + dd, 0, dz); p.y = height(p.x, p.z); var m: MK = c(p).t; m.kind = 0
-		var cc := Color(hc[q % 7]); m.xf = Transform3D(Basis(Vector3.UP, rng.randf_range(-.6, .6) + PI / 2), p)
+		var tn := rng.randf_range(-.6, .6) + PI / 2; var cc := Color(hc[q % 7]); m.xf = Transform3D(Basis(Vector3.UP, tn), p); beach.append(p)
 		if q % 3 < 2:
 			kit.put("deckchair", m.xf, cc); shade(m.xf, Vector3(0, .02, 0), 1.0, 1.2, .8, true)
 			if q % 5 == 0: kit.put("parasol", m.xf * Transform3D(Basis.IDENTITY, Vector3(1.1, 0, .3)), cc)
 		else:
+			col_box(p + Vector3(0, .5, 0), Vector3(3.0, 1.0, .12), tn)
 			for s in 6: m.box(Vector3(-1.5 + s * .5, .55, 0), Vector3(.5, .9, .03), cc if s % 2 == 0 else Color("f4f1ea"))
 		m.xf = Transform3D.IDENTITY
 	for q: float in [-150.0, 30.0, 100.0]: kit.put("kiosk", out_xf(Vector3(esp(q) + 9.6, 0, q), Vector3(-1, 0, 0)), Color(["ff9ecb", "19b3b8", "ffd23f"][int(q + 150) % 3])); col_box(Vector3(esp(q) + 9.6, 1.2, q), Vector3(2.0, 2.4, 2.8)); shade(Transform3D.IDENTITY, Vector3(esp(q) + 9.6, .02, q), 3.4, 4.0, .9, true)

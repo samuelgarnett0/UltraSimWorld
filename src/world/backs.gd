@@ -17,6 +17,7 @@ var spots := []                    # [place, facing, what somebody would be doin
 var parks := []                    # [place, facing] for parked cars off the street
 var _t := 0.0
 var _jobs := {}
+var mids := {} # the open middle of each block
 
 func build(t: Town) -> void:
 	T = t; r.seed = 4417; T.rng.seed = 9091; var n0 := T.buildings.size()
@@ -30,18 +31,20 @@ func build(t: Town) -> void:
 	occ.clear(); for b in T.buildings: occ.append(_foot(b))
 	for l in T.lots: if MIDDLE.has(l): _block(l, T.lots[l])
 	for b in T.buildings: if b.kind in ["terr", "semi", "cott", "villa"] and not b.has("back"): _behind(b, 9.0 if b.kind != "villa" else 12.0)
-	_industry(T.lots[Vector2i(0, 0)]); _headland(); _docks(); _shopbacks()
+	_industry(T.lots[Vector2i(0, 0)]); _headland(); _docks(); _shopbacks(); _scenes()
 	print_verbose("houses %d + %d, cells %d" % [n0, T.buildings.size() - n0, cells.size()])
 
 # ------------------------------------------------------------------ placing
 func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, turn := 0.0) -> void:
 	var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 	if not cells.has(k): cells[k] = {list = [], mi = null, mid = Vector3((k.x + .5) * CELL, 0, (k.y + .5) * CELL)}
+	if nm == "s:bench" and r.randf() < .42: var bd := T.out_xf(p, face); spots.append([bd * Vector3(r.randf_range(-.45, .45), 0, .06), face, "sit"])
 	cells[k].list.append([nm, T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO)])
 func solid(p: Vector3, sz: Vector3, face := Vector3.FORWARD, turn := 0.0) -> void: T.col_box(p + Vector3(0, sz.y * .5, 0), sz, atan2(-face.x, -face.z) + turn)
 func soft(p: Vector3, w: float, d := 0.0) -> void: T.shade(Transform3D.IDENTITY, p + Vector3(0, .046, 0), w, d if d > 0 else w, .8, true)
 func plant(nm: String, p: Vector3, s := 1.0) -> void: T.kit.put(nm, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3.ONE * s), p), Color.WHITE, r.randf())
-func tree(p: Vector3, s := 1.0) -> void: T._tree(T.c(p).t, p, s); T.col_box(p + Vector3(0, 1, 0), Vector3(.4, 2, .4))
+var trees := []
+func tree(p: Vector3, s := 1.0) -> void: trees.append(p); T._tree(T.c(p).t, p, s); T.col_box(p + Vector3(0, 1, 0), Vector3(.4, 2, .4))
 func ground(q: Rect2, y: float, style: int, col: String, wide := 1.0, uv := []) -> void: T.gquad(q.position.x, q.position.y, q.end.x, q.end.y, y, style, col, wide, uv)
 func tufts(q: Rect2, n: int) -> void: for i in n: plant("tuft", Vector3(r.randf_range(q.position.x, q.end.x), .03, r.randf_range(q.position.y, q.end.y)))
 func pick(a: Array) -> Variant: return a[r.randi() % a.size()]
@@ -132,6 +135,7 @@ func _block(bk: Vector2i, rc: Rect2) -> void:
 			var g: Rect2 = o.grow(3.0); var best := Rect2(); for q: Rect2 in [Rect2(R.position, Vector2(R.size.x, g.position.y - R.position.y)), Rect2(R.position.x, g.end.y, R.size.x, R.end.y - g.end.y), Rect2(R.position, Vector2(g.position.x - R.position.x, R.size.y)), Rect2(g.end.x, R.position.y, R.end.x - g.end.x, R.size.y)]: if q.size.x > 0 and q.size.y > 0 and q.get_area() > best.get_area(): best = q
 			R = best
 	if bk == Vector2i(4, 0): R = Rect2(rc.position.x + 24, rc.end.y - 38, 50, 38)
+	mids[bk] = R
 	if R.size.x > 8.0 and R.size.y > 8.0: call("m_" + MIDDLE[bk], R); occ.append(R)
 	for i in 14: # bins, bags and cats down the alley
 		var p := inside(rc.grow(-15.0)); if clear(Rect2(p.x - .7, p.z - .7, 1.4, 1.4)): _bit(p)
@@ -171,6 +175,7 @@ func _behind(b: Dictionary, want: float) -> void:
 	elif b.kind == "semi" and q.randf() < .45: put("b:conserv", bk, back); solid(bk + back * 1.25, Vector3(3.2, 2.5, 2.5), back); kind = "conserv"
 	elif b.kind == "semi" and q.randf() < .6: put("b:patiodoor", bk, back)
 	else: put("b:backdoor", bk + side * dx, back)
+	if b.kind == "villa": open = false
 	if alarm > 0: put("b:bell" if alarm == 2 else "b:bell_old", bk + side * wx * .55 + Vector3(0, 3.35 if b.h > 5 else 2.8, 0), back)
 	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, face = out, open = open, unlocked = unlocked, alarm = alarm}
 	# how deep can the garden be?
@@ -255,7 +260,10 @@ func m_play(R: Rect2) -> void:
 	_green_bits(R, 6); spots.append([c + Vector3(3.2, 0, -5.0) * k, Vector3.RIGHT, "talk"]); spots.append([c + Vector3(-3.6, 0, 8.4) * k, Vector3.LEFT, "phone"])
 func _green_bits(R: Rect2, n: int) -> void:
 	for i in n: var a := i * TAU / n + .4; var p := _mid(R) + Vector3(cos(a) * (R.size.x * .5 - 1.4), 0, sin(a) * (R.size.y * .5 - 1.4)); tree(p, r.randf_range(.85, 1.25))
-	for i in 3: var s := Vector3(R.position.x + 1.4 if i % 2 else R.end.x - 1.4, 0, R.position.y + R.size.y * (.3 + i * .18)); put("s:bench", s, Vector3.RIGHT if i % 2 else Vector3.LEFT); solid(s, Vector3(.6, .9, 1.7)); 
+	for i in 3:
+		var s := Vector3(R.position.x + 1.4 if i % 2 else R.end.x - 1.4, 0, R.position.y + R.size.y * (.3 + i * .18))
+		for q in 8: if trees.any(func(t): return Vector2(t.x - s.x, t.z - s.z).length() < 2.6): s.z += 1.3 # nobody sits behind a trunk
+		put("s:bench", s, Vector3.RIGHT if i % 2 else Vector3.LEFT); solid(s, Vector3(.6, .9, 1.7)); 
 	put("s:bin2", Vector3(R.get_center().x + 2.2, 0, R.position.y + .9)); tufts(R.grow(-1.0), 26)
 func m_green(R: Rect2) -> void:
 	ground(R, .024, 0, "64994e"); var c := _mid(R); ground(Rect2(R.position.x, c.z - .8, R.size.x, 1.6), .034, 9, "cfc1a4"); ground(Rect2(c.x - .8, R.position.y, 1.6, R.size.y), .036, 9, "cfc1a4"); ring(R, "b:ironrail", 1.2, 4, 3.0); put("b:statue", c); solid(c, Vector3(2.4, 3.6, 2.4)); soft(c, 4.0); _green_bits(R, 9)
@@ -372,9 +380,33 @@ func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the 
 	for b in T.buildings:
 		if b.kind != "shop" or absf(b.out.x) < .5: continue
 		r.seed = hash(b.id * 31 + 7); var back: Vector3 = -b.out; var side := Vector3(b.out.z, 0, -b.out.x); var B: Vector3 = b.pos + back * (b.d * .5 + .02); put("b:backdoor", B + side * (b.w * .5 - 1.1), back)
+		for fl in range(1, maxi(2, int((b.h - .6) / 2.9))): # flats over the shops
+			var nw := maxi(1, int(b.w / 2.6))
+			for q in nw: if fl > 1 or q > 0: put("b:backwin_o" if r.randf() < .14 else "b:backwin", B + side * ((q + .5) / nw - .5) * (b.w - .8) + Vector3(0, .95 + fl * 2.9 + .62, 0), back, Vector3(.78, 1.05, 1))
 		if b.h > 8 and r.randf() < .45: put("b:escape", B - side * .2, back, Vector3(-1, 1, 1) if false else Vector3.ONE)
 		elif r.randf() < .7: put("b:vent", B - side * (b.w * .5 - .8), back)
 		if r.randf() < .8: var p := B + back * .9 - side * r.randf_range(.2, b.w * .3); var nm: String = pick(["b:eurobin", "b:crates", "b:boxes", "b:acunit", "b:pallets", "b:binbags"]); put(nm, p, back); solid(p, Vector3(1.3, 1.0, .9), back); soft(p, 1.8)
+
+## Things going on around town: you come across them, nobody announces them.
+func _scenes() -> void:
+	r.seed = 991; var g := _mid(mids[Vector2i(3, 0)]) + Vector3((mids[Vector2i(3, 0)] as Rect2).size.x * .25, 0, -(mids[Vector2i(3, 0)] as Rect2).size.y * .24) # Maureen's yoga class on the green
+	for i in 5: var p := g + (Vector3(0, 0, -2.6) if i == 0 else Vector3(-1.65 + ((i - 1) % 2) * 1.3 + (i - 1) / 2 * 1.3 - .3, 0, .2 + ((i - 1) % 2) * 1.7)); put("b:yogamat" if i % 2 == 0 else "b:yogamat_b", p, Vector3.BACK if i == 0 else Vector3.FORWARD); spots.append([p, Vector3.BACK if i == 0 else Vector3.FORWARD, "yoga"])
+	for z: float in [-172.0, -96.0, -18.0, 58.0, 122.0]: # combing the beach, and painting it
+		var p := Vector3.ZERO; var best := -1.0
+		for q in 40: # the emptiest strip of sand nearby
+			var zz := z + r.randf_range(-22, 22); var cd := Vector3(Town.esp(zz) + r.randf_range(20, 40), 0, zz); var gap := 99.0
+			for o: Vector3 in T.beach: gap = minf(gap, Vector2((o.x - cd.x) * 1.0, maxf(0.0, absf(o.z - cd.z) - 11.0)).length())
+			if gap > best: best = gap; p = cd
+		p.y = Town.height(p.x, p.z); spots.append([p, Vector3(.25, 0, 1 if r.randf() < .5 else -1).normalized(), "detect"])
+	for z: float in [-206.0, -30.0, 92.0]: var p := Vector3(Town.esp(z) + 7.4, 0, z); put("b:easel", p + Vector3(.72, 0, 0), Vector3.LEFT); put("b:stool", p + Vector3(-.5, 0, .5)); spots.append([p, Vector3.RIGHT, "paint"])
+	for i in 7: var x := Town.esp(-60) + 26.0 + i * 12.5; var s := 1.0 if i % 2 else -1.0; var p := Vector3(x, 0.0, -60.0 + s * 4.35); put("b:tackle", p + Vector3(-.8, 0, -s * .2)); spots.append([p, Vector3(0, 0, s), "fish"])
+	for x: float in [-96.0, -58.0, 38.0, 84.0]: var s := 1.0 if x < 0 else -1.0; var p := Vector3(x, 0, 164.3 if s > 0 else 215.7); put("b:tackle", p + Vector3(.8, 0, 0)); spots.append([p, Vector3(0, 0, s), "fish"])
+	for e: Array in [[Vector3(-1.2, 0, 34.0), Vector3.BACK], [_mid(mids[Vector2i(3, 2)]) + Vector3(5.0, 0, -5.0), Vector3.FORWARD]]: # buskers and who stops for them
+		var p: Vector3 = e[0]; var f: Vector3 = e[1]; put("b:amp", p + f.cross(Vector3.UP) * .9 - f * .2, f); spots.append([p, f, "guitar"]); for i in 3: var a := (i - 1) * .55; var d := f.rotated(Vector3.UP, a); spots.append([p + d * r.randf_range(3.0, 3.6), -d, ["listen", "idle", "phone"][i]])
+	var sp := Vector3(1.4, 0, 98.0); put("b:soapbox", sp, Vector3.LEFT); spots.append([sp + Vector3(0, .30, 0), Vector3.LEFT, "preach"]); spots.append([sp + Vector3(-2.6, 0, .5), Vector3.RIGHT, "listen"]) # somebody has seen the plates
+	for z: float in [14.0]: var p := Vector3(Town.esp(z) + 7.2, 0, z); put("b:radio", p + Vector3(1.6, 0, .4), Vector3.LEFT); for i in 4: spots.append([p + Vector3(.33 if i % 2 else -.33, 0, (i / 2) * 1.9 - .95), Vector3.LEFT if i % 2 else Vector3.RIGHT, "tea"]) # tea dance by the clock
+	for l in [Vector2i(0, 1), Vector2i(1, 2)]: # men looking at a hole
+		var c: Vector3 = _mid(mids[l]) + Vector3(-5.0, 0, 3.0); put("b:roadworks", c); solid(c + Vector3(0, 0, -1.0), Vector3(2.1, 1.0, .3)); spots.append([c + Vector3(-.4, 0, 1.2), Vector3.FORWARD, "dig"]); spots.append([c + Vector3(-1.7, 0, .6), Vector3.RIGHT, "idle"]); spots.append([c + Vector3(-1.6, 0, 1.8), Vector3(1, 0, -.6).normalized(), "phone"])
 
 # ------------------------------------------------------------------ streaming
 func tick(dt: float, p: Vector3) -> void:

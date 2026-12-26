@@ -13,6 +13,7 @@ func arm() -> void: h.hold(G.s.weapon)
 
 func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	busy -= dt; combo_t -= dt; inv_t -= dt; bump_t -= dt
+	if not over.is_empty(): _over(dt); return
 	if combo_t <= 0: combo = 0; hits = 0
 	if dead: return
 	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and G.s.stam > 1 and mv.length() > .2 and not inside
@@ -53,6 +54,22 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	elif sneaking: h.play("sneak", v / 1.19)
 	else: h.go(v)
 	_glance(dt)
+
+## Up and over. The path is worked out from the real wall, so hands meet the top and feet clear it.
+var over := {}
+func climb(c: Dictionary) -> void:
+	var tall: bool = c.top > 1.15; var n: Vector3 = c.n; over = c.duplicate(); over.t = 0.0; over.tall = tall; over.dur = (1.0 + c.top * .16) if tall else .66; over.a = global_position; over.p = Vector3(c.wall.x, global_position.y, c.wall.z) + n * .34
+	velocity = Vector3.ZERO; vy = 0.0; rotation.y = atan2(n.x, n.z); h.flex.stop(); h.flex.feet = false; h.play("scale" if tall else "vault", (1.30 if tall else .70) / over.dur, true); G.s.stam = maxf(0, G.s.stam - (14 if tall else 6)); G.add_xp("fitness", 6 if tall else 2); Au.play("step", .8, -4); collision_mask = 0
+func _over(dt: float) -> void:
+	var c := over; c.t += dt; var k: float = clampf(c.t / c.dur, 0, 1); var n: Vector3 = c.n; var y0: float = c.a.y; var top: float = y0 + c.top; var y1: float = c.over.y; var q: Vector3; var y: float
+	if c.tall:
+		q = (c.a as Vector3).lerp(c.p, smoothstep(0, .14, k)); q = q.lerp(Vector3(c.wall.x, 0, c.wall.z) - n * .10, smoothstep(.40, .66, k)).lerp(c.over, smoothstep(.62, .98, k))
+		y = lerpf(y0, top - .98, smoothstep(.12, .44, k)); y = lerpf(y, top - .34, smoothstep(.40, .62, k)); var f := clampf((k - .70) / .28, 0, 1); y = lerpf(y, y1, f * f)
+		if k > .12 and not c.has("s1"): c.s1 = true; Au.play("wood", 1.15, -8)
+	else:
+		q = (c.a as Vector3).lerp(c.over, smoothstep(.02, .96, k)); y = maxf(lerpf(y0, y1, k), y0) + 0.0; y = lerpf(y0, top - .62, smoothstep(.05, .45, k)); y = lerpf(y, y1, smoothstep(.55, 1.0, k) * smoothstep(.5, 1.0, k))
+	global_position = Vector3(q.x, y, q.z)
+	if k >= 1.0: over = {}; collision_mask = 3; grounded = true; h.flex.feet = true; h.flex.land(3.6 if c.tall else 2.0); Au.play("step", .75, -1); Au.play("fall", 1.5, -14); busy = .12; h.play("idle"); w.birds.startle(global_position, 6)
 
 ## Walls, cars and people answer back. What the body does depends on what was hit, how fast, and on which side.
 func _touch(_dt: float, pre: Vector3, sp: float) -> void:

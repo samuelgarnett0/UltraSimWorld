@@ -48,7 +48,7 @@ var layout := []
 
 static func has(k: String) -> bool: return SETS.has(k) or SHOPS.has(k)
 
-func build(k: String, tier := 0, lay := [], burgle := false) -> void:
+func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
 	key = k; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body)
 	var wall := "e8e8e8"; var fl := "12:cccccc"; var fur := []; var ppl := []; var points := []
 	if k == "home":
@@ -92,6 +92,13 @@ func build(k: String, tier := 0, lay := [], burgle := false) -> void:
 		if p[3] == "scan" or p[3] == "idle": _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))
 	if burgle: _loot(tier, r)
 
+## Free places against the walls and between things, for looking round.
+func nooks(r: RandomNumberGenerator) -> Array:
+	var o := []
+	for i in 60:
+		var c := Vector3(r.randf_range(-size.x * .5 + .7, size.x * .5 - .7), 0, r.randf_range(-size.y * .5 + .8, size.y * .5 - 1.6))
+		if o.all(func(q): return q.distance_to(c) > 2.0) and c.distance_to(spawn) > 1.8: o.append(c)
+	return o
 static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.detail = 0; l.top_col2 = 7; l.merge(DB.FRIENDS[k].look, true); return l
 
 func _loot(tier: int, _r: RandomNumberGenerator) -> void:

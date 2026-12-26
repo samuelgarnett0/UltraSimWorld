@@ -26,7 +26,7 @@ func fresh() -> Dictionary:
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 34.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
 		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 1, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
-		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth"}
+		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth", views = [], outfits = []}
 
 func _ready() -> void:
 	s = fresh()
@@ -195,7 +195,7 @@ func serve(days: int) -> void:
 	s.needs = {hunger = 60.0, energy = 70.0, hygiene = 45.0, fun = 15.0, social = 20.0}; s.min = 9 * 60.0
 
 # ---------------------------------------------------------------- property and business
-func prop_price(b: Dictionary) -> float: return snappedf(b.price * (.88 if s.friends.tobias[0] >= 5 else (.95 if s.friends.tobias[0] >= 2 else 1.0)), 10)
+func prop_price(b: Dictionary) -> float: return snappedf(float(s.flags["deal%d" % b.id]) if s.flags.has("deal%d" % b.id) else b.price * (.88 if s.friends.tobias[0] >= 5 else (.95 if s.friends.tobias[0] >= 2 else 1.0)), 10)
 func deposit() -> float: return .05 if s.friends.tobias[0] >= 3 else .10
 func buy_home(b: Dictionary, mortgage: bool) -> bool:
 	var p := prop_price(b); var up := p * deposit() if mortgage else p

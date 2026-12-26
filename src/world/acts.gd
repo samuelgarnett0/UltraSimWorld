@@ -5,7 +5,8 @@ extends Node
 const BURG_LVL := [1, 1, 12, 25, 40, 60, 60]
 const CHAT := [["Seagull had my entire battered sausage. Eye contact the whole time.", "Forty years I've lived here. It's always been about to get better."], ["You're from Gull Court? Christ. Is the lift still a toilet?"], ["Hopkins still teaching up the college? He told my brother he'd be dead by thirty. He's a dentist."], ["Don't go down Gallows Lane after dark. Actually, don't go down it before dark either."], ["They've put the parking up to four quid an hour. FOUR. For Weymouth."], ["My nan won eight grand at the Gilded Gull. Then she lost eleven."], ["Is it raining? I can't tell any more. I think it's just the air."], ["Everyone's skint. Everyone. Except whoever's buying all those bloody villas."], ["You've got a kind face. Tired as fuck, but kind."], ["Second home, that one. And that one. And that one. Lights off till August."], ["I did a degree at forty-six. Best thing I ever did. Apart from leaving Keith."], ["If you see Clive the copper, tell him the mannequin sends its regards."]]
 const HOUSES := {"terrace": "Two up, two down, one drain", "semi": "Room to swing a medium cat"}
-var w: World
+var w: World; var doors: Doors; var views: Viewings
+func _ready() -> void: doors = Doors.new(); doors.w = w; doors.acts = self; w.add_child.call_deferred(doors); views = Viewings.new(); views.w = w; w.add_child.call_deferred(views)
 
 func run(act: String, d) -> void:
 	if w.busyact: return
@@ -14,7 +15,7 @@ func run(act: String, d) -> void:
 func _do(act: String, d) -> void:
 	var p := act.split(":"); var a := p[1] if p.size() > 1 else ""
 	match p[0]:
-		"exit": await w.go_out()
+		"exit": await w.go_out(); views.left()
 		"enter": await w.go_in(a, d)
 		"shut": UI.toast("It's shut. Come back in opening hours."); Au.play("no")
 		"flat":
@@ -23,7 +24,16 @@ func _do(act: String, d) -> void:
 		"myhouse":
 			if G.s.props[str(d.id)].let: await UI.note("Tenants in", "You're letting this one out. Evict them from the phone under Property if you want it back.")
 			else: await w.go_in("home", {pos = d.door, out = d.out, name = d.addr}, d.tier, d.id)
-		"house": await house(d)
+		"knock": await doors.knock(d)
+		"viewing": await views.enter(d)
+		"viewtalk": await views.talk()
+		"viewlook": await views.look(int(a), d)
+		"viewwin": await views.window(d)
+		"backwin": await doors.window(d)
+		"backdoor": await doors.backdoor(d)
+		"openhouse": await doors.enter(d, "force")
+		"usekey": await doors.enter(d, "key")
+		"climb": w.player.climb(d)
 		"burgle": await burgle(d)
 		"loot": loot(a, d)
 		"car": await car(d)
@@ -106,7 +116,7 @@ func bedsits() -> void: ## the cheapest rooms in town, from the window
 	var L: Array = w.town.buildings.filter(func(b): return b.price > 0 and b.kind != "flat" and b.tier > 0 and not G.s.props.has(str(b.id))); L.sort_custom(func(a, b): return a.price < b.price); L = L.slice(0, 12); var it := []
 	for b in L: it.append({t = b.addr.to_upper(), sub = "Rough end of town" if b.get("dodgy", false) else "Nice street", right = G.gbp(G.prop_price(b))})
 	var i := await UI.menu("Bedsits and studios", it, {hue = UI.TEAL, sub = "The cheapest dozen in Weymouth. Viewings through Hartley & Crumb.", w = .6})
-	if i >= 0: await _offer(L[i])
+	if i >= 0: await views.book(L[i])
 func work(id: String) -> void:
 	var c: Dictionary = DB.CAREERS[id]
 	if G.s.job.id != id:
@@ -377,9 +387,6 @@ func supplier() -> void:
 		else:
 			var g: String = ["lockpick", "knife", "pistol"][i - 3]
 			if G.pay_street([20.0 if fr >= 3 else 35.0, 40.0, 1450.0][i - 3]): G.s.inv[g] = 1; UI.toast("Got: " + DB.GEAR[g][0])
-func house(b: Dictionary) -> void:
-	var p := G.prop_price(b); var i := await UI.menu(b.addr, [{t = "SHORTLIST IT", sub = "Then see Hartley & Crumb, St. Mary Street"}, {t = "WALK ON"}], {hue = UI.TEAL, info = "%s, %s.\n\nAsking %s. Deposit %s with a mortgage, then about %s a week. Would let for around %s a week." % [b.kind.capitalize(), ["a cupboard with ambitions", "small and honest", "a proper family home", "harbour views if you lean", "a slice of the seafront", "more bathrooms than friends", "an actual lighthouse"][b.tier], G.gbp(p), G.gbp(p * G.deposit()), G.gbp(p * .011), G.gbp(p * .015)]})
-	if i == 0: G.s.flags.short = b.id; UI.toast("On your shortlist"); G.s.track = "house1" if not ("house1" in G.s.goals) else G.s.track
 func burgle(b: Dictionary) -> void:
 	var need: int = BURG_LVL[b.tier]
 	if G.lvl("burglary") < need: await UI.note("Out of your league", "Proper locks, cameras, a dog called Kaiser. You need Burglary level %d for this one." % need, UI.CORAL); return
@@ -486,35 +493,8 @@ func friend(k: String, d) -> void:
 
 # ---------------------------------------------------------------- property, business, bank
 func estate() -> void:
-	if not G.s.flags.has("met_t"): G.s.flags.met_t = true; await UI.talk("TOBIAS HARTLEY", ["Welcome to Hartley & Crumb! If you can see a front door in this town, I can probably sell it to you.", "Walk up to any house you like and shortlist it, or have a browse here. Ten percent down and it's yours. Well. The bank's. But spiritually yours."], {look = Interior.friend_look("tobias"), col = Color("c9651f")})
-	while true:
-		var it := []; var ts := ["Flats & studios", "Terraces", "Semis", "Harbour cottages", "Seafront townhouses", "Villas", "The lighthouse"]; var sh: int = G.s.flags.get("short", -1)
-		if sh >= 0 and not G.s.props.has(str(sh)): it.append({t = "SHORTLIST: " + w.town.buildings[sh].addr.to_upper(), right = G.gbp(G.prop_price(w.town.buildings[sh])), col = UI.ACID})
-		else: sh = -1
-		var by := {}
-		for b in w.town.buildings: if b.price > 0 and not G.s.props.has(str(b.id)) and b.kind != "flat" and (b.tier > 0): by[int(b.tier)] = by.get(int(b.tier), []) + [b]
-		var tk := by.keys(); tk.sort()
-		for k in tk:
-			var lo := 1e12
-			for b in by[k]: lo = minf(lo, G.prop_price(b))
-			it.append({t = ts[k].to_upper(), sub = "%d for sale" % by[k].size(), right = "from " + G.gbp(lo)})
-		var i := await UI.menu("Homes for sale", it, {hue = UI.TEAL, sub = "Every front door in Weymouth is on the market.", w = .6})
-		if i < 0: return
-		if sh >= 0 and i == 0: await _offer(w.town.buildings[sh]); continue
-		var k: int = tk[i - (1 if sh >= 0 else 0)]; var L: Array = by[k]; L.sort_custom(func(a, b): return a.price < b.price); L = L.slice(0, 40); var lt := []
-		for b in L: lt.append({t = b.addr.to_upper(), sub = "Rough end of town" if b.get("dodgy", false) else "Nice street", right = G.gbp(G.prop_price(b)), col = UI.PAPER})
-		var j := await UI.menu(ts[k], lt, {hue = UI.TEAL, w = .6})
-		if j >= 0: await _offer(L[j])
-func _offer(b: Dictionary) -> void:
-	var p := G.prop_price(b); var dep := p * G.deposit()
-	var i := await UI.menu(b.addr, [{t = "BUY OUTRIGHT", right = G.gbp(p), off = not G.can_pay(p)}, {t = "MORTGAGE", sub = "Deposit now, about %s a week" % G.gbp(p * .011), right = G.gbp(dep), off = not G.can_pay(dep)}, {t = "SHOW ME ON THE MAP"}], {hue = UI.TEAL, info = "Clean money only: %s available.\n\nLive in it, or let it for around %s a week. Council tax every Monday." % [G.gbp(G.s.cash + maxf(0, G.s.bank)), G.gbp(p * .015)], w = .5})
-	if i == 2: G.s.flags.wp = [b.door.x, b.door.z]; UI.toast("Marked on your map"); return
-	if i < 0: return
-	var first: bool = G.s.home < 0
-	if G.buy_home(b, i == 1):
-		w.refresh_car()
-		if w.my_car: w.my_car.visible = false
-		await UI.splash("Sold", b.addr + (". Goodbye, damp." if first else ""), UI.ACID, 2.4)
+	if not G.s.flags.has("met_t"): G.s.flags.met_t = true; await UI.talk("TOBIAS HARTLEY", ["Welcome to Hartley & Crumb! If it's got a front door and a sad story, I can sell it to you.", "Here's the map. Tap an area, tap a house, book a viewing. Book six! Make a day of it. I'll meet you outside."], {look = Interior.friend_look("tobias"), col = Color("2f6f96")})
+	await EstateMap.open(w)
 func portfolio() -> void:
 	while true:
 		var ids: Array = G.s.props.keys(); var it := []

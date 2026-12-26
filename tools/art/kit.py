@@ -290,10 +290,10 @@ LO = {}
 def limb(m, P, r0, r1, col, n=7): P = np.array(P, float); m.tube(P, np.linspace(r0, r1, len(P)), col, n)
 def tree(m, h, blobs, cols, seed, trunk='6b4a38', n=1500, sz=.33):
     LO[seed] = (h, blobs, cols, trunk); r = np.random.default_rng(seed + 40); m.kind = 8; top = np.array([.02, h * .95, 0]); fork = np.array([-.02, h * .50, -.02])
-    m.lathe([(.34, 0), (.23, .10), (.18, .30), (.155, .55)], trunk, 9); limb(m, [(0, .45, 0), (.03, h * .30, .02), fork, top], .165, .075, trunk, 8)
+    P = [(0, -.02, 0), (0, .10, 0), (.01, .32, 0), (.015, h * .22, .01), (.02, h * .36, .01), fork, (0, h * .72, -.01), top]; m.tube(P, [.36, .235, .185, .165, .150, .135, .105, .070], trunk, 9)
     for c, R in blobs: # a limb to every clump
         c = np.array(c); d = c - fork
-        if np.hypot(d[0], d[2]) > .25: mid = fork + d * .5 + np.array([0, -.16, 0]); limb(m, [fork + [0, r.uniform(-.1, .3), 0], mid, c - d / np.linalg.norm(d) * R * .3], .085, .03, trunk, 6)
+        if np.hypot(d[0], d[2]) > .25: mid = fork + d * .5 + np.array([0, -.16, 0]); q0 = fork + [0, r.uniform(-.25, .15), 0]; limb(m, [q0 - [0, .45, 0], q0 - [0, .12, 0] + d * [.05, 0, .05], q0 + d * .22 + [0, -.02, 0], fork + d * .55 + [0, -.06, 0], c - d / np.linalg.norm(d) * R * .3], .075, .03, trunk, 7)
     puff(m, blobs, cols, seed, n); m.kind = 0
 @part
 def tree_a(m): tree(m, 3.0, [((0, 4.25, 0), 1.35), ((1.05, 3.55, .35), .92), ((-1.05, 3.70, -.40), .98), ((.15, 3.45, -1.05), .82), ((-.20, 3.40, 1.10), .86), ((.35, 5.25, .1), .90), ((-.55, 4.95, .35), .72)], ['3f7d43', '5d9a47', '8cbf58'], 1)
