@@ -5,9 +5,7 @@ K = {}; IR = '3a3f44'; GAL = 'a9b1b6'; W0 = 'b08a62'; W1 = '8f7558'; W2 = '7d746
 def part(f): K[f.__name__] = f; return f
 def post(m, x, h, z=0, t=.09, c='8a867e', kind=9): m.box((x, h / 2, z), (t, h, t), c, 0, '-y', kind)
 def leafy(m, c, r, cols, n, seed, k=(1, 1, 1)): # clump of soft leaf balls
-    q = np.random.default_rng(seed); kd = m.kind; m.kind = 7
-    for i in range(n): a = q.uniform(0, 6.283); d = q.uniform(0, 1) ** .5 * r; m.ball((c[0] + np.cos(a) * d * k[0], c[1] + q.uniform(-.5, .5) * r * k[1], c[2] + np.sin(a) * d * k[2]), r * q.uniform(.45, .7), cols[q.integers(len(cols))], 5, 4)
-    m.kind = kd
+    R = r * 1.18; plant(m, c, R, cols, seed, max(14, min(110, int(n * 9))), (), 0, k, .44 if R < .3 else (.34 if R < .7 else .26), .05, .3)
 def boards(m, x0, x1, y0, y1, n, c, z=0., t=.02, seed=1, miss=()):
     q = np.random.default_rng(seed); w = (x1 - x0) / n
     for i in range(n):
@@ -167,7 +165,7 @@ def bed_veg(m): bed(m); [leafy(m, (x, .30, z), .13, ['6f9f56', '87b060', '5c8a4c
 @part
 def bed_bean(m): bed(m); [m.tube([(x, .2, -.28), (x, 1.9, 0)], .010, W1, 3) or m.tube([(x, .2, .28), (x, 1.9, 0)], .010, W1, 3) for x in np.linspace(-.75, .75, 5)]; m.tube([(-.8, 1.86, 0), (.8, 1.86, 0)], .010, W1, 3); [leafy(m, (x, y, s * (.24 - y * .10)), .16, ['5f9150', '4c7a42'], 4, int(x * 10 + y * 7) + 40) for x in (-.55, 0, .55) for y in (.5, .95, 1.4) for s in (-1, 1)]; q = np.random.default_rng(3); [m.ball((q.uniform(-.7, .7), q.uniform(.5, 1.6), q.uniform(-.2, .2)), .035, ['c9453a', 'e0a0a8'][i % 2], 4, 3) for i in range(10)]
 @part
-def bed_flow(m): bed(m); leafy(m, (0, .34, 0), .42, ['5f9150', '4c7a42'], 12, 8, (1.8, .4, .7)); q = np.random.default_rng(5); [m.ball((q.uniform(-.8, .8), q.uniform(.42, .60), q.uniform(-.34, .34)), .05, ['c98ab0', 'e4c04a', '7f9fd0', 'e9e4d8', 'c9604a'][i % 5], 5, 3) for i in range(24)]
+def bed_flow(m): bed(m); leafy(m, (0, .34, 0), .42, ['5f9150', '4c7a42'], 12, 8, (1.8, .4, .7)); q = np.random.default_rng(5); blooms(m, [(q.uniform(-.8, .8), q.uniform(.50, .64), q.uniform(-.34, .34)) for i in range(30)], ['c98ab0', 'e4c04a', '7f9fd0', 'e9e4d8', 'c9604a'], 5, .055)
 @part
 def compost(m): [m.box((0, .10 + i * .17, s * .45), (.95, .11, .03), sh(W1, .95 + .04 * (i % 2)), 0, '', 8) for i in range(5) for s in (-1, 1)]; [m.box((s * .47, .10 + i * .17, 0), (.03, .11, .9), sh(W1, .9 + .04 * (i % 2)), 0, '', 8) for i in range(5) for s in (-1, 1)]; m.ball((0, .55, 0), (.44, .26, .42), '5b4a36', 8, 5); leafy(m, (0, .74, 0), .22, ['7f9a4f', 'a08a4a', '5f7f3f'], 5, 9)
 @part
@@ -337,7 +335,7 @@ def soapbox(m): m.box((0, .15, 0), (.62, .30, .46), 'b58a58', 0, '', 8); m.push(
 BL = ['c98ab0', 'e4c04a', '7f9fd0', 'efeadd', 'c9503f', 'a878c0']
 def blooms(m, P, cols, seed, r=.055): # flower heads sat on the leaves
     q = np.random.default_rng(seed)
-    for i, (x, y, z) in enumerate(P): m.ball((x + q.uniform(-.05, .05), y + q.uniform(-.03, .05), z + q.uniform(-.05, .05)), r * q.uniform(.8, 1.25), cols[i % len(cols)], 5, 3)
+    kd, ax = m.kind, m.aux; m.kind = 7; m.aux = 1.; [bloom(m, (x + q.uniform(-.05, .05), y + q.uniform(-.01, .05), z + q.uniform(-.05, .05)), (q.normal(0, .35), 1, q.normal(0, .35) - .35), r * q.uniform(.9, 1.35), cols[i % len(cols)]) for i, (x, y, z) in enumerate(P)]; m.kind, m.aux = kd, ax
 @part
 def bandstand(m):
     A = np.arange(8) * np.pi / 4 + np.pi / 8; R = lambda r, y: [(np.cos(a) * r, y, np.sin(a) * r) for a in A]

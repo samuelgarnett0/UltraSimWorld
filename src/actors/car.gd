@@ -55,6 +55,20 @@ static func mats(tp: String) -> Array: # [close body, distant body, glass]
 		_mats[tp] = o
 	return _mats[tp]
 
+## What throws a car's shadow: the plain shape with four drums for wheels, a touch smaller so it never shades its own panels.
+static var _shade := {}
+static func shade(tp: String) -> MeshInstance3D:
+	if not _shade.has(tp):
+		var l: Dictionary = info[tp]; var a: Array = Street.mesh("cars", tp, 1).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var c := Vector3(0, float(l.H) * .5, 0)
+		for i in V.size(): V[i] = c + (V[i] - c) * Vector3(.975, .97, .985)
+		for i in 4:
+			var o := Vector3(float(l.tw) * (1.0 if i % 2 == 0 else -1.0), l.r, float(l.f) if i < 2 else float(l.b)); var n := V.size(); var r: float = l.r * .98
+			for q in 12: var an := q * TAU / 12.0; for x: float in [-.09, .09]: V.append(o + Vector3(x, sin(an) * r, cos(an) * r))
+			for q in 12: var p := n + q * 2; var z := n + (q + 1) % 12 * 2; I.append_array([p, p + 1, z, z, p + 1, z + 1]); if q > 0 and q < 11: I.append_array([n, p, z, n + 1, z + 1, p + 1])
+		var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = V; b[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b); var sm := StandardMaterial3D.new(); sm.cull_mode = BaseMaterial3D.CULL_DISABLED; sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.surface_set_material(0, sm); _shade[tp] = m
+	var s := MeshInstance3D.new(); s.mesh = _shade[tp]; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; s.visibility_range_end = 70.0; return s
+static func plain(n: Node) -> void: for q in n.find_children("*", "MeshInstance3D", true, false): if q.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
 func _build() -> void:
 	if info.is_empty(): info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cars/cars.json"))
 	L = info[type]; spec = T[type].duplicate(); spec[0] = L.L; spec[1] = L.W; spec[2] = L.H; spec[3] = L.r; spec[4] = L.b - L.f; collision_layer = 2; collision_mask = 1 | 2; motion_mode = MOTION_MODE_FLOATING
@@ -73,6 +87,7 @@ func _build() -> void:
 	if not _mesh.has("beam"):
 		var m := MK.new(); m.quad(Vector3(-2.4, .06, -2.0), Vector3(2.4, .06, -2.0), Vector3(3.4, .06, -13), Vector3(-3.4, .06, -13), Color("fff0c0"), [Vector2(.1, .5), Vector2(.9, .5), Vector2(.9, 0), Vector2(.1, 0)], Vector3.UP); _mesh["beam"] = m.commit(Mats.named("glow"))
 	beams.mesh = _mesh["beam"]; beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(beams); beams.visible = false
+	plain(self); rocker.add_child(shade(type))
 	if type == "police": siren = OmniLight3D.new(); siren.position.y = 1.9; siren.omni_range = 9; siren.light_energy = 0; siren.light_color = Color("2f6bff"); add_child(siren)
 	_lamp()
 func _lamp() -> void: for q in shells: q.set_instance_shader_parameter("lamp", lamps)

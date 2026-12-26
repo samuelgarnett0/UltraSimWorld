@@ -95,7 +95,7 @@ func _stand(i: int) -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = am; mi.set_instance_shader_parameter("col", paint); mi.set_instance_shader_parameter("lamp", c.lampv); c.rocker.add_child(mi); c.shells.append(mi)
 		if lod == 0: mi.visibility_range_end = NEAR
 		else: mi.visibility_range_begin = NEAR
-	var wh := MeshInstance3D.new(); wh.mesh = wheels(c.type); wh.visibility_range_end = NEAR; c.rocker.add_child(wh)
+	var wh := MeshInstance3D.new(); wh.mesh = wheels(c.type); wh.visibility_range_end = NEAR; c.rocker.add_child(wh); Car.plain(c); c.rocker.add_child(Car.shade(c.type))
 	add_child(c); c.global_position = s[0]; c.rotation.y = atan2(-s[1].x, -s[1].z); c.settle(); c.set_process(false); c.home = c.global_position; here[i] = c
 static func wheels(tp: String) -> ArrayMesh: ## all four on one mesh
 	if not _wheels.has(tp):

@@ -20,6 +20,7 @@ var _jobs := {}
 var mids := {} # the open middle of each block
 
 func build(t: Town) -> void:
+	spots.append([Vector3(9.8, 0, 159.8), Vector3.FORWARD, "serve"]) # the marquee on the harbour front
 	T = t; r.seed = 4417; T.rng.seed = 9091; var n0 := T.buildings.size()
 	for k in 5:
 		for q in 5:
@@ -39,6 +40,8 @@ func build(t: Town) -> void:
 func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, turn := 0.0) -> void:
 	var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 	if not cells.has(k): cells[k] = {list = [], mi = null, mid = Vector3((k.x + .5) * CELL, 0, (k.y + .5) * CELL)}
+	if nm.begins_with("r:truck_"): spots.append([T.out_xf(p, face) * Vector3(.1, .55, -.42), face, "serve"])
+	if nm == "s:marquee": spots.append([T.out_xf(p, face) * Vector3(.4, 0, -.42), face, "serve"])
 	if nm == "s:bench" and r.randf() < .42: var bd := T.out_xf(p, face); spots.append([bd * Vector3(r.randf_range(-.45, .45), 0, .06), face, "sit"])
 	cells[k].list.append([nm, T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO)])
 func solid(p: Vector3, sz: Vector3, face := Vector3.FORWARD, turn := 0.0) -> void: T.col_box(p + Vector3(0, sz.y * .5, 0), sz, atan2(-face.x, -face.z) + turn)

@@ -227,7 +227,7 @@ def gardengate(m): # way into the garden centre
 @part
 def gdisplay(m): # tiered bench of bedding plants
     q = np.random.default_rng(8)
-    for t in range(3): m.box((0, .28 + t * .26, -.45 + t * .42), (2.4, .05, .44), W0, 0, '', 8); [m.lathe([(.055, 0), (.075, .11)], 'a8573f', 6, (-1.08 + i * .24, .31 + t * .26, -.45 + t * .42)) or m.ball((-1.08 + i * .24, .47 + t * .26, -.45 + t * .42), (.11, .08, .11), '5c8a4c', 6, 4) or [m.ball((-1.08 + i * .24 + q.normal(0, .05), .53 + t * .26, -.45 + t * .42 + q.normal(0, .05)), .032, [['d8453f', 'f0b84a', 'e07aa0'], ['f1ede0', '7d5aa0', '49b4cc'], ['f0b84a', 'd8453f', 'f1ede0']][t][i // 4 % 3], 5, 3) for _ in range(4)] for i in range(10)]
+    for t in range(3): m.box((0, .28 + t * .26, -.45 + t * .42), (2.4, .05, .44), W0, 0, '', 8); [m.lathe([(.055, 0), (.075, .11)], 'a8573f', 6, (-1.08 + i * .24, .31 + t * .26, -.45 + t * .42)) or plant(m, (-1.08 + i * .24, .45 + t * .26, -.45 + t * .42), .115, ['5c8a4c', '6f9f56', '4c7a42'], t * 40 + i, 9, [['d8453f', 'f0b84a', 'e07aa0'], ['f1ede0', '7d5aa0', '49b4cc'], ['f0b84a', 'd8453f', 'f1ede0']][t][i // 4 % 3:][:1], 4, (1, .8, 1), .60, .042) for i in range(10)]
     [m.box((x, .3 + z * .3, z), (.05, .6 + z * .6, .05), W1, 0) for x in (-1.15, 1.15) for z in (-.4, .4)]
 @part
 def compbags(m): [m.box((x, .07, 0), (.10, .14, 1.0), W1, 0, '', 8) for x in (-.5, 0, .5)]; m.box((0, .16, 0), (1.2, .03, 1.0), W0, 0, '', 8); [m.box((-.3 + (i % 2) * .6, .26 + (i // 2) * .15, -.02 + .03 * (i % 3)), (.56, .14, .9), ['4f8a5f', '4f8a5f', '3f6f94', 'b8503f'][(i // 4) % 4], .05) for i in range(10)]
@@ -236,10 +236,13 @@ def treepots(m): q = np.random.default_rng(5); [(m.lathe([(.16, 0), (.22, .30), 
 # ------------------------------------------------------------------ the square
 def _truck(k, c, c2, r): # food truck, hatch on the -Z side, 5.6 m
     def f(m):
-        m.box((.35, 1.62, 0), (4.3, 2.2, 2.1), c, .10); m.box((.35, .98, 0), (4.32, .30, 2.12), c2, .03); m.poly([(-1.82, .55), (-2.75, .55), (-2.80, 1.35), (-2.42, 2.35), (-1.82, 2.45)], -1.0, 1.0, c, True, True); m.kind = 10; m.quad((-2.80, 1.38, .85), (-2.80, 1.38, -.85), (-2.46, 2.26, -.85), (-2.46, 2.26, .85), GLS); [m.quad(*[(-2.66, 1.40, s * 1.012), (-1.95, 1.40, s * 1.012), (-1.95, 2.20, s * 1.012), (-2.38, 2.20, s * 1.012)][::-s], GLS) for s in (-1, 1)]; m.kind = 0
+        m.box((.35, 1.62, .99), (4.3, 2.2, .12), c, .03); m.box((-1.40, 1.62, -.03), (.80, 2.2, 2.04), c, .06); m.box((2.20, 1.62, -.03), (.60, 2.2, 2.04), c, .06); m.box((.35, 2.60, 0), (4.3, .24, 2.1), c, .06); m.box((.45, .945, -1.01), (2.9, .85, .08), c); m.box((.45, .52, 0), (2.9, .04, 1.96), '4a4f55') # a real hatch with a kitchen behind it
+        m.quad((-1.0, .54, .92), (1.9, .54, .92), (1.9, 2.48, .92), (-1.0, 2.48, .92), 'cfc6b2'); [m.quad((x, .54, z0), (x, .54, z1), (x, 2.48, z1), (x, 2.48, z0), 'b9b09c') for x, z0, z1 in ((-.995, -.96, .92), (1.895, .92, -.96))]; [m.box((.45, y, .80), (2.7, .03, .22), GAL) for y in (1.55, 1.95)]; m.box((.45, .90, .66), (2.7, .72, .50), '9aa3a8', .01); m.box((-.35, 1.30, .66), (.62, .10, .44), '2b2f34', .01)
+        u = np.random.default_rng(ord(k[1]) + 3); [m.lathe([(.05, y + .015), (.055, y + .15), (.04, y + .19)], ['d8453f', 'f0b84a', 'e9e2cf', '5f8a5a', '8a5f42'][u.integers(5)], 7, (-.75 + i * .22 + u.uniform(-.03, .03), 0, .80)) for y in (1.55, 1.95) for i in range(12) if u.uniform() > .15]; m.kind = 11; m.aux = .6; m.box((.45, 2.45, .1), (2.2, .03, .12), 'ffe8bc'); m.kind = 0; m.aux = 0.
+        m.box((.35, .98, 0), (4.32, .30, 2.12), c2, .03); m.poly([(-1.82, .55), (-2.75, .55), (-2.80, 1.35), (-2.42, 2.35), (-1.82, 2.45)], -1.0, 1.0, c, True, True); m.kind = 10; m.quad((-2.80, 1.38, .85), (-2.80, 1.38, -.85), (-2.46, 2.26, -.85), (-2.46, 2.26, .85), GLS); [m.quad(*[(-2.66, 1.40, s * 1.012), (-1.95, 1.40, s * 1.012), (-1.95, 2.20, s * 1.012), (-2.38, 2.20, s * 1.012)][::-s], GLS) for s in (-1, 1)]; m.kind = 0
         [m.lathe([(0, -.12), (.20, -.12), (.35, -.10), (.35, .10), (.20, .12), (0, .12)], '26292e', 16, (x, .35, s * .92), True, 2) for x in (-2.05, 1.6) for s in (-1, 1)]; [m.lathe([(0, 0), (.17, 0), (.17, .015), (0, .015)], GAL, 12, (x, .35, -1.05), True, 2) for x in (-2.05, 1.6)]; m.box((-.2, .50, 0), (5.0, .14, 1.9), '33383e', 0)
-        m.box((.45, 1.92, -1.052), (2.9, 1.10, .02), '2a221e', 0); m.kind = 11; m.aux = .55; m.box((.45, 2.38, -1.03), (2.7, .10, .06), 'ffe2a8', 0); m.kind = 0; m.aux = 0.; m.box((.45, 1.36, -1.22), (3.1, .05, .40), GAL, .01)
-        q = np.random.default_rng(ord(k[2])); [m.lathe([(.035, 0), (.035, .12), (.015, .16), (.015, .19)], ['d8453f', 'f0b84a', 'f1ede0'][i % 3], 6, (-.7 + i * .13, 1.39, -1.26)) for i in range(3)]; [m.box((.4 + i * .28, 1.42, -1.24), (.20, .07, .16), ['f1ede0', 'd9a566'][i % 2], .02) for i in range(4)]; S.person(m, .1, -1.02, 0, r, '3a2c26', y=.52)
+        m.kind = 11; m.aux = .55; m.box((.45, 2.38, -1.03), (2.7, .10, .06), 'ffe2a8', 0); m.kind = 0; m.aux = 0.; m.box((.45, 1.36, -1.22), (3.1, .05, .40), GAL, .01)
+        q = np.random.default_rng(ord(k[2])); [m.lathe([(.035, 0), (.035, .12), (.015, .16), (.015, .19)], ['d8453f', 'f0b84a', 'f1ede0'][i % 3], 6, (-.7 + i * .13, 1.39, -1.26)) for i in range(3)]; [m.box((.4 + i * .28, 1.42, -1.24), (.20, .07, .16), ['f1ede0', 'd9a566'][i % 2], .02) for i in range(4)]
         V = [(-1.05, 2.52, -1.06), (1.95, 2.52, -1.06), (1.95, 2.86, -2.0), (-1.05, 2.86, -2.0)]; m.quad(*V, c2); m.quad(*V[::-1], c2); [m.tube([(x, 1.95, -1.06), (x, 2.80, -1.85)], .015, GAL, 4) for x in (-1.0, 1.9)]; m.sign('q_' + k, .45, 3.02, 2.6, -.98, None, .06); m.box((1.6, 2.85, .4), (.5, .26, .5), GAL, .03); m.lathe([(.10, 2.7), (.10, 3.2), (.16, 3.22), (.16, 3.28)], GAL, 8, (.6, 0, .5))
         m.kind = 11; m.aux = .6; [m.box((-2.79, .82, s * .72), (.05, .16, .24), 'fff2cf', 0) for s in (-1, 1)]; [m.ball((-1.0 + i * .5, 2.82 - .05 * (i % 2), -1.98), .04, 'ffd89a', 6, 4) for i in range(7)]; m.kind = 0; m.aux = 0.
     return f
@@ -271,7 +274,7 @@ def chess(m): # giant board, 4 x 4 m, a game half played
 @part
 def planterb(m): # square raised bed you can sit on, room for a tree
     m.kind = 9; [m.push(0, 0, 0, ry) and (m.box((0, .24, -1.25), (2.9, .48, .36), 'cfc7b6', .02), m.box((0, .50, -1.25), (2.96, .05, .44), 'b9b0a0', .01)) and m.pop() for ry in (0, 90, 180, 270)]; m.kind = 0; m.quad((-1.1, .42, -1.1), (1.1, .42, -1.1), (1.1, .42, 1.1), (-1.1, .42, 1.1), '5a4636'); q = np.random.default_rng(9)
-    [m.ball((x, .50, z), (.20, .16, .20), ['5c8a4c', '6f9f56', '4c7a42'][q.integers(3)], 6, 4) or [m.ball((x + q.normal(0, .10), .62 + q.uniform(0, .06), z + q.normal(0, .10)), .035, ['f0b84a', 'f1ede0', 'e07aa0', '7fb0e0'][q.integers(4)], 5, 3) for _ in range(5)] for x in np.linspace(-.9, .9, 5) for z in np.linspace(-.9, .9, 5) if abs(x) > .3 or abs(z) > .3]; [m.push(0, 0, 0, ry) and m.box((0, .545, -1.27), (1.7, .04, .34), W0, .01, '', 8) and m.pop() for ry in (0, 90, 180, 270)]
+    [plant(m, (x, .47, z), .27, ['5c8a4c', '6f9f56', '4c7a42'], int(x * 20 + z * 90) + 400, 22, ['f0b84a', 'f1ede0', 'e07aa0', '7fb0e0'], 6, (1, .75, 1), .50, .048) for x in np.linspace(-.9, .9, 5) for z in np.linspace(-.9, .9, 5) if abs(x) > .3 or abs(z) > .3]; [m.push(0, 0, 0, ry) and m.box((0, .545, -1.27), (1.7, .04, .34), W0, .01, '', 8) and m.pop() for ry in (0, 90, 180, 270)]
 @part
 def statue(m): # a bronze trawlerman looking out to sea. Somebody has put a traffic cone on him again.
     m.kind = 9; m.box((0, .15, 0), (2.6, .30, 2.6), 'b9b0a0', .03); m.box((0, .38, 0), (2.0, .20, 2.0), 'c5bcab', .03); m.box((0, 1.15, 0), (1.2, 1.40, 1.2), 'cfc7b6', .03); m.box((0, 1.90, 0), (1.4, .14, 1.4), 'c5bcab', .03); m.kind = 0; m.box((0, 1.25, -.61), (.8, .50, .02), '5f6f62', .01); [m.box((0, 1.38 - i * .10, -.625), (.6 - .1 * (i % 2), .03, .005), 'c9b27a', 0) for i in range(4)]
@@ -294,12 +297,53 @@ def _bill(k): # a hoarding with its own lamps
     def f(m): m.box((0, 1.6, .0), (6.5, 3.4, .14), '3a4148', .02); m.sign(k, 0, 1.6, 6.1, -.09); [m.tube([(x, 3.3, -.02), (x, 3.62, -.30), (x, 3.62, -.62)], .02, '3a4148', 4) or m.box((x, 3.58, -.70), (.36, .07, .18), '3a4148', .02) for x in (-2, 0, 2)]; m.kind = 11; m.aux = .2; [m.box((x, 3.54, -.70), (.30, .01, .13), 'fff2d6', 0) for x in (-2, 0, 2)]; m.kind = 0; m.aux = 0.
     return f
 for i_ in (1, 2, 3): K['bill%d' % i_] = _bill('m_bill%d' % i_)
+# what the ends of real British rows look like: things hung flat on a blank wall, y=0 at the pavement
+DK = '2f343b'; STN = 'cfc7b6'
+def _patch(m, P, col, z=-.006, kind=1, seed=0.): # ragged-edged patch of brick or render
+    P = np.array(P, float); c = P.mean(0); V = [(*c, z)] + [(x, y, z) for x, y in P]; n = len(P); F = [(0, i + 1, (i + 1) % n + 1) for i in range(n)]; A = sum(P[i][0] * P[(i + 1) % n][1] - P[(i + 1) % n][0] * P[i][1] for i in range(n)); F = F if A > 0 else [(a, d, b) for a, b, d in F]; k = m.kind; m.kind = kind; m.add(V, F, col, [(0, 0, -1.)] * len(V), [(v[0] + seed, v[1]) for v in V]); m.kind = k
+def _rag(q, x, y, w, h, n=18, j=.16): # blobby outline
+    return [(x + np.cos(a) * w * .5 * (1 + q.normal(0, j)), y + np.sin(a) * h * .5 * (1 + q.normal(0, j))) for a in np.linspace(0, 2 * np.pi, n, endpoint=False)]
+def _win(m, x, y, w, h, head='flat'): S.sash(m, x, y, w, h, 1, DK, (0, 0), STN, head, 'e9e7df', -.055)
+def _blind(m, x, y, w, h, col='9a5846'): # a window somebody bricked up to save the tax
+    m.kind = 0; m.box((x, y - .05, -.05), (w + .22, .10, .16), STN, .01); m.box((x, y + h + .10, -.02), (w + .26, .20, .05), STN, .008); _patch(m, [(x - w / 2, y), (x + w / 2, y), (x + w / 2, y + h), (x - w / 2, y + h)], col, -.008, 1, x * 3.3)
+def _tie(m, x, y, s=.26, kind='x'): # iron wall-tie plate
+    m.kind = 10; m.push(x, y, -.025, 0, 0, 45 if kind == 'x' else 0); [m.box((0, 0, 0), a, DK, .006) for a in ((s * 2, .065, .035), (.065, s * 2, .035))]; m.pop(); m.lathe([(0, 0), (.055, 0), (.055, .03), (0, .05)], DK, 7, (x, y, -.065), True, 2) if False else m.box((x, y, -.045), (.10, .10, .03), DK, .01); m.kind = 0
+def _vent(m, x, y, w=.24, h=.16): m.box((x, y, -.012), (w, h, .02), 'b9ab96', .004); [m.box((x, y - h * .32 + i * h * .21, -.024), (w * .84, .012, .008), '4a4038') for i in range(4)]
+def _soil(m, x, y1, branches=(), col=DK, r=.055): # soil pipe with its branches and a cowl
+    m.kind = 10; m.tube([(x, 0, -.10), (x, y1, -.10)], r, col, 7); [m.box((x, y, -.055), (.17, .05, .09), col) for y in np.arange(.7, y1 - .2, 1.5)]; [m.lathe([(r * 1.28, y), (r * 1.28, y + .10)], col, 7, (x, 0, -.10)) for y in np.arange(1.3, y1 - .2, 1.9)]; [m.tube([(bx, by, -.02), (bx, by, -.09), (x + (.05 if bx > x else -.05), by - abs(bx - x) * .22 - .08, -.10)], r * .72, col, 6) for bx, by in branches]; m.lathe([(r * 1.5, y1), (r * 1.3, y1 + .10), (0, y1 + .16)], col, 7, (x, 0, -.10)); m.kind = 0
+def _aircon(m, x, y): m.box((x, y, -.20), (.86, .60, .30), 'dfe0da', .025); m.kind = 10; m.lathe([(0, 0), (.225, 0), (.225, .012), (0, .012)], '3b4147', 14, (x - .10, y, -.365), True, 2); m.kind = 0; [m.box((x - .10, y - .20 + i * .067, -.372), (.42, .010, .008), 'c9cbc6') for i in range(7)]; [m.box((x + s * .32, y - .33, -.18), (.05, .06, .34), DK) for s in (-1, 1)]; m.tube([(x + .40, y - .1, -.10), (x + .52, y - .2, -.05), (x + .52, y - 1.6, -.05)], .022, 'e9e7df', 5)
+@part
+def end_win(m): _win(m, -1.5, 3.5, .62, .95); _win(m, 1.55, 3.4, .82, 1.25); _blind(m, .0, 3.35, .85, 1.30); _vent(m, -2.4, 2.6); _vent(m, 2.55, .9); _soil(m, -2.35, 5.4, [(-1.72, 3.30)]); m.box((2.5, 4.9, -.09), (.26, .32, .14), 'd8453f', .02); m.box((2.5, 4.9, -.165), (.16, .06, .01), 'f4f3ec'); m.box((1.55, 2.9, -.035), (.10, .14, .06), 'e9e7df', .01)
+@part
+def end_pipes(m): _soil(m, .5, 5.7, [(-.35, 3.6), (1.35, 3.3), (1.30, 1.5)]); _win(m, -.55, 3.75, .58, .82); _win(m, 1.75, 3.45, .58, .82); m.kind = 10; m.tube([(-1.7, 1.75, 0), (-1.7, 1.75, -.22)], .065, 'dfe0da', 8); m.lathe([(.10, 0), (.10, .05), (.0, .05)], 'c9cbc6', 9, (-1.7, 1.75, -.27), True, 2); m.kind = 0; _vent(m, -1.2, 1.1, .30, .20); m.tube([(2.6, .2, -.05), (2.6, 2.2, -.05), (2.2, 2.2, -.05)], .024, 'c98a3a', 5); m.box((2.6, .75, -.10), (.46, .62, .20), 'e9e7df', .015); m.box((2.6, .75, -.203), (.36, .50, .01), 'd4d2ca', .004); m.tube([(-2.7, 5.6, -.03), (-1.4, 5.25, -.04), (.2, 5.4, -.04)], .010, '1d2025', 4)
+@part
+def end_duct(m): # the back of somebody's kitchen
+    m.kind = 10; g = 'aeb5b9'; m.box((-.9, 2.35, -.24), (.50, .46, .48), g, .015); m.box((-.9, 4.5, -.27), (.46, 3.9, .42), g, .012); [m.box((-.9, y, -.27), (.52, .05, .48), 'c3c9cc', .006) for y in (2.62, 3.6, 4.6, 5.6)]; m.lathe([(.27, 6.45), (.27, 6.70), (.33, 6.76), (.33, 6.82), (.06, 7.0)], g, 12, (-.9, 0, -.27)); m.kind = 0; [m.box((-.9, y, -.03), (.74, .05, .07), DK) for y in (3.1, 5.1)]; _aircon(m, 1.0, 2.75); _aircon(m, 2.15, 2.75); _aircon(m, 1.0, 3.75)
+    m.box((-2.2, 3.05, -.10), (.30, .20, .18), DK, .02); m.kind = 11; m.aux = .25; m.box((-2.2, 2.99, -.16), (.24, .10, .10), 'fff2d6'); m.kind = 0; m.aux = 0.; _patch(m, _rag(np.random.default_rng(4), 0, .62, 3.4, .55, 16, .12), '6e6a62', -.004, 0); _tie(m, 2.2, 5.0, .26, '+'); _tie(m, -2.3, 5.0, .26, '+')
+@part
+def end_scar(m): # next door came down in the sixties and nobody painted over where its roof was
+    q = np.random.default_rng(21); L = [(-3.2, 3.15), (.2, 5.55), (3.2, 3.45)]; W_ = lambda t: 0
+    for (x0, y0), (x1, y1) in zip(L[:-1], L[1:]):
+        n = 9; [m.push(x0 + (x1 - x0) * (i + .5) / n, y0 + (y1 - y0) * (i + .5) / n, -.02, 0, 0, np.degrees(np.arctan2(y1 - y0, x1 - x0))) and m.box((0, q.uniform(-.015, .015), 0), (np.hypot(x1 - x0, y1 - y0) / n * .97, .16, .05), sh('b5aa98', q.uniform(.85, 1.06)), .006) and None or m.pop() for i in range(n)]
+    _patch(m, [(-2.7, .5), (2.75, .5), (2.75, 3.25), (.2, 5.12), (-2.7, 3.05)][::1], 'c9bda6', -.004, 2); _patch(m, _rag(q, -1.2, 1.6, 1.5, 1.2), 'a05b47', -.007, 1, 2.); _patch(m, _rag(q, 1.55, 2.65, 1.0, .8), 'a05b47', -.007, 1, 7.)
+    m.box((.3, 3.75, -.02), (.86, .09, .06), STN, .01); [m.box((.3 + s * .36, 3.32, -.02), (.12, .80, .05), STN, .008) for s in (-1, 1)]; m.box((.3, 3.32, -.008), (.60, .76, .01), '2a2420'); m.kind = 10; m.box((.3, 3.12, -.02), (.42, .30, .03), DK, .01); m.kind = 0; _tie(m, -2.0, 4.9); _tie(m, 2.4, 4.9)
+@part
+def end_brick(m): # render giving up near the ground
+    q = np.random.default_rng(33); _patch(m, _rag(q, -1.4, 1.0, 2.5, 1.7, 22), 'a05b47', -.005, 1, 1.); _patch(m, _rag(q, 1.9, 4.1, 1.3, 1.0, 18), 'a05b47', -.005, 1, 5.); _patch(m, _rag(q, -.2, 5.2, .8, .5, 14), 'a05b47', -.005, 1, 9.); _tie(m, -1.8, 4.3); _tie(m, 1.0, 3.0); _vent(m, 2.5, 1.0); m.tube([(-2.8, 5.7, -.03), (-2.8, 2.9, -.04), (-1.9, 2.75, -.04), (-1.9, .3, -.04)], .012, '1d2025', 4); m.box((-1.9, 2.75, -.05), (.16, .12, .08), '3a4148', .01)
+    [m.box((.35 + i * .62, 1.55 + (i % 2) * .05, -.012), (.56, .80, .012), c) for i, c in enumerate(('e9e4d4', '2f6f94', 'f0b84a'))]; [m.box((.35 + i * .62, 1.70 + (i % 2) * .05, -.020), (.40, .22, .006), c) for i, c in enumerate(('b8302f', 'f4f3ec', '20242a'))]; [m.box((.35 + i * .62, 1.40 - j * .09 + (i % 2) * .05, -.020), (.36 - .08 * j, .035, .006), '3a4148') for i in range(3) for j in range(3)]
+@part
+def endhi(m): _win(m, -1.3, 6.55, .60, .85); _win(m, 1.4, 6.55, .60, .85); _tie(m, 0, 6.2, .22, '+'); _vent(m, 0, 7.4)
+@part
+def plinth(m): m.kind = 9; m.box((0, .21, -.025), (1, .42, .05), 'a59c8c', 0, '+z -x +x'); m.poly([(-.5, .42), (.5, .42), (.5, .47), (-.5, .47)], -.065, 0, 'b9b09f'); m.kind = 0
 @part
 def billposts(m): [m.box((x, 1.3, .22), (.22, 2.6, .22), W1, .01, '', 8) or m.tube([(x, 2.2, .3), (x, .05, 1.5)], .06, W1, 4) for x in (-2.4, 2.4)]
 @part
 def drainpipe(m): m.tube([(0, 0.15, -.09), (0, 6.6, -.09)], .045, '3a4148', 6); m.tube([(0, .16, -.09), (0, .06, -.20)], .045, '3a4148', 6); [m.box((0, y, -.05), (.14, .05, .10), '3a4148', 0) for y in (.6, 2.4, 4.2, 6.0)]; m.box((0, 6.7, -.10), (.24, .22, .20), '3a4148', .02)
 @part
-def ivy(m): q = np.random.default_rng(14); [m.ball((q.normal(0, 1.0) * (1 - y / 7), y, -.04), (.26, .22, .10), ['4c7a42', '5c8a4c', '3f6a3a', '6f9f56'][q.integers(4)], 6, 4) for y in np.linspace(.1, 4.6, 64)]
+def ivy(m):
+    q = np.random.default_rng(14); H = np.linspace(0, 5.0, 26); m.kind = 7; w = lambda y: 1.25 * (1 - (y / 5.2) ** 1.7) + .16 * np.sin(y * 4.1); o = lambda y: .25 * np.sin(y * 2.3)
+    V = []; F = []; [V.extend([(o(y) - w(y) * q.uniform(.80, .98), y, -.012), (o(y), y, -.05), (o(y) + w(y) * q.uniform(.80, .98), y, -.012)]) for y in H]; [F.extend([(a, a + 3, a + 1), (a + 1, a + 3, a + 4), (a + 1, a + 4, a + 2), (a + 2, a + 4, a + 5)]) for a in range(0, 3 * (len(H) - 1), 3)]; m.aux = 1.; n0 = np.array([(-.5, .1, -1), (0, .2, -1), (.5, .1, -1)] * len(H)); m.add(V, F, '34572f', n0); m.add(V, [(a, c, b) for a, b, c in F], '34572f', n0); m.kind = 0; m.aux = 0.
+    ivyleaf(m, lambda q: (lambda y: (o(y) + w(y) * np.clip(q.normal(0, .55), -1.12, 1.12), y))(5.05 * q.uniform(0, 1) ** 1.1 + .04), -.03, ['4c7a42', '5c8a4c', '3f6a3a', '6f9f56'], 14, 560, .20)
 @part
 def satdish(m): m.lathe([(0, .10), (.20, .06), (.32, -.02), (.31, -.03)], 'cfd3d4', 12, (0, 0, -.30), True, 2); m.tube([(0, 0, -.2), (0, -.1, 0)], .02, GAL, 4); m.tube([(0, -.28, -.3), (0, -.05, -.62)], .012, GAL, 4)
 def make(n):

@@ -170,11 +170,22 @@ var _nt := randf() * .5
 var _far: Mesh
 var _got := []
 var _task := -1
+## Nobody blocks the view: a passer-by right up against the lens is not drawn, though their shadow still is.
+static var lens := Vector3.INF
+static var all: Array[Human] = []
+func _enter_tree() -> void: all.append(self)
+var veiled := false
+func _veil() -> void:
+	var g := global_position; var v := lens != Vector3.INF and absf(lens.y - g.y - 1.0) < 1.3 and Vector2(lens.x - g.x, lens.z - g.z).length_squared() < (1.32 if veiled else 1.0)
+	if v == veiled: return
+	veiled = v; mi.visible = not v
+	for n: Node3D in [mh, held, worn]: if is_instance_valid(n): n.visible = not v
+
 func _closer(d: float) -> void:
 	_nt -= d
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		WorkerThreadPool.wait_for_task_completion(_task); _task = -1
-		if _near == 1 and _got.size() == 2 and _got[0] == look: _near = 2; _far = mi.mesh; var m: Array = _got[1]; mi.mesh = m[0]; mi.set_surface_override_material(0, body); mh = MeshInstance3D.new(); mh.name = "F"; skel.add_child(mh); mh.skeleton = NodePath(".."); mh.extra_cull_margin = 1.0; mh.material_override = face; mh.mesh = m[1]; mh.skin = mi.skin; mh.cast_shadow = mi.cast_shadow; face.set_shader_parameter("blink", 0.0)
+		if _near == 1 and _got.size() == 2 and _got[0] == look: _near = 2; _far = mi.mesh; var m: Array = _got[1]; mi.mesh = m[0]; mi.set_surface_override_material(0, body); mh = MeshInstance3D.new(); mh.name = "F"; skel.add_child(mh); mh.skeleton = NodePath(".."); mh.extra_cull_margin = 1.0; mh.material_override = face; mh.mesh = m[1]; mh.skin = mi.skin; mh.cast_shadow = mi.cast_shadow; mh.visible = not veiled; face.set_shader_parameter("blink", 0.0)
 		elif _near == 1: _near = 0; closeups -= 1
 		_got = []
 	if _nt > 0.0: return
@@ -188,12 +199,14 @@ func _back() -> void: # plain version again
 	if _near > 0: closeups -= 1
 	_near = 0
 func _exit_tree() -> void:
+	all.erase(self)
 	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task); _task = -1; _got = []
 	_back()
 
 func _process(d: float) -> void:
 	if lod > 0 and close_ok: _closer(d)
 	if lod > 0 and not visible: return
+	if lod > 0: _veil()
 	_hands(d); _ft -= d; if _ft <= 0.0 or mh != null or lod == 0: fing.step(maxf(d, .05 - _ft) if _ft <= 0.0 else d); _ft = .05
 	_blink -= d
 	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3

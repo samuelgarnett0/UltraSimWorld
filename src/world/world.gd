@@ -19,6 +19,7 @@ func build() -> void:
 	G.world = self; town = Town.new(); add_child(town); town.build(); G.town = town
 	dn = DayNight.new(); add_child(dn); dn.town = town; cam = Camera3D.new(); add_child(cam); cam.far = 2600; cam.fov = 62; cam.near = .16; cam.current = true; Beast.eye = cam
 	player = Player.new(); player.w = self; add_child(player); player.dress(); acts = Acts.new(); acts.w = self; add_child(acts)
+	var so := Soles.new(); add_child(so); so.setup(self)
 	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
 
@@ -103,6 +104,7 @@ func _took(nm: String, a: int) -> int:
 	var b := Time.get_ticks_usec(); if (b - a) * .001 > slowest[1]: slowest = [nm, (b - a) * .001]
 	return b
 func _camera(dt: float) -> void:
+	Human.lens = Vector3.INF if cam_over != null else cam.global_position
 	if cam_over != null: cam.global_transform = cam.global_transform.interpolate_with(cam_over[0], 1.0 - exp(-dt * 9)); cam.fov = lerpf(cam.fov, cam_over[1], dt * 9); return
 	var foc: Vector3; var want: float
 	if player.car:
@@ -128,7 +130,7 @@ func _crowd(dt: float) -> void:
 	var pp := player.global_position; var n := crowd(); scan = (scan + 1) % maxi(1, peds.size())
 	for i in peds.size():
 		var p: Ped = peds[i]; var d := p.global_position.distance_to(pp)
-		if d > 70 and i == scan and not p.resident and not p.together: _place_ped(p, i < n)
+		if d > 64 and i == scan and not p.resident and not p.together: _place_ped(p, i < n)
 		p.visible = d < 75 and p.state != "off"; var ap := p.h.ap; ap.active = p.visible and d < 60
 		var slow := d > 20.0 # further off, limbs are worked out every second or third frame, and not at all behind your back
 		if slow != p.slow: p.slow = slow; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if slow else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
@@ -142,12 +144,13 @@ func _place_ped(p: Ped, on := true, fresh := false) -> void:
 	if p.lead and is_instance_valid(p.lead) and p.lead.state == "walk" and p.lead.visible and not p.lead.dog and on and (fresh or not on_screen(p.lead.global_position)) and p.lead.global_position.distance_to(pp) < 62.0: p.reset(); p.join(); return
 	var sum := 0.0
 	if on:
-		for r: Town.Walk in town.blocks: if r.rect.grow(48).has_point(Vector2(pp.x, pp.z)): sum += r.busy; near.append([sum, r])
+		for r: Town.Walk in town.blocks: if r.rect.grow(48).has_point(Vector2(pp.x, pp.z)): sum += r.busy * (1.6 if r.rect.grow(14).has_point(Vector2(pp.x, pp.z) - Vector2(cam.global_basis.z.x, cam.global_basis.z.z) * 26.0) else 1.0); near.append([sum, r])
 	for q in 24 if not near.is_empty() else 0:
 		var x := randf() * sum; var r: Town.Walk = near[-1][1]; for e in near: if e[0] >= x: r = e[1]; break
 		p.reset(); p.on_loop(r, randf() * r.total); var d := p.global_position.distance_to(pp)
 		if fresh and q < 6 and not on_screen(p.global_position): continue
-		if d > (6.0 if fresh else 20.0) and d < 62 and (fresh or not on_screen(p.global_position)):
+		if d > 44.0 and randf() < .55: continue # the street round you comes first
+		if d > (6.0 if fresh else 20.0) and d < 62 and (fresh or not on_screen(p.global_position) or (d > 26.0 and wall_between(cam.global_position, p.global_position + Vector3(0, 1.5, 0)))):
 			if randf() < .30 and not fresh: life.walkies(p)
 			return
 	p.global_position = Vector3(0, -500, 0); p.state = "off"; p.visible = false

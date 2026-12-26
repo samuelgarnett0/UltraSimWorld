@@ -97,8 +97,9 @@ void fragment() {
 #ifdef LEAVES
 	} else if (kind == 7.0) {
 		vec3 an = abs(wn); vec2 q = an.x > an.y && an.x > an.z ? wp.zy : (an.y > an.z ? wp.xz : wp.xy); vec3 t = texture(leaf, vec2(q.x, -q.y) * 0.95).rgb;
-		if (clamp(dot(NORMAL, VIEW), 0.0, 1.0) < 0.30 * (1.0 - t.g) * (0.4 + t.r)) discard;
-		dab = t.r - 0.5; c *= mix(0.80, 1.16, t.r) * mix(0.90, 1.0, t.g) + t.b * 0.05;
+		if (aux < 0.5 && clamp(dot(NORMAL, VIEW), 0.0, 1.0) < 0.30 * (1.0 - t.g) * (0.4 + t.r)) discard;
+		if (aux > 0.5) { dab = (t.r - 0.5) * 0.5; c *= mix(0.92, 1.08, t.r); }
+		else { dab = t.r - 0.5; c *= mix(0.80, 1.16, t.r) * mix(0.90, 1.0, t.g) + t.b * 0.05; }
 #endif
 	} else if (kind == 0.0) { c *= 1.0 + br * 0.08 + big * 0.10;
 	} else if (kind == 4.0 || kind == 5.0) {

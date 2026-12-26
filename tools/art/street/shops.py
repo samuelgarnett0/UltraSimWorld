@@ -103,8 +103,7 @@ def hang(m, x, y, sign, w=.80, out=1.0): # wrought bracket and a double-sided bo
 def basket(m, x, y, out=.62, seed=3): # bracket, wire bowl, flowers spilling over
     r = np.random.default_rng(seed); m.kind = 10; m.tube([(x, y, 0), (x, y + .02, -out)], .013, IRON, 5); m.tube([(x, y - .34, 0), (x, y - .22, -.18), (x, y, -.38)], .010, IRON, 4); m.box((x, y - .14, -.008), (.04, .46, .016), IRON, 0); z = -out + .04; [m.tube([(x, y, z), (x + np.cos(a) * .19, y - .44, z + np.sin(a) * .19)], .004, IRON, 3) for a in (0, 2.1, 4.2)]
     m.kind = 8; m.lathe([(.0, y - .74), (.10, y - .72), (.18, y - .62), (.215, y - .47)], '7d5a3a', 10, (x, 0, z)); m.kind = 7
-    for i in range(34): a = r.uniform(0, 6.283); q = r.uniform(.05, .26) ** .8; m.ball((x + np.cos(a) * q, y - .42 - (q > .2) * r.uniform(0, .34) + r.uniform(-.03, .09), z + np.sin(a) * q), r.uniform(.045, .085), ['4c7a42', '5f9150', '3f6b3c', '7aa35a'][i % 4], 5, 4)
-    for i in range(40): a = r.uniform(0, 6.283); q = r.uniform(.06, .29); m.ball((x + np.cos(a) * q, y - .36 - (q > .2) * r.uniform(0, .30) + r.uniform(-.02, .10), z + np.sin(a) * q), r.uniform(.022, .040), ['d9566a', 'e8873e', 'f0c14a', 'e9e2ee', 'c65a9a', 'd9566a'][i % 6], 5, 3)
+    m.kind = 0; plant(m, (x, y - .46, z), .27, ['4c7a42', '5f9150', '3f6b3c', '7aa35a'], seed, 64, ['d9566a', 'e8873e', 'f0c14a', 'f1ecf4', 'c65a9a', 'd9566a'], 26, (1, .95, 1), .42, .040, 1.6)
     m.kind = 0
 # ------------------------------------------------------------------ whole buildings
 def chimney(m, x, z, y, col, lod, pots=3, ht=1.5):

@@ -128,7 +128,7 @@ func _draw() -> void:
 	var g: Array = G.goal(G.s.track)
 	if not g.is_empty():
 		var head := "CURRENT JOB:" if g[0] in ["shift1", "clockout"] or g[1] == "MONEY" else "CURRENT GOAL:"; var nm: String = str(g[2]) + (" (%s/hr)" % G.gbp(DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][1]) if g[0] in ["shift1", "clockout"] and G.s.job.id != "" else "")
-		UI.bar(self, Rect2(0, 80, tl + _w(UI.F_BOLD, head, 17) + 18, 24), blk, 1); _text(UI.F_BOLD, Vector2(tl, 98), head, 17, UI.ACID); w = _w(UI.F_BOLD, nm, 20); var room := minf(330.0, s.x * .30); var ln := PackedStringArray(); var cur := ""
+		UI.bar(self, Rect2(0, 76, tl + _w(UI.F_BOLD, head, 16) + 18, 23), blk, 1); _text(UI.F_BOLD, Vector2(tl, 93), head, 16, UI.ACID); w = _w(UI.F_BOLD, nm, 20); var room := minf(330.0, s.x * .30); var ln := PackedStringArray(); var cur := ""
 		for wd in g[3].split(" "): 
 			if cur != "" and _w(UI.F_BODY, cur + " " + wd, 17) > room: ln.append(cur); cur = wd
 			else: cur = (cur + " " + wd).strip_edges()

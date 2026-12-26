@@ -112,7 +112,7 @@ func diy(rc: Rect2) -> void:
 
 # ------------------------------------------------------------------ something on every blank wall
 func walls() -> void:
-	var art := ["r:m_ghost1", "r:m_wave", "r:m_ghost2", "r:bill1", "r:m_fish", "r:m_ghost3", "r:bill2", "r:ivy", "r:bill3"]; var wide := {"r:m_wave": 6.4, "r:m_fish": 5.4, "r:bill1": 6.5, "r:bill2": 6.5, "r:bill3": 6.5, "r:ivy": 3.0}; var n := 0; var last := []
+	var art := ["r:m_ghost1", "r:m_wave", "r:m_ghost2", "r:bill1", "r:m_fish", "r:m_ghost3", "r:bill2", "r:ivy", "r:bill3"]; var wide := {"r:m_wave": 6.4, "r:m_fish": 5.4, "r:bill1": 6.5, "r:bill2": 6.5, "r:bill3": 6.5, "r:ivy": 3.0}; var n := 0; var ends := 0; var last := []
 	for b in T.buildings:
 		if b.kind not in ["shop", "terr", "semi", "cott"]: continue
 		var side := Vector3(b.out.z, 0, -b.out.x)
@@ -121,9 +121,11 @@ func walls() -> void:
 			if _blocked(b, at + f * .5) or _blocked(b, at + f * .5 + b.out * d * .35) or _blocked(b, at + f * .5 - b.out * d * .35): continue
 			n += 1; B.r.seed = hash(b.id * 7 + int(s)); var roll := B.r.randf(); if b.kind == "semi": if roll < .25: B.put("r:satdish", at + Vector3(0, 4.4, 0) + b.out * d * .3, f)
 			if b.kind == "semi" and roll < .7: continue
+			B.put("r:plinth", at, f, Vector3(d, 1, 1)); if b.h > 8.4: B.put("r:endhi", at + b.out * B.r.randf_range(-.8, .8), f)
 			var near := last.any(func(q): return q.distance_to(at) < 70.0)
 			if not near and b.h > 6.0 and b.kind != "semi": var nm: String = art[n % art.size()]; var w: float = wide.get(nm, 4.6); if w < d - .4: last.append(at); B.put(nm, at + Vector3(0, 0.0 if nm == "r:ivy" else maxf(.8, b.h * .5 - 1.4), 0), f); continue
-			if roll < .5: B.put("r:ivy", at - b.out * d * .15, f)
+			var e: Array = ["end_duct", "end_win", "end_scar", "end_brick", "end_pipes", "end_win"] if b.kind == "shop" else ["end_win", "end_pipes", "end_brick", "end_scar"]; if d > 6.4 and b.kind in ["shop", "terr"]: ends += 1; B.put("r:" + e[(ends * 5 + int(s)) % e.size()], at, f)
+			if roll < (.22 if b.kind in ["shop", "terr"] else .5): B.put("r:ivy", at - b.out * d * .30, f)
 			B.put("r:drainpipe", at + b.out * (d * .5 - .5), f)
 func _blocked(b: Dictionary, p: Vector3) -> bool:
 	for o in T.near(p): if o.id != b.id and B._foot(o).grow(.2).has_point(Vector2(p.x, p.z)): return true

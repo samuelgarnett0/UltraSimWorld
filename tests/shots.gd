@@ -386,6 +386,7 @@ func s_cost(w: World) -> void:
 		var k := own + " " + str(g.name).rstrip("0123456789@_").left(18) + ("" if not g is MultiMeshInstance3D else " (multi)"); if not by.has(k): by[k] = [0, 0, 0, 0]
 		if not out: by[k][0] += t * c; by[k][1] += m.get_surface_count()
 		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d < 90.0: by[k][2] += t * c; by[k][3] += m.get_surface_count()
+		if OS.has_environment("WHAT") and own == OS.get_environment("WHAT").trim_prefix("-") and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d < 90.0 and t > 200: print("LOG   %s %d tris at %.0f m" % [str(g.get_path()).right(120), t * c, d])
 	var K := by.keys(); K.sort_custom(func(x, y): return by[x][0] + by[x][2] > by[y][0] + by[y][2])
 	for k in K.slice(0, 32): print("LOG %-44s seen %7d tris %4d draws | casts %7d tris %4d draws" % [k, by[k][0], by[k][1], by[k][2], by[k][3]])
 ## Where the picture's time goes, on this machine's own renderer: only the proportions mean anything. KEY as street

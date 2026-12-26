@@ -98,6 +98,31 @@ class Mesh:
                 p = j * W + i; F += [(p, p + 1, p + W + 1), (p, p + W + 1, p + W)]
         k = s.kind; s.kind = kind; s.add(V, F, col, np.tile([0, 0, -1.], (len(V), 1)), [(x + seed, y) for x, y, _ in V]); s.kind = k
     def arrays(s): return [np.concatenate(q) for q in (s.V, s.N, s.C, s.U, s.K, s.F)]
+# ------------------------------------------------------------------ plants: pointed leaves and five-petalled flowers over a dark heart
+def _un(v): v = np.asarray(v, float); return v / max(np.linalg.norm(v), 1e-9)
+def leafb(m, p, d, n, L, W, col, both=True, drop=.25): # one folded leaf from p along d; n is the way it is lit
+    p, d, n = np.asarray(p, float), _un(d), _un(n); s = np.cross(d, n); s = _un(s) if np.linalg.norm(s) > 1e-3 else np.array([1., 0, 0]); u = np.cross(s, d); mid = p + d * L * .46
+    V = [p, mid - s * W * .5 + u * W * .20, p + d * L - np.array([0, drop * L, 0]), mid + s * W * .5 + u * W * .20, mid - np.array([0, drop * L * .2, 0])]; F = [(0, 1, 4), (4, 1, 2), (0, 4, 3), (4, 2, 3)]; F = F + [(a, c, b) for a, b, c in F] if both else F
+    N = [_un(n - s * .0), _un(n - s * .45), _un(n + d * .3), _un(n + s * .45), n]; m.add(V, F, col, N)
+def bloom(m, p, n, r, col, heart='f0c14a', k=5): # flower head looking along n
+    p, n = np.asarray(p, float), _un(n); t = np.cross(n, [0, 1., .1]); t = _un(t); b = np.cross(n, t); V, F, C = [p + n * r * .02], [], []; o = m.rng.uniform(0, 6.283)
+    for i in range(k):
+        a = o + i * 2 * np.pi / k; q = len(V); [V.append(p + (t * np.cos(a + e) + b * np.sin(a + e)) * r * f + n * r * h) for e, f, h in ((-.46, .74, .10), (0, 1., .16), (.46, .74, .10))]; F += [(0, q, q + 1), (0, q + 1, q + 2)]
+    F = F + [(a, c, b) for a, b, c in F]; nn = [n] + [_un(n + (np.asarray(v) - p) / r * .35) for v in V[1:]]; c0 = rgb(col); C = [c0 * .80] + [c0 * (1. if i % 3 == 1 else .93) for i in range(3 * k)]; m.add(V, F, np.array(C), nn)
+    V = [p + n * r * .24] + [p + (t * np.cos(a) + b * np.sin(a)) * r * .24 + n * r * .08 for a in np.arange(5) * 2 * np.pi / 5]; F = [(0, i, i % 5 + 1) for i in range(1, 6)]; m.add(V, F + [(a, c, b) for a, b, c in F], heart, [n] * 6)
+def plant(m, c, r, greens, seed, n=40, cols=(), nb=0, k=(1, 1, 1), size=.42, br=.045, trail=0., heart=True): # a mound of leaves, with nb flowers sat on it
+    q = np.random.default_rng(seed); kd, ax = m.kind, m.aux; m.kind = 7; c = np.asarray(c, float); k = np.asarray(k, float); m.aux = 0.
+    if heart: m.ball(c, r * k * .66, sh(greens[0], .58), 8, 5)
+    m.aux = 1.; ga = np.pi * (3 - 5 ** .5)
+    for i in range(n):
+        y = 1 - 1.55 * (i + .5) / n; a = i * ga + q.uniform(-.25, .25); h = max(1 - y * y, 0) ** .5; o = np.array([np.cos(a) * h, y, np.sin(a) * h]); p = c + o * r * k * q.uniform(.52, .84); L = r * size * q.uniform(.8, 1.25); out = _un(o / k); d = _un(out * .55 + np.array([o[0], 0, o[2]]) * .7 + q.normal(0, .30, 3) + [0, .15 - trail * max(0, .5 - y), 0]); g = rgb(greens[q.integers(len(greens))]) * (.80 + .28 * (y + .55) / 1.55) * q.uniform(.94, 1.06); leafb(m, p, d, _un(out + [0, .5, 0]), L, L * .62, hx(np.clip(g, 0, 1)))
+    for i in range(nb):
+        y = 1 - 1.35 * (i + .5) / nb; a = i * ga * 1.7 + q.uniform(-.3, .3); h = max(1 - y * y, 0) ** .5; o = np.array([np.cos(a) * h, y, np.sin(a) * h]); out = _un(o / k + [0, .25, 0]); bloom(m, c + o * r * k * q.uniform(.98, 1.12), _un(out + q.normal(0, .22, 3)), br * q.uniform(.8, 1.2), cols[q.integers(len(cols))])
+    m.kind, m.aux = kd, ax
+def ivyleaf(m, W, z, greens, seed, n, L=.17): # W(q) gives a spot on the wall; leaves hang down over one another like tiles
+    q = np.random.default_rng(seed); kd, ax = m.kind, m.aux; m.kind = 7; m.aux = 1.; P = sorted([W(q) for _ in range(n)], key=lambda p: p[1])
+    for x, y in P: l = L * q.uniform(.7, 1.25); a = q.normal(0, .55); t = q.uniform(0, 1); leafb(m, (x, y, z - .015 - .05 * t), (np.sin(a), -np.cos(a), -.30), (np.sin(a) * .5, .35, -1), l, l * .95, hx(np.clip(rgb(greens[q.integers(len(greens))]) * (.72 + .36 * t), 0, 1)), False, .05)
+    m.kind, m.aux = kd, ax
 def shade(V, N, F, extra=None, rays=40, reach=1.6): # baked soft shade, ground included
     import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
     g = 60.; GV = np.array([(-g, 0, -g), (g, 0, -g), (g, 0, g), (-g, 0, g)]); VV = np.r_[V, GV + [0, -.004, 0]]; FF = np.r_[F, np.array([(0, 1, 2), (0, 2, 3)]) + len(V)]
