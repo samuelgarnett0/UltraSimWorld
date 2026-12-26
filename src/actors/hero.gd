@@ -87,8 +87,8 @@ func build(l: Dictionary) -> void:
 	_caster(d.cast, d.skin); locks = Locks.new(skel, _ix["head"]); skel.add_child(locks)
 	cloth = ShaderMaterial.new(); cloth.shader = Mats.shader("hero_cloth"); cloth.set_shader_parameter("atlas", load("res://assets/hero/atlas.png")); cloth.set_shader_parameter("folds", load("res://assets/hero/folds.png"))
 	cloth.set_shader_parameter("prop", [Vector4(420, .16, .22, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, .3, 2), Vector4(620, .05, 0, 0), Vector4(460, .16, .14, 0), Vector4(0, 0, .25, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 0, 0), Vector4(0, 0, .1, 0), Vector4(0, 0, 1, 1), Vector4(300, .20, .20, 0), Vector4(260, .22, .1, 0), Vector4.ZERO, Vector4(0, 0, .4, 0), Vector4.ZERO, Vector4.ZERO])
-	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair"); hair.set_shader_parameter("shine", preload("res://assets/hero/shine.png"))
-	face = ShaderMaterial.new(); face.shader = Mats.shader("hero_skin"); face.set_shader_parameter("tex", load("res://assets/hero/face.png")); face.set_shader_parameter("shade_map", load("res://assets/hero/faceshade.png"))
+	hair = ShaderMaterial.new(); hair.shader = Mats.shader("hero_hair"); hair.set_shader_parameter("shine", preload("res://assets/hero/shine.png")); hair.set_shader_parameter("paint", preload("res://assets/hero/paint.png"))
+	face = ShaderMaterial.new(); face.shader = Mats.shader("hero_skin"); face.set_shader_parameter("tex", load("res://assets/hero/face.png")); face.set_shader_parameter("shade_map", load("res://assets/hero/faceshade.png")); face.set_shader_parameter("stubble", load("res://assets/hero/stubble.png"))
 	eyes = ShaderMaterial.new(); eyes.shader = Mats.shader("hero_eyes"); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes.png")); body = cloth
 	mi.set_surface_override_material(0, cloth); locks.material_override = hair; mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
 	fit(); hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R; fing = Fingers.new(skel)
@@ -110,13 +110,32 @@ func fit() -> void:
 		if e.size() > 3: var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
 	cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
 	cloth.set_shader_parameter("recolour", Vector3(1.0 if int(ft.get("trim", 0)) > 0 else 0.0, 1.0 if int(ft.get("trainers", 0)) > 0 else 0.0, 0.0 if int(ft.get("trim", 0)) == 7 else 1.0))
-	trim(look.get("cut", "0_1"))
+	trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
 	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
+
+## Facial hair. k: 0 none, 1 stubble, 2 goatee, 3 full beard, 4 moustache; g: how far on the bare parts have grown, 0 to 1.
+var brd: MeshInstance3D; static var _beards := {}
+func beard(k: int, g := 0.0) -> void:
+	face.set_shader_parameter("growth", maxf(g, [0.0, .75, .22, .85, .22][k])); var hc: Array = Look.FIT.hair[int((look.get("fit", {}) as Dictionary).get("hair", 0)) % Look.FIT.hair.size()][1]; face.set_shader_parameter("hairc", Color(hc[0]) if hc.size() == 2 else null)
+	if k < 2:
+		if brd: brd.visible = false
+		return
+	if _beards.is_empty():
+		var f := FileAccess.open("res://assets/hero/beard.bin", FileAccess.READ); var j: Dictionary = JSON.parse_string(f.get_buffer(f.get_32()).get_string_from_utf8()); var raw := f.get_buffer(f.get_length() - f.get_position()).decompress(int(j.raw), FileAccess.COMPRESSION_DEFLATE)
+		for e in j.parts:
+			var n := int(e.n); var at := func(q: String) -> PackedByteArray: return raw.slice(int(e[q][0]), int(e[q][0]) + int(e[q][1]))
+			var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = Locks._open(at.call("V"), n, Image.FORMAT_RGBH, Image.FORMAT_RGBF).to_vector3_array(); a[Mesh.ARRAY_NORMAL] = Locks._open(at.call("N"), n, Image.FORMAT_RGBH, Image.FORMAT_RGBF).to_vector3_array(); a[Mesh.ARRAY_TEX_UV] = Locks._open(at.call("U"), n, Image.FORMAT_RGH, Image.FORMAT_RGF).to_vector2_array()
+			a[Mesh.ARRAY_CUSTOM0] = Locks._open(at.call("C"), n, Image.FORMAT_RGBA8, Image.FORMAT_RGBAF).to_float32_array(); a[Mesh.ARRAY_INDEX] = (at.call("I") as PackedByteArray).to_int32_array()
+			var bo := PackedInt32Array(); var wt := PackedFloat32Array(); bo.resize(n * 4); wt.resize(n * 4)
+			for i in n: bo[i * 4] = _ix.head; wt[i * 4] = 1.0
+			a[Mesh.ARRAY_BONES] = bo; a[Mesh.ARRAY_WEIGHTS] = wt; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT); _beards[int(e.id)] = m
+	if brd == null: brd = MeshInstance3D.new(); brd.name = "B"; brd.skin = D.skin; brd.material_override = hair; brd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; brd.extra_cull_margin = 1.0; skel.add_child(brd); brd.skeleton = NodePath("..")
+	brd.mesh = _beards[k]; brd.visible = true
 
 ## A haircut by file name, <cut>_<length>: 0 short, 1 medium, 2 long.
 func trim(k: String) -> void:
 	var d := locks.wear(k); if d.is_empty(): d = locks.wear("0_1")
-	face.set_shader_parameter("fringe", d.fringe)
+	face.set_shader_parameter("fringe", d.fringe); hair.set_shader_parameter("painted", locks.cut.begins_with("0_"))
 
 func emote(m: float) -> void: mood = m; feel = "rest" if absf(m) < .2 else ("smile" if m > 0 else "sad")
 func wince(t := .6) -> void: _wince = t

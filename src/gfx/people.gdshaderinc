@@ -11,7 +11,7 @@ vec3 skin_tone(vec3 c, float f, float k, float cut_) { float l = dot(c, vec3(0.3
 // Skin as it is drawn: a flat clear light tone, one shade tone, a warm line where they meet.
 vec3 skin_flat(vec3 c, float lit, float edge_) { float l = dot(c, vec3(0.3, 0.6, 0.1)); vec3 sh = mix(vec3(0.62, 0.50, 0.54), vec3(0.86, 0.67, 0.62), smoothstep(0.03, 0.55, l)); return c * mix(sh, vec3(1.0), lit) * mix(vec3(1.0), vec3(1.0, 0.86, 0.80), edge_); }
 // a thin bright edge on the side the light comes from, a dimmer blue one opposite
-vec3 rim(vec3 c, vec3 wn, vec3 K, float nv, float ao) { float side = dot(wn, K); float e = 1.0 - nv; float a = fwidth(e) * 0.7 + 0.01; return ((c * 0.55 + 0.055) * smoothstep(0.60 - a, 0.60 + a, e) * smoothstep(0.12, 0.45, side) + (c * 0.22 + vec3(0.010, 0.018, 0.032)) * smoothstep(0.66 - a, 0.66 + a, e) * smoothstep(0.0, -0.5, side)) * ao; }
+vec3 rim(vec3 c, vec3 wn, vec3 K, float nv, float ao) { float side = dot(wn, K); float e = 1.0 - nv; float a = min(fwidth(e) * 0.7 + 0.01, 0.07); return ((c * 0.55 + 0.055) * smoothstep(0.60 - a, 0.60 + a, e) * smoothstep(0.12, 0.45, side) + (c * 0.22 + vec3(0.010, 0.018, 0.032)) * smoothstep(0.66 - a, 0.66 + a, e) * smoothstep(0.0, -0.5, side)) * ao; }
 const float SUN_SHARE = 0.55; // how much of the real sun is added over the painted form
 // Nails, drawn on the back of each fingertip. u: x across (-1 to 1), y back from the tip in nail lengths; 9 where there is none.
 vec3 nails(vec3 c, vec2 u) {

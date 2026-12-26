@@ -3,6 +3,8 @@ extends Control
 ## The changing room. Aethel stands in the shop (or at home) and every tap goes straight onto him: turn him with a finger, buy what you like, save whole outfits.
 signal done
 const PARTS := [["OUTFITS", ""], ["SAVED", ""], ["JACKET", "jacket"], ["PIPING", "trim"], ["T-SHIRT", "tee"], ["TROUSERS", "trousers"], ["TRAINERS", "trainers"], ["BAG", "bag"]]
+const HAIR := [["CUT", "cut"], ["BEARD", "beard"], ["COLOUR", "hair"]]
+var g := {}; var g0 := {}; var len_ := 1; var lens := []
 var w: World; var shop := true; var hairdo := false; var was := {}; var fit := {}; var tab := 0; var tabs := []; var tiles := []; var scroll: ScrollContainer; var grid: GridContainer; var buy: UI.Btn; var keep: UI.Btn; var t := 0.0; var yaw := 0.0; var spin := 0.0; var over: Control; var quip := ""; var quip_t := 0.0; var drag := false; var origin := Vector3.ZERO; var back_to := Vector3.ZERO; var base_yaw := 0.0; var pop := 0.0
 
 static func open(ww: World, in_shop := true, hair := false) -> void:
@@ -19,10 +21,11 @@ func _ready() -> void:
 	origin = p.global_position; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.hold(""); p.h.play("idle"); base_yaw = p.rotation.y; yaw = 0.0
 	over = Control.new(); over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.draw.connect(_paint); add_child(over)
 	scroll = ScrollContainer.new(); scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scroll.scroll_deadzone = 14; scroll.get_v_scroll_bar().modulate.a = 0; add_child(scroll); grid = GridContainer.new(); grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); scroll.add_child(grid)
-	if not hairdo:
-		for i in PARTS.size(): var b := UI.Btn.new(PARTS[i][0]); b.big = 19; b.pressed.connect(_tab.bind(i)); add_child(b); tabs.append(b)
+	g0 = G.s.hair.duplicate(); g = g0.duplicate(); len_ = maxi(0, Groom.level(int(g.c), g.cm)); parts = HAIR if hairdo else (PARTS if shop else PARTS + [["SHAVE", "beard"]])
+	for i in parts.size(): var b := UI.Btn.new(parts[i][0]); b.big = 19; b.pressed.connect(_tab.bind(i)); add_child(b); tabs.append(b)
+	if hairdo: for i in 3: var b := UI.Btn.new(Groom.LONG[i]); b.big = 17; b.pressed.connect(func(): len_ = i; Au.play("tick"); if int(g.c) != 12 and picked: _pick("cut", int(g.c)); _fill()); add_child(b); lens.append(b)
 	buy = UI.Btn.new("WEAR IT"); buy.big = 25; buy.col = UI.ACID; buy.pressed.connect(_buy); add_child(buy); keep = UI.Btn.new("SAVE OUTFIT"); keep.big = 21; keep.pressed.connect(_keep); keep.visible = not hairdo; add_child(keep)
-	UI._back(self, _leave); _cam(); _tab(0); _say("Mirror's there. Take your time. We shut at six." if shop else "Your own clothes. Mostly your own.")
+	UI._back(self, _leave); _cam(); _tab(0); _say("Have a seat. What are we doing?" if hairdo else "Mirror's there. Take your time. We shut at six." if shop else "Your own clothes. Mostly your own.")
 func _say(s: String) -> void: quip = s; quip_t = 0.0
 func _leave() -> void:
 	G.s.look.fit = was; w.player.h.build(G.s.look); w.player.rotation.y = base_yaw; w.player.global_position = back_to; w.player.arm(); done.emit()
@@ -37,34 +40,52 @@ func _tab(i: int) -> void: tab = i; Au.play("tick"); _fill()
 func _fill() -> void:
 	for c in grid.get_children(): c.queue_free()
 	tiles = []; scroll.scroll_vertical = 0
-	if hairdo: for i in Look.FIT.hair.size(): _tile("hair", i)
+	var pk: String = parts[tab][1]
+	if pk == "cut": for i in [0, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]: _tile("cut", i)
+	elif pk == "beard": for i in Groom.BEARDS.size(): _tile("beard", i)
+	elif hairdo: for i in Look.FIT.hair.size(): _tile("hair", i)
 	elif tab == 0: for i in Look.OUTFITS.size(): _tile("*", i)
 	elif tab == 1:
 		var S: Array = G.s.get("outfits", [])
 		for i in S.size(): _tile("+", i)
-	else: for i in Look.FIT[PARTS[tab][1]].size(): _tile(PARTS[tab][1], i)
+	else: for i in Look.FIT[pk].size(): _tile(pk, i)
+	for i in lens.size(): lens[i].visible = pk == "cut"; lens[i].col = UI.ACID if i == len_ else UI.PAPER; lens[i].queue_redraw()
 	for i in tabs.size(): tabs[i].col = UI.ACID if i == tab else UI.PAPER; tabs[i].queue_redraw()
 func _tile(k: String, i: int) -> void:
-	var b := Tile.new(); b.k = k; b.i = i; b.own = self; b.flat = true; b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_PASS; b.custom_minimum_size = Vector2(150, 92); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var b := Tile.new(); b.k = k; b.i = i; b.own = self; b.flat = true; b.focus_mode = Control.FOCUS_NONE; b.mouse_filter = Control.MOUSE_FILTER_PASS; b.custom_minimum_size = Vector2(150, 92 if not k in ["cut", "beard"] else 178); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	for n in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]: b.add_theme_stylebox_override(n, StyleBoxEmpty.new())
 	b.pressed.connect(_pick.bind(k, i)); grid.add_child(b); tiles.append(b)
 func set_of(k: String, i: int) -> Dictionary:
+	if k == "cut" or k == "beard": return {}
 	if k == "*": return Look.OUTFITS[i][2]
 	if k == "+": return G.s.outfits[i][1]
 	return {k: i}
 func _pick(k: String, i: int) -> void:
 	var f := set_of(k, i); for q in f: fit[q] = int(f[q])
-	Au.play("whoosh", 1.25, -6); Au.play("ok"); pop = 1.0; spin = TAU; var l: Dictionary = G.s.look.duplicate(true); l.fit = fit.duplicate(); w.player.h.build(l)
+	if k == "cut": picked = true; g.c = i; g.cm = Groom.CUTS[i][3][len_] # shown on him either way; whether it can be done today is another matter
+	if k == "beard": shaved = i != int(g0.b) or g0.rest >= 1.0; g.mm = maxf(g0.mm, Groom.BEARDS[i][3]); g.rest = maxf(g0.rest, g.mm); Groom.shave(g, i)
+	Au.play("whoosh", 1.25, -6); Au.play("ok"); pop = 1.0; spin = TAU; var l: Dictionary = G.s.look.duplicate(true); l.fit = fit.duplicate(); w.player.h.build(Groom.wear(l, g))
+	if k == "cut" or k == "beard":
+		var dy := Groom.days(g0, i, len_) if k == "cut" else Groom.beard_days(g0, i); _say((Groom.CUTS if k == "cut" else Groom.BEARDS)[i][1] if dy == 0 else "That's how it would look. You need about %d more day%s of growth first." % [dy, "" if dy == 1 else "s"]); w.player.h.express(["smirk", "smile", "think"].pick_random()); return
 	if k == "*": _say(Look.OUTFITS[i][1])
 	elif k == "+": _say("An old favourite.")
 	else: _say([["That's you, that is.", "Ooh. Bold.", "My ex had that. No, it's nice."], ["Hm. Turn round. ... Hm.", "Goes with your face.", "Very now. Whenever now is."]][randi() % 2].pick_random())
 	w.player.h.flex.act(["dust", "roll", "nod", "stretch"].pick_random(), .8); w.player.h.express(["smirk", "smile", "think"].pick_random())
 func _buy() -> void:
-	var c := cost(fit); if c > 0 and not G.can_pay(c): UI.toast("You need " + G.gbp(c), UI.CORAL); Au.play("no"); return
+	if wait() > 0: UI.toast("Not long enough yet. %d more day%s." % [wait(), "" if wait() == 1 else "s"], UI.CORAL); Au.play("no"); return
+	var c := bill(); if c > 0 and not G.can_pay(c): UI.toast("You need " + G.gbp(c), UI.CORAL); Au.play("no"); return
 	if c > 0: G.pay(c); G.add_xp("charisma", 15); G.s.needs.fun = minf(100, G.s.needs.fun + 12); Au.play("cash")
 	if not G.s.has("own"): G.s.own = []
 	for k in fit: var id := "%s%d" % [k, int(fit[k])]; if not G.s.own.has(id): G.s.own.append(id)
-	was = fit.duplicate(); UI.toast("New threads." if c > 0 else "Changed.", UI.ACID); w.player.h.express("grin"); G.save(); _leave()
+	was = fit.duplicate()
+	if picked or shaved: # a cape, a pair of clippers and half an hour
+		buy.off = true; mouse_filter = Control.MOUSE_FILTER_STOP; await UI.close_wipe(); var h := G.s.hair as Dictionary
+		if picked: Groom.cut(h, int(g.c), len_, int(G.s.day))
+		if shaved: Groom.shave(h, int(g.b))
+		Groom.wear(G.s.look, h); g0 = h.duplicate(); G.s.look.fit = was; w.player.h.build(G.s.look); G.advance((25.0 if picked else 0.0) + (10.0 if shaved else 0.0)); G.s.needs.hygiene = minf(100, G.s.needs.hygiene + 10)
+		for i in 7: Au.play("tick", randf_range(1.5, 2.1), -4); await get_tree().create_timer(.13).timeout
+		await UI.open_wipe(); w.player.h.flex.act("dust", .9); w.player.h.express("smile"); UI.toast("All done." if shop else "Shaved.", UI.ACID); G.save(); _leave(); return
+	UI.toast("New threads." if c > 0 else "Changed.", UI.ACID); w.player.h.express("grin"); G.save(); _leave()
 func _keep() -> void:
 	if cost(fit) > 0: UI.toast("Buy it first, then save it.", UI.CORAL); Au.play("no"); return
 	if not G.s.has("outfits"): G.s.outfits = []
@@ -82,12 +103,30 @@ func _process(d: float) -> void:
 	t += d; quip_t += d; pop = maxf(0.0, pop - d * 2.6); var st := minf(absf(spin), d * 8.5 * clampf(absf(spin) / 1.6, .25, 1.0)); spin -= st; if spin > 0.0 or st > 0.0: yaw += st
 	w.player.rotation.y = base_yaw + yaw; w.player.global_position = origin; w.player.h.flex.aim = null
 	var P := _panel(); var m := UI.margin(); var x := P.position.x + 26; var wd := P.size.x - 26 - m * .6; var y := 96.0
-	if not hairdo:
-		var n := 4; for i in tabs.size(): var b: UI.Btn = tabs[i]; b.size = Vector2(wd / n + 8, 44); b.position = Vector2(x + (i % n) * wd / n, y + (i / n) * 44)
+	if hairdo:
+		for i in tabs.size(): var b: UI.Btn = tabs[i]; b.size = Vector2(wd / 3 + 8, 46); b.position = Vector2(x + i * wd / 3, y)
+		y += 50.0
+		if parts[tab][1] == "cut":
+			for i in 3: var b: UI.Btn = lens[i]; b.size = Vector2(wd / 3 + 8, 42); b.position = Vector2(x + i * wd / 3, y)
+			y += 48.0
+	else:
+		var n := 5 if parts.size() > 8 else 4; for i in tabs.size(): var b: UI.Btn = tabs[i]; b.size = Vector2(wd / n + 8, 44); b.position = Vector2(x + (i % n) * wd / n, y + (i / n) * 44)
 		y += 96.0
-	scroll.position = Vector2(x, y); scroll.size = Vector2(wd, size.y - y - 84); grid.columns = 2 if wd < 520 or tab == 0 and wd < 660 else 3; var c := cost(fit); buy.t = "WEAR IT" if c <= 0 else "BUY " + G.gbp(c); buy.off = c > 0 and not G.can_pay(c); buy.size = Vector2(wd * .54, 62); buy.position = Vector2(x + wd * .46, size.y - 74); keep.size = Vector2(wd * .46, 62); keep.position = Vector2(x, size.y - 74); buy.queue_redraw(); over.queue_redraw()
+	scroll.position = Vector2(x, y); scroll.size = Vector2(wd, size.y - y - 84); grid.columns = 2 if wd < 520 or tab == 0 and wd < 660 else 3; var c := bill(); var dy := wait(); buy.t = ("NEEDS %d MORE DAY%s" % [dy, "" if dy == 1 else "S"]) if dy > 0 else (("WEAR IT" if not picked and not shaved else "DO IT") if c <= 0 else ("BUY " if not hairdo else "SIT DOWN  ") + G.gbp(c)); buy.off = dy > 0 or c > 0 and not G.can_pay(c); buy.size = Vector2(wd * .54, 62); buy.position = Vector2(x + wd * .46, size.y - 74); keep.size = Vector2(wd * .46, 62); keep.position = Vector2(x, size.y - 74); buy.queue_redraw(); over.queue_redraw()
 	if size != _ls: _ls = size; _cam()
-var _ls := Vector2.ZERO
+var _ls := Vector2.ZERO; var parts := []; var picked := false
+## What the barber wants for what is in the mirror, and how many days he would rather you came back in.
+func wait() -> int:
+	var d := 0
+	if picked and int(g.c) != 12: d = Groom.days(g0, int(g.c), len_)
+	if int(g.b) != int(g0.b): d = maxi(d, Groom.beard_days(g0, int(g.b)))
+	return d
+func bill() -> float:
+	var c := cost(fit)
+	if picked: c += G.haggle(Groom.CUTS[int(g.c)][2])
+	if shaved and shop: c += G.haggle(Groom.BEARDS[int(g.b)][2])
+	return snappedf(c, 1)
+var shaved := false
 func _paint() -> void:
 	var o := over; var P := _panel(); var e := 1.0 - pow(1.0 - clampf(t * 3.4, 0, 1), 3); var x := size.x - P.size.x * e; var m := UI.margin()
 	o.draw_colored_polygon(PackedVector2Array([Vector2(x + 34, 0), Vector2(size.x + 2, 0), Vector2(size.x + 2, size.y), Vector2(x - 6, size.y)]), Color(0, 0, 0, .93)); o.draw_colored_polygon(PackedVector2Array([Vector2(x + 27, 0), Vector2(x + 34, 0), Vector2(x - 6, size.y), Vector2(x - 13, size.y)]), UI.ACID); UI.dots(o, Rect2(x + 60, size.y * .62, P.size.x, size.y * .4), Color(UI.TEAL, .16), 15)
@@ -97,11 +136,19 @@ func _paint() -> void:
 	if pop > 0.0: var c := Vector2(x * .5, size.y * .52); for i in 9: var an := i * TAU / 9.0 + .3; var r0 := size.y * (.30 + (1.0 - pop) * .16); o.draw_line(c + Vector2(cos(an), sin(an)) * r0, c + Vector2(cos(an), sin(an)) * (r0 + size.y * .10 * pop), Color(UI.ACID, pop), 5.0, true)
 	if tab == 1 and not hairdo and G.s.get("outfits", []).is_empty(): o.draw_string(UI.F_BODY, Vector2(scroll.position.x + 8, scroll.position.y + 34), "Nothing saved yet. Buy a look, then save it here.", HORIZONTAL_ALIGNMENT_LEFT, -1, 19, UI.MUTE)
 
+const HEADS := preload("res://assets/hero/cuts.webp"); const CHINS := preload("res://assets/hero/beards.webp")
 class Tile extends Button:
+	func _head() -> void: # a picture of the cut, its name, and whether there is enough hair for it
+		var cut := k == "cut"; var on: bool = int(own.g.c) == i and own.picked if cut else int(own.g.b) == i; var dy := Groom.days(own.g0, i, own.len_) if cut else Groom.beard_days(own.g0, i); var e: Array = (Groom.CUTS if cut else Groom.BEARDS)[i]; var r := Rect2(Vector2(2, 2), size - Vector2(4, 4)); var ph := r.size.y - 50.0; var s := minf(r.size.x - 4.0, ph * 1.5)
+		var src := Rect2(i * 144.0, own.len_ * 144.0, 144, 144) if cut else Rect2(i * 144.0, 0, 144, 144); var want := r.size.x / ph; var sh := 144.0 / maxf(1.0, want); var sw := 144.0 * minf(1.0, want); draw_texture_rect_region(Wardrobe.HEADS if cut else Wardrobe.CHINS, Rect2(r.position, Vector2(r.size.x, ph)), Rect2(src.position + Vector2((144.0 - sw) * .5, (144.0 - sh) * .30), Vector2(sw, sh)), Color(1, 1, 1) if dy == 0 else Color(.42, .48, .56))
+		draw_rect(Rect2(r.position.x, r.position.y + ph, r.size.x, 50), Color("17414c") if on else Color("16222e")); draw_rect(r, UI.ACID if on else Color(1, 1, 1, .14), false, 3.0 if on else 1.5); var fs := 18
+		while fs > 11 and UI.F_BOLD.get_string_size(e[0].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r.size.x - 20: fs -= 1
+		draw_string(UI.F_BOLD, Vector2(r.position.x + 10, r.end.y - 28), e[0].to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.PAPER); var free: bool = not own.shop; draw_string(UI.F_BOLD, Vector2(r.position.x + 10, r.end.y - 9), "NEEDS %d MORE DAY%s" % [dy, "" if dy == 1 else "S"] if dy > 0 else ("AT HOME" if free else G.gbp(G.haggle(e[2]))), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, UI.CORAL if dy > 0 else UI.ACID)
 	var k := ""; var i := 0; var own: Wardrobe; var h := 0.0
 	func _process(d: float) -> void: h = lerpf(h, 1.0 if button_pressed else 0.0, 1.0 - exp(-d * 20)); queue_redraw()
 	func _draw() -> void:
 		if size.x < 60.0: return
+		if k == "cut" or k == "beard": _head(); return
 		var f := own.set_of(k, i); var on: bool = f.keys().all(func(q): return int(own.fit.get(q, 0)) == int(f[q])); var nm: String = Look.OUTFITS[i][0] if k == "*" else (G.s.outfits[i][0] if k == "+" else Look.FIT[k][i][0]); var c := Wardrobe.cost(f); var r := Rect2(Vector2(2, 2), size - Vector2(4, 4)); var sk := 12.0
 		var q := PackedVector2Array([r.position + Vector2(sk, 0), Vector2(r.end.x, r.position.y), r.end - Vector2(sk, 0), Vector2(r.position.x, r.end.y)]); draw_colored_polygon(q, Color("16222e").lerp(Color("1f4552"), h) if not on else Color("17414c")); var n := f.size(); var j := 0
 		var cs := []

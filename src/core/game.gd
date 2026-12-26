@@ -26,7 +26,7 @@ func fresh() -> Dictionary:
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 34.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
 		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 1, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
-		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth", views = [], outfits = []}
+		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth", views = [], outfits = [], hair = Groom.fresh()}
 
 func _ready() -> void:
 	s = fresh()
@@ -73,7 +73,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		set_wanted(wanted - mins * r)
 
 func _new_day() -> void:
-	s.day += 1
+	s.day += 1; Groom.grow(s.hair); Groom.wear(s.look, s.hair)
 	var rep := {lines = []}
 	var yesterday := weekday(s.day - 1)
 	if s.job.id != "" and yesterday < 5 and s.job.worked != s.day - 1 and s.day > 1:
@@ -123,7 +123,7 @@ func pay(a: float) -> bool:
 func pay_street(a: float) -> bool:
 	if s.dirty + s.cash < a: say("Not enough cash on you.", Color("ff4f5e")); Au.play("no"); return false
 	var d := minf(s.dirty, a); s.dirty -= d; s.cash -= a - d; money.emit(-a, d > 0); Au.play("till"); return true
-func haggle(p: float) -> float: return p * (.90 if lvl("charisma") >= 25 else (.95 if lvl("charisma") >= 10 else 1.0))
+func haggle(p: float) -> float: return p * (.95 if Groom.sharp(s.hair, s.day) else (1.05 if Groom.scruff(s.hair) > .5 else 1.0)) * (.90 if lvl("charisma") >= 25 else (.95 if lvl("charisma") >= 10 else 1.0))
 static func gbp(a: float) -> String:
 	var neg := a < 0; a = absf(a); var whole := int(a); var t := str(whole); var o := ""
 	while t.length() > 3: o = "," + t.right(3) + o; t = t.left(t.length() - 3)
@@ -280,6 +280,7 @@ func load_save() -> bool:
 			if b[k] is Dictionary and d[k] is Dictionary and k in ["needs", "stats", "stash", "job", "course", "friends"]: b[k].merge(d[k], true)
 			else: b[k] = d[k]
 	var fit: Dictionary = d.look.get("fit", {}) if d.get("look") is Dictionary else {}; b.look = Look.lead(); if not fit.is_empty(): b.look.fit = fit
+	b.hair = Groom.fresh().merged(d.hair, true) if d.get("hair") is Dictionary else Groom.fresh(); Groom.wear(b.look, b.hair)
 	b.name = "Aethel" # one lead character: older saves carry on as him
 	for k in ["day", "home", "food"]: b[k] = int(b[k])
 	for k in b.stash: b.stash[k] = int(b.stash[k])

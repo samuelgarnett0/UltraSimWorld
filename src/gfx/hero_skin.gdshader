@@ -9,6 +9,9 @@ uniform float y0 = 0.0;
 uniform vec4 flash : source_color = vec4(0.0);
 uniform sampler2D fringe : filter_linear, repeat_disable; // the shade of whatever haircut he has, see tools/art/hero/cutpack.py
 uniform sampler2D shade_map : filter_linear, repeat_disable; // see tools/art/hero/faceshade.py
+uniform sampler2D stubble : filter_linear_mipmap, repeat_disable; // R how thick it grows, G drawn hairs (tools/art/hero/beards.py)
+uniform float growth = 0.0; // 0 shaved, 1 a week without a razor
+uniform vec4 hairc : source_color = vec4(0.205, 0.230, 0.315, 1.0);
 uniform vec3 hf = vec3(0.0, 0.0, -1.0); // which way the face points, and his right
 uniform vec3 hr = vec3(1.0, 0.0, 0.0);
 varying flat float part;
@@ -20,6 +23,7 @@ void fragment() {
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); vec3 c = skin.rgb; float k, e;
 	if (part < 0.5) { // the face: the shape of the shade was drawn beforehand for every direction of light
 		c = min(texture(tex, UV).rgb * vec3(1.055, 1.115, 1.215), vec3(1.0)); vec3 L = normalize((dot(own_key, own_key) > 0.01 ? own_key : sunward) + vw * 0.75); float az = atan(dot(L, hr), dot(L, hf)); float u = min(abs(az) / 1.5708, 1.0) * 0.74; vec3 m = texture(shade_map, UV).rgb;
+		if (growth > 0.0) { vec2 st = texture(stubble, UV).rg; c = mix(c, c * mix(vec3(0.74, 0.78, 0.86), hairc.rgb * 2.2, 0.25), smoothstep(0.05, 0.95, st.r) * min(growth, 1.0) * 0.55); c = mix(c, hairc.rgb * 0.85, smoothstep(0.75 - growth * 0.55, 0.95 - growth * 0.35, st.g) * smoothstep(0.15, 0.5, st.r) * 0.80 * (1.0 - smoothstep(0.006, 0.020, fwidth(UV.x)))); }
 		float side = (az > 0.0 ? m.r : m.g) - u; float fr = (texture(fringe, UV + vec2(clamp(az, -0.9, 0.9) * 0.010, 0.0)).r - 0.5) * 0.45; k = min(side, fr); e = fwidth(k) * 0.8 + 0.004;
 	} else { if (part > 1.5) c = nails(c, UV); k = min(dot(wn, K) - 0.10, (ao - 0.50) * 1.4); e = fwidth(k) * 0.8 + 0.012; }
 	float lit = smoothstep(-e, e, k); float ed = smoothstep(-e * 2.0 - 0.012, 0.0, k) * (1.0 - smoothstep(0.0, e * 2.0 + 0.012, k));
