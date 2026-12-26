@@ -41,7 +41,7 @@ static func slab(ci: CanvasItem, r: Rect2, col: Color, skew := 14.0, shadow := C
 
 ## A black bar growing out of the screen's edge, cut on the slant, with an optional cyan edge.
 static func bar(ci: CanvasItem, r: Rect2, col := Color(0, 0, 0, .97), side := 1, edge := Color(0, 0, 0, 0), cut := .30) -> void:
-	var k := r.size.y * cut; var p: PackedVector2Array
+	var k := r.size.y * cut; var p: PackedVector2Array; if r.size.x < k + 2.0 or r.size.y < 1.0: return # still sliding in
 	if side > 0: p = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), Vector2(r.end.x - k, r.end.y), Vector2(r.position.x, r.end.y)])
 	else: p = PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x + k, r.end.y)])
 	if edge.a > 0:

@@ -31,7 +31,16 @@ func s_title(_w: World) -> void: m.title(); for i in 60: await get_tree().proces
 func s_creator(_w: World) -> void: Creator.open(Look.default(), "all", "THAT'S ME"); for i in 20: await get_tree().process_frame
 func s_creator2(_w: World) -> void: var l := Look.default(); l.sex = 1; l.hair = 8; l.hair_col = 11; l.makeup = 3; Creator.open(l, "hair", "PAY £18"); for i in 20: await get_tree().process_frame
 func s_phone(w: World) -> void: await street(w); w.acts.run("phone", null); for i in 30: await get_tree().process_frame
-func s_map(w: World) -> void: await street(w); w.acts.run("map", null); for i in 8: await get_tree().process_frame
+func s_map(w: World) -> void: # KEY: uk, sel, far
+	await street(w); var key := OS.get_environment("KEY"); for z in range(-120, 150, 18): TownMap.mark(Vector3(0, 0, z), 46.0)
+	for x in range(-90, 110, 16): TownMap.mark(Vector3(x, 0, 40), 40.0)
+	if "far" in key: G.s.been = {dorchester = 1, poole = 1, bournemouth = 1, southampton = 2, portland = 1, winchester = 3, london = 4}; G.s.trips = {"weymouth dorchester": 1, "weymouth portland": 1, "dorchester poole": 1, "poole bournemouth": 1, "bournemouth southampton": 1, "southampton winchester": 1, "winchester london": 1}
+	w.acts.run("map", null); for i in 8: await get_tree().process_frame
+	var m: MapView = null; for q in UI.menus.get_children(): if q is MapView: m = q
+	if "uk" in key: m._level(1)
+	if "sel" in key: m.sel = "costless" if m.lv == 0 else "southampton"
+	if "far" in key: m.kw[1] = 1.9; m.cw[1] = Nation.at("southampton") + Vector2(-20, -60)
+	for i in 90: await get_tree().process_frame
 func s_skills(w: World) -> void: await street(w); Phone.skills(); for i in 30: await get_tree().process_frame
 func s_goals(w: World) -> void: await street(w); Phone.goals(); for i in 30: await get_tree().process_frame
 func s_deco(w: World) -> void:
