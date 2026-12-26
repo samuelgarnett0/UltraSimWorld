@@ -58,15 +58,20 @@ def bind(o, H):
     s = W[:, 1:].sum(1); over = np.maximum(s, 1); W[:, 1:] /= over[:, None]; W[:, 0] = 1 - W[:, 1:].sum(1); i = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, i, 1); w /= w.sum(1, keepdims=True); return i.astype('i4'), w
 half = lambda a, q: (np.round(np.asarray(a, float) * q) / q).astype('<f2')
 def one(k):
-    c, l = [int(x) for x in k.split('_')]; z = np.load(SRC + k + '.npz'); o = {q: z[q] for q in z.files}; H = chains(c, l, o); F = fringe(o['V'].astype(float), o['T'])
+    c, l = [int(x) for x in k.split('_')]; z = np.load(SRC + k + '.npz'); o = {q: z[q] for q in z.files}; H = chains(c, l, o); F = fringe(o['V'].astype(float), o['T'] if 'L' not in o else o['T'][o['L'][o['T'][:, 0]] <= 0])
+    if 'L' in o: # built in four thicknesses already (mould.py): nothing to simplify
+        n0 = len(o['T']); v = o['L'][o['T'][:, 0]]; cap_ = o['C'][o['T'][:, 0], 3] < .01; T = o['T']; L = [T[(v == i) | ((v < 0) & ((i < 2) | ~cap_))] for i in range(4)]; B, W = bind(o, H); q = L[1:]; pk = np.unique(np.concatenate(q)); rr = np.zeros(len(o['V']), int); rr[pk] = np.arange(len(pk)); PL = [rr[x] for x in q]
+        first, T2 = weld(o['V'], L[2], 3000); sel = np.unique(T2); r = np.zeros(len(first), int); r[sel] = np.arange(len(sel)); return write(k, o, H, F, B, W, L, PL, pk, first[sel], r[T2], n0)
     at = np.c_[o['N'] * .035, o['U'][:, :1] * .010, o['C'][:, :1] * .02, np.round(o['C'][:, 1:2] * 997) * 1e-5]; n0 = len(o['T']); goal = int(n0 * .56); T = thin(o['V'], o['T'], goal, .02, at) if len(o['V']) > 9000 else o['T']; u = np.unique(T); r = np.zeros(len(o['V']), int); r[u] = np.arange(len(u)); T = r[T]; o = {q: (v[u] if q != 'T' else T) for q, v in o.items()}; at = at[u]
     B, W = bind(o, H); L = [T] + [x for x in (thin(o['V'], T, g, .5, at, 8 if g < 9000 else 0) for g in (14000, 6000, 2200)) if len(x) < len(T) * .8]; first, T2 = weld(o['V'], T, 1500); T3 = rough(o['V'][first], T2, 5000); sel = np.unique(T3); r = np.zeros(len(first), int); r[sel] = np.arange(len(sel)); sh = first[sel]; cap = o['C'][:, 3] < .01
-    A = [('V', half(o['V'] + P.at_, 16384)), ('N', half(un(o['N'].astype(float)), 127)), ('U', half(o['U'], 1024)), ('C', (np.clip(o['C'], 0, 1) * 255 + .5).astype('u1')), ('B', B), ('W', (w8(W))), ('F', F), ('SV', half(o['V'][sh] + P.at_, 4096)), ('SB', B[sh]), ('SW', w8(W[sh])), ('SI', r[T3][:, ::-1].astype('<i4'))] + [('I%d' % i, x[:, ::-1].astype('<i4')) for i, x in enumerate(L)]
     tuft = crest(o['V'], T); q0 = thin(o['V'], T, 7600, .5, at, 0, tuft if tuft.any() else None); pk = np.unique(q0); rr = np.zeros(len(o['V']), int); rr[pk] = np.arange(len(pk)); q0 = rr[q0]; PL = [q0] + [thin(o['V'][pk], q0, g, .5, at[pk], 8) for g in (3200, 1300) if g < len(q0) * .8]; PL = PL[:1] + [x for x, g in zip(PL[1:], (3200, 1300)) if len(x) > g * .55] # as he is played: P picks the corners out, Q0.. join them up
+    return write(k, o, H, F, B, W, L, PL, pk, sh, r[T3], n0)
+def write(k, o, H, F, B, W, L, PL, pk, sh, ST, n0):
+    A = [('V', half(o['V'] + P.at_, 16384)), ('N', half(un(o['N'].astype(float)), 127)), ('U', half(o['U'], 1024)), ('C', (np.clip(o['C'], 0, 1) * 255 + .5).astype('u1')), ('B', B), ('W', (w8(W))), ('F', F), ('SV', half(o['V'][sh] + P.at_, 4096)), ('SB', B[sh]), ('SW', w8(W[sh])), ('SI', ST[:, ::-1].astype('<i4'))] + [('I%d' % i, x[:, ::-1].astype('<i4')) for i, x in enumerate(L)]
     A += [('P', pk.astype('<i4'))] + [('Q%d' % i, x[:, ::-1].astype('<i4')) for i, x in enumerate(PL)]
     b = b''; J = dict(n=len(o['V']), plays=len(PL), lods=len(L), size=S, links=1 + sum(len(h['p']) - 1 for h in H), chains=[dict(p=np.round(np.array(h['p']) + P.at_, 4).tolist(), kind='tail' if h.get('tail') else ('up' if h.get('up') else ('front' if abs(h['az']) < 45 else 'side' if abs(h['az']) < 100 else 'back'))) for h in H])
     for nm, x in A: y = np.ascontiguousarray(x).tobytes(); J[nm] = [len(b), len(y)]; b += y
-    J['raw'] = len(b); j = json.dumps(J, separators=(',', ':')).encode(); y = zlib.compress(b, 9); open(OUT + k + '.bin', 'wb').write(len(j).to_bytes(4, 'little') + j + y); return k, J['n'], n0, [len(x) for x in L], len(pk), [len(x) for x in PL], len(T3), J['links'], round((len(j) + len(y)) / 1024), 'KB'
+    J['raw'] = len(b); j = json.dumps(J, separators=(',', ':')).encode(); y = zlib.compress(b, 9); open(OUT + k + '.bin', 'wb').write(len(j).to_bytes(4, 'little') + j + y); return k, J['n'], n0, [len(x) for x in L], len(pk), [len(x) for x in PL], len(ST), J['links'], round((len(j) + len(y)) / 1024), 'KB'
 def w8(W): q = np.floor(W * 255 + .5).astype(int); q[:, 0] += 255 - q.sum(1); return q.clip(0, 255).astype('u1')
 def init(): lite()
 if __name__ == '__main__':
