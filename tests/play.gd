@@ -235,6 +235,82 @@ func t_perf() -> void:
 		print("LOG without %s: %.2f ms" % [k, (Time.get_ticks_usec() - a0) / 120000.0])
 	ok(true, "measured")
 
+## What the phone has to work out for one picture, drawing aside: processor time per frame, whole and with each part switched off. Run with FIXED=1 so nothing sleeps.
+func _cpu() -> float: var f := FileAccess.open("/proc/self/stat", FileAccess.READ); var a := f.get_line().split(") ")[1].split(" "); return (float(a[11]) + float(a[12])) * 10.0
+func _spend(n: int) -> float:
+	var c := _cpu(); var u := Time.get_ticks_usec()
+	for i in n: await get_tree().process_frame
+	print("LOG      wall %.2f" % ((Time.get_ticks_usec() - u) / 1000.0 / n)); return (_cpu() - c) / n
+func t_stand() -> void: ## standing still must not cost more and more
+	Engine.time_scale = 1.0; await street(); await wait(3.0); var b := w.town.backs; var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m0 := b.get_child_count(); var t0 := Performance.get_monitor(Performance.MEMORY_STATIC); await wait(30.0)
+	var m1 := b.get_child_count(); var live := 0; for k in b.cells: if b.cells[k].mi != null: live += 1
+	print("LOG thirty seconds on one spot: patches built %d -> %d (%d wanted), nodes %d -> %d, memory %.1f -> %.1f MB" % [m0, m1, live, n0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), t0 / 1e6, Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6]); ok(m1 <= live + 2, "each patch of back gardens is built once", [m1, live])
+func t_rest() -> void: ## the phone eases off when nobody would notice, and wakes the moment it is touched
+	Engine.time_scale = 1.0; await street(); await wait(1.0); var P := Pace.me; G.settings.fps = 60; G.settings.cool = true; P.still = 0.0; ok(P.rate() == 60, "sixty in play", P.rate())
+	P.still = 20.0; ok(P.rate() == 30, "thirty when nobody has touched it for a while", P.rate()); UI.pad.move = Vector2(0, -1); ok(P.rate() == 60, "sixty again with a thumb on the stick", P.rate()); UI.pad.move = Vector2.ZERO
+	var tap := InputEventScreenTouch.new(); tap.pressed = true; tap.position = Vector2(600, 100); P.still = 20.0; Input.parse_input_event(tap); await wait(.1); ok(P.still < .2, "a touch wakes it", P.still); tap = tap.duplicate(); tap.pressed = false; Input.parse_input_event(tap)
+	var pick := func() -> void: await UI.menu("Test", [{t = "A"}, {t = "B"}]); UI.auto = []
+	pick.call(); await wait(.2); ok(not P.covered, "town still drawn while the menu slides in"); await wait(1.0); ok(P.covered and get_viewport().disable_3d, "town not drawn behind a full menu"); ok(w.player.h.process_mode == Node.PROCESS_MODE_DISABLED, "people hold still behind it")
+	await wait(2.0); ok(P.rate() == 30, "thirty in a settled menu", P.rate()); for n in UI.menus.get_children(): if n.has_meta("back"): (n.get_meta("back") as Callable).call()
+	await wait(.2); ok(not P.covered and not get_viewport().disable_3d and w.player.h.process_mode == Node.PROCESS_MODE_INHERIT, "town back when it closes", [P.covered, UI.depth])
+	P.still = 0.0; P.feel(.75, 0); ok(P.warm == 1, "warm: a step down"); P.feel(.95, 2); ok(P.warm == 3 and P.rate() == 30, "hot: thirty", [P.warm, P.rate()]); for i in 5: P.feel(.3, 0)
+	ok(P.warm == 3, "does not jump straight back"); for i in 14: P.feel(.3, 0)
+	ok(P.warm == 0 and P.rate() == 60, "comes back once it has cooled", [P.warm, P.rate()])
+func t_exits() -> void: ## walk out of every kind of building, and lean on every wall in it: nobody falls, nobody gets out except by the door
+	await street(); var P: Player = w.player; var keys := Interior.SETS.keys() + Interior.SHOPS.keys(); var plan := []
+	for k in keys: if w.town.places.has(k): plan.append([k, w.town.places[k], 0, -1])
+	for tier in 7: for i in 3: plan.append(["home", w.town.places.flat, tier, 40 + tier * 31 + i * 7])
+	var bad := []; var low := 0.0
+	for e in plan:
+		Player.caught = 0; await w.go_in(e[0], e[1], e[2], -1, false, false, e[3] if e[0] == "home" else -1); w.cam_yaw = 0.0
+		for d: Vector2 in [Vector2(-1, 0), Vector2(0, -1), Vector2(1, 0), Vector2(.7, .7), Vector2(-.7, .7)]:
+			UI.pad.move = d; for i in 60: await get_tree().process_frame; if w.inside == null: break
+			if w.inside == null: break
+			low = minf(low, P.global_position.y - w.IN.y)
+		if w.inside == null: continue # slid along the wall and out of the door, which is fine
+		UI.pad.move = Vector2.ZERO; P.global_position = w.IN + w.inside.spawn; P.velocity = Vector3.ZERO; UI.pad.move = Vector2(0, 1); var t := 0.0; var fell := false
+		while w.inside != null and t < 4.0: t += get_process_delta_time(); fell = fell or P.global_position.y < w.IN.y - .1; await get_tree().process_frame
+		UI.pad.move = Vector2.ZERO; if w.inside != null or fell or Player.caught > 0: bad.append([e[0], e[2], "still in" if w.inside else "", "fell" if fell else "", Player.caught])
+		while w.busyact: await get_tree().process_frame
+		if w.inside: w._drop_inside()
+	print("LOG %d interiors, lowest %.2f" % [plan.size(), low]); ok(bad.is_empty(), "every way out works", bad); ok(low > -.1, "nobody sinks", low)
+func t_pace() -> void: ## a make-believe phone of each speed: sharpness is the last thing to go, and it settles instead of hunting
+	await street(); var P := Pace.me; P.set_process(false); G.settings.quality = 1; G.settings.fps = 60; var dt := 0.5
+	for c in [["fast", 7.0, 1.0, false], ["middling", 23.0, .90, false], ["slow", 34.0, .74, true], ["very slow", 80.0, .74, true]]: # milliseconds a full-size picture takes with everything on
+		P.fresh(); var moves := 0; var late := 0; var log_ := []
+		for i in 600:
+			P._fps = 40 if P.slow else 60; var gpu: float = float(c[1]) * P.size * P.size * float([1.0, .92, .86][P.trim]); var want := 1000.0 / float(P._fps); var ms := maxf(want, gpu + 1.5); var a := P.level()
+			if P.hold > 0.0: P.hold -= dt
+			else: P.judge(ms, gpu, 5.0, want)
+			if P.level() != a: moves += 1; log_.append(snappedf(P.level(), .01))
+			if i > 60 and ms > want * 1.1: late += 1
+		print("LOG %-10s size %.2f trim %d slow %s, changed %d times, late %.1f%% of five minutes  %s" % [c[0], P.size, P.trim, P.slow, moves, late / 5.4, log_.slice(0, 14)])
+		ok(absf(P.size - float(c[2])) < .07 and (P.slow == c[3] or c[0] == "slow"), "%s phone ends where it should" % c[0], [P.size, P.slow]); ok(moves < 26 and (late < 40 or c[0] == "very slow"), "%s phone settles" % c[0], [moves, late])
+	P.fresh(); ok(P.trim == 0 and P.size == 1.0 and not P.slow, "starts sharp"); P.set_process(true)
+func t_leak() -> void: ## minutes on end in one place, then walking about: nothing may pile up
+	Engine.time_scale = 1.0; await street(); await wait(3.0); var P := Performance; var row := func(nm: String) -> Array:
+		var a := [P.get_monitor(P.OBJECT_NODE_COUNT), P.get_monitor(P.OBJECT_COUNT), P.get_monitor(P.OBJECT_RESOURCE_COUNT), P.get_monitor(P.MEMORY_STATIC) / 1e6, P.get_monitor(P.OBJECT_ORPHAN_NODE_COUNT)]; print("LOG %-14s nodes %d objects %d resources %d memory %.1f orphans %d" % ([nm] + a)); return a
+	row.call("start")
+	for i in 6: await wait(20.0); row.call("standing %d s" % ((i + 1) * 20))
+	for i in 4:
+		for j in 200: w.player.global_position += Vector3(0, 0, -.15 if i % 2 == 0 else .15); await get_tree().process_frame
+		row.call("walk %d" % i)
+	ok(true, "measured")
+func t_heat() -> void:
+	Engine.physics_ticks_per_second = 60; Engine.time_scale = 1.0; Engine.max_fps = 0; OS.low_processor_usage_mode = false; await street(); await wait(4.0); w.place(Vector3(0, 0, 20)); await wait(2.0)
+	print("LOG peds seen %d of %d, animated %d, flex %d, nodes %d, processing %d" % [w.peds.filter(func(q): return q.visible).size(), w.peds.size(), w.peds.filter(func(q): return q.h.ap.active).size(), w.peds.filter(func(q): return q.h.flex and q.h.flex.active).size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), get_tree().root.find_children("*", "", true, false).filter(func(q): return q.is_processing()).size()])
+	print("LOG standing    %.2f ms a frame" % await _spend(400))
+	for k in ["peds", "hero", "world", "physics", "ui", "tree"]:
+		match k:
+			"peds": for q in w.peds: q.h.ap.active = false; q.h.set_process(false); if q.h.flex: q.h.flex.active = false
+			"hero": w.player.h.ap.active = false; w.player.h.set_process(false); w.player.h.flex.active = false
+			"world": w.set_process(false); w.set_physics_process(false)
+			"physics": PhysicsServer3D.set_active(false); Engine.physics_ticks_per_second = 1
+			"ui": UI.process_mode = Node.PROCESS_MODE_DISABLED; UI.hud.visible = false
+			"tree": w.process_mode = Node.PROCESS_MODE_DISABLED
+		print("LOG less %-7s %.2f ms a frame" % [k, await _spend(300)])
+	ok(true, "measured")
+
 ## Hitches: a run and then a fast drive right across town, looking for any single frame that takes too long.
 func t_hitch() -> void:
 	Engine.time_scale = 1.0; await street(); await wait(3.0); w.crowd()
@@ -276,7 +352,7 @@ func t_homes() -> void:
 func t_doors() -> void:
 	w.start(false); G.s.min = 18.5 * 60; var D := w.acts.doors; var hs := w.town.buildings.filter(func(b): return b.tier in [1, 2] and b.has("back")); ok(hs.size() > 100, "houses with backs", hs.size()); var seen := {}
 	for i in 14: # knock on fourteen doors, take a different answer each time
-		var b: Dictionary = hs[(i * 37) % hs.size()]; w.place(b.door + b.out * .9); await wait(.05); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "knock"), "can knock", w.ctx_acts.map(func(c): return c[0])); await act("knock", b, [i % 4, i % 3, i % 2]); seen[D.state(b).home] = 1
+		var b: Dictionary = hs[(i * 37) % hs.size()]; w.place(b.door + b.out * .9); await wait(.05); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "knock"), "can knock", [w.ctx_acts.map(func(c): return c[0]), b.kind, b.addr, b.door, w.player.global_position]); await act("knock", b, [i % 4, i % 3, i % 2]); seen[D.state(b).home] = 1
 		if w.inside: await act("exit")
 		G.set_wanted(0); w.clear_heat(); G.s.hp = 100.0; w.player.dead = false; G.s.min = 18.5 * 60
 	ok(seen.size() == 2, "some in, some out", seen); G.s.inv.lockpick = 1; G.s.xp.burglary = 40000.0; var o := {}

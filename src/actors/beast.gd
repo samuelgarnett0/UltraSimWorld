@@ -58,7 +58,7 @@ func tick(dt: float, v: float) -> void:
 	if eye and is_instance_valid(eye) and is_inside_tree(): # far away or behind you, it only needs working out now and then
 		var far := global_position.distance_squared_to(eye.global_position); var n := 1 if far < 170.0 else (2 if far < 800.0 else 3); if far > 30.0 and not eye.is_position_in_frustum(global_position + Vector3(0, .3, 0)): n = 8
 		if n > 1 and (Engine.get_process_frames() + get_index()) % n != 0: return
-	dt = _ow; _ow = 0.0
+	dt = minf(_ow, .25); _ow = 0.0
 	t += dt; speed = lerpf(speed, v, 1.0 - exp(-dt * 8.0)); var s := scale.x; var V := speed / s; var fr := V * V / (9.8 * H * .85)
 	var g := smoothstep(.55, 1.0, fr) + smoothstep(3.2, 5.0, fr); gs = lerpf(gs, g, 1.0 - exp(-dt * 7.0)); var lam := maxf(.55, 2.4 * pow(maxf(fr, .001), .34)) * H * .85; var go := smoothstep(.02, .16, speed); ph = fposmod(ph + V / lam * dt, 1.0)
 	for k in w: w[k] = lerpf(w[k], want[k], 1.0 - exp(-dt * (6.0 if not k in ["cock", "beg"] else 5.0)))
@@ -84,7 +84,7 @@ func tick(dt: float, v: float) -> void:
 	_rot(3, Basis(Vector3.UP, hy * .45) * Basis(Vector3.RIGHT, -comp * .75 + down + nod + hp * .4 + w.groom * -.5)); _rot(4, Basis(Vector3.UP, hy * .55 + w.groom * .35) * Basis(Vector3.RIGHT, -comp * .25 - down * .45 + hp * .6 + bk * .35 + w.groom * (-.35 + sin(t * 7.0) * .16)) * Basis(Vector3.BACK, sh * .35 + sin(t * .37) * .06 * (1.0 - go)))
 	var pant := (.10 + .07 * sin(t * 15.0)) * (0.0 if cat else clampf(speed * .22 + w.wag * .35 - .10, 0, 1)); _rot(5, Basis(Vector3.RIGHT, -pant - bk * .55 + w.groom * -.08))
 	# ears lag behind the head
-	var et: float = clampf(-py * 9.0 / H * .05 + gl * .5 + w.arch * .9, -.5, .9); ev += ((et - ear) * 160.0 - ev * 11.0) * dt; ear += ev * dt; for i in 2: var sg := -1.0 if i == 0 else 1.0; _rot(6 + i, Basis(Vector3.RIGHT, ear * .8) * Basis(Vector3.BACK, sg * (ear * .35) + sh * .7 + (maxf(0.0, sin(t * 1.3 + i * 2.0) - .97) * 9.0 if cat else 0.0)))
+	var et: float = clampf(-py * 9.0 / H * .05 + gl * .5 + w.arch * .9, -.5, .9); var ed := minf(dt, .04); ev += ((et - ear) * 160.0 - ev * 11.0) * ed; ear = clampf(ear + ev * ed, -1.2, 1.4); for i in 2: var sg := -1.0 if i == 0 else 1.0; _rot(6 + i, Basis(Vector3.RIGHT, ear * .8) * Basis(Vector3.BACK, sg * (ear * .35) + sh * .7 + (maxf(0.0, sin(t * 1.3 + i * 2.0) - .97) * 9.0 if cat else 0.0)))
 	# tail
 	for i in 3:
 		var wg: float = sin(t * (13.0 if not cat else 2.2) - i * (.7 if not cat else 1.0)) * (w.wag * (.42 if not cat else .30)) * (1.0 + i * .25); var lift: float = lerpf(-.35, .75 if not cat else 1.05, w.up) * (1.0 if i == 0 else .34) - sit * (.75 if i == 0 else -.10) - lie * (.55 if i == 0 else 0.0) + w.arch * (.9 if i == 0 else 0.0) + gl * .25 * sin(a - i * .8); _rot(8 + i, Basis(Vector3.UP, wg - turn * .5 + (lie + sit) * (.0 if not cat else .55)) * Basis(Vector3.RIGHT, lift + sin(t * .9 - i * .8) * (.03 if not cat else .10)))

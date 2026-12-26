@@ -48,6 +48,35 @@ func _ready() -> void:
 	ink = MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; ink.material_override = im; ink.extra_cull_margin = 16000.0; ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ink)
 	rain.draw_pass_1 = q; rain.emitting = false; rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(rain)
 
+## The colour grade (tools/art/grade.py): day, dusk, night, rain and indoors, mixed on another thread whenever the mix has moved on.
+const CUBE := 17
+static var _looks: PackedByteArray
+var _lut: ImageTexture3D; var _mix := []; var _job := -1; var _made: PackedByteArray
+func _grade(hour: float, night: float) -> void:
+	if _job >= 0:
+		if not WorkerThreadPool.is_task_completed(_job): return
+		WorkerThreadPool.wait_for_task_completion(_job); _job = -1; _lay()
+	var dusk := maxf(smoothstep(16.6, 18.6, hour) * (1.0 - smoothstep(20.4, 21.4, hour)), smoothstep(5.2, 6.0, hour) * (1.0 - smoothstep(6.8, 8.2, hour))); var g := rainy * (1.0 - night * .6)
+	var m := [0.0, 0.0, 0.0, 0.0, 1.0] if indoor else [(1.0 - dusk) * (1.0 - night) * (1.0 - g), dusk * (1.0 - night) * (1.0 - g), night * (1.0 - g), g, 0.0]
+	if not _mix.is_empty(): var d := 0.0; for i in 5: d = maxf(d, absf(float(m[i]) - float(_mix[i]))); if d < .04: return
+	var first: bool = _mix.is_empty() or (_mix[4] != m[4]); _mix = m; if _looks.is_empty(): _looks = FileAccess.get_file_as_bytes("res://assets/town/grade.bin")
+	if first: _blend(m); _lay()
+	else: _job = WorkerThreadPool.add_task(_blend.bind(m))
+func _blend(m: Array) -> void:
+	var n := CUBE * CUBE * CUBE * 3; var use := []; for i in 5: if m[i] > .01: use.append(i)
+	if use.size() == 1: _made = _looks.slice(use[0] * n, (use[0] + 1) * n); return
+	var o := PackedByteArray(); o.resize(n); var sum := 0.0; for i in use: sum += m[i]
+	for k in n:
+		var v := 0.0
+		for i: int in use: v += _looks[i * n + k] * m[i]
+		o[k] = roundi(v / sum)
+	_made = o
+func _lay() -> void:
+	var l: Array[Image] = []; var n := CUBE * CUBE * 3; for i in CUBE: l.append(Image.create_from_data(CUBE, CUBE, false, Image.FORMAT_RGB8, _made.slice(i * n, (i + 1) * n)))
+	if _lut == null: _lut = ImageTexture3D.new(); _lut.create(Image.FORMAT_RGB8, CUBE, CUBE, CUBE, false, l); env.adjustment_enabled = true; env.adjustment_color_correction = _lut
+	else: _lut.update(l)
+func _exit_tree() -> void: if _job >= 0: WorkerThreadPool.wait_for_task_completion(_job); _job = -1
+
 ## Every frame: only what has to follow him or move with the wind. The light itself is worked out a few times a second, the sky every couple of seconds.
 var _next := 0.0
 var _sky := 0.0
@@ -84,7 +113,7 @@ func apply(hour: float, focus: Vector3, full := true) -> void:
 		var dk := smoothstep(.3, .9, night); sun.light_energy = lerpf(.95, .22, dk); sun.light_color = Color("fff0d8").lerp(Color("9fb8e0"), dk); sun.look_at_from_position(focus + Vector3(-6.0, 10, 1.6), focus, Vector3.UP); env.ambient_light_color = Color("b9c6d2").lerp(Color("6f7fa6"), dk); env.ambient_light_energy = lerpf(.92, .74, dk); night = 0.0
 		env.background_mode = Environment.BG_COLOR; env.background_color = Color("0b1029"); env.fog_enabled = false
 	else: env.background_mode = Environment.BG_SKY; env.fog_enabled = true
-	RenderingServer.global_shader_parameter_set("sunward", sun.global_basis.z)
+	RenderingServer.global_shader_parameter_set("sunward", sun.global_basis.z); _grade(hour, lerpf(a[8], b[8], t))
 	env.glow_enabled = G.settings.quality > 0 and (night > .05 or indoor) # nothing shines brightly enough by day to need it
 	if full: var sm2 := Mats.named("sea"); sm2.set_shader_parameter("tint", mx.call(2).lerp(mx.call(3), .3) * .75); sm2.set_shader_parameter("tint_amt", smoothstep(.0, .35, night) * (1.0 - smoothstep(.7, 1.0, night)) * .6)
 	RenderingServer.global_shader_parameter_set("night", night)

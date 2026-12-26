@@ -9,7 +9,7 @@ const BEDS := [1, 2, 3, 2, 4, 5, 1]
 
 static func open(ww: World) -> void:
 	if not UI.auto.is_empty(): return
-	var m := EstateMap.new(); m.w = ww; m.V = ww.acts.views; UI._open(m); Au.play("open"); m.get_viewport().disable_3d = true; await m.done; m.get_viewport().disable_3d = false; UI._close(m)
+	var m := EstateMap.new(); m.w = ww; m.V = ww.acts.views; m.set_meta("covers", true); UI._open(m); Au.play("open"); await m.done; UI._close(m)
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP; TownMap.make(w.town); fog = ColorRect.new(); fog.set_anchors_preset(Control.PRESET_FULL_RECT); fog.mouse_filter = Control.MOUSE_FILTER_IGNORE; var sm := ShaderMaterial.new(); sm.shader = Mats.shader("fogmap"); fog.material = sm; add_child(fog); sm.set_shader_parameter("sheet", TownMap.tex)
 	var im := Image.create(2, 2, false, Image.FORMAT_L8); im.fill(Color.WHITE); sm.set_shader_parameter("seen", ImageTexture.create_from_image(im)); over = Control.new(); over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.draw.connect(_paint); add_child(over)

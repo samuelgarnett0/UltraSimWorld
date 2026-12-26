@@ -5,6 +5,7 @@ stencil_mode write, compare_always, 2;
 #include "res://src/gfx/people.gdshaderinc"
 uniform vec4 base : source_color = vec4(0.205, 0.230, 0.315, 1.0);
 uniform vec4 sheen : source_color = vec4(0.42, 0.53, 0.70, 1.0);
+uniform vec4 skin : source_color = vec4(0.905, 0.735, 0.615, 1.0); // what shows through clippered hair
 uniform vec3 sh3 = vec3(0.0);
 uniform vec4 flash : source_color = vec4(0.0);
 varying vec4 vc; // depth under the hair above, strand, along, outline
@@ -29,7 +30,9 @@ void fragment() {
 	c *= 1.0 - 0.34 * smoothstep(0.80 - edge, 0.80 + edge, ax) * fine; // each lock darkens to its edges
 	float x0 = (h1(sid * 7.0) - 0.5) * 0.8, x1 = x0 + (sid < 0.5 ? 0.55 : -0.55); float w = 0.022 + fwidth(x) * 0.6; float ln = max((1.0 - smoothstep(w, w * 2.0, abs(x - x0 * (1.0 - t * 0.5)))) * smoothstep(0.40, 0.52, t + h1(sid * 5.0) * 0.2) * step(0.45, h1(sid * 37.0)), (1.0 - smoothstep(w, w * 2.0, abs(x - x1))) * smoothstep(0.55, 0.65, t) * step(0.5, h1(sid * 13.0))); c *= 1.0 - 0.55 * ln * fine * step(t, 0.97) * step(0.01, vc.a);
 	float turn = dot(normalize(wn.xz + 1e-4), normalize(vw.xz + 1e-4)); float st = streaks(x, el, sid, 38.0 + (h1(sid * 3.0) - 0.5) * 12.0, 11.0) * step(0.34, h1(sid * 61.0)) * smoothstep(0.10, 0.65, turn) * smoothstep(0.62, 0.80, vc.r) * step(0.01, vc.a);
-	c = mix(c, sheen.rgb * (0.72 + 0.28 * k), st * mix(0.80, 0.45, far)); ALBEDO = c; vec3 e = rim(c, wn, K, nv, depth) * 0.9;
+	c = mix(c, sheen.rgb * (0.72 + 0.28 * k), st * mix(0.80, 0.45, far));
+	if (UV.x > 2.5) c = mix(skin.rgb * mix(0.62, 1.0, smoothstep(0.42, 0.50, k)), base.rgb * mix(0.62, 1.05, smoothstep(0.42, 0.50, k)), mix(0.42, 0.80, smoothstep(0.02, 0.34, vc.b))); // clippers: a fade from the hairline up
+	ALBEDO = c; vec3 e = rim(c, wn, K, nv, depth) * 0.9;
 	EMISSION = mix(e * mix(1.0, 0.35, night), flash.rgb, flash.a);
 }
 void light() {

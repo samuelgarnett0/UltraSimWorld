@@ -127,10 +127,11 @@ func c(p: Vector3) -> Dictionary:
 
 func build() -> void:
 	rng.seed = 1953; r2.seed = 77
-	kit = Kit.new(); add_child(kit)
+	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
 	_roads(); _blocks(); HighStreet.build(self); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); _floors()
+	for b in JSON.parse_string(FileAccess.get_file_as_string("res://assets/town/firm.json")): col_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5])) # odds and ends found by tools/art/solidcheck.py
 	for k in ch:
 		var e: Dictionary = ch[k]
 		var am := ArrayMesh.new()
@@ -516,6 +517,7 @@ func _chimney(t: MK, p: Vector3, col: Color) -> void:
 func _bay(f: MK, t: MK, x: float, z: float, w: float, h: float, col: Color, sd: float, style := 1) -> void:
 	var a := Vector3(x + w * .5, 0, z); var b := Vector3(x + w * .5 - .6, 0, z - .8); var c2 := Vector3(x - w * .5 + .6, 0, z - .8); var d := Vector3(x - w * .5, 0, z)
 	wall(f, a, b, h, style, col.lightened(.05), sd); wall(f, b, c2, h, style, col.lightened(.05), fmod(sd + .2, 1.0)); wall(f, c2, d, h, style, col.lightened(.05), fmod(sd + .4, 1.0))
+	col_box(kx * Vector3(x, h * .5, z - .32), Vector3(w - .60, h, .96), kx.basis.get_euler().y); col_box(kx * Vector3(x, h * .5, z - .12), Vector3(w - .12, h, .56), kx.basis.get_euler().y) # as solid as the wall behind it
 	var up := Vector3(0, h, 0); var ap := Vector3(x, h + .55, z); var tr := Color("d9cdb6") if col.r - col.b > .22 and col.g < .45 else col.lightened(.28)
 	for q in [[a, b], [b, c2], [c2, d]]:
 		var o2: Vector3 = (q[1] - q[0]).cross(Vector3.UP).normalized(); var ln: float = q[0].distance_to(q[1])
@@ -531,7 +533,7 @@ func _garden(t: MK, f: MK, w: float, z0: float, sd: float, dodgy: bool) -> void:
 			var L := w * .5 - 1.0
 			if s > 0: L -= .8
 			for q in int(L): k("hedge", Vector3(s * (w * .25 + .4) - L * .5 + (q + .5) * L / int(L), 0, .3), hc, r2.randf(), Vector3(L / int(L), r2.randf_range(.92, 1.06), 1))
-			shade(kx, Vector3(s * (w * .25 + .4), .02, .1), L + .4, .7, .9)
+			shade(kx, Vector3(s * (w * .25 + .4), .02, .1), L + .4, .7, .9); col_box(kx * Vector3(s * (w * .25 + .4), .55, .3), Vector3(L, 1.1, .50), kx.basis.get_euler().y)
 	for q in 5: k("shrub", Vector3(r2.randf_range(-w * .45, w * .2), 0, z0 - r2.randf_range(.5, 1.0)), Color.WHITE, r2.randf(), Vector3.ONE * r2.randf_range(.6, 1.0), r2.randf() * TAU)
 	k("wheelie", Vector3(w * .5 - .4, 0, z0 - .8), Color(["2d6f5a", "3f4452", "3f63c9"][r2.randi() % 3]))
 	for q in 12: k("tuft", Vector3(r2.randf_range(-w * .5, w * .25), 0, r2.randf_range(.9, z0 - .3)), Color.WHITE, r2.randf(), Vector3.ONE, r2.randf() * TAU)
@@ -541,7 +543,8 @@ func _garden(t: MK, f: MK, w: float, z0: float, sd: float, dodgy: bool) -> void:
 func _railing(t: MK, w: float, z: float) -> void:
 	var x1 := w * .5 - 1.75; var L := x1 + w * .5; var n := int(L)
 	for q in n: k("rail", Vector3(-w * .5 + (q + .5) * L / n, 0, z), Color.WHITE, .5, Vector3(L / n, 1, 1))
-	k("rail", Vector3(w * .5 - .2, 0, z), Color.WHITE, .5, Vector3(.4, 1, 1))
+	k("rail", Vector3(w * .5 - .2, 0, z), Color.WHITE, .5, Vector3(.4, 1, 1)); var ry := kx.basis.get_euler().y
+	col_box(kx * Vector3(-w * .5 + L * .5, .6, z), Vector3(L, 1.2, .12), ry); col_box(kx * Vector3(w * .5 - .2, .6, z), Vector3(.4, 1.2, .12), ry)
 
 func _trim(w: float, h: float, z0: float, col: Color, sd: float, dodgy: bool, shop := false) -> void:
 	k("gutter", Vector3(0, h - .12, z0 - .24), Color.WHITE, .5, Vector3(w, 1, 1))

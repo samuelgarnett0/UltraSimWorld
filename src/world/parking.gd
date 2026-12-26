@@ -101,7 +101,7 @@ static func wheels(tp: String) -> ArrayMesh: ## all four on one mesh
 	if not _wheels.has(tp):
 		var L: Dictionary = Car.info[tp]; var a: Array = Street.raw("cars", "wheel_" + Car.RIMS[tp]); var l := []; var k: float = float(L.r) / .33; var wd := k * (1.12 if tp == "sport" else 1.0)
 		for i in 4: var sd := 1.0 if i % 2 == 0 else -1.0; l.append([a, Transform3D(Basis(Vector3.UP, 0.0 if sd > 0 else PI) * Basis.from_scale(Vector3(wd, k, k)), Vector3(float(L.tw) * sd, L.r, float(L.f) if i < 2 else float(L.b)))])
-		var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Backs._join(l, Vector3.ZERO), [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, Car.mats(tp)[0]); _wheels[tp] = m
+		var j := Backs._join(l, Vector3.ZERO); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[0], [], j[1], (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, Car.mats(tp)[0]); _wheels[tp] = m
 	return _wheels[tp]
 ## The real thing, in the same spot, for when somebody gets in.
 func real(s: Stood) -> Car:

@@ -9,9 +9,14 @@ func _ready() -> void:
 	if OS.has_environment("RAIN"): w.dn.rainy = 1; w.dn.wet = 1; w.weather_t = 99
 	RenderingServer.render_loop_enabled = OS.has_environment("RAIN") # drawing is off while the scene plays out, which needs --fixed-fps; rain particles only move on drawn frames
 	if has_method("s_" + k): await call("s_" + k, w)
+	if OS.has_environment("LOD"): get_viewport().mesh_lod_threshold = float(OS.get_environment("LOD")); Hero.always = true
+	if OS.has_environment("SC"): Pace.me.set_process(false); get_viewport().scaling_3d_scale = float(OS.get_environment("SC")); get_viewport().mesh_lod_threshold = 1.25 / float(OS.get_environment("SC"))
+	if OS.has_environment("FSR"): get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; get_viewport().fsr_sharpness = float(OS.get_environment("FSR"))
+	if OS.has_environment("AA"): get_viewport().screen_space_aa = int(OS.get_environment("AA")) as Viewport.ScreenSpaceAA
 	var ts := Time.get_ticks_msec(); RenderingServer.render_loop_enabled = true
 	for i in 7: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok %s boot %.1fs play %.1fs draw %.1fs draws %d tris %dk" % [k, tb / 1000.0, (ts - tb) / 1000.0, (Time.get_ticks_msec() - ts) / 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); get_tree().quit()
+func _init() -> void: Hero.always = OS.has_environment("FINE")
 func street(w: World, k := "costless", back := 9.0) -> void:
 	w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = atan2(p.out.x, p.out.z); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
 func s_foot(w: World) -> void: await street(w)
@@ -362,12 +367,13 @@ func s_cost(w: World) -> void:
 	var vp := get_viewport().get_viewport_rid(); var RS := RenderingServer
 	for q in [["seen", RS.VIEWPORT_RENDER_INFO_TYPE_VISIBLE], ["shadow", RS.VIEWPORT_RENDER_INFO_TYPE_SHADOW]]: print("LOG %s: objects %d, tris %dk, draws %d" % [q[0], RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME), RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, RS.viewport_get_render_info(vp, q[1], RS.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME)])
 	RS.render_loop_enabled = true
-	for k: float in [0.0, 1.0, 2.0, 4.0]: 
+	var th := get_viewport().mesh_lod_threshold
+	for k: float in [0.0, th, 2.0 * th]: 
 		get_viewport().mesh_lod_threshold = k
 		for i in 4: await get_tree().process_frame
-		print("LOG lod %.0f: seen %dk, shadow %dk" % [k, RS.viewport_get_render_info(vp, RS.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, RS.viewport_get_render_info(vp, RS.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
-	get_viewport().mesh_lod_threshold = 1.0
-	var cam := get_viewport().get_camera_3d(); var F := cam.get_frustum(); var by := {}
+		print("LOG lod %.1f: seen %dk, shadow %dk" % [k, RS.viewport_get_render_info(vp, RS.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000, RS.viewport_get_render_info(vp, RS.VIEWPORT_RENDER_INFO_TYPE_SHADOW, RS.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME) / 1000])
+	get_viewport().mesh_lod_threshold = th
+	var cam := get_viewport().get_camera_3d(); var F := cam.get_frustum(); var by := {}; var tops := []; var casts := []
 	for n in get_tree().root.find_children("*", "GeometryInstance3D", true, false):
 		var g := n as GeometryInstance3D; if not g.is_visible_in_tree(): continue
 		var bb := g.global_transform * g.get_aabb(); var out := false
@@ -384,31 +390,41 @@ func s_cost(w: World) -> void:
 			if p.get_script(): own = (p.get_script() as Script).resource_path.get_file().get_basename(); break
 			p = p.get_parent()
 		var k := own + " " + str(g.name).rstrip("0123456789@_").left(18) + ("" if not g is MultiMeshInstance3D else " (multi)"); if not by.has(k): by[k] = [0, 0, 0, 0]
+		if not out and OS.has_environment("TOP") and t * c > 1500: tops.append([t * c, "%s %s x%d at %.0f m%s" % [own, str(g.get_path()).right(60), c, d, " casts" if g.cast_shadow != 0 else ""]])
 		if not out: by[k][0] += t * c; by[k][1] += m.get_surface_count()
+		if OS.has_environment("CAST") and g.cast_shadow != 0 and d < 60.0 and t * c > 900: casts.append([t * c, "%s %s x%d of %d at %.0f m" % [own, g.get_meta("nm", str(g.get_path()).right(50)), c, t, d]])
 		if g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d < 90.0: by[k][2] += t * c; by[k][3] += m.get_surface_count()
 		if OS.has_environment("WHAT") and own == OS.get_environment("WHAT").trim_prefix("-") and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and d < 90.0 and t > 200: print("LOG   %s %d tris at %.0f m" % [str(g.get_path()).right(120), t * c, d])
+	casts.sort_custom(func(x, y): return x[0] > y[0]); for q in casts.slice(0, 40): print("LOG   cast %7d  %s" % q)
+	tops.sort_custom(func(x, y): return x[0] > y[0]); for q in tops.slice(0, 60): print("LOG   top %7d  %s" % q)
 	var K := by.keys(); K.sort_custom(func(x, y): return by[x][0] + by[x][2] > by[y][0] + by[y][2])
 	for k in K.slice(0, 32): print("LOG %-44s seen %7d tris %4d draws | casts %7d tris %4d draws" % [k, by[k][0], by[k][1], by[k][2], by[k][3]])
 ## Where the picture's time goes, on this machine's own renderer: only the proportions mean anything. KEY as street
 func s_bench(w: World) -> void:
 	await s_street(w); UI.hud.visible = false; w.live = false; for i in 4: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true; Engine.max_fps = 0; var vp := get_viewport(); var dn := w.dn; var base := [0.0]
+	var settle := func() -> float: # the first frames after any change are drawn with slower stand-in shaders: wait until the time stops falling
+		var last := 1e9; var best := 1e9
+		for r in 12:
+			var a := Time.get_ticks_usec(); for i in 3: await get_tree().process_frame
+			var ms := (Time.get_ticks_usec() - a) / 3000.0; best = minf(best, ms); if r > 1 and absf(ms - last) < .03 * last and ms < best * 1.04: break
+			last = ms
+		return best
 	var go := func(nm: String, off: Callable, on: Callable) -> void:
-		if off.is_valid(): off.call()
-		for i in 3: await get_tree().process_frame
-		var a := Time.get_ticks_usec(); for i in 6: await get_tree().process_frame
-		var ms := (Time.get_ticks_usec() - a) / 6000.0; if base[0] == 0.0: base[0] = ms
-		print("LOG %-26s %7.1f ms  saves %5.1f%%" % [nm, ms, 100.0 * (1.0 - ms / base[0])]); if on.is_valid(): on.call()
-	await go.call("as it is", Callable(), Callable())
+		var was: float = await settle.call(); if off.is_valid(): off.call()
+		var ms: float = await settle.call(); print("LOG %-26s %7.1f ms  of %7.1f  saves %5.1f%%" % [nm, ms, was, 100.0 * (1.0 - ms / was)]); if on.is_valid(): on.call()
+	if OS.has_environment("SC"): Pace.me.set_process(false); vp.scaling_3d_scale = float(OS.get_environment("SC")); vp.mesh_lod_threshold = 1.25 / vp.scaling_3d_scale
+	print("LOG as it is %.1f ms" % (await settle.call()))
 	await go.call("no ink", func(): dn.ink.visible = false, func(): dn.ink.visible = true)
-	await go.call("no smoothing", func(): vp.screen_space_aa = 0, func(): vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA)
-	await go.call("no glow", func(): dn.env.glow_enabled = false, func(): dn.env.glow_enabled = true)
+	await go.call("no smoothing", func(): vp.screen_space_aa = 0, func(): w.quality())
+	await go.call("finest smoothing", func(): vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA, func(): w.quality())
+	await go.call("no 3D at all", func(): vp.disable_3d = true, func(): vp.disable_3d = false)
 	await go.call("no shadows", func(): dn.sun.shadow_enabled = false, func(): dn.sun.shadow_enabled = true)
 	await go.call("shadows 40 m", func(): dn.sun.directional_shadow_max_distance = 40.0, func(): w.quality())
 	await go.call("no hero", func(): w.player.visible = false, func(): w.player.visible = true)
 	await go.call("no people", func(): for p in w.peds: p.h.visible = false, func(): for p in w.peds: p.h.visible = true)
-	await go.call("half resolution", func(): vp.scaling_3d_scale = .5, func(): w.quality())
-	for nm in ["street", "ground", "glass", "kit", "sky"]:
+	await go.call("half resolution", func(): vp.scaling_3d_scale = .5, func(): vp.scaling_3d_scale = float(OS.get_environment("SC")) if OS.has_environment("SC") else 1.0)
+	for nm in ["street", "ground", "glass", "kit", "street_leaf", "street_in", "street_rail", "sky"]:
 		var m: ShaderMaterial = Mats.named(nm) if nm != "sky" else dn.sm; var s := m.shader; var fl := Shader.new()
 		fl.code = "shader_type spatial;\nvoid fragment(){ALBEDO=vec3(.5);}" if nm != "sky" else "shader_type sky;\nvoid sky(){COLOR=vec3(.5);}"
 		await go.call("plain " + nm, func(): m.shader = fl, func(): m.shader = s)
@@ -428,6 +444,26 @@ func s_floors(w: World) -> void:
 			names.append(str(n.name) + ":" + (mt as ShaderMaterial).shader.resource_path.get_file().get_basename() if mt is ShaderMaterial else str(n.name)); f.store_32(out.size() / 3); f.store_buffer(out.to_byte_array())
 	f.close(); print("LOG floors ", names.size(), " ", ProjectSettings.globalize_path("user://floors.bin"))
 
+## Everything drawn in town and everything solid, written out so the two can be compared (tools/art/solidcheck.py)
+func s_solids(w: World) -> void:
+	w.start(false); var T := w.town; var f := FileAccess.open("user://solids.bin", FileAccess.WRITE); var names := []
+	for x in range(-300, 260, 100): for z in range(-360, 360, 100): T.backs.now(Vector3(x, 0, z), 110.0)
+	for i in 5: await get_tree().process_frame
+	var put := func(nm: String, m: Mesh, xs: Array) -> void:
+		for s in m.get_surface_count():
+			var mt: Material = m.surface_get_material(s); if mt is ShaderMaterial and (mt as ShaderMaterial).shader.resource_path.get_file() in ["shadow.gdshader", "glow.gdshader"]: continue
+			var a: Array = m.surface_get_arrays(s); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] else PackedInt32Array(range(V.size()))
+			names.append(nm); f.store_32(V.size()); f.store_32(I.size()); f.store_32(xs.size()); f.store_buffer(V.to_byte_array()); f.store_buffer(I.to_byte_array())
+			for x: Transform3D in xs: f.store_buffer(PackedFloat32Array([x.basis.x.x, x.basis.y.x, x.basis.z.x, x.origin.x, x.basis.x.y, x.basis.y.y, x.basis.z.y, x.origin.y, x.basis.x.z, x.basis.y.z, x.basis.z.z, x.origin.z]).to_byte_array())
+	for n in T.find_children("*", "GeometryInstance3D", true, false):
+		if not n.is_visible_in_tree() or n.visibility_range_begin > 0.0 or n.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		if n is MeshInstance3D and n.mesh: put.call("mesh:" + str(n.mesh.get_meta("nm", n.name)), n.mesh, [n.global_transform])
+		elif n is MultiMeshInstance3D: var xs := []; for i in n.multimesh.instance_count: xs.append(n.global_transform * n.multimesh.get_instance_transform(i)); put.call("kit:" + str(n.get_meta("nm", "")), n.multimesh.mesh, xs)
+	f.close(); var bx := []
+	for c in w.find_children("*", "CollisionShape3D", true, false):
+		if c.shape is BoxShape3D and c.get_parent() is StaticBody3D and (c.get_parent().collision_layer & 1): var x: Transform3D = c.global_transform; var z: Vector3 = c.shape.size; bx.append([x.basis.x.x, x.basis.x.y, x.basis.x.z, x.basis.y.x, x.basis.y.y, x.basis.y.z, x.basis.z.x, x.basis.z.y, x.basis.z.z, x.origin.x, x.origin.y, x.origin.z, z.x, z.y, z.z])
+	var H := []; for z in range(-400, 400, 2): var r := []; for x in range(-340, 300, 2): r.append(snappedf(Town.height(x, z), .001)); H.append(r)
+	var o := FileAccess.open("user://solids.json", FileAccess.WRITE); o.store_string(JSON.stringify({names = names, boxes = bx, h = H, b = T.buildings.map(func(q): return [q.kind, q.addr, q.pos.x, q.pos.z, q.door.x, q.door.z])})); o.close(); print("LOG solids ", names.size(), " meshes, ", bx.size(), " boxes ", ProjectSettings.globalize_path("user://solids.json"))
 ## The controls in each situation: near a door, open or shut, a person, crouched behind them, a car. KEY: door,hour | talk | pick | fight | drive | fence
 func s_hud(w: World) -> void:
 	var q := OS.get_environment("KEY").split(","); await street(w); var P := w.player; G.s.cash = 1240.5

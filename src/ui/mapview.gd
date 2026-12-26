@@ -12,7 +12,7 @@ const KIND_UK := {seaside = "SEASIDE TOWN", harbour = "HARBOUR TOWN", market = "
 
 static func open(ww: World) -> void:
 	if not UI.auto.is_empty(): return
-	var m := MapView.new(); m.w = ww; UI._open(m); Au.play("open"); m.get_viewport().disable_3d = true; await m.done; m.get_viewport().disable_3d = false; UI._close(m)
+	var m := MapView.new(); m.w = ww; m.set_meta("covers", true); UI._open(m); Au.play("open"); await m.done; UI._close(m)
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP; TownMap.make(w.town); Nation.make(); if not TownMap.seen_tx: TownMap.load_seen()

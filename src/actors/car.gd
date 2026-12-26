@@ -59,7 +59,8 @@ static func mats(tp: String) -> Array: # [close body, distant body, glass]
 static var _shade := {}
 static func shade(tp: String) -> MeshInstance3D:
 	if not _shade.has(tp):
-		var l: Dictionary = info[tp]; var a: Array = Street.mesh("cars", tp, 1).surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var I: PackedInt32Array = a[Mesh.ARRAY_INDEX]; var c := Vector3(0, float(l.H) * .5, 0)
+		var l: Dictionary = info[tp]; var m1 := Street.mesh("cars", tp, 1); var a: Array = m1.surface_get_arrays(0); var V: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var thin: Dictionary = m1.get_meta("far", {}); var I: PackedInt32Array = thin.get(.045, a[Mesh.ARRAY_INDEX]).duplicate(); # a shadow needs only the outline
+		var c := Vector3(0, float(l.H) * .5, 0)
 		for i in V.size(): V[i] = c + (V[i] - c) * Vector3(.975, .97, .985)
 		for i in 4:
 			var o := Vector3(float(l.tw) * (1.0 if i % 2 == 0 else -1.0), l.r, float(l.f) if i < 2 else float(l.b)); var n := V.size(); var r: float = l.r * .98

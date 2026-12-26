@@ -78,6 +78,7 @@ var sides := []     # {n, at, v, nodes, cut}: one side of one room, which can dr
 var mat: ShaderMaterial
 var hi := 2.7
 var stage = null
+var front: MeshInstance3D # the front door's leaf, which swings
 var lid: MeshInstance3D # the ceiling: only there when the camera is under it
 var shades := []    # ceiling lights, put away when they would hang in front of the camera
 
@@ -184,8 +185,16 @@ func _carve() -> void: # the bedsit's bathroom is boxed off in a corner: paint t
 				for y in [.22, hi]: if y > z[2]: f.quad(P.call(l, y), P.call(rr, y), P.call(rr, y) - n * T, P.call(l, y) - n * T, Vector2.ZERO, Vector2.ONE, Vector2(9, 9), [11, "e9e6de", "000000"])
 			a = q[1]
 		var mi := f.node(); add_child(mi); sides.append({n = n, at = Vector3(e[1], 0, 0) if v else Vector3(0, 0, e[1]), room = -1, s = -1, nodes = [mi], cut = 0.0, list = []})
+## The front door, opening outwards. Returns when it has finished moving.
+func swing(open: bool, secs := .34) -> void:
+	if front == null: return
+	var tw := front.create_tween(); tw.tween_property(front, "rotation:y", -1.45 if open else 0.0, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN); await tw.finished
+	if not open and is_inside_tree(): Au.play("door", .82, -8)
+func at_door(p: Vector3, v: Vector3) -> bool: return absf(p.x) < .62 and p.z > size.y * .5 - .60 and v.z > .25 # walking into it
+
 func _boxes() -> void:
-	_col(Vector3(0, -.1, 0), Vector3(size.x, .2, size.y)); var f := Shell.new(); var s := size * .5; f.quad(Vector3(-s.x, hi, -s.y), Vector3(s.x, hi, -s.y), Vector3(s.x, hi, s.y), Vector3(-s.x, hi, s.y), Vector2.ZERO, size, Vector2(99, 99), [0, "e6e8e8" if key != "casino" and key != "club" else "2a2036", "000000"]); lid = f.node(); lid.visible = false; add_child(lid)
+	_col(Vector3(0, -.1, 0), Vector3(size.x + 8.0, .2, size.y + 8.0)); _col(Vector3(0, 1.5, size.y * .5 + .02), Vector3(1.5, 3.6, .14)) # the doorway itself is only passed through on purpose, and the ground goes on outside it
+	var f := Shell.new(); var s := size * .5; f.quad(Vector3(-s.x, hi, -s.y), Vector3(s.x, hi, -s.y), Vector3(s.x, hi, s.y), Vector3(-s.x, hi, s.y), Vector2.ZERO, size, Vector2(99, 99), [0, "e6e8e8" if key != "casino" and key != "club" else "2a2036", "000000"]); lid = f.node(); lid.visible = false; add_child(lid)
 func _col(p: Vector3, s: Vector3, rot := 0.0) -> void:
 	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; c.shape = b; c.position = p; c.rotation.y = rot; body.add_child(c)
 
@@ -195,7 +204,7 @@ static func bits(k: String, x: Transform3D) -> Array: # a piece, or all the unit
 	if m[0] != "*": return [[Street.raw("rooms", m), x]]
 	return Plan.KITS[m.substr(1)].map(func(q): return [Street.raw("rooms", q[0]), x * Transform3D(Basis.IDENTITY, Vector3(q[1], 0, 0))])
 func _mesh(l: Array) -> MeshInstance3D:
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, Backs._join(l, Vector3.ZERO), [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, mat); var mi := MeshInstance3D.new(); mi.mesh = m; add_child(mi); return mi
+	var j := Backs._join(l, Vector3.ZERO); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[0], [], j[1], (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, mat); var mi := MeshInstance3D.new(); mi.mesh = m; add_child(mi); return mi
 const USE := {energy = ["SLEEP", "sleep"], fun = ["RELAX", "relax"], hygiene = ["WASH", "washself"], cook = ["COOK", "cook"], study = ["STUDY", "homestudy"], gym = ["WORK OUT", "homegym"], safe = ["SAFE", "safe"]}
 const ONWALL := ["fairy", "gall", "trophy", "bunt", "shelfw", "hplant", "noticeb", "board", "clock", "pic_abs", "pic_por", "pic_sea", "pic_3", "poster_a", "poster_b", "poster", "toolwall", "hooks"]
 const SOFT := ["pic_abs", "pic_3", "clock", "poster_a", "poster_b", "hooks", "rug", "poster", "board", "noticeb", "chand", "heap", "l_art", "pic_sea", "pic_por", "toolwall"]
@@ -248,7 +257,7 @@ func _hangings(night: bool) -> void:
 			var o := _side_of(d.b, (int(d.side) + 2) % 4) if not d.has("own") else q; var rr: Rect2 = plan.rooms[d.b].r; var mid := rr.get_center().y if d.v else rr.get_center().x; var e := .47 if d.t > mid else -.47; var out: Vector3 = o.n; var ang := atan2(-out.z, out.x) + (.16 if (e > 0) == (out.x + out.z < 0) else -.16) * (-1.0 if d.v else 1.0); o.list.append([Street.raw("rooms", "door_in"), Transform3D(Basis(Vector3.UP, ang), c + (Vector3(0, 0, e) if d.v else Vector3(e, 0, 0)) + out * .09)])
 	var fr := {}
 	for q in sides: if q.s == 2 and q.room >= 0 and plan.rooms[q.room].ext[2] and (plan.rooms[q.room].r as Rect2).grow(.01).has_point(Vector2(0, size.y * .5)): fr = q
-	if not fr.is_empty(): fr.list.append([Street.raw("rooms", "door_f"), Transform3D(Basis(Vector3.UP, 0.0), Vector3(0, 0, size.y * .5 - Plan.T - .03))])
+	if not fr.is_empty(): fr.list.append([Street.raw("rooms", "door_f"), Transform3D(Basis(Vector3.UP, 0.0), Vector3(0, 0, size.y * .5 - Plan.T - .03))]); front = _mesh([[Street.raw("rooms", "door_fl"), Transform3D.IDENTITY]]); front.position = Vector3(-.5, 0, size.y * .5 - Plan.T - .03); front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; fr.nodes.append(front)
 	for q in sides: if not q.list.is_empty(): var mi := _mesh(q.list); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; q.nodes.append(mi); q.list = []
 	if night: _lamps()
 func _patch(q: Dictionary, t: float, o: Array, r: Rect2) -> void: # daylight on the floorboards

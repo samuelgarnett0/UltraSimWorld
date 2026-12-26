@@ -37,7 +37,10 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if not inside:
 		var g := Town.height(global_position.x, global_position.z)
 		if global_position.y <= g + (.12 if vy <= 0 else 0.0): global_position.y = lerpf(global_position.y, g, 1.0 - exp(-dt * 22)) if global_position.y > g - .4 else g; grounded = true; vy = 0.0
-	elif global_position.y < w.IN.y - 1: global_position.y = w.IN.y; vy = 0
+	else: # whatever happens, he stays in the room
+		var hs := w.inside.size * .5 - Vector2.ONE * .2; var was := global_position; global_position.x = clampf(global_position.x, w.IN.x - hs.x, w.IN.x + hs.x); global_position.z = clampf(global_position.z, w.IN.z - hs.y, w.IN.z + hs.y)
+		if global_position.y < w.IN.y - .3: global_position.y = w.IN.y; vy = 0.0
+		if global_position.distance_to(was) > .02: caught += 1; if caught < 3 and OS.has_environment("DBG"): print("LOG caught ", w.in_key, " ", was - w.IN, " -> ", global_position - w.IN, " half ", w.inside.size * .5, " busy ", w.busyact)
 	if air and grounded and fell > 3.0: h.flex.land(fell); Au.play("step", .7, -4 + fell)
 	_touch(dt, pre, sp)
 	if pad.take("dodge") and busy <= .1 and G.s.stam > 8: h.play("dodge", 1.2, true); busy = .34; inv_t = .36; G.s.stam -= 8; velocity += (dir.normalized() if sp > 0 else global_basis.z) * 9.0; w.bust = maxf(0, w.bust - .35); Au.play("whoosh")
@@ -57,6 +60,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	_glance(dt)
 
 ## Up and over. The path is worked out from the real wall, so hands meet the top and feet clear it.
+static var caught := 0 # how often that was needed: tests want none
 var over := {}; var walking := false; var gone := 0.0; var still := 9.0
 func climb(c: Dictionary) -> void:
 	var n: Vector3 = c.n; var D := absf((c.over - c.wall).dot(n)); var m := Act.hop(c.top, c.over.y - global_position.y, D); over = c.duplicate(); over.m = m; over.t = 0.0; over.tall = c.top > 1.15; over.dur = m.len; over.o = Vector3(c.wall.x, global_position.y, c.wall.z); over.yaw = rotation.y

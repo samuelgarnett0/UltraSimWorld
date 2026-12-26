@@ -14,8 +14,8 @@ def raster(U,T,A,S): # attributes over the texture
         if k.any(): out[y[k],x[k]]=a[k][:,None]*A[t[0]]+b[k][:,None]*A[t[1]]+c[k][:,None]*A[t[2]]; m[y[k],x[k]]=True
     return out,m
 def main():
-    V,N,U,T=raw(); hv,hn,hu,hc,ht=hair3_(); cen=R(0,.112,.020); ns=un((V-cen)*R(1/.080**2,.55/.12**2,1/.105**2)); y=V[:,1]; x=np.abs(V[:,0]); nose=np.exp(-(x/.017)**2)*ss(.028,.045,y)*ss(.105,.088,y); jaw=ss(.045,.015,y); mix=np.clip(.20+.62*nose,0,1)[:,None]; NN=un(ns*(1-mix)+N*mix); A,m=raster(U,T,np.c_[V,NN,V[:,0]],S); P,NN=A[...,:3],un(A[...,3:6]); ear=np.abs(P[...,0])>.074
-    face=trimesh.Trimesh(V,T,process=False); hair=trimesh.Trimesh(hv,ht,process=False); ii=np.where(m); O=P[ii]+NN[ii]*.0012; steps=np.arange(0,96,6); out=np.zeros((S,S,4)); idx=distance_transform_edt(~m,return_indices=True)[1]
+    V,N,U,T=raw(); cen=R(0,.112,.020); ns=un((V-cen)*R(1/.080**2,.55/.12**2,1/.105**2)); y=V[:,1]; x=np.abs(V[:,0]); nose=np.exp(-(x/.017)**2)*ss(.028,.045,y)*ss(.105,.088,y); jaw=ss(.045,.015,y); mix=np.clip(.20+.62*nose,0,1)[:,None]; NN=un(ns*(1-mix)+N*mix); A,m=raster(U,T,np.c_[V,NN,V[:,0]],S); P,NN=A[...,:3],un(A[...,3:6]); ear=np.abs(P[...,0])>.074
+    face=trimesh.Trimesh(V,T,process=False); ii=np.where(m); O=P[ii]+NN[ii]*.0012; steps=np.arange(0,96,6); out=np.zeros((S,S,4)); idx=distance_transform_edt(~m,return_indices=True)[1]
     for ch,sg in((0,1),(1,-1)):
         lit=np.ones(len(O),bool); th=np.full(len(O),1.05); prev=np.ones(len(O))*9
         for a in steps:
@@ -23,9 +23,7 @@ def main():
             if a>=18: hh=face.ray.intersects_any(O[near]+L*.0010,np.tile(L,(near.sum(),1))); hit[np.where(near)[0]]=hh
             lv=np.where(hit,-.2,d-.13); new=lit&(lv<0); f=np.where(prev<8,np.clip(prev/np.maximum(prev-lv,1e-6),0,1),0); th[new]=np.clip((a-6+6*f[new])/90,0,1.05); lit&=~new; prev=lv
         t=np.zeros((S,S)); t[ii]=th; t=t[tuple(idx)]; sm=gaussian_filter(t,7.0); near_=np.exp(-(P[...,0]/.020)**2); out[...,ch]=sm*(1-near_*.6)+gaussian_filter(t,2.2)*near_*.6
-    acc=np.zeros(len(O)); Ls=[(a,e) for a in(-9,-3,3,9) for e in(36,42,48)] # a high soft key, so the shade hugs the ends of the fringe
-    for a,e in Ls: a,e=np.radians(a),np.radians(e); L=R(np.sin(a)*np.cos(e),np.sin(e),-np.cos(a)*np.cos(e)); acc+=hair.ray.intersects_any(O+L*.0005,np.tile(L,(len(O),1)))
-    f=np.zeros((S,S)); f[ii]=acc/len(Ls)*ss(.040,.060,P[ii][:,1]); f=f[tuple(idx)]; b=gaussian_filter(f,3.2)>.5; sd=distance_transform_edt(~b)-distance_transform_edt(b); out[...,2]=np.clip(.5+gaussian_filter(sd,1.6)/28,0,1); out[...,3]=1
+    out[...,2]=1; out[...,3]=1 # the fringe's shade comes with each haircut
     Image.fromarray((np.clip(out,0,1)*255+.5).astype('u1')[...,:3]).save(G+'faceshade.png'); lids(V,U,T); return out,m
 def hair3_(): # whatever hair is in the game file
     J,raw=H.read(); p=0

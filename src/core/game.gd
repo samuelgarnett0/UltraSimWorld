@@ -18,7 +18,7 @@ var charges := []       # crimes since last cleared
 var running := false    # the clock ticks only while roaming
 var town: Town
 var world: Node
-var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true, fps = 60, meter = false}
+var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true, fps = 60, cool = true, meter = false}
 var _last_h := -1
 
 func fresh() -> Dictionary:

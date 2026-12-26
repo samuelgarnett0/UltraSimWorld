@@ -25,10 +25,13 @@ static func mesh(nm: String) -> ArrayMesh:
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = g.call("V").to_vector3_array(); a[Mesh.ARRAY_NORMAL] = g.call("N").to_vector3_array(); a[Mesh.ARRAY_COLOR] = g.call("C").to_color_array()
 	a[Mesh.ARRAY_TEX_UV] = g.call("U").to_vector2_array(); a[Mesh.ARRAY_TEX_UV2] = g.call("K").to_vector2_array(); a[Mesh.ARRAY_INDEX] = g.call("I").to_int32_array()
-	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(0, Mats.named("kit")); _m[nm] = m
+	var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], Street.orders(e.a, "", g)); m.surface_set_material(0, Mats.named("kit")); _m[nm] = m
 	return m
 
+const FIRM := {wheelie = Vector3(.56, 1.02, .70), planter = Vector3(1.4, .84, .54)} # parts you bump into; runs of hedge and railing get one long box each
+var town: Town
 func put(nm: String, xf: Transform3D, tint := Color.WHITE, sd := .5) -> void:
+	if FIRM.has(nm): var z: Vector3 = FIRM[nm] * xf.basis.get_scale(); town.col_box(xf.origin + Vector3(0, z.y * .5, 0), z, xf.basis.orthonormalized().get_euler().y)
 	var k := [Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)), nm]
 	if not q.has(k): q[k] = []
 	q[k].append([xf, tint, sd])
@@ -48,7 +51,7 @@ func _mm(nm: String, rows: Array, to: float, from: float) -> void:
 	for i in rows.size():
 		var x: Transform3D = rows[i][0]; x.origin -= c; mm.set_instance_transform(i, x)
 		var t: Color = rows[i][1].srgb_to_linear(); mm.set_instance_custom_data(i, Color(t.r, t.g, t.b, rows[i][2]))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c; mi.set_meta("nm", nm)
 	mi.visibility_range_end = to; mi.visibility_range_begin = from
 	if not (nm in SHADOW or nm.ends_with("_lo") or nm.begins_with("s:")): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)

@@ -23,6 +23,17 @@ static func cut(K: PackedByteArray) -> String: ## which version of the shader a 
 		if K[i] == 7: return "street_leaf"
 		if K[i] == 14 or K[i] == 15: return "street_bird"
 	return "street"
+## The thinner drawing orders kept with a piece (tools/art/thinner.py): metres it strays -> order. Godot takes whichever strays by less than a dot.
+static func orders(a: Dictionary, p: String, g: Callable) -> Dictionary:
+	var o := {}
+	for k: String in a: if k.begins_with(p + "I~"): o[float(k.get_slice("~", 1))] = g.call(k.trim_prefix(p)).to_int32_array()
+	return o
+static func _leafy(I: PackedInt32Array, K: PackedByteArray) -> Array:
+	var a := PackedInt32Array(); var b := PackedInt32Array()
+	for i in range(0, I.size(), 3):
+		if K[I[i] * 4] == 7: b.append(I[i]); b.append(I[i + 1]); b.append(I[i + 2])
+		else: a.append(I[i]); a.append(I[i + 1]); a.append(I[i + 2])
+	return [a, b]
 static func _build(raw: PackedByteArray, a: Dictionary, l: String, split := false, shop := false) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	for sf in ["a", "g", "p"]:
@@ -30,19 +41,40 @@ static func _build(raw: PackedByteArray, a: Dictionary, l: String, split := fals
 		if not a.has(p + "V"): continue
 		var g := func(k: String) -> PackedByteArray: return raw.slice(int(a[p + k][0]), int(a[p + k][0]) + int(a[p + k][1]))
 		var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = g.call("V").to_vector3_array(); r[Mesh.ARRAY_NORMAL] = g.call("N").to_vector3_array(); r[Mesh.ARRAY_TEX_UV] = g.call("U").to_vector2_array(); r[Mesh.ARRAY_CUSTOM0] = g.call("C"); r[Mesh.ARRAY_CUSTOM1] = g.call("K"); r[Mesh.ARRAY_INDEX] = g.call("I").to_int32_array()
-		var sets := [[r[Mesh.ARRAY_INDEX], ("street_shop" if shop else cut(r[Mesh.ARRAY_CUSTOM1])) if sf == "a" else ("glass" if sf == "g" else "street")]]
+		var far := orders(a, p, g); if sf == "a": m.set_meta("far", far.duplicate())
+		var sets := [[r[Mesh.ARRAY_INDEX], ("street_shop" if shop else cut(r[Mesh.ARRAY_CUSTOM1])) if sf == "a" else ("glass" if sf == "g" else "street"), far]]
 		if split and sets[0][1] == "street_leaf": # a shop front with a few hanging baskets: only the baskets need the slower leaf drawing
-			var K: PackedByteArray = r[Mesh.ARRAY_CUSTOM1]; var solid := PackedInt32Array(); var leafy := PackedInt32Array(); var I: PackedInt32Array = r[Mesh.ARRAY_INDEX]
-			for i in range(0, I.size(), 3): (leafy if K[I[i] * 4] == 7 else solid).append_array([I[i], I[i + 1], I[i + 2]])
-			sets = [[solid, "street"], [leafy, "street_leaf"]]
+			var K: PackedByteArray = r[Mesh.ARRAY_CUSTOM1]; var two := _leafy(r[Mesh.ARRAY_INDEX], K); sets = [[two[0], "street", {}], [two[1], "street_leaf", {}]]
+			for e in far: two = _leafy(far[e], K); sets[0][2][e] = two[0]; sets[1][2][e] = two[1]
 		for q in sets:
 			if q[0].is_empty(): continue
-			r[Mesh.ARRAY_INDEX] = q[0]; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r, [], {}, (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(m.get_surface_count() - 1, Mats.named(q[1]))
+			for e in q[2]: if q[2][e].is_empty(): q[2][e] = q[0].slice(0, 3)
+			r[Mesh.ARRAY_INDEX] = q[0]; m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r, [], q[2], (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(m.get_surface_count() - 1, Mats.named(q[1]))
 	return m
 
-## The plain numbers of a piece, for joining many into one mesh: [corners, normals, uv, colour, kind, order, has leaves]
+## The plain numbers of a piece, for joining many into one mesh: [corners, normals, uv, colour, kind, order, has leaves, thinner orders]
 static var _r := {}
 static func raw(file: String, nm: String) -> Array:
 	var key := file + nm
-	if not _r.has(key): var a := mesh(file, nm).surface_get_arrays(0); _r[key] = [a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_CUSTOM0], a[Mesh.ARRAY_CUSTOM1], a[Mesh.ARRAY_INDEX], cut(a[Mesh.ARRAY_CUSTOM1]) == "street_leaf"]
+	if not _r.has(key):
+		var m := mesh(file, nm); var a := m.surface_get_arrays(0); var far: Dictionary = m.get_meta("far", {})
+		_r[key] = [a[Mesh.ARRAY_VERTEX], a[Mesh.ARRAY_NORMAL], a[Mesh.ARRAY_TEX_UV], a[Mesh.ARRAY_CUSTOM0], a[Mesh.ARRAY_CUSTOM1], a[Mesh.ARRAY_INDEX], cut(a[Mesh.ARRAY_CUSTOM1]) == "street_leaf", far]
 	return _r[key]
+const STEPS := [.006, .018, .045, .11, .25]
+## Many pieces as one: joins their drawing orders, and their thinner ones step by step. l holds [raw, place]; at[i] is where piece i's corners begin.
+static func join_orders(l: Array, at: PackedInt32Array) -> Array:
+	var full := _shift(l.map(func(e): return e[0][5]), at); var far := {}; var last := full.size()
+	for s: float in STEPS:
+		var sets := []; var n := 0
+		for e in l:
+			var k: float = e[1].basis.get_scale().x; var pick: PackedInt32Array = e[0][5]
+			for q: float in e[0][7]: if q * k <= s * 1.01: pick = e[0][7][q]
+			sets.append(pick); n += pick.size()
+		if n < last * .85: far[s] = _shift(sets, at); last = n
+	return [full, far]
+static func _shift(sets: Array, at: PackedInt32Array) -> PackedInt32Array:
+	var n := 0; for q in sets: n += q.size()
+	var I := PackedInt32Array(); I.resize(n); var j := 0
+	for i in sets.size():
+		var b := at[i]; for v in sets[i] as PackedInt32Array: I[j] = v + b; j += 1
+	return I

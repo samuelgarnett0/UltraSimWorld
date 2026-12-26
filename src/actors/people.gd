@@ -40,7 +40,7 @@ static func _part(nm: String) -> Dictionary:
 			"B", "I": o[k] = b.to_int32_array()
 			"W": o[k] = b.to_float32_array()
 			"H": o[k] = b
-			_: o[k] = b.to_vector3_array()
+			_: o[k] = b.to_vector3_array() if k[0] != "O" else b.to_int32_array()
 	_parts[nm] = o
 	return o
 
@@ -114,6 +114,20 @@ static func names(l: Dictionary) -> Dictionary:
 	var s := "_m" if l.sex == 0 else "_f"
 	return {top = TOPS[l.top] + s, legs = LEGS[l.legs] + s, shoes = SHOES[l.shoes] + s, s = s}
 
+## The thinner drawing orders of a part (tools/art/lite.py), by how many metres they stray. Godot picks one by how big a dot of the picture is at that distance.
+const STEPS := [[.0016, .0045], [.009, .024]]
+static func far(nm: String, seen: PackedInt32Array, n: int) -> Dictionary: # seen: for skin, the triangles not under clothes
+	var q := part(nm + "~"); var o := {}; var u := PackedByteArray()
+	if not seen.is_empty() and not q.is_empty(): u.resize(n); for i in seen: u[i] = 1
+	for e: float in STEPS[mini(int(nm[-1]), 1)]:
+		var I = q.get("O" + String.num(e, 4).rstrip("0"))
+		if I == null: continue
+		if not u.is_empty():
+			var K := PackedInt32Array(); for i in range(0, I.size(), 3): if u[I[i]] or u[I[i + 1]] or u[I[i + 2]]: K.append(I[i]); K.append(I[i + 1]); K.append(I[i + 2])
+			I = K
+		o[e] = I
+	return o
+
 ## Returns surfaces: body parts first (drawn with the outfit material), the head last (drawn with the face material).
 static func mesh(l: Dictionary, lod: int, one := false) -> ArrayMesh: ## one: a close-up joined into a single surface
 	if man.is_empty(): _open()
@@ -121,7 +135,7 @@ static func mesh(l: Dictionary, lod: int, one := false) -> ArrayMesh: ## one: a 
 	var add := func(nm: String, I = null, morph := true) -> void:
 		var p := part(nm)
 		if p.is_empty(): return
-		parts.append([p, _morph(p, l) if morph else p.V, p.I if I == null else I])
+		parts.append([p, _morph(p, l) if morph else p.V, p.I if I == null else I, far(nm, PackedInt32Array() if I == null else I, p.V.size())])
 	add.call("skin" + n.s + L, _filter(part("skin" + n.s + L).I, [part("h_" + n.top + L).H, part("h_" + n.legs + L).H, part("h_" + n.shoes + L).H]))
 	add.call(n.top + L)
 	add.call(n.legs + L)
@@ -133,9 +147,9 @@ static func mesh(l: Dictionary, lod: int, one := false) -> ArrayMesh: ## one: a 
 	if l.glasses > 0: add.call("glasses%d%s%s" % [l.glasses, n.s, L])
 	if l.beard > 1: add.call("beard%d%s%s" % [l.beard, n.s, L])
 	if lod == 0 and not one:
-		for p in parts: _surface(am, p[0], p[1], p[2])
-	else: _merge(am, parts)
-	if lod > 0: var h := part("head" + n.s + L); _surface(am, h, _shaped(h, l), h.I)
+		for p in parts: _surface(am, p[0], p[1], p[2], p[3])
+	else: _merge(am, parts, STEPS[mini(lod, 1)])
+	if lod > 0: var h := part("head" + n.s + L); _surface(am, h, _shaped(h, l), h.I, far("head" + n.s + L, PackedInt32Array(), 0))
 	return am
 
 ## Nobody shares a face: the look's own dials plus a few drawn from everything else about them.
@@ -155,23 +169,28 @@ static func head(l: Dictionary) -> ArrayMesh: ## the close-up head, with every e
 	am.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE; var a := []; a.resize(Mesh.ARRAY_MAX); var z := PackedVector3Array(); z.resize(h.V.size()); var bs := []
 	a[Mesh.ARRAY_VERTEX] = _shaped(h, l); a[Mesh.ARRAY_NORMAL] = h.N; a[Mesh.ARRAY_TEX_UV] = h.UV; a[Mesh.ARRAY_TEX_UV2] = h.UV2; a[Mesh.ARRAY_BONES] = h.B; a[Mesh.ARRAY_WEIGHTS] = h.W; a[Mesh.ARRAY_INDEX] = h.I
 	for j in man.feel.size(): var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = h["M%d" % j]; b[Mesh.ARRAY_NORMAL] = z; bs.append(b.slice(0, 3))
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs); _mx.lock(); if _heads.size() > 12: _heads.clear()
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs, far("head_m0" if l.sex == 0 else "head_f0", PackedInt32Array(), 0)); _mx.lock(); if _heads.size() > 12: _heads.clear()
 	_heads[key] = am; _mx.unlock(); return am
 
-static func _surface(am: ArrayMesh, p: Dictionary, V: PackedVector3Array, I: PackedInt32Array) -> void:
-	if I.is_empty(): I = PackedInt32Array([0, 0, 0])
+static func _surface(am: ArrayMesh, p: Dictionary, V: PackedVector3Array, I: PackedInt32Array, lods := {}) -> void:
+	if I.is_empty(): I = PackedInt32Array([0, 0, 0]); lods = {}
+	for e in lods: if lods[e].is_empty(): lods[e] = I.slice(0, 3)
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = p.N; a[Mesh.ARRAY_TEX_UV] = p.UV; a[Mesh.ARRAY_TEX_UV2] = p.UV2; a[Mesh.ARRAY_BONES] = p.B; a[Mesh.ARRAY_WEIGHTS] = p.W; a[Mesh.ARRAY_INDEX] = I
 	if p.has("C"): a[Mesh.ARRAY_COLOR] = p.C
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods)
 
-static func _merge(am: ArrayMesh, parts: Array) -> void:
+static func _merge(am: ArrayMesh, parts: Array, steps: Array) -> void:
 	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var C := PackedColorArray(); var B := PackedInt32Array(); var W := PackedFloat32Array(); var I := PackedInt32Array()
+	var lods := {}; for e in steps: lods[e] = PackedInt32Array()
 	for q in parts:
-		var o := V.size(); var p: Dictionary = q[0]; var J: PackedInt32Array = q[2].duplicate()
+		var o := V.size(); var p: Dictionary = q[0]; var J: PackedInt32Array = q[2].duplicate(); var last: PackedInt32Array = q[2]
+		for e in steps:
+			last = q[3].get(e, last); var F := last.duplicate(); for i in F.size(): F[i] += o
+			lods[e].append_array(F)
 		for i in J.size(): J[i] += o
 		I.append_array(J); V.append_array(q[1]); N.append_array(p.N); U.append_array(p.UV); U2.append_array(p.UV2); C.append_array(p.C); B.append_array(p.B); W.append_array(p.W)
-	_surface(am, {N = N, UV = U, UV2 = U2, C = C, B = B, W = W}, V, I)
+	_surface(am, {N = N, UV = U, UV2 = U2, C = C, B = B, W = W}, V, I, lods)
 
 ## What throws the shadow: the same outline in a few hundred triangles. Nobody ever sees the thing itself.
 static var _shade: StandardMaterial3D

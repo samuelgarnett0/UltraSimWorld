@@ -7,6 +7,7 @@ uniform vec4 skin : source_color = vec4(0.985, 0.895, 0.800, 1.0);
 uniform vec3 sh3 = vec3(0.0);
 uniform float y0 = 0.0;
 uniform vec4 flash : source_color = vec4(0.0);
+uniform sampler2D fringe : filter_linear, repeat_disable; // the shade of whatever haircut he has, see tools/art/hero/cutpack.py
 uniform sampler2D shade_map : filter_linear, repeat_disable; // see tools/art/hero/faceshade.py
 uniform vec3 hf = vec3(0.0, 0.0, -1.0); // which way the face points, and his right
 uniform vec3 hr = vec3(1.0, 0.0, 0.0);
@@ -19,7 +20,7 @@ void fragment() {
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); vec3 c = skin.rgb; float k, e;
 	if (part < 0.5) { // the face: the shape of the shade was drawn beforehand for every direction of light
 		c = min(texture(tex, UV).rgb * vec3(1.055, 1.115, 1.215), vec3(1.0)); vec3 L = normalize((dot(own_key, own_key) > 0.01 ? own_key : sunward) + vw * 0.75); float az = atan(dot(L, hr), dot(L, hf)); float u = min(abs(az) / 1.5708, 1.0) * 0.74; vec3 m = texture(shade_map, UV).rgb;
-		float side = (az > 0.0 ? m.r : m.g) - u; float fr = (texture(shade_map, UV + vec2(clamp(az, -0.9, 0.9) * 0.010, 0.0)).b - 0.5) * 0.45; k = min(side, fr); e = fwidth(k) * 0.8 + 0.004;
+		float side = (az > 0.0 ? m.r : m.g) - u; float fr = (texture(fringe, UV + vec2(clamp(az, -0.9, 0.9) * 0.010, 0.0)).r - 0.5) * 0.45; k = min(side, fr); e = fwidth(k) * 0.8 + 0.004;
 	} else { if (part > 1.5) c = nails(c, UV); k = min(dot(wn, K) - 0.10, (ao - 0.50) * 1.4); e = fwidth(k) * 0.8 + 0.012; }
 	float lit = smoothstep(-e, e, k); float ed = smoothstep(-e * 2.0 - 0.012, 0.0, k) * (1.0 - smoothstep(0.0, e * 2.0 + 0.012, k));
 	ALBEDO = skin_flat(c, lit, ed * 0.55); ROUGHNESS = 1.0; AO = 1.0; AO_LIGHT_AFFECT = 0.0;

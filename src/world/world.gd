@@ -39,9 +39,12 @@ func populate(step := Callable()) -> void:
 	refresh_car()
 
 func quality() -> void:
-	var q: int = G.settings.quality; var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_SMAA; dn.sun.directional_shadow_max_distance = [38.0, 52.0, 72.0][q]
+	var q: int = G.settings.quality; var v := get_viewport(); v.msaa_3d = Viewport.MSAA_DISABLED; v.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q < 2 else Viewport.SCREEN_SPACE_AA_SMAA
 	if pace == null: pace = Pace.new(); add_child(pace)
 	pace.fresh(); pace.show_rate(G.settings.meter)
+
+## Behind a menu that covers the screen, everybody in town holds still.
+func hush(on: bool) -> void: for h in Human.all: if is_instance_valid(h) and is_ancestor_of(h): h.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
 
 func start(at_home := true) -> void:
 	live = true; UI.hud.visible = UI.depth == 0; G.running = true
@@ -50,6 +53,7 @@ func start(at_home := true) -> void:
 	fill_streets.call_deferred()
 	refresh()
 func place(p: Vector3) -> void:
+	_walk += 1
 	ctx_t = 0.0; player.letgo()
 	town.backs.now(p)
 	if parking and not inside and p.y > -20.0: parking.tick(0.0, p, true)
@@ -82,6 +86,7 @@ func _sim(frame: float) -> void:
 		else: player.tick(dt, UI.pad.move, cam_yaw)
 		if not inside: _crowd(dt); _traffic(dt); _police(dt); _hazards(dt)
 		if not burgle.is_empty(): _burgle(dt)
+		if inside and not blocked() and inside.at_door(player.position - IN, player.velocity) and UI.pad.move.length() > .3: acts.run("exit", null)
 		if blocked(): break
 	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07; _context()
 	_buttons()
@@ -89,6 +94,7 @@ func _process(dt: float) -> void:
 	if not live: return
 	var a0 := Time.get_ticks_usec(); _sim(dt); _took("sim", a0); dt = minf(dt, .1 * Engine.time_scale)
 	if not live: return
+	if Pace.me and Pace.me.covered: Au.scene(self); return # nobody can see any of the rest
 	_camera(dt); weather_t -= dt
 	if inside: inside.see(cam.global_position, player.global_position, dt)
 	if weather_t < 0: # maritime climate
@@ -408,16 +414,37 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
-	if wipe: await UI.open_wipe(.34)
+	if wipe: # in through the door, which closes behind him
+		var to := IN + inside.spawn; player.global_position = to + Vector3(0, 0, 1.0); if inside.front: inside.front.rotation.y = -1.45
+		_camera(1.0); UI.open_wipe(.34); await steps(to, .62); inside.swing(false, .30)
 	busyact = false
+
+## Walks him to a spot by himself, a few steps, for doors and short scenes.
+var _walk := 0 # only the latest walk goes on; being put somewhere else ends it
+func steps(to: Vector3, secs: float) -> void:
+	_walk += 1; var me := _walk
+	var a := player.global_position; var d := to - a; d.y = 0.0; if d.length() < .05: return
+	var y0 := player.rotation.y; var y1 := atan2(-d.x, -d.z); var t := 0.0; player.velocity = Vector3.ZERO; player.h.flex.feet = true; player.h.flex.floor_y = a.y if inside else NAN
+	while t < secs and me == _walk:
+		var dt := get_process_delta_time(); t += dt; var g := clampf(t / secs, 0, 1); player.global_position = a.lerp(Vector3(to.x, a.y, to.z), g); player.rotation.y = lerp_angle(y0, y1, smoothstep(0, .5, g)); player.h.go(maxf(d.length() / secs, .8)); _camera(dt); await get_tree().process_frame
+	if me == _walk: player.h.play("idle")
+func _step_out() -> void: # hand to the handle, door swings away, off he goes
+	var z := IN.z + inside.size.y * .5; var at := Vector3(IN.x + .02, player.global_position.y, z - .62); var d := player.global_position.distance_to(at); if d > 2.2 or player.dead: return
+	if d > .22: await steps(at, clampf(d / 1.7, .16, .9))
+	var y0 := player.rotation.y; player.h.play("use", 1.7, true); var t := 0.0
+	while t < .26: t += get_process_delta_time(); player.rotation.y = lerp_angle(y0, PI, smoothstep(0, .2, t)); await get_tree().process_frame
+	Au.play("door"); inside.swing(true, .36); t = 0.0
+	while t < .14: t += get_process_delta_time(); await get_tree().process_frame
+	steps(at + Vector3(0, 0, 1.5), .95)
 func go_out() -> void:
-	busyact = true; Au.play("door"); await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
+	busyact = true; await _step_out(); if inside == null or inside.front == null or inside.front.rotation.y > -.01: Au.play("door")
+	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
 	if my_car: my_car.visible = true
 	fill_streets()
 	for c in cars: c.visible = true
 	for c in parked: c.visible = true
 	parking.visible = true; trains.visible = true
-	refresh(); await UI.open_wipe(.34); busyact = false; G.save()
+	refresh(); var out_ := player.global_position; player.global_position = out_ - o * .5; UI.open_wipe(.34); await steps(out_, .36); busyact = false; G.save()
 func home_tier(id: int) -> int: return 0 if id < 0 else int(town.buildings[id].tier)
 func go_home(instant := false) -> void:
 	var id: int = G.s.home; var b: Dictionary = town.places.flat if id < 0 else {pos = town.buildings[id].door, out = town.buildings[id].out, name = town.buildings[id].addr}

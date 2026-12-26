@@ -7,6 +7,8 @@ varying flat float len;
 varying flat float style;
 varying flat float wide;
 varying vec3 w;
+varying float veil; // cloud and tree shade drifting over the town
+#include "res://src/gfx/veil.gdshaderinc"
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float ns(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 vec3 toned(vec3 c, float t) { return t < 0.5 ? mix(c * vec3(0.42, 0.40, 0.44), c, t * 2.0) : c * (1.0 + (t - 0.5) * 1.1); }
@@ -94,9 +96,9 @@ void fragment() {
 	vec3 r = reflect(-VIEW, NORMAL); vec3 wr = (INV_VIEW_MATRIX * vec4(r, 0.0)).xyz;
 	vec3 sky = mix(vec3(0.55, 0.68, 0.82), vec3(0.10, 0.09, 0.26), night);
 	c = mix(c, sky, pud * 0.42 * (style < 9.5 || style > 13.5 ? 1.0 : 0.0));
-	ALBEDO = c; ROUGHNESS = mix(1.0, 0.12, pud); SPECULAR = 0.4 * pud;
+	veil = style < 9.5 || style > 13.5 ? veil_at(surf, w) : 1.0; ALBEDO = c; ROUGHNESS = mix(1.0, 0.12, pud); SPECULAR = 0.4 * pud;
 }
 void light() {
-	DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * smoothstep(0.02, 0.1, dot(NORMAL, LIGHT));
+	DIFFUSE_LIGHT += LIGHT_COLOR / PI * ATTENUATION * veil * smoothstep(0.02, 0.1, dot(NORMAL, LIGHT));
 	if (ROUGHNESS < 0.6) SPECULAR_LIGHT += LIGHT_COLOR / PI * ATTENUATION * smoothstep(0.96, 0.985, dot(NORMAL, normalize(LIGHT + VIEW))) * (1.0 - ROUGHNESS) * 0.7;
 }

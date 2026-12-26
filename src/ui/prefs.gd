@@ -6,7 +6,7 @@ static func run(w: World, title := false) -> bool:
 	while true:
 		var S: Dictionary = G.settings; var on := func(b: bool) -> String: return "ON" if b else "OFF"
 		var rows := [["music", {t = "MUSIC", right = "%d%%" % int(S.music * 100), bar = S.music}], ["sfx", {t = "SOUND", right = "%d%%" % int(S.sfx * 100), bar = S.sfx}], ["sens", {t = "CAMERA SPEED", right = "%.1f" % S.sens}],
-			["quality", {t = "GRAPHICS", right = ["LOW", "MEDIUM", "HIGH"][int(S.quality)], sub = "How sharp and how busy. The crowd changes next time you load"}], ["fps", {t = "SMOOTHNESS", right = "%d FPS" % int(S.fps), sub = "30 saves battery. 120 needs a cool phone"}], ["meter", {t = "SHOW FRAME RATE", right = on.call(S.meter)}], ["shake", {t = "SCREEN SHAKE & BUZZ", right = on.call(S.shake)}]]
+			["quality", {t = "GRAPHICS", right = ["LOW", "MEDIUM", "HIGH"][int(S.quality)], sub = "How sharp and how busy. The crowd changes next time you load"}], ["fps", {t = "SMOOTHNESS", right = "%d FPS" % int(S.fps), sub = "40 is easy on the battery. 120 will warm your phone up"}], ["cool", {t = "KEEP THE PHONE COOL", right = on.call(S.get("cool", true)), sub = "Eases off by itself before it gets hot, and rests when you do"}], ["meter", {t = "SHOW FRAME RATE", right = on.call(S.meter)}], ["shake", {t = "SCREEN SHAKE & BUZZ", right = on.call(S.shake)}]]
 		if title: rows.append(["credits", {t = "CREDITS"}])
 		else: rows.push_front(["save", {t = "SAVE NOW", sub = "Also saves by itself whenever you leave a building or sleep", col = UI.ACID}]); rows.append(["quit", {t = "QUIT TO TITLE", col = Color("ffc4c4")}])
 		var i := await UI.menu("Settings", rows.map(func(r): return r[1]), {hue = UI.BLUE, at = at})
@@ -20,7 +20,8 @@ static func run(w: World, title := false) -> bool:
 			"sfx": S.sfx = 0.0 if S.sfx >= .99 else minf(1, snappedf(S.sfx + .2, .1))
 			"sens": S.sens = .5 if S.sens >= 1.9 else S.sens + .25
 			"quality": S.quality = (int(S.quality) + 1) % 3; w.quality()
-			"fps": S.fps = {30: 60, 60: 120, 120: 30}.get(int(S.fps), 60); w.quality()
+			"fps": S.fps = {30: 40, 40: 60, 60: 120, 120: 30}.get(int(S.fps), 60); w.quality()
+			"cool": S.cool = not S.get("cool", true); w.quality()
 			"meter": S.meter = not S.meter; w.quality()
 			"shake": S.shake = not S.shake
 			"credits": await UI.note("Credits", "Made with Godot Engine (MIT licence). Fonts: Anton, Barlow and Permanent Marker, open licences. Weymouth and everybody in it are made up. 18+: strong language, violence, drugs, crime and gambling. If gambling stops being fun in real life, GamCare is free on 0808 8020 133.")

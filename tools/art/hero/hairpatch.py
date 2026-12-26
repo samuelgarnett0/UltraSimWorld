@@ -30,10 +30,9 @@ def patch():
     for e in H['parts']: P[e['name']]=raw[p:p+size(e)]; p+=size(e)
     if H.get('skull'): sk=open(S_,'rb').read(); nv0,ni0=H['skull']
     else: sk=P['skin']; e=[q for q in H['parts'] if q['name']=='skin'][0]; nv0,ni0=e['nv'],e['ni']; open(S_,'wb').write(sk); H['skull']=[nv0,ni0]
-    V,N,U,C,W,T=hair(); out=[]
+    H['parts']=[e for e in H['parts'] if e['name']!='hair']; out=[] # hair lives in files of its own now: cuts.py, cutpack.py
     for e in H['parts']:
-        if e['name']=='hair': out.append(pack(V,N,U,C,W,T)); e.update(nv=len(V),ni=int(T.size),nm=0)
-        elif e['name']=='skin':
+        if e['name']=='skin':
             nm=e['nm']; sk=neckshade(sk,nv0); q=skull(); g,src=flange(sk,nv0,ni0,nm); n1=len(q[0]); q=tuple(np.r_[q[i],g[i]+(n1 if i==5 else 0)] for i in range(6)); n=len(q[0]); b=pack(*q); o=[]; a=c=0
             for w,ty in((12,1),(12,1),(8,1),(8,1),(16,1),(16,1),(16,1)): o+=[sk[a:a+nv0*w],b[c:c+n*w]]; a+=nv0*w; c+=n*w
             o+=[sk[a:a+ni0*4],(np.frombuffer(b[c:],'<i4')+nv0).astype('<i4').tobytes()]; a+=ni0*4

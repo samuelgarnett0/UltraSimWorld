@@ -30,6 +30,10 @@ varying vec3 paint;
 varying float shade;
 varying vec3 wp;
 varying vec3 wn;
+#ifndef INDOOR
+varying float veil;
+#include "res://src/gfx/veil.gdshaderinc"
+#endif
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 vec3 lin(vec3 c) { return c * (c * (c * 0.305306011 + 0.682171111) + 0.012522878); }
 void vertex() {
@@ -126,10 +130,16 @@ void fragment() {
 	em += glint * (0.5 + 0.5 * sin(TIME * 5.0)) * (vec3(0.10, 0.34, 0.40) + fres * vec3(0.5, 1.1, 1.2));
 #endif
 	if (kind == 10.0) c += vec3(0.42, 0.50, 0.55) * smoothstep(0.35, 0.60, rv.y) * 0.22 * (1.0 - night);
+#ifndef INDOOR
+	veil = veil_at(surf, wp);
+#endif
 	ALBEDO = c; EMISSION = em; if (!FRONT_FACING) NORMAL = -NORMAL;
 }
 void light() {
 	float n = dot(NORMAL, LIGHT); float lit = smoothstep(0.0, 0.10, n) * ATTENUATION;
+#ifndef INDOOR
+	lit *= veil;
+#endif
 	if (kind == 4.0 || kind == 5.0) lit = 0.35 + 0.35 * ATTENUATION;
 #ifdef LEAVES
 	if (kind == 7.0) { float k = n + dab * 0.62; lit = (0.12 * smoothstep(-0.46, -0.38, k) + 0.60 * smoothstep(-0.02, 0.06, k) + 0.36 * smoothstep(0.58, 0.66, k)) * mix(0.42, 1.0, ATTENUATION); }
