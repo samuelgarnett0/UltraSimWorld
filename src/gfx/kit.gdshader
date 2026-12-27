@@ -3,6 +3,7 @@ shader_type spatial;
 // UV2.x: 0 matte 3 gloss 4 lamp 5 neon 6 window with a room behind it 7 leaves 8 wood 9 stone
 global uniform float night;
 global uniform float wet;
+#include "res://src/gfx/grow.gdshaderinc"
 varying flat float kind;
 varying flat float seed;
 varying vec3 ldir;
@@ -25,6 +26,7 @@ void vertex() {
 		float a = sin(TIME * 1.3 + w.x * 0.35 + w.z * 0.27) * 0.6 + sin(TIME * 2.9 + w.x * 1.7 + w.y * 2.1) * 0.25;
 		VERTEX.xz += vec2(a, a * 0.6) * 0.012 * clamp(VERTEX.y, 0.0, 5.0);
 	}
+	VERTEX = grown(VERTEX, MODEL_MATRIX);
 	soft = kind == 7.0 ? 1.0 : (kind == 10.0 ? 2.0 : 0.0);
 }
 vec3 rgb(float h) { return 0.55 + 0.45 * cos(vec3(0.0, 2.1, 4.2) + h * 6.283); }

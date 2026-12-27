@@ -36,22 +36,34 @@ func put(nm: String, xf: Transform3D, tint := Color.WHITE, sd := .5) -> void:
 	if not q.has(k): q[k] = []
 	q[k].append([xf, tint, sd])
 
+const WALL := ["win_", "door_", "shop_", "pilaster", "cornice", "gutter", "pipe", "dish", "alarm", "acunit", "quoins", "band", "awning", "c:screen", "c:ply", "c:door", "c:cracks", "c:tag"]
 func flush() -> void:
 	for k in q:
-		var nm: String = k[1]; var rows: Array = q[k]
-		_mm(nm, rows, FAR.get(nm, 72.0), 0.0)
-		if nm.begins_with("tree_"): _mm(nm + "_lo", rows, 0.0, FAR[nm])
+		var nm: String = k[1]; var far: float = 0.0 if nm.begins_with("tree_") else float(FAR.get(nm, 72.0)); _mm(nm, q[k], far) # trees are always there: they have simpler drawing orders of their own
 	q.clear()
+## The mesh with its own reach built into the material
+static var _r := {}
+static func reaching(nm: String, far: float) -> ArrayMesh:
+	if far <= 0.0: return mesh(nm)
+	if not _r.has(nm):
+		var m: ArrayMesh = mesh(nm).duplicate(); var wall := WALL.any(func(p): return nm.begins_with(p))
+		for i in m.get_surface_count(): m.surface_set_material(i, Mats.upto(m.surface_get_material(i), far, wall))
+		_r[nm] = m
+	return _r[nm]
+func _process(_d: float) -> void:
+	var cam := get_viewport().get_camera_3d(); if cam: RenderingServer.global_shader_parameter_set("eye_at", cam.global_position)
 
-func _mm(nm: String, rows: Array, to: float, from: float) -> void:
+func _mm(nm: String, rows: Array, to: float) -> void:
 	var c := Vector3.ZERO
 	for r in rows: c += r[0].origin
 	c /= rows.size()
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = mesh(nm); mm.instance_count = rows.size()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = reaching(nm, to); mm.instance_count = rows.size()
 	for i in rows.size():
 		var x: Transform3D = rows[i][0]; x.origin -= c; mm.set_instance_transform(i, x)
 		var t: Color = rows[i][1].srgb_to_linear(); mm.set_instance_custom_data(i, Color(t.r, t.g, t.b, rows[i][2]))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = c; mi.set_meta("nm", nm)
-	mi.visibility_range_end = to; mi.visibility_range_begin = from
-	if not (nm in SHADOW or nm.ends_with("_lo") or nm.begins_with("s:") or nm.begins_with("v:")): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if to > 0.0: # the lot is put away once the nearest of them is out of reach
+		var rad := 0.0; for r in rows: rad = maxf(rad, r[0].origin.distance_to(c))
+		mi.visibility_range_end = to + rad
+	if not (nm in SHADOW or nm.begins_with("s:") or nm.begins_with("v:")): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)

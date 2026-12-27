@@ -23,6 +23,12 @@ uniform float west = -1000000.0;        // trains: gone once inside the tunnel
 instance uniform float ph = 0.0;
 instance uniform vec4 pose = vec4(1.0, 0.0, 0.0, 0.0); // folded 0..1, head down 0..1, beat phase, beat size
 #endif
+#ifndef INDOOR
+#include "res://src/gfx/grow.gdshaderinc"
+#endif
+#ifdef FADE
+uniform float shown = 1.0; // 0 not there yet, 1 there
+#endif
 varying flat float kind;
 varying flat float aux;
 varying flat vec3 raw;
@@ -40,6 +46,9 @@ void vertex() {
 	kind = floor(CUSTOM1.x * 255.0 + 0.5); aux = CUSTOM1.y * 2.55; raw = CUSTOM0.rgb; paint = lin(CUSTOM0.rgb); shade = CUSTOM0.a;
 #ifdef INDOOR
 	if (kind >= 40.0) { int q = int(kind) - 40; paint = pal[q] * (CUSTOM0.r / 0.8) * (CUSTOM0.r / 0.8); kind = (q == 2 || q == 5) ? 8.0 : 0.0; }
+#endif
+#ifndef INDOOR
+	VERTEX = grown(VERTEX, MODEL_MATRIX);
 #endif
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = normalize(mat3(MODEL_MATRIX) * NORMAL);
 #ifdef BIRDS
@@ -70,6 +79,9 @@ vec3 bond(vec2 p, vec2 sz, float joint, float wob, float a) {
 	return vec3(ln, h21(id + 7.3), h21(id * 1.7 + 31.0));
 }
 void fragment() {
+#ifdef FADE
+	{ vec2 dq = floor(FRAGCOORD.xy); if (fract(52.9829189 * fract(dot(dq, vec2(0.06711056, 0.00583715)))) >= shown) discard; }
+#endif
 #ifdef RAIL
 	if (wp.x < west) discard;
 #endif

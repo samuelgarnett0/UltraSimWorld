@@ -3,7 +3,7 @@ extends Node3D
 ## Everything behind and between the houses: back gardens, alleyways, yards, and whatever is in the middle of each block.
 ## Pieces are placed once, then joined into one mesh per 25 m cell on a worker thread as you get near.
 const CELL := 25.0
-const NEAR := 74.0
+const NEAR := 88.0
 const GRASS := ["5f9a4c", "6a9d50", "578f49", "73a25a", "7f9a5a"]
 const DEEP := {terr = 9.0, semi = 11.5, cott = 7.5, villa = 13.0}
 ## what fills the middle of each block, by column and row
@@ -548,3 +548,8 @@ func _show(k: Vector2i, two: Array) -> void:
 		if two[i][0][Mesh.ARRAY_INDEX].is_empty(): continue
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, two[i][0], [], two[i][1], (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(m.get_surface_count() - 1, Mats.named(["street", "street_leaf"][i]))
 	var mi := MeshInstance3D.new(); mi.mesh = m; mi.position = cells[k].mid; mi.visibility_range_end = NEAR + 20.0; add_child(mi); cells[k].mi = mi
+	var fade := []
+	for i in m.get_surface_count():
+		var fm: ShaderMaterial = Mats.named("street_fade" if m.surface_get_material(i) == Mats.named("street") else "street_leaf_fade").duplicate(); fm.set_shader_parameter("shown", 0.0); mi.set_surface_override_material(i, fm); fade.append(fm)
+	var tw := mi.create_tween(); tw.tween_method(func(v: float): for fm in fade: fm.set_shader_parameter("shown", v), 0.0, 1.0, .7)
+	tw.tween_callback(func(): for i in fade.size(): mi.set_surface_override_material(i, null))

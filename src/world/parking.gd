@@ -2,7 +2,7 @@ class_name Parking
 extends Node3D
 ## Every car that is just standing there: down the kerbs, on drives, in the car parks. Light stand-ins, solid, that rock when leaned on and
 ## get shunted when hit; the moment you break into one it becomes a proper car.
-const NEAR := 26.0
+const NEAR := 38.0
 const KINDS := ["hatch", "hatch", "city", "city", "saloon", "estate", "suv", "suv", "hatch", "van", "saloon", "sport"]
 const PAINT := ["cfd6e4", "cfd6e4", "f4f1ea", "f4f1ea", "15151f", "15151f", "5d6274", "5d6274", "2a3560", "2a3560", "7fb4d8", "3f6f8f", "b3202f", "19808a", "2d6f5a", "6b2350", "d9772f", "8d97a6"]
 var w: World

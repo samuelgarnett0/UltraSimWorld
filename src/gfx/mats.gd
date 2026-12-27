@@ -32,12 +32,17 @@ static func line(w: float) -> ShaderMaterial:
 		_c[k] = m
 	return _c[k]
 
+## The same material for things only seen up to this far off (src/gfx/grow.gdshaderinc)
+static func upto(m: ShaderMaterial, reach: float, wall := false) -> ShaderMaterial:
+	var k := "%d/%d/%s" % [m.get_instance_id(), int(reach), wall]
+	if not _c.has(k): var q: ShaderMaterial = m.duplicate(); q.set_shader_parameter("reach", reach); q.set_shader_parameter("flat_", 1.0 if wall else 0.0); _c[k] = q
+	return _c[k]
 static func named(n: String) -> ShaderMaterial:
 	if not _c.has(n):
 		var m := ShaderMaterial.new()
 		m.shader = shader(n if n != "street_shop" else "street")
 		if n.begins_with("street"): m.set_shader_parameter("signs", load("res://assets/street/%s.png" % ("signs" if n != "street_shop" else "boards")))
 		if n in ["facade", "ground", "room"] or n.begins_with("street"): m.set_shader_parameter("surf", load("res://assets/town/surf.png"))
-		if n in ["kit", "street_leaf", "street_in"]: m.set_shader_parameter("leaf", load("res://assets/town/leaf.png"))
+		if n in ["kit", "street_leaf", "street_leaf_fade", "street_in"]: m.set_shader_parameter("leaf", load("res://assets/town/leaf.png"))
 		_c[n] = m
 	return _c[n]

@@ -78,12 +78,12 @@ func _build() -> void:
 	for lod in 2:
 		var am := Street.mesh("cars", type, lod); am.surface_set_material(0, M[lod]); if am.get_surface_count() > 1: am.surface_set_material(1, M[2])
 		var mi := MeshInstance3D.new(); mi.mesh = am; mi.set_instance_shader_parameter("col", paint); body.add_child(mi); shells.append(mi)
-		if lod == 0: mi.visibility_range_end = 34.0
-		else: mi.visibility_range_begin = 34.0
+		if lod == 0: mi.visibility_range_end = 46.0
+		else: mi.visibility_range_begin = 46.0
 	var rim := Street.mesh("cars", "wheel_" + RIMS[type]); rim.surface_set_material(0, M[0])
 	for i in 4:
 		var p := Node3D.new(); var sd := 1.0 if i % 2 == 0 else -1.0; p.position = Vector3(L.tw * sd, L.r, L.f if i < 2 else L.b); add_child(p); var r := Node3D.new(); p.add_child(r)
-		var w := MeshInstance3D.new(); w.mesh = rim; var k: float = L.r / .33; w.scale = Vector3(k * (1.12 if type == "sport" else 1.0), k, k); w.rotation.y = 0.0 if sd > 0 else PI; w.visibility_range_end = 34.0; r.add_child(w); wheels.append([p, r])
+		var w := MeshInstance3D.new(); w.mesh = rim; var k: float = L.r / .33; w.scale = Vector3(k * (1.12 if type == "sport" else 1.0), k, k); w.rotation.y = 0.0 if sd > 0 else PI; w.visibility_range_end = 46.0; r.add_child(w); wheels.append([p, r])
 	beams = MeshInstance3D.new()
 	if not _mesh.has("beam" + type):
 		var m := MK.new(); m.quad(Vector3(-2.4, .06, -2.0), Vector3(2.4, .06, -2.0), Vector3(3.4, .06, -13), Vector3(-3.4, .06, -13), Color("fff0c0"), [Vector2(.1, .5), Vector2(.9, .5), Vector2(.9, 0), Vector2(.1, 0)], Vector3.UP)

@@ -71,6 +71,10 @@ sunward={
 "type": "vec3",
 "value": Vector3(-0.4, 0.8, -0.5)
 }
+eye_at={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
 sun_dir={
 "type": "vec3",
 "value": Vector3(0.4, 0.7, 0.3)
