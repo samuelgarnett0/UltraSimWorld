@@ -395,6 +395,11 @@ def _(s, id):
 @theme('bookies')
 def _(s, id):
     s.shell('cfd9d0', '7d8a80', 4.4, 'eef2ec', .70, ('6f7c72', .30), '2f6a4c'); s.back(['tvbank'], z=4.1); s.q('counter', .5, 3.0); s.side(['tvwall'], True, 1.8); s.side(['leaflets', 'noticeb'], False, 1.6); [s.at('stool_b', (a + b) / 2 + d, 1.3) for a, b in s.bays for d in (-.45, .45)]; cards(s, 'p_deals', 1, 1.35, .50, .42); s.bed('2f6a4c', .50, .46); s.lights('striplight', (.3, .7), (1.3, 3.0)); s.who(.5, 3.6, 0, 'idle', 'staff').who(.20, 2.2, 150, 'idle').who(.74, 2.4, 190, 'lean')
+@theme('arcade')
+def _(s, id):
+    s.shell('3a3a6a', '2a2c4c', 4.8, '9a94c8', .62, ('24264a', .30), '7a2f6a'); s.back(['slotm', 'slotm', 'arcade', 'slotm', 'pinball', 'slotm', 'arcade', 'slotm'], .06, z=4.4); s.side(['slotm', 'claw'], True, 1.5); s.side(['arcade', 'slotm'], False, 1.5)
+    for i, (a, b) in enumerate(s.bays): s.at(['claw', 'slotm', 'arcade'][i % 3], (a + b) / 2, 1.1)
+    s.lights('striplight', (.25, .75), (1.4, 3.2)); s.who(.4, 2.6, 0, 'idle').who(.68, 2.9, 20, 'idle', 'staff')
 @theme('pets')
 def _(s, id):
     m = s.m; s.shell('dfe0c4', '9a8a68', 4.2, 'f6f4e4', .72, ('8d7d5c', .14), '6a7a4a'); s.back(['shelfr', 'tank', 'shelfr', 'tank', 'shelfr'], .05); s.side(['shelfr'], True, 1.4); s.side(['tank', 'shelfr'], False, 1.4); s.q('counter', .5, 2.9); s.bed('b98a5a', .42)
@@ -427,7 +432,7 @@ def _(s, id):
     [s.at('stand', s.x1 - .7 - i * 1.22, 1.15, 0) for i in range(4)]; [s.at('till', x, 1.95, 90) for x in (s.x0 + 1.1, s.x0 + 2.9)]; s.at('dumpbin', s.x1 - 5.9, 1.1); s.at('flowers', s.x0 + 4.3, 1.0); s.at('crates_b', s.x1 - 6.8, 1.2)
     [s.q('hang_a%d' % (i + 1), .15 + i * .19, 3.3, 0, .35) for i in range(4)]; s.lights('striplight', (.12, .37, .62, .87), (1.6, 4.0, 6.2), .62)
     s.who(.905, 1.9, 90, 'scan', 'staff').who(.70, 2.6, 60, 'phone').who(.18, 2.2, 180, 'browse').who(.42, 2.9, 200, 'browse')
-WHICH = dict(chippy='cool', kebab='warm', cafe='warm', curry='rich', pizza='green', clothes='cool', shoes='warm', barber='navy', hair='rose', estate='green', travel='cool', bank='navy', law='rich', furniture='warm', tech='white', phones='white', hardware='green', chandler='navy', antiques='rich', pawn='green', toys='warm', music='dark', books='rich', library='navy', charity='rose', cycles='cool', surf='warm', gallery='white', optician='white', vape='dark', tattoo='dark', offie='rich', news='cool', sweets='rose', bakery='warm', butcher='white', grocer='green', icecream='rose', chemist='white', launderette='cool', flowers='green', gym='dark', jobs='cool', club='dark', empty='cool', white='cool', brown='navy', secondhand='warm', bookies='green', pets='green', cards='dark', super='green', pub='pub', kipper='pub')
+WHICH = dict(chippy='cool', arcade='dark', kebab='warm', cafe='warm', curry='rich', pizza='green', clothes='cool', shoes='warm', barber='navy', hair='rose', estate='green', travel='cool', bank='navy', law='rich', furniture='warm', tech='white', phones='white', hardware='green', chandler='navy', antiques='rich', pawn='green', toys='warm', music='dark', books='rich', library='navy', charity='rose', cycles='cool', surf='warm', gallery='white', optician='white', vape='dark', tattoo='dark', offie='rich', news='cool', sweets='rose', bakery='warm', butcher='white', grocer='green', icecream='rose', chemist='white', launderette='cool', flowers='green', gym='dark', jobs='cool', club='dark', empty='cool', white='cool', brown='navy', secondhand='warm', bookies='green', pets='green', cards='dark', super='green', pub='pub', kipper='pub')
 def seen(V, F, s, rays=56): # only what can be seen from outside, looking in through the glass, is kept
     import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
     P = V[F]; c = P.mean(1); n = np.cross(P[:, 2] - P[:, 0], P[:, 1] - P[:, 0]); ar = np.linalg.norm(n, axis=1) / 2; n /= np.maximum(ar[:, None] * 2, 1e-12); x0, x1, lo, hi = s.x0, s.x1, .30, s.high; q = np.array([(x, y, .05) for x in (x0, x1) for y in (lo, hi)])

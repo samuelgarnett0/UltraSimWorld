@@ -742,7 +742,8 @@ func _blocks() -> void:
 				var zz: float = ZS[r] + 9.0
 				while zz < ZS[r + 1] - 9.0:
 					var sl: float = 0.0007 * (zz + 60.0)
-					if not (r == 2 and false): plot("geo", Vector3(esp(zz + 3.7) - HW - PW, 0, zz + 3.7), Vector3(1, 0, -sl).normalized(), 7.4, {street = NS_N[5]})
+					if (r == 3 and absf(zz + 1.6) < 3.8) or (r == 4 and absf(zz - 91.6) < 3.8) or (r == 2 and absf(zz + 86.0) < 3.8): Street.mesh("shops", "arcade"); shopfront("arcade", Vector3(esp(zz + 3.7) - HW - PW, 0, zz + 3.7), Vector3(1, 0, -sl).normalized(), 7.4 / float(Street.info.arcade.w), NS_N[5])
+					else: plot("geo", Vector3(esp(zz + 3.7) - HW - PW, 0, zz + 3.7), Vector3(1, 0, -sl).normalized(), 7.4, {street = NS_N[5]})
 					zz += 7.42
 			if bk == Vector2i(3, 4): # Swan Yard's cobbles run in from the high street, a step down
 				for q in [[rc.position.x, rc.position.y, rc.end.x, ALLEY[0]], [rc.position.x, ALLEY[1], rc.end.x, rc.end.y], [ALLEY[2], ALLEY[0], rc.end.x, ALLEY[1]]]: gquad(q[0], q[1], q[2], q[3], .012, 4, "8c8984")

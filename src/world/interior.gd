@@ -67,6 +67,7 @@ const MOVE := {pub = [[0.4, -3.68, 180, "idle", "clerk"], [-4.9, 1.2, 270, "sit"
 const SPOT := {clothes = [[-1.9, -.7, "NEW OUTFIT", "style:clothes"], [2.5, .5, "TRY SOMETHING ON", "style:clothes"]]}
 const STAGE := {clothes = Vector3(2.5, .16, -.7), barber = Vector3(-.6, 0, .6)}
 
+const COIN := {slotm = ["FRUIT MACHINE", "fruit"], claw = ["GRABBER", "claw"], arcade = ["ARCADE MACHINE", "video"], console = ["ARCADE MACHINE", "video"], pinball = ["PINBALL", "pin"], pusher = ["COIN PUSHER", "pusher"], whack = ["WHACK-A-CRAB", "whack"]}
 var pts := []       # {pos, label, act, r, room}
 var folk := {}      # role -> Human
 var size := Vector2(6, 6)
@@ -149,6 +150,9 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	if D[3] != "": for i in nx: for j in nz: fur.append([D[3], -hw.x + (i + .5) * size.x / nx, -hw.y + (j + .5) * size.y / nz, 0])
 	layout = fur; _boxes(); _things(false); _hangings(G.is_night())
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
+	if k != "casino": # anything with a coin slot can be played
+		for it in layout:
+			if COIN.has(it[0]): var xx := Plan.xf(it[1], it[2], it[3]); var at2 := xx * Vector3(0, 0, float(Plan.bb(it[0])[3]) - .62); pts.append({pos = Vector3(at2.x, 0, at2.z), label = COIN[it[0]][0], act = "cab:" + COIN[it[0]][1], r = .85})
 	var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5), 7]); var crew := Trades.staff(k, at).duplicate(); var steady := RandomNumberGenerator.new(); steady.seed = hash([k, at])
 	for p in ppl:
 		var who := ""; var on: bool = p[4] in ["clerk", "staff", "guard"] or (k == "costless" and p[3] == "scan" and p[4] == ""); if on and p[4] != "guard" and not crew.is_empty(): who = crew.pop_front()

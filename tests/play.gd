@@ -855,3 +855,34 @@ func t_harm() -> void: # injuries, limping, being found, robbed, a coma, stateme
 		UI.pad.move = Vector2(0, -1); var fell := false; for i in 40: await wait(.05); fell = fell or P.h.cur == "down"; if fell: UI.pad.move = Vector2.ZERO
 		UI.pad.move = Vector2.ZERO; UI.pad.held.erase("run"); await wait(2.5); ok(fell == run, "bump: " + ("both go over" if run else "just a brush"), [fell, q.state]); ok(P.h.cur != "down" and not P.dead, "bump: up again", P.h.cur)
 
+func t_arcade() -> void: ## every machine plays, pays about what it should, and can always be left
+	w.start(false); G.s.cash = 500.0; G.s.min = 14 * 60.0; var a: Array = w.town.shops.filter(func(q): return q.k == "arcade"); ok(a.size() == 3, "arcades", a.map(func(q): return [q.name, q.pos]))
+	var near := func(p) -> bool: return range(16).any(func(i): return w.inside.plan.can_stand(Vector2(p.pos.x, p.pos.z) + Vector2.from_angle(i * TAU / 16.0) * float(p.r) * .8)) # there is a stool right in front
+	for q in a: await w.go_in("arcade", q, 0, -1, false, false); var l: Array = w.inside.pts.filter(func(p): return (p.act as String).begins_with("cab:")); ok(l.size() >= 12, "machines in " + q.name, l.size()); ok(l.all(near), "can get to each machine"); ok(w.inside.pts.any(func(p): return p.act == "prizes"), "prize desk"); await w.go_out(); await wait(.2)
+	for c in w.town.shops.filter(func(q): return q.k in ["chippy", "kebab", "curry", "pub"]): await w.go_in(c.k, c, 0, -1, false, false); ok(w.inside.pts.any(func(p): return p.act == "cab:fruit"), "fruit machine in " + c.name); await w.go_out(); await wait(.2)
+	var back := 0; var n := 0
+	for i in 10: for j in 10: for q in 10: back += Cabinet.pays(Cabinet.line([i, j, q])); n += 1
+	ok(back / float(n) > .5 and back / float(n) < .8, "fruit pays back before nudges", back / float(n))
+	UI.auto = []
+	for k in Cabinet.NAME:
+		var m := Cabinet.new(); m.k = k; UI._open(m); m._setup(); m.R.seed = 7; await wait(.1); var had: float = G.s.cash
+		match k:
+			"fruit": for i in 40: if not m.on: m._spin()
+			_: pass
+		if k == "fruit":
+			for i in 30:
+				if m.nudges > 0: m._nudge(i % 3)
+				elif not m.on: m._spin()
+				for z in 60: m._process(.03); if not m.on: break
+			ok(m.paid >= 10.0, "fruit: spins", [m.paid, m.won])
+		elif k == "pusher":
+			for i in 300: m.t += .5; m._coin(m._tray().get_center() + Vector2(randf_range(-300, 300), 0)); for z in 12: m._process(.04)
+			ok(m.paid > 20.0 and m.won > m.paid * .45 and m.won < m.paid * 1.5, "pusher pays", [m.paid, m.won, m.coins.size()])
+		else:
+			m._start(); ok(m.on, k + " starts"); var z := 0
+			while m.on and z < 3000:
+				z += 1; if z % 12 == 0: m._tap(Vector2(randf() * m.size.x, m.size.y * .5)); if z % 24 == 0: m._up()
+				m._process(.03)
+			ok(not m.on, k + " finishes", [z, m.score])
+		await wait(.1); m.left.emit(); UI._close(m); await wait(.1)
+	ok(UI.depth == 0, "nothing left open", UI.depth); ok(G.s.cash >= 0.0, "cash", G.s.cash)

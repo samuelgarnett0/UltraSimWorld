@@ -710,3 +710,13 @@ func s_harm(w: World) -> void: # found on the pavement, the ambulance, coming ro
 	if K == "ward": P.dead = false; w.harm._ward(false); await get_tree().create_timer(5.0).timeout; im.append(await _snap()); _strip(im, 1, "ward"); return
 	w.harm._found(q); await get_tree().create_timer(2.4).timeout; im.append(await _snap()); await get_tree().create_timer(3.4).timeout
 	w.harm._shut(); w.cam_hard = Callable(); w.harm._ambulance(); await get_tree().create_timer(4.2).timeout; im.append(await _snap()); _strip(im, 2, "harm")
+func s_arcade(w: World) -> void: # KEY: a machine, or room
+	await street(w); G.s.cash = 84.6; G.s.tix = 175; G.s.min = 14 * 60.0
+	if OS.get_environment("KEY") == "room": await w.go_in("arcade", w.town.shops.filter(func(q): return q.k == "arcade")[0], 0, -1, false, false); await get_tree().create_timer(1.5).timeout; await _snap(); return
+	var l := []
+	for k in ["fruit", "pusher", "claw", "whack", "drive", "wave", "pin"]:
+		var m := Cabinet.new(); m.k = k; UI._open(m); m._setup(); m.R.seed = 5; await get_tree().create_timer(.2).timeout; if not k in ["fruit", "pusher"]: m._start()
+		if k == "fruit": m.stop = [6, 1, 8]; m._settle(true); m.can_hold = true; m._ui()
+		for z in {claw = 1, whack = 46, drive = 90, wave = 60, pin = 45}.get(k, 20): m._process(.03)
+		await get_tree().create_timer(.2).timeout; l.append(await _snap()); m.left.emit(); UI._close(m); await get_tree().create_timer(.1).timeout
+	_strip(l, 2, "arcade")
