@@ -135,6 +135,7 @@ func _plan(from: Vector3) -> void: ## from here to the end of this road, round t
 	var n1 := P.size() - 1; P.append(P[n1] + d2 * 24.0); trk = P; tcum = PackedFloat32Array([0.0]); for q in range(1, P.size()): tcum.append(tcum[-1] + P[q].distance_to(P[q - 1]))
 	bend = [tcum[n0], tcum[n1]]; own = false; queue = 0.0
 func _pt(x: float) -> Vector3:
+	if trk.size() < 2: return global_position
 	x = clampf(x, 0.0, tcum[-1]); var i := clampi(tcum.bsearch(x), 1, trk.size() - 1); return trk[i - 1].lerp(trk[i], (x - tcum[i - 1]) / maxf(.001, tcum[i] - tcum[i - 1]))
 func _dir(x: float) -> Vector3: var h: float = spec[0] * .3; var d := _pt(x + h) - _pt(x - h); d.y = 0; return d.normalized()
 

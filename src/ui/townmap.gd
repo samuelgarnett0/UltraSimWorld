@@ -1,11 +1,11 @@
 class_name TownMap
 extends Control
 ## The printed town map: drawn once into a texture, then shared by the round HUD map and the full map. Also keeps what has been explored.
-const R := Rect2(-460, -470, 960, 960)
-const PX := 2048
+const R := Rect2(-460, -470, 1500, 1500)
+const PX := 2560
 const CELL := 12.0
-const N := 80
-const LAND := Color("c3c8cb"); const BLOCK := Color("cfd3d5"); const BUILD := Color("aab0b5"); const ROAD := Color("ffffff"); const SEA := Color("9ec3d6"); const SAND := Color("f0e2b7"); const PARK := Color("bcd3b4")
+const N := 125
+const LAND := Color("c3c8cb"); const BLOCK := Color("cfd3d5"); const BUILD := Color("aab0b5"); const ROAD := Color("ffffff"); const OLD := 80; const SEA := Color("9ec3d6"); const SAND := Color("f0e2b7"); const PARK := Color("bcd3b4")
 static var tex: Texture2D
 static var seen_im: Image
 static var seen_tx: ImageTexture
@@ -25,7 +25,11 @@ func _draw() -> void:
 	z = -430.0; var back := []
 	while z <= 150.0: sand.append(at(Town.esp(z) + 10, z)); back.append(at(Town.esp(z) + 44 + 5 * sin(z * .021), z)); z += 12
 	back.reverse(); sand.append_array(PackedVector2Array(back)); draw_colored_polygon(sand, SAND)
-	draw_colored_polygon(PackedVector2Array([at(R.position.x, 215), at(150, 215), at(178, 240), at(170, R.end.y), at(R.position.x, R.end.y)]), LAND)
+	draw_colored_polygon(PackedVector2Array([at(R.position.x, 215), at(150, 215), at(178, 240), at(176, 404), at(R.position.x, 404)]), LAND)
+	var ho := PackedVector2Array(); for v in Portland.outline(): ho.append(at(v.x, v.y))
+	draw_colored_polygon(ho, LAND); z = Portland.FERRY[1]; var e1 := PackedVector2Array(); var e2 := PackedVector2Array(); var e3 := PackedVector2Array()
+	while z <= 662.0: var cx := Portland.cw(z); e1.append(at(cx + 7.4, z)); e2.append(at(cx - 11, z)); e3.append(at(cx - 46, z)); z += 6
+	var bk := e2.duplicate(); bk.reverse(); draw_colored_polygon(e1 + bk, LAND); bk = e3.duplicate(); bk.reverse(); draw_colored_polygon(e2 + bk, SAND); draw_rect(Rect2(at(-8, 400), Vector2(15, 40) * k), LAND)
 	draw_rect(Rect2(at(-7, 160), Vector2(14, 60) * k), LAND)
 	for b in town.blocks: if b.rect.size.x > 20.0: draw_rect(Rect2(at(b.rect.position.x, b.rect.position.y), b.rect.size * k), BLOCK)
 	for t in town.trees: draw_circle(at(t.x, t.z), 4.0 * k * .5, Color(PARK, .55))
@@ -37,13 +41,16 @@ func _draw() -> void:
 
 # ------------------------------------------------------------ exploration
 static func load_seen() -> void:
-	var raw := Marshalls.base64_to_raw(str(G.s.get("seen", ""))) if str(G.s.get("seen", "")) != "" else PackedByteArray(); raw = raw.decompress(N * N, FileAccess.COMPRESSION_DEFLATE) if raw.size() else raw
+	var raw := Marshalls.base64_to_raw(str(G.s.get("seen", ""))) if str(G.s.get("seen", "")) != "" else PackedByteArray(); var was := OLD if raw.size() and not G.s.has("seen_n") else N; raw = raw.decompress(was * was, FileAccess.COMPRESSION_DEFLATE) if raw.size() else raw
+	if was != N and raw.size() == was * was: # a map from before Portland was on it
+		var wide := PackedByteArray(); wide.resize(N * N); for y in was: for x in was: wide[y * N + x] = raw[y * was + x]
+		raw = wide
 	if raw.size() != N * N: raw = PackedByteArray(); raw.resize(N * N)
 	seen_im = Image.create_from_data(N, N, false, Image.FORMAT_L8, raw); seen_tx = ImageTexture.create_from_image(seen_im)
 static func hometown(tw: Town) -> void: ## he has lived here all his life: the streets round home, the centre and the front are no mystery. The edges still are
 	if G.s.flags.get("hometown", false): return
 	G.s.flags.hometown = true; var h: Vector3 = tw.places.flat.pos; mark(h, 170.0); mark(Vector3(-20, 0, -40), 230.0); mark(Vector3(-60, 0, 120), 170.0)
-static func store_seen() -> void: if seen_im: G.s.seen = Marshalls.raw_to_base64(seen_im.get_data().compress(FileAccess.COMPRESSION_DEFLATE))
+static func store_seen() -> void: if seen_im: G.s.seen_n = N; G.s.seen = Marshalls.raw_to_base64(seen_im.get_data().compress(FileAccess.COMPRESSION_DEFLATE))
 static func mark(p: Vector3, r := 46.0) -> void:
 	if not seen_im: load_seen()
 	var c := (Vector2(p.x, p.z) - R.position) / CELL; var q := int(ceil(r / CELL)) + 1; var ch := false
@@ -104,7 +111,7 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, r: float, fg := Color
 		"horn": ci.draw_colored_polygon(P.call([[-4.6, -1.4], [-1.8, -1.4], [2.6, -4.4], [2.6, 4.4], [-1.8, 1.4], [-4.6, 1.4]]), fg); ci.draw_arc(c + Vector2(2.8, 0) * u, 2.4 * u, -.9, .9, 8, fg, w, true)
 		"exit": ci.draw_rect(Rect2(c + Vector2(-4.6, -4.4) * u, Vector2(5, 8.8) * u), fg, false, w); ci.draw_line(c + Vector2(-1.4, 0) * u, c + Vector2(4.6, 0) * u, fg, w * 1.2, true); ci.draw_polyline(P.call([[2.4, -2.2], [4.8, 0], [2.4, 2.2]]), fg, w * 1.2, true)
 	if kind == "food": ci.draw_line(c + Vector2(-2.2, -1.5) * u, c + Vector2(-2.2, 5) * u, fg, w, true); ci.draw_line(c + Vector2(2.6, -5) * u, c + Vector2(2.6, 5) * u, fg, w * 1.2, true)
-const KIND := {costless = "cart", chippy = "food", cafe = "food", kebab = "food", pub = "drink", college = "book", library = "book", law = "law", tech = "tool", jobs = "bag", hospital = "health", estate = "home", bank = "cash", furniture = "bag", dealer = "car", fuel = "car", pawn = "cash", hardware = "tool", offie = "drink", casino = "dice", club = "drink", gym = "gym", flat = "home", station = "bus", clothes = "bag", barber = "bag"}
+const KIND := {bill = "home", castle = "book", prison = "law", quarry = "tool", costless = "cart", chippy = "food", cafe = "food", kebab = "food", pub = "drink", college = "book", library = "book", law = "law", tech = "tool", jobs = "bag", hospital = "health", estate = "home", bank = "cash", furniture = "bag", dealer = "car", fuel = "car", pawn = "cash", hardware = "tool", offie = "drink", casino = "dice", club = "drink", gym = "gym", flat = "home", station = "bus", clothes = "bag", barber = "bag"}
 
 ## The smaller shops: what is on their sign, and what sort of thing they are
 const SHOP := {bakery = "food", charity = "hanger", shoes = "style", music = "music", hair = "hair", toys = "dice", antiques = "clock", pizza = "food", optician = "eye", travel = "bus", sweets = "shop", flowers = "star", surf = "shop", butcher = "food", tattoo = "style", chemist = "heal", icecream = "food", curry = "food", books = "study", gallery = "deco", chandler = "wrench", kipper = "drink", grocer = "food", white = "wash", brown = "stats", secondhand = "relax", bookies = "list", pets = "pet", cards = "cards", station = "bus", storage = "boot", haulage = "car", lighthouse = "eye", diy = "wrench", kiosk = "drink", news = "paper", cycles = "bike", phones = "phone", vape = "shop", comics = "cards"}

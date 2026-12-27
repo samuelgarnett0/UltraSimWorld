@@ -95,7 +95,8 @@ func near(p: Vector3) -> Array:
 static func esp(z: float) -> float: return 180.0 + 0.00035 * (z + 60.0) * (z + 60.0)
 
 func street_at(p: Vector3) -> String: ## name of the road you are on or nearest to
-	var best := "The Beach" if p.x > esp(p.z) + 9 and p.z < 155 else "The Esplanade"; var bd := absf(p.x - esp(p.z)); if best == "The Beach": return best
+	var best := "The Beach" if p.x > esp(p.z) + 9 and p.z < 155 else "The Esplanade"; var bd := absf(p.x - esp(p.z)); if p.z > 340.0: return Portland.street_at(p)
+	if best == "The Beach": return best
 	if p.z < 160:
 		for i in 5: if absf(p.x - XS[i]) < bd: bd = absf(p.x - XS[i]); best = NS_N[i]
 		for i in 6: if absf(p.z - ZS[i]) < bd: bd = absf(p.z - ZS[i]); best = EW_N[i]
@@ -109,6 +110,7 @@ const PADW := 3.3
 const ALLEY := [91.0, 93.6, 40.0] # Swan Yard, beside the pub: z from, z to, x where it ends
 
 static func on_road(x: float, z: float) -> bool:
+	if z > 324.9: return Portland.on_road(x, z)
 	if z > 155.0 and z < 224.0: return absf(x) < HW and (z < 156.0 or z > 223.0)
 	if z < 155.0 and z > -345.0:
 		if absf(x - esp(z)) < HW: return true
@@ -129,8 +131,9 @@ static func on_road(x: float, z: float) -> bool:
 	return false
 
 const PIT := [-91.6, -24.6, -175.4, -172.0, -182.9, -179.5] # the two railway tracks: west end, east end, then each one's sides
-static func height(x: float, z: float) -> float: return flat(x, z) + Hill.at(x, z) if Hill.on and x < 82.0 and z < 142.0 else flat(x, z)
+static func height(x: float, z: float) -> float: return flat(x, z) + Hill.at(x, z) if Hill.on and not Hill.off(x, z) else flat(x, z)
 static func flat(x: float, z: float) -> float:
+	if z > 324.2 and (z > 400.0 or absf(x) < 5.0): return Portland.flat(x, z)
 	if x > PIT[0] and x < PIT[1] and z > PIT[4] and z < PIT[3] and (z > PIT[2] or z < PIT[5]): return -1.2 * clampf((PIT[1] - x) / 3.0, 0.0, 1.0)
 	if z < 160.0:
 		var d := x - esp(z)
@@ -187,7 +190,7 @@ func _raise() -> void:
 
 # ------------------------------------------------------------- primitives
 func col_box(center: Vector3, size: Vector3, rot := 0.0, tilt := 0.0) -> void:
-	if is_nan(MK.rise) and tilt == 0.0 and maxf(size.x, size.z) > 6.0 and minf(size.x, size.z) < 3.0 and center.x < 90.0 and center.z < 150.0: # a long wall follows the slope in steps
+	if is_nan(MK.rise) and tilt == 0.0 and maxf(size.x, size.z) > 6.0 and minf(size.x, size.z) < 3.0 and ((center.x < 90.0 and center.z < 150.0) or center.z > 396.0): # a long wall follows the slope in steps
 		var along := Basis(Vector3.UP, rot) * (Vector3.RIGHT if size.x > size.z else Vector3.BACK); var L := maxf(size.x, size.z); var e := along * L * .5
 		if not Hill._level(minf(center.x - e.x, center.x + e.x), minf(center.z - e.z, center.z + e.z), maxf(center.x - e.x, center.x + e.x), maxf(center.z - e.z, center.z + e.z)):
 			var n := ceili(L / 4.0); var sz := size; if size.x > size.z: sz.x = L / n
@@ -1118,17 +1121,18 @@ func _boat(p: Vector3, s: float, q: int) -> void:
 func _outskirts() -> void:
 	for q in 12: gquad(-900 + q * 95, -900, -805 + q * 95, -344.2, -.03, 0, "6aa04e")
 	for q in 6: gquad(-900, -344.2 + q * 85.0, -304.2, -259.2 + q * 85.0, -.03, 0, "6aa04e")
-	for q in 9: gquad(-900 + q * 120, 324.2, -780 + q * 120, 900, -.03, 0, "6aa04e")
+	for q in 9: if q != 7: gquad(-900 + q * 120, 324.2, -780 + q * 120, 404, -.03, 0, "6aa04e")
+	gquad(-60, 324.2, -4.2, 404, -.03, 0, "6aa04e"); gquad(4.2, 324.2, 60, 404, -.03, 0, "6aa04e")
 	gquad(-900, 225.8, -340, 330, -.03, 0, "6aa04e")
-	for w in [[Vector3(-60, 2, -384), Vector3(700, 5, .5)], [Vector3(-340, 2, -90), Vector3(.5, 5, 600)], [Vector3(-60, 2, 360), Vector3(700, 5, .5)], [Vector3(-340, 2, 270), Vector3(.5, 5, 140)], [Vector3(177, 2, 270), Vector3(.5, 5, 140)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
+	for w in [[Vector3(-60, 2, -384), Vector3(700, 5, .5)], [Vector3(-340, 2, -90), Vector3(.5, 5, 600)], [Vector3(-340, 2, 302), Vector3(.5, 5, 206)], [Vector3(175.6, 2, 302), Vector3(.5, 5, 206)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
 	var zz := -350.0
 	while zz < 158: col_box(Vector3(esp(zz) + 56, 1, zz + 10), Vector3(.5, 8, 20.5)) if absf(zz + 60) > 11 else null; zz += 20.0
 	for q in 90:
-		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -388 - rng.randf() * 60) if side == 0 else (Vector3(-344 - rng.randf() * 60, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 366 + rng.randf() * 60))
-		_tree(c(p).t, p, rng.randf_range(1.3, 2.4))
+		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -388 - rng.randf() * 60) if side == 0 else (Vector3(-344 - rng.randf() * 60, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 352 + rng.randf() * 46))
+		var ts := rng.randf_range(1.3, 2.4); if side != 2 or absf(p.x) > 34.0: _tree(c(p).t, p, ts)
 	# rolling hills with a chalk gull, and an island over the water
 	var hm := MK.new()
-	for h in [[-640, -560, 420, 95, "5a9048"], [-250, -780, 460, 120, "4f8648"], [150, -700, 330, 80, "68a052"], [-760, -120, 330, 105, "639b4e"], [-740, 320, 360, 85, "548c4a"], [-300, 760, 460, 90, "5a9048"], [120, 720, 300, 60, "68a052"]]:
+	for h in [[-640, -560, 420, 95, "5a9048"], [-250, -780, 460, 120, "4f8648"], [150, -700, 330, 80, "68a052"], [-760, -120, 330, 105, "639b4e"], [-740, 320, 360, 85, "548c4a"]]:
 		var rr := []
 		for i in 9: var a := i / 8.0 * PI * .5; rr.append({c = Vector3(h[0], sin(a) * h[3] - 6, h[1]), rx = maxf(cos(a) * h[2], .1), rz = maxf(cos(a) * h[2] * .7, .1)})
 		var cc := Color(h[4]); hm.loft(rr, 26, func(i, j): return cc.lightened(.05 * ((i + j) % 2)))

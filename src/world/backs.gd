@@ -7,7 +7,7 @@ const NEAR := 74.0
 const GRASS := ["5f9a4c", "6a9d50", "578f49", "73a25a", "7f9a5a"]
 const DEEP := {terr = 9.0, semi = 11.5, cott = 7.5, villa = 13.0}
 ## what fills the middle of each block, by column and row
-const MIDDLE := {Vector2i(1, 0): "cage", Vector2i(2, 0): "allot", Vector2i(3, 0): "green", Vector2i(4, 0): "church", Vector2i(0, 1): "works", Vector2i(1, 1): "play", Vector2i(3, 1): "scout", Vector2i(4, 1): "courts", Vector2i(0, 2): "allot", Vector2i(1, 2): "works", Vector2i(2, 2): "skate", Vector2i(3, 2): "market", Vector2i(4, 2): "garages", Vector2i(0, 3): "cars", Vector2i(2, 3): "cars", Vector2i(3, 3): "square", Vector2i(4, 3): "orchard", Vector2i(0, 4): "green", Vector2i(1, 4): "garages", Vector2i(2, 4): "delivery", Vector2i(3, 4): "beer", Vector2i(4, 4): "play", Vector2i(1, 9): "orchard", Vector2i(2, 9): "boats", Vector2i(3, 9): "allot"}
+const MIDDLE := {Vector2i(0, 10): "allot", Vector2i(1, 10): "garages", Vector2i(1, 11): "church", Vector2i(1, 0): "cage", Vector2i(2, 0): "allot", Vector2i(3, 0): "green", Vector2i(4, 0): "church", Vector2i(0, 1): "works", Vector2i(1, 1): "play", Vector2i(3, 1): "scout", Vector2i(4, 1): "courts", Vector2i(0, 2): "allot", Vector2i(1, 2): "works", Vector2i(2, 2): "skate", Vector2i(3, 2): "market", Vector2i(4, 2): "garages", Vector2i(0, 3): "cars", Vector2i(2, 3): "cars", Vector2i(3, 3): "square", Vector2i(4, 3): "orchard", Vector2i(0, 4): "green", Vector2i(1, 4): "garages", Vector2i(2, 4): "delivery", Vector2i(3, 4): "beer", Vector2i(4, 4): "play", Vector2i(1, 9): "orchard", Vector2i(2, 9): "boats", Vector2i(3, 9): "allot"}
 var T: Town
 var r := RandomNumberGenerator.new()
 var cells := {}
@@ -27,7 +27,7 @@ func build(t: Town) -> void:
 			if Vector2i(k, q) in [Vector2i(1, 3), Vector2i(0, 0)]: continue
 			_fill(Vector2i(k, q), T.lots[Vector2i(k, q)])
 	for k in range(1, 4): _fill(Vector2i(k, 9), T.lots[Vector2i(k, 9)])
-	_beyond(); var pl := Places.new(); pl.lay(self); var by := {}
+	_beyond(); var pl := Places.new(); pl.lay(self); var r_ := r.state; Portland.lay(T); r.state = r_; var by := {}
 	for b in T.buildings: if b.kind in DEEP: by[b.id] = b
 	occ.clear(); for b in T.buildings: occ.append(_foot(b))
 	occ.append_array(keep)
@@ -115,7 +115,7 @@ func _fill(bk: Vector2i, rc: Rect2) -> void:
 ## Houses on the far side of the edge roads, so the town doesn't just stop.
 func _beyond() -> void:
 	var n := Rect2(-300, -372, 480, 20.8); T.front("s", n, "semi", "Gallows Lane", {from = .02, to = .985, dodgy = false}); var w := Rect2(-328, -340, 20.8, 490); T.front("e", w, "terr", "Ridgeway Road", {from = .015, to = .30, dodgy = true}); T.front("e", w, "semi", "Ridgeway Road", {from = .31, to = .66}); T.front("e", w, "terr", "Ridgeway Road", {from = .67, to = .985})
-	T.front("n", Rect2(-200, 327.2, 290, 20), "semi", "Hope Road", {from = .01, to = .99})
+	T.front("n", Rect2(-200, 327.2, 188, 20), "semi", "Hope Road", {from = .01, to = .99}); T.front("n", Rect2(12, 327.2, 78, 20), "semi", "Hope Road", {})
 
 # ------------------------------------------------------------------ one block
 func _block(bk: Vector2i, rc: Rect2) -> void:

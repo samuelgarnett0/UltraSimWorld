@@ -121,6 +121,7 @@ func _process(dt: float) -> void:
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)
 	Motors.drop(self)
+	if inside == null and outside_pos().z > 630.0 and not Nation.been("portland"): Nation.visit("portland")
 	if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
 
 func _took(nm: String, a: int) -> int:
@@ -498,7 +499,7 @@ func hours(k: String) -> String:
 	var a: Array = hrs(k); var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
 	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
 	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
-const ICON := {exit = "exit", cabin = "car", fixer = "wrench", petrol = "car", cab = "relax", prizes = "shop", hearing = "law", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
+const ICON := {sight = "people", exit = "exit", cabin = "car", fixer = "wrench", petrol = "car", cab = "relax", prizes = "shop", hearing = "law", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
 	telly = "relax", fridge = "cook", phoneshop = "shop", bikeshop = "shop", paper = "paper", geton = "bike", getoff = "exit", broken = "wrench", carboot = "boot", carwindow = "smash", bootown = "boot", chop = "cash", chatin = "talk", aboutbiz = "biz", keys = "key", shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
 static func icon_for(act: String) -> String:
 	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
@@ -609,6 +610,10 @@ func _context() -> void:
 			if q.get("first", false): d -= 2.0
 			if d < bd: bd = d; b = q
 		if b: o.append([b.label, b.act, b, UI.PAPER if b.act != "exit" else UI.ACID])
+		if b and burgle.is_empty(): # two things within reach: both can be chosen
+			var c = null; bd = 99.0
+			for q in inside.pts: var d: float = Vector2(q.pos.x + IN.x - pp.x, q.pos.z + IN.z - pp.z).length() - q.r; if d < 0 and d < bd and q.act != b.act and (q.get("room", -1) == -1 or q.room == at): bd = d; c = q
+			if c: o.append([c.label, c.act, c, UI.PAPER if c.act != "exit" else UI.ACID])
 		if b and b.act != "exit" and not burgle.is_empty(): for q in inside.pts: if q.act == "exit" and Vector2(q.pos.x + IN.x - pp.x, q.pos.z + IN.z - pp.z).length() < q.r: o.append([q.label, "exit", q, UI.ACID]) # the way out never hides behind a laptop
 		var cl = raid.caller(pp) if raid else null; if cl: o.push_front(["TAKE THE PHONE OFF THEM", "snatch", cl, UI.CORAL])
 		if aim.on: o = aim.options() + o
@@ -633,12 +638,13 @@ func _context() -> void:
 		var gate := []
 		if o.is_empty() or o[0][1] != "pick":
 			var k := ""; var kd := 2.4 # the nearest door, not every door in reach
-			for j in town.places: var d: float = town.places[j].pos.distance_to(pp); if d < kd and (j in ["flat", "clock"] or Interior.has(j)): kd = d; k = j
+			for j in town.places: var d: float = town.places[j].pos.distance_to(pp); if d < kd + (3.0 if j in Sights.AT else 0.0) and (j in ["flat", "clock"] or Sights.AT.has(j) or Interior.has(j)): kd = d; k = j
 			var pl := {}; if k != "": pl = town.places[k]
 			for q in town.shops: var d: float = q.pos.distance_to(pp); if d < kd - .01: kd = d; k = q.k; pl = q
 			if k != "":
 				if k == "flat": gate.append(["GO HOME" if G.s.home < 0 else "FLAT 2B", "flat", pl, UI.ACID, "Flat 2B" if G.s.home < 0 else "Not yours any more"])
 				elif k == "clock": gate.append(["BURGER VAN PITCH", "biz:van", pl, UI.PAPER])
+				elif Sights.AT.has(k): gate.append([Sights.AT[k][0], "sight:" + k, pl, UI.ACID, pl.name + "  ·  " + Sights.when(k)])
 				elif open_now(k): gate.append(["ENTER", "enter:" + k, pl, UI.ACID, pl.name + "  ·  " + hours(k)])
 				else: gate.append(["SHUT", "shut", pl, UI.MUTE, pl.name + "  ·  " + hours(k).trim_prefix("Shut. ")])
 		o = gate + o if aim.on == null else o + gate # a door you are standing at comes first, unless somebody has been chosen

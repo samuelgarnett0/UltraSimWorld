@@ -672,7 +672,7 @@ func t_bus() -> void: # wait, board, choose a stop, ride, get off; missed buses;
 		var j: int = (i * 7 + 3) % B.stops.size(); if j == i: continue
 		B.ride_way(i, j); var worst := 0.0; var off := 0.0; for k in range(1, B.way.size()): worst = maxf(worst, B.way[k].distance_to(B.way[k - 1]))
 		for k in range(0, B.way.size(), 14):
-			var p: Vector3 = B.way[k]; var bd := 99.0
+			var p: Vector3 = B.way[k]; p.y = 0; var bd := 99.0
 			for q in ed: bd = minf(bd, Geometry3D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p))
 			off = maxf(off, bd)
 		if worst > 3.0 or off > 6.5 or B.cum[-1] < 20.0 or B.cum[-1] > 2600.0: bad.append([i, j, worst, off, B.cum[-1]])
@@ -855,6 +855,41 @@ func t_harm() -> void: # injuries, limping, being found, robbed, a coma, stateme
 		UI.pad.move = Vector2(0, -1); var fell := false; for i in 40: await wait(.05); fell = fell or P.h.cur == "down"; if fell: UI.pad.move = Vector2.ZERO
 		UI.pad.move = Vector2.ZERO; UI.pad.held.erase("run"); await wait(2.5); ok(fell == run, "bump: " + ("both go over" if run else "just a brush"), [fell, q.state]); ok(P.h.cur != "down" and not P.dead, "bump: up again", P.h.cur)
 
+func t_portland() -> void: ## you can get there, get about, never fall in the sea, and there is something to do
+	w.start(false); G.s.cash = 500.0; G.s.min = 12 * 60.0; var T := w.town; var sp := w.get_world_3d().direct_space_state
+	var box := BoxShape3D.new(); box.size = Vector3(1.9, 1.0, 4.2); var P := Portland.pts(); P.append_array([Vector3(-90, 0, 735), Vector3(0, 0, 735), Vector3(0, 0, 835), Vector3(0, 0, 918)]); var hit := []
+	w.place(Vector3(0, 0, 330)); await wait(.2)
+	var probe := func(sh: Shape3D, p: Vector3, y := 0.0) -> Array: var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collision_mask = 1; q.transform = Transform3D(Basis(Vector3.UP, y), p); return sp.intersect_shape(q, 1)
+	for i in range(1, P.size()):
+		var n := int(P[i - 1].distance_to(P[i]) / 3.0) + 1; var d: Vector3 = P[i] - P[i - 1]
+		for q in n: var p: Vector3 = P[i - 1].lerp(P[i], float(q) / n) + Vector3(d.z, 0, -d.x).normalized() * 1.5; p.y = Town.height(p.x, p.z); if p.y < -.2 or not probe.call(box, p + Vector3(0, 1.3, 0), atan2(d.x, d.z)).is_empty(): hit.append(p)
+	ok(hit.is_empty(), "the road over is clear all the way", hit.slice(0, 6))
+	var cap := CylinderShape3D.new(); cap.radius = .26; cap.height = 1.2; var bad := []; var wet := []; var n2 := 0
+	for b in T.buildings:
+		if b.pos.z < 350.0: continue
+		n2 += 1; var p: Vector3 = b.door + b.out * .65; p.y = Town.height(p.x, p.z); if p.y < -1.0: wet.append(b.addr)
+		if not probe.call(cap, p + Vector3(0, 1.0, 0)).is_empty(): bad.append([b.addr, b.kind, b.door])
+		if absf(b.door.y - p.y) > .9: wet.append([b.addr, b.door.y, p.y])
+	ok(n2 > 60, "buildings on the island", n2); ok(bad.size() < 3, "doors can be reached", bad.slice(0, 6)); ok(wet.is_empty(), "doors are level with the ground", wet.slice(0, 6))
+	var out := []
+	for o in [Vector3(-46, 0, 520), Vector3(-90, 0, 625), Vector3(0, 0, 420), Vector3(0, 0, 920), Vector3(-97, 0, 700), Vector3(-97, 0, 800), Vector3(98, 0, 740), Vector3(98, 0, 838), Vector3(20, 0, 625), Vector3(0, 0, 390)]:
+		for a in 48:
+			var d := Vector3(sin(a * TAU / 48), 0, cos(a * TAU / 48)); var p: Vector3 = o; p.y = Town.height(p.x, p.z)
+			for q in 400:
+				var nx: Vector3 = p + d * .5; nx.y = Town.height(nx.x, nx.z)
+				if not probe.call(cap, Vector3(nx.x, p.y + 1.0, nx.z)).is_empty(): break
+				if nx.y < -3.4: out.append([o, a, p]); break
+				if not probe.call(cap, nx + Vector3(0, 1.0, 0)).is_empty(): break
+				p = nx
+	ok(out.is_empty(), "nobody walks into the sea", out.slice(0, 5))
+	var st: Array = w.buses.stops.filter(func(q): return q.p.z > 600.0); ok(st.size() >= 2, "bus stops over there", st.map(func(q): return q.nm))
+	ok(st.all(func(q): return not w.buses._star(w.buses.stops[0].e[1], q.e[0], [w.buses.stops[0].e[0], w.buses.stops[0].e[1]], [q.e[0], q.e[1]]).is_empty()), "a way there for the bus")
+	for q in Sights.AT: ok(T.places.has(q), "place " + q); w.place(T.places[q].pos + T.places[q].out * .4); await wait(.4); w.ctx_t = 0.0; await wait(.3); ok(w.ctx_acts.any(func(c): return str(c[1]) == "sight:" + q), "offered at " + q, w.ctx_acts.map(func(c): return c[1]))
+	ok(Nation.been("portland"), "marked on the big map")
+	G.s.min = 11 * 60.0; UI.auto = [0, 0, 0, 0, 0, 0]; var c0: float = G.s.cash; await Sights.go(w, "castle"); ok(G.s.cash < c0, "castle costs"); UI.auto = [0, 0, 0, 0, 0, 0]; c0 = G.s.cash; G.s.min = 9 * 60.0; await Sights.go(w, "quarry"); ok(G.s.cash > c0, "quarry pays", G.s.cash - c0)
+	for i in 3: G.s.day += 1; G.s.min = 11 * 60.0; UI.auto = [0, 0, 0, 0, 0, 0]; await Sights.go(w, "prison")
+	ok(int(G.s.flags.col_visits) == 3, "visits"); UI.auto = [2, 0, 0, 0, 0]; await Sights.go(w, "prison"); ok(G.s.flags.get("col_job", false), "the favour"); UI.auto = [2, 0, 0, 0]; await Sights.go(w, "prison"); ok(not G.s.flags.get("col_job", false), "handed over"); w.clear_heat()
+	UI.auto = [0, 0, 0]; await Sights.go(w, "bill"); ok(TownMap.known(Vector3(0, 0, 780)), "seen from the tower"); UI.auto = []
 func t_arcade() -> void: ## every machine plays, pays about what it should, and can always be left
 	w.start(false); G.s.cash = 500.0; G.s.min = 14 * 60.0; var a: Array = w.town.shops.filter(func(q): return q.k == "arcade"); ok(a.size() == 3, "arcades", a.map(func(q): return [q.name, q.pos]))
 	var sh := CylinderShape3D.new(); sh.radius = .24; sh.height = 1.2

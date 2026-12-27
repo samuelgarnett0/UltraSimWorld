@@ -76,7 +76,7 @@ void fragment() {
 		hs.x = min(hs.x, cell * 0.5 - 0.15);
 		bool has = fl >= first && style != 0.0 && style != 6.0 && style != 8.0;
 		if (style == 6.0 && p.y > 3.6 && p.y < 4.8) { has = true; hs = vec2(cell * 0.4, 0.35); cy = 1.2; }
-		if (style == 4.0 && fl < 1.0) has = false; if (p.y > hgt - 0.5 && hgt < 60.0) has = false;
+		if ((style == 4.0 && fl < 1.0) || (style == 7.0 && hgt > 60.0)) has = false; if (p.y > hgt - 0.5 && hgt < 60.0) has = false;
 		float id = h21(vec2(ci + seed * 57.0, fl + seed * 13.0));
 		if (has) {
 			float frame = bx(q, vec2(0.0, cy), hs + 0.10, a);

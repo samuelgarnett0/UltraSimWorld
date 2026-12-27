@@ -86,6 +86,7 @@ static func data() -> Dictionary:
 static func at(id: String) -> Vector2: var d := data(); return Vector2((float(TOWNS[id][2]) - float(d.lon0)) * float(d.kx), (float(d.lat0) - float(TOWNS[id][1])) * float(d.ky))
 static func miles(a: String, b: String) -> int: return int(round(at(a).distance_to(at(b)) * .7457)) # as the A-road goes
 static func been(id: String) -> bool: return id == "weymouth" or G.s.get("been", {}).has(id)
+static func visit(id: String) -> void: var b: Dictionary = G.s.get("been", {}); b[id] = 1; G.s.been = b; UI.toast(str(TOWNS[id][0]) + ". " + str(TOWNS[id][5]), UI.TEAL)
 static func ends(r: String) -> PackedStringArray: return r.split(" ")
 static func road(r: String) -> PackedVector2Array: # gently wandering line, the same every time
 	var e := ends(r); var a := at(e[0]); var b := at(e[1]); var n := (b - a).orthogonal(); var s := hash(r); var p := PackedVector2Array(); var u := ((s % 200) / 100.0 - 1.0) * .10; var v := ((s / 200 % 200) / 100.0 - 1.0) * .07

@@ -78,6 +78,7 @@ func _do(act: String, d) -> void:
 		"homestudy": await study("home", a)
 		"casino": await Casino.play(a)
 		"cab": await coin(a)
+		"sight": await Sights.go(w, a)
 		"prizes": await Cabinet.desk()
 		"cage": await cage()
 		"train": await train(a, true)

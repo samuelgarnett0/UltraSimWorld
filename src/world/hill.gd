@@ -1,7 +1,7 @@
 class_name Hill
 ## How high the land is. The seafront, the high street and the harbour are level; streets climb to the north and to the west, and it is level again on top.
 ## Heights sit on a five-metre grid and everything on the ground is cut along that same grid, so roads, pavements and lawns always meet.
-const X0 := -422.5; const Z0 := -422.5; const S := 5.0; const NX := 102; const NZ := 118
+const X0 := -422.5; const Z0 := -422.5; const S := 5.0; const NX := 130; const NZ := 285
 const TOP := 5.5
 static var g := PackedFloat32Array()
 static var on := false # nothing asks for the height until the town has been laid out
@@ -11,7 +11,10 @@ static func swell(u: float) -> float: ## long even slope with soft ends
 	if u < e: return .5 * k * u * u / e
 	if u > 1.0 - e: return 1.0 - .5 * k * (1.0 - u) * (1.0 - u) / e
 	return k * (u - e * .5)
+static func off(x: float, z: float) -> bool: return z < 396.0 and (x > 82.0 or z > 142.0) ## level ground, and no need to look it up
 static func shape(x: float, z: float) -> float:
+	if z > 396.0: return Portland.rise(x, z)
+	if off(x, z): return 0.0
 	var west := swell((-222.0 - x) / 56.0) * (1.0 - swell((z - 80.0) / 56.0))
 	var north := swell((-162.0 - z) / 56.0) * (1.0 - .5 * swell((x + 78.0) / 56.0) - .5 * swell((x - 22.0) / 46.0))
 	var h := 1.0 - (1.0 - west) * (1.0 - north)
@@ -22,7 +25,7 @@ static func make() -> void:
 	g.resize(NX * NZ)
 	for j in NZ: for i in NX: g[j * NX + i] = shape(X0 + i * S, Z0 + j * S)
 static func at(x: float, z: float) -> float:
-	if x > 82.0 or z > 142.0 or g.is_empty(): return 0.0
+	if off(x, z) or g.is_empty(): return 0.0
 	var u := clampf((x - X0) / S, 0.0, NX - 1.001); var v := clampf((z - Z0) / S, 0.0, NZ - 1.001); var i := int(u); var j := int(v); u -= i; v -= j; var k := j * NX + i
 	var a := g[k]; var b := g[k + 1]; var c := g[k + NX]; var d := g[k + NX + 1]
 	if a == d and b == c and a == b: return a
@@ -33,13 +36,13 @@ static func nose(p: Vector3, h: Vector3, half: float) -> float: return atan2(at(
 ## A level place cut into the slope for something big to stand on. Never touches a road or a pavement.
 static func pad(r: Rect2, h: float) -> void:
 	for j in NZ:
-		var z := Z0 + j * S; if z < r.position.y or z > r.end.y or Town.ZS.any(func(q): return absf(z - q) < 7.6): continue
-		for i in NX: var x := X0 + i * S; if x >= r.position.x and x <= r.end.x and not Town.XS.any(func(q): return absf(x - q) < 7.6): g[j * NX + i] = h
+		var z := Z0 + j * S; if z < r.position.y or z > r.end.y or (Portland.PZ if z > 396.0 else Town.ZS).any(func(q): return absf(z - q) < 7.6): continue
+		for i in NX: var x := X0 + i * S; if x >= r.position.x and x <= r.end.x and not (Portland.PX if z > 396.0 else Town.XS).any(func(q): return absf(x - q) < 7.6): g[j * NX + i] = h
 ## Where a loose thing goes: up to the ground, and raked with it. Things that belong to a building go up with the building.
 static func lift(xf: Transform3D, rake := true) -> Transform3D:
 	var o := xf.origin
 	if not is_nan(MK.rise): xf.origin.y += MK.rise; return xf
-	var h := at(o.x, o.z); if h == 0.0 and (o.x > 82.0 or o.z > 142.0): return xf
+	var h := at(o.x, o.z); if h == 0.0 and off(o.x, o.z): return xf
 	xf.origin.y += h
 	if rake:
 		var q := grad(o.x, o.z); if absf(q.x) + absf(q.y) > .004: for i in 3: var c := xf.basis[i]; c.y += c.x * q.x + c.z * q.y; xf.basis[i] = c
@@ -50,7 +53,7 @@ static func drape(m: MK) -> void:
 	var n := m.V.size(); if n == 0: return
 	var lo := Vector2(INF, INF); var hi := -lo
 	for v in m.V: lo = lo.min(Vector2(v.x, v.z)); hi = hi.max(Vector2(v.x, v.z))
-	if lo.x > 82.0 or lo.y > 142.0: return
+	if hi.y < 396.0 and off(lo.x, lo.y): return
 	var I := PackedInt32Array(); var R := m.R; var V := m.V
 	for t in range(0, m.I.size(), 3):
 		var a := m.I[t]; var b := m.I[t + 1]; var c := m.I[t + 2]
@@ -67,7 +70,7 @@ static func drape(m: MK) -> void:
 	for i in V.size(): var v := V[i]; V[i].y = v.y + (at(v.x, v.z) if is_nan(R[i]) else R[i])
 	m.V = V
 static func _level(x0: float, z0: float, x1: float, z1: float) -> bool:
-	if x0 > 82.0 or z0 > 142.0: return true
+	if z1 < 396.0 and off(x0, z0): return true
 	var i0 := clampi(floori((x0 - X0 + .002) / S), 0, NX - 1); var i1 := clampi(ceili((x1 - X0 - .002) / S), 0, NX - 1); var j0 := clampi(floori((z0 - Z0 + .002) / S), 0, NZ - 1); var j1 := clampi(ceili((z1 - Z0 - .002) / S), 0, NZ - 1); var h := g[j0 * NX + i0]
 	for j in range(j0, j1 + 1): for i in range(i0, i1 + 1): if absf(g[j * NX + i] - h) > .0005: return false
 	return true
@@ -91,7 +94,7 @@ static func _mid(m: MK, a: int, b: int, t: float) -> int:
 	m.V.append(m.V[a].lerp(m.V[b], t)); m.N.append(m.N[a].lerp(m.N[b], t).normalized()); m.C.append(m.C[a].lerp(m.C[b], t)); m.U.append(m.U[a].lerp(m.U[b], t)); m.U2.append(m.U2[a]); m.R.append(NAN); return m.V.size() - 1
 ## Each square of the grid is two flat halves; one that is not flat all over is cut corner to corner, always the same way
 static func _twist(x: float, z: float) -> bool:
-	if x > 82.0 or z > 142.0: return false
+	if off(x, z): return false
 	var i := clampi(int((x - X0) / S), 0, NX - 2); var j := clampi(int((z - Z0) / S), 0, NZ - 2); var k := j * NX + i; return absf(g[k] + g[k + NX + 1] - g[k + 1] - g[k + NX]) > .002
 static func _diag(m: MK, f: PackedInt32Array) -> Array:
 	var c := Vector2.ZERO; var n := f.size(); for i in f: c += Vector2(m.V[i].x, m.V[i].z) / n
