@@ -162,7 +162,7 @@ func _claim() -> bool: # one road at a time through a junction, or two cars pass
 	for q: Car in l: if q != self and (q.out_of == node_b or q.node_a != node_a) and not (q.out_of != node_b and absf(turn) < .12 and absf(q.turn) < .12 and q.node_a == node_c) and queue < 9.0: return false
 	if not l.has(self): l.append(self)
 	return true
-func idle_thing(o: Node3D) -> bool: return o != null and (o is Car and (o.mode == "parked" or o.shaken > 0.0 or (o.mode == "player" and absf(o.speed) < .3)) or not o is Car and o.get_meta("v", 0.0) == 0.0)
+func idle_thing(o) -> bool: return is_instance_valid(o) and (o is Car and (o.mode == "parked" or o.shaken > 0.0 or (o.mode == "player" and absf(o.speed) < .3)) or not o is Car and o.get_meta("v", 0.0) == 0.0)
 
 func traffic_step(dt: float, blockers: Array) -> void:
 	var hl: float = spec[0] * .5; look_t -= dt

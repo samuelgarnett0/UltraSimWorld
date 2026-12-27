@@ -675,3 +675,30 @@ func s_nicked(w: World) -> void: # everything new worth taking, laid out, and th
 	root.add_child(mi); var at := root.global_position; w.cam_hard = func(): return [Transform3D(Basis.looking_at(Vector3(0, -1.05, 1.5)), at + Vector3(0, 1.35, -1.9)), 48.0]
 	for i in 10: await get_tree().process_frame
 	im.append(await _snap()); _strip(im, 2, "nicked")
+
+func s_settle(w: World) -> void: # in and out of a car, then the sofa, the bed and the guitar
+	await street(w); w.live = false; G.s.min = 13 * 60.0; G.s.car = {type = OS.get_environment("KEY") if CarDoor.LINES.has(OS.get_environment("KEY")) else "hatch", col = Car.COLS[2]}; w.refresh_car(); var c := w.my_car; w.place(CarDoor.spot(c, .9, 1.2)); w.fill_streets(); for i in 30: await get_tree().process_frame
+	var im := []; var P := w.player; var ref := {o = Vector3(1.4, 1.7, 1.8)}; w.cam_hard = func(): return [Transform3D(Basis(), c.global_transform * Vector3(3.5, 1.7, 2.3)).looking_at(c.global_transform * Vector3(.8, .85, -.1), Vector3.UP), 42.0]
+	P.h.flex.stop(); CarDoor.fit(c); CarDoor.swing(c, 1.0); P.collision_layer = 0; P.collision_mask = 0; var seat := c.body.global_transform * c.seat(); var st := CarDoor.spot(c, .16, float(c.L.seat[2]) + .10); var s1 := CarDoor.spot(c, .40, CarDoor.z1(c) + .02); var y2 := c.rotation.y + PI * .5; var yw := c.rotation.y; w.busyact = true
+	for k: float in [.12, .42, .62, 1.0]:
+		var g := smoothstep(.0, .30, k); var h := smoothstep(.26, .92, k); P.global_position = s1.lerp(st, g).lerp(seat.origin, h); P.rotation.y = lerp_angle(y2, yw, smoothstep(0, .34, k)); P.scale = Vector3.ONE * lerpf(1.0, .9, h); P.h.play("getin", 0.0, true); P.h.ap.seek(k * .92, true); w._camera(.02)
+		for i in 6: await get_tree().process_frame
+		im.append(await _snap())
+	CarDoor.unfit(c); w.busyact = false; w.cam_hard = Callable(); P.scale = Vector3.ONE; P.h.flex.start() if P.h.flex.has_method("start") else null
+	var B := Plan.bare(); B.append(["guitar", -2.7, 1.5, 0]); B.append(["sofa_3", 1.4, .7, 0]); B.append(["bed2", -1.4, .2, 0]); G.s.furn["-2"] = B; await w.go_home(true); w.cam_hard = func(): return [Transform3D(Basis(), P.global_position + ref.o).looking_at(P.global_position + Vector3(0, .75, 0), Vector3.UP), 52.0]; ref.o = Vector3(1.4, 1.7, 1.8)
+	var so := ""; for e in w.inside.layout: if e[0] in Settle.SOFAS: so = e[0]
+	print("LOG sofa ", so, w.inside.layout.map(func(e): return e[0])); w.player.dead = false
+	if OS.get_environment("KEY") == "tune":
+		im = []; print("LOG w1 ", P.h.skel.get_bone_global_rest(1).origin); await w.acts._do("relax:guitar", null); w.busyact = true; for s in [.1, -.6]:
+			w.cam_hard = func(): return [Transform3D(Basis(), P.global_position - P.global_basis.z * 1.5 + P.global_basis.x * s + Vector3(0, 1.45, 0)).looking_at(P.global_position + Vector3(0, 1.15, 0), Vector3.UP), 48.0]
+			for i in 30: await get_tree().process_frame; w._camera(.02)
+			im.append(await _snap())
+		_strip(im, 2, "tune"); return
+	for a in ["relax:" + so, "", "relax:guitar", "sleep:bed2"]:
+		if a == "": await Settle.lie(w)
+		else:
+			if not Settle.on.is_empty(): await Settle.up(w)
+			await w.acts._do(a, null)
+		ref.o = (World.IN + Vector3(0, 2.1, 0) - P.global_position).normalized() * 2.5; ref.o.y = 1.75; for i in 30: await get_tree().process_frame
+		im.append(await _snap())
+	_strip(im, 4, "settle")

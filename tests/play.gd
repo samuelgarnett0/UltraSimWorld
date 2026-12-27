@@ -88,7 +88,7 @@ func t_drive() -> void:
 	var a := w.town.nearest_node(Vector3(-100, 0, -40)); var b: int = w.town.adj[a][0]; c.enter_traffic(w.town, a, b, .1); w.enter(c); await wait(.1); var p := c.global_position; UI.pad.held.gas = true; await wait(3)
 	ok(p.distance_to(c.global_position) > 20, "drives", [p, c.global_position, c.speed]); ok(c.speed > 8, "picks up speed", c.speed)
 	UI.pad.held.clear(); UI.pad.held.brake = true; await wait(1.5); ok(c.speed < 3, "brakes", c.speed); await wait(1); UI.pad.held.clear(); ok(c.speed < -2, "reverses", c.speed); await wait(2.5)
-	UI.pad.hit.exit = true; await wait(.3); ok(w.player.car == null and w.player.visible, "gets out")
+	UI.pad.hit.exit = true; await wait(2.0); await idle(); ok(w.player.car == null and w.player.visible, "gets out")
 	# countryside: the car must not stick on grass or hills
 	c.global_position = w.town.nodes[14] + Vector3(-2, 0, 20); c.speed = 0; w.enter(c); UI.pad.held.gas = true; p = c.global_position; await wait(4); ok(p.distance_to(c.global_position) > 15, "drives off road", [p, c.global_position]); w.leave_car(); UI.pad.held.clear()
 	for q in w.cars: w._respawn_car(q)
@@ -807,3 +807,22 @@ func t_dates() -> void: # arranging, turning up, being skint, not turning up, er
 	UI.auto = [0]; await w.dates._errand("tt"); UI.auto = []; ok(Dates.all().size() == 1, "errand: taken"); q = Dates.all()[0]; w.place(T.places[q.from].pos + T.places[q.from].out * 1.5); await wait(.8); ok(w.ctx_acts.any(func(x): return x[1] == "date"), "errand: something to pick up", w.ctx_acts.map(func(x): return x[0])); await act("date"); ok(q.st == 1, "errand: got it")
 	w.place(T.places[q.place].pos + T.places[q.place].out * 3.0); await wait(1.0); ok(w.dates.man != null, "errand: they're waiting"); await act("date", null, [0]); ok(G.s.cash > 5.0 and Dates.all().is_empty(), "errand: paid", G.s.cash)
 	UI.auto = [0, 0, 0]; await w.dates.ringing("f:mags"); UI.auto = []; ok(Dates.all().size() <= 1, "dates: friends ring"); G.s.dates = []; var got := 0; UI.auto = [1, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]; var k0: int = G.s.known.size(); await Dates.company(w); UI.auto = []; ok(G.s.known.size() >= k0 and int(G.s.flags.two_n) > 0, "dates: the app", [k0, G.s.known.size()])
+
+func t_settle() -> void: # car doors, sofa, bed, guitar: into every pose and out of it again, never stuck
+	await street(); for ty in ["hatch", "van", "sport", "city", "suv", "saloon"]:
+		G.s.car = {type = ty, col = Car.COLS[0]}; w.refresh_car(); var c := w.my_car; var whole: Mesh = c.shells[0].mesh; var p := CarDoor.parts(c); var dz: AABB = p[1].get_aabb(); ok(dz.size.z > .85 and dz.size.y > .7 and dz.size.x < .7, "settle: a door for the " + ty, dz)
+		w.place(CarDoor.spot(c, .8, .3) if ty != "van" else CarDoor.spot(c, -float(c.L.W) - .9, .3)); await act("car", c); ok(w.player.car == c and c.shells[0].mesh == whole and w.player.h.cur == "drive", "settle: into the " + ty)
+		await act("getout"); ok(w.player.car == null and w.player.collision_layer == 2 and c.shells[0].mesh == whole and w.player.scale.is_equal_approx(Vector3.ONE), "settle: out of the " + ty); ok(w.player.global_position.distance_to(c.global_position) < 2.6, "settle: beside it", w.player.global_position.distance_to(c.global_position))
+	var B := Plan.bare(); B.append(["guitar", -2.7, 1.5, 0]); B.append(["sofa_3", 1.4, .7, 0]); B.append(["bed2", -1.4, .2, 0]); G.s.furn["-2"] = B; await w.go_home(); await idle(); var kinds := []
+	for q in w.inside.pts:
+		if q.act.get_slice(":", 0) not in ["relax", "sleep"]: continue
+		kinds.append(q.act); var free: Vector3 = q.pos + World.IN; var bd := 9.0
+		for gx in range(-16, 17): for gz in range(-16, 17): var v := Vector2(q.pos.x + gx * .1, q.pos.z + gz * .1); if w.inside.plan.can_stand(v) and v.distance_to(Vector2(q.pos.x, q.pos.z)) < bd: bd = v.distance_to(Vector2(q.pos.x, q.pos.z)); free = World.IN + Vector3(v.x, 0, v.y)
+		w.place(free); await wait(.2); var f0: float = G.s.needs.fun; await act(q.act, q); ok(not Settle.on.is_empty(), "settle: on the " + q.act); if Settle.on.is_empty(): continue
+		ok(w.ctx_acts.any(func(x): return x[1] == "getup"), "settle: choices", w.ctx_acts.map(func(x): return x[0])); var y: float = w.player.h.skel.global_transform.origin.y
+		if Settle.can_lie(): await act("dolie"); ok(w.player.h.cur == "lie", "settle: lies down"); await act("dorelax", "nap"); await act("dosit")
+		elif Settle.on.kind == "guitar": await wait(.8); await act("dotune")
+		elif Settle.on.kind == "bed": await act("dosleep", null, [2])
+		if not Settle.on.is_empty(): UI.pad.move = Vector2(0, -1); await wait(.05); UI.pad.move = Vector2.ZERO; await wait(1.6); await idle()
+		ok(Settle.on.is_empty() and w.player.collision_mask == 3 and absf(w.player.global_position.y - World.IN.y) < .2, "settle: up again", [Settle.on, w.player.global_position - World.IN]); ok([Vector2(0, 0), Vector2(.2, 0), Vector2(-.2, 0), Vector2(0, .2), Vector2(0, -.2)].any(func(e): return w.inside.plan.can_stand(e + Vector2(w.player.position.x - World.IN.x, w.player.position.z - World.IN.z))), "settle: standing somewhere sensible", w.player.global_position - World.IN)
+	print("LOG ", kinds, B); ok(kinds.size() >= 3, "settle: sofa, bed, guitar", kinds)

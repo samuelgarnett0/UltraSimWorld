@@ -2,6 +2,7 @@ class_name Props
 extends RefCounted
 ## Small hand-held and world props.
 
+const GUITAR := Transform3D(Vector3(.9455, -.3256, 0), Vector3(.3256, .9455, 0), Vector3(0, 0, 1), Vector3(.075, .035, -.190))
 static func held(k: String) -> MeshInstance3D:
 	var m := MK.new()
 	match k:
@@ -39,18 +40,19 @@ static func held(k: String) -> MeshInstance3D:
 			m.cyl(Vector3(0, .08, 0), Vector3(0, -.13, .01), .005, .007, 6, Color("c79a62")); m.cyl(Vector3(0, -.13, .01), Vector3(0, -.17, .012), .009, .002, 6, Color("3f78a8"))
 		"rod":
 			var R := Vector3(0, -.463, -.887); m.cyl(-R * .22, R * .30, .013, .011, 7, Color("2b2622")); m.cyl(R * .30, R * 2.5, .008, .002, 6, Color("2f4a66")); m.box(R * .05 + Vector3(0, .02, .05), Vector3(.05, .06, .06), Color("8d97a3")); m.cyl(R * 2.5, R * 2.5 + Vector3(0, -.10, 2.9), .0016, .0016, 3, Color("d9e2ea"))
-		"guitar": # across the stomach, neck to the player's left
-			var B := Vector3(.10, .02, -.185); var Wd := Color("d2954d"); var Ed := Color("8f5a2c"); var F := Vector3(0, 0, .044)
-			for q: Array in [[.115, .172], [.02, .118], [-.105, .134]]: m.cyl(B + Vector3(q[0], 0, 0) - F, B + Vector3(q[0], 0, 0) + F, q[1], q[1], 26, Wd); m.cyl(B + Vector3(q[0], 0, 0) - F * .82, B + Vector3(q[0], 0, 0) + F * .82, q[1] + .004, q[1] + .004, 26, Ed)
-			m.cyl(B + Vector3(-.035, 0, -.0445), B + Vector3(-.035, 0, -.0475), .062, .062, 20, Color("5e3d22")); m.cyl(B + Vector3(-.035, 0, -.0475), B + Vector3(-.035, 0, -.0490), .048, .048, 20, Color("1f1712")); m.box(B + Vector3(.145, 0, -.050), Vector3(.022, .13, .012), Color("2b2018"))
-			for q in 6: m.cyl(B + Vector3(.145, -.022 + q * .009, -.058), B + Vector3(-.62, .088 + q * .006, -.050), .0011, .0011, 3, Color("e9e2d0"))
-			m.box(B + Vector3(-.42, .075, -.030), Vector3(.52, .045, .028), Color("4a3526")); m.box(B + Vector3(-.72, .125, -.026), Vector3(.13, .07, .022), Color("2b2018")); m.cyl(B + Vector3(.18, .12, .04), Vector3(.16, .40, .02), .010, .010, 5, Color("2b3038")); m.cyl(B + Vector3(-.12, .10, .04), Vector3(-.12, .38, .06), .010, .010, 5, Color("2b3038"))
+		"guitar": # built along its own neck, then held across the stomach with the neck up to his left
+			var Wd := Color("d2954d"); var Ed := Color("8f5a2c"); var F := Vector3(0, 0, .042); var Dk := Color("3f2d21")
+			for q: Array in [[.135, .165], [.035, .118], [-.080, .130]]: var c := Vector3(q[0], 0, 0); m.cyl(c - F, c + F, q[1], q[1], 28, Wd); m.cyl(c - F * .84, c + F * .84, q[1] + .004, q[1] + .004, 28, Ed)
+			m.cyl(Vector3(-.035, 0, -.0425), Vector3(-.035, 0, -.0450), .056, .056, 22, Color("5e3d22")); m.cyl(Vector3(-.035, 0, -.0450), Vector3(-.035, 0, -.0465), .044, .044, 22, Color("1f1712")); m.box(Vector3(.150, 0, -.047), Vector3(.022, .120, .012), Color("2b2018"))
+			m.box(Vector3(-.345, 0, -.040), Vector3(.51, .046, .022), Dk); m.box(Vector3(-.360, 0, -.0525), Vector3(.44, .048, .005), Color("231913")); for q in 9: m.box(Vector3(-.200 - q * (.052 - q * .0012), 0, -.0555), Vector3(.0025, .046, .0015), Color("c9c4b4"))
+			m.box(Vector3(-.655, 0, -.034), Vector3(.13, .072, .018), Dk); for q in 6: m.cyl(Vector3(-.615 - (q % 3) * .038, .036 if q < 3 else -.036, -.034), Vector3(-.615 - (q % 3) * .038, .058 if q < 3 else -.058, -.034), .006, .006, 6, Color("d9d4c4"))
+			for q in 6: m.cyl(Vector3(.150, -.020 + q * .008, -.0555), Vector3(-.60, -.017 + q * .0068, -.0580), .0009, .0009, 3, Color("e9e2d0"))
 		"baton": m.cyl(Vector3(0, 0, .08), Vector3(0, 0, -.42), .014, .012, 8, Color("15151f"))
 		"pint":
 			m.cyl(Vector3(0, .0, -.04), Vector3(0, .12, -.04), .032, .040, 10, Color("e0912a"))
 			m.cyl(Vector3(0, .12, -.04), Vector3(0, .14, -.04), .040, .041, 10, Color("f7efdc"))
 	var mi := MeshInstance3D.new()
-	mi.mesh = m.commit(Mats.toon(0.0035))
+	mi.mesh = m.commit(Mats.toon(0.0035)); if k == "guitar": mi.transform = GUITAR
 	return mi
 
 static func _pill(w: float, h: float, r: float, at := Vector2.ZERO) -> PackedVector2Array: # a rectangle with round corners

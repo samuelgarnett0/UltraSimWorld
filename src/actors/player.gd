@@ -13,6 +13,7 @@ func arm() -> void: h.hold(G.s.weapon)
 
 func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	busy -= dt; combo_t -= dt; inv_t -= dt; bump_t -= dt
+	if not Settle.on.is_empty(): Settle.tick(w, mv, dt); return
 	if not over.is_empty(): _over(dt); return
 	if combo_t <= 0: combo = 0; hits = 0
 	if dead: return

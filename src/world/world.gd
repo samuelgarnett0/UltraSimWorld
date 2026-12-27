@@ -57,6 +57,7 @@ func start(at_home := true) -> void:
 func place(p: Vector3) -> void:
 	_walk += 1
 	if rides.on: rides.hop_off()
+	if not Settle.on.is_empty(): Settle.drop(self)
 	ctx_t = 0.0; player.letgo(); aim.clear()
 	town.backs.now(p)
 	if parking and not inside and p.y > -20.0: parking.tick(0.0, p, true)
@@ -256,17 +257,20 @@ func refresh_car() -> void: # the car you own waits near home
 
 # ---------------------------------------------------------------- driving
 const SHUNT := ["My car! That's my actual car!", "I've only just finished paying for that!", "Do you want to swap details, or shall I just cry?", "Brakes, mate! They're the middle one!", "That's coming out of your insurance.", "I had the cat in here!", "Oh, brilliant. Brilliant start to the day.", "Who taught you to drive?", "Right in the bumper. Right in it."]
-func enter(c: Car) -> void:
+func enter(c: Car, quiet := false) -> void:
 	player.car = c; c.mode = "player"; c.was_v = c.speed; if c.driver: c.driver.queue_free(); c.driver = null
-	player.h.flex.stop(); player.h.hold(""); player.h.play("drive"); _sat(c); player.collision_layer = 0; player.collision_mask = 0; cam_yaw = c.rotation.y; Au.play("door"); UI.pad.tip("Right thumb: GO and STOP. Left thumb steers.", 4) if not G.s.flags.has("drove") else null; G.s.flags.drove = true
+	player.h.flex.stop(); player.h.hold(""); player.h.play("drive"); _sat(c); player.collision_layer = 0; player.collision_mask = 0; cam_yaw = c.rotation.y
+	if not quiet: Au.play("door")
+	UI.pad.tip("Right thumb: GO and STOP. Left thumb steers.", 4) if not G.s.flags.has("drove") else null; G.s.flags.drove = true
 func _sat(c: Car) -> void: # him, in the driving seat
 	var x := c.body.global_transform * c.seat(); player.global_transform = Transform3D(Basis(x.basis.get_rotation_quaternion()), x.origin); player.scale = Vector3.ONE * .9
-func leave_car() -> void:
+func leave_car(at := Vector3.INF) -> void:
 	var c := player.car
 	if c == null: return
 	var side := c.global_basis.x * 1.9
 	if wall_between(c.global_position + Vector3(0, 1, 0), c.global_position + side + Vector3(0, 1, 0)): side = -side
-	player.car = null; c.mode = "parked"; c.speed = 0; c.lat = 0; c.yawr = 0; c.lights(0); player.visible = true; player.scale = Vector3.ONE; player.rotation = Vector3.ZERO; player.h.play("idle"); player.collision_layer = 2; player.collision_mask = 3; place(c.global_position + side); player.rotation.y = c.rotation.y; Au.play("door"); cam_d = 5
+	player.car = null; c.mode = "parked"; c.speed = 0; c.lat = 0; c.yawr = 0; c.lights(0); player.visible = true; player.scale = Vector3.ONE; player.rotation = Vector3.ZERO; player.h.play("idle"); player.collision_layer = 2; player.collision_mask = 3; place(c.global_position + side if at == Vector3.INF else at); player.rotation.y = c.rotation.y; cam_d = 5
+	if at == Vector3.INF: Au.play("door")
 func _drive(dt: float) -> void:
 	var c := player.car; var p := UI.pad; c.steer_in = p.move.x; c.throttle = 1.0 if p.held.has("gas") else 0.0; c.brake = 1.0 if p.held.has("brake") else 0.0; c.hand = p.held.has("hand") or p.held.has("jump")
 	if not Motors.run_(self, c, dt): c.throttle = 0.0; if c.brake > 0.0 and c.speed < .3: c.brake = 0.0
@@ -283,7 +287,7 @@ func _drive(dt: float) -> void:
 	if p.take("horn"):
 		Au.play("horn"); birds.startle(c.global_position, 16.0)
 		for q in peds: if q.visible and q.state in ["walk", "chat", "static", "spot"] and q.global_position.distance_to(c.global_position) < 14.0: var fl: Flex = q.h.loosen(); fl.active = true; fl.act("flinch", .8); fl.shove(q.global_position - c.global_position, .8); q.look_t = 1.5; fl.aim = c
-	if p.take("exit") and absf(c.speed) < 9: leave_car(); return
+	if p.take("exit") and absf(c.speed) < 9: acts.run("getout", null); return
 	for q in peds + [dazza]: if absf(c.speed) > 4 and q.visible and not (q.state in ["down", "dead", "tumble"]) and hits_car(c, q.global_position): _run_over(q, c)
 	for o in cops: if absf(c.speed) > 5 and o.visible and not (o.state in ["down", "dead"]) and hits_car(c, o.global_position): _run_over(o, c)
 func hits_car(c: Car, p: Vector3) -> bool: var l := c.global_transform.affine_inverse() * p; return absf(l.x) < c.spec[1] * .5 + .3 and absf(l.z) < c.spec[0] * .5 + .3 and absf(l.y) < 2
@@ -495,7 +499,7 @@ func hours(k: String) -> String:
 	var a: Array = hrs(k); var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
 	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
 	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
-const ICON := {exit = "exit", cabin = "car", fixer = "wrench", petrol = "car", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
+const ICON := {exit = "exit", cabin = "car", fixer = "wrench", petrol = "car", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
 	telly = "relax", fridge = "cook", phoneshop = "shop", bikeshop = "shop", paper = "paper", geton = "bike", getoff = "exit", broken = "wrench", carboot = "boot", carwindow = "smash", bootown = "boot", chop = "cash", chatin = "talk", aboutbiz = "biz", keys = "key", shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
 static func icon_for(act: String) -> String:
 	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
@@ -596,6 +600,7 @@ func _context() -> void:
 		if Motors.at_pump(self, player.car): o.append(["FILL UP", "petrol", null, UI.ACID, G.gbp(Motors.fill_cost(self, player.car)) + " to fill it"])
 		if absf(player.car.speed) < .6 and (Motors.fuel(self, player.car) <= 0.0 or player.car == my_car and G.s.car.get("broke", false)): o.append(["IT WON'T GO", "stranded", null, UI.CORAL])
 	elif rides.on: pass
+	elif not Settle.on.is_empty(): o = Settle.ctx(self)
 	elif inside:
 		var b = null; var bd := 99.0
 		var at = inside.room_at(pp - IN)

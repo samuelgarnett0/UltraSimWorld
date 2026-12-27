@@ -14,6 +14,7 @@ const REST := {
 	ra = Vector3(.202, .915, -.034), rp = Vector3(.45, 0, 1), rf = Vector3(-.10, -1, -.16), rn = Vector3(-1, .08, .45), rc = LOOSE,
 	la = Vector3(-.198, .912, -.022), lp = Vector3(-.45, 0, 1), lf = Vector3(.10, -1, -.16), ln = Vector3(1, .08, .45), lc = LOOSE,
 	rt = Vector3(.080, .088, .012), rk = Vector3(.12, 0, -1), ro = Vector3(0, -.12, 0), lt = Vector3(-.115, .088, -.070), lk = Vector3(-.34, 0, -1), lo = Vector3(0, .34, 0)}
+const W1 := 1.08 # how high the guitar strap's bone is
 const POCKET_L := {la = Vector3(-.176, .952, -.052), lp = Vector3(-.85, 0, .9), lf = Vector3(.26, -1, -.24), ln = Vector3(1, .2, .45), lc = Vector3(.3, .3, -.06)}
 const POCKET_R := {ra = Vector3(.176, .952, -.052), rp = Vector3(.85, 0, .9), rf = Vector3(-.26, -1, -.24), rn = Vector3(-1, .2, .45), rc = Vector3(.3, .3, -.06)}
 
@@ -44,6 +45,25 @@ static func score(n: String) -> Dictionary:
 					else: k.lt = f; k.lo = v(pit, .05, 0); k.lk = v(-.10, .1, -1)
 				keys.append([float(i) / N, k])
 			return {len = 1.0, loop = true, world = true, br = 0.0, keys = keys}
+		"getin", "getout": # beside an open car door on his left: duck, left leg over the sill, down on to the seat, right leg in after it. Out again is the same thing backwards
+			var K := [
+				[.0, also(REST, {})],
+				[.20, {hp = v(-.02, -.05, .02), hr = v(-.12, .05, .04), sp = v(-.16, .05, .06), ch = v(-.14, .08, .04), hd = v(-.16, .12, 0), lt = v(-.24, .34, -.20), lk = v(-.25, .1, -1), lo = v(.05, .1, 0), la = v(-.26, 1.12, -.36), lp = v(-.8, -.4, .4), lf = v(-.1, -.1, -1), ln = v(.1, -1, .1), lc = GRIP, ra = v(.34, 1.16, -.10), rp = v(.8, -.4, .5), rf = v(.3, .3, -.9), rn = v(0, -1, 0), rc = GRIP}],
+				[.44, {hp = v(-.03, -.24, .06), hr = v(-.06, .02, .02), sp = v(-.26, .03, .06), ch = v(-.20, .05, .03), hd = v(-.20, .05, 0), lt = v(-.18, .24, -.46), lo = v(.12, .05, 0), rt = v(.22, .12, -.06), rk = v(.30, .1, -1), la = v(-.18, 1.02, -.46), ra = v(.36, 1.00, -.12)}],
+				[.66, {hp = v(0, -.40, .04), hr = v(.02, 0, 0), sp = v(-.12, 0, 0), ch = v(-.10, 0, 0), hd = v(-.06, 0, 0), lt = v(-.12, .22, -.62), lo = v(.25, 0, 0), rt = v(.20, .36, -.42), rk = v(.25, .3, -1), ro = v(.1, -.1, 0), ra = v(.26, .98, -.34), rf = v(-.1, 0, -1)}],
+				[.92, {hp = v(0, -.44, .0), hr = v(.02, 0, 0), sp = v(-.04, 0, 0), ch = v(-.05, 0, 0), hd = v(.0, 0, 0), lt = v(-.11, .26, -.66), rt = v(.11, .26, -.66), rk = v(.12, .2, -1), lk = v(-.12, .2, -1), ro = v(.3, 0, 0), lo = v(.3, 0, 0), la = v(-.17, 1.00, -.44), lp = v(-.7, -.7, .4), lf = v(.1, .3, -1), ln = v(.9, -.3, 0), ra = v(.17, 1.00, -.44), rp = v(.7, -.7, .4), rf = v(-.1, .3, -1), rn = v(-.9, -.3, 0), rc = GRIP, lc = GRIP}]]
+			if n == "getin": return {len = .92, loop = false, br = 0.0, keys = K}
+			var full := {}; var Q := [] # every moment written out whole, so it can be read from the other end
+			for k in K: full = also(full, k[1]); Q.push_front([snappedf(.92 - float(k[0]), .001), full])
+			return {len = .92, loop = false, br = 0.0, keys = Q}
+		"guitar": # stood with it on a strap: the right hand strums over the hole, the left changes chord up and down the neck
+			var X := Transform3D(Props.GUITAR.basis, Props.GUITAR.origin + v(0, W1, 0)); var K := []; var chord := [-.47, -.47, -.40, -.52]
+			for i in 17:
+				var t := i * .15; var dn := i % 2 == 0; var ac := .058 if i % 8 in [0, 1, 4, 5] else .036; var c: float = chord[(i / 4) % 4]; var sw := sin(i / 16.0 * TAU)
+				K.append([t, {hp = v(.02 * sw, -.012, 0), hr = v(.01, .04 + .03 * sw, .02 * sw), sp = v(-.02, 0, -.02 * sw), ch = v(-.05, .02 * sw, 0), hd = v(-.24 + .05 * sin(i / 8.0 * TAU), .22, .05 * sw),
+					ra = X * v(.085, .030 + (ac if dn else -ac * .5), -.098), rp = v(.9, -.1, .5), rf = X.basis * v(-.80, -.60 + (.12 if dn else -.12), .06), rn = X.basis * v(.05, .05, 1), rc = v(.35, .55, .10),
+					la = X * v(c, -.092, .012), lp = v(-.5, -1, .1), lf = X.basis * v(.20, .52, -.83), ln = X.basis * v(.05, .84, .52), lc = v(.95, 1.15, .10)}])
+			K[16][1] = K[0][1]; return {len = 2.4, loop = true, br = 0.0, world = true, keys = [[0.0, also(REST, K[0][1])]] + K.slice(1)}
 		"window": # sat on the bus, head turned to the glass, hands in his lap
 			var S := {hp = v(0, -.355, .06), hr = v(.10, .04, 0), sp = v(.03, .05, .02), ch = v(-.05, .14, .03), hd = v(-.04, .62, .05), ra = v(.085, .660, -.215), rp = v(.9, -.4, .7), rf = v(-.62, -.30, -.72), rn = v(-.30, -.94, .10), rc = v(.35, .45, .30), la = v(-.080, .650, -.180), lp = v(-.9, -.4, .7), lf = v(.55, -.32, -.77), ln = v(.30, -.94, .10), lc = v(.35, .45, .30), rt = v(.120, .088, -.360), rk = v(.16, .25, -1), ro = v(0, -.16, 0), lt = v(-.110, .088, -.430), lk = v(-.12, .25, -1), lo = v(0, .12, 0)}
 			return {len = 12.0, loop = true, br = 1.0, keys = [[.0, also(REST, S)], [2.4, {hd = v(-.02, .70, .06)}], [4.2, {hd = v(-.03, .66, .07), ch = v(-.055, .15, .035)}], [5.4, {hd = v(-.20, .16, .01), ch = v(-.07, .08, .01)}], [6.6, {hd = v(-.22, .12, .0), ra = v(.080, .668, -.222)}], [7.8, {hd = v(-.02, .50, .03), ch = v(-.045, .12, .03), ra = v(.085, .660, -.215)}], [9.6, {hd = v(-.03, .64, .06), ch = v(-.05, .14, .03)}]]}
@@ -283,7 +303,7 @@ static func arm(K: Dictionary, i := 0) -> Dictionary:
 	var o := solve(P); var sx := 1.0 if i == 0 else -1.0; var r := {}; for b in [5, 6, 7]: r[b + i * 3] = (o[b + i * 3] as Basis).get_euler()
 	r[5 + i * 3] -= v(0, 0, sx * .17); return r
 
-const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "cycle", "cycle2", "cycle3", "mount", "fp", "window"]
+const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "cycle", "cycle2", "cycle3", "mount", "fp", "window", "getin", "getout", "guitar"]
 static func into(lib: AnimationLibrary) -> void:
 	for n in CLIPS:
 		if lib.has_animation(n): lib.remove_animation(n)

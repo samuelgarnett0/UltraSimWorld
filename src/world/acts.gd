@@ -95,8 +95,20 @@ func _do(act: String, d) -> void:
 		"portfolio": await portfolio()
 		"bank": await bank()
 		"jobs": await jobs()
-		"sleep": await sleep(a)
-		"relax": await relax(a)
+		"sleep":
+			if not await Settle.to(w, a, d, ""): await sleep(a)
+		"relax":
+			if (a in Settle.SOFAS or a == "guitar") and await Settle.to(w, a, d, ""): return
+			await relax(a)
+		"getup": await Settle.up(w)
+		"dolie": await Settle.lie(w)
+		"dosit": await Settle.sit(w)
+		"dosleep":
+			await sleep(Settle.on.item); await Settle.up(w)
+		"dotune":
+			G.add_xp("charisma", 30); G.s.needs.fun = minf(100, G.s.needs.fun + 10); await UI.pass_time("Practising the same four chords", 60, {fun = 7.0})
+		"dorelax": await feet_up(str(d))
+		"getout": await CarDoor.get_out(w)
 		"washself":
 			var fine: float = DB.FURN[a][5]; G.s.needs.hygiene = 100.0; G.s.needs.fun = minf(100, G.s.needs.fun + fine * .4); Au.play("good"); await UI.pass_time("Having a wash" if fine < 10 else "A long, smug bath", 20 + fine * .6, {hygiene = 0.0})
 		"safe": await safe()
@@ -285,6 +297,10 @@ func sleep(item: String) -> void:
 	m = minf(m, 1080.0)
 	for f in w.inside.get("layout"): cosy += DB.FURN[f[0]][5]
 	await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()])
+func feet_up(what: String) -> void:
+	var f: Array = DB.FURN.get(Settle.on.get("item", ""), DB.FURN.sofa)
+	if what == "nap": await UI.pass_time("Twenty minutes. Honest", 60, {energy = 9.0}); return
+	G.s.needs.fun = minf(100, G.s.needs.fun + 14 + f[5] * .7); await UI.pass_time("Whatever's on" if what == "telly" else "Doing nothing, beautifully", 60, {fun = 9.0 if what == "telly" else 6.0, energy = 1.5})
 func relax(item: String) -> void:
 	var f: Array = DB.FURN[item]; if Folk.perk("artist"): G.s.needs.fun = minf(100, G.s.needs.fun + 6)
 	if item == "console" or item == "pool": var sc := await Mini.play("pick", {rounds = 4, title = f[0], sub = "Tap in the zone"}); G.s.needs.fun = minf(100, G.s.needs.fun + sc * 15)
@@ -420,14 +436,14 @@ func loot(it: String, d: Dictionary) -> void:
 func car(it: Node3D) -> void:
 	var inf := Motors.info(w, it); if inf.fob and not inf.held and not inf.mine and not (it is Car and it.mode != "parked"): UI.toast("Keyless. Without its fob it isn't going anywhere.", UI.MUTE); return
 	var c: Car = w.parking.real(it) if it is Parking.Stood else it
-	if c.owned or c == w.my_car: w.enter(c); return
-	if inf.held: Au.play("beep", 1.4, -6); Motors.used(inf.k); w.enter(c); G.commit("Vehicle theft", .4, false); return
+	if c.owned or c == w.my_car: await CarDoor.get_in(w, c); return
+	if inf.held: Au.play("beep", 1.4, -6); Motors.used(inf.k); await CarDoor.get_in(w, c); G.commit("Vehicle theft", .4, false); return
 	if c.mode == "parked":
 		var sc := await Mini.play("lock", {rounds = (2 if G.lvl("driving") >= 20 else 3) + int(inf.lock), zone = .14 + G.lvl("driving") * .002, title = "Hot-wire", sub = "Break the steering lock, then the wires" if inf.lock else ""})
 		if sc < .5: UI.toast("The alarm's going.", UI.CORAL); w.crime("Attempted vehicle theft", .8, 30); Au.play("alarm"); return
 		w.crime("Vehicle theft", 1.4, 22)
 	else: w.crime("Carjacking", 2.4, 34); w.panic(c.global_position, 20)
-	c.owned = c == w.my_car; w.enter(c); G.add_xp("driving", 20)
+	c.owned = c == w.my_car; await CarDoor.get_in(w, c); G.add_xp("driving", 20)
 func holdup(k: String) -> void:
 	var hd := Trades.hold(k); if hd.is_empty(): UI.toast("Nothing in the till worth having.", UI.MUTE); return
 	var uid := str(w.in_place.get("uid", k)); var need: int = hd[0]
