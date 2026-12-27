@@ -217,7 +217,8 @@ func _traffic(dt: float) -> void:
 	var pp := player.global_position if not player.car else player.car.global_position; var block: Array = cars + [player.car if player.car else player]
 	if my_car: block.append(my_car)
 	for p in pcars: if p.visible: block.append(p)
-	block.append_array(buses.blockers())
+	block.append_array(buses.blockers()); block.append_array(parked)
+	for p in peds: if p.visible and p.global_position.y < -.04: block.append(p) # anyone in the road
 	var lot := motors()
 	for i in cars.size():
 		var c: Car = cars[i]; if c.mode == "player": continue
@@ -252,6 +253,7 @@ func refresh_car() -> void: # the car you own waits near home
 	p += o * 1.0; p.y = Town.height(p.x, p.z); my_car.global_position = p; my_car.rotation.y = atan2(-o.z, o.x)
 
 # ---------------------------------------------------------------- driving
+const SHUNT := ["My car! That's my actual car!", "I've only just finished paying for that!", "Do you want to swap details, or shall I just cry?", "Brakes, mate! They're the middle one!", "That's coming out of your insurance.", "I had the cat in here!", "Oh, brilliant. Brilliant start to the day.", "Who taught you to drive?", "Right in the bumper. Right in it."]
 func enter(c: Car) -> void:
 	player.car = c; c.mode = "player"; c.was_v = c.speed; if c.driver: c.driver.queue_free(); c.driver = null
 	player.h.flex.stop(); player.h.hold(""); player.h.play("drive"); _sat(c); player.collision_layer = 0; player.collision_mask = 0; cam_yaw = c.rotation.y; Au.play("door"); UI.pad.tip("Right thumb: GO and STOP. Left thumb steers.", 4) if not G.s.flags.has("drove") else null; G.s.flags.drove = true
@@ -267,6 +269,8 @@ func _drive(dt: float) -> void:
 	var c := player.car; var p := UI.pad; c.steer_in = p.move.x; c.throttle = 1.0 if p.held.has("gas") else 0.0; c.brake = 1.0 if p.held.has("brake") else 0.0; c.hand = p.held.has("hand") or p.held.has("jump")
 	var imp := c.drive_step(dt, G.lvl("driving")); player.global_position = c.global_position; _sat(c); c.lights(dn_night())
 	if c.bump > .05: Au.play("step", .55, linear_to_db(clampf(c.bump * 5.0, .1, 1))); kick(clampf(c.bump * .5, 0, .12)); c.speed *= 1.0 - clampf(c.bump * .30, 0, .12)
+	if imp > 3.0:
+		for q in cars: if q.mode == "traffic" and q.shaken < 3.0 and q.global_position.distance_to(c.global_position) < 6.5: q.bumped(q.global_position - c.global_position, imp); bark(q, SHUNT.pick_random(), 2.6); break
 	if imp > 5: birds.startle(c.global_position, 25.0)
 	if imp > 5: kick(clampf(imp * .02, .05, .4)); Au.play("crash", 1.0, linear_to_db(clampf(imp / 18.0, .2, 1)))
 	if imp > 14: player.hurt(imp * .5, c.global_position)

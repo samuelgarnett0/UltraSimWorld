@@ -683,3 +683,36 @@ func t_bus() -> void: # wait, board, choose a stop, ride, get off; missed buses;
 	# no money, and changing his mind
 	B.at = i; w.place(S.p - S.out * .9); B.arrive_way(i); B._put(B.cum[-1], true); B._show(true); B.st = "stand"; B.t = 9.0; B.door = 1.0; B.door_to = 1.0; G.s.cash = 0.0; G.s.bank = 0.0; UI.auto = [j, 0, 0, 0]; await B.board(); await wait(.2); ok(w.player.global_position.distance_to(S.p) < 4.0 and w.player.collision_layer == 2, "bus: no fare, no ride", w.player.global_position)
 	UI.auto = [-1]; B.st = "stand"; await B.board(); ok(w.player.global_position.distance_to(S.p) < 4.0 and not w.blocked(), "bus: change your mind and get off"); G.s.cash = 50.0; UI.auto = []
+
+func t_traffic() -> void: # drivers: smooth, no crashes, stop for people, go round what won't move, take turns
+	await street(); w.place(Vector3(-96, 0, -150)); var hist := {}; var over := 0; var jerk := 0; var still := 0; var n_ := 0; var trip := {}; var worst := 0.0; w.dn.rainy = 0.0; G.s.min = 700.0; G.s.day = 2
+	for q in w.cars: w._respawn_car(q, true); trip[q] = 0.0; hist[q] = [q.speed, q.global_position]
+	for step in 60 * 45:
+		await get_tree().process_frame
+		for q: Car in w.cars:
+			if q.mode != "traffic": continue
+			n_ += 1; var dt := get_process_delta_time(); var a: float = (q.speed - hist[q][0]) / dt; if absf(a) > 6.0:
+				jerk += 1; if jerk % 60 == 1 and jerk < 600: print("LOG brake ", q.type, " a ", snappedf(a, .1), " v ", q.speed, " gap ", q.gap, " lead ", q.lead, " for ", q.ahead, " own ", q.own, " ts ", q.ts, " bend ", q.bend, " side ", [q.side, q.side_to], " turn ", q.turn)
+			if q.speed < .2: still += 1
+			var m: float = q.global_position.distance_to(hist[q][1]); if m < 3.0: trip[q] += m; if m - maxf(q.speed, hist[q][0]) * dt > .12: print("LOG jump ", m, " ", q.type, " ts ", q.ts, " bend ", q.bend, " turn ", q.turn, " side ", q.side)
+			if m < 3.0: worst = maxf(worst, m - maxf(q.speed, hist[q][0]) * dt)
+			hist[q] = [q.speed, q.global_position]
+			for o: Car in w.cars: if o != q and o.mode == "traffic" and o.get_index() > q.get_index() and o.global_position.distance_to(q.global_position) < 4.6:
+				var r := q.global_transform.affine_inverse() * o.global_position; if absf(r.x) < 1.55 and absf(r.z) < 3.4: over += 1; if over < 4: print("LOG overlap ", q.type, " ", o.type, " ", q.global_position.round(), " ", r, " ", [q.speed, o.speed, q.own, o.own, q.side, o.side, q.ts, q.bend])
+	var tot := 0.0; for q in trip: tot += trip[q]
+	ok(over < 30, "drivers: they don't drive into each other", over); ok(float(jerk) / n_ < .01, "drivers: hard braking is rare", float(jerk) / n_); ok(float(still) / n_ < .35, "drivers: mostly moving", float(still) / n_); ok(tot / trip.size() > 150.0, "drivers: they get about", tot / trip.size()); ok(worst < .12, "drivers: no jumps", worst)
+	# somebody stood in the road
+	var c: Car = w.cars[0]; for q in w.cars.slice(1): q.global_position = Vector3(0, -80, 0); q.mode = "off"
+	var a := w.town.nearest_node(Vector3(-100, 0, -140)); var b := w.town.nearest_node(Vector3(-100, 0, -40)); c.enter_traffic(w.town, a, b, .15); c.visible = true; c.speed = 8.0; var d: Vector3 = (w.town.nodes[b] - w.town.nodes[a]).normalized(); var st: Vector3 = c._pt(c.ts + 26.0); st.y = Town.height(st.x, st.z); w.place(st); var hp0: float = G.s.hp; var t := 0.0
+	while t < 5.0: await wait(.1); t += .1
+	var gap := c.global_position.distance_to(w.player.global_position); ok(c.speed < .3 and gap > 3.0 and gap < 9.0 and G.s.hp >= hp0 - .5, "drivers: stops for you", [c.speed, gap, G.s.hp, hp0]); t = 0.0
+	while t < 22.0 and (c.global_position - st).dot(d) < 7.0: await wait(.2); t += .2
+	ok((c.global_position - st).dot(d) > 6.0 and G.s.hp >= hp0 - .5, "drivers: gives up and goes round you", [(c.global_position - st).dot(d), G.s.hp, t]); t = 0.0
+	while t < 5.0: await wait(.2); t += .2
+	ok(absf(c.side) < .3 or c.ts > c.bend[0] - 10.0, "drivers: comes back to its own side", [c.side, c.side_to])
+	# a wreck in the lane
+	w.place(Vector3(-96, 0, -92)); c.enter_traffic(w.town, a, b, .15); c.speed = 8.0; var k := Car.make("van"); w.add_child(k); k.town = w.town; k.mode = "parked"; st = c._pt(c.ts + 24.0); st.y = Town.height(st.x, st.z); k.global_position = st; k.rotation.y = c.rotation.y + .18; w.parked.append(k); t = 0.0; var close := 99.0
+	while t < 20.0 and (c.global_position - st).dot(d) < 9.0: await wait(.1); t += .1; close = minf(close, c.global_position.distance_to(k.global_position))
+	ok((c.global_position - st).dot(d) > 8.0 and close > 1.9, "drivers: goes round a wreck", [(c.global_position - st).dot(d), close, t, c.side, c.held]); w.parked.erase(k); k.queue_free()
+	# being shunted
+	c.enter_traffic(w.town, a, b, .1); c.speed = 6.0; await wait(.3); c.bumped(Vector3.RIGHT, 8.0); await wait(1.5); ok(c.speed < .2 and c.shaken > 0.0, "drivers: stops after a crash", [c.speed, c.shaken]); await wait(12.0); ok(c.speed > 1.0 and c.offs.length() < 1.5, "drivers: carries on afterwards", [c.speed, c.offs])

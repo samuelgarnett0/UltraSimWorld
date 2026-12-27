@@ -109,35 +109,100 @@ func crew(d: float) -> void:
 	if driver == null and d < 26.0: var dv := Human.make(_face(), 1); dv.close_ok = false; set_driver(dv)
 	if driver and is_instance_valid(driver): driver.visible = d < 32.0
 
-func enter_traffic(tw: Town, a: int, b: int, tt: float) -> void:
-	town = tw; mode = "traffic"; node_a = a; node_b = b; elen = town.nodes[a].distance_to(town.nodes[b]); t = tt * elen; cruise = randf_range(7.5, 11.5); _lane()
+# ------------------------------------------------------------ somebody else at the wheel
+## Traffic follows a line down its own side of the road and round the corners. The driver looks along that line for anything in the way, keeps a gap to
+## the car in front, takes turns at junctions, stops for people, and goes round a car that isn't going to move.
+const LANE := 1.25
+static var claims := {}      # junction -> the cars going through it
+var trk := PackedVector3Array(); var tcum := PackedFloat32Array(); var ts := 0.0; var bend := [0.0, 0.0]; var turn := 0.0; var node_c := -1
+var gap := 99.0; var lead := 0.0; var ahead: Node3D; var look_t := 0.0; var side := 0.0; var side_to := 0.0; var own := false; var out_of := -1; var queue := 0.0; var held := 0.0; var shaken := 0.0; var offs := Vector3.ZERO; var knock := Vector3.ZERO
 
-func _lane() -> void:
-	var a: Vector3 = town.nodes[node_a]; var b: Vector3 = town.nodes[node_b]; var d := (b - a).normalized(); var l := Vector3(d.z, 0, -d.x) * 1.6
-	var p := a + d * t + l; p.y = Town.height(p.x, p.z); global_position = p; rotation.y = atan2(-d.x, -d.z)
+func enter_traffic(tw: Town, a: int, b: int, tt: float) -> void:
+	_let_go(); town = tw; mode = "traffic"; node_a = a; node_b = b; elen = town.nodes[a].distance_to(town.nodes[b]); t = tt * elen; cruise = randf_range(8.0, 11.0); side = 0.0; side_to = 0.0; shaken = 0.0; offs = Vector3.ZERO; knock = Vector3.ZERO; held = 0.0; gap = 99.0; own = false; look_t = randf() * .1
+	var d: Vector3 = (town.nodes[b] - town.nodes[a]).normalized(); _plan(town.nodes[a] + Vector3(d.z, 0, -d.x) * LANE); ts = minf(t, bend[0]); _ride(0.0)
+func _let_go() -> void:
+	for k in [node_b, out_of]: if claims.has(k): claims[k].erase(self)
+	out_of = -1
+func _plan(from: Vector3) -> void: ## from here to the end of this road, round the corner and a little way up the next
+	var A: Vector3 = town.nodes[node_a]; var B: Vector3 = town.nodes[node_b]; var opts: Array = town.tadj[node_b].filter(func(x): return x != node_a); node_c = node_a if opts.is_empty() else opts.pick_random()
+	var C: Vector3 = town.nodes[node_c]; var d1 := B - A; d1.y = 0; d1 = d1.normalized(); var d2 := C - B; d2.y = 0; d2 = d2.normalized(); var l1 := Vector3(d1.z, 0, -d1.x) * LANE; var l2 := Vector3(d2.z, 0, -d2.x) * LANE; turn = d1.x * d2.z - d1.z * d2.x; var P := PackedVector3Array([from]); var n0 := 0
+	if d1.dot(d2) < -.8: # the end of the road: round in a circle
+		P.append(B + l1 - d1 * 4.0); n0 = 1; var M := B - d1 * 4.0; for q in range(1, 9): var a := q / 8.0 * PI; P.append(M + l1 * cos(a) * lerpf(1.0, 1.0, a) + d1 * sin(a) * 3.0)
+	elif absf(turn) < .12: var k := clampf((B + l1 - from).dot(d1) * .5, .5, 6.0); P.append(B + l1 - d1 * k); n0 = 1; P.append(B + l2 + d2 * 6.0)
+	else:
+		var r := (B + l2) - (B + l1); var X := B + l1 + d1 * ((r.x * d2.z - r.z * d2.x) / turn); var R := minf(6.0 if turn < 0.0 else 8.0, maxf(1.2, (X - from).dot(d1) - .6)); P.append(X - d1 * R); n0 = 1
+		for q in range(1, 11): var u := q / 10.0; P.append((X - d1 * R).lerp(X, u).lerp(X.lerp(X + d2 * R, u), u))
+	var n1 := P.size() - 1; P.append(P[n1] + d2 * 24.0); trk = P; tcum = PackedFloat32Array([0.0]); for q in range(1, P.size()): tcum.append(tcum[-1] + P[q].distance_to(P[q - 1]))
+	bend = [tcum[n0], tcum[n1]]; own = false; queue = 0.0
+func _pt(x: float) -> Vector3:
+	x = clampf(x, 0.0, tcum[-1]); var i := clampi(tcum.bsearch(x), 1, trk.size() - 1); return trk[i - 1].lerp(trk[i], (x - tcum[i - 1]) / maxf(.001, tcum[i] - tcum[i - 1]))
+func _dir(x: float) -> Vector3: var h: float = spec[0] * .3; var d := _pt(x + h) - _pt(x - h); d.y = 0; return d.normalized()
+
+## What is on the line between here and there? Gives [distance from the bumper, how fast it is moving away, what]. sh = that many metres to the right of our lane
+func _scan(bl: Array, from: float, to: float, sh: float, slack := .10) -> Array:
+	var l := []; var c := _pt((from + to) * .5); var rr := (to - from) * .5 + 5.0; rr *= rr
+	for o in bl: if o != self and is_instance_valid(o) and o.visible: var r: Vector3 = o.global_position - c; if absf(r.y) < 2.5 and r.length_squared() < rr: l.append(o)
+	if l.is_empty(): return [99.0, 0.0, null]
+	var hw: float = spec[1] * .5; var spots := []
+	for o in l:
+		if o is Car: var f: Vector3 = o.global_basis.z * o.spec[0] * .33; for k: float in [-1.0, 0.0, 1.0]: spots.append([o.global_position + f * k, o.spec[1] * .5 + hw + slack, o, Vector3.ZERO])
+		else: spots.append([o.global_position, hw + (.60 if o is CharacterBody3D else .5), o, o.velocity if o is CharacterBody3D else Vector3.ZERO])
+	var s := from
+	while s < to:
+		var d := _dir(s); var p := _pt(s) + Vector3(-d.z, 0, d.x) * sh; var when := clampf((s - ts) / maxf(speed, 2.5), 0.0, 1.3)
+		for q in spots:
+			var r: Vector3 = q[0] - p; r.y = 0; var hit: bool = r.length_squared() < q[1] * q[1]
+			if not hit and q[3] != Vector3.ZERO: r += q[3] * when; r.y = 0; hit = r.length_squared() < q[1] * q[1] # walking out into the road
+			if hit: # exactly where along the line it begins, so the gap shrinks evenly and nobody brakes in jerks
+				var o: Node3D = q[2]; var al := r.dot(d); var ac := r.length_squared() - al * al; var s1 := s + al - sqrt(maxf(0.0, q[1] * q[1] - ac)); return [maxf(s1, s - 1.3) - ts - spec[0] * .5, maxf(0.0, o.speed * -o.global_basis.z.dot(d)) if o is Car else float(o.get_meta("v", 0.0)), o]
+		s += 1.2
+	return [99.0, 0.0, null]
+func _claim() -> bool: # one road at a time through a junction, or two cars passing straight across from each other
+	var l: Array = claims.get_or_add(node_b, []); for i in range(l.size() - 1, -1, -1): if not is_instance_valid(l[i]) or l[i].mode != "traffic" or (l[i].node_b != node_b and l[i].out_of != node_b): l.remove_at(i)
+	for q: Car in l: if q != self and (q.out_of == node_b or q.node_a != node_a) and not (q.out_of != node_b and absf(turn) < .12 and absf(q.turn) < .12 and q.node_a == node_c) and queue < 9.0: return false
+	if not l.has(self): l.append(self)
+	return true
+func idle_thing(o: Node3D) -> bool: return o != null and (o is Car and (o.mode == "parked" or o.shaken > 0.0 or (o.mode == "player" and absf(o.speed) < .3)) or not o is Car and o.get_meta("v", 0.0) == 0.0)
 
 func traffic_step(dt: float, blockers: Array) -> void:
-	var a: Vector3 = town.nodes[node_a]; var b: Vector3 = town.nodes[node_b]; var d := (b - a).normalized()
-	var want := cruise; var f := -global_basis.z
-	if elen - t < 14.0: want = minf(want, 4.5)
-	for o in blockers: # anything ahead in our lane
-		if o == self or not is_instance_valid(o): continue
-		var r: Vector3 = o.global_position - global_position; var ahead := r.dot(f)
-		if ahead > 0.0 and ahead < 4.0 + speed * 1.1 and absf(r.dot(global_basis.x)) < 1.7 and absf(r.y) < 2.0: want = minf(want, maxf(0.0, (ahead - 4.6) * 1.3)); if ahead < 5.0: want = 0.0
-	braking = want < speed - .4; acc = acc.lerp(Vector2(0, (2.5 if want > speed + .3 else (-6.0 if braking else 0.0))), 1.0 - exp(-dt * 5.0)); speed = move_toward(speed, want, (3.4 if want > speed else 11.0) * dt); stuck = stuck + dt if speed < .3 else 0.0
-	t += speed * dt
-	if t >= elen - 3.0:
-		var opts := []
-		for x in town.tadj[node_b]: if x != node_a: opts.append(x)
-		if opts.is_empty(): opts = [node_a]
-		var nx: int = opts.pick_random(); node_a = node_b; node_b = nx; elen = town.nodes[node_a].distance_to(town.nodes[node_b]); t = 3.0
-		a = town.nodes[node_a]; b = town.nodes[node_b]; d = (b - a).normalized()
-	var l := Vector3(d.z, 0, -d.x) * 1.6; var p := a + d * t + l
-	var pos := global_position.lerp(p, 1.0 - exp(-dt * 7.0)); pos.y = Town.height(pos.x, pos.z)
-	var mv := pos - global_position; global_position = pos
-	if mv.length() > .004: rotation.y = lerp_angle(rotation.y, atan2(-mv.x, -mv.z), 1.0 - exp(-dt * 6.0))
-	_spin(dt, -angle_difference(rotation.y, atan2(-d.x, -d.z)) * .8)
-	if near: acc.x = lerpf(acc.x, -angle_difference(rotation.y, atan2(-d.x, -d.z)) * speed * 1.4, dt * 4.0); _springs(dt)
+	var hl: float = spec[0] * .5; look_t -= dt
+	if look_t <= 0.0:
+		var every := .10 if near else .25; look_t = every; var q := _scan(blockers, ts + hl * .7, ts + hl + 6.0 + speed * 2.4, side_to, .10 if side_to == 0.0 else -.05); gap = maxf(0.0, q[0]); lead = q[1]; ahead = q[2]
+		if side_to > 0.0 and _scan(blockers, ts - hl - 1.5, ts + hl + 7.0, 0.0)[2] == null: side_to = 0.0 # past it: back to our own side
+		if speed < .3 and gap < 5.0 and idle_thing(ahead): held += every
+		elif gap > 7.0: held = 0.0
+		if side_to > 0.0 and held > 6.0: side_to = 0.0; held = -4.0
+		if side_to == 0.0 and held > (2.0 if ahead is Car else 5.0) and shaken <= 0.0 and (ts < bend[0] - 12.0 or ts > bend[1] or held > 9.0) and _scan(blockers, ts + hl * .5, ts + hl + 24.0, 2.6, -.05)[2] == null: side_to = 2.6; held = 0.0; gap = 99.0
+		if not own and ts < bend[0] and bend[0] - ts < 17.0: own = _claim(); queue += every if not own and bend[0] - ts < 3.0 else 0.0
+	else: gap = maxf(0.0, gap - (speed - lead) * dt)
+	var want := cruise; var vc := cruise * .9 if absf(turn) < .12 else (4.7 if turn < 0.0 else 5.6)
+	if ts < bend[1]: want = minf(want, sqrt(vc * vc + 3.4 * maxf(0.0, bend[0] - ts)))
+	if side_to > 0.0 or side > .5: want = minf(want, 5.0)
+	var g := gap; var v1 := lead; var s0 := 3.4 if idle_thing(ahead) else 1.8
+	if not own and ts < bend[0] and bend[0] - ts + s0 < g: g = bend[0] - ts + s0; v1 = 0.0
+	var star := s0 + maxf(0.0, speed * .9 + speed * (speed - v1) / 4.7); var a := 2.1 * (1.0 - pow(speed / maxf(want, .1), 4.0) - pow(star / maxf(g, .25), 2.0)); a = clampf(a, -8.0, 2.1)
+	if shaken > 0.0: shaken -= dt; a = -9.0; if shaken <= 0.0: held = 0.0
+	if g < s0 * .75: a = minf(a, -4.0)
+	speed = maxf(0.0, speed + a * dt); if speed < .12 and a < .15: speed = 0.0
+	braking = a < -.9 or speed < .1; acc.y = lerpf(acc.y, a if speed > .05 else 0.0, 1.0 - exp(-dt * 6.0)); stuck = stuck + dt if speed < .3 else 0.0
+	ts += speed * dt; t = ts
+	if out_of >= 0 and ts > 6.0 + hl and ts < bend[1]:
+		if claims.has(out_of): claims[out_of].erase(self)
+		out_of = -1
+	if ts > bend[1] + .3: # onto the next road
+		_let_go()
+		if own: out_of = node_b; claims.get_or_add(node_b, []).append(self)
+		var from := _pt(bend[1]); ts -= bend[1]; node_a = node_b; node_b = node_c; elen = town.nodes[node_a].distance_to(town.nodes[node_b]); _plan(from)
+	side = move_toward(side, side_to, dt * clampf(speed * .55, 0.0, 1.9)); offs += knock * dt; knock = knock.move_toward(Vector3.ZERO, 9.0 * dt); if speed > .8: offs = offs.move_toward(Vector3.ZERO, dt * speed * .16)
+	_ride(dt)
+func _ride(dt: float) -> void: # sit the car on its line
+	var d := _dir(ts); var pos := _pt(ts) + Vector3(-d.z, 0, d.x) * side + offs; pos.y = Town.height(pos.x, pos.z); var lean := (side_to - side) * .16 * clampf(speed * .4, 0, 1); var yaw := atan2(-d.x, -d.z) - clampf(lean, -.35, .35)
+	if dt <= 0.0: global_position = pos; rotation.y = yaw; return
+	global_position = pos; var y0 := rotation.y; rotation.y = lerp_angle(y0, yaw, 1.0 - exp(-dt * 9.0)); var curve := angle_difference(_yaw(ts), _yaw(ts + 3.0)); _spin(dt, clampf(curve * 1.1, -.6, .6) - lean)
+	if near: acc.x = lerpf(acc.x, angle_difference(y0, rotation.y) / dt * speed * .55, 1.0 - exp(-dt * 5.0)); _springs(dt)
+func _yaw(x: float) -> float: var d := _dir(x); return atan2(-d.x, -d.z)
+func bumped(dir: Vector3, k: float) -> void: ## somebody drove into them: shunted, stopped, hazards on
+	shaken = maxf(shaken, randf_range(5.0, 8.0) + k * .25); speed *= .15; dir.y = 0; knock = dir.normalized() * minf(k * .45, 6.0); hp = maxf(5.0, hp - k * 2.5); alarm = 0.0
 
 func drive_step(dt: float, skill := 1) -> float:
 	## Weight, grip and springs. The tyres can only do so much at once: turn too hard or yank the handbrake and the back steps out. Returns impact speed.
@@ -207,7 +272,7 @@ func rock(dir: Vector3, k: float) -> void:
 func _settle(dt: float) -> void: _springs(dt) # parked: just the springs
 func lights(night: float) -> void:
 	var on := night > .4 and mode != "parked"; beams.visible = on; var b := lamps.y; lamps.x = 1.0 if on else 0.0
-	if mode == "traffic": lamps.y = 1.0 if braking else 0.0
+	if mode == "traffic": lamps.y = 1.0 if (braking if shaken <= 0.0 else fmod(Time.get_ticks_msec() * .001, .8) < .4) else 0.0; if shaken > 0.0: lamps.x = maxf(lamps.x, lamps.y) # hazards
 	if lamps.x != _on or b != lamps.y: _on = lamps.x; _lamp()
 var near := true; var _on := -1.0; var braking := false
 

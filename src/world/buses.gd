@@ -118,7 +118,7 @@ func _pt(x: float) -> Vector3:
 func _road(i: int, side := 0.0) -> Vector3: var q: Dictionary = stops[i]; return q.bay - q.out * 0.0 + q.out * PULL + q.d * side # the middle of the road beside a stop
 func _put(x: float, snap := false) -> void: # the front axle is on the line, the back one follows it
 	s = x; var F := _pt(s); if snap: rear = F - (_pt(minf(s + 1.0, cum[-1])) - _pt(maxf(s - 1.0, 0.0))).normalized() * 5.0; if s < 5.0: var u := (_pt(2.0) - _pt(0.0)).normalized(); rear = F - u * 5.0
-	var h := F - rear; h.y = 0; h = h.normalized(); rear = F - h * 5.0; var c := F - h * 2.25; F.y = Town.height(F.x, F.z); rear.y = F.y; c.y = Town.height(c.x, c.z); b.global_position = c; b.rotation.y = atan2(-h.x, -h.z); body.global_transform = b.global_transform
+	var h := F - rear; h.y = 0; h = h.normalized(); rear = F - h * 5.0; var c := F - h * 2.25; F.y = Town.height(F.x, F.z); rear.y = F.y; c.y = Town.height(c.x, c.z); b.global_position = c; b.rotation.y = atan2(-h.x, -h.z); body.global_transform = b.global_transform; for q in [nose, b, tail]: q.set_meta("v", v)
 func arrive_way(i: int) -> void:
 	var q: Dictionary = stops[i]; var T := w.town; var z: int = q.e[0]; var pre := -1; var best := -9.0
 	for j: int in T.tadj[z]: if j != q.e[1]: var u: Vector3 = (T.nodes[z] - T.nodes[j]).normalized(); var k := absf(u.cross(q.d).y) + randf() * .3; if k > best: best = k; pre = j
@@ -196,7 +196,7 @@ func stop_menu(i: int) -> void: ## the timetable on the post
 func can_board(p: Vector3) -> bool: return st == "stand" and door > .6 and at >= 0 and (stops[at].p as Vector3).distance_to(p) < 3.6
 func board() -> void: ## up the step, tap the map, sit down, watch the town go by
 	if st != "stand": return
-	st = "held"; var i := at; var q: Dictionary = stops[i]; var p := w.player; var kerb: Vector3 = q.p - q.out * .35; p.collision_layer = 0; p.collision_mask = 0; await w.steps(kerb, clampf(p.global_position.distance_to(kerb) / 1.7, .2, 1.6)); var step := b.global_transform * Vector3(-.66, .36, -3.52)
+	st = "held"; w.player.h.flex.feet = false; var i := at; var q: Dictionary = stops[i]; var p := w.player; var kerb: Vector3 = q.p - q.out * .35; p.collision_layer = 0; p.collision_mask = 0; await w.steps(kerb, clampf(p.global_position.distance_to(kerb) / 1.7, .2, 1.6)); var step := b.global_transform * Vector3(-.66, .36, -3.52)
 	p.rotation.y = atan2(-q.out.x, -q.out.z); p.h.go(1.1); var tw := create_tween(); tw.tween_property(p, "global_position", step, .75); await tw.finished; p.h.play("idle"); Au.play("blip", 1.1, -6)
 	var j: int = await MapView.pick(w, stops, i)
 	if j >= 0 and not G.pay(FARE): await UI.talk("DRIVER", ["%s, mate. No? Then it's a nice evening for a walk." % G.gbp(FARE) if G.h() > 17.0 else "%s. No? Lovely day for a walk, then." % G.gbp(FARE)], {col = UI.BLUE}); j = -1
@@ -224,7 +224,7 @@ func ride(i: int, j: int) -> void:
 		_put(clampf(len_ * .30, 8.0, maxf(8.0, len_ - 60.0)), true); _seat(); w.fill_streets(); _open_cut(); d = 0.0; v = 8.6; var two := false
 		while d < 11.0 and not skip_ and s < len_ - 20.0:
 			var dt := await _beat(); d += dt; var bend := absf(angle_difference(b.rotation.y, atan2(-(_pt(s + 7.0) - _pt(s)).x, -(_pt(s + 7.0) - _pt(s)).z))); v = move_toward(v, lerpf(8.8, 4.6, smoothstep(.06, .5, bend)), dt * 3.0); _put(s + v * dt); _seat(); var X := bd.global_transform; var sway := Vector3(sin(d * 1.7) * .006, sin(d * 2.9) * .005, 0)
-			if d < 6.2: var a := Vector3(.46, 1.63, -.30) + sway + Vector3(-.035, 0, .012) * d; cam = [X * Transform3D(Basis.looking_at(Vector3(-1.02, 1.49, .10) - a), a), 46.0] # from across the aisle
+			if d < 6.2: var a := Vector3(-.34, 1.68, -.74) + sway + Vector3(-.012, 0, .014) * d; cam = [X * Transform3D(Basis.looking_at(Vector3(-1.06, 1.47, .26) - a), a), 50.0] # from the seat in front
 			else: var a := Vector3(-.30, 1.86, 1.22) + sway + Vector3(0, -.01, -.02) * d; cam = [X * Transform3D(Basis.looking_at(Vector3(-1.62, 1.42, -.9) - a), a), 54.0]; if not two: two = true # over his shoulder, out of the window
 		if not skip_: await _cut()
 	# 3. pulling in where he asked for
@@ -243,6 +243,7 @@ func _spot(l: Array, up: float, look: Vector3) -> Vector3: # the first place to 
 	return Vector3(l[0].x, Town.height(l[0].x, l[0].z) + up + .7, l[0].z)
 func _seat() -> void: # him, on the window seat
 	var p := w.player; p.global_transform = Transform3D(b.get_node("body").global_transform.basis.orthonormalized(), b.get_node("body").global_transform * SEAT); if p.h.cur != "window": p.h.flex.stop(); p.h.hold(""); p.h.play("window")
+	p.h.flex.feet = false # his feet are on the bus, not on the road under it
 func _beat() -> float: # the town carries on while the film runs
 	await get_tree().process_frame; var dt := minf(get_process_delta_time(), .05); door = move_toward(door, door_to, dt * 1.5); leaves(b, smoothstep(0, 1, door)); w._crowd(dt); w._traffic(dt); _roll(dt)
 	for q in w.cars: if q.mode == "traffic" and q.visible: var r: Vector3 = q.global_position - b.global_position; var l := r * b.global_basis; if absf(l.x) < 2.3 and l.z < 0.0 and l.z > -19.0: w._garage(w.cars.find(q)) # nothing in our way while we're filming
