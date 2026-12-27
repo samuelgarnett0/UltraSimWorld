@@ -702,3 +702,11 @@ func s_settle(w: World) -> void: # in and out of a car, then the sofa, the bed a
 		ref.o = (World.IN + Vector3(0, 2.1, 0) - P.global_position).normalized() * 2.5; ref.o.y = 1.75; for i in 30: await get_tree().process_frame
 		im.append(await _snap())
 	_strip(im, 4, "settle")
+
+func s_harm(w: World) -> void: # found on the pavement, the ambulance, coming round in the ward, being robbed
+	await street(w); w.live = true; G.s.min = 13 * 60.0; w.fill_streets(); for i in 20: await get_tree().process_frame
+	var P := w.player; var im := []; var q: Ped = w.peds[0]; q.reset(); q.fid = ""; q.visible = true; q.state = "walk"; q.global_position = P.global_position + Vector3(3, 0, 1); Harm.add("leg", 2); w.busyact = true; P.dead = true; P.h.flex.stop(); P.h.play("knock_b", 1.0, true); P.h.ap.seek(1.6, true)
+	var K := OS.get_environment("KEY")
+	if K == "ward": P.dead = false; w.harm._ward(false); await get_tree().create_timer(5.0).timeout; im.append(await _snap()); _strip(im, 1, "ward"); return
+	w.harm._found(q); await get_tree().create_timer(2.4).timeout; im.append(await _snap()); await get_tree().create_timer(3.4).timeout
+	w.harm._shut(); w.cam_hard = Callable(); w.harm._ambulance(); await get_tree().create_timer(4.2).timeout; im.append(await _snap()); _strip(im, 2, "harm")

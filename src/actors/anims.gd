@@ -3,7 +3,7 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], lie = [5.0, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
@@ -197,6 +197,9 @@ static func pose(n: String, t: float) -> Dictionary:
 			var p := gait("walk", t); p[8] = p[8] * .22 + v(.02, 0, -.04); p[9] = v(.08); p[1] += v(0, 0, -.035); p[2] += v(0, 0, -.03); return p
 		"walk_cold": # hands deep in pockets, shoulders up
 			var p := gait("walk", t); p[5] = v(-.10 + s * .03, .45, .16); p[6] = v(.78, 0, -.52); p[8] = v(-.10 - s * .03, -.45, -.16); p[9] = v(.78, 0, .52); p[2] += v(-.05); p[4] += v(-.06); return p
+		"walk_limp": # quick off the bad right leg, long and heavy on the good one
+			var tt := t + .055 * sin(TAU * t); var p := gait("walk", tt); var r := maxf(0.0, cos((tt - .3) * TAU)); var l := maxf(0.0, -cos((tt - .3) * TAU))
+			p[0] += v(-.05 * r, 0, .075 * r - .02 * l); p[1] += v(-.10 * r, 0, -.09 * r); p[2] += v(-.05 * r, 0, -.05 * r); p[4] += v(-.10 * r, 0, .05 * r); p[5] = p[5] * .35 + v(.10, 0, .10); p[6] += v(.30, 0, -.10); p[8] = p[8] * 1.15; p[12] = p[12] * .55; return p
 		"walk_sad":
 			var p := gait("walk", t); p[1] += v(-.09); p[2] += v(-.12); p[3] += v(-.10); p[4] += v(-.20); p[5] = p[5] * .55; p[8] = p[8] * .55; return p
 		"walk_detect": # sweeping the sand

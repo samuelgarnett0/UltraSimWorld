@@ -141,8 +141,13 @@ func bumped(dir: Vector3, k: float, by: Player) -> void:
 	if not state in ["walk", "chat", "static", "spot"]: return
 	if k > 1.8: stun = maxf(stun, 1.5); turn_to = by # stop and have it out
 	f.act("sorry" if nerve < .35 else (["shrug", "shake", "dust"].pick_random() if nerve < .75 else "rant"))
-	if nerve > .93 and k > 3.0 and not cop and fid == "" and state == "walk": state = "fight"; bark(["Right. Come on then."])
+	if nerve > .93 and k > 3.0 and not cop and fid == "" and state == "walk": state = "fight"; w.row.start(self, "them"); bark(["Right. Come on then."])
 
+## A shoulder brushed in passing. Hardly anybody says a word.
+func brushed(dir: Vector3, k: float, by: Player) -> void:
+	bump_t = 1.0; press = 0.0; var f := h.loosen(); f.active = true; var right := global_basis.x.dot(-dir) > 0.0; f.act("graze_r" if right else "graze_l", clampf(k / 3.0, .5, 1.0)); f.shove(dir, .30)
+	if randf() < .30: bark(["Sorry.", "Scuse me.", "Sorry, love.", "After you.", "Oops, sorry."] if nerve < .8 else ["Mind out.", "Plenty of room, mate."], 1.3)
+	elif randf() < .2: turn_to = by; f.act("back_look")
 ## Hit by a car: thrown the way it was going.
 func tossed(dir: Vector3, v: float) -> void:
 	dir.y = 0; dir = dir.normalized(); rotation.y = atan2(dir.x, dir.z); vel = dir * clampf(v * .55, 1.5, 8.0); h.loosen().stop(); h.play("knock_b", 1.15, true); st = 0.0; fall_f = false
@@ -191,7 +196,7 @@ func tick(dt: float) -> void:
 			elif h.cur in ["down", "knock_b"] and st > (1.7 if h.cur == "down" else 2.3): h.play("getup", 1.1, true); st = 1.7
 			elif (h.cur == "trip_up" and st > 2.35) or (h.cur == "getup" and st > 3.1):
 				state = "walk"; h.play("idle"); h.loosen().act("dust"); stun = 1.9; turn_to = pl
-				if nerve > .72 and not cop and fid == "" and d < 8: state = "fight"; bark(["Right. You're having it.", "Come here, you little shit."])
+				if nerve > .72 and not cop and fid == "" and d < 8: state = "fight"; w.row.start(self, "them"); bark(["Right. You're having it.", "Come here, you little shit."])
 			_flex(dt, d); return
 		"spot": _busy(dt, pl, to, d)
 		"static":

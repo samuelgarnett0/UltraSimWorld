@@ -9,6 +9,7 @@ static func open(a: Acts) -> void:
 		for k in G.s.known: kn += int(G.s.known[k].look != "")
 		var it := [{t = "STATS", sub = "Mood: %s" % G.mood_word().capitalize()}, {t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "TAXI", sub = "Harbour Cars"}, {t = "BAG", sub = "What's in your pockets"}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "WORK", sub = "Job, course, and your record"}]
 		if not Dates.all().is_empty(): it.insert(3, {t = "PLANS", sub = "%d in the diary" % Dates.all().size()})
+		if Row.can_claim(): it.insert(3, {t = "INJURY LINE", sub = "Been knocked down? Claim"})
 		if smart:
 			for q in STORE: if q[0] in G.s.apps: it.append({t = q[1], sub = {swap = "Second-hand, near you", home = "%d owned" % G.s.props.size(), biz = "%d running" % G.s.biz.size(), gigs = "One a day"}[q[0]], col = Color("bfeaf2")})
 			it.append({t = "APP STORE", sub = "%d apps to get" % (STORE.size() - G.s.apps.size()), col = Color("bfeaf2")})
@@ -22,6 +23,7 @@ static func open(a: Acts) -> void:
 			"STATS": await stats()
 			"MAP": await MapView.open(w)
 			"PEOPLE": if await contacts(w): break
+			"INJURY LINE": await w.row.claim()
 			"TAXI": if await w.cabs.ring(): break
 			"GOALS": await goals()
 			"SKILLS": await skills()
@@ -42,6 +44,7 @@ static func stats() -> void:
 	var it := []; const SAY := {hp = ["Get to a hospital", "Sore", "Fine"], hunger = ["Eat something, soon", "Peckish", "Full"], energy = ["Go to bed", "Flagging", "Rested"], hygiene = ["People have noticed", "Could do with a wash", "Clean"], social = ["Lonely. Go and talk to somebody", "Quiet lately", "Good company"], stam = ["Out of breath", "Catching your breath", "Ready to run"]}
 	for q in Handset.NEED: var v := Handset.level(q[0]); it.append({t = q[1], right = "%d" % roundi(v * 100), bar = v, sub = SAY[q[0]][0 if v < .25 else (1 if v < .6 else 2)], hot = Color(q[2])})
 	it.append({t = "CASH", right = G.gbp(G.s.cash)}); it.append({t = "BANK", right = G.gbp(G.s.bank)}); if G.s.dirty > 0.0: it.append({t = "DIRTY CASH", right = G.gbp(G.s.dirty), sub = "Can't go in the bank as it is"})
+	for h in Harm.all(): it.append({t = (Harm.PART[h.p][h.sev - 1] as String).to_upper(), sub = Harm.left(h)})
 	it.append({t = "MOOD", right = G.mood_word()}); it.append({t = "WANTED", right = "%d OF 5" % G.stars() if G.stars() > 0 else "NO"})
 	if Rides.has(): it.append({t = (Rides.KIND[G.s.ride.k][0] as String).to_upper(), sub = "Condition", bar = G.world.rides.cond(), right = "%d%%" % roundi(G.world.rides.cond() * 100), hot = Color("7fb2c4")})
 	while await UI.menu("Stats", it, {sub = "%s, %s" % [G.s.name, "unemployed" if G.s.job.id == "" else (DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][0] as String).to_lower()], hue = UI.TEAL}) >= 0 and UI.auto.is_empty(): pass
@@ -49,7 +52,9 @@ static func stats() -> void:
 static func today() -> Array:
 	var l := []; var g: Array = G.goal(G.s.track)
 	for q in Dates.all(): l.append(["PLANS", "%s, %s" % [Dates.first(q.who), Dates.what(q).to_lower()], "%s, %s" % [G.world.town.places[q.place].name, Dates.when(q.at)]])
+	for c in Row.cases(): l.append(["PLANS", "Court: you and " + str(c.nm), "%s, at %s." % [Row.when(c), G.world.town.places.law.name]])
 	if not g.is_empty(): l.append(["GOALS", g[2], g[3]])
+	for h in Harm.all(): l.append(["STATS", (Harm.PART[h.p][h.sev - 1] as String).capitalize(), Harm.left(h)])
 	if G.s.job.id != "": var wk: int = G.weekday(); var off: bool = wk >= 5; l.append(["WORK", "Day off" if off else ("Work done for today" if int(G.s.job.worked) == int(G.s.day) else "Work today"), "Your next shift is on Monday." if off else ("Next shift tomorrow." if wk < 4 and int(G.s.job.worked) == int(G.s.day) else DB.CAREERS[G.s.job.id].name)])
 	for v in G.s.get("due", []): if v is Dictionary and v.has("nm"): l.append(["HOMEFINDER", "Delivery", str(v.nm)])
 	if Pantry.stocked() == 0: l.append(["BAG", "Nothing to eat at home", "The fridge is empty. Fresh & Save has the basics."])

@@ -17,12 +17,13 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if not over.is_empty(): _over(dt); return
 	if combo_t <= 0: combo = 0; hits = 0
 	if dead: return
-	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and G.s.stam > 1 and mv.length() > .2 and not inside
+	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and G.s.stam > 1 and mv.length() > .2 and not inside and Harm.can_run()
 	if w.rides.on: _wheels(dt, mv); return
 	if pad.take("sneak"): sneaking = not sneaking; Au.play("tick")
 	var sp := 0.0
 	if mv.length() > .05: sp = lerpf(.95, 2.55, smoothstep(.50, .96, mv.length())) if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length()))) * (.75 if inside else 1.0) # a slow push creeps without a sound, a full one is a quick crawl
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
+	sp *= Harm.speed()
 	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0))); step_t += dt
 	else: G.s.stam = minf(100, G.s.stam + dt * 13)
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
@@ -63,6 +64,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 		else: h.play("guard" if combo_t > -2.0 and hot else ("aim" if G.s.weapon == "pistol" and hot else ("idle" if fmod(idle_t, 17.0) < 9.0 else "idle2")))
 		if not hot and not sneaking: _fidget(dt)
 	elif sneaking: h.play("sneak", maxf(gone, .4) / 1.19)
+	elif Harm.limp(): h.play("walk_limp", maxf(gone, .6) / 1.15)
 	else: h.go(maxf(gone, .7))
 	_glance(dt)
 
@@ -162,21 +164,33 @@ func _touch(_dt: float, pre: Vector3, sp: float) -> void:
 		to.y = 0; var d := to.length()
 		if d < .62 and d > .01:
 			var dir := to / d; var into := pre.dot(dir)
-			if into > .9 and q.bump_t <= 0.0 and q.state != "fight":
+			if into > .9 and into < 3.6 and q.bump_t <= 0.0 and q.state != "fight": _brush(q, dir, into, fw)
+			elif into > .9 and q.bump_t <= 0.0 and q.state != "fight":
 				var lat := global_basis.x.dot(dir); var ahead := fw.dot(dir); q.bumped(dir, into, self); Au.play("step", .6, 2.0)
 				if ahead > .80: # face to face
 					f.shove(-dir, clampf(into * .30, .4, 1.5)); f.act("fend_r" if lat > 0 else "fend_l", clampf(into / 4.0, .35, .8))
 					if into > 2.2: f.stagger(-dir if into < 4.4 else dir, .20 if into < 4.4 else .55, .36 if into < 4.4 else .55); busy = maxf(busy, .26 if into < 4.4 else .44)
 				else: f.shove(-dir, clampf(into * .28, .4, 1.4)); f.act("barge_r" if lat > 0 else "barge_l", clampf(into / 2.5, .5, 1.0)); velocity *= .8 # shoulder to shoulder
-				if into > 4.4: f.act("stumble", .8); w.kick(.06); Au.play("hit", .8, -6)
+				if into > 4.4: _over_he_goes(-dir, into, ahead > .55)
 			elif into > .12: q.pressed(dir, _dt, self)
 			var vi := velocity.dot(dir); if vi > 0.0 and q.state != "tumble": velocity -= dir * vi # solid: we slide round them rather than sink in and get thrown back out
 			var pen := minf(.62 - d, .9 * _dt + (.62 - d) * (1.0 - exp(-_dt * 9.0))); global_position -= dir * pen * .75; q.shift(dir * pen * .25)
 
+## Walking past somebody a bit close: shoulders turn, both carry on.
+func _brush(q: Ped, dir: Vector3, k: float, fw: Vector3) -> void:
+	var r := global_basis.x.dot(dir) > 0.0; h.flex.act("graze_r" if r else "graze_l", .8); q.brushed(dir, k, self); var sd := dir.cross(Vector3.UP); if sd.dot(fw) < 0.0: sd = -sd
+	velocity = velocity.lerp(sd * velocity.length(), .35); Au.play("step", .7, -8)
+## Ran flat into somebody: both of them go over.
+func _over_he_goes(dir: Vector3, k: float, square: bool) -> void:
+	Au.play("hit", .8, -4); w.kick(.12); if not square: h.flex.act("stumble", 1.0); return
+	busy = 1.75; inv_t = 1.2; bump_t = 2.0; sneaking = false; h.flex.stop(); rotation.y = atan2(-dir.x, -dir.z) + PI; velocity = dir * 1.2; h.play("down", 1.5, true); h.ap.seek(.52, true); Au.play("fall", 1.05); if randf() < .06 * k: w.harm.add(["ankle", "arm"].pick_random(), 1)
+	await get_tree().create_timer(.85).timeout
+	if not dead and car == null and h.cur == "down": h.play("getup", 1.5, true); await get_tree().create_timer(.9).timeout; if not dead and h.cur == "getup": h.play("idle")
+
 ## Knocked over by a car.
 func struck(dir: Vector3, k: float) -> void:
 	if dead or inv_t > 0.0: return
-	inv_t = 2.6; busy = 2.5; bump_t = 2.6; G.s.hp -= clampf(k * 3.2, 6, 70); Au.play("fall", .9); Au.play("hurt"); w.kick(.22); w.hurt_flash = 1.0; h.flex.stop(); rotation.y = atan2(dir.x, dir.z); velocity = dir * k * .9; Handset.drop(clampf(k * .09, .2, .8))
+	inv_t = 2.6; busy = 2.5; bump_t = 2.6; G.s.hp -= clampf(k * 3.2, 6, 70); Au.play("fall", .9); Au.play("hurt"); w.kick(.22); w.hurt_flash = 1.0; w.harm.car(k); h.flex.stop(); rotation.y = atan2(dir.x, dir.z); velocity = dir * k * .9; Handset.drop(clampf(k * .09, .2, .8))
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("knock_b", 1.2, true); w.on_player_down(); return
 	h.play("knock_b", 1.15, true); await get_tree().create_timer(1.35).timeout
 	if not dead and car == null: h.play("getup", 1.35, true)
@@ -214,7 +228,7 @@ func _attack() -> void:
 	await get_tree().create_timer(.13 if wp == "" else .24).timeout
 	if t and is_instance_valid(t) and t.global_position.distance_to(global_position) < 2.2 and not (t.state in ["down", "dead"]):
 		var sm := 1.5 if G.lvl("strength") >= 50 else (1.3 if G.lvl("strength") >= 30 else (1.1 if G.lvl("strength") >= 10 else 1.0)); var dmg := (8.0 + G.lvl("brawling") * .22) if wp == "" else float(DB.GEAR[wp][4]) * (1.0 + G.lvl("weapons") * .008)
-		dmg *= sm * (1.6 if fin else 1.0); t.hurt(dmg, global_position, wp == "knife"); hits += 1; Au.play("hit" if wp != "knife" else "stab"); w.kick(.10 if not fin else .2); w.smack(t.global_position + Vector3(0, 1.45, 0), fin)
+		dmg *= Harm.punch() * sm * (1.6 if fin else 1.0); t.hurt(dmg, global_position, wp == "knife"); hits += 1; Au.play("hit" if wp != "knife" else "stab"); w.kick(.10 if not fin else .2); w.smack(t.global_position + Vector3(0, 1.45, 0), fin)
 		G.add_xp("brawling" if wp == "" else "weapons", 7 + (6 if fin else 0)); G.add_xp("strength", 2); w.on_hit(t, wp == "knife")
 
 func hurt(d: float, from: Vector3) -> void:
@@ -222,6 +236,6 @@ func hurt(d: float, from: Vector3) -> void:
 	if inv_t > 0:
 		if G.lvl("brawling") >= 30: combo_t = 1.2; var f := w.nearest_foe(2.6, false); if f: f.hurt(18, global_position); UI.toast("COUNTER!", UI.TEAL)
 		return
-	G.s.hp -= d * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0
+	G.s.hp -= d * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0; w.harm.blow(d); w.row.theirs(from)
 	if car == null: h.play("hit", 1.2, true); busy = .22; var k := global_position - from; k.y = 0; velocity += k.normalized() * 3; h.flex.shove(k, 2.0)
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("down", 1.0, true); w.on_player_down()

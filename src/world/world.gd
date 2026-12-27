@@ -5,7 +5,7 @@ extends Node3D
 const IN := Vector3(0, 400, 0)
 const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate = [9, 18], bank = [9, 17], jobs = [9, 17], clothes = [9, 18], barber = [9, 19], furniture = [9, 18], law = [8, 18], tech = [8, 19], chippy = [11, 23], cafe = [7, 18], pawn = [9, 18], vape = [9, 21], offie = [9, 24], hardware = [8, 18], kebab = [11, 28], launderette = [6, 24], pub = [11, 25], club = [21, 28], gym = [5, 24], docks = [5, 20], dealer = [9, 18], phones = [9, 19], cycles = [9, 18], news = [6, 21]}
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
-var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var cam_hard := Callable(); var dazza: Ped
+var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var harm: Harm; var row: Row; var cam_hard := Callable(); var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var raid: Raid; var rides: Rides; var aim := Aim.new()
 var gulls: Gulls
 var life: Life
@@ -36,7 +36,7 @@ func populate(step := Callable()) -> void:
 	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 2.6, 0, fp.z + 10); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
 	for i in [6, 9, 12][G.settings.quality]:
 		var c := Car.make(["hatch", "city", "saloon", "estate", "suv", "van", "estate", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
-	parking = Parking.new(); add_child(parking); parking.setup(self); trains = Trains.new(); add_child(trains); trains.setup(self); buses = Buses.new(); add_child(buses); buses.setup(self); cabs = Cabs.new(); add_child(cabs); cabs.setup(self); fixer = Fixer.new(); add_child(fixer); fixer.setup(self); dates = Dates.new(); add_child(dates); dates.setup(self)
+	parking = Parking.new(); add_child(parking); parking.setup(self); trains = Trains.new(); add_child(trains); trains.setup(self); buses = Buses.new(); add_child(buses); buses.setup(self); cabs = Cabs.new(); add_child(cabs); cabs.setup(self); fixer = Fixer.new(); add_child(fixer); fixer.setup(self); dates = Dates.new(); add_child(dates); dates.setup(self); harm = Harm.new(); add_child(harm); harm.setup(self); row = Row.new(); add_child(row); row.setup(self)
 	for i in 3: var c := Car.make("police"); add_child(c); pcars.append(c); c.town = town; c.mode = "off"; c.visible = false; c.global_position = Vector3(0, -160, i * 9)
 	refresh_car()
 
@@ -71,6 +71,7 @@ func own_mark() -> Vector3:
 	var v := Vector3(m[0], Town.height(m[0], m[1]), m[1]); if v.distance_to(outside_pos()) > 7: return v
 	G.s.flags.erase("wp"); return Vector3.INF
 func goal_mark() -> Vector3:
+	if not Row.today().is_empty(): return town.places.law.pos # court comes first
 	var dm := Dates.mark(self); if dm != Vector3.INF: return dm # somebody is waiting for him
 	var g: Array = G.goal(G.s.track); if g.is_empty() or g[4] == "": return Vector3.INF
 	return nearest_shop("news") if g[4] == "news" else town.places[g[4]].pos
@@ -242,7 +243,7 @@ func _traffic(dt: float) -> void:
 			if not c.visible or c.mode in ["off", "parked", "player"] or absf(c.speed) < .5 and c.mode == "traffic" and not c.honk > 0.0 and c.stuck < 1.5: continue
 			var to: Vector3 = pp - c.global_position
 			if to.length_squared() > 60.0: continue
-			if absf(c.speed) > 2.6 and hits_car(c, pp): player.struck((to.normalized() * .5 - c.global_basis.z * signf(c.speed)).normalized(), absf(c.speed)); c.speed *= .25; Au.play("crash", 1.3, -8)
+			if absf(c.speed) > 2.6 and hits_car(c, pp): row.knocked(absf(c.speed), player.velocity.length() > 2.2 and player.inv_t <= 0.0) if player.inv_t <= 0.0 else null; player.struck((to.normalized() * .5 - c.global_basis.z * signf(c.speed)).normalized(), absf(c.speed)); c.speed *= .25; Au.play("crash", 1.3, -8)
 			elif c.mode == "traffic" and c.stuck > 1.2 and c.honk <= 0.0 and -c.global_basis.z.dot(to.normalized()) > .7: c.honk = randf_range(2.5, 5.0); Au.play("horn", randf_range(.9, 1.15), -4); player.h.flex.act("flinch", .6); player.h.flex.shove(to.normalized(), .5)
 func dn_night() -> float: return 1.0 if G.is_night() else 0.0
 func refresh_car() -> void: # the car you own waits near home
@@ -359,10 +360,11 @@ func nearest_foe(r: float, aim: bool, hostile := false) -> Ped:
 		if s < bs: bs = s; b = q
 	return b
 func on_hit(q: Ped, sharp: bool) -> void:
+	var fair := not q.cop and row.mine(q) and not sharp
 	UI.pad.target_hp = q.hp / (60.0 if not q.cop else 95.0); UI.pad.target_name = "OFFICER" if q.cop else ("SOMEBODY'S NAN" if q.look.hair_col == 10 else "WEYMOUTH LOCAL"); npc_scan = 150
 	if q.state == "dead": crime("Murder", 6.0, 40); G.s.stats.fights += 1; panic(q.global_position, 30)
-	elif q.state == "down": crime("Assault", 1.2); G.s.stats.fights += 1; G.add_xp("brawling", 40); slow = .5
-	else: crime("Assaulting an officer" if q.cop else ("Wounding" if sharp else "Assault"), 1.6 if q.cop else (1.6 if sharp else .5), 16)
+	elif q.state == "down": (null if fair else crime("Assault", 1.2)); G.s.stats.fights += 1; G.add_xp("brawling", 40); slow = .5
+	elif not fair: crime("Assaulting an officer" if q.cop else ("Wounding" if sharp else "Assault"), 1.6 if q.cop else (1.6 if sharp else .5), 16)
 	if G.lvl("brawling") >= 15 and G.s.weapon == "" and player.hits >= 3 and q.hp > 0 and q.hp < 24: _showtime(q)
 func _showtime(q: Ped) -> void:
 	player.hits = 0; busyact = true; await UI.splash("SHOWTIME", "Finish them", UI.ACID, .75); busyact = false; q.hurt(999, player.global_position); smack(q.global_position + Vector3(0, 1.4, 0), true); panic(q.global_position, 16); G.add_xp("brawling", 60); on_hit(q, false)
@@ -457,15 +459,12 @@ func _hazards(dt: float) -> void:
 	if mug_cd <= 0: # the dodgy end of town after dark
 		mug_cd = randf_range(80, 170); var p := player.global_position
 		if G.is_night() and p.x < -70 and p.z < -130 and not player.car and G.stars() == 0:
-			for q in peds: if q.visible and q.state == "walk" and q.global_position.distance_to(p) < 24: q.state = "fight"; q.nerve = 1; q.hp = 55; UI.toast("\"Oi. Phone. Wallet. Now.\"", UI.CORAL); break
+			for q in peds: if q.visible and q.state == "walk" and q.global_position.distance_to(p) < 24: q.state = "fight"; q.nerve = 1; q.hp = 55; row.start(q, "mug"); UI.toast("\"Oi. Phone. Wallet. Now.\"", UI.CORAL); break
 
 func on_player_down() -> void:
 	await get_tree().create_timer(1.6).timeout
 	if G.stars() > 0 and police_near(): arrest(); return
-	busyact = true
-	if player.car: leave_car()
-	await UI.splash("Trolley'd", "Weymouth General. Corridor. Trolley 14.", UI.TEAL, 2.4); await UI.close_wipe(); var hrs := 19 * 60.0; G.s.hp = 60; player.dead = false; clear_heat(); burgle = {}; _drop_inside(); place(town.places.hospital.pos); await UI.open_wipe(); await UI.pass_time("Nineteen hours on a trolley", hrs, {hunger = -1.0, energy = 1.5, hygiene = -1.0, fun = -1.0, social = -.5}); var lost := snappedf(G.s.cash * .1, .01); G.s.cash -= lost
-	busyact = false; await UI.note("Patched up", "The NHS saved your life for nothing. The bloke on the next trolley nicked %s out of your coat." % G.gbp(lost)); player.h.play("getup", 1, true)
+	await harm.out()
 func clear_heat() -> void: reports.clear(); G.charges.clear(); G.set_wanted(0); bust = 0; _hide_cops()
 func _hide_cops() -> void: for c in cops: c.visible = false; c.state = "off"; c.global_position = Vector3(0, -50, 0)
 func clear_pcars() -> void: for c in pcars: c.visible = false; c.flash(false); c.global_position = Vector3(0, -160, 0)
@@ -499,7 +498,7 @@ func hours(k: String) -> String:
 	var a: Array = hrs(k); var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
 	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
 	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
-const ICON := {exit = "exit", cabin = "car", fixer = "wrench", petrol = "car", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
+const ICON := {exit = "exit", cabin = "car", fixer = "wrench", petrol = "car", hearing = "law", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
 	telly = "relax", fridge = "cook", phoneshop = "shop", bikeshop = "shop", paper = "paper", geton = "bike", getoff = "exit", broken = "wrench", carboot = "boot", carwindow = "smash", bootown = "boot", chop = "cash", chatin = "talk", aboutbiz = "biz", keys = "key", shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
 static func icon_for(act: String) -> String:
 	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
@@ -615,7 +614,7 @@ func _context() -> void:
 		if aim.on: o = aim.options() + o
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
-		o.append_array(dates.ctx(pp))
+		o.append_array(dates.ctx(pp)); o.append_array(row.ctx(pp))
 		if fixer.near(pp): o.append(["THE MAN WITH THE VAN", "fixer", null, UI.TEAL, "Phones, cheap"])
 		if cabs.can_board(pp): o.append(["GET IN", "cabin", null, UI.ACID, "To " + str(cabs.stops[1].nm)])
 		if buses.can_board(pp): o.append(["BOARD THE BUS", "busboard", null, UI.ACID, G.gbp(Buses.FARE)])

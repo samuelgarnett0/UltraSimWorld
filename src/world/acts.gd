@@ -52,6 +52,10 @@ func _do(act: String, d) -> void:
 		"cabin": await w.cabs.board()
 		"fixer": await w.fixer.talk()
 		"date": await w.dates.meet()
+		"statement": await w.row.statement()
+		"payoff": await w.row.payoff(d)
+		"hearing": await w.row.hearing(d)
+		"claimback": await w.row.claimback()
 		"ringing": await w.dates.ringing(d)
 		"lostkeys": await Motors.pick_up(w)
 		"carboot": await Motors.boot(w, d)
@@ -328,7 +332,7 @@ func barfight() -> void:
 	if sc >= .5: G.s.stats.fights += 1; G.s.hp = maxf(5, G.s.hp - 12); UI.toast("He's asleep under the fruit machine.", UI.TEAL); G.earn(20)
 	else: G.s.hp = maxf(5, G.s.hp - 38); G.s.cash = maxf(0, G.s.cash - 15); UI.toast("You bought a round. With your teeth.", UI.CORAL)
 	G.commit("Affray", 1.2, randf() < .4); await w.go_out()
-func heal() -> void: G.s.hp = 100.0; await UI.pass_time("A&E waiting room", 240, {fun = -8.0}); await UI.note("Good as new", "Four hours, one stitch, no bill. Whatever else is broken in this country, that isn't. Yet.")
+func heal() -> void: G.s.hp = 100.0; Harm.treat(); await UI.pass_time("A&E waiting room", 240, {fun = -8.0}); await UI.note("Good as new", "Four hours, one stitch, no bill. Whatever else is broken in this country, that isn't. Yet.")
 func caution() -> void:
 	if G.s.record < .5: await UI.note("Clean", "\"Nothing on file for you. Keep it that way.\""); return
 	var c: float = 80 + G.s.record * 45

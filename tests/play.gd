@@ -24,6 +24,7 @@ func street(k := "costless", back := 5.0) -> void: w.start(false); var p: Dictio
 
 func t_move() -> void:
 	await street(); var a := w.player.global_position; UI.pad.move = Vector2(0, 1); await wait(2); var d := a.distance_to(w.player.global_position); ok(d > 5, "walks", d)
+	for q in w.peds: q.bump_t = 9.0 # running into somebody has its own test
 	UI.pad.held.run = true; a = w.player.global_position; await wait(2); d = a.distance_to(w.player.global_position); ok(d > 8, "runs", d); UI.pad.reset(); await wait(.5)
 	UI.pad.hit.jump = true; await wait(.25); ok(w.player.global_position.y > Town.height(w.player.global_position.x, w.player.global_position.z) + .3, "jumps", w.player.global_position); await wait(1); ok(w.player.grounded, "lands")
 	# bodies answer back: a kerb lifts one foot, a sprint into a wall knocks you off it, people give way or fall over
@@ -186,7 +187,7 @@ func t_fight() -> void:
 	var co: Ped = w.cops[0]; co.reset(); co.visible = true; co.state = "walk"; co.global_position = here + Vector3(0, 0, -9); co.rotation.y = PI; w.crime("Assault", 1.2); ok(G.stars() >= 1, "an officer who sees it needs no telling", G.stars()); w.clear_heat()
 	G.s.hp = 3.0; G.set_wanted(0); w.clear_heat(); w.player.inv_t = 0; w.player.hurt(50, w.player.global_position + Vector3.ONE); ok(w.player.dead, "goes down"); t = 0; UI.auto = [-1, -1, -1]
 	while (w.player.dead or w.busyact) and t < 30: await wait(.2); t += .2
-	ok(not w.player.dead and G.s.hp > 40, "wakes in hospital", [G.s.hp, w.player.global_position]); await wait(.5); ok(w.player.global_position.distance_to(w.town.places.hospital.pos) < 6, "at the hospital")
+	ok(not w.player.dead and G.s.hp > 40, "wakes in hospital", [G.s.hp, w.player.global_position]); await wait(.5); ok(w.inside != null and w.in_key == "hospital", "at the hospital"); await act("exit"); await wait(.3)
 	# a chase on foot must be able to end both ways
 	G.commit("Robbery", 5.0); G.s.hp = 100.0; t = 0; UI.auto = []
 	while w.bust < 1 and t < 40 and not w.busyact: await wait(.25); t += .25; G.s.hp = 100.0
@@ -826,3 +827,31 @@ func t_settle() -> void: # car doors, sofa, bed, guitar: into every pose and out
 		if not Settle.on.is_empty(): UI.pad.move = Vector2(0, -1); await wait(.05); UI.pad.move = Vector2.ZERO; await wait(1.6); await idle()
 		ok(Settle.on.is_empty() and w.player.collision_mask == 3 and absf(w.player.global_position.y - World.IN.y) < .2, "settle: up again", [Settle.on, w.player.global_position - World.IN]); ok([Vector2(0, 0), Vector2(.2, 0), Vector2(-.2, 0), Vector2(0, .2), Vector2(0, -.2)].any(func(e): return w.inside.plan.can_stand(e + Vector2(w.player.position.x - World.IN.x, w.player.position.z - World.IN.z))), "settle: standing somewhere sensible", w.player.global_position - World.IN)
 	print("LOG ", kinds, B); ok(kinds.size() >= 3, "settle: sofa, bed, guitar", kinds)
+
+func t_harm() -> void: # injuries, limping, being found, robbed, a coma, statements, court, payoffs, claims, bumping
+	await street(); var P := w.player; G.s.hurts = []; ok(Harm.speed() == 1.0 and Harm.can_run() and not Harm.limp(), "harm: starts fit")
+	Harm.add("leg", 2); ok(Harm.limp() and not Harm.can_run() and Harm.speed() < .7, "harm: twisted knee"); Harm.add("leg", 1); ok(Harm.all().size() == 1 and Harm.lv("leg") == 2, "harm: not counted twice"); UI.pad.move = Vector2(0, -1); await wait(.8); ok(P.h.cur == "walk_limp", "harm: limps", P.h.cur); UI.pad.move = Vector2.ZERO
+	G.s.day += 6; Harm.mend(); ok(Harm.lv("leg") == 1, "harm: eases"); G.s.day += 3; Harm.mend(); ok(Harm.all().is_empty(), "harm: mends", Harm.all())
+	G.s.hp = 100.0; P.inv_t = 0.0; P.struck(Vector3.RIGHT, 6.0); ok(not Harm.all().is_empty() and G.s.hp < 100.0, "harm: a car hurts something"); await wait(3.0)
+	for how in ["found", "robbed", "coma", "alone"]:
+		await street(); G.s.hurts = []; G.s.cash = 100.0; G.s.min = 13 * 60.0; G.clear_wanted() if G.has_method("clear_wanted") else G.set_wanted(0); var d0: int = G.s.day; var near: bool = how in ["found", "coma"]
+		for q in w.peds: q.global_position = Vector3(0, -50, 0); q.visible = false
+		if near: w.peds[0].reset(); w.peds[0].fid = ""; w.peds[0].visible = true; w.peds[0].state = "walk"; w.peds[0].global_position = P.global_position + Vector3(4, 0, 2)
+		w.harm.cause = {k = "car", v = 8.0} if how != "robbed" else {k = "fight", robbed = true}; if how == "coma": w.harm.cause.coma = true
+		if how == "robbed": G.s.min = 1320.0
+		UI.auto = [1, 0, 0, 0, 0, 0, 0, 0]; P.dead = true; G.s.hp = 0.0; await w.harm.out(); UI.auto = []; await idle(); print("LOG ", how, " day +", int(G.s.day) - d0, " in ", w.in_key, " hp ", G.s.hp, " ", Harm.words())
+		ok(not P.dead and P.visible and G.s.hp > 5.0 and not w.cam_hard.is_valid() and UI.depth == 0 and not w.busyact, "harm: back on his feet: " + how, [P.dead, P.visible, G.s.hp, UI.depth]); if how != "robbed": ok(w.inside != null and w.in_key == "hospital", "harm: in hospital: " + how)
+		if how == "coma": ok(int(G.s.day) - d0 > 25, "harm: weeks go by")
+		if w.inside: await act("exit")
+	await street(); G.s.hurts = []; G.s.cases = []; var q: Ped = w.peds[1]
+	for who in ["them", "me"]: for pick in [0, 1, 2]:
+		G.s.cases = []; w.row.due = {nm = "Test Person", look = q.look.duplicate(true), who = who, my = 2, their = 3, wit = 6, cam = true, down = true, wait = 0.0, day = 0}; print("LOG st ", who, pick); UI.auto = [0, pick, 0, 0]; await w.row.statement(); UI.auto = []; ok(w.row.due.is_empty() and UI.depth == 0, "row: statement %s %d" % [who, pick]); if who == "them": ok(Row.cases().size() == (1 if pick == 0 else 0), "row: charges only if pressed", pick)
+	for i in 8: print("LOG court ", i); G.s.cases = []; w.row._add({kind = "for", nm = "Test Person", look = q.look, ev = .6, over = i % 4 == 3, day = int(G.s.day), rich = false}); G.s.min = 600.0; UI.auto = [i % 3] + range(80).map(func(_x): return 1); await w.row.hearing(Row.cases()[0]); UI.auto = []; ok(Row.cases().is_empty() and UI.depth == 0, "row: court %d" % i)
+	G.s.cash = 0.0; G.s.bank = 0.0; w.row._add({kind = "for", nm = "Test Person", look = q.look, ev = .6, over = false, day = int(G.s.day) + 1, rich = true}); UI.auto = [0, 0, 0, 0]; await w.row.payoff(Row.cases()[0]); UI.auto = []; ok(G.s.bank >= 300.0 and Row.cases().is_empty(), "row: paid off", [G.s.bank, Row.cases().size()])
+	w.row.knocked(6.0, false); ok(Row.can_claim(), "claim: can claim"); UI.auto = [0, 0, 0]; await w.row.claim(); UI.auto = []; ok(G.s.claim.sent, "claim: sent"); var b0: float = G.s.bank; seed(1); UI.auto = [0, 0, 0]; await w.row.claimback(); UI.auto = []; ok(G.s.bank > b0 or not Row.cases().is_empty(), "claim: answered", [b0, G.s.bank]); ok(Row.risk({own = true, big = true, cam = true}) > .7 and Row.risk({own = false, big = false, cam = false}) < .4, "claim: made-up ones are risky")
+	G.s.cases = []; G.set_wanted(0); await street(); q = w.peds[1]; for p in w.peds: if p != q: p.global_position = Vector3(0, -50, 0); p.state = "static"
+	for run in [false, true]: # a walk past, then flat out into them
+		q.reset(); q.nerve = .1; q.state = "static"; q.fid = ""; q.visible = true; q.bump_t = 0.0; G.s.stam = 100.0; P.bump_t = 0.0; q.global_position = P.global_position + Vector3(0, 0, -3.2); w.cam_yaw = 0.0; if run: UI.pad.held["run"] = true
+		UI.pad.move = Vector2(0, -1); var fell := false; for i in 40: await wait(.05); fell = fell or P.h.cur == "down"; if fell: UI.pad.move = Vector2.ZERO
+		UI.pad.move = Vector2.ZERO; UI.pad.held.erase("run"); await wait(2.5); ok(fell == run, "bump: " + ("both go over" if run else "just a brush"), [fell, q.state]); ok(P.h.cur != "down" and not P.dead, "bump: up again", P.h.cur)
+
