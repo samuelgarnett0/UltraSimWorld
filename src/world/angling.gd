@@ -234,8 +234,8 @@ static func art(ci: CanvasItem, c: Vector2, L: float, k: String, a := 1.0) -> vo
 	var ey: Vector2 = top[3].lerp(bot[3], .34); var er := maxf(4.0, L * (.020 if not eel else .012)); ci.draw_circle(ey, er * 1.35, ink, true, -1, true); ci.draw_circle(ey, er, Color("f3e9c0", a), true, -1, true); ci.draw_circle(ey, er * .58, ink, true, -1, true); ci.draw_circle(ey + Vector2(-er * .3, -er * .35), er * .26, Color(1, 1, 1, a), true, -1, true)
 	ci.draw_line(top[0].lerp(bot[0], .7), top[2].lerp(bot[2], .66), ink, 2.6, true)
 static func _strip(ci: CanvasItem, a: PackedVector2Array, b: PackedVector2Array, col: Color) -> void: ## filled between two lines, whatever shape they make
-	var P := a.duplicate(); P.append_array(b); var n := a.size(); var ix := PackedInt32Array(); for i in n - 1: ix.append_array([i, i + 1, n + i, i + 1, n + i + 1, n + i])
-	RenderingServer.canvas_item_add_triangle_array(ci.get_canvas_item(), ix, P, PackedColorArray([col]))
+	var cs := PackedColorArray([col, col, col])
+	for i in a.size() - 1: ci.draw_primitive(PackedVector2Array([a[i], a[i + 1], b[i]]), cs, PackedVector2Array()); ci.draw_primitive(PackedVector2Array([a[i + 1], b[i + 1], b[i]]), cs, PackedVector2Array())
 ## The same fish to hang on the line
 static func model(k: String, L: float) -> ArrayMesh:
 	var e: Array = SEA[k]; var m := MK.new(); var bk := Color(e[7]); var bl := Color(e[8]); var D: float = L * e[10]
