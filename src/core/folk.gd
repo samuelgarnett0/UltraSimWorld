@@ -101,7 +101,7 @@ static func relative(id: String) -> String: ## mentions somebody in their life, 
 	var o := fresh(sx, "retired" if t[0] in ["mum", "aunt"] else (KINDS.keys().filter(func(k): return k != "retired")).pick_random(), (p.name as String).split(" ")[-1] if t[0] in ["sister", "mum", "wife", "aunt"] else ""); K()[oid] = o; o.id = oid
 	p.kin[oid] = tie; o.kin[id] = (BACK[tie][1 - int(p.sex)] if BACK.has(tie) else tie); return "%s, my %s" % [(o.name as String).split(" ")[0], tie]
 static func like(p: Dictionary, pts: float) -> void:
-	var a := rank(p); p.rel = clampf(p.rel + pts * (1.0 + G.lvl("charisma") * .01 if pts > 0 else 1.0), -100, 100); var b := rank(p); var f: String = (p.name as String).split(" ")[0]
+	var a := rank(p); p.rel = clampf(p.rel + pts * ((1.0 + G.lvl("charisma") * .01) * Feats.with("friend", 1.15) if pts > 0 else 1.0), -100, 100); var b := rank(p); var f: String = (p.name as String).split(" ")[0]
 	UI.toast("%s %s" % [f, "liked that" if pts >= 6 else ("smiled" if pts > 0 else "didn't like that")], UI.TEAL if pts > 0 else UI.CORAL)
 	if a != b and p.rel >= 5: UI.toast("%s is now: %s" % [f, b], col(p))
 

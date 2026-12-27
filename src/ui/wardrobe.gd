@@ -13,8 +13,9 @@ static func open(ww: World, in_shop := true, hair := false) -> void:
 static func owned(k: String, i: int) -> bool: return i == 0 or int(G.s.look.get("fit", {}).get(k, 0)) == i or (G.s.get("own", []) as Array).has("%s%d" % [k, i]) or Look.FIT[k][i][2] == 0
 static func cost(f: Dictionary) -> float: # only what is not already yours
 	var c := 0.0
-	for k in f: if not owned(k, int(f[k])): c += Look.FIT[k][int(f[k])][2]
+	for k in f: if not owned(k, int(f[k])): c += 0.0 if Look.FIT[k][int(f[k])][2] < 0 else Look.FIT[k][int(f[k])][2]
 	return snappedf(G.haggle(c), 1)
+static func unearned(f: Dictionary) -> bool: return f.keys().any(func(k): return Look.FIT[k][int(f[k])][2] < 0 and not owned(k, int(f[k]))) # a part that is not for sale
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP; was = G.s.look.get("fit", {}).duplicate(); fit = was.duplicate(); var p := w.player; back_to = p.global_position; if shop and w.inside and w.inside.stage != null: p.global_position = World.IN + w.inside.stage
@@ -44,11 +45,13 @@ func _fill() -> void:
 	if pk == "cut": for i in [0, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]: _tile("cut", i)
 	elif pk == "beard": for i in Groom.BEARDS.size(): _tile("beard", i)
 	elif hairdo: for i in Look.FIT.hair.size(): _tile("hair", i)
-	elif tab == 0: for i in Look.OUTFITS.size(): _tile("*", i)
+	elif tab == 0: # the shop sells; the wardrobe at home holds what is his, and what he could still earn
+		for i in Look.OUTFITS.size(): if shop or cost(Look.OUTFITS[i][2]) <= 0: _tile("*", i)
+		if not shop: for i in Feats.LIST.size(): _tile("!", i)
 	elif tab == 1:
 		var S: Array = G.s.get("outfits", [])
 		for i in S.size(): _tile("+", i)
-	else: for i in Look.FIT[pk].size(): _tile(pk, i)
+	else: for i in Look.FIT[pk].size(): if owned(pk, i) or (shop and Look.FIT[pk][i][2] > 0): _tile(pk, i)
 	for i in lens.size(): lens[i].visible = pk == "cut"; lens[i].col = UI.ACID if i == len_ else UI.PAPER; lens[i].queue_redraw()
 	for i in tabs.size(): tabs[i].col = UI.ACID if i == tab else UI.PAPER; tabs[i].queue_redraw()
 func _tile(k: String, i: int) -> void:
@@ -59,6 +62,7 @@ func set_of(k: String, i: int) -> Dictionary:
 	if k == "cut" or k == "beard": return {}
 	if k == "*": return Look.OUTFITS[i][2]
 	if k == "+": return G.s.outfits[i][1]
+	if k == "!": return Feats.LIST[i][5]
 	return {k: i}
 func _pick(k: String, i: int) -> void:
 	var f := set_of(k, i); for q in f: fit[q] = int(f[q])
@@ -69,9 +73,11 @@ func _pick(k: String, i: int) -> void:
 		var dy := Groom.days(g0, i, len_) if k == "cut" else Groom.beard_days(g0, i); _say((Groom.CUTS if k == "cut" else Groom.BEARDS)[i][1] if dy == 0 else "That's how it would look. You need about %d more day%s of growth first." % [dy, "" if dy == 1 else "s"]); w.player.h.express(["smirk", "smile", "think"].pick_random()); return
 	if k == "*": _say(Look.OUTFITS[i][1])
 	elif k == "+": _say("An old favourite.")
+	elif k == "!": _say(("%s, as long as you're wearing it." % Feats.LIST[i][3]) if Feats.got(Feats.LIST[i][0]) else ("%s to earn this one. %s while it's on." % [Feats.LIST[i][2], Feats.LIST[i][3]]))
 	else: _say([["That's you, that is.", "Ooh. Bold.", "My ex had that. No, it's nice."], ["Hm. Turn round. ... Hm.", "Goes with your face.", "Very now. Whenever now is."]][randi() % 2].pick_random())
 	w.player.h.flex.act(["dust", "roll", "nod", "stretch"].pick_random(), .8); w.player.h.express(["smirk", "smile", "think"].pick_random())
 func _buy() -> void:
+	if unearned(fit): UI.toast("You haven't earned that one yet.", UI.CORAL); Au.play("no"); return
 	if wait() > 0: UI.toast("Not long enough yet. %d more day%s." % [wait(), "" if wait() == 1 else "s"], UI.CORAL); Au.play("no"); return
 	var c := bill(); if c > 0 and not G.can_pay(c): UI.toast("You need " + G.gbp(c), UI.CORAL); Au.play("no"); return
 	if c > 0: G.pay(c); G.add_xp("charisma", 15); G.s.needs.fun = minf(100, G.s.needs.fun + 12); Au.play("cash")
@@ -87,6 +93,7 @@ func _buy() -> void:
 		await UI.open_wipe(); w.player.h.flex.act("dust", .9); w.player.h.express("smile"); UI.toast("All done." if shop else "Shaved.", UI.ACID); G.save(); _leave(); return
 	UI.toast("New threads." if c > 0 else "Changed.", UI.ACID); w.player.h.express("grin"); G.save(); _leave()
 func _keep() -> void:
+	if unearned(fit): UI.toast("You haven't earned that one yet.", UI.CORAL); Au.play("no"); return
 	if cost(fit) > 0: UI.toast("Buy it first, then save it.", UI.CORAL); Au.play("no"); return
 	if not G.s.has("outfits"): G.s.outfits = []
 	for o in G.s.outfits: if o[1].hash() == fit.hash(): UI.toast("Already saved."); return
@@ -112,7 +119,9 @@ func _process(d: float) -> void:
 	else:
 		var n := 5 if parts.size() > 8 else 4; for i in tabs.size(): var b: UI.Btn = tabs[i]; b.size = Vector2(wd / n + 8, 44); b.position = Vector2(x + (i % n) * wd / n, y + (i / n) * 44)
 		y += 96.0
-	scroll.position = Vector2(x, y); scroll.size = Vector2(wd, size.y - y - 84); grid.columns = 2 if wd < 520 or tab == 0 and wd < 660 else 3; var c := bill(); var dy := wait(); buy.t = ("NEEDS %d MORE DAY%s" % [dy, "" if dy == 1 else "S"]) if dy > 0 else (("WEAR IT" if not picked and not shaved else "DO IT") if c <= 0 else ("BUY " if not hairdo else "SIT DOWN  ") + G.gbp(c)); buy.off = dy > 0 or c > 0 and not G.can_pay(c); buy.size = Vector2(wd * .54, 62); buy.position = Vector2(x + wd * .46, size.y - 74); keep.size = Vector2(wd * .46, 62); keep.position = Vector2(x, size.y - 74); buy.queue_redraw(); over.queue_redraw()
+	scroll.position = Vector2(x, y); scroll.size = Vector2(wd, size.y - y - 84); grid.columns = 2 if wd < 520 or tab == 0 and wd < 660 else 3; var c := bill(); var dy := wait(); buy.t = ("NEEDS %d MORE DAY%s" % [dy, "" if dy == 1 else "S"]) if dy > 0 else (("WEAR IT" if not picked and not shaved else "DO IT") if c <= 0 else ("BUY " if not hairdo else "SIT DOWN  ") + G.gbp(c)); buy.off = dy > 0 or c > 0 and not G.can_pay(c)
+	if unearned(fit): buy.t = "NOT EARNED YET"; buy.off = true
+	buy.size = Vector2(wd * .54, 62); buy.position = Vector2(x + wd * .46, size.y - 74); keep.size = Vector2(wd * .46, 62); keep.position = Vector2(x, size.y - 74); buy.queue_redraw(); over.queue_redraw()
 	if size != _ls: _ls = size; _cam()
 var _ls := Vector2.ZERO; var parts := []; var picked := false
 ## What the barber wants for what is in the mirror, and how many days he would rather you came back in.
@@ -149,7 +158,7 @@ class Tile extends Button:
 	func _draw() -> void:
 		if size.x < 60.0: return
 		if k == "cut" or k == "beard": _head(); return
-		var f := own.set_of(k, i); var on: bool = f.keys().all(func(q): return int(own.fit.get(q, 0)) == int(f[q])); var nm: String = Look.OUTFITS[i][0] if k == "*" else (G.s.outfits[i][0] if k == "+" else Look.FIT[k][i][0]); var c := Wardrobe.cost(f); var r := Rect2(Vector2(2, 2), size - Vector2(4, 4)); var sk := 12.0
+		var f := own.set_of(k, i); var on: bool = f.keys().all(func(q): return int(own.fit.get(q, 0)) == int(f[q])); var nm: String = Look.OUTFITS[i][0] if k == "*" else (Feats.LIST[i][1] if k == "!" else G.s.outfits[i][0] if k == "+" else Look.FIT[k][i][0]); var c := Wardrobe.cost(f); var r := Rect2(Vector2(2, 2), size - Vector2(4, 4)); var sk := 12.0
 		var q := PackedVector2Array([r.position + Vector2(sk, 0), Vector2(r.end.x, r.position.y), r.end - Vector2(sk, 0), Vector2(r.position.x, r.end.y)]); draw_colored_polygon(q, Color("16222e").lerp(Color("1f4552"), h) if not on else Color("17414c")); var n := f.size(); var j := 0
 		var cs := []
 		for p in ["jacket", "trim", "tee", "trousers", "trainers", "bag", "hair"]: if f.has(p): cs.append(_col(p, int(f[p])))
@@ -160,7 +169,8 @@ class Tile extends Button:
 			j += 1
 		var pq := q.duplicate(); pq.append(q[0]); draw_polyline(pq, UI.ACID if on else Color(1, 1, 1, .14), 3.0 if on else 1.5, true); var fs := 18
 		while fs > 11 and UI.F_BOLD.get_string_size(nm.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > r.size.x - 26: fs -= 1
-		draw_string(UI.F_BOLD, Vector2(r.position.x + 12, r.end.y - 28), nm.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.PAPER); draw_string(UI.F_BOLD, Vector2(r.position.x + 10, r.end.y - 9), "YOURS" if c <= 0 else G.gbp(c), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, UI.MUTE if c <= 0 else UI.ACID)
+		draw_string(UI.F_BOLD, Vector2(r.position.x + 12, r.end.y - 28), nm.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, UI.PAPER); draw_string(UI.F_BOLD, Vector2(r.position.x + 10, r.end.y - 9), ("EARNED" if Feats.got(Feats.LIST[i][0]) else str(Feats.LIST[i][2])) if k == "!" else ("YOURS" if c <= 0 else G.gbp(c)), HORIZONTAL_ALIGNMENT_LEFT, r.size.x - 18, 16 if k != "!" else 14, UI.ACID if k == "!" and Feats.got(Feats.LIST[i][0]) or k != "!" and c > 0 else UI.MUTE)
+		if k == "!" and not Feats.got(Feats.LIST[i][0]): draw_colored_polygon(q, Color(.04, .07, .11, .42))
 	func _col(p: String, n: int) -> Array:
 		var e: Array = Look.FIT[p][n]
 		if p == "hair": return [Color(e[1][0]) if e[1].size() == 2 else Color("26304a"), Color(e[1][1]) if e[1].size() == 2 else Color("5b7ba8")]

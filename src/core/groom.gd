@@ -44,5 +44,23 @@ static func grow(g: Dictionary) -> void:
 	if int(g.b) > 1: g.mm = minf(g.mm + BEARD_DAY * .3, 60.0) # he keeps a styled one in check himself
 ## 0 just out of the chair, 1 as if he sleeps outdoors
 static func scruff(g: Dictionary) -> float:
-	var h := clampf((g.cm - CUTS[int(g.c)][3][2] - 3.0) / 9.0, 0.0, 1.0); var b := clampf((g.rest - 12.0) / 18.0, 0.0, 1.0); return clampf(h * .7 + b * .5, 0.0, 1.0)
+	var h := clampf((g.cm - CUTS[int(g.c)][3][2] - 3.0) / 9.0, 0.0, 1.0); var b := clampf((g.rest - 12.0) / 18.0, 0.0, 1.0); return clampf(h * .7 + b * .5 + float(g.get("mess", 0.0)) * .62 + (.12 if float(g.get("wet", 0.0)) > .6 else 0.0), 0.0, 1.0)
+# ---- how it is today: wet 0..1 (dries in about three quarters of an hour, and dries as it likes), mess 0..1 (slept on, sweated through, blown about)
+static func untidy(g: Dictionary) -> bool: return float(g.get("mess", 0.0)) > .15 or float(g.get("wet", 0.0)) > .15
+static func neat(g: Dictionary) -> bool: return int(g.get("combed", -9)) == int(G.s.day) and not untidy(g)
+static func word(g: Dictionary) -> String: return "dripping wet" if float(g.get("wet", 0.0)) > .6 else ("damp" if float(g.get("wet", 0.0)) > .15 else ("all over the place" if float(g.get("mess", 0.0)) > .55 else "a bit of a mess"))
+static func soak(g: Dictionary) -> void: g.wet = 1.0; g.mess = 0.0
+static func comb(g: Dictionary) -> void: g.wet = 0.0; g.mess = 0.0; g.combed = int(G.s.day)
+static func slept(g: Dictionary, mins: float) -> void: g.mess = maxf(float(g.get("mess", 0.0)), clampf(mins / 300.0, .25, .9))
+static func pass_(g: Dictionary, mins: float) -> void:
+	var wt := float(g.get("wet", 0.0))
+	if wt > 0.0: var to := maxf(0.0, wt - mins / 45.0); g.wet = to; g.mess = minf(1.0, float(g.get("mess", 0.0)) + (wt - to) * .34)
+## Twice a second while he is up and about: rain, being run ragged, and showing it on his head.
+static func live(w: World, p: Player) -> void:
+	var g: Dictionary = G.s.hair
+	if w.inside == null and w.dn.rainy > .4 and p.car == null: g.wet = minf(1.0, float(g.get("wet", 0.0)) + .02 * w.dn.rainy)
+	if G.s.stam < 2.0: # run into the ground: once is nothing, all day long shows
+		if not g.get("puffed", false): g.puffed = true; g.mess = minf(.8, float(g.get("mess", 0.0)) + .14)
+	elif G.s.stam > 60.0: g.puffed = false
+	(p.h as Hero).tousle(float(g.get("mess", 0.0)), float(g.get("wet", 0.0)))
 static func sharp(g: Dictionary, day: int) -> bool: return day - int(g.cutday) <= 3 # a new haircut is noticed for a few days

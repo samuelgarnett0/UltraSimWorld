@@ -113,6 +113,15 @@ func fit() -> void:
 	visage(int(look.get("visage", int(G.settings.get("visage", 1))))); trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
 	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
 
+	_soak = -1.0
+var _soak := -1.0
+## How his hair is today: mess 0..1, wet 0..1
+func tousle(mess: float, wet: float) -> void:
+	locks.today(mess, wet); wet = snappedf(wet, .05)
+	if wet == _soak: return
+	_soak = wet; var hc: Array = Look.FIT.hair[int((look.get("fit", {}) as Dictionary).get("hair", 0)) % Look.FIT.hair.size()][1]; var b := Color(hc[0]) if hc.size() == 2 else Color(.205, .230, .315); var sh := Color(hc[1]) if hc.size() == 2 else Color(.42, .53, .70)
+	hair.set_shader_parameter("base", b.darkened(.42 * wet)); hair.set_shader_parameter("sheen", sh.lerp(Color(.80, .88, .96), .45 * wet))
+
 ## Which drawing of his face: 0 the first, 1 the one from the four-view polish picture (tools/art/hero/face_b.py).
 func visage(k: int) -> void:
 	var b := "_b" if k == 1 else ""; face.set_shader_parameter("tex", load("res://assets/hero/face%s.png" % b)); face.set_shader_parameter("shade_map", load("res://assets/hero/faceshade%s.png" % b)); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes%s.png" % b))

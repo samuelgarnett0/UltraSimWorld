@@ -32,7 +32,7 @@ func _gap(p: Vector3) -> bool:
 func side(a: Dictionary, to: Vector3, nm: String) -> Dictionary:
 	var z := kerb(to, nm); var y := kerb(to, nm, true); if y.is_empty() or z.is_empty() or y.p.distance_to(to) > z.p.distance_to(to) + 16.0: return z
 	stops = [a, z]; ride_way(0, 1); var m := cum[-1]; stops = [a, y]; ride_way(0, 1); return y if cum[-1] < m * .6 and y.bay.distance_to(a.bay) >= 26.0 else z
-func price(m: float) -> float: return snappedf((BASE + m * .0125) * (1.35 if G.is_night() or G.weekday() >= 5 else 1.0), .1)
+func price(m: float) -> float: return snappedf((BASE + m * .0125) * (1.35 if G.is_night() or G.weekday() >= 5 else 1.0) * Feats.with("away", .8), .1)
 func plan(from: Vector3, to: Vector3) -> Dictionary: ## {fare, mins, line} for a journey, or nothing if it's round the corner
 	var keep := [way, cum, s, stops]; var a := kerb(from, ""); var z := side(a, to, "") if not a.is_empty() else {}; if a.is_empty() or z.is_empty() or a.bay.distance_to(z.bay) < 26.0: way = keep[0]; cum = keep[1]; s = keep[2]; stops = keep[3]; return {}
 	stops = [a, z]; ride_way(0, 1); var o := {m = cum[-1], fare = price(cum[-1]), mins = mins(0, 1), line = way.duplicate()}; way = keep[0]; cum = keep[1]; s = keep[2]; stops = keep[3]; return o

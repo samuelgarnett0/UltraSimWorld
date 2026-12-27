@@ -11,8 +11,10 @@ func dress() -> void:
 	arm()
 func arm() -> void: h.hold(G.s.weapon)
 
+var hair_t := 0.0
 func tick(dt: float, mv: Vector2, yaw: float) -> void:
-	busy -= dt; combo_t -= dt; inv_t -= dt; bump_t -= dt
+	busy -= dt; combo_t -= dt; inv_t -= dt; bump_t -= dt; hair_t -= dt
+	if hair_t <= 0.0: hair_t = .5; Groom.live(w, self)
 	if not Settle.on.is_empty(): Settle.tick(w, mv, dt); return
 	if not over.is_empty(): _over(dt); return
 	if combo_t <= 0: combo = 0; hits = 0
@@ -24,7 +26,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if mv.length() > .05: sp = lerpf(.95, 2.55, smoothstep(.50, .96, mv.length())) if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length()))) * (.75 if inside else 1.0) # a slow push creeps without a sound, a full one is a quick crawl
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
 	sp *= Harm.speed()
-	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0))); step_t += dt
+	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0)) * Feats.with("runner", .85)); step_t += dt
 	else: G.s.stam = minf(100, G.s.stam + dt * 13)
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
 	if busy > 0: sp *= .18
@@ -236,6 +238,6 @@ func hurt(d: float, from: Vector3) -> void:
 	if inv_t > 0:
 		if G.lvl("brawling") >= 30: combo_t = 1.2; var f := w.nearest_foe(2.6, false); if f: f.hurt(18, global_position); UI.toast("COUNTER!", UI.TEAL)
 		return
-	G.s.hp -= d * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0; w.harm.blow(d); w.row.theirs(from)
+	G.s.hp -= d * Feats.with("champ", .85) * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0; w.harm.blow(d); w.row.theirs(from)
 	if car == null: h.play("hit", 1.2, true); busy = .22; var k := global_position - from; k.y = 0; velocity += k.normalized() * 3; h.flex.shove(k, 2.0)
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("down", 1.0, true); w.on_player_down()

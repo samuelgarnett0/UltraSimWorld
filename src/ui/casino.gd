@@ -40,12 +40,14 @@ func _win(mult: float, tx: String) -> void:
 	var w := bet * mult
 	if w > 0: G.s.cash += w; session += w; G.s.stats.casino += w; msg = tx + "  " + G.gbp(w); mc = UI.TEAL; Au.play("cash" if mult < 10 else "level")
 	else: msg = tx; mc = UI.CORAL; Au.play("no")
+	if mult >= 14: G.s.flags.jackpot = 1; Feats.check()
 	G.add_xp("gambling", 6 + minf(60, bet * .5)); G.s.needs.fun = clampf(G.s.needs.fun + (4 if w > bet else 1), 0, 100); G.advance(2)
 
 func _slots() -> void:
 	if not _take(): return
 	busy = true; msg = "..."; mc = UI.PAPER
 	for i in 3: reels[i] = randi() % 6
+	if Feats.on("gold") and randf() < .12: reels[1] = reels[0]
 	for i in 3: spin[i] = .7 + i * .35
 	while spin[2] > 0:
 		await get_tree().process_frame

@@ -730,3 +730,11 @@ func s_arcade(w: World) -> void: # KEY: a machine, or room
 		for z in {claw = 1, whack = 46, drive = 90, wave = 60, pin = 45}.get(k, 20): m._process(.03)
 		await get_tree().create_timer(.2).timeout; l.append(await _snap()); m.left.emit(); UI._close(m); await get_tree().create_timer(.1).timeout
 	_strip(l, 2, "arcade")
+func s_robe(w: World) -> void: # KEY: which earned outfit; the wardrobe at home, half of them earned
+	w.start(false); await w.go_home(true); G.s.feats = ["gold", "champ", "scholar"]; G.s.own = ["jacket15", "jacket18", "jacket17"]; Wardrobe.open(w, false); for i in 20: await get_tree().process_frame
+	var c: Wardrobe = UI.find_children("*", "Wardrobe", true, false)[0]; c._pick("!", int(OS.get_environment("KEY"))); c.spin = 0.0; for i in 60: await get_tree().process_frame
+func s_mop(w: World) -> void: # KEY: mess,wet[,yaw]
+	var q := OS.get_environment("KEY").split_floats(","); w.start(false); w.place(Vector3(-2.5, 0, 79.8)); G.s.min = 13 * 60; UI.hud.visible = false; G.s.hair.mess = q[0]; G.s.hair.wet = q[1]
+	for i in 60: await get_tree().process_frame
+	var y := deg_to_rad(q[2] if q.size() > 2 else 25.0); var p := w.player.global_position + Vector3(0, 1.62, 0); w.player.rotation.y = 0.0; w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .02, -cos(y)) * 1.35).looking_at(p), 28.0]; w.cam.global_transform = w.cam_over[0]
+	for i in 60: await get_tree().process_frame

@@ -121,7 +121,11 @@ func _do(act: String, d) -> void:
 		"dorelax": await feet_up(str(d))
 		"getout": await CarDoor.get_out(w)
 		"washself":
-			var fine: float = DB.FURN[a][5]; G.s.needs.hygiene = 100.0; G.s.needs.fun = minf(100, G.s.needs.fun + fine * .4); Au.play("good"); await UI.pass_time("Having a wash" if fine < 10 else "A long, smug bath", 20 + fine * .6, {hygiene = 0.0})
+			if Groom.untidy(G.s.hair) and UI.auto.is_empty():
+				var hi := await UI.menu("At the basin", [{t = "HAVE A WASH", sub = "Head to toe. Hair ends up wet"}, {t = "DO YOUR HAIR", sub = "Dry it, comb it, get it how you like it. 8 minutes"}], {sub = "Your hair is " + Groom.word(G.s.hair) + "."})
+				if hi < 0: return
+				if hi == 1: await UI.pass_time("Doing your hair", 8); Groom.comb(G.s.hair); Au.play("good"); w.player.h.flex.act("dust", .9); return
+			var fine: float = DB.FURN[a][5]; Groom.soak(G.s.hair); G.s.needs.hygiene = 100.0; G.s.needs.fun = minf(100, G.s.needs.fun + fine * .4); Au.play("good"); await UI.pass_time("Having a wash" if fine < 10 else "A long, smug bath", 20 + fine * .6, {hygiene = 0.0})
 		"safe": await safe()
 		"decorate": await Deco.open(w)
 		"map": await MapView.open(w)
@@ -177,7 +181,10 @@ func work(id: String) -> void:
 	await UI.splash(rank[0], c.name, Color(DB.SKILLS[c.skill][2]), 1.2)
 	var sc := await Mini.play(c.game, {cat = "law", n = 5, title = rank[0]})
 	var ev := await _work_event(id)
-	var hrs: float = maxf(1.5, c.hours - late); var pay := snappedf(hrs * rank[1] * (.85 + sc * .35), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
+	var hrs: float = maxf(1.5, c.hours - late); var pay := snappedf(hrs * rank[1] * (.85 + sc * .35) * Feats.with("shift", 1.1), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
+	var hd := Groom.scruff(G.s.hair) # turning up looking like that
+	if hd > .45: perf -= 5.0; UI.toast("Your boss has a look at your hair and writes something down.", UI.CORAL)
+	elif Groom.neat(G.s.hair): perf += 2.0
 	await UI.pass_time("%s: the shift" % c.name, hrs * 60, {energy = -7.0, fun = -4.5, social = 1.5})
 	G.earn(pay, false, true); j.worked = G.s.day; j.missed = 0; j.perf = clampf(j.perf + perf, 0, 100); G.s.stats.shifts += 1; G.add_xp(c.skill, 45 + sc * 75 + j.rank * 25); G.add_xp("charisma", 8)
 	await UI.report("Shift done", [["Hours worked", "%.1f" % hrs], ["Pay (into bank)", pay], ["Quality", "%d%%" % int(sc * 100)], ["Boss's opinion", "%d%%" % int(j.perf)]], Color(DB.SKILLS[c.skill][2]), rank[0])
@@ -217,6 +224,7 @@ func jobs() -> void:
 		if G.s.job.id == k: UI.toast("You already work there"); continue
 		var info := "From %s an hour up to %s as %s. Trains %s." % [G.gbp(DB.CAREERS[k].ranks[0][1]), G.gbp(DB.CAREERS[k].ranks[-1][1]), DB.CAREERS[k].ranks[-1][0], DB.SKILLS[DB.CAREERS[k].skill][0]]
 		if G.s.job.id != "": info += "\n\nYou'll walk out on %s and lose your rank there." % DB.CAREERS[G.s.job.id].name
+		if Groom.scruff(G.s.hair) > .45 and UI.auto.is_empty(): await UI.note("Not like that", "\"They want somebody today, and they will want to see you first. Go home, have a wash, do something about the hair, and come straight back.\""); continue
 		if await UI.yes(DB.CAREERS[k].name, info, "TAKE THE JOB", "NOT TODAY", UI.TEAL):
 			G.s.job = {id = k, rank = 0, perf = 35.0, worked = -1, missed = 0}; G.s.track = G.s.track if G.s.track != "" else "promo"; await UI.splash("You're hired", DB.CAREERS[k].name, UI.TEAL, 1.5); return
 func _job_no(k: String) -> String:
@@ -307,7 +315,7 @@ func sleep(item: String) -> void:
 	if i != 2 and m < 60: m += 1440.0
 	m = minf(m, 1080.0)
 	for f in w.inside.get("layout"): cosy += DB.FURN[f[0]][5]
-	await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()])
+	await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()])
 func feet_up(what: String) -> void:
 	var f: Array = DB.FURN.get(Settle.on.get("item", ""), DB.FURN.sofa)
 	if what == "nap": await UI.pass_time("Twenty minutes. Honest", 60, {energy = 9.0}); return
@@ -378,7 +386,7 @@ func deal(q: Ped) -> void:
 	var k: String = ks[i]; var n := mini(G.s.stash[k], 1 + randi() % 3)
 	if q.under: await UI.splash("Undercover", "\"You're nicked, sunshine.\"", Color("3f7bff"), 1.4); G.commit("Supplying controlled drugs", 3.0); q.state = "flee"; return
 	G.s.stash[k] -= n; G.earn(snappedf(_sell(k) * n * randf_range(.9, 1.15), 1), true); G.s.stats.deals += 1; G.add_xp("dealing", (16 + DB.DRUGS[k][2] * .35) * n); G.add_xp("charisma", 5); w.crime("Supplying controlled drugs", 1.4, 12)
-func _sell(k: String) -> float: return snappedf(DB.DRUGS[k][2] * (1.0 + G.lvl("dealing") * .006), 1)
+func _sell(k: String) -> float: return snappedf(DB.DRUGS[k][2] * (1.0 + G.lvl("dealing") * .006) * Feats.with("dealer", 1.1), 1)
 func supplier() -> void:
 	while true:
 		var ks := DB.DRUGS.keys(); var it := []; var cut := (.92 if G.s.friends.dazza[0] >= 2 else 1.0) * (.85 if G.lvl("dealing") >= 50 else 1.0); var fr: int = G.s.friends.dazza[0]

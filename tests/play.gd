@@ -950,3 +950,14 @@ func t_arcade() -> void: ## every machine plays, pays about what it should, and 
 			ok(not m.on, k + " finishes", [z, m.score])
 		await wait(.1); m.left.emit(); UI._close(m); await wait(.1)
 	ok(UI.depth == 0, "nothing left open", UI.depth); ok(G.s.cash >= 0.0, "cash", G.s.cash)
+
+func t_feats() -> void: ## outfits that are earned, and hair that shows what sort of day it has been
+	w.start(false); await wait(.5); ok(not Feats.on("gold"), "nothing earned yet"); var p0 := w.cabs.price(1000.0)
+	G.s.flags.jackpot = 1; G.s.been = {a = 1, b = 1, c = 1, d = 1, e = 1, f = 1}; Feats.check(); ok(Feats.got("gold") and Feats.got("away") and not Feats.got("chef"), "earned by doing", G.s.feats)
+	G.s.look.fit = {jacket = 26}; ok(absf(w.cabs.price(1000.0) - p0 * .8) < .11, "and does its favour while it is on", [p0, w.cabs.price(1000.0)]); G.s.look.fit = {}; ok(absf(w.cabs.price(1000.0) - p0) < .01, "and not when it is off")
+	for f in Feats.LIST: ok(Look.FIT.jacket[int(f[5].jacket)][0] == f[1] and Look.FIT.jacket[int(f[5].jacket)][2] < 0, "not for sale: " + f[1]); for k in f[5]: ok(int(f[5][k]) < Look.FIT[k].size(), "made of real things")
+	ok(Wardrobe.unearned({jacket = 28}) and not Wardrobe.unearned({jacket = 15}) and not Wardrobe.unearned({jacket = 3}), "only what is earned can be worn")
+	UI.auto = []; Wardrobe.open(w, false); await wait(.6); var c: Wardrobe = UI.find_children("*", "Wardrobe", true, false)[0]; ok(c.tiles.filter(func(q): return q.k == "!").size() == Feats.LIST.size() and c.tiles.filter(func(q): return q.k == "*").all(func(q): return Wardrobe.cost(Look.OUTFITS[q.i][2]) <= 0), "home shows his own and the ones to earn")
+	c._pick("!", 0); await wait(.1); c._buy(); await wait(.4); ok(int(G.s.look.fit.get("jacket", 0)) == 15 and Feats.on("gold"), "puts the gold one on", G.s.look.fit)
+	var g: Dictionary = G.s.hair; Groom.comb(g); ok(Groom.neat(g), "combed"); Groom.slept(g, 480.0); ok(Groom.scruff(g) > .45, "slept on", Groom.scruff(g)); await wait(1.0); ok((w.player.h as Hero).locks._mess > .5, "and it shows")
+	Groom.soak(g); G.advance(20.0); ok(float(g.wet) > .3 and float(g.wet) < .8, "drying", g.wet); G.advance(60.0); ok(float(g.wet) == 0.0 and float(g.mess) > .2, "dries as it likes", g.mess)

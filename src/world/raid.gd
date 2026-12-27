@@ -110,7 +110,7 @@ func _stand(o: One) -> void: # up off the sofa, or out of bed
 
 ## Something was heard at p. r: how far it carries; walls take a third of that away.
 func noise(p: Vector3, r: float) -> void:
-	r *= 1.0 - minf(.45, G.lvl("stealth") * .006); var rm = I.room_at(p)
+	r *= (1.0 - minf(.45, G.lvl("stealth") * .006)) * Feats.with("ghost", .8); var rm = I.room_at(p)
 	for o in folk:
 		var d: float = o.h.position.distance_to(p); var c := r * (1.0 if I.room_at(o.h.position) == rm else .68); if d > c or o.trusts: continue
 		if o.st == "sleep":

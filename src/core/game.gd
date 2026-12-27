@@ -24,7 +24,7 @@ var _last_h := -1
 func fresh() -> Dictionary:
 	return {v = SAVE_V, crack = 0, crack_at = 0, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 70.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
-		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 0, beer = 1, phone = 0, apps = [], ride = {}, known = {}, boxed = {}, flips = [], ads_app = {}, ads_paper = {}, weapon = "",
+		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 0, beer = 1, feats = [], phone = 0, apps = [], ride = {}, known = {}, boxed = {}, flips = [], ads_app = {}, ads_paper = {}, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
 		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth", views = [], outfits = [], hair = Groom.fresh()}
 
@@ -62,6 +62,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		var hr := st / 60.0
 		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, social = -2.2}
 		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
+		rate.hunger *= Feats.with("chef", .85); Groom.pass_(s.hair, st)
 		for k in rate: s.needs[k] = clampf(s.needs[k] + float(rest.get(k, rate[k])) * hr, 0, 100)
 		if s.needs.hunger <= 0.0: s.hp = maxf(5.0, s.hp - 5.0 * hr)
 		elif s.hp < 100.0: s.hp = minf(100.0, s.hp + 7.0 * hr)
@@ -69,7 +70,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 	var hh := int(h())
 	if hh != _last_h: _last_h = hh; hour.emit(hh); check_goals()
 	if live and wanted > 0.0 and world and not world.police_near():
-		var r := .035 * (2.0 if lvl("stealth") >= 45 else 1.0) * (1.6 if wanted <= 1.0 and s.friends.okafor[0] >= 2 else 1.0)
+		var r := .035 * (2.0 if lvl("stealth") >= 45 else 1.0) * (1.6 if wanted <= 1.0 and s.friends.okafor[0] >= 2 else 1.0) * Feats.with("served", 1.3)
 		set_wanted(wanted - mins * r)
 
 func _new_day() -> void:
@@ -90,7 +91,7 @@ func _new_day() -> void:
 		if s.home < 0: _bill(rep, "Rent, Flat 2B", s.rent_due)
 		for id in s.props:
 			var p: Dictionary = s.props[id]
-			if p.let: var inc: float = snappedf(p.price * .015 * (1.2 if s.friends.tobias[0] >= 4 else 1.0), 1); s.bank += inc; rep.lines.append(["Rent in: " + p.addr, inc])
+			if p.let: var inc: float = snappedf(p.price * .015 * (1.2 if s.friends.tobias[0] >= 4 else 1.0) * Feats.with("owner", 1.1), 1); s.bank += inc; rep.lines.append(["Rent in: " + p.addr, inc])
 			if p.mort > 0.0:
 				var pay: float = minf(p.mort, snappedf(p.price * .011, 1)); p.mort -= pay * .7; _bill(rep, "Mortgage: " + p.addr, pay)
 				if p.mort < 1.0: p.mort = 0.0
@@ -126,7 +127,7 @@ func pay(a: float) -> bool:
 func pay_street(a: float) -> bool:
 	if s.dirty + s.cash < a: say("Not enough cash on you.", Color("ff4f5e")); Au.play("no"); return false
 	var d := minf(s.dirty, a); s.dirty -= d; s.cash -= a - d; money.emit(-a, d > 0); Au.play("till"); return true
-func haggle(p: float) -> float: return p * (.95 if Groom.sharp(s.hair, s.day) else (1.05 if Groom.scruff(s.hair) > .5 else 1.0)) * (.90 if lvl("charisma") >= 25 else (.95 if lvl("charisma") >= 10 else 1.0))
+func haggle(p: float) -> float: return p * (.95 if Groom.sharp(s.hair, s.day) else (1.05 if Groom.scruff(s.hair) > .5 else 1.0)) * (.90 if lvl("charisma") >= 25 else (.95 if lvl("charisma") >= 10 else 1.0)) * Feats.with("rich", .95)
 static func gbp(a: float) -> String:
 	var neg := a < 0; a = absf(a); var whole := int(a); var t := str(whole); var o := ""
 	while t.length() > 3: o = "," + t.right(3) + o; t = t.left(t.length() - 3)
@@ -148,6 +149,7 @@ func add_xp(k: String, a: float) -> void:
 	var m := lerpf(.6, 1.35, mood())
 	if k in ["law", "academics"] and s.friends.priya[0] >= 3: m *= 1.1
 	if Folk.PERK_XP.has(k) and Folk.perk(Folk.PERK_XP[k]): m *= 1.1
+	if k in ["academics", "tech", "business", "law", "medicine"]: m *= Feats.with("scholar", 1.15)
 	var b := lvl(k); m *= 1.0 + b * .025; var amt := int(a * m); s.xp[k] = s.xp.get(k, 0.0) + amt; var n := lvl(k)
 	xp_gain.emit(k, amt, n > b)
 
@@ -243,10 +245,16 @@ func best_friend() -> int:
 	for k in s.friends: b = maxi(b, int(s.friends[k][0]))
 	return b
 func bond(k: String, pts: float) -> bool:
-	var f: Array = s.friends[k]; f[1] += pts; f[2] = s.day; s.needs.social = minf(100, s.needs.social + 14)
+	var f: Array = s.friends[k]; f[1] += pts * Feats.with("friend", 1.15); f[2] = s.day; s.needs.social = minf(100, s.needs.social + 14)
 	return f[0] < 5 and f[1] >= 3.0 + f[0] * 3.0
 
+func friends_close() -> int: # people in town who count him as a friend
+	var n := 0; for k in s.known: if float(s.known[k].get("rel", 0)) >= 45.0: n += 1
+	for k in s.friends: if int(s.friends[k][0]) >= 3: n += 1
+	return n
+func cards_owned() -> int: return Cards.kinds_owned()
 func check_goals() -> void:
+	Feats.check()
 	for g in DB.GOALS:
 		if g[0] in s.goals: continue
 		var e := Expression.new()

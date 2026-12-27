@@ -80,7 +80,24 @@ func wear(k: String) -> Dictionary:
 			var L := maxf(down, .02); _w.append(minf(30.0, sqrt(9.8 / L + pow((1.15 if kind == "front" else .95) / L, 2.0))) * (1.25 if kind == "up" else 1.0)); _far.append((.30 if kind == "front" else .42) * L + .22 * L * smoothstep(.10, .30, L)); var nr := PackedFloat32Array()
 			for r in rods: nr.append(minf(r[3], _gap(p, r[1], r[2]) - .001))
 			_near.append(nr)
+	_tou.resize(_home.size()); _down.resize(_home.size()); var rr := RandomNumberGenerator.new(); rr.seed = hash(k); var way := Vector3.ZERO
+	for i in _home.size():
+		if _par[i] < 0: # every lock has its own idea; one in five sticks up
+			var out := Vector3(_home[i].x, 0, _home[i].z + .02).normalized(); var side := out.cross(Vector3.UP); var tuft := rr.randf() < .32; var sw := .50 if _home[i].z < -.03 else .95
+			way = side * rr.randf_range(-sw, sw) + out * rr.randf_range(.0, .34) + Vector3(0, rr.randf_range(.70, 1.15) if tuft else rr.randf_range(-.05, .24), 0); _down[i] = 0.0
+		else: _down[i] = _down[_par[i]] + _len[i]
+		_tou[i] = way * _down[i]
+	_settle()
 	_pos.resize(_home.size()); _vel.resize(_home.size()); reset(); _attach(); _pose(); return d
+## How the hair is today. A slept-on lock keeps its length and its root and lies the wrong way; a wet one hangs straight and close.
+var _tou := PackedVector3Array(); var _aim := PackedVector3Array(); var _mess := 0.0; var _wet := 0.0
+func today(mess: float, wet: float) -> void:
+	if absf(mess - _mess) < .02 and absf(wet - _wet) < .03 and _aim.size() == _home.size(): return
+	_mess = mess; _wet = wet; _settle()
+func _settle() -> void:
+	_aim = _home.duplicate()
+	for i in _home.size(): var m := _mess * (1.0 - _wet); var r := _down[i]; _aim[i] = _home[i] + _tou[i] * m + Vector3(-_home[i].x * .10, -.16 * r, -_home[i].z * .06) * _wet * minf(1.0, r * 9.0)
+var _down := PackedFloat32Array() # how far along its lock each bead is, metres
 func reset() -> void: _fresh = true
 var fine := true # every strand up close, fewer a few metres off
 func detail(f: bool) -> void:
@@ -95,7 +112,7 @@ func _headpose() -> Transform3D: return skel.get_bone_global_pose(head) * skel.g
 func step(dt: float) -> void:
 	var g := skel.global_transform; var hd := _headpose(); var now := g * hd; var n := _home.size()
 	if _fresh or now.origin.distance_to(_was.origin) > .8 + dt * 40.0 or not on:
-		for i in n: _pos[i] = now * _home[i]; _vel[i] = Vector3.ZERO
+		for i in n: _pos[i] = now * _aim[i]; _vel[i] = Vector3.ZERO
 		_was = now; _hv = Vector3.ZERO; _fresh = false; _pose(); return
 	if dt > .0001 and n > 0:
 		_t += dt; var k := maxi(1, ceili(dt * 75.0 - .02)); var h := dt / k; var sc := g.basis.get_scale().y; var pv := now * Vector3(0, 1.62, 0); var hv := (pv - _was * Vector3(0, 1.62, 0)) / dt; hv = _hv.lerp(hv, 1.0 - exp(-dt * 30.0)); _hv = hv
@@ -105,7 +122,7 @@ func step(dt: float) -> void:
 		for s in k:
 			var x := _was.interpolate_with(now, float(s + 1) / k)
 			for i in n:
-				var to := x * _home[i]; var p := _par[i]
+				var to := x * _aim[i]; var p := _par[i]
 				if p < 0: _pos[i] = to; continue
 				var w := _w[i] / sqrt(maxf(.2, give)); var v := _vel[i]; var old := _pos[i]; var c := w * .95; v += ((to - old) * w * w + pull) * h; v = air + (v - air) * exp(-c * h) + Vector3(fl, 0, -fl) * h * 9.0; var q := old + v * h
 				var off := q - to; var far := _far[i] * sc * give; if off.length_squared() > far * far: q = to + off.normalized() * far

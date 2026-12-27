@@ -40,7 +40,7 @@ static func pack() -> Array: ## five commons, two uncommons, one rare or better
 	var o := []
 	for i in 5: o.append(draw("c"))
 	for i in 2: o.append(draw("u"))
-	var x := randf(); o.append(draw("s" if x < .012 else ("h" if x < .10 else ("r" if x < .75 else "u")))); return o
+	var x := randf() * Feats.with("cards", .8); o.append(draw("s" if x < .012 else ("h" if x < .10 else ("r" if x < .75 else "u")))); return o
 
 static func shop(tr: Trading) -> void:
 	_back(); var s := Store.open(str(tr.w.in_place.get("name", "Critical Hit")), "Tidefall, the whole of it. %d of %d in your album" % [kinds_owned(), ALL.size()], Color("5a4a9a")); var at := 0
