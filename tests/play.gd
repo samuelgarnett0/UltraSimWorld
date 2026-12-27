@@ -1001,3 +1001,23 @@ func t_rack() -> void: ## the shelf you look along in a shop
 
 func t_names() -> void: ## a name plate at the end of every road
 	w.start(false); await wait(.2); print("LOG plates ", w.town.plates); ok(w.town.plates > 50, "every road says what it is called", w.town.plates)
+
+func t_touch() -> void: ## benches, bins, phone boxes, post boxes, the fountain
+	w.start(false); await wait(.4); var n := {}; for k in Touch.at: for q in Touch.at[k]: n[q[0]] = int(n.get(q[0], 0)) + 1
+	print("LOG ", n); ok(n.size() == 5 and n.bench > 8 and n.bin > 8, "all five kinds are out there", n); G.s.cash = 100.0
+	var get_one := func(kind: String) -> Array:
+		for k in Touch.at:
+			for q in Touch.at[k]: if q[0] == kind and q[1].origin.z < 150.0: return q
+		return []
+	for kind in ["bench", "bin", "phone", "post", "wish"]:
+		var q: Array = get_one.call(kind); var x: Transform3D = q[1]; w.place(x * Vector3(0, 0, -(float(Touch.REACH[kind]) - .15))); await wait(.3); var got := Touch.near(w.player.global_position); ok(not got.is_empty() and got[0] == kind, "in reach: " + kind, [w.player.global_position, x.origin])
+		if got.is_empty(): continue
+		G.s.friends.priya[0] = 1; var c0: float = G.s.cash
+		match kind:
+			"bench":
+				await act("touch:bench", got); ok(not Settle.on.is_empty() and w.player.h.cur == "sit", "sat down", Settle.on); ok(w.player.global_position.distance_to(x.origin) < .9, "on the bench", w.player.global_position.distance_to(x.origin)); var e: float = G.s.min
+				await act("touch:watch", null); ok(G.s.min != e, "time goes by"); Pantry.box().bread = 2; await act("touch:birds", null); ok(int(Pantry.box().bread) == 1, "a slice for the birds"); await act("getup", null); ok(Settle.on.is_empty() and w.player.collision_layer == 2, "and up again")
+			"bin": await act("touch:bin", got, [0]); ok(Touch.ctx(w, w.player.global_position).is_empty(), "once a day is plenty")
+			"phone": await act("touch:phone", got, [1, 0, 0, 0]); ok(absf(float(G.s.cash) - c0 + .6) < .01, "a call costs 60p", [c0, G.s.cash]); G.set_wanted(1); seed(3); await act("touch:phone", got, [2]); ok(int(G.s.flags.tip) == int(G.s.day), "rang the police")
+			"post": await act("touch:post", got, [0]); ok(float(G.s.cash) < c0 and int(G.s.flags.posted) == int(G.s.day), "posted a card")
+			"wish": await act("touch:wish", got); ok(absf(float(G.s.cash) - c0 + 1.0) < .01, "a pound for a wish")

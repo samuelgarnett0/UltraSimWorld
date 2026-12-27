@@ -163,7 +163,7 @@ func c(p: Vector3) -> Dictionary:
 	return ch[k]
 
 func build() -> void:
-	rng.seed = 1953; r2.seed = 77; Hill.on = false; Hill.make(); MK.laying = true; MK.rise = NAN
+	Touch.wipe(); rng.seed = 1953; r2.seed = 77; Hill.on = false; Hill.make(); MK.laying = true; MK.rise = NAN
 	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)

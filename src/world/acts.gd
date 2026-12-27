@@ -15,6 +15,7 @@ func run(act: String, d) -> void:
 func _do(act: String, d) -> void:
 	var p := act.split(":"); var a := p[1] if p.size() > 1 else ""
 	match p[0]:
+		"touch": await Touch.run(w, a, d)
 		"exit": await w.go_out(); views.left()
 		"enter": await w.go_in(a, d)
 		"shut": UI.toast("It's shut. Come back in opening hours."); Au.play("no")

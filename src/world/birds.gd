@@ -29,6 +29,19 @@ func _spot(c: Vector3, r: float) -> Vector3:
 	return Vector3.INF
 func _seen(p: Vector3) -> bool: return w.on_screen(p) and p.distance_to(w.cam.global_position) < 48.0
 
+func lure(c: Vector3) -> void: ## crumbs: every pigeon with any sense comes over
+	var n := 0
+	for q in b:
+		if q.kind == "gull" or q.fl < 0 or n >= 9: continue
+		var a := n * 2.4; var to := c + Vector3(cos(a), 0, sin(a)) * (.25 + .10 * n); to.y = Town.height(to.x, to.z)
+		if q.st != "ground" or q.p.distance_to(c) > 14.0: # from round the corner, never out of thin air
+			if q.st != "off" and _seen(q.p): continue
+			var s := _spot(c + Vector3(cos(a * 1.7), 0, sin(a * 1.7)) * 7.0, 2.0)
+			for i in 5: if s == Vector3.INF or _seen(s): s = _spot(c + Vector3(1, 0, 0).rotated(Vector3.UP, randf() * TAU) * 8.0, 3.0)
+			if s == Vector3.INF or _seen(s): continue
+			q.p = s; q.st = "ground"; q.fold = 1.0
+		q.to = to; q.walk = q.p.distance_to(to) / .62; q.t = randf(); q.want = 0.0; n += 1
+	for f in flocks: if f.c.distance_to(c) < 20.0: f.c = c
 func startle(p: Vector3, r: float) -> void: ## a bang, a crash, a scream
 	for q in b: if q.st in ["ground", "perch"] and q.p.distance_to(p) < r: _up(q, p)
 func _up(q: Dictionary, from: Vector3) -> void:

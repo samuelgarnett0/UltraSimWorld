@@ -60,12 +60,13 @@ static func _strum(w: World) -> void:
 	var p := w.player; p.h.wear("guitar"); p.h.play("guitar"); on.next = 0.0
 	if is_instance_valid(w.inside.guitar): w.inside.guitar.visible = false
 static func tick(w: World, mv: Vector2, dt: float) -> void:
-	if w.inside == null: drop(w); return
+	if w.inside == null and not on.get("out", false): drop(w); return
 	if on.kind == "guitar": # he only knows the one tune
 		on.next = float(on.next) - dt
 		if on.next <= 0.0: on.n = int(on.get("n", -1)) + 1; on.next = .34; var tune := [0, 4, 7, 12, 7, 4, -3, 0, 4, 9, 4, 0, -5, -1, 2, 7, 2, -1, -7, -3, 0, 5, 2, -1]; Au.play("chime", pow(2.0, (tune[on.n % tune.size()] - 5) / 12.0), -16)
 	if mv.length() > .45: w.acts.run("getup", null)
 static func ctx(w: World) -> Array:
+	if on.get("out", false): return Touch.seated()
 	var o := []; var k: String = on.kind
 	if k == "bed": o.append(["GO TO SLEEP", "dosleep", null, UI.ACID])
 	elif k == "guitar": o.append(["PRACTISE FOR AN HOUR", "dotune", null, UI.ACID])

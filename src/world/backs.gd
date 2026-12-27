@@ -43,6 +43,7 @@ func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, tur
 	if nm.begins_with("r:truck_"): spots.append([T.out_xf(p, face) * Vector3(.1, .55, -.42), face, "serve"])
 	if nm == "s:marquee": spots.append([T.out_xf(p, face) * Vector3(.4, 0, -.42), face, "serve"])
 	if nm == "s:bench" and r.randf() < .42: var bd := T.out_xf(p, face); spots.append([bd * Vector3(r.randf_range(-.45, .45), 0, .06), face, "sit"])
+	if Touch.KIND.has(nm): Touch.note(nm, Hill.lift(T.out_xf(p, face)))
 	cells[k].list.append([nm, Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO))])
 func _leaf(p: Vector3, face: Vector3, deg: float, s: float) -> MeshInstance3D: ## the part of a back window that swings, hung on its hinge
 	var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("backs", "backleaf" if s > 0 else "backleaf_m"); var x := Hill.lift(T.out_xf(p, face)); mi.set_meta("shut", x * Transform3D(Basis(), Vector3(-.24 * s, 0, -.085))); mi.set_meta("s", s); swing(mi, deg)

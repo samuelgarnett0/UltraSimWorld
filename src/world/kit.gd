@@ -33,7 +33,7 @@ var town: Town
 func put(nm: String, xf: Transform3D, tint := Color.WHITE, sd := .5) -> void:
 	if Town.mouth(xf.origin): return
 	if FIRM.has(nm): var z: Vector3 = FIRM[nm] * xf.basis.get_scale(); town.col_box(xf.origin + Vector3(0, z.y * .5, 0), z, xf.basis.orthonormalized().get_euler().y)
-	xf = Hill.lift(xf); var k := [Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)), nm]
+	xf = Hill.lift(xf); Touch.note(nm, xf); var k := [Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)), nm]
 	if not q.has(k): q[k] = []
 	q[k].append([xf, tint, sd])
 

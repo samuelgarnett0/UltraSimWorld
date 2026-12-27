@@ -769,3 +769,13 @@ func s_props(w: World) -> void: # KEY: names joined by commas, metres apart, hei
 	var at := Vector3(-2.0, 0, 86.0); at.y = Town.height(at.x, at.z) + .03; for h in w.peds: if h.global_position.distance_to(at) < 9: h.visible = false
 	for i in nm.size(): var m := MeshInstance3D.new(); m.mesh = Street.mesh("backs" if Street._index("bits").man.get(nm[i]) == null else "bits", nm[i]); m.position = at + Vector3((i - (nm.size() - 1) * .5) * -nums[0], nums[1] if nm[i].begins_with("name") else 0.0, 0); m.rotation.y = .3; w.add_child(m)
 	w.cam_over = [Transform3D(Basis(), at + Vector3(.3, nums[1] + .35, -nums[2])).looking_at(at + Vector3(0, nums[1], 0)), 45.0]; for i in 60: await get_tree().process_frame
+
+func s_seat(w: World) -> void: # sat on a bench. KEY: which bench,feed the birds
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; UI.hud.visible = true; var l := []; for k in Touch.at: for e in Touch.at[k]: if e[0] == "bench" and e[1].origin.z < 150: l.append(e)
+	var e: Array = l[int(q[0])]; w.place(e[1] * Vector3(.4, 0, -.95)); for i in 20: await get_tree().process_frame
+	await Touch.sit(w, e); if q.size() > 1: Pantry.box().bread = 2; await Touch.birds(w); for i in 500: await get_tree().process_frame
+	w.refresh(); for i in 40: await get_tree().process_frame
+func s_rear(w: World) -> void: # KEY: type,paint,yaw
+	var q := OS.get_environment("KEY").split(","); await street(w); UI.hud.visible = false; w.player.visible = false; var at := Vector3(-2.0, 0, 84.0); at.y = Town.height(at.x, at.z) + .02
+	for h in w.peds: if h.global_position.distance_to(at) < 9: h.visible = false
+	var c := Car.make(q[0], q[1]); c.process_mode = Node.PROCESS_MODE_DISABLED; w.add_child(c); c.global_position = at; c.rotation.y = deg_to_rad(float(q[2])); w.cam_over = [Transform3D(Basis(), at + Vector3(float(q[3]) if q.size() > 3 else .8, 1.9, float(q[4]) if q.size() > 4 else 5.4)).looking_at(at + Vector3(float(q[3]) * .25 if q.size() > 3 else 0.0, .9, 0)), 50.0]; for i in 60: await get_tree().process_frame

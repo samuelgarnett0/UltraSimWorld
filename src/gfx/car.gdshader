@@ -36,7 +36,7 @@ void fragment() {
 	} else if (kind == 3.0) { c *= mix(0.62, 1.25, smoothstep(-0.05, 0.05, rv.y)) + 0.45 * smoothstep(0.55, 0.62, rv.y) * day;
 	} else if (kind == 5.0) { em += c * (0.12 + 0.9 * night) * max(lamp.x, 0.25);
 	} else if (kind == 7.0) {
-		float i = floor(UV.x * 7.6 - 0.05); float f = fract(UV.x * 7.6 - 0.05); float w = 0.0;
+		float i = floor(UV.x * 8.4 - 0.2); float f = fract(UV.x * 8.4 - 0.2); float w = 0.0;
 		if (i != 4.0 && i >= 0.0 && i < 8.0 && UV.y > 0.14 && UV.y < 0.88) { float q = h11(lamp.w * 7.3 + i * 13.7); float id = (i == 2.0 || i == 3.0) ? 26.0 + floor(q * 10.0) : floor(q * 26.0); w = texture(glyph, vec2((id + clamp(f, 0.03, 0.97)) / 36.0, (UV.y - 0.14) / 0.74)).r; }
 		c = mix(c, vec3(0.012), smoothstep(0.35, 0.6, w)); em += c * 0.35 * night;
 	} else if (kind == 8.0) { c = texture(sheet, UV).rgb;
