@@ -814,6 +814,7 @@ func bit(nm: String, p: Vector3, face: Vector3, rad := 0.0, h := 1.1, sc := 1.0)
 	if rad > 0.0: col_box(p + Vector3(0, h * .5, 0), Vector3(rad * 2.0, h, rad * 2.0), atan2(-face.x, -face.z))
 
 func _prop(nm: String, p: Vector3, face: Vector3, rad: float, sc := Vector3.ONE) -> void:
+	if p.x < -188.0 and p.x > -200.0 and absf(p.z + 90.0) < 15.5: return # the way in to the petrol station
 	nm = SWAP.get(nm, nm)
 	var xf := out_xf(p, face); kit.put(nm, xf * Transform3D(Basis.from_scale(sc), Vector3.ZERO), Color.WHITE, r2.randf() if nm != "phonebox" else .02)
 	var w := maxf(rad * 2.2, .5); shade(xf, Vector3(0, .016, 0), w + .35, minf(w + .35, 1.3), .85, true)
@@ -913,7 +914,7 @@ func _park(rc: Rect2) -> void:
 	places["park"] = {name = "Greenhill Park", pos = p + Vector3(0, 0, 9), out = Vector3(0, 0, 1), kind = "park", b = -1}
 	for q in 60: var g2 := p + Vector3(r2.randf_range(-40, 40), 0, r2.randf_range(-40, 40)); kit.put("tuft" if q % 5 or g2.x < p.x else "shrub", Transform3D(Basis(Vector3.UP, r2.randf() * TAU), g2), Color.WHITE, r2.randf()) if absf(g2.x - p.x) > 3 and absf(g2.z - p.z) > 3 and Vector2(g2.x - p.x, g2.z - p.z).length() > 9.5 and Vector2((g2.x - p.x + 22) / 22, (g2.z - p.z - 22) / 18).length() > 1.0 else null
 	for q in 4: _prop("bin_", p + Vector3([-3, 3, -3, 3][q], 0, [-12, -12, 12, 12][q]), Vector3(0, 0, 1), .25)
-var park_rc := Rect2()
+var park_rc := Rect2(); var pumps := []
 
 func _gull_court(pos: Vector3) -> void:
 	# deck-access council block; the player's flat is 2B on the first deck

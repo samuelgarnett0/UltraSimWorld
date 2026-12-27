@@ -86,6 +86,7 @@ func _fill(bk: Vector2i, rc: Rect2) -> void:
 	var deep := 14.2 if kind == "semi" else 11.0; var have: Array[Rect2] = []
 	for b in T.buildings: if rc.grow(24.0).has_point(Vector2(b.pos.x, b.pos.z)): have.append(_foot(b))
 	if keep.has(bk): have.append(keep[bk])
+	if bk == Vector2i(1, 2): have.append(Places.fuel_lot(rc))
 	for s in "nsew":
 		if bk.x == 4 and s == "e": continue
 		var L := rc.size.x if s in "ns" else rc.size.y; var bad := []

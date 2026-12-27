@@ -24,7 +24,10 @@ func tick(p: Vector3) -> void:
 func _build() -> void:
 	var d: Vector3 = get_meta("d"); var out: Vector3 = get_meta("out"); van = Car.make("van", "e9ebe6"); add_child(van); van.process_mode = Node.PROCESS_MODE_DISABLED; van.global_position = pos; van.rotation.y = atan2(-d.x, -d.z)
 	man = Human.make(face(), 1); add_child(man); var m := pos - d * (float(van.spec[0]) * .5 + .75) - out * .9; m.y = Town.height(m.x, m.z); man.global_position = m; man.rotation.y = atan2(out.x * .3 + d.x, out.z * .3 + d.z); man.play("browse")
-func face() -> Dictionary: var r := RandomNumberGenerator.new(); r.seed = 4417 if not law else hash(["law", day]); return Look.random(r)
+func face() -> Dictionary:
+	var r := RandomNumberGenerator.new(); r.seed = 4417 if not law else hash(["law", day])
+	var l := Look.random(r); while int(l.sex) != 0: l = Look.random(r)
+	return l
 func near(p: Vector3) -> bool: return van != null and not away and man.global_position.distance_to(p) < 2.6
 func talk() -> void:
 	var o := {look = face(), hue = UI.NAVY.lightened(.2), anim = "browse"}; man.play("talk"); man.rotation.y = atan2(man.global_position.x - w.player.global_position.x, man.global_position.z - w.player.global_position.z)

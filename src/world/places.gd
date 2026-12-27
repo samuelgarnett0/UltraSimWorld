@@ -6,7 +6,7 @@ var T: Town
 const PLAT := "c2b8a8"
 
 func lay(b: Backs) -> void: ## before the yards are filled in, so they keep clear
-	B = b; T = b.T; B.r.seed = 7171; railway(T.lots[Vector2i(2, 1)]); dealer(T.lots[Vector2i(0, 1)]); diy(T.lots[Vector2i(1, 2)])
+	B = b; T = b.T; B.r.seed = 7171; railway(T.lots[Vector2i(2, 1)]); dealer(T.lots[Vector2i(0, 1)]); diy(T.lots[Vector2i(1, 2)]); fuel(T.lots[Vector2i(1, 2)])
 func finish() -> void: B.r.seed = 8118; walls()
 func u(nm: String, p: Vector3, f := Vector3.FORWARD, sz := Vector3.ZERO, shade := 0.0) -> void: ## put it, make it solid, give it a soft shadow
 	B.put(nm, p, f)
@@ -109,6 +109,16 @@ func diy(rc: Rect2) -> void:
 	for i in 3: u("r:treepots", Vector3(x0 + 3.0, 0, z - 18.6 - i * 3.0), Vector3.RIGHT, Vector3(2.4, 1.2, .8), 2.8)
 	u("b:shed", Vector3(x0 + .6, 0, z + 14.6), Vector3.RIGHT, Vector3(2.2, 2.2, 1.7), 3.2); u("b:shed_b", Vector3(x0 + .6, 0, z + 18.4), Vector3.RIGHT, Vector3(1.9, 2.1, 1.5), 3.0); u("b:playhouse", Vector3(x0 + .6, 0, z + 21.6), Vector3.RIGHT, Vector3(1.5, 1.6, 1.3), 2.4); u("b:greenhouse", Vector3(x0 + .8, 0, z + 25.4), Vector3.RIGHT, Vector3(2.0, 2.0, 2.4), 3.4)
 	who(Vector3(x0 + 1.6, 0, z - 19.6), Vector3.LEFT, "use"); who(Vector3(x0 + 2.2, 0, z - 24.2), Vector3.LEFT, "water"); who(Vector3(x0 + 2.4, 0, z + 15.0), Vector3.LEFT, "idle"); who(Vector3(x0 + 2.0, 0, z + 1.6), Vector3.RIGHT, "smoke"); who(Vector3(x0 + 3.0, 0, z + 9.6), Vector3.BACK, "use")
+
+# ------------------------------------------------------------------ petrol, on the west side of the DIY place
+static func fuel_lot(rc: Rect2) -> Rect2: return Rect2(rc.position.x - 3.2, rc.get_center().y - 15.0, 27.0, 30.0)
+func fuel(rc: Rect2) -> void:
+	var F := fuel_lot(rc); B.keep.append(F); B.ground(F, .02, 9, "a9a69e"); var z := F.get_center().y; var x := F.position.x + 11.0
+	B.put("b:fuelroof", Vector3(x, 0, z), Vector3.LEFT); for s: float in [-1.0, 1.0]: for q: float in [-1.0, 1.0]: B.solid(Vector3(x + q * 1.5, 0, z + s * 3.4), Vector3(.4, 4.0, .4))
+	for q: float in [-1.0, 1.0]: u("b:fuelpump", Vector3(x + q * 1.5, 0, z), Vector3.LEFT, Vector3(3.2, 1.8, .9), 3.6); T.pumps.append(Vector3(x + q * 1.5, 0, z))
+	u("b:fuelshop", Vector3(F.end.x - 5.6, 0, z), Vector3.LEFT); B.solid(Vector3(F.end.x - 3.2, 0, z), Vector3(9, 3.4, 4.8), Vector3.LEFT); u("b:fuelpole", Vector3(F.position.x + 4.2, 0, F.end.y - 1.6), Vector3.BACK, Vector3(1.9, 2, .7), 2.4)
+	B.run(Vector3(F.end.x, 0, F.position.y), Vector3(F.position.x + 3.6, 0, F.position.y), "b:ironrail", 1.2, []); B.run(Vector3(F.position.x + 3.6, 0, F.end.y), Vector3(F.end.x, 0, F.end.y), "b:ironrail", 1.2, [])
+	who(Vector3(F.end.x - 6.4, 0, z + 2.6), Vector3.LEFT, "smoke"); T.places["fuel"] = {name = "Saltway Fuel", pos = Vector3(x, 0, z), out = Vector3.LEFT, kind = "fuel", b = -1}
 
 # ------------------------------------------------------------------ something on every blank wall
 func walls() -> void:

@@ -63,6 +63,7 @@ func _kerbs(r: RandomNumberGenerator) -> void:
 					if run < 5 and r.randf() < full and fair(p, d): run += 1; add(p + side.normalized() * r.randf_range(-.06, .10), d * (s if r.randf() < .86 else -s), KINDS[r.randi() % KINDS.size()], PAINT[r.randi() % PAINT.size()]); t += r.randf_range(5.3, 6.0)
 					else: run = 0; t += r.randf_range(2.4, 5.0)
 func fair(p: Vector3, d: Vector3) -> bool: # room, and nobody's front door or bus stop blocked
+	if w.town.places.has("fuel") and absf(p.z - w.town.places.fuel.pos.z) < 17.0 and absf(p.x - w.town.places.fuel.pos.x) < 17.0: return false
 	if absf(p.x) < 5.5 and p.z > -44.0 and p.z < 154.0: return false
 	for q in w.town.nodes: if Vector2(q.x - p.x, q.z - p.z).length_squared() < 150.0 and absf((q - p).dot(Vector3(d.z, 0, -d.x))) > 2.0 and absf((q - p).dot(d)) < 11.0 and _corner(q): return false
 	return true

@@ -1,13 +1,14 @@
 class_name Phone
 extends RefCounted
 ## The phone doubles as the pause menu.
-const STORE := [["swap", "SWAPSHOP", "Second-hand anything. Cheaper than the paper, less careful"], ["home", "HOMEFINDER", "Your properties, rent and tenants"], ["biz", "TILLROLL", "Run a business from your pocket"], ["gigs", "SIDE GIG", "Freelance work by the hour"]]
+const STORE := [["swap", "SWAPSHOP", "Second-hand anything. Cheaper than the paper, less careful"], ["home", "HOMEFINDER", "Your properties, rent and tenants"], ["biz", "TILLROLL", "Run a business from your pocket"], ["two", "TWO'S COMPANY", "Meet somebody. Properly, in a place, at a time"], ["gigs", "SIDE GIG", "Freelance work by the hour"]]
 static func open(a: Acts) -> void:
 	var w := a.w; var h := await Handset.open(w)
 	while true:
 		var smart: bool = int(G.s.phone) > 0; var kn := 0
 		for k in G.s.known: kn += int(G.s.known[k].look != "")
 		var it := [{t = "STATS", sub = "Mood: %s" % G.mood_word().capitalize()}, {t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "TAXI", sub = "Harbour Cars"}, {t = "BAG", sub = "What's in your pockets"}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "WORK", sub = "Job, course, and your record"}]
+		if not Dates.all().is_empty(): it.insert(3, {t = "PLANS", sub = "%d in the diary" % Dates.all().size()})
 		if smart:
 			for q in STORE: if q[0] in G.s.apps: it.append({t = q[1], sub = {swap = "Second-hand, near you", home = "%d owned" % G.s.props.size(), biz = "%d running" % G.s.biz.size(), gigs = "One a day"}[q[0]], col = Color("bfeaf2")})
 			it.append({t = "APP STORE", sub = "%d apps to get" % (STORE.size() - G.s.apps.size()), col = Color("bfeaf2")})
@@ -30,6 +31,8 @@ static func open(a: Acts) -> void:
 			"HOMEFINDER": await a.portfolio()
 			"TILLROLL": await business(a)
 			"SIDE GIG": await freelance()
+			"TWO'S COMPANY": await Dates.company(w)
+			"PLANS": await Dates.diary(w)
 			"APP STORE": await store()
 			"WORM": if h: await h.worm()
 			"SETTINGS": if await settings(w): break
@@ -44,7 +47,9 @@ static func stats() -> void:
 	while await UI.menu("Stats", it, {sub = "%s, %s" % [G.s.name, "unemployed" if G.s.job.id == "" else (DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][0] as String).to_lower()], hue = UI.TEAL}) >= 0 and UI.auto.is_empty(): pass
 ## What's coming up: [icon, heading, line]
 static func today() -> Array:
-	var l := []; var g: Array = G.goal(G.s.track); if not g.is_empty(): l.append(["GOALS", g[2], g[3]])
+	var l := []; var g: Array = G.goal(G.s.track)
+	for q in Dates.all(): l.append(["PLANS", "%s, %s" % [Dates.first(q.who), Dates.what(q).to_lower()], "%s, %s" % [G.world.town.places[q.place].name, Dates.when(q.at)]])
+	if not g.is_empty(): l.append(["GOALS", g[2], g[3]])
 	if G.s.job.id != "": var wk: int = G.weekday(); var off: bool = wk >= 5; l.append(["WORK", "Day off" if off else ("Work done for today" if int(G.s.job.worked) == int(G.s.day) else "Work today"), "Your next shift is on Monday." if off else ("Next shift tomorrow." if wk < 4 and int(G.s.job.worked) == int(G.s.day) else DB.CAREERS[G.s.job.id].name)])
 	for v in G.s.get("due", []): if v is Dictionary and v.has("nm"): l.append(["HOMEFINDER", "Delivery", str(v.nm)])
 	if Pantry.stocked() == 0: l.append(["BAG", "Nothing to eat at home", "The fridge is empty. Fresh & Save has the basics."])
@@ -106,10 +111,12 @@ static func friend(k: String) -> bool:
 	var F: Dictionary = DB.FRIENDS[k]; var pk := []
 	for n in F.perk.size(): pk.append({t = F.perk[n] if F.perk[n] != "" else "They know your name", right = str(n + 1), off = G.s.friends[k][0] < n + 1, tick = G.s.friends[k][0] >= n + 1})
 	pk.append({t = "SHOW ME WHERE THEY ARE", col = UI.ACID})
+	if G.s.friends[k][0] >= 1: pk.append({t = "ARRANGE TO MEET", sub = "Pick a place and a time", col = UI.ACID, off = Dates.has("f:" + k)})
 	if G.s.friends[k][0] >= 2: pk.append({t = "ASK FOR A LIFT", sub = "To anywhere in town", col = UI.ACID})
 	if G.s.friends[k][0] >= 2 and Cabs.works_with("f:" + k): pk.append({t = "SHARE LIFTS TO WORK", sub = "They pick you up on work days", tick = G.s.flags.get("pool", "") == "f:" + k, col = UI.ACID})
 	var pi := await UI.menu(F.name, pk, {hue = Color(F.col).darkened(.2), look = Interior.friend_look(k), sub = F.role, w = .56}); if pi < 0: return false
 	match str(pk[pi].t):
+		"ARRANGE TO MEET": await Dates.arrange(G.world, "f:" + k); return false
 		"ASK FOR A LIFT": return await G.world.cabs.ask("f:" + k)
 		"SHARE LIFTS TO WORK": G.world.cabs.pool("f:" + k); return false
 	if pk[pi].t == "SHOW ME WHERE THEY ARE": var p: Vector3 = G.town.places[F.place].pos; G.s.flags.wp = [p.x, p.z]; G.s.flags.gps = "own"; UI.toast("Marked on your map")

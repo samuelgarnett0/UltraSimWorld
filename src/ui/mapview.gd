@@ -218,7 +218,7 @@ func _card() -> void: # what you know about the place you tapped
 	var o := over_ui; var mg := UI.margin(); var e := 1.0 - pow(1.0 - card, 3); var ti := ""; var l1 := ""; var l2 := ""
 	if sel == "#stop": ti = str(picks[pi].nm).to_upper(); l1 = "%d MINUTES ON THE BUS" % int(info[0]); l2 = w.town.street_at(picks[pi].p)
 	elif sel == "#pin": ti = str(w.town.street_at(pin)).to_upper()
-	elif sel == "#goal": var g: Array = G.goal(G.s.track); ti = str(g[2]).to_upper(); l1 = "YOUR GOAL"; l2 = str(g[3])
+	elif sel == "#goal": var g: Array = G.goal(G.s.track); ti = str(g[2]).to_upper(); l1 = "YOUR GOAL"; l2 = str(g[3]); var dd := Dates.title(); if not dd.is_empty(): ti = str(dd[0]).to_upper(); l1 = str(dd[1]).to_upper(); l2 = w.town.places[Dates.soon().place].name
 	elif lv == TOWN:
 		var pl: Dictionary = _at(sel); var kk: String = str(pl.k) if pl.has("k") else sel; ti = str(pl.name).to_upper(); l2 = "%d m from you, %s" % [int(pl.pos.distance_to(w.outside_pos())), w.town.street_at(pl.pos)]
 		if not World.hrs(kk).is_empty(): var h: Array = World.hrs(kk); l1 = "%s   %02d:00 TO %02d:00" % ["OPEN" if w.open_now(kk) else "SHUT", h[0], int(h[1]) % 24]

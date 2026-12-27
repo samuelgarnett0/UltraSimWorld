@@ -51,6 +51,8 @@ func _do(act: String, d) -> void:
 		"busboard": await w.buses.board()
 		"cabin": await w.cabs.board()
 		"fixer": await w.fixer.talk()
+		"date": await w.dates.meet()
+		"ringing": await w.dates.ringing(d)
 		"lostkeys": await Motors.pick_up(w)
 		"carboot": await Motors.boot(w, d)
 		"carwindow": await Motors.window(w, d)
@@ -80,6 +82,9 @@ func _do(act: String, d) -> void:
 		"caution": await caution()
 		"heal": await heal()
 		"cars": await cars()
+		"workshop": await Motors.workshop(w)
+		"petrol": await Motors.fill(w)
+		"stranded": await Motors.stranded(w)
 		"biz": await biz(a)
 		"bizlist": await bizlist()
 		"pawn": await pawn()
@@ -322,7 +327,7 @@ func cars() -> void:
 	var j := await UI.menu("Pick a colour", cs, {cols = 3, hue = UI.ACID})
 	if j < 0: return
 	var back := 0.0 if G.s.car.is_empty() else float(Car.T[G.s.car.type][-2]) * .4
-	if G.pay(maxf(0, G.haggle(Car.T[ks[i]][-2]) - back)): G.s.car = {type = ks[i], col = Car.COLS[j]}; w.refresh_car(); w.my_car.visible = false; await UI.splash("Yours", "It's parked outside your place.", UI.ACID, 1.8)
+	if G.pay(maxf(0, G.haggle(Car.T[ks[i]][-2]) - back)): G.s.car = {type = ks[i], col = Car.COLS[j], fuel = .5, m = 0.0, mot = int(G.s.day) + 28}; w.refresh_car(); w.my_car.visible = false; await UI.splash("Yours", "It's parked outside your place.", UI.ACID, 1.8)
 
 # ---------------------------------------------------------------- crime
 func pick(q: Ped) -> void:

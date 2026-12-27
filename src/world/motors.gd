@@ -55,6 +55,76 @@ static func window(w: World, q: Node3D) -> void:
 	_done("w", i.k); w.crime("Theft from a vehicle", 1.0, 34); G.add_xp("burglary", 24); await w.get_tree().create_timer(.5).timeout; w.player.h.play("pick", 1.0, true); var g: Array = SEAT[i.seat]
 	if g[0] == "cash": var c := snappedf(4 + float(i.seed % 60), .01); G.earn(c, true)
 	else: Goods.take(g[0]); UI.toast(DB.LOOT[g[0]][0], UI.TEAL)
+# ---- running one
+const TANK := 9000.0      # metres to a tank, driven gently
+const SERVICE := 16000.0  # metres before it starts to complain
+const LITRES := {hatch = 42, saloon = 55, estate = 58, suv = 72, sport = 60, van = 70, city = 35, pickup = 68, taxi = 60, camper = 70}
+static func mine(w: World, c: Car) -> bool: return c != null and c == w.my_car and not G.s.car.is_empty()
+static func fuel(w: World, c: Car) -> float:
+	if mine(w, c): return float(G.s.car.get("fuel", .6))
+	if not c.has_meta("fuel"): c.set_meta("fuel", randf_range(.18, .85))
+	return c.get_meta("fuel")
+static func put_fuel(w: World, c: Car, f: float) -> void:
+	if mine(w, c): G.s.car.fuel = clampf(f, 0.0, 1.0)
+	else: c.set_meta("fuel", clampf(f, 0.0, 1.0))
+static func cond(w: World, c: Car) -> float: return clampf(1.0 - float(G.s.car.get("m", 0.0)) / SERVICE, 0.0, 1.0) if mine(w, c) else .8
+static func mot_left() -> int: return 0 if G.s.car.is_empty() else int(G.s.car.get("mot", int(G.s.day) + 28)) - int(G.s.day)
+static var cough := 0.0; static var watch := 0.0
+## Every frame at the wheel: burn some, wear some. False when it has nothing left to give
+static func run_(w: World, c: Car, dt: float) -> bool:
+	var m := absf(c.speed) * dt; var f := fuel(w, c); var was := f; f -= (m * (1.0 + .5 * smoothstep(12.0, 24.0, absf(c.speed))) + dt * .25) / TANK * float(LITRES.get(c.type, 50)) / 50.0; put_fuel(w, c, f)
+	if was > .15 and f <= .15: UI.pad.tip("Low on fuel. Saltway Fuel is by the DIY shop, open all hours", 7.0); Au.play("beep", .8, -8)
+	if f <= 0.0:
+		if was > 0.0: Au.play("hiss", .6, -4); UI.toast("It coughs twice and that's the last of the petrol.", UI.CORAL)
+		return false
+	if not mine(w, c): return true
+	var k0 := cond(w, c); G.s.car.m = float(G.s.car.get("m", 0.0)) + m * (1.6 if absf(c.speed) > 20.0 else 1.0); var k := cond(w, c)
+	if k0 > .3 and k <= .3: UI.pad.tip("There's an orange light on. It wants a service at Kingfisher Motors", 7.0)
+	if k <= 0.0 and k0 > 0.0: G.s.car.broke = true; Au.play("crash", .6, -10); Au.play("hiss", .5, -2)
+	if G.s.car.get("broke", false): return false
+	if k < .2: cough -= dt; if cough < -randf_range(5.0, 11.0): cough = .45; Au.play("thud" if false else "wood", .5, -8)
+	watch += dt
+	if watch > 3.0:
+		watch = 0.0
+		if mot_left() < 0 and int(G.s.car.get("fined", -9)) != int(G.s.day) and w.cops.any(func(q): return w.eyes(q, c.global_position, 24.0)): G.s.car.fined = int(G.s.day); _pulled(w)
+	return cough <= 0.0
+static func _pulled(w: World) -> void:
+	var f := 100.0; await UI.talk("OFFICER", ["This car's MOT ran out %d days ago. It came up on the camera." % -mot_left(), "That's a hundred pounds. Kingfisher Motors can test it the same day."], {col = Color("3f7bff")}); var a := minf(f, G.s.bank + G.s.cash); if a > 0.0: G.pay(a)
+	if a < f: G.s.record += .3
+## Stood at a pump
+static func at_pump(w: World, c: Car) -> bool: return absf(c.speed) < 1.2 and w.town.pumps.any(func(p): return Vector2(p.x - c.global_position.x, p.z - c.global_position.z).length() < 4.4)
+static func fill_cost(w: World, c: Car) -> float: return snappedf((1.0 - fuel(w, c)) * float(LITRES.get(c.type, 50)) * 1.429, .01)
+static func fill(w: World) -> void:
+	var c := w.player.car; var all := fill_cost(w, c); if all < 1.0: UI.toast("It's full.", UI.MUTE); return
+	var i := await UI.menu("Pump %d" % (1 + randi() % 4), [{t = "FILL IT UP", sub = "%d litres" % int(all / 1.429), right = G.gbp(all)}, {t = "£10 WORTH", right = G.gbp(minf(10.0, all)), sub = "Seven litres"}, {t = "FILL UP AND DRIVE OFF", sub = "There are cameras on the roof", col = UI.CORAL}], {hue = UI.TEAL, sub = "Unleaded, 142.9 a litre"}); if i < 0: return
+	var a := all if i != 1 else minf(10.0, all); if i < 2 and not G.pay(a): return
+	await UI.pass_time("At the pump", 4); put_fuel(w, c, fuel(w, c) + a / 1.429 / float(LITRES.get(c.type, 50))); Au.play("good")
+	if i == 2: w.report("Making off without payment", .9, 9.0); G.add_xp("driving", 20)
+## Not going anywhere
+static func stranded(w: World) -> void:
+	var c := w.player.car; var dry := fuel(w, c) <= 0.0; var own := mine(w, c)
+	var it := [{t = "RING FOR HELP", sub = "A van with an orange light and a can of petrol" if dry else "They'll get it going and book it in", right = G.gbp(42 if dry else 95), off = not own and not dry}, {t = "MEND IT YOURSELF", sub = "Repair level 15", off = dry or G.lvl("repair") < 15}, {t = "PUSH IT TO THE KERB AND WALK", sub = ""}]
+	var i := await UI.menu("Out of petrol" if dry else "Broken down", it, {hue = UI.CORAL}); if i < 0: return
+	if i == 0:
+		if not G.pay(42 if dry else 95): return
+		await UI.pass_time("Sat on the bonnet, waiting", 40)
+		if dry: put_fuel(w, c, .22)
+		else: G.s.car.erase("broke"); G.s.car.m = SERVICE * .6
+	elif i == 1: await UI.pass_time("Under the bonnet", 70, {hygiene = -16.0}); G.add_xp("repair", 160); G.s.car.erase("broke"); G.s.car.m = SERVICE * .5
+	else: w.leave_car(); return
+	Au.play("good"); UI.toast("It starts. Say nothing, just drive.", UI.TEAL)
+## Kingfisher's workshop
+static func workshop(w: World) -> void:
+	while true:
+		if G.s.car.is_empty(): await UI.note("Workshop", "\"No car, no problem. That's what I always say.\"", UI.TEAL); return
+		var k := clampf(1.0 - float(G.s.car.get("m", 0.0)) / SERVICE, 0.0, 1.0); var ml := mot_left(); var hpp: float = w.my_car.hp if w.my_car else 100.0; var body := snappedf((100.0 - hpp) * 4.2, 1)
+		var i := await UI.menu("Kingfisher workshop", [{t = "SERVICE", sub = "Oil, filters, brakes", right = G.gbp(120), bar = k}, {t = "MOT TEST", sub = "%d days left" % ml if ml >= 0 else "Ran out %d days ago" % -ml, right = G.gbp(55)}, {t = "KNOCK THE DENTS OUT", sub = "Bodywork and glass", right = G.gbp(body) if body >= 1.0 else "", off = body < 1.0}], {hue = Color("2a3560").lightened(.2), sub = NAMES.get(G.s.car.type, "Your car")}); if i < 0: return
+		if i == 0 and G.pay(120): await UI.pass_time("Two teas and an old magazine", 60); G.s.car.m = 0.0; G.s.car.erase("broke"); Au.play("good"); UI.toast("Purrs.", UI.TEAL)
+		elif i == 1 and G.pay(55):
+			await UI.pass_time("Up on the ramp", 45)
+			if k < .25 or hpp < 45.0: await UI.note("Failed", "%s Get it seen to and bring it back." % ("Brakes, and an oil leak you could paddle in." if k < .25 else "The bodywork's sharp enough to shave with."), UI.CORAL)
+			else: G.s.car.mot = int(G.s.day) + 28; Au.play("good"); await UI.splash("Passed", "Good for another four weeks", UI.TEAL, 1.6)
+		elif i == 2 and G.pay(body): await UI.pass_time("Hammering, then spraying", 90); w.my_car.hp = 100.0; UI.toast("Like it never happened.", UI.TEAL)
 # ---- keys
 static func keys() -> Array:
 	if not G.s.has("carkeys"): G.s.carkeys = []

@@ -3,7 +3,7 @@ config_version=5
 [application]
 config/name="Ultra Sim World"
 config/description="A Persona-styled open-world life sim set in a faded British seaside town."
-config/version="0.0.07"
+config/version="0.0.08"
 run/main_scene="res://src/main.tscn"
 config/features=PackedStringArray("4.6", "Mobile")
 boot_splash/bg_color=Color(0.043, 0.063, 0.16, 1)

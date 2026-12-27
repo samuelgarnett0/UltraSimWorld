@@ -253,7 +253,7 @@ func tick(dt: float) -> void:
 					if is_instance_valid(self) and state == "fight" and stun <= 0 and pl.global_position.distance_to(global_position) < 1.9: pl.hurt(power, global_position)
 				elif cd < .5 and h.cur != "guard": h.play("guard")
 ## Walking for real: they steer towards a point a little way along the pavement, so whatever knocks them off it they simply walk back on.
-var lane := 0.0; var lane_t := 0.0; var lane_m := Town.Walk.ALL; var jam := 0.0; var turned := 0; var vis_was := 0.0
+var lane := 0.0; var lane_t := 0.0; var lane_m := Town.Walk.ALL; var jam := 0.0; var turned := 0; var calm := 0.0; var vis_was := 0.0
 func sgn_rt(rt: Vector3) -> float: # which way the pavement's own sideways runs, seen by somebody walking it
 	var o := loop.at(along, 1.0) - loop.at(along, 0.0); return 1.0 if o.dot(rt) > 0.0 else -1.0
 func lost() -> void: ## boxed in: start again somewhere clear, unseen if possible
@@ -270,7 +270,7 @@ func _stroll(dt: float, pl: Player, to: Vector3, d: float) -> void:
 		if m == 0: m = loop.lanes(along + sgn * .5, sp)
 		lane_m = m; var ln := Town.Walk.pick(m, side) if m != 0 else INF
 		if ln == INF:
-			turned += 1; sgn = -sgn; gv = Vector3.ZERO; lane_t = 1.2
+			turned += 1; calm = 0.0; sgn = -sgn; gv = Vector3.ZERO; lane_t = 1.2
 			if turned > 3: lost()
 		else: lane = ln
 	along += sgn * clampf(rel.dot(hd) + dt * .1, 0.0, pace * dt * 3.0); var rt := hd.cross(Vector3.UP)
@@ -293,8 +293,10 @@ func _stroll(dt: float, pl: Player, to: Vector3, d: float) -> void:
 	dodge = lerpf(dodge, clampf(dodge_to + weave, -1.1, 1.1), 1.0 - exp(-dt * 3.0)); var want := lane + dodge * sgn_rt(rt); var ln2 := Town.Walk.pick(lane_m, want) if lane_m != 0 else want; var tgt := loop.at(along + sgn * .95, ln2 if ln2 != INF else want) - global_position; tgt.y = 0.0
 	gv = gv.lerp(tgt.normalized() * pace, 1.0 - exp(-dt * 5.5)); var p0 := global_position; shift(gv * dt); var got := Vector2(global_position.x - p0.x, global_position.z - p0.z).length() / maxf(dt, .0001); vis_speed = lerpf(vis_was, got, 1.0 - exp(-dt * 9.0)); vis_was = vis_speed # legs go at the speed the ground goes by
 	if gv.length() > .5 and got < .15: jam += dt
-	else: jam = maxf(0.0, jam - dt * 2.0); if jam <= 0.0: turned = 0
-	if jam > .7: jam = 0.0; turned += 1; sgn = -sgn; gv = Vector3.ZERO; lane_t = 0.0; if turned > 2: lost()
+	else:
+		jam = maxf(0.0, jam - dt * 2.0); calm += dt
+		if calm > 6.0: calm = 0.0; turned = 0 # a good few seconds of getting somewhere, so that one's behind them
+	if jam > .7: jam = 0.0; calm = 0.0; turned += 1; sgn = -sgn; gv = Vector3.ZERO; lane_t = 0.0; if turned > 2: lost()
 	moving = vis_speed > (.22 if moving else .42)
 	if moving: face(gv, 6.5, dt); h.go(maxf(vis_speed, .7), gait) if Anims.GAITS.has(gait) else h.play(gait, maxf(vis_speed, .7) / 1.5)
 	else: h.play("idle")
