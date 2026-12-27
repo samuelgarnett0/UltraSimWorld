@@ -215,13 +215,20 @@ func _draw() -> void:
 func _glyph(k: String, c: Vector2, r: float, col: Color) -> void: TownMap.icon(self, k, c, r, col, Color(0, 0, 0, 0), false)
 func _otext(p: Vector2, tx: String, f: Font, sz: int, c: Color, o := 7) -> void: draw_string_outline(f, p, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, o, Color(UI.INK, c.a)); draw_string(f, p, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
 
-func _goal() -> void: ## cyan diamond floating over wherever you are headed
-	var w: Node = G.world; var wp: Vector3 = w.waypoint(); if wp == Vector3.INF or w.inside or not w.cam or w.blocked(): return
+func _goal() -> void: ## gold diamond over the goal, cyan pin over your own marker. The one the route leads to is shown at the edge when it is behind you
+	var w: Node = G.world; if w.inside or not w.cam or w.blocked(): return
+	var g: Vector3 = w.goal_mark(); var o: Vector3 = w.own_mark(); var tg: bool = w.to_goal() or o == Vector3.INF
+	if o != Vector3.INF: _mark3(w, o, false, not tg)
+	if g != Vector3.INF: _mark3(w, g, true, tg)
+func _mark3(w: Node, wp: Vector3, gold: bool, lead: bool) -> void:
 	var me: Vector3 = w.outside_pos(); var d := me.distance_to(wp); if d < 14.0: return
-	var at3 := wp + Vector3(0, 2.6 + minf(d * .02, 2.0), 0); var l: Vector3 = w.cam.global_transform.affine_inverse() * at3; var p: Vector2 = w.cam.unproject_position(at3) * (size / Vector2(w.get_viewport().get_visible_rect().size)); var m := 74.0 + UI.margin()
+	var at3 := wp + Vector3(0, 2.6 + minf(d * .02, 2.0), 0); var l: Vector3 = w.cam.global_transform.affine_inverse() * at3; var p: Vector2 = w.cam.unproject_position(at3) * (size / Vector2(w.get_viewport().get_visible_rect().size)); var m := 74.0 + UI.margin(); var box := Rect2(m, 200, size.x - m * 2, size.y - 500)
+	if not lead and (l.z > -.5 or not box.has_point(p)): return
 	if l.z > -.5: p = Vector2(size.x - m if l.x > 0 else m, size.y * .5)
-	p = p.clamp(Vector2(m, 200), size - Vector2(m, 300)); var r := 8.5 + sin(t * 3.0) * .8; var q := func(k: float) -> PackedVector2Array: return PackedVector2Array([p + Vector2(0, -k * 1.25), p + Vector2(k, 0), p + Vector2(0, k * 1.25), p + Vector2(-k, 0)])
-	draw_colored_polygon(q.call(r + 3.0), Color(0, 0, 0, .85)); draw_colored_polygon(q.call(r), UI.ACID); draw_colored_polygon(q.call(r * .42), Color.WHITE)
+	p = p.clamp(box.position, box.end); var r := (8.5 + sin(t * 3.0) * .8) * (1.0 if lead else .8)
+	if gold: Gps.diamond(self, p, r)
+	else: TownMap.pin(self, p, r * .95, UI.INK, UI.ACID)
+	if not lead: return
 	var tx := "%d m" % int(d) if d < 1000 else "%.1f km" % (d / 1000.0); var tw := _w(UI.F_TITLE, tx, 15); var b := Rect2(p.x - tw * .5 - 7, p.y + r + 8, tw + 14, 21); draw_rect(b, Color(.02, .025, .03, .78)); _text(UI.F_TITLE, Vector2(b.position.x + 7, b.position.y + 16), tx, 15)
 
 func _tag() -> void: ## name tag over the nearest door
@@ -250,6 +257,10 @@ func _minimap() -> void:
 	for i in 48: var a := TAU * i / 48.0; var v := Vector2(cos(a), sin(a)); pts.append(c + v * r); uvs.append(u0 + (v * r / k).rotated(-yaw) / TownMap.R.size)
 	draw_colored_polygon(pts, Color.WHITE, uvs, TownMap.tex)
 	var f := func(p: Vector3) -> Vector2: return c + (Vector2(p.x - pp.x, p.z - pp.z) * k).rotated(yaw)
+	var way: PackedVector3Array = Gps.now(w)
+	if way.size() > 1:
+		var wl := PackedVector2Array(); for q in way: wl.append(f.call(q))
+		Gps.draw(self, wl, pts, Gps.GOAL if w.to_goal() else UI.ACID, 4.4)
 	var near := []; var shown := [c]
 	for id in w.town.places: if TownMap.KIND.has(id): near.append([w.town.places[id].pos.distance_squared_to(pp), id])
 	near.sort_custom(func(x, y): return x[0] < y[0])
@@ -259,7 +270,9 @@ func _minimap() -> void:
 		shown.append(q); TownMap.icon(self, TownMap.KIND[e[1]], q, 7.6)
 	for id in G.s.props: var b: Dictionary = w.town.buildings[int(id)]; var q: Vector2 = f.call(b.door); if (q - c).length() < r - 6: TownMap.icon(self, "home", q, 6.5, Color.WHITE, UI.BLUE)
 	for q in w.pcars + w.cops: if q.visible: var v: Vector2 = f.call(q.global_position); if (v - c).length() < r - 4: draw_circle(v, 5, Color.WHITE); draw_circle(v, 3.8, Color("2f6fe0") if int(t * 4) % 2 else UI.CORAL)
-	var wp: Vector3 = w.waypoint(); if wp != Vector3.INF: var q: Vector2 = f.call(wp); q = c + (q - c).limit_length(r - 6); TownMap.pin(self, q, 7.5)
+	for e in Motors.keys(): var q: Vector2 = f.call(Vector3(e.x, 0, e.z)); if (q - c).length() < r - 8: draw_circle(q, 9.4, Color.WHITE, true, -1, true); draw_circle(q, 8.0, Color("20507a"), true, -1, true); Icons.put(self, "key", q, 5.6)
+	var gm: Vector3 = w.goal_mark(); if gm != Vector3.INF: var q: Vector2 = f.call(gm); Gps.diamond(self, c + (q - c).limit_length(r - 6), 6.6)
+	var wp: Vector3 = w.own_mark(); if wp != Vector3.INF: var q: Vector2 = f.call(wp); q = c + (q - c).limit_length(r - 6); TownMap.pin(self, q, 7.0, UI.INK, UI.ACID)
 	var h: float = w.player_yaw() - yaw; var ar := PackedVector2Array(); for v in [Vector2(0, -13), Vector2(9.5, 10), Vector2(0, 5), Vector2(-9.5, 10)]: ar.append(c + v.rotated(-h))
 	draw_colored_polygon(ar, Color.WHITE); ar.append(ar[0]); draw_polyline(ar, Color.BLACK, 2.2, true)
 	var n := c + Vector2(0, -R + 1).rotated(yaw); draw_circle(n, 11.5, Color.BLACK, true, -1, true); _text(UI.F_TITLE, n + Vector2(-5.4, 6), "N", 16)

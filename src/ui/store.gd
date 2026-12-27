@@ -18,11 +18,12 @@ func _snap() -> void: # one still picture of the shop, made small and soft. Noth
 	await RenderingServer.frame_post_draw
 	if not is_instance_valid(self): return
 	var im := get_viewport().get_texture().get_image()
-	if im and im.get_width() > 8:
-		im.convert(Image.FORMAT_RGB8); var w := im.get_width(); var h := im.get_height()
-		while im.get_width() > 260: im.shrink_x2()
-		im.resize(maxi(8, 44 * w / maxi(w, h)), maxi(8, 44 * h / maxi(w, h)), Image.INTERPOLATE_BILINEAR); im.resize(im.get_width() * 6, im.get_height() * 6, Image.INTERPOLATE_CUBIC); last = ImageTexture.create_from_image(im)
+	if im and im.get_width() > 8: last = soft(im)
 	_ready_now()
+static func soft(im: Image) -> ImageTexture: ## the same picture, out of focus
+	im.convert(Image.FORMAT_RGB8); var w := im.get_width(); var h := im.get_height()
+	while im.get_width() > 260: im.shrink_x2()
+	im.resize(maxi(8, 44 * w / maxi(w, h)), maxi(8, 44 * h / maxi(w, h)), Image.INTERPOLATE_BILINEAR); im.resize(im.get_width() * 6, im.get_height() * 6, Image.INTERPOLATE_CUBIC); return ImageTexture.create_from_image(im)
 func _ready_now() -> void:
 	set_meta("covers", true); modulate.a = 1.0
 	bg = TextureRect.new(); bg.texture = last; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.show_behind_parent = true; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

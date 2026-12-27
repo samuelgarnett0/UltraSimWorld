@@ -173,7 +173,7 @@ func _touch(_dt: float, pre: Vector3, sp: float) -> void:
 ## Knocked over by a car.
 func struck(dir: Vector3, k: float) -> void:
 	if dead or inv_t > 0.0: return
-	inv_t = 2.6; busy = 2.5; bump_t = 2.6; G.s.hp -= clampf(k * 3.2, 6, 70); Au.play("fall", .9); Au.play("hurt"); w.kick(.22); w.hurt_flash = 1.0; h.flex.stop(); rotation.y = atan2(dir.x, dir.z); velocity = dir * k * .9
+	inv_t = 2.6; busy = 2.5; bump_t = 2.6; G.s.hp -= clampf(k * 3.2, 6, 70); Au.play("fall", .9); Au.play("hurt"); w.kick(.22); w.hurt_flash = 1.0; h.flex.stop(); rotation.y = atan2(dir.x, dir.z); velocity = dir * k * .9; Handset.drop(clampf(k * .09, .2, .8))
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("knock_b", 1.2, true); w.on_player_down(); return
 	h.play("knock_b", 1.15, true); await get_tree().create_timer(1.35).timeout
 	if not dead and car == null: h.play("getup", 1.35, true)

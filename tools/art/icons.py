@@ -91,6 +91,17 @@ def fuel(c): c.box(18, 10, 60, 90, 6); c.box(26, 20, 52, 40, 2, 0); c.line([(60,
 def plate(c): c.box(6, 30, 94, 72, 7); c.box(12, 36, 88, 66, 3, 0); return c.text('MOT', 50, 51, 28)
 def stats(c): c.box(12, 56, 32, 90, 3); c.box(40, 34, 60, 90, 3); return c.box(68, 12, 88, 90, 3)
 def eye(c): c.poly([(6, 50), (28, 28), (50, 20), (72, 28), (94, 50), (72, 72), (50, 80), (28, 72)], 255, 2); c.dot(50, 50, 19, 0); return c.dot(50, 50, 10)
+def mapi(c): c.poly([(8, 22), (36, 12), (36, 78), (8, 88)]); c.poly([(40, 12), (62, 22), (62, 88), (40, 78)]); c.poly([(66, 22), (92, 12), (92, 78), (66, 88)]); c.dot(64, 40, 17, 0); c.poly([(48, 46), (80, 46), (64, 76)], 0); c.dot(64, 40, 12); c.poly([(53, 45), (75, 45), (64, 66)]); return c.dot(64, 40, 5, 0)
+def person(c): c.dot(50, 30, 19); return c.box(16, 56, 84, 120, 30)
+def people2(c): c.dot(70, 32, 14); c.box(48, 54, 98, 110, 22); c.dot(36, 30, 21, 0); c.box(2, 52, 72, 120, 30, 0); c.dot(36, 32, 16); return c.box(8, 56, 66, 120, 26)
+def cog(c): [c.line([(50, 50), (50 + 42 * math.cos(a * math.pi / 4), 50 + 42 * math.sin(a * math.pi / 4))], 15) for a in range(8)]; c.dot(50, 50, 31); return c.dot(50, 50, 13, 0)
+def pack2(c): c.arc(50, 22, 14, 180, 360, 8); c.box(20, 20, 80, 92, 16); c.box(30, 52, 70, 80, 5, 0); c.box(36, 58, 64, 74, 2); return c.box(34, 32, 66, 39, 3, 0)
+def flag(c): c.line([(22, 10), (22, 92)], 9); c.poly([(28, 12), (88, 22), (66, 38), (86, 56), (28, 58)], 255, 2); return c
+def star(c): return c.poly([(50 + (44 if i % 2 == 0 else 19) * math.sin(i * math.pi / 5), 54 - (44 if i % 2 == 0 else 19) * math.cos(i * math.pi / 5)) for i in range(10)], 255, 2)
+def laptop(c): c.box(16, 18, 84, 68, 6); c.box(24, 26, 76, 60, 2, 0); c.line([(40, 34), (32, 43), (40, 52)], 5); c.line([(60, 34), (68, 43), (60, 52)], 5); return c.box(4, 74, 96, 86, 5)
+def bagshop(c): c.arc(50, 34, 16, 180, 360, 8); c.box(16, 32, 84, 92, 8); return c.poly([(42, 48), (42, 78), (68, 63)], 0, 2)
+def sun(c): [c.line([(50 + 32 * math.cos(a * math.pi / 4), 50 + 32 * math.sin(a * math.pi / 4)), (50 + 42 * math.cos(a * math.pi / 4), 50 + 42 * math.sin(a * math.pi / 4))], 9) for a in range(8)]; return c.dot(50, 50, 23)
+def worm(c): c.line([(14, 76), (40, 76), (40, 50), (66, 50), (66, 24), (82, 24)], 15); c.dot(82, 22, 3, 0); return c.dot(86, 80, 8)
 F = {
  'run': lambda c: c.figure((66, 13), [(58, 29), (46, 54)], [[(57, 31), (40, 38), (30, 26)], [(46, 55), (66, 62), (60, 84)]], [[(57, 31), (72, 44), (88, 36)], [(46, 55), (32, 72), (10, 74)]]),
  'jump': lambda c: c.figure((50, 27), [(50, 43), (50, 62)], [], [[(50, 43), (34, 38), (24, 20)], [(50, 43), (66, 38), (76, 20)], [(50, 62), (32, 66), (26, 86)], [(50, 62), (70, 62), (70, 82)]], 10.5, 15, 9).line([(38, 98), (62, 98)], 4) if False else c.figure((52, 14), [(50, 31), (47, 52)], [[(50, 33), (68, 30), (78, 14)], [(47, 53), (68, 55), (62, 74)]], [[(50, 33), (32, 34), (20, 20)], [(47, 53), (34, 66), (16, 66)]]).line([(26, 94), (74, 94)], 6),
@@ -101,6 +112,7 @@ F = {
  'rob': lambda c: hand(c, 0, -6).dot(50, 80, 18).text('£', 50, 79, 25, 0), 'window': window, 'key': key, 'lockpick': lambda c: pad(c, True), 'knock': lambda c: fist(c, 10, 10, .74).line([(8, 30), (18, 38)], 6).line([(26, 8), (32, 20)], 6).line([(6, 54), (16, 54)], 6),
  'car': car, 'pet': paw, 'deal': lambda c: bag(c).text('£', 50, 64, 40, 0), 'shop': basket, 'food': fork, 'drink': cup, 'work': brief, 'clock': clock, 'study': book, 'list': list_, 'sleep': dumb_moon, 'wash': drops, 'gym': bell, 'cards': card, 'dice': dice, 'wheel': wheel,
  'relax': sofa, 'cook': pan, 'cash': quid, 'style': shirt, 'hair': scis, 'heal': cross, 'trophy': cupwin, 'home': house, 'deco': roller, 'biz': shop, 'music': note, 'safe': safe, 'gas': go, 'brake': stop, 'hand': hb, 'horn': horn, 'drift': drift, 'gun': gun, 'knife': knife, 'bat': bat, 'bar': bar, 'hanger': hanger, 'bike': bike, 'bell': bikebell, 'boot': boot, 'smash': smash, 'wrench': wrench, 'bus': busi, 'paper': paperi, 'fuel': fuel, 'mot': plate, 'stats': stats, 'eye': eye,
+ 'map': mapi, 'person': person, 'people': people2, 'cog': cog, 'pack': pack2, 'flag': flag, 'star': star, 'laptop': laptop, 'store': bagshop, 'today': sun, 'worm': worm,
  'hands': lambda c: c.figure((50, 24), [(50, 42), (50, 68)], [], [[(50, 44), (28, 44), (22, 16)], [(50, 44), (72, 44), (78, 16)], [(50, 68), (40, 96)], [(50, 68), (60, 96)]]),
 }
 S = 128; cols = 8; rows = -(-len(F) // cols); sheet = Image.new('L', (cols * S, rows * S), 0)

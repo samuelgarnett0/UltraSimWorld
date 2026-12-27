@@ -614,3 +614,43 @@ func t_hands() -> void: ## choosing by tapping, one button for jumping and climb
 	print("LOG lines %d, said before %d" % [lines, twice]); ok(lines > 100 and twice < lines * .09, "people don't repeat each other", [lines, twice]); UI.heard = null
 	for id in ids: UI.auto = range(80).map(func(i): return i % 4); await Folk.chat({look = CastLooks.of(id), cast = id, chatted = false, nerve = .3, on = false}, w); UI.auto = []
 	ok(Folk.K().size() >= 100, "everybody can be met", Folk.K().size()); G.save(); ok(G.load_save() and G.s.known.has("c_beryl"), "remembered")
+
+func t_phone() -> void: ## the phone in his hand, the two markers and the line to them
+	w.start(false); w.place(Vector3(-3, 0, 66)); await _wait_f(5); var T := w.town
+	# the route line keeps to real streets
+	var r := RandomNumberGenerator.new(); r.seed = 5; var ids := T.places.keys(); var bad := 0; var far := 0; var n := 0
+	for i in 60:
+		var a: Vector3 = T.places[ids[r.randi() % ids.size()]].pos; var b: Vector3 = T.places[ids[r.randi() % ids.size()]].pos; if a.distance_to(b) < 40.0: continue
+		for car in [false, true]:
+			var l := Gps.find(T, a, b, car); n += 1; if l[-1].distance_to(b) > .1 or l.size() < 3: bad += 1
+			for q in range(1, l.size() - 1): var e := Gps._edge(T, T.adj, l[q]); if (e[2] as Vector3).distance_to(l[q]) > .6: bad += 1
+			if Gps.length(l) > a.distance_to(b) * 3.2 + 60.0: far += 1
+	ok(bad == 0, "route line: %d routes, %d points off the street" % [n, bad]); ok(far <= n / 20, "route line: %d of %d go a very long way round" % [far, n])
+	# two markers
+	G.s.track = DB.GOALS[0][0]; G.s.flags.erase("wp"); G.s.flags.erase("gps"); var gm := w.goal_mark(); ok(gm != Vector3.INF and w.own_mark() == Vector3.INF and w.waypoint() == gm, "markers: the goal alone")
+	G.s.flags.wp = [-60.0, -20.0]; G.s.flags.gps = "own"; ok(w.goal_mark() == gm and w.own_mark() != Vector3.INF and w.waypoint() == w.own_mark(), "markers: both at once, the line goes to the pin"); G.s.flags.gps = "goal"; ok(w.waypoint() == gm and w.own_mark() != Vector3.INF, "markers: back to the goal, the pin stays")
+	G.s.flags.gps = "own"; var m := MapView.new(); m.w = w; UI._open(m); await _wait_f(4); m._tap(m.town_pt(w.own_mark()) + Vector2(0, -10)); ok(w.own_mark() == Vector3.INF and w.goal_mark() == gm and w.waypoint() == gm, "markers: tapping the pin takes away only the pin")
+	m.cw[0] = Vector2(gm.x, gm.z); await _wait_f(40); m._tap(m.town_pt(gm)); ok(m.sel == "#goal" and not G.s.flags.has("wp"), "markers: tapping the goal shows the goal"); m._tap(m.town_pt(gm) + Vector2(150, 120)); ok(w.goal_mark() == gm, "markers: the goal can't be lost"); UI._close(m); G.s.flags.erase("wp"); await _wait_f(3)
+	var kn := 0; for id in T.places: kn += int(TownMap.known(T.places[id].pos))
+	ok(kn > T.places.size() * .6 and kn < T.places.size(), "map: %d of %d places known on the first day" % [kn, T.places.size()])
+	# dropped keys
+	var got := false
+	for d in 12:
+		G.s.day = d; Motors.drop(w); if Motors.lost_i < 0: continue
+		got = true; var kp := Motors.lost.global_position; w.place(kp + Vector3(.5, 0, .4)); w.ctx_t = 0; w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "lostkeys"), "keys on the ground: button (day %d)" % d); UI.auto = [0]; await w.acts.run("lostkeys", null); ok(Motors.keys().size() == 1 and Motors.lost_i < 0, "keys on the ground: kept, car on the map"); break
+	ok(got, "keys on the ground turn up"); UI.auto = []
+	# in his hand
+	for kind in 3:
+		G.s.phone = kind; G.s.apps = ["swap", "home", "biz", "gigs"]; w.place(Vector3(-3, 0, 66)); await _wait_f(5); Phone.open(w.acts); var t0 := 0
+		while (Handset.on == null or Handset.on.page.is_empty() or not Handset.on.hands) and t0 < 300: await get_tree().process_frame; t0 += 1
+		var h := Handset.on; ok(h != null and h.page.get("k", "") == "home" and h.page.items[0].t == "STATS", "phone %d: opens on the first page, stats first" % kind); if h == null: continue
+		h.up = 1.0; h.lit = 1.0; var c0: int = UI.depth
+		for i in h.page.items.size():
+			var nm: String = h.page.items[i].t; if nm in ["MAP", "WORM", "SIDE GIG"]: continue
+			h._press(i); await _wait_f(8); ok(h.page.k == "list" and UI.depth == c0, "phone %d: %s opens on the phone" % [kind, nm]); if h.page.k != "list": continue
+			var tries := 0
+			while h.page.k != "home" and tries < 6: tries += 1; h._homeward(); await _wait_f(8)
+			ok(h.page.k == "home", "phone %d: %s goes back" % [kind, nm])
+		h._tell(-1); await _wait_f(50); ok(Handset.on == null and UI.depth == 0 and w.player.h.visible and w.cam_over == null, "phone %d: put away" % kind)
+	G.s.phone = 1; G.s.crack = 0; Handset.drop(1.0); ok(G.s.crack == 1, "screen cracks when dropped"); G.s.phone = 0; Handset.drop(1.0); ok(G.s.crack == 1, "the brick never does")
+func _wait_f(n: int) -> void: for i in n: await get_tree().process_frame

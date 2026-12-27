@@ -81,7 +81,7 @@ func _sign() -> void:
 	await V.sign_(pin)
 	if G.s.props.has(str(pin.id)): pin = {}; _load()
 func _refresh() -> void: _load()
-func _mark() -> void: G.s.flags.wp = [pin.door.x, pin.door.z]; UI.toast("Marked on your map: " + pin.addr)
+func _mark() -> void: G.s.flags.wp = [pin.door.x, pin.door.z]; G.s.flags.gps = "own"; UI.toast("Marked on your map: " + pin.addr)
 func _diary() -> void:
 	while true:
 		var D := V.diary(); var it := []

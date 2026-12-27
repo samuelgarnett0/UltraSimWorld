@@ -79,13 +79,17 @@ func _tap(p: Vector2) -> void:
 		for id in w.town.places:
 			if not TownMap.KIND.has(id) or not TownMap.known(w.town.places[id].pos): continue
 			var d := town_pt(w.town.places[id].pos).distance_to(p); if d < bd: bd = d; b = id
-		if b == "": var q := un(p); G.s.flags.wp = [q.x, q.y]
+		var g := w.goal_mark(); var o := w.own_mark()
+		if o != Vector3.INF and (town_pt(o) + Vector2(0, -10)).distance_to(p) < 30.0: G.s.flags.erase("wp"); G.s.flags.erase("gps"); sel = ""; Au.play("back"); UI.toast("Your marker is off the map"); return
+		if g != Vector3.INF and town_pt(g).distance_to(p) <= minf(26.0, bd + 1.0): b = "#goal"
+		elif b == "": var q := un(p); G.s.flags.wp = [q.x, q.y]; G.s.flags.gps = "own"
 	else:
 		for id in Nation.TOWNS: if Nation.been(id): var d := pt(Nation.at(id)).distance_to(p); if d < bd: bd = d; b = id
 	if b != sel: card = 0.0
 	sel = b; Au.play("ok")
 func _mark() -> void:
-	if lv == TOWN and sel != "": var q: Vector3 = w.town.places[sel].pos; G.s.flags.wp = [q.x, q.z]; UI.toast("Marked: " + str(w.town.places[sel].name))
+	if sel == "#goal": G.s.flags.gps = "goal"; UI.toast("Route set to your goal", Gps.GOAL); return
+	if lv == TOWN and sel != "": var q: Vector3 = w.town.places[sel].pos; G.s.flags.wp = [q.x, q.z]; G.s.flags.gps = "own"; UI.toast("Marked: " + str(w.town.places[sel].name))
 
 func _process(d: float) -> void:
 	t += d; open_t = minf(1.0, open_t + d * 1.9); fade = maxf(0.0, fade - d * 3.0); card = minf(1.0, card + d * 5.0); over = maxf(0.0, over - d * .4)
@@ -94,19 +98,19 @@ func _process(d: float) -> void:
 	var m: ShaderMaterial = fog.material; m.set_shader_parameter("c", (c[lv] - a.position) / a.size); m.set_shader_parameter("span", size / k[lv] / a.size); m.set_shader_parameter("px", size); m.set_shader_parameter("t", t); m.set_shader_parameter("open", 1.0 - pow(1.0 - open_t, 3) if fade <= 0 else 1.0 - fade * .55)
 	var mg := UI.margin(); var x := mg
 	for i in 2: var b: UI.Btn = tabs[i]; b.size = Vector2(UI.F_TITLE.get_string_size(b.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 74, 50); b.position = Vector2(x, 92); b.col = UI.ACID if i == lv else UI.PAPER; x += b.size.x - 6; b.queue_redraw()
-	go.visible = lv == TOWN and sel != ""; go.size = Vector2(196, 50); go.position = Vector2(mg + 18, size.y - 74); over_ui.queue_redraw()
+	go.visible = lv == TOWN and sel != ""; go.t = "GUIDE ME" if sel == "#goal" else "SET MARKER"; go.col = Gps.GOAL if sel == "#goal" else UI.ACID; go.size = Vector2(196, 50); go.position = Vector2(mg + 18, size.y - 74); over_ui.queue_redraw()
 
 func _tx(f: Font, p: Vector2, s: String, z: int, col := UI.PAPER, o := 0) -> void:
 	if o: over_ui.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, o, Color(0, 0, 0, .92 * col.a))
 	over_ui.draw_string(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, col)
 func _w(f: Font, s: String, z: int) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x
-func _name(p: Vector2, s: String, z: int, r: float, used: Array, hot: bool, left := false) -> void: # label that never sits on another one
+func _name(p: Vector2, s: String, z: int, r: float, used: Array, hot: bool, left := false, hc := UI.ACID) -> void: # label that never sits on another one
 	var tw := _w(UI.F_BOLD, s, z); var q := Rect2(p.x + r + 5, p.y - z * .55, tw + 8, z * 1.15)
 	var tries := [q, Rect2(p.x - r - tw - 13, q.position.y, q.size.x, q.size.y), Rect2(p.x - tw * .5 - 4, p.y + r + 3, q.size.x, q.size.y), Rect2(p.x - tw * .5 - 4, p.y - r - z * 1.25, q.size.x, q.size.y)]
 	if left: tries = [tries[1], tries[0], tries[2], tries[3]]
 	for b in tries:
 		if used.any(func(u): return u.intersects(b)) and not hot: continue
-		used.append(b); var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, .86) if not hot else UI.ACID; sb.set_corner_radius_all(3); over_ui.draw_style_box(sb, b); _tx(UI.F_BOLD, b.position + Vector2(4, z * .90), s, z, UI.PAPER if not hot else UI.INK); return
+		used.append(b); var sb := StyleBoxFlat.new(); sb.bg_color = Color(0, 0, 0, .86) if not hot else hc; sb.set_corner_radius_all(3); over_ui.draw_style_box(sb, b); _tx(UI.F_BOLD, b.position + Vector2(4, z * .90), s, z, UI.PAPER if not hot else UI.INK); return
 
 func _paint() -> void:
 	var o := over_ui; var s := size; var mg := UI.margin(); var ez := 1.0 - pow(1.0 - open_t, 3)
@@ -117,21 +121,26 @@ func _paint() -> void:
 	var sw := _w(UI.F_BOLD, stat, 18); UI.bar(o, Rect2(0, 148, (mg + sw + 26) * ez, 28), Color(0, 0, 0, .90), 1); _tx(UI.F_BOLD, Vector2(mg, 168), stat, 18, Color(UI.ACID, ez))
 	if sel != "": _card()
 	else:
-		var tip := "TAP ANYWHERE TO SET A MARKER" if lv == TOWN else "ROADS AND TOWNS APPEAR AS YOU REACH THEM"; UI.bar(o, Rect2(0, s.y - 56, mg + _w(UI.F_BOLD, tip, 18) + 30, 32), Color(0, 0, 0, .92), 1, UI.ACID); _tx(UI.F_BOLD, Vector2(mg, s.y - 34), tip, 18)
+		var tip := "TAP ANYWHERE TO DROP YOUR PIN, TAP THE PIN TO REMOVE IT" if lv == TOWN else "ROADS AND TOWNS APPEAR AS YOU REACH THEM"; UI.bar(o, Rect2(0, s.y - 56, mg + _w(UI.F_BOLD, tip, 18) + 30, 32), Color(0, 0, 0, .92), 1, UI.ACID); _tx(UI.F_BOLD, Vector2(mg, s.y - 34), tip, 18)
 
 func _paint_town() -> void:
 	var o := over_ui; var tw := w.town; var used := []; var me := town_pt(w.outside_pos()); used.append(Rect2(me - Vector2(18, 18), Vector2(36, 36))); var zoom := smoothstep(.8, 2.6, k[TOWN]); var r := lerpf(9.0, 13.0, zoom); var ids := []
 	for id in tw.places: if TownMap.KIND.has(id) and TownMap.known(tw.places[id].pos): ids.append(id)
 	ids.sort_custom(func(a, b): return a == sel if (a == sel or b == sel) else tw.places[a].pos.z < tw.places[b].pos.z)
+	var way := Gps.now(w)
+	if way.size() > 1:
+		var wl := PackedVector2Array(); for q in way: wl.append(town_pt(q))
+		Gps.draw(o, wl, PackedVector2Array(), Gps.GOAL if w.to_goal() else UI.ACID, 6.0)
 	for id in ids: var p := town_pt(tw.places[id].pos); used.append(Rect2(p - Vector2(r, r), Vector2(r, r) * 2))
 	for id in ids: var p := town_pt(tw.places[id].pos); if k[TOWN] > 1.05 or id == sel: _name(p, str(tw.places[id].name).to_upper(), 15, r, used, id == sel, tw.places[id].out.x > .5)
 	for id in G.s.props: var b: Dictionary = tw.buildings[int(id)]; TownMap.icon(o, "home", town_pt(b.door), r * .85, Color.WHITE, UI.BLUE)
 	for id in ids: var p := town_pt(tw.places[id].pos); var q := r * (1.25 + .06 * sin(t * 5.0)) if id == sel else r; TownMap.icon(o, TownMap.KIND[id], p, q, Color.WHITE if id != sel else UI.INK, Color.BLACK if id != sel else UI.ACID)
-	var wp := w.waypoint()
-	if wp != Vector3.INF:
-		var p := town_pt(wp); var e := p.clamp(Vector2(44, 200), size - Vector2(44, 90)); var pu := fmod(t * .8, 1.0); o.draw_arc(e, 10 + pu * 26, 0, TAU, 36, Color(UI.ACID, 1.0 - pu), 3, true); TownMap.pin(o, e, 12.0, UI.INK, UI.ACID)
+	for e in Motors.keys(): var p := town_pt(Vector3(e.x, 0, e.z)); o.draw_circle(p, r + 2.0, Color.WHITE, true, -1, true); o.draw_circle(p, r, Color("20507a"), true, -1, true); Icons.put(o, "key", p, r * .68); if k[TOWN] > 1.3: _name(p, str(e.nm).to_upper(), 14, r, used, false)
+	var pu := fmod(t * .8, 1.0); var gm := w.goal_mark(); var om := w.own_mark()
+	if gm != Vector3.INF: var p := town_pt(gm); o.draw_arc(p, 12 + pu * 22, 0, TAU, 36, Color(Gps.GOAL, 1.0 - pu), 3, true); Gps.diamond(o, p, 11.0 if sel != "#goal" else 13.5); _name(p, str(G.goal(G.s.track)[2]).to_upper(), 16, 14, used, true, false, Gps.GOAL)
+	if om != Vector3.INF: var p := town_pt(om); o.draw_arc(p, 10 + pu * 22, 0, TAU, 36, Color(UI.ACID, 1.0 - pu), 3, true); TownMap.pin(o, p, 12.0, UI.INK, UI.ACID)
 	var y := w.player_yaw() if not w.inside else 0.0; var ar := PackedVector2Array(); for v in [Vector2(0, -20), Vector2(14, 15), Vector2(0, 7), Vector2(-14, 15)]: ar.append(me + v.rotated(-y))
-	var pu := fmod(t * .6, 1.0); o.draw_circle(me, 14 + pu * 30, Color(UI.ACID, .28 * (1.0 - pu)), true, -1, true); o.draw_colored_polygon(ar, Color.WHITE); ar.append(ar[0]); o.draw_polyline(ar, Color.BLACK, 3.0, true)
+	pu = fmod(t * .6, 1.0); o.draw_circle(me, 14 + pu * 30, Color(UI.ACID, .28 * (1.0 - pu)), true, -1, true); o.draw_colored_polygon(ar, Color.WHITE); ar.append(ar[0]); o.draw_polyline(ar, Color.BLACK, 3.0, true)
 
 func _paint_uk() -> void:
 	var o := over_ui; var used := []; var ids := Nation.TOWNS.keys().filter(func(i): return Nation.been(i)); ids.sort_custom(func(a, b): return a == sel if (a == sel or b == sel) else Nation.TOWNS[a][4] > Nation.TOWNS[b][4])
@@ -146,9 +155,10 @@ func _paint_uk() -> void:
 
 func _card() -> void: # what you know about the place you tapped
 	var o := over_ui; var mg := UI.margin(); var e := 1.0 - pow(1.0 - card, 3); var ti := ""; var l1 := ""; var l2 := ""
-	if lv == TOWN:
+	if sel == "#goal": var g: Array = G.goal(G.s.track); ti = str(g[2]).to_upper(); l1 = "YOUR GOAL"; l2 = str(g[3])
+	elif lv == TOWN:
 		var pl: Dictionary = w.town.places[sel]; ti = str(pl.name).to_upper(); l2 = "%d m from you, %s" % [int(pl.pos.distance_to(w.outside_pos())), w.town.street_at(pl.pos)]
-		if World.HOURS.has(sel): var h: Array = World.HOURS[sel]; l1 = "%s   %02d:00 TO %02d:00" % ["OPEN" if w.open_now(sel) else "SHUT", h[0], int(h[1]) % 24]
+		if not World.hrs(sel).is_empty(): var h: Array = World.hrs(sel); l1 = "%s   %02d:00 TO %02d:00" % ["OPEN" if w.open_now(sel) else "SHUT", h[0], int(h[1]) % 24]
 		else: l1 = "ALWAYS OPEN"
 	else: var T: Array = Nation.TOWNS[sel]; ti = T[0].to_upper(); l1 = KIND_UK[T[3]] + ("   YOU ARE HERE" if sel == "weymouth" else "   %d MILES" % Nation.miles("weymouth", sel)); l2 = T[5]
 	var ww := maxf(maxf(_w(UI.F_TITLE, ti, 30), _w(UI.F_BODY, l2, 19)), 210.0) + 76; var h := 116.0 + (56.0 if lv == TOWN else 0.0); var x := (mg + ww) * (e - 1.0); var y := size.y - h - 14

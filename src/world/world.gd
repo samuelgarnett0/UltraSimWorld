@@ -49,7 +49,7 @@ func quality() -> void:
 func hush(on: bool) -> void: for h in Human.all: if is_instance_valid(h) and is_ancestor_of(h): h.process_mode = Node.PROCESS_MODE_DISABLED if on else Node.PROCESS_MODE_INHERIT
 
 func start(at_home := true) -> void:
-	live = true; UI.hud.visible = UI.depth == 0; G.running = true
+	live = true; UI.hud.visible = UI.depth == 0; G.running = true; TownMap.hometown(town)
 	if at_home: go_home(true)
 	else: place(town.places.flat.pos)
 	fill_streets.call_deferred()
@@ -64,16 +64,18 @@ func place(p: Vector3) -> void:
 func outside_pos() -> Vector3: return in_place.get("pos", Vector3.ZERO) if inside else (player.car.global_position if player.car else player.global_position)
 func player_yaw() -> float: return player.car.rotation.y if player.car else player.rotation.y
 func refresh() -> void: dn.apply(G.h(), IN if inside else player.global_position)
+## Two markers that never touch each other: the goal's gold diamond, and the pin the player drops
+func own_mark() -> Vector3:
+	var m: Array = G.s.flags.get("wp", []); if m.size() != 2: return Vector3.INF
+	var v := Vector3(m[0], Town.height(m[0], m[1]), m[1]); if v.distance_to(outside_pos()) > 7: return v
+	G.s.flags.erase("wp"); return Vector3.INF
+func goal_mark() -> Vector3:
+	var g: Array = G.goal(G.s.track); if g.is_empty() or g[4] == "": return Vector3.INF
+	return nearest_shop("news") if g[4] == "news" else town.places[g[4]].pos
+func to_goal() -> bool: return G.s.flags.get("gps", "") == "goal" or not G.s.flags.has("wp") # which of the two the route line leads to
 func waypoint() -> Vector3:
-	var m: Array = G.s.flags.get("wp", [])
-	if m.size() == 2:
-		var v := Vector3(m[0], Town.height(m[0], m[1]), m[1])
-		if v.distance_to(outside_pos()) > 7: return v
-		G.s.flags.erase("wp")
-	var g: Array = G.goal(G.s.track)
-	if g.is_empty(): return Vector3.INF
-	if g[4] == "news": return nearest_shop("news")
-	return Vector3.INF if g[4] == "" else town.places[g[4]].pos
+	var a := own_mark(); var b := goal_mark(); if b != Vector3.INF and to_goal(): return b
+	return a if a != Vector3.INF else b
 func nearest_shop(k: String) -> Vector3: ## whichever of them is closest
 	var o := outside_pos(); var b := Vector3.INF; var bd := 1e9
 	for q in town.shops: if q.k == k: var d: float = q.pos.distance_squared_to(o); if d < bd: bd = d; b = q.pos
@@ -114,6 +116,7 @@ func _process(dt: float) -> void:
 	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)
+	Motors.drop(self)
 	if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
 
 func _took(nm: String, a: int) -> int:
@@ -531,6 +534,7 @@ func _context() -> void:
 		if aim.on: o = aim.options() + o
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
+		if Motors.lost_near(pp): o.append(["PICK UP THE KEYS", "lostkeys", null, UI.ACID, "Somebody dropped them"])
 		var shift: bool = on_shift() and town.places.costless.pos.distance_to(pp) < 9.0
 		# whoever has been chosen comes first. Without choosing: only pockets, behind somebody's back at a crouch or once they are on the floor
 		if aim.on: o = aim.options()

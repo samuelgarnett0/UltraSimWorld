@@ -40,6 +40,9 @@ static func load_seen() -> void:
 	var raw := Marshalls.base64_to_raw(str(G.s.get("seen", ""))) if str(G.s.get("seen", "")) != "" else PackedByteArray(); raw = raw.decompress(N * N, FileAccess.COMPRESSION_DEFLATE) if raw.size() else raw
 	if raw.size() != N * N: raw = PackedByteArray(); raw.resize(N * N)
 	seen_im = Image.create_from_data(N, N, false, Image.FORMAT_L8, raw); seen_tx = ImageTexture.create_from_image(seen_im)
+static func hometown(tw: Town) -> void: ## he has lived here all his life: the streets round home, the centre and the front are no mystery. The edges still are
+	if G.s.flags.get("hometown", false): return
+	G.s.flags.hometown = true; var h: Vector3 = tw.places.flat.pos; mark(h, 170.0); mark(Vector3(-20, 0, -40), 230.0); mark(Vector3(-60, 0, 120), 170.0)
 static func store_seen() -> void: if seen_im: G.s.seen = Marshalls.raw_to_base64(seen_im.get_data().compress(FileAccess.COMPRESSION_DEFLATE))
 static func mark(p: Vector3, r := 46.0) -> void:
 	if not seen_im: load_seen()

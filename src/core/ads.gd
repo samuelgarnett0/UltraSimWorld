@@ -40,7 +40,7 @@ static func got(w: World, q: Array) -> void:
 		"ride": var at := w.outside_pos() + Vector3(1.2, 0, .6); Rides.give(p[1], at); w.rides.refresh(); await UI.note("Yours", "The %s is just outside. Walk up to it and tap GET ON." % (Rides.KIND[p[1]][0] as String).to_lower())
 		"furn": var o: Dictionary = G.s.get("boxed", {}); o[p[1]] = int(o.get(p[1], 0)) + 1; G.s.boxed = o; await UI.note("Delivered", "It's waiting at your place. Tap DECORATE at home to put it where you want.")
 		"tv": G.s.flags.telly = 1; UI.toast("A telly that works. Imagine that.", UI.TEAL)
-		"phone": G.s.phone = maxi(int(G.s.get("phone", 0)), 1); UI.toast("You've got a smartphone. New apps on your phone.", UI.TEAL)
+		"phone": G.s.phone = maxi(int(G.s.get("phone", 0)), 1); G.s.crack = 1; G.s.crack_at = randi() % 1000; UI.toast("You've got a smartphone. New apps on your phone.", UI.TEAL)
 		"flip": var v := snappedf(q[1] * [.4, .8, 1.3, 1.7, 2.6].pick_random(), 1); G.s.flips = G.s.get("flips", []) + [[q[0], v]]; UI.toast("Sell it at the pawnbroker's or on SwapShop. Could be worth more.", UI.ACID)
 		"stash": G.s.stash[p[1]] += 4; UI.toast("Four bags. Keep them out of sight.")
 		"gear": G.s.inv[p[1]] = 1; UI.toast("Bought: " + DB.GEAR[p[1]][0])

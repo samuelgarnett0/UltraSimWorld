@@ -68,6 +68,29 @@ static func find_key(w: World, near: Vector3) -> bool: ## a set of keys in someb
 	if keys().size() > 4: keys().pop_front()
 	UI.toast("Car keys. A %s, parked somewhere near. It's on your map" % (NAMES.get(s[2], "car") as String).to_lower(), UI.TEAL); return true
 static func used(k: String) -> void: G.s.carkeys = keys().filter(func(q): return q.k != k)
+## Some days somebody drops theirs beside the car. They catch the light
+static var lost: Node3D; static var lost_day := -1; static var lost_i := -1
+static func drop(w: World) -> void: # once a day, on the pavement next to a parked car
+	if lost_day == int(G.s.day): return
+	lost_day = int(G.s.day); lost_i = -1
+	if lost and is_instance_valid(lost): lost.queue_free(); lost = null
+	var r := RandomNumberGenerator.new(); r.seed = hash([lost_day, "keys"]); if r.randf() > .6 or w.parking.slots.is_empty() or int(G.s.flags.get("keyday", -1)) == lost_day: return
+	var i := r.randi() % w.parking.slots.size(); var s: Array = w.parking.slots[i]; var c := Vector2(s[0].x, s[0].z); var best := Vector2.INF; var bd := 6.5
+	for b in w.town.blocks: var q := c.clamp(b.rect.position, b.rect.end); var d := q.distance_to(c); if d > .2 and d < bd: bd = d; best = q
+	if best == Vector2.INF or has_key("p%d" % i): return
+	best = best.move_toward(c, .9); lost_i = i; lost = MeshInstance3D.new(); lost.mesh = _keyring(); w.add_child(lost); lost.position = Vector3(best.x, Town.height(best.x, best.y) + .012, best.y); lost.rotation.y = r.randf() * TAU; (lost as MeshInstance3D).visibility_range_end = 40.0
+static func _keyring() -> Mesh:
+	var m := MK.new(); var st := Color("c9d2da"); var bk := Color("20252e")
+	for i in 12: var a := TAU * i / 12.0; var b := TAU * (i + 1) / 12.0; m.cyl(Vector3(cos(a) * .017, .004, sin(a) * .017), Vector3(cos(b) * .017, .004, sin(b) * .017), .0016, .0016, 5, st)
+	m.box(Vector3(.050, .008, .004), Vector3(.052, .014, .030), bk); m.box(Vector3(.050, .016, .004), Vector3(.012, .003, .012), Color("3fc7dc")); m.box(Vector3(-.004, .005, -.046), Vector3(.010, .003, .052), st); m.box(Vector3(.004, .005, -.064), Vector3(.007, .003, .006), st); m.box(Vector3(.022, .005, -.036), Vector3(.009, .003, .044), Color("b99a55"))
+	return m.commit(Mats.toon())
+static func lost_near(p: Vector3) -> bool: return lost_i >= 0 and lost != null and is_instance_valid(lost) and lost.global_position.distance_to(p) < 1.7
+static func pick_up(w: World) -> void:
+	var i := lost_i; var s: Array = w.parking.slots[i]; w.player.h.play("pick", 1.0, true); await w.get_tree().create_timer(.55).timeout; lost.queue_free(); lost = null; lost_i = -1; G.s.flags.keyday = int(G.s.day); Au.play("blip")
+	var j := await UI.menu("Somebody's car keys", [{t = "KEEP THEM", sub = "The car's on your map. So is a yard that buys cars", col = UI.CORAL}, {t = "LEAVE THEM ON THE BONNET", sub = "They'll be back for them", col = UI.TEAL}], {info = "A %s, and it's parked right here. Nobody's looking for them yet." % (NAMES.get(s[2], "car") as String).to_lower(), w = .5, back = false})
+	if j == 1: G.add_xp("charisma", 25); G.s.needs.social = minf(100, G.s.needs.social + 6); UI.toast("Somebody's morning just got better", UI.TEAL); return
+	keys().append({k = "p%d" % i, x = s[0].x, z = s[0].z, nm = NAMES.get(s[2], "Car"), day = int(G.s.day)}); if keys().size() > 4: keys().pop_front()
+	UI.toast("Car keys. It's on your map", UI.TEAL)
 # ---- the yard that asks no questions
 static func yard(w: World) -> Vector3:
 	var q: Dictionary = w.town.places.get("haulage", {}); return q.pos + (q.out as Vector3) * 5.0 if q.has("out") else Vector3.INF

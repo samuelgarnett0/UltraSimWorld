@@ -315,8 +315,12 @@ func phones() -> void:
 	while true:
 		var it := []
 		for n in 3: it.append({t = P[n][0], sub = P[n][1], m = P[n][3], right = "YOURS" if n == int(G.s.phone) else (G.gbp(P[n][2]) if n > int(G.s.phone) else ""), off = n <= int(G.s.phone), tick = n == int(G.s.phone), tags = ["smartphone"] if n > 0 else ["brick"]})
-		var i := await s.pick(it, {at = mini(int(G.s.phone) + 1, 2)}); if i < 0: break
-		if i > int(G.s.phone) and G.pay(P[i][2]): G.s.phone = i; Au.play("good"); s.shut(); await UI.splash("New phone", "Open it and look in the app store", UI.TEAL, 2.0); return
+		var ck: int = G.s.get("crack", 0); if int(G.s.phone) > 0: it.append({t = "New screen", sub = "Twenty minutes while you wait" if ck > 0 else "Yours hasn't got a mark on it", m = "phone%d" % (int(G.s.phone) + 1), right = G.gbp(35.0 + 20.0 * int(G.s.phone)) if ck > 0 else "", off = ck == 0, tags = ["repair"]})
+		var i := await s.pick(it, {at = 3 if ck > 0 else mini(int(G.s.phone) + 1, 2)}); if i < 0: break
+		if i == 3:
+			if G.pay(35.0 + 20.0 * int(G.s.phone)): G.s.crack = 0; Au.play("good"); G.advance(20); UI.toast("Good as new. Don't drop it on the way out", UI.TEAL)
+			continue
+		if i > int(G.s.phone) and G.pay(P[i][2]): G.s.phone = i; G.s.crack = 0; Au.play("good"); s.shut(); await UI.splash("New phone", "Open it and look in the app store", UI.TEAL, 2.0); return
 	s.shut()
 func bikes() -> void:
 	const P := [["bike", 125, "Steady, quiet, never needs charging"], ["scoot", 330, "No pedalling. Quick off the mark"], ["bike2", 480, "The fastest thing here without a number plate"]]
@@ -432,7 +436,7 @@ func fridge() -> void:
 		var s := Store.open("Fridge and cupboards", "You need to do a food shop." if ks.is_empty() else "%d kinds of thing to cook with" % ks.size(), UI.TEAL); var i := await s.pick(it, {foot = " ", leave = "CLOSE IT", more = ["COOK", "SHOP: MAP"]}); s.shut()
 		if i == -1: return
 		if i == -2: await kitchen(""); return
-		if i == -3: var p: Vector3 = w.town.places.costless.pos; G.s.flags.wp = [p.x, p.z]; UI.toast("Fresh & Save is on your map", UI.TEAL); return
+		if i == -3: var p: Vector3 = w.town.places.costless.pos; G.s.flags.wp = [p.x, p.z]; G.s.flags.gps = "own"; UI.toast("Fresh & Save is on your map", UI.TEAL); return
 		var q: String = id[i]
 		if q == "beer": G.s.beer = 0; await eat("cola", "beer", 12); UI.toast("Warm. The fridge might be on its way out too."); return
 		if q.begins_with("t:"): await warm(q.substr(2)); return

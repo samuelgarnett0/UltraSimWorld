@@ -57,7 +57,7 @@ func _process(dt: float) -> void:
 	for v in G.s.views.duplicate():
 		var b: Dictionary = w.town.buildings[int(v[0])]; var t := when(v)
 		if c > t + 75.0 and now.get("b", {}) != b: G.s.views.erase(v); G.s.flags.stood = int(G.s.flags.get("stood", 0)) + 1; UI.toast("Missed: %s. Tobias has sent a thumbs up. A cold one." % b.addr, UI.CORAL); continue
-		if c > t - 60.0 and not v[3]: v[3] = true; G.s.flags.wp = [b.door.x, b.door.z]; UI.toast("Viewing at %d:00: %s. On your map." % [v[2], b.addr], UI.ACID); Au.play("ding")
+		if c > t - 60.0 and not v[3]: v[3] = true; G.s.flags.wp = [b.door.x, b.door.z]; G.s.flags.gps = "own"; UI.toast("Viewing at %d:00: %s. On your map." % [v[2], b.addr], UI.ACID); Au.play("ding")
 		if c > t - 30.0 and c < t + 75.0: near = b
 	if near.is_empty() or w.inside: _bye(); return
 	if near.door.distance_to(w.player.global_position) < 70.0 and tob == null:

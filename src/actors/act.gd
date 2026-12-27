@@ -44,6 +44,9 @@ static func score(n: String) -> Dictionary:
 					else: k.lt = f; k.lo = v(pit, .05, 0); k.lk = v(-.10, .1, -1)
 				keys.append([float(i) / N, k])
 			return {len = 1.0, loop = true, world = true, br = 0.0, keys = keys}
+		"fp": # the phone held up square in front of his own eyes
+			var P := v(.0, 1.42, -.42)
+			return {len = 1.0, loop = true, world = true, br = 0.0, keys = [[.0, also(REST, {hp = v(0, -.01, .02), hr = v(0, 0, 0), sp = v(-.02), ch = v(-.03, .10, 0), hd = v(-.1), ra = P + v(.101, -.011, -.020), rp = v(.9, -1, .3), rf = v(-.979, -.128, -.161), rn = v(.028, .246, .969), rc = v(.16, .66, .55)})]]}
 		"mount": # from standing on the left of it: hands to the bars, right leg swung over the back wheel, down onto the saddle and the pedals
 			return {len = .92, loop = false, world = true, br = 0.0, keys = [
 				[.0, {hp = v(-.42, -.012, .12), hr = v(.015, .06, .03), sp = v(-.02), ch = v(-.035), hd = v(-.1), ra = v(-.215, .915, .086), rp = v(.45, 0, 1), rf = v(-.10, -1, -.16), rn = v(-1, .08, .45), rc = LOOSE, la = v(-.618, .912, .10), lp = v(-.45, 0, 1), lf = v(.10, -1, -.16), ln = v(1, .08, .45), lc = LOOSE,
@@ -277,7 +280,7 @@ static func arm(K: Dictionary, i := 0) -> Dictionary:
 	var o := solve(P); var sx := 1.0 if i == 0 else -1.0; var r := {}; for b in [5, 6, 7]: r[b + i * 3] = (o[b + i * 3] as Basis).get_euler()
 	r[5 + i * 3] -= v(0, 0, sx * .17); return r
 
-const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "cycle", "cycle2", "cycle3", "mount"]
+const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "cycle", "cycle2", "cycle3", "mount", "fp"]
 static func into(lib: AnimationLibrary) -> void:
 	for n in CLIPS:
 		if lib.has_animation(n): lib.remove_animation(n)

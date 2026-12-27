@@ -165,6 +165,7 @@ func open_wipe(d := .42) -> void:
 	wipe.closing = false; var tw := create_tween(); tw.tween_method(func(v): wipe.t = v, 0.0, 1.0, d); await tw.finished; wipe.t = -1; wipe.queue_redraw()
 
 func _open(node: Control) -> void:
+	if Handset.on and node != Handset.on and Handset.on.visible and node.has_meta("covers"): Handset.on.visible = false; node.set_meta("under", true)
 	depth += 1; node.set_anchors_preset(Control.PRESET_FULL_RECT); menus.add_child(node); hud.visible = false; node.set_meta("sz", size())
 	if not node.has_method("_place"): node.resized.connect(_refit.bind(node))
 func _refit(node: Control) -> void: ## folding or unfolding mid-menu: stretch loose widgets to the new shape
@@ -177,13 +178,16 @@ func _refit(node: Control) -> void: ## folding or unfolding mid-menu: stretch lo
 		if c is ScrollContainer: c.size.y = node.size.y - c.position.y - 20
 		elif c is Stage: c.size.y *= r.y; c.position.y = node.size.y - c.size.y
 		elif low: c.position.y += node.size.y - o.y # keep its distance from the bottom edge
-func _close(node: Control) -> void: depth -= 1; node.queue_free(); if depth <= 0: depth = 0; hud.visible = G.world != null and G.world.live; pad.reset()
+func _close(node: Control) -> void:
+	if node.has_meta("under") and Handset.on: Handset.on.visible = true
+	depth -= 1; node.queue_free(); if depth <= 0: depth = 0; hud.visible = G.world != null and G.world.live; pad.reset()
 
 # ------------------------------------------------------------ menus
 ## items: [{t, sub, right, off, bar, tick, col}]. Returns the chosen index, or -1 for back.
 func menu(title: String, items: Array, o := {}) -> int:
 	if not auto.is_empty():
 		var a = auto.pop_front(); await get_tree().process_frame; return a if a is int else -1
+	if Handset.on and Handset.on.visible and Handset.on.up >= 1.0: return await Handset.on.menu(title, items, o) # he has his phone out: it opens on there
 	var root := Control.new(); _open(root); var bd := Backdrop.new(); bd.set_anchors_preset(Control.PRESET_FULL_RECT); bd.title = title; bd.sub = o.get("sub", ""); bd.hue = o.get("hue", BLUE); bd.plain = o.get("plain", false); root.add_child(bd)
 	var m := margin(); var sz := size(); var top := 136.0 if bd.sub != "" else 108.0
 	if o.has("look"): # character on the right

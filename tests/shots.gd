@@ -584,3 +584,33 @@ func s_mount(w: World) -> void: # a leg over. KEY: side yaw[,off]
 	for i in 12:
 		var a := deg_to_rad(float(q[0])); w.cam.global_transform = Transform3D(Basis(), c + Vector3(sin(a) * 3.4, 1.2, cos(a) * 3.4)).looking_at(c + Vector3(0, .85, 0)); w.cam.fov = 42.0; im.append(await _snap()); for z in 6: await get_tree().process_frame
 	_strip(im, 4, "mount%d" % (q.size() - 1))
+
+func s_fp(w: World) -> void: # only the hand and the phone, KEY: which phone[,distance[,near]]
+	var q := OS.get_environment("KEY").split(","); w.live = false; UI.hud.visible = false; w.visible = false; G.s.phone = int(q[0]); var h := Handset.new(); h.w = w; h.kind = int(q[0]); h.up = 1.0; h.lit = 1.0; RenderingServer.render_loop_enabled = true; UI.add_child(h); h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	h.pic = Control.new(); h.add_child(h.pic); h._rig(); h.scr = Control.new(); h.pic.add_child(h.scr); h._place(); for i in 12: await get_tree().process_frame
+	h.rig.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if q.size() > 1 and q[1] != "": var x := h.rig.h.held.global_transform.orthonormalized(); h.rig.cam.position += x.basis.z * (float(q[1]) - .42); h.rig.cam.fov = rad_to_deg(2.0 * atan(h.size.y / h.S * .5 / float(q[1])))
+	if q.size() > 2: h.rig.cam.near = float(q[2])
+	for i in 6: await get_tree().process_frame
+
+func s_mob(w: World) -> void: # his phone. KEY: 0, 1 or 2 which phone[,stats|goals|people|today|worm|cracks]
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; G.running = true; w.place(Vector3(-3, 0, 66)); w.cam_yaw = 0.3; G.s.phone = int(q[0]); G.s.cash = 43.17; G.s.bank = 212.5; G.s.apps = ["swap", "gigs"]; G.s.needs.hunger = 22.0; G.s.needs.social = 41.0
+	for i in 7: var p := Folk.meet(w.peds[i * 2]); p.named = true; p.rel = [62, 24, 8, -30, 48, 15, 80][i]; p.num = i % 2 == 0
+	for i in 10: await get_tree().process_frame
+	if q.size() > 1 and q[1] == "cracks": G.s.crack = 3; G.s.crack_at = 4
+	RenderingServer.render_loop_enabled = true; Phone.open(w.acts); for i in 40: await get_tree().process_frame
+	var h := Handset.on; while h.page.is_empty(): await get_tree().process_frame
+	for i in 30: await get_tree().process_frame
+	var go: String = {stats = "STATS", goals = "GOALS", people = "PEOPLE", settings = "SETTINGS", worm = "WORM"}.get(q[1] if q.size() > 1 else "", "")
+	if q.size() > 1 and q[1] == "today": h.hx = .8
+	if go != "": for i in h.page.items.size(): if h.page.items[i].t == go: h._tell(i); break
+	for i in 40: await get_tree().process_frame
+	if q.size() > 2: h._tell(int(q[2])); for i in 40: await get_tree().process_frame
+	print("LOG ", h.page.k, " ", h.scr.position, " ", h.scr.size, " S ", h.S)
+
+func s_way(w: World) -> void: # the route line. KEY: hud|map
+	await street(w); w.live = true; G.running = true; w.place(Vector3(-3, 0, 66)); w.cam_yaw = .3; TownMap.hometown(w.town); G.s.track = "furn" if false else DB.GOALS[1][0]; G.s.flags.wp = [-190.0, -60.0]; G.s.flags.gps = "own"; Motors.find_key(w, w.player.global_position); G.s.lookmap = true
+	for g in DB.GOALS: if g[4] != "" and g[4] != "news" and w.town.places[g[4]].pos.distance_to(w.player.global_position) > 90.0: G.s.track = g[0]; break
+	UI.pad.set("map_t", 99.0); for i in 30: await get_tree().process_frame
+	if OS.get_environment("KEY") == "map": var m := MapView.new(); m.w = w; m.set_meta("covers", true); UI._open(m); m.kw[0] = 1.5; for i in 90: await get_tree().process_frame
+	print("LOG goal ", w.goal_mark(), " own ", w.own_mark(), " way ", Gps.now(w).size())

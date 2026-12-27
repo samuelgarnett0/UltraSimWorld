@@ -45,6 +45,7 @@ func _do(act: String, d) -> void:
 		"chat": await chat(d)
 		"chatin": await chatin(d)
 		"broken": await broken()
+		"lostkeys": await Motors.pick_up(w)
 		"carboot": await Motors.boot(w, d)
 		"carwindow": await Motors.window(w, d)
 		"bootown": await UI.note("The boot", "A spare wheel, a blanket and half a roll of kitchen paper. Everything you own could fit in here.")
@@ -527,7 +528,7 @@ func portfolio() -> void:
 				if await UI.yes("Sell up?", "Sell %s for %s after fees and mortgage?" % [p.addr, G.gbp(p.price * .97 - p.mort)], "SELL", "KEEP IT"):
 					G.earn(p.price * .97 - p.mort, false, true); G.s.props.erase(id)
 					if here: G.s.home = -1; UI.toast("Back to Flat 2B, then.")
-			4: var b: Dictionary = w.town.buildings[int(id)]; G.s.flags.wp = [b.door.x, b.door.z]; UI.toast("Marked on your map")
+			4: var b: Dictionary = w.town.buildings[int(id)]; G.s.flags.wp = [b.door.x, b.door.z]; G.s.flags.gps = "own"; UI.toast("Marked on your map")
 func bizlist() -> void:
 	while true:
 		var ks := DB.BIZ.keys(); var it := []
