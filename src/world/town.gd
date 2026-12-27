@@ -242,7 +242,9 @@ func _wins(xf: Transform3D, a: Vector3, b: Vector3, L: float, h: float, style: i
 		var hc := cell * .5 - .15
 		if hw > hc and not style in [5, 6]: sc.x = hc / hw
 		if y + cy + .5 > h - .5: continue
-		for i in n: kit.put(nm, xf * Transform3D(bs * Basis.from_scale(sc), a + dir * (i + .5) * cell + Vector3(0, y + cy, 0) + out * .03), trim if style != 7 else SHUT[int(absf(a.x + xf.origin.x) * 3.0) % 5], r2.randf())
+		for i in n:
+			var at := a + dir * (i + .5) * cell + Vector3(0, y + cy, 0); kit.put(nm, xf * Transform3D(bs * Basis.from_scale(sc), at + out * .03), trim if style != 7 else SHUT[int(absf(a.x + xf.origin.x) * 3.0) % 5], r2.randf())
+			if grot > 1 and (grot > 2 or r2.randf() < .36): kit.put("c:screen" if grot == 4 else ("c:ply_t" if fl == 0 and r2.randf() < .4 else "c:ply"), xf * Transform3D(bs * Basis.from_scale(Vector3(minf(hw, hc) * 2.0 + .10, {1: .78, 2: .95, 3: .62}.get(style, .6) * 2.0 + .10, 1)), at + out * .09))
 
 ## A copy of a kit part in the current plot's space.
 func k(nm: String, p: Vector3, tint := Color.WHITE, sd := -1.0, sc := Vector3.ONE, ry := 0.0) -> void:
@@ -391,13 +393,16 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	var sd := rng.randf_range(.02, .97)
 	var dodgy: bool = o.get("dodgy", false)
 	var h := 6.0; var d := 9.0; var z0 := 0.0; var price := 30000; var tier := 1
-	var door := Vector3(w * .5 - 1.1, 0, 0); var dc := Color([ "b3202f", "2a3560", "2d6f5a", "15151f", "ffd23f", "19808a", "6b2350"][rng.randi() % 7])
+	var door := Vector3(w * .5 - 1.1, 0, 0); var dc := Color(([ "b3202f", "2a3560", "2d6f5a", "15151f", "ffd23f", "19808a", "6b2350"] if not dodgy else ["7a3f3c", "3a4256", "3f5a50", "2b2b33", "7a6a48", "4a5f68", "54405a"])[rng.randi() % 7])
+	grot = 0
+	if dodgy and kind in ["terr", "semi"]: var g0 := r2.randf(); grot = 4 if g0 < .08 else (3 if g0 < .19 else (2 if g0 < .38 else 1)) # 1 shabby, 2 a window or two boarded, 3 boarded up, 4 screened off
 	match kind:
 		"terr":
 			z0 = 2.2; d = 8.5; h = 5.8
 			var col := Color(BRICK[rng.randi() % 5]) if rng.randf() < .7 else Color((DRAB if dodgy else PASTEL)[rng.randi() % 5])
 			var st := 1 if col.r < .75 and not (col.to_html(false) in DRAB) else 0
-			shell(f, w, d, h, z0, 1 if st == 1 else 2, 8 if st == 1 else 0, col, sd, 2.2, 0 if dodgy else 1, 1)
+			if dodgy and st == 1: col = col.lerp(Color("7d6a5e"), .38)
+			shell(f, w, d, h, z0, 1 if st == 1 else (3 if dodgy else 2), 8 if st == 1 else 0, col, sd, 2.2, 0 if dodgy else 1, 1)
 			_trim(w, h, z0, col, sd, dodgy); if st == 1: k("band", Vector3(0, 3.0, z0), Color("d9cdb6"), .5, Vector3(w, 1, 1))
 			roof(f, w, d, h, z0, 2.5, "gable", 9, Color("5d6274") if rng.randf() < .7 else Color("9a4a35"), sd, col, 1)
 			_chimney(t, Vector3(w * .5 - .1, h + 2.2, z0 + d * .5), col)
@@ -484,12 +489,13 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 		t.box(Vector3(door.x, 1.12, z0), Vector3(dw + .1, 2.24, .03), Color("efe9da")); t.box(Vector3(door.x, 1.06, z0), Vector3(dw - .1, 2.05, .05), dc)
 		var dk: String = "door_big" if kind == "big" else ("door_shop" if kind in ["shop", "pub"] else "door_house")
 		k(dk, Vector3(door.x, 0, z0 - .005), dc if kind != "big" else Color(o.get("scol", "b3202f")), 1.0 + sd * .9 if dk != "door_house" else sd, Vector3(1.12, 1.08, 1) if kind in ["geo", "villa"] else Vector3.ONE)
+	if grot: _shabby(w, h, d, z0, door.x, o)
 	col_box(xf * Vector3(0, h * .5, z0 + d * .5), Vector3(w, h, d), xf.basis.get_euler().y)
 	f.xf = Transform3D.IDENTITY; t.xf = Transform3D.IDENTITY
 	var street: String = o.get("street", "")
 	num[street] = num.get(street, 0) + 1
-	var b := {id = buildings.size(), kind = kind, addr = "%d %s" % [num[street], street], price = int(price / 250.0) * 250, pos = xf * Vector3(0, 0, z0 + d * .5), door = xf * Vector3(door.x, 0, z0 - 1.0), out = out, w = w, d = d, h = h, tier = tier, name = o.get("name", ""), place = o.get("place", ""), dodgy = dodgy, dc = dc}
-	buildings.append(b)
+	var b := {id = buildings.size(), kind = kind, addr = "%d %s" % [num[street], street], price = int(price / 250.0) * 250, pos = xf * Vector3(0, 0, z0 + d * .5), door = xf * Vector3(door.x, 0, z0 - 1.0), out = out, w = w, d = d, h = h, tier = tier, name = o.get("name", ""), place = o.get("place", ""), dodgy = dodgy, dc = dc, shut = grot >= 3}
+	grot = 0; buildings.append(b)
 	if b.place != "": places[b.place] = {name = b.name, pos = b.door, out = out, kind = o.get("pk", b.place), b = b.id}
 	return b
 
@@ -580,7 +586,8 @@ func _railing(t: MK, w: float, z: float) -> void:
 func _trim(w: float, h: float, z0: float, col: Color, sd: float, dodgy: bool, shop := false) -> void:
 	k("gutter", Vector3(0, h - .12, z0 - .24), Color.WHITE, .5, Vector3(w, 1, 1))
 	k("pipe", Vector3(-w * .5 + .14, 3.6 if shop else 0.0, z0), Color.WHITE, .5, Vector3(1, h - .2 - (3.6 if shop else 0.0), 1))
-	if r2.randf() < (.6 if dodgy else .2): k("dish", Vector3(-w * .5 + .55, h - .75, z0))
+	if dodgy: if r2.randf() < .6: k("c:dish2", Vector3(-w * .5 + .62, h - .95, z0))
+	elif r2.randf() < .2: k("dish", Vector3(-w * .5 + .55, h - .75, z0))
 	if r2.randf() < .25: k("alarm", Vector3(w * .5 - .4, h - .9, z0), Color(["ffd23f", "3f63c9", "ff4f5e"][r2.randi() % 3]))
 
 func _shoptrade(w: float, sd: float, sc: Color) -> void:
@@ -604,7 +611,23 @@ func _pot(t: MK, p: Vector3, hang := false) -> void:
 	t.ball(p + Vector3(0, y + .52, 0), Vector3(.30, .24, .30), Color("4a8f4a"), 7, 5)
 	for q in 5: t.ball(p + Vector3(cos(q * 1.26) * .2, y + .60, sin(q * 1.26) * .2), Vector3.ONE * .07, Color(["ff4f5e", "ffd23f", "ff9ecb"][q % 3]), 5, 3)
 
+## What nobody has fixed: doors sealed, weeds, a gutter hanging off, names on the walls.
+var grot := 0
+func _shabby(w: float, h: float, d: float, z0: float, dx: float, o: Dictionary) -> void:
+	if grot == 4: k("c:doorsteel", Vector3(dx, 0, z0))
+	elif grot == 3: k("c:doorply", Vector3(dx, 0, z0))
+	for q in 2 + grot: k("c:weeds", Vector3(r2.randf_range(-w * .5 + .8, w * .5 - 2.6), 0, z0 - .14 if q % 2 else -.10))
+	if r2.randf() < .26: k("c:gutter_b", Vector3(r2.randf_range(-w * .2, w * .2), h - .42, z0 - .10))
+	if r2.randf() < (.14 if grot < 3 else .5): k("c:budd", Vector3(r2.randf_range(-w * .4, w * .3), h - .12, z0 - .16), Color.WHITE, .5, Vector3.ONE * r2.randf_range(.7, 1.15))
+	if z0 < 3.0 and r2.randf() < .42: k("c:tag%d" % [2, 4, 3, 4][r2.randi() % 4], Vector3(r2.randf_range(-w * .5 + 1.4, w * .5 - 3.4), .16, .0))
+	if grot >= 3: k("c:tag%d" % (1 + r2.randi() % 3), Vector3(dx - 1.0, 1.0, z0 - .01))
+	var e: float = o.get("end", 0.0)
+	if e != 0.0 and r2.randf() < .8: k("c:throw%d" % (1 + r2.randi() % 3), Vector3(e * (w * .5 + .01), r2.randf_range(.35, .7), z0 + d * .5 - 1.2 * e), Color.WHITE, .5, Vector3.ONE, -e * PI * .5)
+
 func _junk(t: MK, p: Vector3) -> void:
+	if grot:
+		var jn: String = ["b:sofa_old", "b:binbags", "b:fridge"][rng.randi() % 3]; if r2.randf() < .5: jn = ["b:mattress", "b:tyres", "b:pallets", "b:trolley_d"][r2.randi() % 4]
+		k(jn, p, Color.WHITE, .5, Vector3.ONE * (.86 if jn == "b:sofa_old" else 1.0), r2.randf_range(-.4, .4)); col_box(kx * (p + Vector3(0, .45, 0)), Vector3(1.4, .9, .8), kx.basis.get_euler().y); shade(kx, p + Vector3(0, .02, 0), 1.9, 1.3, .85, true); return
 	match rng.randi() % 3:
 		0: t.box(p + Vector3(0, .22, 0), Vector3(1.5, .4, .7), Color("7a5a42")); t.box(p + Vector3(0, .6, .3), Vector3(1.5, .5, .2), Color("7a5a42"))
 		1:
@@ -649,7 +672,7 @@ func front(side: String, rc: Rect2, kind: String, street: String, o := {}) -> vo
 	for i in n:
 		var t := L0 + (W + gap) * (i + .5) - gap * .5 + (L - n * (W + gap) + gap) * .5
 		var p := a + d * t
-		var q := o.duplicate(); q.street = street
+		var q := o.duplicate(); q.street = street; if i == 0 or i == n - 1: q.end = (-1.0 if i == 0 else 1.0) * signf(out_xf(p, out).basis.x.dot(d))
 		if i < nm.size() and nm[i].size() > 0: q.merge(nm[i], true)
 		elif kind == "shop" and o.has("filler"): q.name = o.filler[_fi % o.filler.size()]; _fi += 1
 		plot(kind if not (q.has("pub")) else "pub", p, out, W - (.0 if gap > 0 else .02), q)
@@ -729,6 +752,17 @@ func _blocks() -> void:
 			if bk != Vector2i(1, 3) and green != "":
 				for q in 5: _yard(rc) if not Backs.MIDDLE.has(bk) else rng.randi()
 			_street_bits(rc)
+			if k < 2 and r < 2: _tatty(rc)
+
+## The rough end of town underfoot: potholes, patches, puddles, and what gets left on corners.
+func _tatty(rc: Rect2) -> void:
+	for sd: Array in [[Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.end.x, 0, rc.position.y), Vector3(0, 0, -1)], [Vector3(rc.position.x, 0, rc.end.y), Vector3(rc.end.x, 0, rc.end.y), Vector3(0, 0, 1)], [Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, rc.end.y), Vector3(-1, 0, 0)], [Vector3(rc.end.x, 0, rc.position.y), Vector3(rc.end.x, 0, rc.end.y), Vector3(1, 0, 0)]]:
+		var a: Vector3 = sd[0]; var d: Vector3 = (sd[1] - a).normalized(); var L := a.distance_to(sd[1]); var out: Vector3 = sd[2]
+		for q in 7: kit.put(["c:pothole", "c:tarpatch", "c:cracks", "c:puddle", "c:cracks", "c:pothole", "c:tarpatch"][q], Transform3D(Basis(Vector3.UP, (r2.randf() * TAU) if q != 1 and q != 6 else atan2(d.z, d.x)), a + d * r2.randf_range(4, L - 4) + out * (PW + r2.randf_range(.9, HW - .5)) + Vector3(0, -.05, 0)))
+		for q in 5: kit.put("c:cracks" if q < 3 else "c:puddle", Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * r2.randf_range(.5, .9)), a + d * r2.randf_range(3, L - 3) + out * r2.randf_range(.5, PW - .8) + Vector3(0, .006, 0)))
+		for q in 2:
+			var p := a + d * r2.randf_range(9, L - 9) + out * .75; var xf := out_xf(p, out); if places.has("flat") and p.distance_to(places.flat.pos) < 26.0: continue
+			kit.put("c:flytip" if q == 0 else "c:rubble", xf); if q == 0: col_box(p + Vector3(0, .5, 0), Vector3(2.9, 1.0, 1.0), xf.basis.get_euler().y); shade(xf, Vector3(0, .02, 0), 3.4, 1.7, .85, true)
 
 func _yard(rc: Rect2) -> void:
 	var p := Vector3(rng.randf_range(rc.position.x + 22, rc.end.x - 22), 0, rng.randf_range(rc.position.y + 22, rc.end.y - 22))
@@ -784,8 +818,9 @@ func _prop(nm: String, p: Vector3, face: Vector3, rad: float, sc := Vector3.ONE)
 	var w := maxf(rad * 2.2, .5); shade(xf, Vector3(0, .016, 0), w + .35, minf(w + .35, 1.3), .85, true)
 	if rad > 0.0: var h := 2.4 if rad > 1.5 else 1.1; col_box(p + Vector3(0, h * .5, 0), Vector3(rad * 1.9, h, minf(rad * 1.9, .6) if nm != "shelter" else 1.0), xf.basis.get_euler().y)
 
+static func rough(p: Vector3) -> bool: return p.x > -340.0 and p.x < -100.0 and p.z > -380.0 and p.z < -140.0
 func _streettree(p: Vector3) -> void:
-	kit.put(["tree_b", "tree_c", "tree_a"][r2.randi() % 3], Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * r2.randf_range(.78, .95)), p), Color.WHITE, r2.randf())
+	kit.put((["tree_b", "tree_c", "tree_a"] if not rough(p) else ["tree_b", "tree_a", "tree_b"])[r2.randi() % 3], Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * r2.randf_range(.78, .95)), p), Color.WHITE, r2.randf())
 	var m: MK = c(p).g; m.kind = 8; m.noline = 1; var q := p + Vector3(0, .014, 0); m.quad(q + Vector3(-.5, 0, .5), q + Vector3(.5, 0, .5), q + Vector3(.5, 0, -.5), q + Vector3(-.5, 0, -.5), Color("4a3a30"))
 	shade(Transform3D.IDENTITY, q + Vector3(0, .008, 0), 1.6, 1.6, .7, true); col_box(p + Vector3(0, 1, 0), Vector3(.35, 2, .35)); trees.append(p)
 
@@ -882,41 +917,31 @@ var park_rc := Rect2()
 func _gull_court(pos: Vector3) -> void:
 	# deck-access council block; the player's flat is 2B on the first deck
 	var out := Vector3(-1, 0, 0); var xf := out_xf(pos, out); var rot := xf.basis.get_euler().y
-	var e := c(pos); var f: MK = e.f; var t: MK = e.t; f.xf = xf; t.xf = xf; t.kind = 0
-	var w := 34.0; var d := 9.0; var col := Color("b3a48e"); var z := 2.0
-	shell(f, w, d, 9.0, z, 3, 8, col, .33); roof(f, w, d, 9.0, z, 0, "flat", 11, col, .3, col, 0)
-	f.kind = .4; f.noline = 999
-	f.box(Vector3(0, 9.3, z + d * .5), Vector3(w + .4, .6, d + .4), Color("8a7d6c"))
-	f.box(Vector3(-w * .5 - 2, 5.4, z + 3), Vector3(4, 10.8, 5), Color("8f8272")); col_box(xf * Vector3(-w * .5 - 2, 5.4, z + 3), Vector3(4, 10.8, 5), rot)
-	for fl in 3:
-		var y := fl * 3.0
-		if fl > 0:
-			t.box(Vector3(0, y - .1, z - .85), Vector3(w, .2, 1.9), Color("9a9186"))
-			t.box(Vector3(0, y + .5, z - 1.75), Vector3(w, .9, .08), Color("3f8f90") if fl == 1 else Color("d0733f")); t.box(Vector3(0, y + 1.0, z - 1.75), Vector3(w, .08, .14), Color("5d6274"))
-			for q in 6: t.box(Vector3(-w * .5 + q * w / 5.0, y - 1.6, z - 1.7), Vector3(.22, 3.0, .22), Color("8a7d6c"))
-		for q in 5:
-			var x := w * .5 - 3.0 - q * 6.8
-			t.box(Vector3(x, y + 1.1, z - .03), Vector3(1.24, 2.3, .1), Color("e9e4d2")); t.box(Vector3(x, y + 1.03, z - .08), Vector3(1.0, 2.05, .1), Color("ff4f5e") if (fl == 1 and q == 1) else Color(["2a3560", "2d6f5a", "6b2350", "7a5a42"][(q + fl) % 4]))
-			t.kind = 4; t.box(Vector3(x + .9, y + 2.35, z - .1), Vector3(.22, .22, .14), Color("ffc878")); t.kind = 0
-	# stairs up to deck 1
-	for q in 15: t.box(Vector3(w * .5 + 7.0 - q * .5 + .0 - .25, .1 + q * .2, z - .85), Vector3(.5, .2 + .02, 1.8), Color("a9a194"))
-	t.box(Vector3(w * .5 + 3.5, 1.0, z + .1), Vector3(7.0, 2.0, .1), Color("8a7d6c"))
-	for s: float in [-1.0]:
-		for q in 8: t.box(Vector3(w * .5 + 6.8 - q * .93, .6 + q * .372 + .0, z - 1.72), Vector3(.05, 1.1, .05), Color("5d6274"))
-		t.cyl(Vector3(w * .5 + 7.0, 1.1, z - 1.72), Vector3(w * .5, 4.0, z - 1.72), .04, .04, 5, Color("5d6274"))
-	sign3("GULL COURT", xf, Vector3(-w * .5 - 2, 8.4, z + .45), .75, Color("f4f1ea"), 3.6)
-	sign3("2B", xf, Vector3(w * .5 - 9.8, 4.75, z - .15), .30, Color("fff3d0"))
-	col_box(xf * Vector3(0, 4.5, z + d * .5), Vector3(w, 9, d), rot)
-	col_box(xf * Vector3(0, 2.9, z - .85), Vector3(w, .2, 1.9), rot); col_box(xf * Vector3(0, 3.6, z - 1.78), Vector3(w, 1.3, .1), rot); col_box(xf * Vector3(-w * .5, 3.6, z - .85), Vector3(.1, 1.3, 1.9), rot)
+	var w := 34.0; var d := 9.0; var z := 2.0 # modelled whole in tools/art/street/court.py; its wall face is z = 2 here
+	for i in 3:
+		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("court", "court", mini(i, 1)); mi.material_override = Mats.named("street"); mi.transform = xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, z)); add_child(mi)
+		if i == 1: mi.visibility_range_begin = 60.0
+		else: mi.visibility_range_end = 60.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	shade(xf, Vector3(0, .02, z - 1.6), w + .3, .9, .7)
+	sign3("GULL COURT", xf, Vector3(-w * .5 - 2, 9.3, z + .45), .62, Color("d9d4c4"), 3.4)
+	var kp := kx; kx = xf
+	for q in 15: # flat numbers on the doors
+		var fl := q / 5; var i := q % 5; var l := sign3("%d%s" % [fl + 1, "ABCDE"[i]], xf, Vector3(w * .5 - 3.0 - i * 6.8, fl * 3.0 + 1.72, z + .025), .15 if q != 6 else .19, Color("e8dcae"), 0.0, false); l.visibility_range_end = 26.0
+	sign3("LIFT OUT OF ORDER", xf, Vector3(-w * .5 - 2.79, 1.48, z + .50), .075, Color("8f2f2a"), .42, false).visibility_range_end = 18.0
+	sign3("NO BALL GAMES", xf, Vector3(-w * .5 + 1.2, 1.75, z - 1.90), .11, Color("e6e2d4"), .9, false).visibility_range_end = 22.0
+	kx = kp
+	col_box(xf * Vector3(0, 4.5, z + d * .5), Vector3(w, 9, d), rot); col_box(xf * Vector3(-w * .5 - 2, 5.4, z + 3), Vector3(4, 10.8, 5), rot)
+	for y: float in [2.9, 5.9]: col_box(xf * Vector3(0, y, z - .95), Vector3(w, .2, 1.94), rot)
+	col_box(xf * Vector3(0, 3.6, z - 1.86), Vector3(w, 1.3, .1), rot); col_box(xf * Vector3(-w * .5, 3.6, z - .95), Vector3(.1, 1.3, 1.9), rot)
+	for q in 6: col_box(xf * Vector3([-16.85, -10.2, -3.4, 3.4, 10.2, 16.85][q], 1.4, z - 1.74), Vector3(.26, 2.8, .26), rot)
 	var ang := atan2(3.0, 7.5); var L := Vector2(7.5, 3.0).length()
 	var s2 := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(L, .2, 1.9); s2.shape = bx
 	s2.transform = xf * Transform3D(Basis(Vector3.BACK, -ang), Vector3(w * .5 + 3.72, 1.5 - .11, z - .85)); sbody.add_child(s2)
-	col_box(xf * Vector3(w * .5 + 3.2, 2.4, z - 1.85), Vector3(6.0, 2.6, .08), rot); col_box(xf * Vector3(w * .5 + 3.5, 1.6, z + .2), Vector3(7.0, 3.2, .1), rot)
-	f.xf = Transform3D.IDENTITY; t.xf = Transform3D.IDENTITY
+	for q in 4: # the brick walls either side step up with the flight
+		var x0 := w * .5 + 6.6 - q * 1.64; var h := .9 + (7.5 - (x0 - w * .5 - .82)) * .4 + .3; col_box(xf * Vector3(x0 - .82, h * .5, z - 1.92), Vector3(1.64, h, .24), rot)
+	col_box(xf * Vector3(w * .5 + 5.4, .9, z + .12), Vector3(4.4, 1.8, .26), rot); col_box(xf * Vector3(w * .5 + 1.6, 2.2, z + .12), Vector3(3.2, 4.5, .26), rot)
 	var b := {id = buildings.size(), kind = "flat", addr = "Flat 2B, Gull Court", price = 9500, pos = xf * Vector3(0, 0, z + 4), door = xf * Vector3(w * .5 - 9.8, 3.0, z - .9), out = out, w = w, d = d, h = 9.0, tier = 0, name = "Flat 2B", place = "flat", dodgy = true}
 	buildings.append(b); places["flat"] = {name = "Flat 2B, Gull Court", pos = b.door, out = out, kind = "home", b = b.id}
-	for q in 3: t.kind = 0; t.box(xf * Vector3(-10 + q * 1.3, .6, .4), Vector3(.9, 1.2, .8), Color(["2d6f5a", "3f4452", "3f63c9"][q]))
-	t.box(xf * Vector3(2, .35, -.2), Vector3(.9, .7, 2.0), Color("8e5bd0")); t.box(xf * Vector3(2, .7, .35), Vector3(.25, .7, 2.0), Color("8e5bd0"))
 
 # ------------------------------------------------------------- seafront
 func _seafront() -> void:

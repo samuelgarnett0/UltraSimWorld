@@ -33,6 +33,10 @@ func s_peds(w: World) -> void: # a row of townsfolk in daylight
 	for i in 30: await get_tree().process_frame
 func s_street(w: World) -> void: # KEY: x,z,yaw degrees[,hour]
 	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(Vector3(float(q[0]), 0, float(q[1]))); w.cam_yaw = deg_to_rad(float(q[2])); w.cam_pitch = 0.0; w.player.rotation.y = w.cam_yaw; G.s.min = (float(q[3]) if q.size() > 3 else 14.0) * 60; for i in 60: await get_tree().process_frame
+func s_deck(w: World) -> void: # KEY: along,off,up,yaw,hour from the flat's door
+	var q := OS.get_environment("KEY").split_floats(","); await street(w); var d: Dictionary = w.town.places.flat; w.place(d.pos + (d.out as Vector3) * q[1] + Vector3(0, q[2], q[0])); w.cam_yaw = deg_to_rad(q[3]); w.cam_pitch = 0.0; w.player.rotation.y = w.cam_yaw; G.s.min = q[4] * 60.0
+	if q.size() > 5: for b in w.town.buildings: if b.pos.distance_to(d.pos) < 46: print("LOG b ", b.kind, " ", b.addr, " ", b.pos.snappedf(.1), " w ", snappedf(b.w, .1), " out ", b.out, " rc ", w.town.lots[Vector2i(1, 0)])
+	for i in 40: await get_tree().process_frame
 func s_spots(w: World) -> void: # who is where near KEY x,z
 	await s_street(w); var me := w.outside_pos(); var S: Array = w.town.backs.spots
 	for i in S.size(): if S[i][0].distance_to(me) < 25: print("LOG spot ", i, S[i], " d ", S[i][0].distance_to(me), " used ", w.life.used.has(i))

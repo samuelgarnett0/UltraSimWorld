@@ -53,7 +53,9 @@ func ground(q: Rect2, y: float, style: int, col: String, wide := 1.0, uv := []) 
 func tufts(q: Rect2, n: int) -> void: for i in n: plant("tuft", Vector3(r.randf_range(q.position.x, q.end.x), .03, r.randf_range(q.position.y, q.end.y)))
 func pick(a: Array) -> Variant: return a[r.randi() % a.size()]
 func inside(q: Rect2, m := .5) -> Vector3: return Vector3(r.randf_range(q.position.x + m, q.end.x - m), 0, r.randf_range(q.position.y + m, q.end.y - m))
-func _foot(b: Dictionary) -> Rect2: var sx: float = b.w if absf(b.out.x) < .5 else b.d; var sz: float = b.d if absf(b.out.x) < .5 else b.w; return Rect2(b.pos.x - sx * .5, b.pos.z - sz * .5, sx, sz)
+func _foot(b: Dictionary) -> Rect2:
+	if b.kind == "flat": return Rect2(b.pos.x - 8.0, b.pos.z - 27.5, 13.0, 50.0) # the stairs and the lift tower stick out either end
+	var sx: float = b.w if absf(b.out.x) < .5 else b.d; var sz: float = b.d if absf(b.out.x) < .5 else b.w; return Rect2(b.pos.x - sx * .5, b.pos.z - sz * .5, sx, sz)
 func clear(q: Rect2) -> bool:
 	for o in occ: if o.intersects(q): return false
 	return true

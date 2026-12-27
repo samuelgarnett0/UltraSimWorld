@@ -57,7 +57,7 @@ const BIZ := {
 
 const DRUGS := {green = ["Green", 14, 26, 1], pills = ["Pills", 30, 58, 15], powder = ["Powder", 70, 138, 35]} # name, buy, sell, level
 
-const LOOT := {phone = ["Nicked phone", 55], watch = ["Watch", 120], jewels = ["Jewellery", 260], tablet = ["Tablet", 95], console = ["Games console", 140], tv = ["Flat-screen", 180], silver = ["Silverware", 210], art = ["Painting", 640], laptop = ["Laptop", 230], cash = ["Cash", 0]}
+const LOOT := {phone = ["Nicked phone", 55], watch = ["Watch", 120], jewels = ["Jewellery", 260], tablet = ["Tablet", 95], console = ["Games console", 140], tv = ["Flat-screen", 180], silver = ["Silverware", 210], art = ["Painting", 640], copper = ["Copper pipe", 42], laptop = ["Laptop", 230], cash = ["Cash", 0]}
 const HOUSE_LOOT := [["cash", "phone", "tablet"], ["cash", "phone", "tablet", "tv"], ["console", "tablet", "laptop", "tv"], ["laptop", "silver", "watch", "tv"], ["silver", "jewels", "watch", "art"], ["art", "jewels", "jewels", "watch", "silver"], ["art", "jewels"]]
 
 const FOOD := {meal = ["Meal deal", 3.5, 28, 5, "costless"], pasty = ["Pasty", 2.8, 24, 2, "costless"], shop = ["Weekly shop (5 cooked meals)", 18, 0, 0, "costless"], chips = ["Fish & chips", 8.5, 55, 12, "chippy"], kebab = ["Large doner", 7.5, 60, 10, "kebab"], coffee = ["Flat white", 3.2, 4, 6, "cafe"], brekkie = ["Full English", 7, 50, 12, "cafe"], pint = ["Pint of Old Barnacle", 4.8, 6, 16, "pub"], energy = ["Energy drink", 1.8, 2, 2, "offie"],

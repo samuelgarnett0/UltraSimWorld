@@ -35,6 +35,7 @@ func _do(act: String, d) -> void:
 		"usekey": await doors.enter(d, "key")
 		"climb": w.player.climb(d)
 		"burgle": await burgle(d)
+		"boards": await boards(d)
 		"loot": loot(a, d)
 		"rummage": rummage(d)
 		"car": await car(d)
@@ -384,6 +385,21 @@ func rummage(d: Dictionary) -> void:
 		var k: String = ["watch", "phone", "tablet", "jewels"][mini(3, randi() % (2 + t))]
 		G.s.loot[k] = G.s.loot.get(k, 0) + 1; w.burgle.got += 1; Au.play("cash"); UI.toast("Found: " + DB.LOOT[k][0], UI.ACID)
 	else: UI.toast(FOUND.pick_random())
+
+## A sealed-up council house: an evening's noise for whatever got left behind.
+func boards(b: Dictionary) -> void:
+	if G.s.flags.get("b%d" % b.id, -99) > G.s.day - 21: await UI.note(b.addr, "You've already been through it. Damp, a dead pigeon and somebody's gas bill from 2019."); return
+	var i := await UI.menu(b.addr, [{t = "PRISE A BOARD OFF", sub = "Loud. Quieter with Strength and Burglary.", col = UI.CORAL}, {t = "LEAVE IT", sub = "It's boarded up for a reason."}], {sub = "Empty since the last tenants went"})
+	if i != 0: return
+	G.s.flags["b%d" % b.id] = G.s.day; w.player.h.play("pick", .8, true); Au.play("wood"); await UI.pass_time("Working the nails out", 25, {energy = 14}); G.add_xp("strength", 45); G.add_xp("burglary", 35)
+	if randf() < .42 - G.lvl("strength") * .003 - G.lvl("burglary") * .003 - (.2 if G.is_night() else 0.0): w.crime("Breaking and entering", .7, 24)
+	match randi() % 6:
+		0: await UI.note("Nobody's been in for years", "Peeling paper, a sink full of leaves. You come out with wet socks and nothing else.")
+		1: var c := 12 + randi() % 24; G.earn(c, true); await UI.note("Behind the skirting", "A tobacco tin with %s in it. Somebody's rainy day." % G.gbp(c), UI.TEAL)
+		2: G.s.loot["copper"] = G.s.loot.get("copper", 0) + 1; await UI.note("The pipes are still in", "You come out with an armful of copper. A fence will take it.", UI.TEAL)
+		3: G.s.loot["watch"] = G.s.loot.get("watch", 0) + 1; await UI.note("Left on a nail", "An old wristwatch, still ticking. How is it still ticking?", UI.TEAL)
+		4: await UI.talk("A VOICE IN THE DARK", ["Oi. This one's taken.", "I've got a kettle and a camp bed in here. Go and find your own."], {look = Look.random(RandomNumberGenerator.new()), mood = "angry"}); UI.toast("You put the board back.", UI.MUTE)
+		5: G.s.hp = maxf(5.0, G.s.hp - 9.0); Au.play("hurt"); await UI.note("The stairs gave way", "Only the bottom three, luckily. You limp back out with dust in your hair.", UI.CORAL)
 
 func burgle(b: Dictionary) -> void:
 	var need: int = BURG_LVL[b.tier]

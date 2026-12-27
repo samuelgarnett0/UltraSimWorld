@@ -3,7 +3,7 @@ extends Node3D
 ## Places copies of the modelled town parts (assets/town/kit.bin) as instanced cells that switch off with distance.
 
 const CELL := 50.0
-const FAR := {"s:lamppost": 180.0, "v:shelter": 150.0, "v:shelter2": 150.0, "s:yacht": 330.0, "s:trawler": 330.0, "s:dinghy": 200.0, "s:marquee": 260.0, "s:clocktower": 420.0, "s:signpost": 110.0, "s:pillarbox": 110.0, "s:trolleys": 60.0, "s:rollcage": 60.0, "s:lowcage": 60.0, "s:tub": 80.0, "lamp": 170.0, "lamp_vic": 190.0, "tree_a": 62.0, "tree_b": 62.0, "tree_c": 62.0, "tree_d": 62.0, "hut": 170.0, "kiosk": 150.0, "boat": 130.0, "shelter": 130.0, "phonebox": 110.0, "stack": 110.0, "deckchair": 95.0, "lifeguard": 170.0, "parapet": 110.0, "win_geo": 95.0, "flag": 120.0}
+const FAR := {"c:ply": 110.0, "c:ply_t": 110.0, "c:screen": 110.0, "c:doorsteel": 110.0, "c:doorply": 110.0, "c:throw1": 110.0, "c:throw2": 110.0, "c:throw3": 110.0, "c:flytip": 80.0, "c:cracks": 34.0, "c:weeds": 40.0, "c:tag4": 45.0, "s:lamppost": 180.0, "v:shelter": 150.0, "v:shelter2": 150.0, "s:yacht": 330.0, "s:trawler": 330.0, "s:dinghy": 200.0, "s:marquee": 260.0, "s:clocktower": 420.0, "s:signpost": 110.0, "s:pillarbox": 110.0, "s:trolleys": 60.0, "s:rollcage": 60.0, "s:lowcage": 60.0, "s:tub": 80.0, "lamp": 170.0, "lamp_vic": 190.0, "tree_a": 62.0, "tree_b": 62.0, "tree_c": 62.0, "tree_d": 62.0, "hut": 170.0, "kiosk": 150.0, "boat": 130.0, "shelter": 130.0, "phonebox": 110.0, "stack": 110.0, "deckchair": 95.0, "lifeguard": 170.0, "parapet": 110.0, "win_geo": 95.0, "flag": 120.0}
 const SHADOW := ["lamp", "lamp_vic", "tree_a", "tree_b", "tree_c", "tree_d", "hut", "kiosk", "shelter", "phonebox", "postbox", "bench", "awning", "stack", "balcony", "parasol", "deckchair", "boat", "cafeset", "bin_", "wheelie", "lifeguard", "planter", "cornice", "banner", "door_house", "signal", "sign_way", "bikes", "aboard", "rail", "cabinet"]
 static var man := {}
 static var _base := 0
@@ -18,7 +18,7 @@ static func _open() -> FileAccess:
 
 static func mesh(nm: String) -> ArrayMesh:
 	if _m.has(nm): return _m[nm]
-	if nm[1] == ":": _m[nm] = Street.mesh({s = "bits", v = "bus"}.get(nm[0], "backs"), nm.substr(2)); return _m[nm]
+	if nm[1] == ":": _m[nm] = Street.mesh({s = "bits", v = "bus", c = "court"}.get(nm[0], "backs"), nm.substr(2)); return _m[nm]
 	var f := _open(); var e: Dictionary = man[nm]; f.seek(_base + int(e.o))
 	var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
 	var g := func(k: String) -> PackedByteArray: return raw.slice(int(e.a[k][0]), int(e.a[k][0]) + int(e.a[k][1]))

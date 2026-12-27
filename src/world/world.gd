@@ -580,7 +580,8 @@ func _context() -> void:
 				else:
 					if not acts.views.at_door(bb).is_empty(): o.append(["VIEW IT WITH TOBIAS", "viewing", bb, UI.ACID, bb.addr])
 					var wh := acts.doors.who(bb); var nw: String = (wh.name as String).split(" ")[0].to_upper(); o.append(["KNOCK", "knock", bb, UI.PAPER, ("%s, %s" % [nw.capitalize(), bb.addr]) if G.s.flags.has("met%d" % bb.id) else str(bb.addr)])
-					if int(G.s.flags.get("open%d" % bb.id, -9)) == int(G.s.day): o.append(["THE DOOR'S OPEN", "openhouse", bb, UI.CORAL])
+					if bb.get("shut", false): o.pop_back(); o.append(["TRY THE BOARDS", "boards", bb, UI.CORAL, "Empty. Sealed up by the council."])
+					elif int(G.s.flags.get("open%d" % bb.id, -9)) == int(G.s.day): o.append(["THE DOOR'S OPEN", "openhouse", bb, UI.CORAL])
 					elif G.s.flags.has("key%d" % bb.id): o.append(["USE THE KEY", "usekey", bb, UI.TEAL])
 					elif G.s.inv.has("lockpick"): o.append(["PICK THE LOCK", "burgle", bb, UI.CORAL])
 		if o.is_empty():
