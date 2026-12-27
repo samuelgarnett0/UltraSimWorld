@@ -54,7 +54,7 @@ static func window(w: World, q: Node3D) -> void:
 	if q is Parking.Stood: q.alarm = 9.0; q.set_process(true)
 	_done("w", i.k); w.crime("Theft from a vehicle", 1.0, 34); G.add_xp("burglary", 24); await w.get_tree().create_timer(.5).timeout; w.player.h.play("pick", 1.0, true); var g: Array = SEAT[i.seat]
 	if g[0] == "cash": var c := snappedf(4 + float(i.seed % 60), .01); G.earn(c, true)
-	else: G.s.loot[g[0]] = int(G.s.loot.get(g[0], 0)) + 1; UI.toast(DB.LOOT[g[0]][0], UI.TEAL)
+	else: Goods.take(g[0]); UI.toast(DB.LOOT[g[0]][0], UI.TEAL)
 # ---- keys
 static func keys() -> Array:
 	if not G.s.has("carkeys"): G.s.carkeys = []

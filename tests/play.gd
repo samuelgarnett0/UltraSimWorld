@@ -768,3 +768,18 @@ func t_cabs() -> void: # ring, wait, ride and pay; a friend's lift; the lift to 
 	G.s.job.worked = G.s.day - 1; G.s.min = 9 * 60.0 - 30.0; w.place(T.places.flat.pos + T.places.flat.out * 4.0); await wait(.5); ok(C.busy() and C.who.get("id", "") == "priya", "lift: comes on a work morning", [C.st, C.wait_t]); t = 0.0
 	while C.st != "stand" and t < 90.0: await wait(.5); t += .5
 	w.place(C.stops[0].p); await wait(.3); var c0: float = G.s.cash; await act("cabin"); ok(G.s.cash == c0 and w.player.global_position.distance_to(T.places.costless.pos) < 45.0, "lift: free, and to work", w.player.global_position.distance_to(T.places.costless.pos))
+
+func t_goods() -> void: # who buys what: counters, Dazza, locks, tickets, the man with the van
+	await street(); for k in DB.LOOT: ok(DB.LOOT[k][1] >= 0, "goods: price " + k)
+	for t in DB.HOUSE_LOOT: for k in t: ok(Street.raw("rooms", "l_" + k).size() > 0, "goods: a model for " + k)
+	G.s.loot = {}; G.s.cash = 100.0; Goods.take("camera", 2); ok(Goods.risk("camera") > .3, "goods: fresh is risky"); G.s.day += 9; ok(Goods.risk("camera") == 0.0, "goods: cools off")
+	UI.auto = [0, 0, -1]; await Goods.counter(w, "Shop", .68, false, UI.TEAL); ok(G.s.loot.camera == 1 and G.s.cash > 200.0 and G.s.dirty == 0.0, "goods: sells one for clean money", [G.s.loot, G.s.cash])
+	UI.auto = [0, 2, -1]; var c0: float = G.s.cash; await Goods.counter(w, "Pawn", .55, true, UI.TEAL); ok(G.s.pledged.size() == 1 and G.s.cash > c0 and not G.s.loot.has("camera"), "goods: pawns one", G.s.pledged)
+	UI.auto = [0, -1]; await Goods.counter(w, "Pawn", .55, true, UI.TEAL); ok(G.s.pledged.is_empty() and G.s.loot.get("camera", 0) == 1 and G.s.cash < c0, "goods: buys it back", [G.s.loot, G.s.cash, c0])
+	Goods.take("phone", 3); G.s.dirty = 100.0; UI.auto = [1, -1]; await Goods.fence("Dazza", {}, 1); ok(not G.s.loot.has("phone") and G.s.dirty > 180.0, "goods: Dazza takes locked phones", [G.s.loot, G.s.dirty]); c0 = G.s.cash; UI.auto = [1, -1]; await Goods.fence("Dazza", {}, 1); ok(G.s.dirty == 0.0 and G.s.cash > c0 + 100, "goods: changes dirty notes", [G.s.dirty, G.s.cash])
+	Goods.take("phone", 2); G.s.phone = 0; UI.auto = [0]; Goods.opened(); await Goods.keep(); ok(G.s.loot.phone == 1 and G.s.phone in [0, 1], "goods: unlocks one", [G.s.loot, G.s.phone]); G.s.phone = 1; var F := w.fixer; var cops := 0; var bad := 0
+	for d in 60: G.s.day = 100 + d; var p := F.spot(); cops += int(F.law); bad += int(p == Vector3.ZERO or not w.cabs._gap(p))
+	ok(cops > 2 and cops < 20, "fixer: now and then it's the police", cops); ok(bad <= 6, "fixer: finds a place to park", bad); G.s.day = 200; while F.spot() != Vector3.INF and F.law: G.s.day += 1
+	G.s.min = 19 * 60.0; w.place(F.spot() + Vector3(60, 0, 0)); await wait(.4); w.place(F.pos - F.get_meta("out") * 3.0 - F.get_meta("d") * 3.0); await wait(.4); ok(F.van != null, "fixer: he's there of an evening"); if F.van == null: return
+	w.place(F.man.global_position - F.get_meta("out") * 1.2); await wait(.4); ok(w.ctx_acts.any(func(q): return q[1] == "fixer"), "fixer: talk to him", w.ctx_acts.map(func(q): return q[0])); Goods.take("phone", 1); G.s.cash = 50.0; G.s.dirty = 0.0; await act("fixer", null, [0, 0, -1]); ok(G.s.loot.get("phone_u", 0) >= 1 and G.s.cash == 35.0, "fixer: takes the lock off", [G.s.loot, G.s.cash])
+	Goods.expire()

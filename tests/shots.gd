@@ -664,3 +664,14 @@ func s_cab(w: World) -> void: # a taxi ride as a strip. KEY: from,to
 func s_whither(w: World) -> void:
 	await street(w); w.live = true; G.running = true; var m := MapView.new(); m.w = w; m.cab = w.cabs; m.set_meta("covers", true); UI._open(m); for i in 30: await get_tree().process_frame
 	m._tap(m.town_pt(w.town.places.library.pos)); for i in 60: await get_tree().process_frame
+func s_nicked(w: World) -> void: # everything new worth taking, laid out, and the man with the van
+	await street(w); w.live = true; G.running = true; G.s.min = 18.6 * 60; G.s.day = 0; while w.fixer.spot() == Vector3.ZERO or w.fixer.law: G.s.day += 1
+	var F := w.fixer; w.place(F.pos + Vector3(60, 0, 0)); w.fill_streets(); await get_tree().process_frame; w.place(F.pos - F.get_meta("out") * 2.6 - F.get_meta("d") * 5.4); for i in 30: await get_tree().process_frame
+	w.player.rotation.y = atan2(-(F.man.global_position.x - w.player.global_position.x), -(F.man.global_position.z - w.player.global_position.z)); w.cam_yaw = w.player.rotation.y + .5; for i in 30: await get_tree().process_frame
+	var im := [await _snap()]; var ks := ["headphones", "camera", "handbag", "perfume", "drill", "trainers", "whisky", "coins", "medal", "vinyl", "speaker"]; var root := Node3D.new(); w.add_child(root); root.global_position = w.player.global_position + Vector3(0, 40, 0)
+	var top := MeshInstance3D.new(); top.mesh = BoxMesh.new(); top.mesh.size = Vector3(2.6, .04, 1.3); top.position.y = -.02; root.add_child(top); var l := []
+	for i in ks.size(): l.append([Street.raw("rooms", "l_" + ks[i]), Transform3D(Basis(Vector3.UP, .35), Vector3(1.0 - (i % 4) * .62, 0, -.38 + (i / 4) * .42))])
+	var inn := Interior.new(); var mi: MeshInstance3D = inn._mesh(l); if mi.get_parent(): mi.get_parent().remove_child(mi)
+	root.add_child(mi); var at := root.global_position; w.cam_hard = func(): return [Transform3D(Basis.looking_at(Vector3(0, -1.05, 1.5)), at + Vector3(0, 1.35, -1.9)), 48.0]
+	for i in 10: await get_tree().process_frame
+	im.append(await _snap()); _strip(im, 2, "nicked")

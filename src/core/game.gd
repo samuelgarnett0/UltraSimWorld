@@ -73,6 +73,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		set_wanted(wanted - mins * r)
 
 func _new_day() -> void:
+	Goods.expire()
 	s.day += 1
 	if int(s.day) % 3 == 0 and Folk.perk("fisher"): Pantry.give({fish = 1}); say("Fresh fish left on your doorstep")
 	Groom.grow(s.hair); Groom.wear(s.look, s.hair)

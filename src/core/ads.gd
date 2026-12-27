@@ -5,7 +5,7 @@ const FOR_SALE := [ # name, usual price, what it is, words
 	["Ladies' bicycle, one careful owner", 45, "ride:bike", "Basket included. Bell works. Brakes mostly."], ["Mountain bike, some rust", 35, "ride:bike", "Been in the shed since 2019."], ["Racing bike", 160, "ride:bike2", "Bought it, rode it twice, sold my knees."], ["Electric scooter", 190, "ride:scoot", "Charger included. Private land only, obviously."],
 	["Single bed frame", 40, "furn:bed1", "Buyer collects. Bring a friend."], ["Two-seat sofa, no stains", 70, "furn:sofa", "Very few stains."], ["24-inch telly, works", 30, "tv", "Remote included, back missing."], ["Desk and old laptop", 120, "furn:desk", "Boots up if you're patient."], ["Acoustic guitar", 55, "furn:guitar", "Five strings. The sixth is a journey."], ["Bookshelf", 25, "furn:shelf", "Solid. Heavy. Third floor."], ["Weights bench", 90, "furn:weights", "Hardly used. You can guess why."], ["Exercise bike", 60, "furn:bike_x", "Excellent clothes rail."], ["Big plant", 12, "furn:plant", "Thrives on neglect."],
 	["Smartphone, cracked corner", 85, "phone", "Unlocked. Honest."], ["Rare trading card, near mint", 40, "flip", "My mum nearly binned it."], ["Box of old trading cards", 25, "flip", "Haven't checked them. Not my thing."], ["Vintage games console", 60, "flip", "Tested and working."], ["Old watch", 50, "flip", "It was my grandad's. I need the money."]]
-const CODED := [["'Gardening supplies', fast service", 55, "stash:green", "Very green. Smells of summer."], ["Cricket bat, for 'cricket'", 18, "gear:bat", "No questions. Good swing."], ["Set of 'hobby' keys", 25, "gear:lockpick", "Opens things. For your hobby."]]
+const CODED := [["'Gardening supplies', fast service", 55, "stash:green", "Very green. Smells of summer."], ["Cricket bat, for 'cricket'", 18, "gear:bat", "No questions. Good swing."], ["Phones 'repaired', evenings only", 0, "fixer", "From a van. Any phone, any lock. Tap for tonight's street."], ["Set of 'hobby' keys", 25, "gear:lockpick", "Opens things. For your hobby."]]
 static func today(app: bool) -> Array:
 	var key := "ads_app" if app else "ads_paper"; var a: Dictionary = G.s.get(key, {})
 	if int(a.get("day", -1)) != int(G.s.day):
@@ -19,10 +19,11 @@ static func today(app: bool) -> Array:
 static func open(w: World, app: bool) -> void:
 	while true:
 		var l := today(app); var it := []
-		for q in l: it.append({t = (q[0] as String).to_upper(), sub = q[3], right = G.gbp(q[1]), off = not G.can_pay(q[1])})
+		for q in l: it.append({t = (q[0] as String).to_upper(), sub = q[3], right = G.gbp(q[1]) if q[1] > 0 else "", off = not G.can_pay(q[1])})
 		if l.is_empty(): it.append({t = "NOTHING LEFT TODAY", off = true})
 		var i := await UI.menu("SwapShop" if app else "Weymouth Echo", it, {hue = UI.TEAL if app else UI.NAVY.lightened(.2), sub = "Second-hand, near you. Meet in person, bring cash." if app else "Small ads. Every seller is checked by the paper.", w = .66})
 		if i < 0 or l.is_empty(): return
+		if l[i][2] == "fixer": var fp := w.fixer.spot(); G.s.flags.wp = [fp.x, fp.z]; G.s.flags.gps = "own"; await UI.note("Tonight", "%s, from five o'clock. It's marked on your map." % w.town.street_at(fp), UI.TEAL); continue
 		if not await UI.yes(l[i][0], "%s\n%s. You'll meet the seller in town." % [l[i][3], G.gbp(l[i][1])], "ARRANGE TO MEET", "LEAVE IT"): continue
 		var q: Array = l[i]; await UI.pass_time("Meeting the seller", 45)
 		if randf() < (.13 if app else .015): # not a seller at all

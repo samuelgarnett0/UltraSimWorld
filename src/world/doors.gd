@@ -141,7 +141,7 @@ func _happening(b: Dictionary, p: Dictionary, o: Dictionary) -> bool:
 	match ev:
 		0:
 			o.choices = ["That's me. (It isn't.)", "Wrong lad. Sorry."]; pick = await UI.talk(nm, ["About time. You're here for the parcel?"], o); o.erase("choices")
-			if pick == 0: var it: String = ["phone", "tablet", "watch", "console"].pick_random(); G.s.loot[it] = G.s.loot.get(it, 0) + 1; UI.toast("You sign as 'Dave'. It's a %s." % (DB.LOOT[it][0] as String).to_lower(), UI.CORAL); G.add_xp("burglary", 20); warm(b, -1.0)
+			if pick == 0: var it: String = ["phone", "tablet", "watch", "console"].pick_random(); Goods.take(it); UI.toast("You sign as 'Dave'. It's a %s." % (DB.LOOT[it][0] as String).to_lower(), UI.CORAL); G.add_xp("burglary", 20); warm(b, -1.0)
 			else: warm(b, 1.0); UI.toast("\"An honest one. Blimey.\"", UI.TEAL); G.add_xp("charisma", 18)
 		1:
 			o.choices = ["Go on, five minutes.", "I've got work."]; pick = await UI.talk(nm, ["You! You look tall enough. It's our Sharon's fiftieth and we need somebody for the conga."], o); o.erase("choices")

@@ -50,6 +50,7 @@ func _do(act: String, d) -> void:
 		"busstop": await w.buses.stop_menu(d)
 		"busboard": await w.buses.board()
 		"cabin": await w.cabs.board()
+		"fixer": await w.fixer.talk()
 		"lostkeys": await Motors.pick_up(w)
 		"carboot": await Motors.boot(w, d)
 		"carwindow": await Motors.window(w, d)
@@ -267,16 +268,7 @@ func telly() -> void:
 		3: G.s.needs.fun = minf(100, G.s.needs.fun + 2); G.advance(15); UI.toast("Not much on tonight.")
 func _telly_on() -> void: G.s.flags.telly = 1; Au.play("good"); await UI.splash("It works", "Four channels and a slight hum", UI.TEAL, 1.8); await w.rebuild_home()
 func style(kind: String) -> void: await Wardrobe.open(w, kind != "home", kind == "hair")
-func pawn() -> void:
-	if not (G.s.flips as Array).is_empty(): await Ads.sell(.8)
-	while true:
-		var it := []; var ids := []
-		for k in G.s.loot:
-			if G.s.loot[k] > 0: ids.append(k); it.append({t = "%d x %s" % [G.s.loot[k], DB.LOOT[k][0].to_upper()], right = G.gbp(DB.LOOT[k][1] * G.s.loot[k]), sub = "No receipts asked for. No receipts given."})
-		if it.is_empty(): await UI.note("Pawn shop", "\"Got anything to sell? No? Then you're just a draught, mate.\"", UI.ACID); return
-		var i := await UI.menu("Cash in hand", it, {hue = UI.ACID, sub = "It all pays out as dirty cash."})
-		if i < 0: return
-		var k: String = ids[i]; G.earn(DB.LOOT[k][1] * G.s.loot[k] * (1.1 if G.lvl("charisma") >= 25 else 1.0), true); G.s.loot.erase(k)
+func pawn() -> void: await Goods.counter(w, "Pawnbroker", .55, true, UI.ACID)
 
 # ---------------------------------------------------------------- home
 func sleep(item: String) -> void:
@@ -336,7 +328,7 @@ func cars() -> void:
 func pick(q: Ped) -> void:
 	var l := G.lvl("pickpocket"); var sc := await Mini.play("pick", {rounds = 2, zone = .11 + l * .003, title = "Light fingers", sub = "Stop inside the pocket"})
 	if sc >= .5:
-		var tiers := [[1, "", 3 + q.wealth * 9], [8, "", 14 + q.wealth * 40], [18, "phone", 10.0], [32, "watch", 10.0], [50, "jewels", 10.0]].filter(func(x): return l >= x[0]); var g: Array = tiers.pick_random() if randf() < .5 else tiers[-1]
+		var tiers := [[1, "", 3 + q.wealth * 9], [8, "", 14 + q.wealth * 40], [14, "shades", 5.0], [18, "phone", 10.0], [32, "watch", 10.0], [50, "ring", 10.0]].filter(func(x): return l >= x[0]); var g: Array = tiers.pick_random() if randf() < .5 else tiers[-1]
 		G.earn(snappedf(g[2], .01), true)
 		if g[1] != "": G.s.loot[g[1]] = G.s.loot.get(g[1], 0) + 1; UI.toast("Lifted: " + DB.LOOT[g[1]][0])
 		if randf() < .14 + l * .002: Motors.find_key(w, q.global_position)
@@ -368,8 +360,10 @@ func supplier() -> void:
 		var ks := DB.DRUGS.keys(); var it := []; var cut := (.92 if G.s.friends.dazza[0] >= 2 else 1.0) * (.85 if G.lvl("dealing") >= 50 else 1.0); var fr: int = G.s.friends.dazza[0]
 		for k in ks: it.append({t = "5 x " + DB.DRUGS[k][0].to_upper(), sub = "Holding %d. Goes for about %s each" % [G.s.stash[k], G.gbp(_sell(k))] if G.lvl("dealing") >= DB.DRUGS[k][3] else "Needs Dealing level %d" % DB.DRUGS[k][3], right = G.gbp(DB.DRUGS[k][1] * 5 * cut), off = G.lvl("dealing") < DB.DRUGS[k][3]})
 		it.append({t = "LOCKPICK SET", sub = "For doors that aren't yours", right = G.gbp(20 if fr >= 3 else 35), off = G.s.inv.has("lockpick"), tick = G.s.inv.has("lockpick")}); it.append({t = "KNIFE", sub = "Weapons level 12 to use it", right = G.gbp(40), off = G.s.inv.has("knife")}); it.append({t = "PISTOL", sub = "Weapons level 25 to use it" if fr >= 5 else "\"Don't know you well enough for that.\"", right = G.gbp(1450), off = G.s.inv.has("pistol") or fr < 5})
+		it.append({t = "SELL HIM SOMETHING", sub = "Goods, locked phones, dirty notes", col = UI.ACID})
 		var i := await UI.menu("Dazza's logistics", it, {hue = Color("3aa84a"), look = w.dazza.look, anim = "smoke", sub = "On you: %s" % G.gbp(G.s.cash + G.s.dirty)})
 		if i < 0: return
+		if i == it.size() - 1: await Goods.fence("Dazza", {hue = Color("3aa84a"), look = w.dazza.look}, fr); continue
 		if i < 3:
 			if not G.pay_street(DB.DRUGS[ks[i]][1] * 5 * cut): continue
 			G.s.stash[ks[i]] += 5
@@ -385,8 +379,8 @@ func rummage(d: Dictionary) -> void:
 	w.player.h.play("idle"); var r := randf(); var t: int = w.burgle.tier; G.add_xp("burglary", 14 + t * 6)
 	if r < .34: var c := 5 + randi() % (20 + 25 * (t + 1)); G.earn(c, true); Au.play("cash"); UI.toast("%s, folded very small." % G.gbp(c), UI.ACID)
 	elif r < .48:
-		var k: String = ["watch", "phone", "tablet", "jewels"][mini(3, randi() % (2 + t))]
-		G.s.loot[k] = G.s.loot.get(k, 0) + 1; w.burgle.got += 1; Au.play("cash"); UI.toast("Found: " + DB.LOOT[k][0], UI.ACID)
+		var k: String = ["shades", "phone", "perfume", "watch", "ring", "coins", "jewels"][mini(6, randi() % (3 + t))]
+		Goods.take(k); w.burgle.got += 1; Au.play("cash"); UI.toast("Found: " + DB.LOOT[k][0], UI.ACID)
 	else: UI.toast(FOUND.pick_random())
 
 ## A sealed-up council house: an evening's noise for whatever got left behind.
@@ -399,8 +393,8 @@ func boards(b: Dictionary) -> void:
 	match randi() % 6:
 		0: await UI.note("Nobody's been in for years", "Peeling paper, a sink full of leaves. You come out with wet socks and nothing else.")
 		1: var c := 12 + randi() % 24; G.earn(c, true); await UI.note("Behind the skirting", "A tobacco tin with %s in it. Somebody's rainy day." % G.gbp(c), UI.TEAL)
-		2: G.s.loot["copper"] = G.s.loot.get("copper", 0) + 1; await UI.note("The pipes are still in", "You come out with an armful of copper. A fence will take it.", UI.TEAL)
-		3: G.s.loot["watch"] = G.s.loot.get("watch", 0) + 1; await UI.note("Left on a nail", "An old wristwatch, still ticking. How is it still ticking?", UI.TEAL)
+		2: Goods.take("copper"); await UI.note("The pipes are still in", "You come out with an armful of copper. A fence will take it.", UI.TEAL)
+		3: Goods.take("watch"); await UI.note("Left on a nail", "An old wristwatch, still ticking. How is it still ticking?", UI.TEAL)
 		4: await UI.talk("A VOICE IN THE DARK", ["Oi. This one's taken.", "I've got a kettle and a camp bed in here. Go and find your own."], {look = Look.random(RandomNumberGenerator.new()), mood = "angry"}); UI.toast("You put the board back.", UI.MUTE)
 		5: G.s.hp = maxf(5.0, G.s.hp - 9.0); Au.play("hurt"); await UI.note("The stairs gave way", "Only the bottom three, luckily. You limp back out with dust in your hair.", UI.CORAL)
 
@@ -415,7 +409,7 @@ func loot(it: String, d: Dictionary) -> void:
 	if not w.inside.pts.has(d): return
 	w.inside.pts.erase(d); d.node.queue_free(); w.player.h.play("pick", 1.3, true); w.player.busy = .5; w.burgle.got += 1; Au.play("cash"); if w.raid: w.raid.touch(); w.raid.noise(w.player.global_position - World.IN, 1.8 if w.player.sneaking else 3.6)
 	if it == "cash": G.earn(20 + randi() % 60 * (1 + w.burgle.tier), true)
-	else: G.s.loot[it] = G.s.loot.get(it, 0) + 1; UI.toast("Bagged: " + DB.LOOT[it][0])
+	else: Goods.take(it); UI.toast("Bagged: " + DB.LOOT[it][0])
 	G.add_xp("burglary", 40 + w.burgle.tier * 38)
 	if w.burgle.got == 1: G.s.stats.burgles += 1
 func car(it: Node3D) -> void:

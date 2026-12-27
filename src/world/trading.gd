@@ -257,6 +257,9 @@ const USED := ["sofa", "sofa_3", "arm", "arm_w", "bean", "bed1", "bed2", "bed_ir
 const WORN := ["One owner, no pets", "Bit of a wobble", "Smells faintly of toast", "Scratch on the back, nobody will see", "Works, we plugged it in", "Barely used", "Older than you are", "Somebody loved this"]
 func goods(k: String) -> void:
 	if k == "furniture": await showroom(); return
+	if k == "secondhand":
+		var wy := await UI.menu(_here(k), [{t = "BUY", sub = "What's on the floor today"}, {t = "SELL", sub = "Cash for nearly anything that works"}], {hue = UI.TEAL}); if wy < 0: return
+		if wy == 1: await Goods.counter(w, "Cash for goods", .68, false, UI.TEAL); return
 	if k in ["secondhand", "charity"]:
 		var r := RandomNumberGenerator.new(); r.seed = hash([k, w.in_place.get("n", 0), G.s.day]); var l := []; var pool := USED.duplicate(); if k == "charity": pool = pool.filter(func(q): return DB.FURN[q][1] < 260)
 		for i in (9 if k == "secondhand" else 4): var q: String = pool.pop_at(r.randi() % pool.size()); l.append(["f", q, r.randf_range(.28, .48) if k == "secondhand" else r.randf_range(.18, .32), WORN[r.randi() % WORN.size()]])
@@ -316,7 +319,11 @@ func phones() -> void:
 		var it := []
 		for n in 3: it.append({t = P[n][0], sub = P[n][1], m = P[n][3], right = "YOURS" if n == int(G.s.phone) else (G.gbp(P[n][2]) if n > int(G.s.phone) else ""), off = n <= int(G.s.phone), tick = n == int(G.s.phone), tags = ["smartphone"] if n > 0 else ["brick"]})
 		var ck: int = G.s.get("crack", 0); if int(G.s.phone) > 0: it.append({t = "New screen", sub = "Twenty minutes while you wait" if ck > 0 else "Yours hasn't got a mark on it", m = "phone%d" % (int(G.s.phone) + 1), right = G.gbp(35.0 + 20.0 * int(G.s.phone)) if ck > 0 else "", off = ck == 0, tags = ["repair"]})
+		var lk := int(G.s.loot.get("phone", 0)); var un := it.size(); if lk > 0: it.append({t = "Take a lock off", sub = "%d to do. Done properly, and nobody rings anybody" % lk, m = "phone2", right = G.gbp(60), tags = ["safe", "twenty minutes"]})
 		var i := await s.pick(it, {at = 3 if ck > 0 else mini(int(G.s.phone) + 1, 2)}); if i < 0: break
+		if i == un:
+			if G.pay(60): Goods.opened(); Au.play("good"); G.advance(20); UI.toast("\"Forgot your PIN, did you? Happens a lot.\"", UI.TEAL); await Goods.keep()
+			continue
 		if i == 3:
 			if G.pay(35.0 + 20.0 * int(G.s.phone)): G.s.crack = 0; Au.play("good"); G.advance(20); UI.toast("Good as new. Don't drop it on the way out", UI.TEAL)
 			continue
