@@ -155,7 +155,7 @@ func t_property() -> void:
 		G.s.biz[k] = {price = 1.0, staff = 1, ads = 0, upg = 0, launder = false, last = 0.0, total = 0.0}; var a := 0.0
 		for i in 60: a += G.biz_day(k).profit / 60
 		print("LOG %s %.0f/day, pays back in %.0f days" % [k, a, DB.BIZ[k].price / a]); ok(a > 0, "profitable " + k)
-	G.s.bank = 9000.0; await act("cars", null, [0, 2]); ok(not G.s.car.is_empty() and w.my_car != null, "buys car"); ok(w.my_car and w.my_car.global_position.y > -2, "car parked", w.my_car.global_position if w.my_car else null)
+	G.s.bank = 9000.0; await act("cars", null, [0, 0, -1]); ok(not G.s.car.is_empty() and w.my_car != null, "buys car"); ok(w.my_car and w.my_car.global_position.y > -2, "car parked", w.my_car.global_position if w.my_car else null)
 func t_crime() -> void:
 	await street("flat", 12); G.s.cash = 400.0; await act("supplier", null, [0, 3]); ok(G.s.stash.green == 5, "buys green", G.s.stash); ok(G.s.inv.has("lockpick"), "buys lockpick"); var q: Ped = w.peds[0]
 	for i in 4: q.reset(); q.under = false; q.buyer = true; await act("deal", q, [0])

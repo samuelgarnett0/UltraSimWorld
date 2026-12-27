@@ -55,7 +55,7 @@ static func outline() -> PackedVector2Array:
 # ------------------------------------------------------------ building it
 static func lay(T: Town) -> void: ## after the rest, so nothing in Weymouth moves
 	var s0 := T.rng.state; var s1 := T.r2.state; T.rng.seed = 5151; T.r2.seed = 6262
-	_ways(T); _ground(T); _causeway(T); _cliffs(T); _village(T); _castle(T); _prison(T); _quarry(T); _bill(T); _motors(T)
+	_ways(T); _ground(T); _causeway(T); _cliffs(T); _village(T); _castle(T); _prison(T); _quarry(T); _bill(T); _motors(T); _outline(T)
 	T.rng.state = s0; T.r2.state = s1
 static func pts() -> Array: ## the causeway, a node every so often
 	var o := [Vector3(0, 0, 320), Vector3(0, 0, 398)]; var z := 414.0; while z < 632.0: o.append(Vector3(cw(z), 0, z)); z += 16.0
@@ -214,6 +214,13 @@ static func _motors(T: Town) -> void: ## two car dealers on the way out of town,
 static func board(T: Town, p: Vector3, f: Vector3, tx: String, bg: String, ink: String) -> void: ## a sign on two posts beside the road, the same on both faces
 	var t: MK = T.c(p).t; var X := T.out_xf(p, f); t.xf = X; t.kind = 0; t.box(Vector3(-1.5, 1.3, 0), Vector3(.12, 2.6, .12), Color("5d6470")); t.box(Vector3(1.5, 1.3, 0), Vector3(.12, 2.6, .12), Color("5d6470")); t.box(Vector3(0, 2.6, 0), Vector3(3.9, 1.1, .16), Color(bg)); t.box(Vector3(0, 2.6, 0), Vector3(4.0, 1.2, .08), Color(ink)); t.xf = Transform3D.IDENTITY
 	T.sign3(tx, X, Vector3(0, 2.6, -.10), .46, Color(ink), 3.6); T.sign3(tx, X * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), Vector3(0, 2.6, -.10), .46, Color(ink), 3.6); T.col_box(p + Vector3(0, 1.2, 0), Vector3(3.2, 2.4, .2), atan2(-f.x, -f.z))
+static func _outline(T: Town) -> void: ## the island as it looks from Weymouth: a pale shape on the water, a hundred triangles, tucked just inside the real one
+	var m := MK.new(); var P := outline(); var c := Vector2(10, 780); var n := P.size(); var L := MK.laying; MK.laying = false; var top := PackedVector2Array()
+	for p in P: top.append(p + (c - p).normalized() * 6.0)
+	for i in n: var a := top[i]; var b := top[(i + 1) % n]; var u := Hill.at(a.x, a.y) - 1.6; var v := Hill.at(b.x, b.y) - 1.6; m.quad(Vector3(b.x, v, b.y), Vector3(a.x, u, a.y), Vector3(a.x, -3, a.y), Vector3(b.x, -3, b.y), Color("cdbf9f")); m.tri(Vector3(a.x, u, a.y), Vector3(b.x, v, b.y), Vector3(c.x, TOP - 1.6, c.y), Color("7d9a62"))
+	for q in [[-45, 687, 60, 7], [45, 687, 60, 7], [-45, 760, 60, 6], [45, 780, 60, 7]]: var h := Hill.at(q[0], q[1]); m.box(Vector3(q[0], h + q[3] * .5 - 1.0, q[1]), Vector3(q[2], q[3] - 1.5, 5), Color("a9796a"), Vector2(1, .1))
+	m.cyl(Vector3(0, 3, 944), Vector3(0, 26, 944), 2.6, 1.8, 8, Color("e8e4da")); MK.laying = L
+	var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(0.0)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_begin = 420.0; T.add_child(mi)
 static func _tower(t: MK, p: Vector3, r0: float, r1: float, h: float, col: Color, n := 20) -> void: t.cyl(p, p + Vector3(0, h, 0), r0, r1, n, col)
 static func _castle(T: Town) -> void: ## a low, rounded Tudor gun fort looking out over the harbour
 	var o := Vector3(124, 0, 655); MK.rise = Hill.at(o.x, o.z); Hill.pad(Rect2(104, 634, 40, 42), MK.rise); var e := T.c(o); var f: MK = e.f; f.xf = Transform3D.IDENTITY; var N := 26

@@ -12,6 +12,7 @@ const SETT := "aca59c" # brick blocks
 const SLAB := "c4baab" # stone paving
 const KERB := "bdb6aa"
 const SEA := -1.5
+const FAR := 540.0 # past this the haze has it, and only outlines are drawn
 const NS_N := ["Ridgeway Road", "Cutler Street", "Victoria Street", "St. Mary Street", "Albert Road", "The Esplanade"]
 const EW_N := ["Gallows Lane", "Station Road", "Queen Street", "King Street", "Market Street", "Custom House Quay", "Nothe Parade", "Hope Road"]
 const BRICK := ["b0705a", "a5664f", "9c604c", "ad7862", "8f5b49"]
@@ -166,7 +167,7 @@ func build() -> void:
 		var e: Dictionary = ch[k]
 		var am := ArrayMesh.new(); for q in e: Hill.drape(e[q])
 		e.g.surface(am, Mats.named("ground")); e.f.surface(am, Mats.named("facade")); e.t.surface(am, Mats.toon(0.0)); 
-		var mi := MeshInstance3D.new(); mi.mesh = am; add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = am; add_child(mi); mi.visibility_range_end = FAR
 		if e.l.V.size() > 0:
 			var lm := MeshInstance3D.new(); lm.mesh = e.l.commit(Mats.named("glow")); add_child(lm)
 			lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lm.visibility_range_end = 260.0
