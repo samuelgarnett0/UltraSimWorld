@@ -157,6 +157,7 @@ func emote(m: float) -> void: mood = m; feel = "rest" if absf(m) < .2 else ("smi
 func express(k: String) -> void: feel = k if MOODS.has(k) else "rest"
 const MOODS := {rest = {}, smile = {smile = .85}, joy = {joy = .9}, sad = {sad = .85}, angry = {angry = .9}, hurt = {angry = .5, blink = .8, A = .35}, shock = {O = .7}}
 var feel := "rest"
+var warmth: float = [0.0, .16, .28, .38, .22].pick_random()
 var _w := {}
 var _vis := 0.0
 
@@ -213,8 +214,9 @@ func _process(d: float) -> void:
 	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0
 	if mh == null: face.set_shader_parameter("blink", b); return
 	face.set_shader_parameter("hf", -(skel.global_transform.basis * skel.get_bone_global_pose(HEAD).basis).orthonormalized().z)
-	var want: Dictionary = MOODS[feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b); var own: float = [0.0, 0.0, 0.0, .40, -.45][look.brow]; if own > 0: want.angry = maxf(want.get("angry", 0.0), own)
+	var want: Dictionary = MOODS[feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b); var own: float = [0.0, 0.0, 0.0, .20, -.22][look.brow]; if own > 0: want.angry = maxf(want.get("angry", 0.0), own)
 	elif own < 0: want.sad = maxf(want.get("sad", 0.0), -own)
+	if feel == "rest" and own <= 0.0: want.smile = warmth # most people wear a pleasant enough face
 	if look.eyes in [2, 5]: want.blink = maxf(want.blink, .16)
 	if _talk > 0.0: # lips
 		_talk -= d; _vis += d * 9.0; for k in ["smile", "joy", "sad"]: if want.has(k): want[k] *= .5
