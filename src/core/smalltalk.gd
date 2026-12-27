@@ -67,7 +67,7 @@ const ON := ["How about you?", "What brings you out?", "Listen to me, going on."
 
 static var _all := []
 static func all() -> Array:
-	if _all.is_empty(): _all = Q + Folk.SMALL
+	if _all.is_empty(): _all = Q + Folk.SMALL + Banter.Q
 	return _all
 static func _mem() -> Dictionary: ## what has been said lately, so it isn't said again
 	if not G.s.has("said"): G.s.said = {}

@@ -181,11 +181,12 @@ var _got := []
 var _task := -1
 ## Nobody blocks the view: a passer-by right up against the lens is not drawn, though their shadow still is.
 static var lens := Vector3.INF
+static var spoken: Human = null # the one being talked to is always drawn
 static var all: Array[Human] = []
 func _enter_tree() -> void: all.append(self)
 var veiled := false
 func _veil() -> void:
-	var g := global_position; var v := lens != Vector3.INF and absf(lens.y - g.y - 1.0) < 1.3 and Vector2(lens.x - g.x, lens.z - g.z).length_squared() < (1.32 if veiled else 1.0)
+	var g := global_position; var v := self != spoken and lens != Vector3.INF and absf(lens.y - g.y - 1.0) < 1.3 and Vector2(lens.x - g.x, lens.z - g.z).length_squared() < (1.32 if veiled else 1.0)
 	if v == veiled: return
 	veiled = v; mi.visible = not v
 	for n: Node3D in [mh, held, worn]: if is_instance_valid(n): n.visible = not v

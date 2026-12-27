@@ -16,12 +16,14 @@ var depth := 0           # open menus; the pad sleeps while > 0
 var wipe: Wipe
 var auto := []           # scripted answers for automated tests
 
+var xp: XpBar
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hud = _layer(5); menus = _layer(10); toasts = _layer(15); fx = _layer(20)
 	pad = Pad.new(); pad.set_anchors_preset(Control.PRESET_FULL_RECT); hud.add_child(pad); hud.visible = false
 	toast_box = VBoxContainer.new(); toasts.add_child(toast_box); toast_box.set_anchors_preset(Control.PRESET_CENTER_TOP); toast_box.position = Vector2(0, 86); toast_box.add_theme_constant_override("separation", 6); toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wipe = Wipe.new(); wipe.set_anchors_preset(Control.PRESET_FULL_RECT); wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE; fx.add_child(wipe)
+	xp = XpBar.new(); xp.set_anchors_preset(Control.PRESET_FULL_RECT); toasts.add_child(xp)
 	G.toast.connect(toast); G.xp_gain.connect(_xp)
 
 func _layer(n: int) -> CanvasLayer: var l := CanvasLayer.new(); l.layer = n; add_child(l); return l
@@ -84,6 +86,7 @@ static func label(t: String, f: Font, sz: int, col: Color, wrap := false) -> Lab
 # ------------------------------------------------------------ widgets
 class Btn extends Button:
 	var t := ""; var sub := ""; var right := ""; var col := UI.PAPER; var fg := UI.NAVY; var off := false; var big := 30; var hot := UI.ACID; var k := 0.0; var idx := 0; var bar := -1.0; var face := {}; var tick := false
+	var two := false # a long line may run onto a second
 	func _init(tt := "", s := "", r := "") -> void:
 		t = tt; sub = s; right = r; flat = true; focus_mode = Control.FOCUS_NONE
 		for n in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]: add_theme_stylebox_override(n, StyleBoxEmpty.new())
@@ -102,7 +105,8 @@ class Btn extends Button:
 		var fs := mini(big, 27); var room := r.size.x - 22 - ix; var rw := UI.F_TITLE.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x if right != "" else 0.0
 		while fs > 13 and UI.F_TITLE.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room - rw - 8: fs -= 1
 		var y := r.position.y + (r.size.y * .5 + fs * .36 if sub == "" else 7 + fs * .92)
-		draw_string(UI.F_TITLE, Vector2(r.position.x + ix, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, f)
+		if two and fs < 19: draw_multiline_string(UI.F_BOLD, Vector2(r.position.x + ix, r.position.y + 20), t, HORIZONTAL_ALIGNMENT_LEFT, room, 17, 2, f)
+		else: draw_string(UI.F_TITLE, Vector2(r.position.x + ix, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, f)
 		if sub != "":
 			var ss := 17
 			while ss > 11 and UI.F_BODY.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss).x > room: ss -= 1
@@ -231,7 +235,7 @@ func note(title: String, info: String, hue := TEAL) -> void: await menu(title, [
 
 # ------------------------------------------------------------ dialogue
 class TalkBox extends Control:
-	var nm := ""; var col := UI.BLUE; var full := ""; var shown := 0.0; var t := 0.0; var st: Stage
+	var nm := ""; var col := UI.BLUE; var full := ""; var shown := 0.0; var t := 0.0; var st: Stage; var wide := false
 	func _process(d: float) -> void: t += d; shown = minf(full.length(), shown + d * 52); queue_redraw()
 	func _draw() -> void:
 		var s := size; var m := UI.margin(); var y := s.y - 212.0; var k := 1.0 - pow(1.0 - clampf(t * 4, 0, 1), 3); var x0 := m + (s.x * .27 if st else 0.0)
@@ -250,20 +254,25 @@ func talk(nm: String, lines: Array, o := {}) -> int:
 	## Plays lines, then optional choices. Returns the choice index.
 	if not auto.is_empty():
 		var a = auto.pop_front(); await get_tree().process_frame; return a if a is int else 0
-	var root := Control.new(); _open(root); var bx := TalkBox.new(); bx.nm = nm; bx.col = o.get("col", BLUE); bx.set_anchors_preset(Control.PRESET_FULL_RECT); bx.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var bn := Band.new(); bn.col = bx.col; bn.set_anchors_preset(Control.PRESET_FULL_RECT); bn.mouse_filter = Control.MOUSE_FILTER_IGNORE; root.add_child(bn)
-	if o.has("look"):
+	var live: Human = G.world.talking if G.world and is_instance_valid(G.world.talking) else null
+	var root := Control.new(); _open(root); var bx := TalkBox.new(); bx.nm = nm; bx.wide = live != null; bx.col = o.get("col", BLUE); bx.set_anchors_preset(Control.PRESET_FULL_RECT); bx.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bn := Band.new(); bn.col = bx.col; bn.set_anchors_preset(Control.PRESET_FULL_RECT); bn.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if live: bn.free(); live.emote(o.get("mood", .2))
+	else: root.add_child(bn)
+	if o.has("look") and live == null:
 		var st := Stage.new(o.look, true); bx.st = st; var sz := size(); st.size = Vector2(sz.y * .74, sz.y * .92); st.position = Vector2(-300, sz.y - st.size.y); root.add_child(st)
 		st.create_tween().tween_property(st, "position:x", margin() - sz.y * .13, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); st.h.play(o.get("anim", "talk")); st.h.emote(o.get("mood", 0.0))
 	root.add_child(bx)
 	var tap := [false]; root.gui_input.connect(func(e): if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed: tap[0] = true)
 	for i in lines.size():
-		bx.full = lines[i]; bx.shown = 0; tap[0] = false; var bl := 0.0
+		bx.full = lines[i]; bx.shown = 0; if live and is_instance_valid(live) and live.cur in ["idle", "idle2", "foldarms", "listen", "talk"]: live.play("talk")
+		tap[0] = false; var bl := 0.0
 		while true:
 			await get_tree().process_frame; var dt := get_process_delta_time()
 			if bx.shown < bx.full.length():
 				bl -= dt; if bl < 0: bl = .075; Au.play("blip", [.8, 1.0, 1.25, .65][int(o.look.voice) if o.has("look") and o.look.has("voice") else 1])
 				if bx.st: bx.st.h.talk(.12)
+				elif live and is_instance_valid(live): live.talk(.12)
 			if tap[0]:
 				tap[0] = false
 				if bx.shown < bx.full.length(): bx.shown = bx.full.length()
@@ -271,12 +280,16 @@ func talk(nm: String, lines: Array, o := {}) -> int:
 			if bx.shown >= bx.full.length() and i == lines.size() - 1 and o.has("choices"): break
 	var res := 0
 	if o.has("choices"):
-		var done := [-1]; var n := 0; var sz := size()
+		var done := [-1]; var n := 0; var sz := size(); var tall: Array = o.choices.map(func(c): return 60.0 if c is String else 78.0); var yy: float = maxf(16.0, (sz.y - 196 - tall.reduce(func(a, b): return a + b, 0.0)) * .62)
 		for c in o.choices:
-			var b := Btn.new(c); b.big = 27; b.size = Vector2(minf(620, sz.x * .52), 62); b.position = Vector2(sz.x - b.size.x - margin() + n * 14 - 20, sz.y - 262 - (o.choices.size() - n) * 68);  root.add_child(b); var q := n
+			var b := Btn.new(c if c is String else c.t); b.big = 27; b.size = Vector2(minf(620, sz.x * .52), 62); b.position = Vector2(sz.x - b.size.x - margin() + n * 14 - 20, sz.y - 262 - (o.choices.size() - n) * 68)
+			if live: b.big = 23; b.size = Vector2(clampf(sz.x * .44, 380, 600), tall[n]); b.position = Vector2(sz.x - b.size.x - margin(), yy); yy += tall[n]
+			if c is Dictionary: b.sub = c.tag; b.hot = c.hue; b.col = c.hue; b.off = c.off; b.disabled = c.off; b.two = live != null
+			root.add_child(b); var q := n
 			b.pressed.connect(func(): if done[0] < 0: Au.play("ok"); done[0] = q); b.modulate.a = 0; b.create_tween().tween_property(b, "modulate:a", 1.0, .15).set_delay(n * .06); n += 1
 		while done[0] < 0: await get_tree().process_frame
 		res = done[0]
+	if live and is_instance_valid(live) and live.cur == "talk": live.play("idle")
 	_close(root); return res
 
 # ------------------------------------------------------------ feedback
@@ -294,7 +307,7 @@ func toast(t: String, c := ACID) -> void:
 	toast_box.add_child(ToastSlab.new(t, c)); toast_box.reset_size(); toast_box.position.x = (size().x - toast_box.size.x) * .5
 
 func _xp(k: String, amt: int, up: bool) -> void:
-	pad.xp_pop(k, amt)
+	xp.gain(k, amt, up)
 	if up: Au.play("level"); toast("%s LEVEL %d%s" % [DB.SKILLS[k][0].to_upper(), G.lvl(k), _new_unlock(k)], Color(DB.SKILLS[k][2]))
 func _new_unlock(k: String) -> String:
 	for u in DB.UNLOCKS[k]: if u[0] == G.lvl(k) and u[0] > 1: return " - " + u[1]

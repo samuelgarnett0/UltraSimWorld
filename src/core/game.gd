@@ -22,7 +22,7 @@ var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true, fp
 var _last_h := -1
 
 func fresh() -> Dictionary:
-	return {v = SAVE_V, crack = 0, crack_at = 0, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
+	return {v = SAVE_V, xpv = 2, crack = 0, crack_at = 0, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 70.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
 		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 0, beer = 1, feats = [], phone = 0, apps = [], ride = {}, known = {}, boxed = {}, flips = [], ads_app = {}, ads_paper = {}, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
@@ -136,9 +136,20 @@ static func gbp(a: float) -> String:
 	return ("-£" if neg else "£") + t + o + ("" if a >= 1000 or p == 0 else ".%02d" % p)
 
 # ---------------------------------------------------------------- skills
-static func xp_for(l: int) -> float: return 30.0 * pow(l - 1, 1.9)
-func lvl(k: String) -> int:
-	var x: float = s.xp.get(k, 0.0); return clampi(int(floor(pow(x / 30.0, 1.0 / 1.9) + 1.00001)), 1, 99)
+## Each level asks for more than the last, and from 30 on it climbs much faster. 99 is the top.
+const TOP := 99
+static func xp_for(l: int) -> float: return 30.0 * pow(l - 1, 1.9) * pow(2.0, maxf(0.0, l - 30) / 20.0)
+static func lvl_at(x: float) -> int:
+	var a := 1; var b := TOP
+	while a < b:
+		var m := (a + b + 1) / 2
+		if x + .01 >= xp_for(m): a = m
+		else: b = m - 1
+	return a
+func lvl(k: String) -> int: return lvl_at(s.xp.get(k, 0.0))
+func xp_part(k: String) -> float: ## how far through this level
+	var l := lvl(k); if l >= TOP: return 1.0
+	return clampf((s.xp.get(k, 0.0) - xp_for(l)) / (xp_for(l + 1) - xp_for(l)), 0.0, 1.0)
 func total_level() -> int:
 	var t := 0
 	for k in DB.SKILLS: t += lvl(k)
@@ -313,6 +324,9 @@ func load_save() -> bool:
 	for k in b.friends: b.friends[k][0] = int(b.friends[k][0]); b.friends[k][2] = int(b.friends[k][2])
 	for k in ["rank", "worked", "missed"]: b.job[k] = int(b.job[k])
 	b.course.done = int(b.course.done)
+	if not d.has("xpv"): # the climb got steeper: everyone keeps the levels they had
+		for k in b.xp: var lo: float = pow(maxf(0.0, b.xp[k]) / 30.0, 1.0 / 1.9) + 1.0; var l0 := clampi(int(lo + .00001), 1, TOP); b.xp[k] = lerpf(xp_for(l0), xp_for(mini(l0 + 1, TOP)), clampf(lo - l0, 0.0, .999))
+	b.xpv = 2
 	if int(d.get("v", 1)) < 2: # the streets were rebuilt: old front doors no longer exist, so every home is bought back at full price
 		for id in b.props: b.bank += maxf(0.0, float(b.props[id].price) - float(b.props[id].mort))
 		b.props = {}; b.home = -1; b.furn = {}; b.pos = [0, 0, 0]; b.flags.erase("short"); b.flags.erase("wp"); b.seen = ""

@@ -89,7 +89,11 @@ func blocked() -> bool: return UI.depth > 0 or busyact
 ## The town moves in step with the picture: once a frame, or in several smaller steps if a frame took long. Nothing is ever drawn between two positions.
 func _sim(frame: float) -> void:
 	G.running = not blocked() and burgle.is_empty()
-	if blocked(): return
+	if blocked():
+		if UI.depth > 0 and not _still: _still = true; _settle()
+		if talking and is_instance_valid(talking): t += minf(frame, .05); player.inv_t = maxf(player.inv_t, .5); if not inside: _crowd(minf(frame, .05), true)
+		return
+	_still = false
 	var left := minf(frame, .1 * Engine.time_scale); var n := maxi(1, ceili(left / .034)); var dt := left / n; sk = dt / maxf(frame, .0001)
 	if slow > 0: slow -= left; dt *= .3; sk *= .3
 	t += dt * n; UI.pad.mode = "car" if player.car else ("bike" if rides.on else "foot")
@@ -132,6 +136,9 @@ func _took(nm: String, a: int) -> int:
 	return b
 var over_cd := 0.0
 func _camera(dt: float) -> void:
+	if talking:
+		if is_instance_valid(talking): _eyes(dt); return
+		look_away()
 	Human.lens = Vector3.INF if cam_over != null or cam_hard.is_valid() else cam.global_position
 	if cam_hard.is_valid(): var c: Array = cam_hard.call(); if c.size() == 2: cam.global_transform = c[0]; cam.fov = c[1]; return
 	if cam_over != null: cam.global_transform = cam.global_transform.interpolate_with(cam_over[0], 1.0 - exp(-dt * 9)); cam.fov = lerpf(cam.fov, cam_over[1], dt * 9); return
@@ -164,18 +171,40 @@ func ray(a: Vector3, b: Vector3) -> Dictionary: var q := PhysicsRayQueryParamete
 func wall_between(a: Vector3, b: Vector3) -> bool: return not ray(a, b).is_empty()
 
 # ---------------------------------------------------------------- crowd + traffic
-func _crowd(dt: float) -> void:
+## A menu or a conversation has opened: nobody is left running on the spot.
+var _still := false
+func _settle() -> void:
+	if not player.car and not rides.on and Human.stride(player.h.cur): player.velocity = Vector3.ZERO; player.h.play("idle")
+	for q in peds + cops: if q.visible and Human.stride(q.h.cur): q.h.play("idle")
+	if inside: for q in inside.people: if is_instance_valid(q) and Human.stride(q.cur): q.play("idle")
+	if dazza and Human.stride(dazza.h.cur): dazza.h.play("idle")
+## Talking to somebody is seen through his own eyes, with them on the left and what he might say on the right.
+var talking: Human = null; var _tk := 0.0; var _eye := Transform3D()
+func look_at_them(q: Human) -> void:
+	if q == null or not is_instance_valid(q): return
+	talking = q; _tk = 0.0; Human.spoken = q; player.h.visible = false
+	if q.flex: q.flex.aim = player
+func look_away() -> void:
+	talking = null; Human.spoken = null; player.h.visible = true
+func _eyes(dt: float) -> void:
+	var s := talking.skel; var head := s.global_transform * s.get_bone_global_pose(4).origin; var dir := player.global_position - talking.global_position; dir.y = 0.0; dir = dir.normalized() if dir.length() > .1 else -talking.global_basis.z
+	var away := clampf(Vector2(player.global_position.x - head.x, player.global_position.z - head.z).length(), 1.12, 1.55); var p := head + dir * away + Vector3(sin(t * .7) * .006, .05 + sin(t * 1.3) * .005, 0); var fv := 40.0; var vs := UI.size()
+	var b := Basis.looking_at(head + Vector3(0, -.10, 0) - p); b = Basis(Vector3.UP, -atan(.36 * vs.x / vs.y * tan(deg_to_rad(fv * .5)))) * b
+	if _tk <= 0.0: _eye = Transform3D(b, p)
+	_tk += dt; _eye = _eye.interpolate_with(Transform3D(b, p), 1.0 - exp(-dt * 5.0)); cam.global_transform = _eye; cam.fov = fv; Human.lens = p
+func _crowd(dt: float, calm := false) -> void:
 	var pp := player.global_position; var n := crowd(); scan = (scan + 1) % maxi(1, peds.size())
 	for i in peds.size():
 		var p: Ped = peds[i]; var d := p.global_position.distance_to(pp)
-		if d > 64 and i == scan and not p.resident and not p.together: _place_ped(p, i < n)
+		if calm: pass
+		elif d > 64 and i == scan and not p.resident and not p.together: _place_ped(p, i < n)
 		elif i >= n and i == scan and not p.resident and p.state == "walk" and d > 34.0 and not on_screen(p.global_position): _place_ped(p, false) # gone home
 		p.visible = d < 75 and p.state != "off"; var ap := p.h.ap; ap.active = p.visible and d < 60
 		var slow := d > 20.0 # further off, limbs are worked out every second or third frame, and not at all behind your back
 		if slow != p.slow: p.slow = slow; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if slow else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 		if slow and ap.active: p.owed += dt; if (Engine.get_process_frames() + i) % (2 if d < 38.0 else 3) == 0: if on_screen(p.global_position): ap.advance(p.owed); p.owed = 0.0
-		if p.visible: p.tick(dt)
-	for c in cops: if c.visible: c.tick(dt)
+		if p.visible and (not calm or p.state in ["walk", "chat", "spot", "static"]): p.tick(dt)
+	if not calm: for c in cops: if c.visible: c.tick(dt)
 	life.tick(dt, true); dazza.tick(dt); dazza.visible = dazza.global_position.distance_to(pp) < 90
 func _place_ped(p: Ped, on := true, fresh := false) -> void:
 	## Drops a pedestrian on a pavement near the player, out of sight unless the scene has just loaded.

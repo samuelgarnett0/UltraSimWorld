@@ -819,3 +819,17 @@ func s_lark(w: World) -> void: # KEY: slide|hoop|scope|deck|board|show[;n]   n: 
 		for m in a.marks: if m[0].contains(q[1]): var d: Vector3 = (m[1] - a.eye).normalized(); a.yaw = wrapf(atan2(-d.x, -d.z) - a.base, -PI, PI); a.pitch = asin(d.y)
 		await get_tree().create_timer(.4).timeout
 	RenderingServer.render_loop_enabled = true; for i in 5: await get_tree().process_frame
+func s_eyes(w: World) -> void: # talking to somebody, through his eyes. KEY: which person, or cafe
+	var k := OS.get_environment("KEY"); G.add_xp("charisma", 4000); G.add_xp("tech", 800); G.add_xp("repair", 500)
+	if k == "cafe": await street(w); await w.go_in(k, w.town.places[k], 0, -1, false, false); var c: Human = w.inside.people.filter(func(h): return not (h.get_meta("who", {}) as Dictionary).is_empty())[0]; w.player.global_position = c.global_position - c.global_basis.z * 1.5; w.acts.run("chatin", c)
+	else: await street(w); var q: Ped = w.peds.filter(func(p): return p.visible and p.state == "walk" and p.lead == null)[int(k)]; w.player.h.go(3.0); w.player.global_position = q.global_position + Vector3(.2, 0, 1.4); w.acts.run("chat", q)
+	for i in 100: await get_tree().process_frame
+	if not UI.menus.get_children().is_empty(): var r: Control = UI.menus.get_child(-1); var e := InputEventMouseButton.new(); e.pressed = true; e.button_index = MOUSE_BUTTON_LEFT; r.gui_input.emit(e)
+	for i in 60: await get_tree().process_frame
+func s_sheet(w: World) -> void: # the skills page of somebody a few weeks in
+	await street(w); var i := 0
+	for k in DB.SKILLS: i += 1; G.s.xp[k] = G.xp_for(1 + (i * 17) % 61) + 40.0 * (i % 5)
+	G.s.xp.fishing = G.xp_for(99); Phone.skills()
+	for q in 40: await get_tree().process_frame
+	UI.menus.get_child(-1).on = 4; G.add_xp("charisma", 300)
+	for q in 20: await get_tree().process_frame

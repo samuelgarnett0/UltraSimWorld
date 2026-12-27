@@ -655,6 +655,10 @@ func t_phone() -> void: ## the phone in his hand, the two markers and the line t
 		h.up = 1.0; h.lit = 1.0; var c0: int = UI.depth
 		for i in h.page.items.size():
 			var nm: String = h.page.items[i].t; if nm in ["MAP", "TAXI", "WORM", "SIDE GIG"]: continue
+			if nm == "SKILLS": # a page of its own
+				h._press(i); await _wait_f(8); var sh := UI.find_children("*", "SkillSheet", true, false); ok(sh.size() == 1, "phone %d: the skills page opens" % kind)
+				if not sh.is_empty(): sh[0].done.emit()
+				await _wait_f(8); ok(h.page.k == "home" and UI.depth == c0 and h.visible, "phone %d: and closes back to the phone" % kind, [h.page.k, UI.depth, c0, h.visible]); continue
 			h._press(i); await _wait_f(8); ok(h.page.k == "list" and UI.depth == c0, "phone %d: %s opens on the phone" % [kind, nm]); if h.page.k != "list": continue
 			var tries := 0
 			while h.page.k != "home" and tries < 6: tries += 1; h._homeward(); await _wait_f(8)
@@ -1110,3 +1114,20 @@ func _room_side(h: Node3D) -> Vector3: ## a spot by somebody that is in the same
 	for q: Vector3 in [h.basis.z * -1.1, h.basis.x * .65, h.basis.x * -.65, h.basis.z * .65]:
 		if not w.wall_between(World.IN + h.position + Vector3(0, 2.3, 0), World.IN + h.position + q + Vector3(0, 2.3, 0)): return h.position + q
 	return h.position - h.basis.z * 1.1
+func t_gab() -> void: # talking: nobody runs on the spot, it's seen through his eyes, skilled lines open and shut, levels survive the steeper climb
+	w.start(false); await wait(.6); var pl := w.player; var q: Ped = w.peds.filter(func(p): return p.visible and p.state == "walk" and p.lead == null)[0]; pl.global_position = q.global_position + Vector3(0, 0, 1.3); pl.h.go(5.0); q.h.go(4.8); UI.auto = []; q.chatted = false
+	w.acts.run("chat", q); await wait(.5); ok(UI.depth > 0 and w.talking == q.h, "chat opens through his eyes", [UI.depth, w.talking]); ok(not Human.stride(pl.h.cur) and not Human.stride(q.h.cur), "nobody runs on the spot", [pl.h.cur, q.h.cur]); ok(not pl.h.visible, "his own back isn't in the way")
+	ok(w.cam.global_position.distance_to(q.global_position + Vector3(0, 1.5, 0)) < 1.9, "looking at them", w.cam.global_position.distance_to(q.global_position))
+	var n := 0
+	while UI.depth > 0 and n < 400:
+		n += 1; var r: Control = UI.menus.get_child(-1); var bs := r.get_children().filter(func(c): return c is UI.Btn and not c.off); if not bs.is_empty(): bs[-1].pressed.emit()
+		var e := InputEventMouseButton.new(); e.pressed = true; e.button_index = MOUSE_BUTTON_LEFT; r.gui_input.emit(e); await wait(.05)
+	await wait(.3); ok(UI.depth == 0 and w.talking == null and pl.h.visible, "chat closes and he's back", [UI.depth, n, pl.h.visible])
+	G.s.xp.clear(); var p := Folk.fresh(0, "nurse"); ok(Banter.offer(p, {}).all(func(b): return not b[1]), "beginner has nothing clever to say yet")
+	for k in DB.SKILLS: G.s.xp[k] = G.xp_for(99)
+	ok(G.total_level() == DB.SKILLS.size() * 99, "every skill tops out at 99", G.total_level()); G.add_xp("law", 99999); ok(G.lvl("law") == 99, "and stays there")
+	for i in Banter.L.size(): var b: Array = Banter.L[i]; ok(DB.SKILLS.has(b[0]) and Banter.say(p, i) != "", "line %d" % i)
+	ok(Banter.offer(p, {}).is_empty(), "each line works once"); for l in range(2, 99): ok(G.xp_for(l + 1) - G.xp_for(l) > G.xp_for(l) - G.xp_for(l - 1), "level %d asks for more than the last" % (l + 1))
+	for l in range(1, 100): ok(G.lvl_at(G.xp_for(l)) == l, "level %d" % l)
+	G.s.xp = {law = 30.0 * pow(49.0, 1.9) + 5.0, tech = 30.0 * pow(11.0, 1.9) + 1.0}; G.s.erase("xpv"); G.save(); var f := FileAccess.get_file_as_string(G.SAVE); var d: Dictionary = JSON.parse_string(f); d.erase("xpv"); var o := FileAccess.open(G.SAVE, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close(); G.load_save(); ok(G.lvl("law") == 50 and G.lvl("tech") == 12, "old saves keep their levels", [G.lvl("law"), G.lvl("tech")])
+	G.save(); G.load_save(); ok(G.lvl("law") == 50, "and only move over once", G.lvl("law"))

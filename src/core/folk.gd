@@ -112,7 +112,8 @@ static func chat(q, w: World) -> String: ## q is somebody in the street, or the 
 	if q.chatted: await UI.talk(nm.call(), [SmallTalk.pick(SmallTalk.BUSY, "busy")], o); return "walk"
 	if p.rel < -14:
 		o.mood = -1.0; await UI.talk(nm.call(), [["I've got nothing to say to you.", "You've got a nerve.", "Keep walking."].pick_random()], o); return "fight" if p.rel < -40 and randf() < .5 else "walk"
-	var hello: String = SmallTalk.pick(SmallTalk.AGAIN, "again") if known_ and p.rel >= 5 and randf() < .6 else SmallTalk.pick(kd.open, "open" + str(p.get("cast", p.kind))); q.chatted = true; var used := {}; var res := "walk"
+	var hello: String = SmallTalk.pick(SmallTalk.AGAIN, "again") if known_ and p.rel >= 5 and randf() < .6 else SmallTalk.pick(kd.open, "open" + str(p.get("cast", p.kind))); if (not known_ or randf() < .35) and randf() < .55 and not cast: hello = Banter.hello(w)
+	q.chatted = true; var used := {}; var res := "walk"
 	if p.rel >= (9 if cast else 20) and p.st < kd.story.size() and p.last != int(G.s.day): await chapter(p, o); p.last = int(G.s.day); return "walk"
 	for turn in (5 if cast else 4):
 		var ch := []; var act := []; var tp: Array = kd.topics.filter(func(t): return not (t[0] in p.asked) and not used.has(t[0]))
@@ -126,6 +127,7 @@ static func chat(q, w: World) -> String: ## q is somebody in the street, or the 
 		elif not p.num and p.rel >= 8 and ch.size() < 4: ch.append("Can I get your number?"); act.append(["num"])
 		elif p.rel >= 14 and ch.size() < 4 and not (q.look.get("old", false)) and p.kin.values().filter(func(v): return v in ["wife", "husband", "girlfriend", "boyfriend"]).is_empty() and (not cast or kd.ties.values().filter(func(v): return v in SmallTalk.LOVE).is_empty()): ch.append("Flirt a little"); act.append(["flirt"])
 		elif ch.size() < 3: var pr: Array = PRAISE.pick_random(); ch.append(pr[0]); act.append(["praise", pr])
+		for b in Banter.offer(p, used): if ch.size() < 5: ch.append(Banter.choice(b[0], b[1])); act.append(["banter", b[0]] if b[1] else ["locked"]); used["b%d" % b[0]] = 1
 		ch.append("Pick an argument" if turn == 0 and G.s.get("path", "") == "STREET" else ("I'll let you get on." if turn == 0 else "See you around.")); act.append(["row"] if turn == 0 and G.s.get("path", "") == "STREET" else ["bye"])
 		o.choices = ch; var i := clampi(await UI.talk(nm.call(), [hello], o), 0, ch.size() - 1); o.erase("choices"); var a: Array = act[i]; hello = ""; o.erase("mood")
 		match a[0]:
@@ -152,6 +154,8 @@ static func chat(q, w: World) -> String: ## q is somebody in the street, or the 
 			"flirt":
 				if randf() < .35 + p.rel * .008 + G.lvl("charisma") * .012: like(p, 8); p.ro = maxi(int(p.ro), 1 if p.rel >= 20 else 0); hello = ["Are you always this smooth?", "Oh, stop it. No, actually, carry on.", "You're trouble. I can tell."].pick_random()
 				else: like(p, -4); hello = ["Ha. No. Sweet of you, though.", "I think we'd better stay friends."].pick_random()
+			"banter": hello = Banter.say(p, a[1]); o.mood = .7
+			"locked": hello = "Sorry, were you going to say something?"
 			"praise": like(p, 5 if kd.likes == "k" else 3); hello = a[1][1]
 			"row":
 				o.mood = -1.0; o.choices = ["Actually, sorry. Long day.", "You heard me."]; var j := await UI.talk(nm.call(), [["Excuse me?", "What did you just say to me?", "Is there a problem?"].pick_random()], o); o.erase("choices")

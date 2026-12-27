@@ -98,15 +98,7 @@ static func goals() -> void:
 		var i := await UI.menu("Goals", it, {w = .68, sub = "An optional tutorial, in any order. Tap one to put its marker on your map."})
 		if i < 0: return
 		G.s.track = DB.GOALS[i][0]; G.s.flags.gps = "goal"; UI.toast("On your map: " + DB.GOALS[i][2])
-static func skills() -> void:
-	while true:
-		var ks := DB.SKILLS.keys(); var it := []
-		for k in ks: var l: int = G.lvl(k); var x: float = G.xp_for(l); it.append({t = DB.SKILLS[k][0].to_upper(), right = str(l), bar = (G.s.xp.get(k, 0.0) - x) / maxf(1, G.xp_for(l + 1) - x), hot = Color(DB.SKILLS[k][2])})
-		var i := await UI.menu("Skills", it, {cols = 3, w = .93, sub = "Total level %d. Tap a skill to see what it unlocks." % G.total_level(), hue = UI.BLUE})
-		if i < 0: return
-		var k: String = ks[i]; var un := []
-		for u in DB.UNLOCKS[k]: un.append({t = u[1], right = str(u[0]), off = G.lvl(k) < u[0], tick = G.lvl(k) >= u[0]})
-		await UI.menu("%s  %d" % [DB.SKILLS[k][0], G.lvl(k)], un, {hue = Color(DB.SKILLS[k][2]).darkened(.2), w = .62, sub = "%d xp. Next level in %d." % [int(G.s.xp.get(k, 0.0)), maxi(0, int(G.xp_for(G.lvl(k) + 1) - G.s.xp.get(k, 0.0)))]})
+static func skills() -> void: await SkillSheet.open()
 static func people(w: World) -> void:
 	while true:
 		var id := await Web.open()

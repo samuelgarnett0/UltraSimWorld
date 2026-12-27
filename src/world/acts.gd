@@ -249,7 +249,7 @@ func study(where: String, item := "") -> void:
 	await UI.pass_time("Head down, books open", 120 if G.lvl("academics") < 50 else 60, {fun = -5.0, energy = -5.0, social = -2.0})
 	G.add_xp(k, (55 + 90 * sc) * m); G.s.study += (2.0 + sc * 4.0) * m; G.s.stats.study += 1; Au.play("good")
 func _prog(k: String) -> float:
-	var l := G.lvl(k); var a := G.xp_for(l); return clampf((G.s.xp.get(k, 0.0) - a) / maxf(1, G.xp_for(l + 1) - a), 0, 1)
+	return G.xp_part(k)
 func enrol() -> void:
 	while true:
 		var it := []; var ks := DB.COURSES.keys()
@@ -518,13 +518,13 @@ func pet(a: Dictionary) -> void:
 	if first: G.s.needs.fun = minf(100, G.s.needs.fun + (7 if not is_cat else 6)); UI.toast(("%s likes you. " % a.name) + (["Good judge of character, supposedly.", "First nice thing all day.", "You needed that more than they did."].pick_random()), UI.TEAL)
 	if a.has("own") and a.own and is_instance_valid(a.own) and randf() < .7: a.own.said = 0.0; a.own.bark(["That's %s. He's a softie." % a.name, "She never does that. %s likes you." % a.name, "Careful, %s will have your chips." % a.name, "Don't stop, you'll never hear the end of it."], 2.6)
 func chat(q: Ped) -> void:
-	q.state = "chat"; var r := await Folk.chat(q, w); q.state = r
+	q.state = "chat"; w.look_at_them(q.h); var r := await Folk.chat(q, w); w.look_away(); if is_instance_valid(q): q.state = r
 	if r == "fight": UI.toast("They've had enough. They're squaring up.", UI.CORAL)
 func chatin(q: Human) -> void: ## somebody in a shop, on whichever side of the counter
 	var m: Dictionary = q.get_meta("who", {}); if m.is_empty(): return
 	var was := q.rotation.y; var to := w.player.global_position - q.global_position; if q.flex: q.flex.aim = w.player
 	if not m.get("on", false): q.create_tween().tween_property(q, "rotation:y", lerp_angle(was, atan2(-to.x, -to.z), 1.0), .3)
-	w.player.rotation.y = atan2(to.x, to.z); await Folk.chat(m, w); q.set_meta("who", m)
+	w.player.rotation.y = atan2(to.x, to.z); w.look_at_them(q); await Folk.chat(m, w); w.look_away(); q.set_meta("who", m)
 	if is_instance_valid(q) and not m.get("on", false): q.create_tween().tween_property(q, "rotation:y", was, .5)
 func broken() -> void: ## standing over what's left of the bike
 	var r: Dictionary = G.s.ride; var k: String = r.get("k", "")
