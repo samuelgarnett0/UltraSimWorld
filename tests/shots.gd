@@ -807,7 +807,7 @@ func s_fish(w: World) -> void: # KEY: cast|wait|fight|card|book[;kind[;pier]]
 func s_lark(w: World) -> void: # KEY: slide|hoop|scope|deck|board|show[;n]   n: which one / where it points
 	var q := OS.get_environment("KEY").split(";"); await street(w); G.s.min = 13 * 60.0; G.s.cash = 50.0; var l := []
 	for k in Touch.at: for e in Touch.at[k]: if e[0] == q[0]: l.append(e)
-	l.sort_custom(func(a, b): return a[1].origin.length() < b[1].origin.length()); var e: Array = l[0]; if q[0] == "scope": for x in l: if absf(x[1].origin.z + 92.0) < 2.0: e = x
+	l.sort_custom(func(a, b): return a[1].origin.length() < b[1].origin.length()); var e: Array = l[0]; if q[0] == "scope": for x in l: if absf(x[1].origin.z + 102.0) < 2.0: e = x
 	w.place(e[1] * Vector3(0, 0, {slide = -4.5, hoop = -4.4, scope = .95, deck = -1.0, board = -1.2, show = -3.0}[q[0]])); w.cam_yaw = e[1].basis.get_euler().y + (PI if q[0] != "scope" and q[0] != "deck" else .7); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
 	if q.size() > 2: return
 	RenderingServer.render_loop_enabled = false; w.acts.run("touch:" + q[0], e); var a: Larks

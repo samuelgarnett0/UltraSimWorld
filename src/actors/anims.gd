@@ -3,7 +3,7 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], holdball = [2.0, 1], shoot = [.95, 0], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], holdball = [2.0, 1], slide = [1.6, 1], shoot = [.95, 0], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
@@ -257,6 +257,8 @@ static func pose(n: String, t: float) -> Dictionary:
 				p[i] = v(th + .30, 0, .02 if sd == 0 else -.02); p[i + 1] = v(-kn); p[i + 2] = v(kn - th + .06 + sin(a) * .16)
 			return p
 		"scootride": return {"p": v(0, -.03, 0), 1: v(-.04 + s * .01), 2: v(-.03), 4: v(.04), 5: v(.70, 0, -.02), 6: v(.62), 8: v(.70, 0, .02), 9: v(.62), 11: v(.34, 0, .0), 12: v(-.30), 13: v(-.02), 14: v(-.16, 0, .0), 15: v(-.24), 16: v(.38)}
+		"slide": # sat down, leaning back, legs straight out in front
+			return {"p": v(0, -.80, 0), 1: v(.10 + s * .02), 2: v(.08), 4: v(-.10), 11: v(1.52 + s * .03, 0, .08), 12: v(-.10), 14: v(1.56 - s * .03, 0, -.08), 15: v(-.14), 5: v(1.9 + s * .10, 0, .35), 6: v(.35), 8: v(1.9 - s * .10, 0, -.35), 9: v(.35)}
 		"sit", "drive", "type", "read":
 			var p := {"p": v(0, -.44, 0), 1: v(-.05 + s * .01), 2: v(-.05), 4: v(.05), 11: v(1.5, 0, .10), 12: v(-1.45), 14: v(1.5, 0, -.10), 15: v(-1.45), 5: v(.45, 0, .08), 6: v(.75), 8: v(.45, 0, -.08), 9: v(.75)}
 			if n == "drive": add(p, {5: v(.72 + s * .03, 0, -.08), 6: v(.18), 8: v(.72 - s * .03, 0, .08), 9: v(.18), 11: v(-.15), 14: v(-.10), 12: v(.45), 15: v(.4), 1: v(.18)}, 1)

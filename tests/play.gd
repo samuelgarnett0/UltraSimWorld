@@ -1075,7 +1075,7 @@ func t_larks() -> void: ## telescopes, helter skelter, hoops, puppets, noticeboa
 		if a.st == "aim" and a.t > .3 and absf(a.pow_ - .72) < .06: tap.call(Vector2(300, 400))
 		await get_tree().process_frame
 	ok(a.hits >= 7, "they go in", [a.hits, a.shot]); a.quit = true; await wait(.4); ok(UI.depth == 0 and w.cam_over == null, "off the court")
-	var s := []; for k in Touch.at: for e in Touch.at[k]: if e[0] == "scope" and absf(e[1].origin.z + 92.0) < 2.0: s = e
+	var s := []; for k in Touch.at: for e in Touch.at[k]: if e[0] == "scope" and absf(e[1].origin.z + 102.0) < 2.0: s = e
 	w.place(s[1] * Vector3(0, 0, .95)); await wait(.2); w.acts.run("touch:scope", s); await wait(.5); a = null; for c in UI.menus.get_children(): if c is Larks: a = c
 	ok(a != null and not w.player.visible, "eye to it"); if a == null: return
 	for m in a.marks: if m[0] == "The end of the pier": var d: Vector3 = (m[1] - a.eye).normalized(); a.yaw = wrapf(atan2(-d.x, -d.z) - a.base, -PI, PI); a.pitch = asin(d.y)
