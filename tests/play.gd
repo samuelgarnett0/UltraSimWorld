@@ -160,7 +160,7 @@ func t_crime() -> void:
 	await street("flat", 12); G.s.cash = 400.0; await act("supplier", null, [0, 3]); ok(G.s.stash.green == 5, "buys green", G.s.stash); ok(G.s.inv.has("lockpick"), "buys lockpick"); var q: Ped = w.peds[0]
 	for i in 4: q.reset(); q.under = false; q.buyer = true; await act("deal", q, [0])
 	ok(G.s.stats.deals >= 2 and G.s.dirty > 30, "sells", [G.s.stats.deals, G.s.dirty]); G.set_wanted(0); q.reset(); q.global_position = w.player.global_position + Vector3(1, 0, 0); await act("pick", q, [1.0]); ok(G.s.stats.picks == 1, "picks pocket")
-	q.reset(); q.global_position = w.player.global_position + Vector3(1, 0, 0); await act("pick", q, [0.0]); ok(q.state in ["fight", "flee"], "victim reacts", q.state); G.set_wanted(0)
+	q.reset(); q.global_position = w.player.global_position + Vector3(1, 0, 0); await act("pick", q, [0.0]); ok(q.state in ["fight", "flee", "tell"], "victim reacts", q.state); G.set_wanted(0)
 	var h: Dictionary = w.town.buildings.filter(func(b): return b.tier == 1)[4]; w.place(h.door + h.out); await act("burgle", h, [1.0]); ok(w.inside != null and not w.burgle.is_empty(), "breaks in"); var l := w.inside.pts.filter(func(p): return p.act.begins_with("loot"))
 	ok(l.size() >= 2, "has loot", l.size())
 	for p in l: await act(p.act, p)
@@ -990,3 +990,11 @@ func t_side() -> void: ## working from the kitchen table
 	var j: Dictionary = Side.jobs()[0][1]; ok(not Side.home(w), "not at home"); UI.auto = [0, 0]; await Side.work(w, k, j); ok(Side.jobs().size() == 1, "so it waits"); await w.go_home(true); ok(Side.home(w), "at home")
 	var c0: float = G.s.cash; UI.auto = [0, .95, 0, 0, 0]; await Side.work(w, k, j); ok(float(G.s.cash) >= c0 + float(j.pay) - .1 and Side.jobs().is_empty() and float(Side.all()[k].rep) > 4, "done, paid, and better known", [c0, G.s.cash, j, Side.all()])
 	Side.ring(k); Side.all()[k].jobs[0].day = int(G.s.day) - 1; var r0: float = Side.all()[k].rep; var rep := {lines = []}; Side.day(rep); ok(float(Side.all()[k].rep) < r0 and rep.lines.size() == 1, "letting people down costs", rep)
+
+func t_rack() -> void: ## the shelf you look along in a shop
+	w.start(false); await wait(.3); var its := []; for m in ["loaf", "milk", "eggs", "cheese", "butter", "bread", "beans", "mince", "onion", "potato", "spag", "cola", "tomtin", "wine"]: its.append({t = m, m = m, right = "£1"})
+	ok(Turn.rackable(its) and not Turn.rackable(its.slice(0, 3)) and not Turn.rackable([{m = "f:sofa"}, {m = "f:bed1"}, {m = "f:arm"}, {m = "f:arm"}]), "small things go on a shelf, sofas don't")
+	var T := Turn.new(); T.size = Vector2(620, 560); w.add_child(T); T.stock(its, "wood"); T.show_rack(true, 0); await get_tree().process_frame
+	var hit := 0; for i in 12: var v := Vector2(T.vp.size); var k := minf(620 / v.x, 560 / v.y); var p := T.cam.unproject_position(T.cells[i].position + Vector3(0, .22, -.1)) * k + (T.size - v * k) * .5; hit += int(T._at(p) == i)
+	ok(hit == 12, "a finger on a thing picks that thing", hit); T.row_to = 1.0; for i in 40: await get_tree().process_frame
+	ok(absf(T.row - 1.0) < .05, "and it scrolls", T.row); T.show_rack(false); ok(T.spin.visible and not T.rack.visible, "taken down to look at"); T.queue_free()

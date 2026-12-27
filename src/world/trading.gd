@@ -448,7 +448,7 @@ func fridge() -> void:
 		for k in G.s.get("snacks", {}): if int(G.s.snacks[k]) > 0 and Wares.EXTRA.has(k): it.append({t = Wares.EXTRA[k][0], m = Wares.EXTRA[k][2], right = "x%d" % int(G.s.snacks[k]), verb = "HAVE IT", tags = Wares.tags(Wares.EXTRA[k][3])}); id.append("s:" + k)
 		for k in ks: it.append({t = Pantry.ING[k][0], sub = _uses(k), info = _uses(k, 4), m = Pantry.ING[k][4], right = "%d left" % int(b[k]), verb = "COOK WITH IT"}); id.append("i:" + k)
 		if it.is_empty(): it.append({t = "Nothing at all", sub = "One light bulb", m = "f:fridge_o", verb = "OH DEAR", info = "You need to do a food shop. Fresh & Save has everything."}); id.append("none")
-		var s := Store.open("Fridge and cupboards", "You need to do a food shop." if ks.is_empty() else "%d kinds of thing to cook with" % ks.size(), UI.TEAL); var i := await s.pick(it, {foot = " ", leave = "CLOSE IT", more = ["COOK", "SHOP: MAP"]}); s.shut()
+		var s := Store.open("Fridge and cupboards", "You need to do a food shop." if ks.is_empty() else "%d kinds of thing to cook with" % ks.size(), UI.TEAL); var i := await s.pick(it, {fin = "fridge", foot = " ", leave = "CLOSE IT", more = ["COOK", "SHOP: MAP"]}); s.shut()
 		if i == -1: return
 		if i == -2: await kitchen(""); return
 		if i == -3: var p: Vector3 = w.town.places.costless.pos; G.s.flags.wp = [p.x, p.z]; G.s.flags.gps = "own"; UI.toast("Fresh & Save is on your map", UI.TEAL); return

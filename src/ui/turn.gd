@@ -50,7 +50,56 @@ static func box(n: Node3D) -> AABB: ## of everything inside, in n's own space
 		while p != n: x = (p as Node3D).transform * x; p = p.get_parent()
 		b = x * b; o = b if first else o.merge(b); first = false
 	return o
+## ------------------------------------------------ the shelf itself: everything there is, standing in rows with its price under it. Tap one to take it down
+signal chose(i: int)
+var rack: Node3D; var racking := false; var cells := []; var row := 0.0; var row_to := 0.0; var rows := 0; var dragged := 0.0; var cols := 4; var still := 0; const CW := .62; const CH := .66
+static func rackable(its: Array) -> bool: return its.size() >= 4 and its.all(func(q): return str(q.get("m", "")) != "" and not str(q.get("m", "")).get_slice(":", 0) in ["f", "car", "bike"])
+static func _flat(c: Color) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 1.0; m.metallic_specular = 0.0; m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON; return m
+const FIN := {wood = ["6b452e", "b98a5c", "f2e6cc"], fridge = ["cfe0ea", "f6fafc", "d9ecf4"], dark = ["18222f", "2c3c4e", "bfeaf2"], white = ["dce6e4", "fbfcfa", "ffffff"], steel = ["6d5a4c", "b9c2c7", "f3dfae"], paint = ["3f6a78", "e2d3b4", "f6f1e4"]} # back, boards, price strip
+static func finish(k: String) -> String:
+	for q in [["dark", "vape offie club music arcade tech phones mobile"], ["white", "costless chemist sweets icecream pharmacy hospital vet whitegoods"], ["steel", "chippy kebab curry pizza cafe pub kipper kiosk butcher"], ["paint", "charity books news flowers surf pets toys"]]: if k in (q[1] as String).split(" "): return q[0]
+	return "wood"
+func stock(its: Array, fin: String) -> void:
+	if rack: rack.queue_free()
+	rack = Node3D.new(); vp.add_child(rack); cells = []; cols = 3 if its.size() <= 6 else 4; rows = ceili(its.size() / float(cols)); var wide := cols * CW + .10; var F: Array = FIN[fin]; var wood := _flat(Color(F[0])); var board := _flat(Color(F[1])); var strip := _flat(Color(F[2]))
+	var slab := func(p: Vector3, z: Vector3, m: Material) -> void: var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = z; b.mesh = bm; b.position = p; b.material_override = m; rack.add_child(b)
+	var full := maxi(rows, 2 if its.size() <= 6 else 3); var hi := full * CH; slab.call(Vector3(0, -hi * .5 + CH * .5, .36), Vector3(wide, hi + 1.2, .04), wood)
+	for s in [-1, 1]: slab.call(Vector3(s * (wide * .5 + .03), -hi * .5 + CH * .5, .06), Vector3(.06, hi + 1.2, .64), board)
+	for r in range(-1, full + 1): slab.call(Vector3(0, -r * CH - .30, .06), Vector3(wide, .035, .60), board); slab.call(Vector3(0, -r * CH - .305, -.25), Vector3(wide, .085, .012), strip)
+	for i in its.size():
+		var x := (cols * .5 - .5 - i % cols) * CW; var y := -(i / cols) * CH - .282; var one := build(its[i].m); var bb := box(one); var k := minf(.44 / maxf(bb.size.x, .001), minf(.47 / maxf(bb.size.y, .001), .40 / maxf(bb.size.z, .001))); var card: bool = str(its[i].m).begins_with("card:"); var c := Node3D.new(); c.position = Vector3(x, y, 0); rack.add_child(c)
+		var c0 := bb.get_center(); var deep := clampi(int(.40 / maxf(bb.size.z * k, .10)), 1, 3) if not card else 1; var thin: bool = bb.size.x * k < .20
+		for d in deep: # more of the same behind it, and beside it if it's a narrow thing
+			for q in ([-.5, .5] if thin else [0.0]):
+				var n: Node3D = one if d == 0 and q <= 0.0 else one.duplicate(); n.scale = Vector3.ONE * k; n.position = Vector3(-c0.x * k + q * maxf(bb.size.x * k + .02, .10), -bb.position.y * k, -c0.z * k - .21 + bb.size.z * k * .5 + d * (bb.size.z * k + .012)); c.add_child(n)
+		var pr := Label3D.new(); pr.text = str(its[i].get("right", "")).get_slice("  ", 0).left(12); pr.font = UI.F_BOLD; pr.font_size = 44; pr.outline_size = 0; pr.modulate = Color("1b2430") if not its[i].get("off", false) else Color("a03a3a"); pr.pixel_size = .0013; pr.position = Vector3(x, y - .023, -.258); pr.rotation.y = PI; pr.shaded = false; rack.add_child(pr)
+		cells.append(c)
+	rack.visible = racking; still = 0
+func show_rack(on: bool, i := 0) -> void:
+	if on and rack == null: return
+	racking = on; spin.visible = not on; still = 0
+	if rack: rack.visible = on
+	if on: row_to = -.5 if rows < 3 else clampf(floorf(i / float(cols)) - 1.0, 0.0, maxf(0.0, rows - 3.0)); row = row_to; low = 2.0; _aim()
+	else: vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE; cam.fov = 24; cam.transform = Transform3D(Basis.IDENTITY, Vector3(0, 1.25, -4.55)).looking_at(Vector3.ZERO)
+func _aim() -> void: cam.fov = 24; var y := -(row + 1.0) * CH; cam.transform = Transform3D(Basis.IDENTITY, Vector3(0, y + .42, -(4.0 if cols == 3 else 4.95))).looking_at(Vector3(0, y - .02, 0))
+func _rack(d: float) -> void:
+	if absf(row_to - row) > .002: row = lerpf(row, row_to, 1.0 - exp(-d * 12.0)); _aim(); still = 0
+	still += 1; vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE if still < 6 else SubViewport.UPDATE_DISABLED # nothing moves, so nothing is drawn
+func _at(p: Vector2) -> int: ## which thing is under a finger
+	var v := Vector2(vp.size); var k := minf(size.x / v.x, size.y / v.y); var q := (p - (size - v * k) * .5) / k; var best := -1; var bd := 1e9
+	for i in cells.size():
+		var a := cam.unproject_position(cells[i].position + Vector3(CW * .5, -.04, -.1)); var b := cam.unproject_position(cells[i].position + Vector3(-CW * .5, CH - .05, -.1)); var r := Rect2(a, Vector2.ZERO).expand(b)
+		if r.has_point(q) and r.get_center().distance_to(q) < bd: bd = r.get_center().distance_to(q); best = i
+	return best
 func _process(d: float) -> void:
+	if racking: _rack(d); return
 	t += d; push = lerpf(push, 0.0, 1.0 - exp(-d * 2.2)); yaw += d * (.55 + push); var k := 1.0 - pow(1.0 - clampf(t * 3.4, 0, 1), 3); spin.rotation = Vector3(0, (sin(yaw * .9) * .62 if flat else yaw), 0); spin.scale = Vector3.ONE * (.72 + .28 * k); spin.position.y = -.10 * (1.0 - k)
 func _gui_input(e: InputEvent) -> void:
+	if racking:
+		if e is InputEventMouseMotion and e.button_mask & 1: dragged += absf(e.relative.x) + absf(e.relative.y); if rows > 3: row_to = clampf(row_to - e.relative.y * 3.2 / size.y, 0.0, rows - 3.0)
+		elif e is InputEventMouseButton and e.button_index == 1:
+			if e.pressed: dragged = 0.0
+			elif dragged < 14.0: var i := _at(e.position); if i >= 0: chose.emit(i)
+			elif rows > 3: row_to = roundf(row_to)
+		return
 	if e is InputEventMouseMotion and e.button_mask & 1: push = clampf(push + e.relative.x * .05, -9.0, 9.0); yaw += e.relative.x * .006
