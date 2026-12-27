@@ -154,6 +154,12 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 		for it in layout:
 			if COIN.has(it[0]): var xx := Plan.xf(it[1], it[2], it[3]); var at2 := xx * Vector3(0, 0, float(Plan.bb(it[0])[3]) - .62); pts.append({pos = Vector3(at2.x, 0, at2.z), label = COIN[it[0]][0], act = "cab:" + COIN[it[0]][1], r = .85})
 	var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5), 7]); var crew := Trades.staff(k, at).duplicate(); var steady := RandomNumberGenerator.new(); steady.seed = hash([k, at])
+	if k == "hospital": # somebody asleep in most of the beds
+		var bn := 0
+		for it in fur:
+			if it[0] != "ward": continue
+			bn += 1; if bn % 3 == 2: continue
+			var bp: Vector3 = Plan.xf(it[1], it[2], it[3]) * Vector3(0, 0, .02); ppl.append([bp.x, bp.z, it[3] + 180.0, "sleep", "", .46])
 	for p in ppl:
 		var who := ""; var on: bool = p[4] in ["clerk", "staff", "guard"] or (k == "costless" and p[3] == "scan" and p[4] == ""); if on and p[4] != "guard" and not crew.is_empty(): who = crew.pop_front()
 		var full := Look.default(); full.merge(DB.FRIENDS[p[4]].look if DB.FRIENDS.has(p[4]) else (CastLooks.of(who) if who != "" else Look.random(steady if on else r)), true)
@@ -161,6 +167,7 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 		if p[4] != "" and DB.FRIENDS.has(p[4]): full = friend_look(p[4])
 		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); hm.ap.seek(r.randf() * 2.0); people.append(hm)
 		hm.set_meta("who", {look = full, cast = who, chatted = false, nerve = .2, on = on, friend = p[4] if DB.FRIENDS.has(p[4]) else "", k = k})
+		if p[3] == "sleep": hm.remove_meta("who") # let them rest
 		if p[4] != "" and not p[4] in ["staff", "guard"]: folk[p[4]] = hm
 		if p[3] == "scan": Checkout.at(self, hm, people.size() * 2)
 		if p[3] in ["scan", "idle", "serve", "browse", "talk", "phone", "tea", "use"]: _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))
