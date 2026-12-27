@@ -424,7 +424,9 @@ func _headland() -> void: # The Nothe: gardens, a viewpoint and a few caravans
 	put("b:noticeboard", Vector3(131.4, 0, 232)); m_play(Rect2(136, 276, 30, 26)); run(Vector3(172, 0, 229), Vector3(172, 0, 327), "b:ironrail", 1.2)
 func big(nm: String, p: Vector3, face := Vector3.FORWARD, turn := 0.0) -> void: T.kit.put(nm, T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)) # seen from a long way off
 func _box(p: Vector3, turn: float, high := 1) -> void: ## a stack of containers
-	for i in high: big("b:contain_" + pick(["r", "b", "y", "g", "w", "b", "r"]), p + Vector3(0, i * 2.6, 0), Vector3.FORWARD, turn + (PI if r.randf() < .5 else 0.0))
+	for i in high:
+		var kd: String = pick(["r", "b", "y", "g", "w", "b", "r"]); var tn: float = turn + (PI if r.randf() < .5 else 0.0); big("b:contain_" + kd, p + Vector3(0, i * 2.6, 0), Vector3.FORWARD, tn)
+		if i == 0: var X := T.out_xf(p, Vector3.FORWARD) * Transform3D(Basis(Vector3.UP, tn), Vector3.ZERO); Touch.note("container", Transform3D(X.basis, X * Vector3(3.05, 0, 0))) # the end with the doors
 	solid(p, Vector3(6.1, 2.6 * high, 2.5), Vector3.FORWARD, turn); soft(p, 7.6 if absf(sin(turn)) < .5 else 4.0, 4.0 if absf(sin(turn)) < .5 else 7.6)
 func _docks() -> void: # ship and cranes on the quay, warehouse with loading doors, container park, contractors' row and a gate on Cutler Street
 	r.seed = 2606; var W := Rect2(-292, 250, 60, 30) # the warehouse

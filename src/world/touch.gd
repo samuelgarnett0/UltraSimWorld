@@ -1,8 +1,8 @@
 class_name Touch
 extends RefCounted
 ## Things standing in the street that do something: benches, litter bins, phone boxes, post boxes, the fountain.
-const KIND := {"s:bench": "bench", "bench": "bench", "s:bin2": "bin", "bin_": "bin", "phonebox": "phone", "s:pillarbox": "post", "postbox": "post", "b:fountain": "wish"}
-const REACH := {bench = 1.15, bin = .95, phone = 1.15, post = 1.0, wish = 2.75}
+const KIND := {"s:bench": "bench", "bench": "bench", "s:bin2": "bin", "bin_": "bin", "phonebox": "phone", "s:pillarbox": "post", "postbox": "post", "b:fountain": "wish", "container": "box"}
+const REACH := {bench = 1.15, bin = .95, phone = 1.15, post = 1.0, wish = 2.75, box = 1.3}
 const CELL := 8.0
 static var at := {} # Vector2i: [[kind, Transform3D]]
 static func wipe() -> void: at.clear()
@@ -24,6 +24,7 @@ static func ctx(w: World, p: Vector3) -> Array:
 		"phone": return [["USE THE PHONE BOX", "touch:phone", q, UI.PAPER, "60p a call"]]
 		"post": return [["POST SOMETHING", "touch:post", q, UI.PAPER]]
 		"wish": return [["MAKE A WISH", "touch:wish", q, UI.TEAL, "It costs a pound"]] if int(G.s.flags.get("wish", -1)) != int(G.s.day) else []
+		"box": return [["LOOK AT THE CONTAINER", "touch:box", q, UI.PAPER]] if not _done(q) else []
 	return []
 static func _id(q: Array) -> String: return "t%d_%d" % [roundi(q[1].origin.x), roundi(q[1].origin.z)]
 static func _done(q: Array) -> bool: return int(G.s.get("bins", {}).get(_id(q), -1)) == int(G.s.day)
@@ -34,6 +35,7 @@ static func run(w: World, a: String, q) -> void:
 		"phone": await phone(w, q)
 		"post": await post(w, q)
 		"wish": await wish(w, q)
+		"box": await container(w, q)
 		"watch": await watch(w)
 		"birds": await birds(w)
 static func _face(w: World, to: Vector3) -> void: var p := w.player; await Settle._turn(w, atan2(-(to.x - p.global_position.x), -(to.z - p.global_position.z)), .28)
@@ -74,6 +76,28 @@ static func rummage(w: World, q: Array) -> void:
 		var a := float(randi_range(15, 60)); var i := await UI.menu("A wallet", [{t = "HAND IT IN", sub = "There's a card in it with an address"}, {t = "KEEP THE CASH", right = G.gbp(a), col = Color("ffc4d8")}], {hue = UI.TEAL, w = .5, sub = "Somebody dropped it in by mistake, or somebody else threw it away."})
 		if i == 1: G.earn(a, true); UI.toast("The cards go back in the bin", UI.CORAL)
 		else: G.earn(10.0); G.add_xp("charisma", 25); G.s.needs.social = minf(100, G.s.needs.social + 8); UI.toast("They came to the door in tears and gave you a tenner", UI.TEAL)
+
+# ---------------------------------------------------------------- a shipping container: what the label says, and what is behind it
+const FREIGHT := [ # what the paperwork says, what is in it, how many you can carry
+	["SPORTS FOOTWEAR, 400 PAIRS", ["trainers"], 4], ["SPIRITS IN GLASS, DUTY UNPAID", ["whisky"], 4], ["CONSUMER ELECTRONICS", ["console", "tablet", "speaker"], 3], ["COSMETICS AND FRAGRANCE", ["perfume"], 5], ["HAND TOOLS, CORDLESS", ["drill"], 3], ["SCRAP, NON-FERROUS", ["copper"], 4], ["AUTOMOTIVE ACCESSORIES", ["satnav", "speaker"], 4], ["SUNGLASSES, ASSORTED", ["shades"], 6],
+	["GARDEN GNOMES, SITTING", [], 0], ["CAT LITTER, 18 TONNES", [], 0], ["EMPTY, RETURN TO ROTTERDAM", [], 0], ["PLASTIC CHAIRS, WHITE", [], 0], ["FROZEN PEAS", [], 0], ["PAPER CUPS", [], 0]]
+static func freight(q: Array) -> Array: return FREIGHT[posmod(hash([_id(q), int(G.s.day) / 3]), FREIGHT.size())]
+static func container(w: World, q: Array) -> void:
+	var p := w.player; var f := freight(q); await _face(w, q[1].origin - q[1].basis.x.normalized()); var cut: bool = G.s.inv.has("cutters"); var bar: bool = G.s.inv.has("crowbar")
+	var i := await UI.menu("Sealed container", [{t = "CUT THE SEAL", sub = "Quiet, if your hands are steady" if cut else "Needs bolt cutters, from the tool shop", off = not cut, col = Color("ffc4d8")}, {t = "FORCE THE DOORS", sub = "Quick, and they'll hear it in Portland" if bar else "Needs a crowbar", off = not bar, col = Color("ffc4d8")}, {t = "LEAVE IT", sub = "Somebody's livelihood, that"}], {hue = UI.CORAL, w = .56, sub = "The label says: " + f[0]})
+	if i != 0 and i != 1: return
+	p.h.hold("crowbar" if i == 1 else ""); p.h.play("pick", .8, true); Au.play("wood" if i == 1 else "tick", .7); var sc := await Mini.play("lock", {rounds = 3 if i == 0 else 2, zone = .16 + G.lvl("burglary") * .002, title = "The seal" if i == 0 else "The doors"})
+	w.crime("Breaking into a container", 2.0, 13.0 if i == 0 else 34.0); G.advance(6)
+	if sc < .5: p.h.hold(""); p.arm(); p.h.play("idle"); Au.play("tick", .6); UI.toast("It won't shift. The bolt laughs at you.", UI.CORAL); return
+	if not G.s.has("bins"): G.s.bins = {}
+	G.s.bins[_id(q)] = int(G.s.day); Au.play("door", .55); p.h.play("use", .7, true); w.kick(.12); await Settle._hold(w, .9); G.add_xp("burglary", 60 if not (f[1] as Array).is_empty() else 25)
+	if (f[1] as Array).is_empty(): UI.toast(["It is exactly what it says.", "You read the label. You did read the label.", "Nothing here anybody wants, including the person who ordered it."].pick_random(), UI.MUTE)
+	else:
+		var got := {}
+		for n in maxi(2, int(f[2] * (.6 + sc * .4))): var k: String = f[1].pick_random(); got[k] = int(got.get(k, 0)) + 1
+		for k in got: p.h.play("pick", 1.1, true); await Settle._hold(w, .5); Goods.take(k, got[k]); Au.play("cash", 1.0, -6)
+		UI.toast("As much as you can carry: " + ", ".join(got.keys().map(func(k): return "%d x %s" % [got[k], str(DB.LOOT[k][0]).to_lower()])), UI.ACID)
+	p.h.hold(""); p.arm(); p.h.play("idle")
 
 # ---------------------------------------------------------------- the phone box
 static func phone(w: World, q: Array) -> void:

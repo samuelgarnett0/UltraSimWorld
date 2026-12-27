@@ -38,6 +38,9 @@ static func held(k: String) -> MeshInstance3D:
 			var D := Vector3(0, -.956, .29); m.cyl(-D * .30, D * 1.02, .012, .012, 7, Color("2b3038")); m.box(-D * .30, Vector3(.09, .10, .04), Color("2b3038")); m.box(-D * .06, Vector3(.070, .13, .055), Color("d9b23a")); var H := D * 1.05; var U := Vector3(0, .80, .60).rotated(Vector3.RIGHT, -.94); m.cyl(H - U * .015, H + U * .015, .125, .115, 16, Color("1d2430"))
 		"brush":
 			m.cyl(Vector3(0, .08, 0), Vector3(0, -.13, .01), .005, .007, 6, Color("c79a62")); m.cyl(Vector3(0, -.13, .01), Vector3(0, -.17, .012), .009, .002, 6, Color("3f78a8"))
+		"rod_p": # the player's: the line is drawn separately, and it bends to the water
+			var R := Vector3(0, -.463, -.887); m.cyl(-R * .22, R * .30, .013, .011, 7, Color("2b2622")); m.cyl(R * .30, R * 1.4, .008, .005, 6, Color("19808a")); m.cyl(R * 1.4, R * 2.5, .005, .002, 6, Color("2f4a66")); m.cyl(R * .05 + Vector3(-.035, .035, .05), R * .05 + Vector3(.035, .035, .05), .034, .034, 12, Color("8d97a3")); m.cyl(R * .05 + Vector3(-.075, .035, .05), R * .05 + Vector3(-.035, .035, .05), .006, .006, 6, Color("d9dee2")); m.ball(R * .05 + Vector3(-.08, .02, .05), Vector3.ONE * .013, Color("26282e"), 7, 5)
+			for q in [.5, .9, 1.3, 1.7, 2.1, 2.48]: m.cyl(R * q + Vector3(0, .012, -.003), R * q + Vector3(0, .012, .003), .010 - q * .002, .010 - q * .002, 7, Color("d9dee2"))
 		"rod":
 			var R := Vector3(0, -.463, -.887); m.cyl(-R * .22, R * .30, .013, .011, 7, Color("2b2622")); m.cyl(R * .30, R * 2.5, .008, .002, 6, Color("2f4a66")); m.box(R * .05 + Vector3(0, .02, .05), Vector3(.05, .06, .06), Color("8d97a3")); m.cyl(R * 2.5, R * 2.5 + Vector3(0, -.10, 2.9), .0016, .0016, 3, Color("d9e2ea"))
 		"guitar": # built along its own neck, then held across the stomach with the neck up to his left

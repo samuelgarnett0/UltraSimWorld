@@ -1004,13 +1004,13 @@ func t_names() -> void: ## a name plate at the end of every road
 
 func t_touch() -> void: ## benches, bins, phone boxes, post boxes, the fountain
 	w.start(false); await wait(.4); var n := {}; for k in Touch.at: for q in Touch.at[k]: n[q[0]] = int(n.get(q[0], 0)) + 1
-	print("LOG ", n); ok(n.size() == 5 and n.bench > 8 and n.bin > 8, "all five kinds are out there", n); G.s.cash = 100.0
+	print("LOG ", n); ok(n.size() == 6 and n.box > 4 and n.bench > 8 and n.bin > 8, "all six kinds are out there", n); G.s.cash = 100.0
 	var get_one := func(kind: String) -> Array:
 		for k in Touch.at:
-			for q in Touch.at[k]: if q[0] == kind and q[1].origin.z < 150.0: return q
+			for q in Touch.at[k]: if q[0] == kind and (q[1].origin.z < 150.0 or kind == "box"): return q
 		return []
-	for kind in ["bench", "bin", "phone", "post", "wish"]:
-		var q: Array = get_one.call(kind); var x: Transform3D = q[1]; w.place(x * Vector3(0, 0, -(float(Touch.REACH[kind]) - .15))); await wait(.3); var got := Touch.near(w.player.global_position); ok(not got.is_empty() and got[0] == kind, "in reach: " + kind, [w.player.global_position, x.origin])
+	for kind in ["bench", "bin", "phone", "post", "wish", "box"]:
+		var q: Array = get_one.call(kind); var x: Transform3D = q[1]; w.place(x * (Vector3(.9, 0, 0) if kind == "box" else Vector3(0, 0, -(float(Touch.REACH[kind]) - .15)))); await wait(.3); var got := Touch.near(w.player.global_position); ok(not got.is_empty() and got[0] == kind, "in reach: " + kind, [w.player.global_position, x.origin])
 		if got.is_empty(): continue
 		G.s.friends.priya[0] = 1; var c0: float = G.s.cash
 		match kind:
@@ -1020,7 +1020,38 @@ func t_touch() -> void: ## benches, bins, phone boxes, post boxes, the fountain
 			"bin": await act("touch:bin", got, [0]); ok(Touch.ctx(w, w.player.global_position).is_empty(), "once a day is plenty")
 			"phone": await act("touch:phone", got, [1, 0, 0, 0]); ok(absf(float(G.s.cash) - c0 + .6) < .01, "a call costs 60p", [c0, G.s.cash]); G.set_wanted(1); seed(3); await act("touch:phone", got, [2]); ok(int(G.s.flags.tip) == int(G.s.day), "rang the police")
 			"post": await act("touch:post", got, [0]); ok(float(G.s.cash) < c0 and int(G.s.flags.posted) == int(G.s.day), "posted a card")
+			"box":
+				while (Touch.freight(got)[1] as Array).is_empty(): G.s.day += 3
+				G.s.inv.cutters = 1; var l0 := 0; for k in G.s.loot: l0 += int(G.s.loot[k])
+				await act("touch:box", got, [0, .9]); var l1 := 0; for k in G.s.loot: l1 += int(G.s.loot[k])
+				ok(l1 >= l0 + 2 and Touch.ctx(w, w.player.global_position).is_empty(), "opened a container", [l0, l1])
 			"wish": await act("touch:wish", got); ok(absf(float(G.s.cash) - c0 + 1.0) < .01, "a pound for a wish")
+
+func t_fishing() -> void: ## off the quay and the pier, into the bag, into the book, over the counter
+	w.start(false); await wait(.3); G.s.cash = 50.0; G.s["catch"] = []
+	var x0 := Town.esp(-60) + 8.0
+	for p: Vector3 in [Vector3(-60, 0, 164.2), Vector3(60, 0, 215.8), Vector3(x0 + 75, 0, -56.0), Vector3(x0 + 130, 0, -35.2)]:
+		w.place(p); await wait(.25); ok(not Angling.water(w.player.global_position).is_empty(), "water in reach", w.player.global_position); ok(Angling.ctx(w.player.global_position).is_empty() or G.s.inv.has("rod"), "not without a rod"); G.s.inv.rod = 1; ok(Angling.ctx(w.player.global_position).size() == 1, "and with one")
+	ok(Angling.water(Vector3(0, 0, 40)).is_empty(), "not in the high street")
+	for i in 12: await act("fish", null, [.9, 0])
+	ok(Angling.mine().size() == 12 and G.s.xp.get("fishing", 0) > 300 and G.s.fishbook.size() >= 2, "a good day", [Angling.mine().size(), G.s.xp.get("fishing", 0), G.s.fishbook])
+	G.s.xp.fishing = 1e6; var n := {}
+	for i in 900: var k: String = Angling.hook(); n[k] = 1; var m: float = Angling.weigh(k); if m < Angling.SEA[k][2] or m > Angling.SEA[k][3]: ok(false, "weight", [k, m])
+	ok(n.size() == Angling.SEA.size(), "every kind bites", n.keys()); for k in Angling.SEA: ok(Angling.model(k, .4).get_surface_count() > 0, k)
+	UI.auto = [0]; await w.acts.trade.run("catch", "", null); ok(Angling.mine().is_empty() and G.s.cash > 60.0, "sold", G.s.cash); Angling.keep("cod", 3.0); Angling.fillet(); ok(int(Pantry.box().get("fish", 0)) >= 6, "filleted")
+	# the real thing, with a thumb on the glass
+	UI.auto = []; w.place(Vector3(-60, 0, 164.2)); await wait(.2); w.acts.run("fish", null); await wait(2.4); var a: Angling = null; for c in UI.menus.get_children(): if c is Angling: a = c
+	ok(a != null, "screen is up"); if a == null: return
+	var tap := func(at: Vector2, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = at; e.pressed = down; a._gui_input(e)
+	var seen := {}; var c0: int = Angling.mine().size(); var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 100000 and not (seen.has("card") and a.st == "ready"):
+		seen[a.st] = 1
+		match a.st:
+			"ready", "bite": tap.call(a._big(), true)
+			"fight": a.hold_ = a.strain < .6 and not a.running
+			"card": tap.call(a._slab(0).get_center(), true)
+		await wait(.05)
+	ok(seen.has("card") and seen.has("fight"), "played one in by hand", seen.keys()); a.quit = true; await wait(.4); ok(UI.depth == 0 and w.player.h.held == null, "packed up", UI.depth)
 
 func t_audit() -> void: ## can every building be gone into?
 	w.start(false); await wait(.4); var c := {}; var shut := {}; var pts := []

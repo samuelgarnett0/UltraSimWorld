@@ -785,3 +785,20 @@ func s_rear(w: World) -> void: # KEY: type,paint,yaw
 	var q := OS.get_environment("KEY").split(","); await street(w); UI.hud.visible = false; w.player.visible = false; var at := Vector3(-2.0, 0, 84.0); at.y = Town.height(at.x, at.z) + .02
 	for h in w.peds: if h.global_position.distance_to(at) < 9: h.visible = false
 	var c := Car.make(q[0], q[1]); c.process_mode = Node.PROCESS_MODE_DISABLED; w.add_child(c); c.global_position = at; c.rotation.y = deg_to_rad(float(q[2])); w.cam_over = [Transform3D(Basis(), at + Vector3(float(q[3]) if q.size() > 3 else .8, 1.9, float(q[4]) if q.size() > 4 else 5.4)).looking_at(at + Vector3(float(q[3]) * .25 if q.size() > 3 else 0.0, .9, 0)), 50.0]; for i in 60: await get_tree().process_frame
+
+func s_fish(w: World) -> void: # KEY: cast|wait|fight|card|book[;kind[;pier]]
+	var q := OS.get_environment("KEY").split(";"); await street(w); G.s.inv.rod = 1; G.s.xp.fishing = 9000.0
+	if q[0] == "book":
+		for k in Angling.SEA: if randf() < .8: Angling.land(k, Angling.weigh(k))
+		Angling.book(); for i in 90: await get_tree().process_frame
+		return
+	w.place(Vector3(Town.esp(-60) + 84.0, 0, -56.0) if q.size() > 2 else Vector3(-60, 0, 164.2)); for i in 20: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false; Angling.go(w); await get_tree().create_timer(2.6).timeout; var a: Angling
+	for c in UI.menus.get_children(): if c is Angling: a = c
+	a._cast(); await get_tree().create_timer(.34 if q[0] == "cast" else 2.6).timeout
+	if q[0] == "cast" or q[0] == "wait": RenderingServer.render_loop_enabled = true
+	if q[0] == "cast" or q[0] == "wait": return
+	a.on = q[1] if q.size() > 1 else "bass"; a.kg = float(Angling.SEA[a.on][3]) * .6; a.st = "fight"; a.t = 0.0; a.far = 5.0; a.hold_ = true; a.running = true; a.run_t = 9.0; a.strain = .2; w.player.h.play("reel"); await get_tree().create_timer(.7).timeout
+	if q.size() > 3: w.cam_over = [Transform3D(Basis(), w.player.global_position + Vector3(5.5, 2.2, 1.5)).looking_at(w.player.global_position + Vector3(0, 1.6, 1.2)), 45.0]; await get_tree().create_timer(.4).timeout
+	if q[0] == "fight": RenderingServer.render_loop_enabled = true; return
+	seed(4); var u0 := Time.get_ticks_msec(); a._land(); print("LAND ", Time.get_ticks_msec() - u0); await get_tree().create_timer(1.4).timeout; print("AFTER ", Time.get_ticks_msec() - u0); RenderingServer.render_loop_enabled = true

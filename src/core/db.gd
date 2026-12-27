@@ -4,7 +4,7 @@ extends RefCounted
 
 const SKILLS := {
 	academics = ["Academics", "mind", "19d3c5"], tech = ["Tech", "mind", "3f9bff"], business = ["Business", "mind", "ffe11a"], law = ["Law", "mind", "c9a0ff"], charisma = ["Charisma", "mind", "ff9ecb"], medicine = ["Medicine", "mind", "7bffd0"],
-	repair = ["Repair", "body", "d9a35c"], fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
+	repair = ["Repair", "body", "d9a35c"], fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], fishing = ["Fishing", "body", "4fb3d9"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
 	brawling = ["Brawling", "street", "ff4f5e"], weapons = ["Weapons", "street", "ff2f6d"], pickpocket = ["Pickpocketing", "street", "ff7ab0"], burglary = ["Burglary", "street", "9a6bff"], dealing = ["Dealing", "street", "5fd35f"], holdups = ["Hold-ups", "street", "ff3b3b"], stealth = ["Stealth", "street", "7a86c8"]}
 
 const UNLOCKS := {
@@ -18,6 +18,7 @@ const UNLOCKS := {
 	fitness = [[1, "Sprint"], [10, "+20% stamina"], [25, "+40% stamina"], [40, "Outrun most coppers"]],
 	strength = [[1, "Lift weights"], [10, "+10% melee damage"], [30, "+30% melee damage"], [50, "+50% melee damage"]],
 	cooking = [[1, "Beans on toast"], [8, "Spag bol"], [18, "Full English"], [30, "Sunday roast"], [45, "Beef wellington"]],
+	fishing = [[1, "Mackerel, whiting and crabs"], [7, "Wrasse off the pier"], [13, "Black bream"], [18, "Sea bass, after dark"], [28, "Conger eel"], [34, "John Dory"]],
 	driving = [[1, "Drive anything"], [10, "Better grip"], [20, "Hot-wire faster"], [35, "+10% top speed"]],
 	retail = [[1, "Cashier"], [8, "Supervisor"], [20, "Assistant manager"], [35, "Store manager"], [55, "Regional manager"]],
 	gambling = [[1, "Slots"], [5, "Roulette"], [10, "Blackjack"], [25, "High-roller stakes"]],

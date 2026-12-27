@@ -148,7 +148,9 @@ static func business(a: Acts) -> void:
 static func bag(a: Acts) -> void:
 	while true:
 		var it := [{t = "WEAPON: " + (DB.GEAR[G.s.weapon][0].to_upper() if G.s.weapon != "" else "FISTS"), sub = "Tap to swap"}, {t = "DIRTY CASH", right = G.gbp(G.s.dirty), sub = "Spends with Dazza. Wash it to buy anything real."}]
-		for k in G.s.inv: it.append({t = DB.GEAR[k][0].to_upper()})
+		for k in G.s.inv: it.append({t = (DB.GEAR[k][0] if DB.GEAR.has(k) else {rod = "Fishing rod"}.get(k, str(k))).to_upper()})
+		if not Angling.mine().is_empty(): it.append({t = "COOL BAG", right = "%d fish" % Angling.mine().size(), sub = "Worth about " + G.gbp(Angling.total()), col = Color("bfe6f2")})
+		if G.s.has("fishbook"): it.append({t = "FISH BOOK", right = "%d of %d" % [G.s.fishbook.size(), Angling.SEA.size()], col = Color("bfe6f2")})
 		for k in G.s.stash: if G.s.stash[k] > 0: it.append({t = DB.DRUGS[k][0].to_upper(), right = "x%d" % G.s.stash[k], col = Color("bff0bf")})
 		for k in G.s.loot: if G.s.loot[k] > 0: it.append({t = DB.LOOT[k][0].to_upper(), right = "x%d" % G.s.loot[k], sub = "Pawn it", col = Color("ffd9a8")})
 		it.append({t = "FOOD AT HOME", right = "%d things" % Pantry.stocked()})
@@ -157,6 +159,8 @@ static func bag(a: Acts) -> void:
 		if i < 0: return
 		if i == 0: a.swap()
 		elif it[i].t == "CARD ALBUM": await Album.open()
+		elif it[i].t == "COOL BAG": await Angling.bag()
+		elif it[i].t == "FISH BOOK": await Angling.book()
 static func record() -> void:
 	var j: Dictionary = G.s.job; var r := [["Name", G.s.name], ["Job", "Unemployed" if j.id == "" else "%s, %s" % [DB.CAREERS[j.id].ranks[j.rank][0], DB.CAREERS[j.id].name]]]
 	if j.id != "": r.append(["Boss's opinion", "%d%%" % int(j.perf)])

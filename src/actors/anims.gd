@@ -3,7 +3,7 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
@@ -86,7 +86,7 @@ static func _moves(lib: AnimationLibrary) -> void:
 		if lib.has_animation(nm): lib.remove_animation(nm)
 		lib.add_animation(nm, a)
 
-const FIST := ["walk_detect", "walk_push", "paint", "fish", "knock", "guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
+const FIST := ["cast", "reel", "holdup", "walk_detect", "walk_push", "paint", "fish", "knock", "guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
 static func fingers(nm: String) -> Dictionary:
 	if nm == "walk_phone": return {17: v(0, 0, -.09), 18: v(0, 0, .09), 19: v(0, 0, -.16), 20: v(0, 0, -.66), 21: v(.22, 0, -.55), 22: v(0, 0, -.55), 23: v(0, 0, .40), 24: v(0, 0, .50), 25: v(-.06, 0, -.15), 26: v(0, 0, -.15)}
 	var c := 1.35 if nm in FIST else .40; var d := 1.5 if nm in FIST else .50; var t := .55 if nm in FIST else -.15
@@ -215,6 +215,12 @@ static func pose(n: String, t: float) -> Dictionary:
 			o[2] += v(sin(w * 3.0) * .012); return o
 		"paint": return add(easy(t), {5: v(.95 + .08 * s, 0, -.02 + .10 * c), 6: v(.85 + .12 * c), 8: v(.42, 0, -.02), 9: v(1.35, 0, .62), 4: v(-.05 + .05 * s, .10 * sin(w * .5), .06), 2: v(0, -.06, 0)}, 1)
 		"fish": return add(easy(t), {5: v(.55 + s * .02, 0, -.12), 6: v(1.12), 8: v(.62 + s * .02, 0, .22), 9: v(1.05, 0, .42), 4: v(-.10, .06 * s, 0), 1: v(-.03)}, 1)
+		"cast": # up and back over the shoulder, then a long flick at the water
+			var bk := bump(t, .0, .30, .46); var fw := bump(t, .38, .54, .95); return add(easy(t), {"p": v(0, -.02 * bk, .05 * bk - .06 * fw), 5: v(.55 + 1.75 * bk + .55 * fw, 0, -.12 - .10 * bk), 6: v(1.12 + .55 * bk - .85 * fw), 7: v(-.35 * bk + .25 * fw), 8: v(.62 + 1.25 * bk + .50 * fw, 0, .22), 9: v(1.05 + .45 * bk - .35 * fw, 0, .42), 1: v(-.03 + .10 * bk - .12 * fw), 2: v(.12 * bk - .14 * fw, -.22 * bk + .10 * fw, 0), 4: v(-.10 * bk, 0, 0), 11: v(.10 * fw), 12: v(-.12 * bk), 14: v(-.12 * fw)}, 1)
+		"holdup": # look at the size of that
+			return add(easy(t), {5: v(.66 + .03 * s, 0, .10), 6: v(1.10), 7: v(.10), 8: v(.10, 0, .10), 9: v(.35), 1: v(.05), 2: v(.05, -.08, 0), 4: v(.04, -.16, .10 + .02 * s), 14: v(.04)}, 1)
+		"reel": # leaning back against it, left hand going round
+			return add(easy(t), {"p": v(0, -.03, .05), 5: v(.92 + .05 * s, 0, -.10), 6: v(1.18), 7: v(-.18), 8: v(.72 + .07 * c, 0, .16), 9: v(1.18 + .16 * s, 0, .50 + .10 * c), 1: v(.10), 2: v(.10, .05 * s, 0), 4: v(-.12), 11: v(.10), 12: v(-.20), 14: v(-.02), 15: v(-.20)}, 1)
 		"pet": # down on one knee, ruffling
 			return {"p": v(.02, -.47, .05), 0: v(-.10), 1: v(-.20 + s * .01), 2: v(-.14), 3: v(-.04), 4: v(-.10, .06 * s, .08), 5: v(.98 + .10 * sin(w * 4.0), 0, -.10 + .08 * cos(w * 4.0)), 6: v(.42 + .14 * sin(w * 4.0 + .8)), 8: v(.62, 0, -.10), 9: v(.95, 0, .35), 11: v(1.52, 0, .10), 12: v(-1.52), 13: v(.10), 14: v(.18, 0, -.08), 15: v(-1.78), 16: v(-.42)}
 		"knock": var k3 := bump(t, .0, .28, .36) if t < .3 else (1.0 if t < .72 else 1.0 - smoothstep(.72, 1.0, t)); var r3 := absf(sin(clampf((t - .26) / .44, 0, 1) * PI * 3.0)); return add(easy(t), {5: v((1.02 + r3 * .06) * k3, 0, -.06 * k3), 6: v((1.32 - r3 * .34) * k3), 7: v(.2 * r3 * k3), 2: v(-.03 * k3, .10 * k3, 0)}, 1)

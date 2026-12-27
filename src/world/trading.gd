@@ -26,6 +26,7 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"ache": await ache()
 		"readon": await sit("In the armchair with a good book", 45, {academics = 45}, {energy = 6.0})
 		"look": await sit("Looking, properly looking", 25, {academics = 20, charisma = 12}, {energy = 2.0})
+		"catch": await Angling.sell("CHANDLER" if w.in_place.get("k", "") == "chandler" or (w.inside and w.inside.key == "chandler") else "CHIPPY")
 		"darts": await darts()
 		"ghost": await UI.talk("LANDLORD", [["A smuggler, they say. Drowned in 1784, still comes in for a half.", "He's never paid. Two hundred and forty years, never once paid."], ["You hear a boot on the cellar steps, about closing time.", "We used to go and look. We don't go and look any more."]].pick_random(), {col = UI.BLUE})
 		"sellfurn": await sellfurn()
