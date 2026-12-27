@@ -90,7 +90,7 @@ func _caster(m: Mesh, sk: Skin) -> void:
 func studio(k: Vector3) -> void: ## portraits: light from a fixed side
 	for m in ([face, body] if not self is Hero else [face, body, self.hair]): m.set_shader_parameter("own_key", k.normalized())
 func _scale() -> void:
-	scale = Vector3.ONE * (lerpf(0.93, 1.07, look.height) if look.get("hero", false) else lerpf(.905, 1.085, look.height))
+	scale = Vector3.ONE * (lerpf(0.93, 1.07, look.height) if look.get("hero", false) else lerpf(.96, 1.085, look.height))
 
 func loosen() -> Flex:
 	if flex == null: flex = Flex.new(); flex.h = self; skel.add_child(flex)
