@@ -164,7 +164,7 @@ func _bit(p: Vector3) -> void:
 		5: put(pick(["b:fridge", "b:mattress", "b:sofa_old", "b:tyres"]), p, Vector3.FORWARD, Vector3.ONE, r.randf() * TAU); solid(p, Vector3(1.2, 1.0, .8)); soft(p, 1.8)
 		_: for i in 3: plant("tuft", p + Vector3(r.randf_range(-.6, .6), .01, r.randf_range(-.6, .6)))
 func _court(q: Rect2) -> void:
-	var c := q.get_center(); var p := Vector3(c.x, 0, c.y)
+	var c := q.get_center(); var p := Vector3(c.x, 0, c.y); if shut.any(func(m: Rect2): return m.grow(3.0).has_point(c)): return
 	match r.randi() % 5:
 		0: put("b:skip", p, Vector3.FORWARD, Vector3.ONE, r.randf_range(-.2, .2)); solid(p, Vector3(3.6, 1.2, 1.8)); soft(p, 4.4, 2.6)
 		1: put("b:tarpcar", p, Vector3.FORWARD, Vector3.ONE, PI * .5 * (r.randi() % 2)); solid(p, Vector3(2.0, 1.4, 4.2) if false else Vector3(3.2, 1.3, 3.2)); soft(p, 4.6, 4.6)
@@ -346,6 +346,7 @@ func m_square(R: Rect2) -> void: # the town square: a stage, food trucks, tables
 	spots.append([c + Vector3(3.4, 0, .4), Vector3.LEFT, "phone"]); spots.append([c + Vector3(-3.2, 0, -1.4), Vector3.RIGHT, "talk"]); spots.append([c + Vector3(-1.9, 0, -2.2), Vector3(-1, 0, -.4).normalized(), "listen"])
 func m_cars(R: Rect2) -> void: bays(R.grow(-.6) if minf(R.size.x, R.size.y) > 18.0 else R, R.size.y > R.size.x, .74); var p := Vector3(R.position.x + 1.2, 0, R.position.y + 1.0); put("r:paym", p, Vector3.BACK); solid(p, Vector3(.5, 1.6, .5)); put("r:tariff", p + Vector3(1.3, 0, 0), Vector3.BACK); spots.append([p + Vector3(.1, 0, .8), Vector3.FORWARD, "use"])
 ## A marked-out car park. Rows run along x, or along z if turned; full = how much of it is taken.
+var shut: Array[Rect2] = [] # bays nobody may use: they are the way in, or have something stood in them
 func bays(Q: Rect2, turn := false, full := .62, kinds := [], paints := []) -> void:
 	var across := Q.size.x if turn else Q.size.y; var along := Q.size.y if turn else Q.size.x; var n := maxi(1, int((across + .9) / 16.0)); var h := across / n; var m := int((along - .3) / 2.7); var pad := (along - m * 2.7) * .5; var u0 := 1.35 - pad; var u1 := u0 + along
 	for i in n:
@@ -356,6 +357,7 @@ func bays(Q: Rect2, turn := false, full := .62, kinds := [], paints := []) -> vo
 			for k in m:
 				if r.randf() > full: continue
 				var al := (Q.position.y if turn else Q.position.x) + pad + (k + .5) * 2.7; var ac := a0 - v0 + s * 5.6 + r.randf_range(-.22, .22); var f := Vector3(s, 0, 0) if turn else Vector3(0, 0, s); var e := [Vector3(ac, 0, al + r.randf_range(-.12, .12)) if turn else Vector3(al + r.randf_range(-.12, .12), 0, ac), f if r.randf() < .72 else -f]
+				var ep: Vector3 = e[0]; if shut.any(func(q: Rect2): return q.grow(1.0).has_point(Vector2(ep.x, ep.z))): continue
 				if not kinds.is_empty(): e.append(pick(kinds)); e.append(pick(paints))
 				parks.append(e)
 		if i > 0 and along > 30.0: for k in 2: var al := (Q.position.y if turn else Q.position.x) + along * (.25 + k * .5); var p := Vector3(a0, 0, al) if turn else Vector3(al, 0, a0); put("r:flood", p, Vector3.RIGHT if turn else Vector3.FORWARD); solid(p, Vector3(.4, 5, .4))

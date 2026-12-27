@@ -59,7 +59,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 	var left := mins
 	while left > 0.0:
 		var st := minf(left, 30.0); left -= st; s.min += st
-		var hr := st / 60.0
+		var hr := st / 60.0; if s.has("units"): s.units = maxf(0.0, float(s.units) - hr) # a unit an hour
 		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, social = -2.2}
 		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
 		rate.hunger *= Feats.with("chef", .85); Groom.pass_(s.hair, st)

@@ -66,6 +66,7 @@ func railway(rc: Rect2) -> void:
 	for i in 4: u("s:bollard", Vector3(E - 1.0, 0, S - 3.0 - i * 2.2), Vector3.RIGHT, Vector3(.24, 1, .24), .5)
 	for i in 2: u("s:tub", Vector3(-70.0 + i * 40.0, 0, -153.6), Vector3.BACK, Vector3(.7, .8, .7), 1.2)
 	# station car park, west of the building
+	way_in(Town.MOUTHS[2], Vector3.LEFT, 9.0, "P"); B.run(Vector3(W + .15, 0, -167.6), Vector3(W + .15, 0, S - .2), "b:ironrail", 1.2, [[9.7, 7.6]]); B.run(Vector3(W + .15, 0, S - .2), Vector3(-74.4, 0, S - .2), "b:ironrail", 1.2, [[14.0, 1.6]])
 	B.bays(area(W + .3, -167.4, -74.4, S - .4), true, .82); u("r:paym", Vector3(-73.9, 0, -150.4), Vector3.LEFT, Vector3(.5, 1.6, .5), .9); u("r:tariff", Vector3(-73.9, 0, -152.0), Vector3.LEFT)
 	for i in 9: B.put("b:ironrail", Vector3(W + 19.4 + i * 2.0 - 18.0, 0, -167.9), Vector3.FORWARD)
 	B.solid(Vector3(W + 9.4, 0, -167.9), Vector3(18.0, 1.1, .1))
@@ -82,14 +83,27 @@ func railway(rc: Rect2) -> void:
 	B.tufts(area(W, -212.0, E, -204.0), 90); B.tufts(area(PORT, -202.0, x1, -190.4), 60); for i in 4: B.cats.append(Vector3(-70.0 + i * 14.0, 0, -197.0))
 	T.blocks.append(Town.Walk.new(area(-83.0, -178.9, -28.4, -176.0), .25)); T.blocks.append(Town.Walk.new(area(-23.2, -201.0, -11.8, -149.0), .5, 1.3))
 
+## A proper way in: tarmac across the pavement with a ramp down to the road, the bays behind it left clear, and a sign. m is one of Town.MOUTHS, o points out to the road, deep is how far it runs into the car park.
+func way_in(m: Rect2, o: Vector3, deep: float, text := "") -> void:
+	var c := Vector3(m.get_center().x, 0, m.get_center().y); var x := absf(o.x) > .5; var hw := (m.size.y if x else m.size.x) * .5 - .5; var s := Vector3(-o.z, 0, o.x) # across the mouth
+	var road := c + o * 1.0; var inn := c - o * (2.8 + deep) # the kerb line and the far end
+	var a := inn - s * hw; var b := road + s * hw; B.ground(area(minf(a.x, b.x), minf(a.z, b.z), maxf(a.x, b.x), maxf(a.z, b.z)), .034, 4, "6d7078"); B.shut.append(area(minf(a.x, b.x), minf(a.z, b.z), maxf(a.x, b.x), maxf(a.z, b.z)))
+	var g: MK = T.c(c).g; g.kind = 4; g.noline = 1; var lo := road + o * .8; var up := Vector3(0, .034, 0); var dn := Vector3(0, -.112, 0)
+	T.quad_to(g, road - s * hw + up, road + s * hw + up, lo + s * hw + dn, lo - s * hw + dn, Color("6d7078"), [], Vector3.UP)
+	g.kind = 9; for i in 8: var q := road - o * .5 - s * hw + s * (hw * 2.0 * (i + .5) / 8.0); var e := s * .28; var f := o * .10; T.quad_to(g, q - e - f + Vector3(0, .046, 0), q + e - f + Vector3(0, .046, 0), q + e + f + Vector3(0, .046, 0), q - e + f + Vector3(0, .046, 0), Color("e8ebee"), [], Vector3.UP) # give way
+	g.noline = 0
+	for k: float in [-1.0, 1.0]: u("s:bollard", c - o * 2.4 + s * (hw + .75) * k, o, Vector3(.3, 1.1, .3), .6)
+	if text != "": u("r:tariff", c - o * 3.1 + s * (hw + 1.5), o, Vector3(.9, 2.0, .2), 1.0)
+
 # ------------------------------------------------------------------ Kingfisher Motors
 func dealer(rc: Rect2) -> void:
 	var Q := area(rc.position.x + 1.0, rc.position.y + 1.4, rc.end.x - 1.0, rc.position.y + 16.4); B.keep.append(area(rc.position.x, rc.position.y, rc.end.x, rc.position.y + 25.6)); B.ground(area(rc.position.x, rc.position.y, rc.end.x, rc.position.y + 25.6), .022, 2, "a9abaf")
 	T.yards["kingfisher"] = Q.grow(1.0)
 	var n := int(Q.size.x / 3.5); var kinds := ["sport", "saloon", "suv", "hatch", "city", "estate", "sport", "suv"]; var cols := ["b3202f", "f4f1ea", "2a3560", "15151f", "7fb4d8", "d9772f", "5d6274", "19808a"]
+	way_in(Town.MOUTHS[3], Vector3.FORWARD, 1.0); B.run(Vector3(rc.position.x + .3, 0, rc.position.y + .15), Vector3(rc.end.x - .3, 0, rc.position.y + .15), "b:chain", .7, [[-250.0 - rc.position.x - .3, 7.4]])
 	for row in 2:
 		for i in n:
-			if row == 1 and i in [n / 2 - 1, n / 2, n / 2 + 1]: continue # the way in
+			if i in [n / 2 - 1, n / 2, n / 2 + 1]: continue # the way in
 			var p := Vector3(Q.position.x + 1.8 + i * 3.5, 0, Q.position.y + 3.2 + row * 8.6); var f := Vector3(.42, 0, -1).normalized(); B.parks.append([p, f, kinds[(i * 3 + row * 5) % 8], cols[(i * 5 + row * 3) % 8]]); if i % 2 == row: B.put("r:pricecar%d" % ((i + row) % 3 + 1) if (i + row) % 4 else "r:pricecar", p + Vector3(0, 1.72, 0) - f * .1, f)
 	for i in 6: B.put("r:dealerflags", Vector3(rc.position.x + 6.0 + i * 13.0, 0, rc.position.y + .5), Vector3.FORWARD)
 	u("r:driveboard", Vector3(rc.position.x + 4.2, 0, rc.position.y + 18.6), Vector3.FORWARD, Vector3(2.8, 2.4, .2)); u("r:dealerboard", Vector3(rc.end.x - 6.0, 0, rc.position.y + 19.0), Vector3.FORWARD, Vector3(1.4, 1.6, .2)); for i in 3: u("r:evc", Vector3(rc.end.x - 12.0 - i * 2.7, 0, rc.position.y + 24.6), Vector3.FORWARD, Vector3(.4, 1.5, .4), .8)
@@ -98,9 +112,13 @@ func dealer(rc: Rect2) -> void:
 # ------------------------------------------------------------------ Bodge & Son DIY, with a garden centre down one side
 func diy(rc: Rect2) -> void:
 	var x0 := rc.end.x - 32.4; var Q := area(x0 + 4.4, rc.position.y + 1.0, rc.end.x - .6, rc.end.y - 1.0); B.keep.append(area(x0 - 1.6, rc.position.y, rc.end.x, rc.end.y)); B.ground(area(x0 - 1.6, rc.position.y, rc.end.x, rc.end.y), .02, 9, "bdb4a6")
-	B.bays(area(Q.position.x, Q.position.y, Q.end.x, Q.end.y), true, .66); var z := rc.get_center().y - 6.0
-	for i in 2: u("r:trolleybay", Vector3(Q.position.x + 13.8, 0, z - 13.0 + i * 27.0), Vector3.RIGHT if false else Vector3.FORWARD, Vector3(2.4, 2.0, 4.6), 5.0)
-	for i in 4: u("r:evc", Vector3(rc.end.x - .4, 0, rc.position.y + 14.0 + i * 2.7), Vector3.LEFT, Vector3(.4, 1.5, .4), .8)
+	# two ways in off the road, a hedge and a rail round the rest
+	for k in 2: way_in(Town.MOUTHS[k], Vector3.RIGHT, 14.5, "P")
+	var z := rc.get_center().y - 6.0; for i in 2: B.shut.append(Rect2(Q.position.x + 5.8, z - 15.6 + i * 27.0, 5.0, 5.2)) # where the trolleys go back
+	B.bays(area(Q.position.x, Q.position.y, Q.end.x, Q.end.y), true, .66); var ex := rc.end.x - .15; var z0 := rc.position.y + .2; var z1 := rc.end.y - .2
+	B.run(Vector3(ex, 0, z0), Vector3(ex, 0, z1), "b:hedge", 1.1, [[-118.7 - z0, 7.6], [-68.7 - z0, 7.6], [-94.0 - z0, 2.0]]); B.run(Vector3(x0 + 5.0, 0, z0), Vector3(ex, 0, z0), "b:ironrail", 1.2, [[7.0, 1.5]]); B.run(Vector3(x0 + 5.0, 0, z1), Vector3(ex, 0, z1), "b:ironrail", 1.2, [[7.0, 1.5]])
+	for i in 2: u("r:trolleybay", Vector3(Q.position.x + 8.3, 0, z - 13.0 + i * 27.0), Vector3.RIGHT if false else Vector3.FORWARD, Vector3(2.4, 2.0, 4.6), 5.0)
+	for i in 4: u("r:evc", Vector3(rc.end.x - .8, 0, rc.position.y + 24.4 + i * 2.7), Vector3.LEFT, Vector3(.4, 1.5, .4), .8)
 	u("r:bank", Vector3(x0 + 6.4, 0, rc.end.y - 1.6), Vector3.FORWARD, Vector3(5.6, 1.5, 1.2), 6.4); u("r:truck_c", Vector3(x0 + 2.0, 0, rc.end.y - 12.0), Vector3.RIGHT, Vector3(5.6, 2.8, 2.1), 6.6); who(Vector3(x0 + 4.2, 0, rc.end.y - 12.4), Vector3.LEFT, "use"); who(Vector3(x0 + 5.0, 0, rc.end.y - 11.0), Vector3.LEFT, "phone")
 	# along the shop front
 	u("s:trolleys", Vector3(x0 + .2, 0, z + 6.0), Vector3.RIGHT, Vector3(1.0, 1.0, 2.6), 3.0)

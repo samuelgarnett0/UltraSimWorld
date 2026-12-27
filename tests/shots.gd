@@ -738,3 +738,18 @@ func s_mop(w: World) -> void: # KEY: mess,wet[,yaw]
 	for i in 60: await get_tree().process_frame
 	var y := deg_to_rad(q[2] if q.size() > 2 else 25.0); var p := w.player.global_position + Vector3(0, 1.62, 0); w.player.rotation.y = 0.0; w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .02, -cos(y)) * 1.35).looking_at(p), 28.0]; w.cam.global_transform = w.cam_over[0]
 	for i in 60: await get_tree().process_frame
+func s_above(w: World) -> void: # KEY: x,z,height[,hour]: straight down, with everything solid outlined in red
+	var q := OS.get_environment("KEY").split_floats(","); w.start(false); w.place(Vector3(q[0], 0, q[1])); G.s.min = 13 * 60; UI.hud.visible = false; w.player.visible = false; for i in 40: await get_tree().process_frame
+	w.cam_over = [Transform3D(Basis(Vector3.RIGHT, -PI * .5), Vector3(q[0], q[2], q[1])), 50.0]; w.cam.global_transform = w.cam_over[0]; var im := ImmediateMesh.new(); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color.RED; mt.no_depth_test = true; im.surface_begin(Mesh.PRIMITIVE_LINES, mt); var c := Vector2(q[0], q[1])
+	for s: CollisionShape3D in w.town.find_children("*", "CollisionShape3D", true, false):
+		if not s.shape is BoxShape3D or Vector2(s.global_position.x, s.global_position.z).distance_to(c) > q[2]: continue
+		var z: Vector3 = s.shape.size * .5; var x := s.global_transform
+		if z.y > 8.0 and z.x > 30: continue
+		for e in [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]: im.surface_add_vertex(x * Vector3(z.x * e[0], z.y, z.z * e[1])); im.surface_add_vertex(x * Vector3(z.x * e[2], z.y, z.z * e[3]))
+	im.surface_end(); var mi := MeshInstance3D.new(); mi.mesh = im; w.add_child(mi); for i in 40: await get_tree().process_frame
+func s_round(w: World) -> void: # KEY: which drink (-1 the whole bar), then seconds into the pour, venue
+	var q := OS.get_environment("KEY").split(","); await street(w); G.s.min = 19 * 60; UI.auto = []; var k := q[2] if q.size() > 2 else "pub"; G.s.cash = 80; var pl: Dictionary = w.town.places.get(k, {}); if pl.is_empty(): for e in w.town.shops: if e.k == k: pl = e
+	await w.go_in(k, pl, 0, -1, false, false); w.player.position = World.IN + Vector3(.6, 0, -1.6); Round.open(w, true); await get_tree().process_frame
+	var r: Round = UI.find_children("*", "Round", true, false)[0]; if int(q[0]) >= 0: r._look(int(q[0]))
+	if float(q[1]) > 0: r._order(true)
+	await get_tree().create_timer(maxf(.8, float(q[1]))).timeout

@@ -961,3 +961,23 @@ func t_feats() -> void: ## outfits that are earned, and hair that shows what sor
 	c._pick("!", 0); await wait(.1); c._buy(); await wait(.4); ok(int(G.s.look.fit.get("jacket", 0)) == 15 and Feats.on("gold"), "puts the gold one on", G.s.look.fit)
 	var g: Dictionary = G.s.hair; Groom.comb(g); ok(Groom.neat(g), "combed"); Groom.slept(g, 480.0); ok(Groom.scruff(g) > .45, "slept on", Groom.scruff(g)); await wait(1.0); ok((w.player.h as Hero).locks._mess > .5, "and it shows")
 	Groom.soak(g); G.advance(20.0); ok(float(g.wet) > .3 and float(g.wet) < .8, "drying", g.wet); G.advance(60.0); ok(float(g.wet) == 0.0 and float(g.mess) > .2, "dries as it likes", g.mess)
+
+func t_kerbs() -> void: ## a car can be driven off the road, over the kerb and into the big car parks, and back out
+	await street(); var c := Car.make("hatch"); w.add_child(c); c.town = w.town; w.enter(c); await wait(.2)
+	for q in w.cars: q.global_position = Vector3(0, -80, 0); q.mode = "off"
+	for q in w.peds: q.global_position.y = -80.0
+	var bad := []; var runs := []
+	for z in [-121.0, -118.7, -116.5, -71.0, -68.7, -66.5]: runs.append([Vector3(-103.5, 0, z), Vector3.LEFT])
+	runs.append([Vector3(-103.5, 0, -99.0), Vector3.LEFT])
+	for z in [-159.0, -156.5]: runs.append([Vector3(-97, 0, z), Vector3.RIGHT])
+	for x in [-251.5, -251.0]: runs.append([Vector3(x, 0, -241.0), Vector3.BACK])
+	for v in runs:
+		var p: Vector3 = v[0]; p.y = Town.height(p.x, p.z) + .1; c.global_position = p; c.rotation.y = atan2(-v[1].x, -v[1].z); c.speed = 0; await wait(.3); UI.pad.held.gas = true; await wait(2.6); UI.pad.held.clear()
+		ok(p.distance_to(c.global_position) > 12.0 or v[0].z == -99.0 and p.distance_to(c.global_position) < 8.0, "in by the entrance, and only there", [v[0], p.distance_to(c.global_position)])
+
+func t_round() -> void: ## ordering at the bar by looking at it
+	await street(); G.s.cash = 40; UI.auto = []; await w.go_in("pub", w.town.places.pub, 0, -1, false, false); ok(Round.can(w), "there is a bar to look at"); var got := [""]; var go := func(): got[0] = "in"; got[0] = await Round.open(w, true) + "!"
+	go.call(); await wait(.4); var r: Round = UI.find_children("*", "Round", true, false)[0]; ok(r.things.size() == 12, "pumps and bottles"); var p: Vector2 = r._on(r.things[5].mid); var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = p; r._gui_input(e); e = e.duplicate(); e.pressed = false; r._gui_input(e); ok(r.at == 5, "tap one to look at it", r.at)
+	r._look(1); var c0: float = G.s.cash; r._order(true); await wait(7.0); ok(absf(c0 - float(G.s.cash) - 5.2) < .01 and float(G.s.get("units", 0)) > 1.5, "poured, paid for and drunk", [c0, G.s.cash, G.s.get("units", 0)]); ok(not r.busy, "and back at the bar")
+	r.done.emit(""); await wait(.3); ok(got[0] == "!" and w.cam_over == null and w.player.visible, "and away", got)
+	await w.go_out(); await w.go_in("club", w.town.places.get("club", w.town.places.pub), 0, -1, false, false); ok(w.inside.pts.any(func(q): return q.act == "shop:club"), "and at the club")

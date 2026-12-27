@@ -44,6 +44,7 @@ func setup(world: World) -> void:
 func add(p: Vector3, f: Vector3, kind: String, paint: String) -> void:
 	if not Buses.bay_clear(w.town, p): return
 	var k := Vector2i(floori(p.x / 25.0), floori(p.z / 25.0)); if not grid.has(k): grid[k] = []
+	for m: Rect2 in Town.MOUTHS: if m.grow(1.6).has_point(Vector2(p.x, p.z)): return # keep the way in clear
 	for i in grid[k]: if slots[i][0].distance_squared_to(p) < 5.0: return
 	grid[k].append(slots.size()); slots.append([p, f, kind, paint, slots.size() * 37 % 9000])
 ## Both sides of every road people live or shop on: one side busy, the other with a few, always gaps to cross through.

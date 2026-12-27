@@ -108,6 +108,7 @@ static func _book(k: String) -> Dictionary: var q: Array = Pantry.BOOKS[k]; var 
 func _here(k: String) -> String: return str(w.in_place.get("name", k.capitalize()))
 func buy(k: String) -> void:
 	if k == "charity": await goods("charity"); return
+	if k == "kipper" and Round.can(w) and await Round.open(w, true) != "food": return
 	var src := "station" if k == "kiosk" else k; if not Trades.has(src): return
 	await sell("Platform kiosk" if k == "kiosk" else _here(k), G.s.flags.get("line_" + k, Trades.BLURB.get(src, "")), hue(k), func() -> Array:
 		var l: Array = (Trades.T[src].get("goods", []) as Array).filter(func(g): return g[0] != "One Pan, Six Suppers").map(_good)
@@ -119,6 +120,10 @@ func buy(k: String) -> void:
 ## The first shops on the street: chippy, café, kebab shop, pub, off-licence, vape shop, newsagent, tool shop
 func shop(k: String) -> void:
 	if k == "costless": await aisle("ready"); return
+	if k == "club":
+		if Round.can(w): await Round.open(w)
+		return
+	if k == "pub" and Round.can(w) and await Round.open(w, true) != "food": return
 	await sell(_here(k), {chippy = "Fried to order. Mind the vinegar.", cafe = "Sit in or take away.", kebab = "Open till the last taxi goes.", pub = "What can I get you?", offie = "Think of your neighbours.", vape = "Over eighteens only.", hardware = "If we haven't got it, you don't need it.", news = "Papers, sweets, and a bit of everything."}.get(k, ""), UI.TEAL if k in ["cafe", "news"] else UI.BLUE, func() -> Array:
 		var l := []
 		for f in DB.FOOD: var q: Array = DB.FOOD[f]; if q[4] == k: l.append({t = q[0], price = q[1], sub = _say(f), m = Wares.FOOD.get(f, "takeaway"), e = _eff(f)})

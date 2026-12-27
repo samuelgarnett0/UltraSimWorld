@@ -221,6 +221,7 @@ func drive_step(dt: float, skill := 1) -> float:
 	speed += a * dt
 	# steering: quick at a crawl, calm at speed, and it unwinds faster than it winds on
 	var want := steer_in * signf(1.0) * (absf(steer_in) * .45 + .55); steer = lerpf(steer, want, 1.0 - exp(-dt * (6.0 if absf(want) > absf(steer) else 9.5)))
+	if G.world and self == G.world.player.car and float(G.s.get("units", 0.0)) > 3.0: steer = clampf(steer + sin(Time.get_ticks_msec() * .0011) * minf(.30, (float(G.s.units) - 3.0) * .05), -1.0, 1.0) # one too many
 	var lock := lerpf(.62, .13, clampf(sp / 26.0, 0, 1)) * (1.25 if hand else 1.0); var ask := speed * tan(steer * lock) / float(spec[4]); var most := mu / maxf(sp, 3.0) * (1.95 if hand else 1.06)
 	ask = clampf(ask, -most, most); yawr = lerpf(yawr, ask, 1.0 - exp(-dt * (5.0 if hand else 8.5))); var dy := yawr * dt; rotation.y -= dy
 	var u := speed * cos(dy) - lat * sin(dy); var v := lat * cos(dy) - speed * sin(dy) # the car turned; its momentum has not yet
@@ -232,6 +233,9 @@ func drive_step(dt: float, skill := 1) -> float:
 		var hit := absf(dir.dot(n)) * before; impact = maxf(impact, hit); var other := get_slide_collision(i).get_collider()
 		if other is Car and hit > 3.0: other.speed = 0.0; other.global_position -= n * .15; other.hp -= hit * .8; other.rock(-n, hit)
 		elif other is Parking.Stood and hit > 1.2: other.shove(-n, hit, get_slide_collision(i).get_position())
+		if throttle > 0 and absf(speed) < 5.0 and other is StaticBody3D: # a post, a bin, a trolley: scrape round it, never stop dead against it
+			var sh := get_slide_collision(i).get_collider_shape() as CollisionShape3D
+			if sh and sh.shape is BoxShape3D and maxf(sh.shape.size.x, sh.shape.size.z) < 1.5: var rt := global_basis.x; move_and_collide(rt * (1.0 if rt.dot(global_position - sh.global_position) >= 0.0 else -1.0) * 1.8 * dt)
 		if hit > 1.0: var loc := global_basis.inverse() * n; lat += loc.x * hit * .35; yawr += loc.x * hit * .05 * signf(speed); ride_v += Vector3(-hit * .02, loc.z * hit * .11, -loc.x * hit * .11)
 	if impact > 1.0: speed *= 1.0 - clampf(impact / maxf(before, .1), 0, .85) if impact < before * .9 else -.14
 	if impact > 6.0: hp = maxf(0.0, hp - impact * .7)

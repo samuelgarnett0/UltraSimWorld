@@ -121,12 +121,16 @@ func _process(dt: float) -> void:
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)
 	Motors.drop(self)
+	if player.car and absf(player.car.speed) > 4.0 and float(G.s.get("units", 0.0)) > 3.0: # driving over the limit, and somebody in uniform has noticed the line he's taking
+		over_cd -= dt
+		if over_cd <= 0.0: over_cd = 2.0; if cops.any(func(c): return c.visible and c.global_position.distance_to(player.car.global_position) < 26.0) or pcars.any(func(c): return c.visible and c.global_position.distance_to(player.car.global_position) < 30.0): if crime("Driving over the limit", 1, 30.0): over_cd = 60.0
 	if inside == null and outside_pos().z > 630.0 and not Nation.been("portland"): Nation.visit("portland")
 	if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
 
 func _took(nm: String, a: int) -> int:
 	var b := Time.get_ticks_usec(); if (b - a) * .001 > slowest[1]: slowest = [nm, (b - a) * .001]
 	return b
+var over_cd := 0.0
 func _camera(dt: float) -> void:
 	Human.lens = Vector3.INF if cam_over != null or cam_hard.is_valid() else cam.global_position
 	if cam_hard.is_valid(): var c: Array = cam_hard.call(); if c.size() == 2: cam.global_transform = c[0]; cam.fov = c[1]; return
@@ -148,6 +152,8 @@ func _camera(dt: float) -> void:
 	cam_d = lerpf(cam_d, want, 1.0 - exp(-dt * (18 if want < cam_d else 5))); var p := foc + back * cam_d
 	if not inside: p.y = maxf(p.y, Town.height(p.x, p.z) + .3)
 	if shake > 0 and G.settings.shake: p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * .35
+	var un := float(G.s.get("units", 0.0)) - 3.0 # a few too many
+	if un > 0.0: un = minf(1.0, un / 7.0); b = b * Basis(Vector3.BACK, sin(t * .9) * .055 * un) * Basis(Vector3.UP, sin(t * .63 + 1.0) * .05 * un); cam.fov += sin(t * .5) * 1.2 * un * dt
 	cam.global_transform = Transform3D(b, p)
 
 func ray(a: Vector3, b: Vector3) -> Dictionary: var q := PhysicsRayQueryParameters3D.create(a, b, 1); return get_world_3d().direct_space_state.intersect_ray(q)
@@ -502,7 +508,7 @@ func hours(k: String) -> String:
 const ICON := {biketake = "bike", bikecut = "wrench", bikepick = "lock", bikelook = "lock", bikeback = "bike", bikelenny = "bike", lotcar = "car", swapcar = "car", sight = "people", exit = "exit", cabin = "car", fixer = "wrench", petrol = "car", cab = "relax", prizes = "shop", hearing = "law", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
 	telly = "relax", fridge = "cook", phoneshop = "shop", bikeshop = "shop", paper = "paper", geton = "bike", getoff = "exit", broken = "wrench", carboot = "boot", carwindow = "smash", bootown = "boot", chop = "cash", chatin = "talk", aboutbiz = "biz", keys = "key", shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
 static func icon_for(act: String) -> String:
-	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
+	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:club": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
 	return "study" if p[0] == "class" else ICON.get(p[0], "enter")
 func _drop_inside() -> void:
 	raid = null; if inside: inside.queue_free(); inside = null

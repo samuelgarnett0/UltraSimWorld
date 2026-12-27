@@ -109,6 +109,11 @@ func street_at(p: Vector3) -> String: ## name of the road you are on or nearest 
 
 const PADS := [[-20.0, -4.0], [16.0, 30.0], [68.6, 88.6], [112.0, 126.0]] # stone build-outs on the west side of St. Mary Street
 const PADW := 3.3
+## Where cars cross the pavement into a car park: x, z, wide, deep. Nothing is ever stood, parked or planted here.
+const MOUTHS := [Rect2(-107.8, -122.4, 5.6, 7.4), Rect2(-107.8, -72.4, 5.6, 7.4), Rect2(-97.6, -161.6, 5.6, 7.4), Rect2(-253.7, -237.4, 7.4, 5.6)]
+static func mouth(p: Vector3) -> bool:
+	for m: Rect2 in MOUTHS: if m.has_point(Vector2(p.x, p.z)): return true
+	return false
 const ALLEY := [91.0, 93.6, 40.0] # Swan Yard, beside the pub: z from, z to, x where it ends
 
 static func on_road(x: float, z: float) -> bool:
@@ -201,6 +206,7 @@ func col_box(center: Vector3, size: Vector3, rot := 0.0, tilt := 0.0) -> void:
 			return
 	_col(center, size, rot, tilt)
 func _col(center: Vector3, size: Vector3, rot: float, tilt: float) -> void:
+	if maxf(size.x, size.z) < 3.5 and mouth(center): return
 	var s := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; s.shape = b
 	s.transform = Hill.lift(Transform3D(Basis(Vector3.UP, rot) * Basis(Vector3.BACK, tilt), center), false)
 	sbody.add_child(s)
@@ -399,6 +405,7 @@ static func halo(g: MK, at: Vector3, size: float, col: Color, way := 1.0) -> voi
 	g.kind = way; g.noline = size; g.quad(at, at, at, at, col, [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)], Vector3.UP); g.kind = 0.0; g.noline = 0.0
 func lamp_head(p: Vector3, inward: Vector3, fancy: bool) -> Vector3: return p + (Vector3(0, 3.62, 0) if fancy else inward * 1.42 + Vector3(0, 5.60, 0))
 func _lamp(p: Vector3, inward: Vector3, fancy := false) -> void:
+	if mouth(p): return
 	var e := c(p); var lx := out_xf(p, inward)
 	if fancy:
 		kit.put("lamp_vic", lx)

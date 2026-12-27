@@ -148,7 +148,7 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	for q in hang: plan.hang.append([0, q[0], q[2], float(q[1])])
 	var nx := maxi(1, int(size.x / 4.2)); var nz := maxi(1, int(size.y / 4.2))
 	if D[3] != "": for i in nx: for j in nz: fur.append([D[3], -hw.x + (i + .5) * size.x / nx, -hw.y + (j + .5) * size.y / nz, 0])
-	layout = fur; _boxes(); _things(false); _hangings(G.is_night())
+	layout = fur; _boxes(); _things(false); _hangings(G.is_night()); Round.dress(self)
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
 	if k != "casino": # anything with a coin slot can be played
 		for it in layout:
