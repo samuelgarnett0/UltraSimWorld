@@ -114,7 +114,10 @@ func once(n: String, a: Animation) -> void:
 	L.add_animation(n, a); cur = "own/" + n; ap.play(cur, .10); ap.speed_scale = 1.0
 func hand_size() -> float: return 1.0
 func play(a: String, speed := 1.0, restart := false) -> void:
+	if a == "guard" and fing and fing.grip in ["bat", "crowbar", "baton"]: a = "guardw"
 	if not ap.has_animation(a): return
+	if a == "read" and held == null and is_inside_tree(): hold.call_deferred("novel")
+	elif held is Tome and a != "read": hold.call_deferred("")
 	if cur == a and not restart and ap.is_playing():
 		ap.speed_scale = speed
 		return
@@ -141,6 +144,7 @@ func hold(kind: String) -> void:
 	if cur == "idle" and ap: _restand.call_deferred()
 	if fing: fing.grip = kind
 	if kind == "": return
+	if kind == "novel": held = Tome.make(self); add_child(held); return
 	if kind == "mug": held = Brew.make(); hand.add_child(held); return
 	held = Props.held(kind)
 	hand.add_child(held); var at: Variant = Fingers.place(kind); if at != null: held.transform = at if look.get("hero", false) else (at as Transform3D).scaled(Vector3.ONE * (.964 if look.sex == 0 else .88)); return

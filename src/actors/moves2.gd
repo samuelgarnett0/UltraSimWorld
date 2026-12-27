@@ -43,5 +43,15 @@ static func ctrl(n: String, t: float) -> Dictionary:
 			o.p = Vector3(0, -.44, .0 + .02 * rd); o.r0 = Vector3(-.02, 0, 0); o.r1 = Vector3(-.09 + .05 * rd, .02 * s, 0); o.r2 = Vector3(-.13 + .06 * rd, .02 * c, 0); o.look = Vector3(-.16 + .10 * rd, .06 * sin(w * 2.0) * busy - .10 * rd, .05 * rd)
 			o.FL = Vector3(-.11, 0, -.40); o.FR = Vector3(.12, 0, -.36); o.KL = Vector3(-.12, .8, -1); o.KR = Vector3(.12, .8, -1)
 			o.HR = Vector3(.115 + .012 * b, .775 + .008 * a, -.35 - .008 * b).lerp(Vector3(.055, .985, -.175), rd); o.HL = Vector3(-.115 + .012 * a, .775 + .008 * b, -.35 + .008 * a); o.PR = Vector3(.6, -1, .4); o.PL = Vector3(-.6, -1, .4)
+		"read": # a book in both hands, the eyes going down one page and up to the next, a page turned
+			var ln := fmod(t * 14.0, 1.0); var half := 0.0 if t < .42 else 1.0; var turn := smoothstep(.76, .82, t) * (1.0 - smoothstep(.93, .99, t)); var over := smoothstep(.81, .92, t)
+			o.p = Vector3(0, -.44, .02); o.r0 = Vector3(.06, 0, 0); o.r1 = Vector3(-.12 + .008 * sin(w * 3.0), 0, 0); o.r2 = Vector3(-.13 + .012 * sin(w * 3.0), 0, 0); o.look = Vector3(-.36 - .05 * fmod(t * 2.4, 1.0), lerpf(.05, -.05, half) + lerpf(.025, -.025, ln), .03)
+			o.FL = Vector3(-.10, 0, -.44); o.FR = Vector3(.12, 0, -.36); o.KL = Vector3(-.12, .8, -1); o.KR = Vector3(.12, .8, -1)
+			o.HR = Vector3(.130, .805, -.27).lerp(Vector3(lerpf(.09, -.03, over), .865 + .03 * sin(PI * over), -.27), turn); o.HL = Vector3(-.130, .805, -.27); o.PR = Vector3(.8, -1, .3); o.PL = Vector3(-.8, -1, .3)
+		"dine": # fork down to the plate, up, a chew and a look at whoever is opposite
+			var u := fmod(t * 2.0, 1.0); var up := smoothstep(.22, .42, u) * (1.0 - smoothstep(.54, .72, u)); var cut := sin(u * TAU * 5.0) * (1.0 - smoothstep(.14, .20, u)); var chat := smoothstep(.62, .72, t) * (1.0 - smoothstep(.90, 1.0, t))
+			o.p = Vector3(0, -.44, 0); o.r1 = Vector3(-.07 - .05 * up, 0, 0); o.r2 = Vector3(-.10 - .06 * up, .04 * s, 0); o.look = Vector3(-.26 + .16 * up + .20 * chat, .05 * s, .02 * c)
+			o.FL = Vector3(-.11, 0, -.36); o.FR = Vector3(.12, 0, -.42); o.KL = Vector3(-.12, .8, -1); o.KR = Vector3(.12, .8, -1)
+			o.HR = Vector3(.12, .815, -.33 + .012 * cut).lerp(Vector3(.075, .985, -.20), up); o.HL = Vector3(-.14, .80, -.31); o.PR = Vector3(.9, -.8, .3); o.PL = Vector3(-.8, -1, .4)
 	return o
 static func pose(n: String, t: float) -> Dictionary: return Brawl.solve(ctrl(n, t))
