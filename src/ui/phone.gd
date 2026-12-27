@@ -74,7 +74,7 @@ static func business(a: Acts) -> void:
 	var ks: Array = G.s.biz.keys()
 	if ks.is_empty(): await UI.note("Business", "You don't own one yet. Weymouth Savings on the St. Mary Street lists everything for sale. A burger van starts at %s." % G.gbp(DB.BIZ.van.price)); return
 	var it := []
-	for k in ks: it.append({t = DB.BIZ[k].name.to_upper(), right = G.gbp(G.s.biz[k].last), sub = "Yesterday's profit"})
+	for k in ks: it.append({t = str(Trades.deal(k).get("name", k)).to_upper(), right = G.gbp(G.s.biz[k].last), sub = "Yesterday's profit"})
 	var i := await UI.menu("Business", it, {hue = UI.ACID})
 	if i >= 0: await a.biz(ks[i])
 static func bag(a: Acts) -> void:
@@ -83,10 +83,12 @@ static func bag(a: Acts) -> void:
 		for k in G.s.inv: it.append({t = DB.GEAR[k][0].to_upper()})
 		for k in G.s.stash: if G.s.stash[k] > 0: it.append({t = DB.DRUGS[k][0].to_upper(), right = "x%d" % G.s.stash[k], col = Color("bff0bf")})
 		for k in G.s.loot: if G.s.loot[k] > 0: it.append({t = DB.LOOT[k][0].to_upper(), right = "x%d" % G.s.loot[k], sub = "Pawn it", col = Color("ffd9a8")})
-		it.append({t = "KITCHEN MEALS", right = str(int(G.s.food))})
+		it.append({t = "FOOD AT HOME", right = "%d things" % Pantry.stocked()})
+		if G.s.flags.has("binder") or not Cards.mine().is_empty(): it.append({t = "CARD ALBUM", right = "%d cards" % Cards.mine().size(), sub = "Worth about " + G.gbp(Cards.total()), col = Color("d8c8ff")})
 		var i := await UI.menu("Bag", it)
 		if i < 0: return
 		if i == 0: a.swap()
+		elif it[i].t == "CARD ALBUM": await Album.open()
 static func record() -> void:
 	var j: Dictionary = G.s.job; var r := [["Name", G.s.name], ["Job", "Unemployed" if j.id == "" else "%s, %s" % [DB.CAREERS[j.id].ranks[j.rank][0], DB.CAREERS[j.id].name]]]
 	if j.id != "": r.append(["Boss's opinion", "%d%%" % int(j.perf)])

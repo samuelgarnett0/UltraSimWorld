@@ -70,6 +70,17 @@ static func score(n: String) -> Dictionary:
 			return {len = 7.0, loop = true, keys = [
 				[.0, also(also(REST, W), also(POCKET_L, {hd = v(.0, .05, .0)}))], [.9, also(M, {hd = v(-.05, .02, .02)})], [1.9, also(M, {hd = v(-.03, .02, .02), ch = v(-.015, -.03, -.016)})],
 				[2.8, also(W, {hd = v(.12, .10, .0), ch = v(-.035, -.03, -.016)})], [3.8, also(W, {hd = v(.05, .22, .0), ra = v(.225, .975, -.130), rf = v(.0, -.65, -.75)})], [4.0, {ra = v(.225, .960, -.130), rf = v(.0, -.80, -.60)}], [4.2, {ra = v(.225, .975, -.130), rf = v(.0, -.65, -.75)}], [5.4, also(W, {hd = v(.0, -.16, .0), hp = v(-.004, -.012, .006), hr = v(.015, .02, .004)})]]}
+		"sip": # something with a drink in it: held at the ribs, up, tipped back, down again
+			var L := {ra = v(.150, 1.150, -.260), rp = v(.75, -.8, .3), rf = v(-.40, .06, -.91), rn = v(-.90, 0, .40), rc = v(.80, .80, .45)}; var U := {ra = v(.080, 1.482, -.168), rp = v(1, -.55, .15), rf = v(-.46, .28, -.84), rn = v(-.86, .02, .50), rc = v(.80, .80, .45)}
+			return {len = 5.6, loop = true, keys = [[.0, also(also(REST, L), {hd = v(-.06, .05, .0)})], [.85, also(U, {hd = v(.04, .0, .0)})], [1.25, also(U, {hd = v(.20, .0, .0), ch = v(.02, -.03, -.016), ra = v(.078, 1.512, -.160)})], [2.05, also(U, {hd = v(.22, .0, .0), ch = v(.02, -.03, -.016), ra = v(.078, 1.516, -.160)})],
+				[2.75, also(L, {hd = v(-.04, .06, .0), ch = v(-.045, -.03, -.016)})], [4.0, also(L, {hd = v(-.01, .22, .02), ra = v(.158, 1.140, -.250)})], [5.0, also(L, {hd = v(-.05, .10, .0)})]]}
+		"bite": # a pasty, a burger, an ice cream: up to the mouth, a bite, chew, look about
+			var L := {ra = v(.120, 1.215, -.245), rp = v(.75, -.8, .3), rf = v(-.52, .24, -.82), rn = v(-.80, .10, .55), rc = v(.62, .62, .35)}; var U := {ra = v(.078, 1.492, -.205), rp = v(1, -.55, .15), rf = v(-.55, .30, -.78), rn = v(-.80, .05, .58), rc = v(.62, .62, .35)}
+			return {len = 5.2, loop = true, keys = [[.0, also(also(REST, L), {hd = v(-.10, .03, .0)})], [.70, also(U, {hd = v(-.05, .0, .0)})], [.95, also(U, {hd = v(-.13, .0, .0), ch = v(-.055, -.03, -.016)})], [1.20, also(U, {hd = v(.03, .03, .03), ch = v(-.035, -.03, -.016)})], [1.75, also(L, {hd = v(.02, .10, .02)})],
+				[2.05, {hd = v(-.03, .11, .02)}], [2.35, {hd = v(.02, .12, .02)}], [2.65, {hd = v(-.03, .10, .02)}], [2.95, {hd = v(.02, .06, .01)}], [3.25, {hd = v(-.03, -.02, .0)}], [3.6, {hd = v(.01, -.10, .0)}], [4.4, {hd = v(-.06, -.04, .0)}]]}
+		"fork": # a plate or a tray in the left hand, the right goes to it and back up
+			var P := {la = v(-.075, 1.090, -.255), lp = v(-.8, -.5, .4), lf = v(.30, -.05, -.95), ln = v(.05, 1, -.05), lc = v(.20, .25, -.10)}; var D := {ra = v(.130, 1.225, -.330), rp = v(.9, -.4, .3), rf = v(-.62, -.42, -.66), rn = v(-.55, -.55, .62), rc = v(.85, .80, .50)}; var U := {ra = v(.100, 1.462, -.215), rp = v(1, -.5, .15), rf = v(-.70, .45, -.55), rn = v(-.60, .15, .78), rc = v(.85, .80, .50)}
+			return {len = 4.8, loop = true, keys = [[.0, also(also(also(REST, P), D), {hd = v(-.30, .02, .0), ch = v(-.07, -.03, -.016)})], [.35, {ra = v(.112, 1.205, -.335)}], [.95, also(U, {hd = v(-.06, .0, .0)})], [1.20, also(U, {hd = v(-.10, .0, .0)})], [1.75, also(D, {hd = v(-.06, .08, .0)})], [2.10, {hd = v(-.10, .10, .01)}], [2.45, {hd = v(-.05, .10, .01)}], [2.80, {hd = v(-.12, .04, .0)}], [3.4, {hd = v(-.28, .02, .0)}], [4.2, also(D, {hd = v(-.31, .02, .0)})]]}
 		"scan": # a checkout: left hand brings it off the belt and over the glass, right hand takes it and drops it in the bag
 			var K := []; var LR := {la = v(-.310, .950, -.235), lp = v(-.8, -.1, .8), lf = v(.12, -.16, -1), ln = v(.25, -1, .05), lc = v(.26, .34, -.10)}; var RR := {ra = v(.270, .965, -.225), rp = v(.8, -.1, .8), rf = v(-.10, -.25, -1), rn = v(-.35, -1, .05), rc = v(.34, .44, -.06)}
 			for j in 2:
@@ -228,7 +239,7 @@ static func arm(K: Dictionary, i := 0) -> Dictionary:
 	var o := solve(P); var sx := 1.0 if i == 0 else -1.0; var r := {}; for b in [5, 6, 7]: r[b + i * 3] = (o[b + i * 3] as Basis).get_euler()
 	r[5 + i * 3] -= v(0, 0, sx * .17); return r
 
-const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "till_lean", "till_phone", "till_glance", "till_cash", "till_up"]
+const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up"]
 static func into(lib: AnimationLibrary) -> void:
 	for n in CLIPS:
 		if lib.has_animation(n): lib.remove_animation(n)

@@ -68,6 +68,8 @@ const OWN := {chippy = [16500, 7, 520], offie = [13000, 5, 400], hardware = [170
 const HOURS := {club = [21, 28]}
 
 static func has(k: String) -> bool: return T.has(k) and T[k].has("look")
+static func label(k: String) -> String: ## what kind of place it is, for signs and lists
+	return {hair = "Hairdresser", toys = "Toy shop", surf = "Surf shop", music = "Record shop", optician = "Optician", sweets = "Sweet shop", flowers = "Florist", curry = "Curry house", pizza = "Pizzeria", icecream = "Ice cream parlour", chandler = "Ship's chandler", kipper = "Pub", grocer = "Greengrocer", pets = "Pet shop", books = "Bookshop", shoes = "Shoe shop", gallery = "Art gallery", antiques = "Antiques shop", white = "White goods store", brown = "Telly and hi-fi store", secondhand = "Second-hand furniture", charity = "Charity shop", cards = "Trading card shop", bookies = "Bookmaker's", tattoo = "Tattoo studio", amusements = "Amusements", diy = "DIY store"}.get(k, k.capitalize())
 static func uid(b: Dictionary) -> String: return "%s#%d" % [b.get("trade", ""), int(b.get("nth", 0))]
 static func staff(k: String, nth := 0) -> Array: ## who from the town works there: the first shop of a kind has the people written for it
 	return Cast.at(k) if nth == 0 else []

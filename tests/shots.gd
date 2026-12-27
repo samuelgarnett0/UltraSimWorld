@@ -76,6 +76,46 @@ func s_cops(w: World) -> void: await street(w); G.commit("Robbery", 6.0); G.s.hp
 func s_plan(w: World) -> void: # a shop from above
 	await street(w); w.live = true; await w.go_in(OS.get_environment("KEY"), w.town.places[OS.get_environment("KEY")], 0, -1, false, false); w.player.visible = false; var z := w.inside.size; var h := maxf(z.y * 1.25, z.x * .85); w.cam_over = [Transform3D(Basis(), World.IN + Vector3(0, h * 1.45, h * .95)).looking_at(World.IN + Vector3(0, 0, .2)), 38.0]
 	for n in 40: await get_tree().process_frame
+func s_store(w: World) -> void: # the half-screen shop. KEY: item to look at
+	await street(w); await w.go_in("bakery", {pos = Vector3(0, 0, 70), out = Vector3.BACK, name = "bakery", n = 0}, 0, -1, false, false); for i in 30: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw # a picture has to exist before it can be blurred
+	var s := Store.open("Portland Bakes", "Baked here since five this morning", UI.TEAL); var at := int(OS.get_environment("KEY")) if OS.has_environment("KEY") else 0
+	s.pick([{t = "Crusty white loaf", sub = "Eight slices, still warm", m = "loaf", right = "£2.40", tags = ["8 slices", "for the kitchen"], info = "Still warm. Goes in the cupboard at home."}, {t = "Cheese straw", sub = "The baker recommends them, repeatedly", m = "cheesestraw", right = "£1.60", tags = ["+12 food", "+5 fun"]}, {t = "Sausage roll", sub = "Flaky, hot, over too soon", m = "sausroll", right = "£2.20", tags = ["+22 food"]}, {t = "Belgian bun", sub = "Icing first or last, your choice", m = "icedbun", right = "£2.00"}, {t = "Cream tea for one", sub = "Scone, jam, cream, a pot of tea", m = "creamtea", right = "£5.80", tags = ["+30 food", "+14 fun", "25 min"]}, {t = "Celebration cake", sub = "Boxed up, for somebody you like", m = "cake", right = "£24.00", tags = ["gift"]}, {t = "Old sofa", sub = "Off the kerb", m = "f:sofa_tat", right = "£20.00", off = true}, {t = "Scooter", sub = "50cc", m = "bike:scoot", right = "£640.00"}], {at = at})
+	for i in 70: await get_tree().process_frame
+func s_buy(w: World) -> void: # any real counter. KEY="place|act|item index|taps before", taps as a,b,c
+	var K := OS.get_environment("KEY").split("|"); await street(w); G.s.cash = 64.2; for k in ["eggs", "milk", "butter", "cheese", "bread", "beans", "tomtin", "spag", "mince", "onion", "potato"]: Pantry.add(k, 1)
+	if K[0] == "home": await w.go_home(true)
+	else: await w.go_in(K[0], w.town.places.get(K[0], w.town.shops.filter(func(q): return q.k == K[0])[0] if not w.town.places.has(K[0]) else {}), 0, -1, false, false)
+	for i in 30: await get_tree().process_frame
+	if K[1] == "album": for i in 9: Cards.mine().append_array(Cards.pack())
+	if K[1] == "album" and K.size() > 2: Cards.mine().append([48, 1, 9.6, 0]); Cards.mine().append([54, 0, 9.0, 9])
+	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
+	match K[1]:
+		"album": Album.open()
+		"pack": Album.unwrap(Cards.pack().slice(0, 5) + [Cards.draw("r"), Cards.draw("h"), Cards.draw("s")])
+		"duel": 
+			for i in 3: Cards.mine().append_array(Cards.pack())
+			Album.duel()
+		_: w.acts.run(K[1], null)
+	for i in 50: await get_tree().process_frame
+	if K.size() > 2 and K[2] != "":
+		for c in UI.menus.get_children():
+			if c is Store: c._tap(int(K[2]))
+			elif c is Album and c.mode == "look": c.big = int(K[2]); c.tb = c.t
+			elif c is Album and c.mode == "pack": for i in 6: c.face[i] = c.t - 1.0
+			elif c is Album: c._play(1)
+	for i in (30 if K[1] == "duel" else 90): await get_tree().process_frame
+func s_bite(w: World) -> void: # eating and drinking, as a strip. KEY=model,model
+	await street(w); await w.go_in("chippy", w.town.places.chippy, 0, -1, false, false); w.player.global_position = World.IN + Vector3(0, 0, -.7); w.busyact = true; for i in 20: await get_tree().process_frame
+	var P := []
+	for k in OS.get_environment("KEY").split(","):
+		Bite.play(w, k, 4.4); var t := 0.0
+		for q in [.45, 1.15, 1.7, 3.0]:
+			while t < q: t += get_process_delta_time(); await get_tree().process_frame
+			P.append(await _snap())
+		while t < 4.8: t += get_process_delta_time(); await get_tree().process_frame
+	var n := OS.get_environment("KEY").split(",").size(); var z: Vector2i = P[0].get_size(); var W := Image.create(z.x * 4, z.y * n, false, P[0].get_format()); for i in P.size(): W.blit_rect(P[i], Rect2i(Vector2i.ZERO, z), Vector2i(i % 4 * z.x, i / 4 * z.y))
+	W.save_png("res://shots/bite_strip.png"); print("LOG strip")
 func s_rooms(w: World) -> void: # shop after shop from just inside the window, one picture each. KEY=bakery:0,charity:1
 	await street(w); UI.hud.visible = false; w.player.visible = false; var hd := OS.has_environment("HR"); G.s.min = float(OS.get_environment("HR")) * 60.0 if hd else 13.0 * 60.0
 	for q in OS.get_environment("KEY").split(","):

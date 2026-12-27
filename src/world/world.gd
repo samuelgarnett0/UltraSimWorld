@@ -90,7 +90,7 @@ func _sim(frame: float) -> void:
 		if not burgle.is_empty(): _burgle(dt)
 		if inside and not blocked() and inside.at_door(player.position - IN, player.velocity) and UI.pad.move.length() > .3: acts.run("exit", null)
 		if blocked(): break
-	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07; _context()
+	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07; _context(); Haul.tick(self)
 	_buttons()
 func _process(dt: float) -> void:
 	if not live: return
@@ -453,6 +453,9 @@ func _step_out() -> void: # hand to the handle, door swings away, off he goes
 	if inside == room: steps(at + Vector3(0, 0, 1.5), .95)
 func go_out() -> void:
 	if inside == null: return
+	if in_key == "costless" and acts.trade.count() > 0 and not await acts.trade.at_door():
+		if inside: player.position.z -= .9
+		return
 	busyact = true; await _step_out(); if inside == null: busyact = false; return
 	if inside.front == null or inside.front.rotation.y > -.01: Au.play("door")
 	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2

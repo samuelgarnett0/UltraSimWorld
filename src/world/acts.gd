@@ -5,8 +5,8 @@ extends Node
 const BURG_LVL := [1, 1, 12, 25, 40, 60, 60]
 const CHAT := [["Seagull had my entire battered sausage. Eye contact the whole time.", "Forty years I've lived here. It's always been about to get better."], ["You're from Gull Court? Christ. Is the lift still a toilet?"], ["Hopkins still teaching up the college? He told my brother he'd be dead by thirty. He's a dentist."], ["Don't go down Gallows Lane after dark. Actually, don't go down it before dark either."], ["They've put the parking up to four quid an hour. FOUR. For Weymouth."], ["My nan won eight grand at the Gilded Gull. Then she lost eleven."], ["Is it raining? I can't tell any more. I think it's just the air."], ["Everyone's skint. Everyone. Except whoever's buying all those bloody villas."], ["You've got a kind face. Tired as fuck, but kind."], ["Second home, that one. And that one. And that one. Lights off till August."], ["I did a degree at forty-six. Best thing I ever did. Apart from leaving Keith."], ["If you see Clive the copper, tell him the mannequin sends its regards."]]
 const HOUSES := {"terrace": "Two up, two down, one drain", "semi": "Room to swing a medium cat"}
-var w: World; var doors: Doors; var views: Viewings
-func _ready() -> void: doors = Doors.new(); doors.w = w; doors.acts = self; w.add_child.call_deferred(doors); views = Viewings.new(); views.w = w; w.add_child.call_deferred(views)
+var w: World; var doors: Doors; var views: Viewings; var trade: Trading
+func _ready() -> void: trade = Trading.new(); trade.w = w; trade.acts = self; doors = Doors.new(); doors.w = w; doors.acts = self; w.add_child.call_deferred(doors); views = Viewings.new(); views.w = w; w.add_child.call_deferred(views)
 
 func run(act: String, d) -> void:
 	if w.busyact: return
@@ -51,7 +51,6 @@ func _do(act: String, d) -> void:
 		"shiftend": await shiftend()
 		"shiftlog": await shiftlog()
 		"bedsits": await bedsits()
-		"shop": await shop(a)
 		"class": await class_()
 		"enrol": await enrol()
 		"exam": await exam()
@@ -74,7 +73,6 @@ func _do(act: String, d) -> void:
 		"wash":
 			if G.pay(4): G.s.needs.hygiene = minf(100, G.s.needs.hygiene + 25); await UI.pass_time("Watching your pants go round", 45)
 		"style": await style(a)
-		"furnhelp": await UI.note("Furniture", "Buy it from your own front room: go home, tap DECORATE, pick something and drag it where you want. Better beds rest you faster, better kitchens cook better, and a nice room lifts your mood while you sleep.")
 		"estate": await estate()
 		"portfolio": await portfolio()
 		"bank": await bank()
@@ -83,18 +81,16 @@ func _do(act: String, d) -> void:
 		"relax": await relax(a)
 		"washself":
 			var fine: float = DB.FURN[a][5]; G.s.needs.hygiene = 100.0; G.s.needs.fun = minf(100, G.s.needs.fun + fine * .4); Au.play("good"); await UI.pass_time("Having a wash" if fine < 10 else "A long, smug bath", 20 + fine * .6, {hygiene = 0.0})
-		"cook": await cook(a)
 		"safe": await safe()
 		"decorate": await Deco.open(w)
 		"map": await MapView.open(w)
 		"telly": await telly()
-		"fridge": await fridge()
-		"phoneshop": await phoneshop()
-		"bikeshop": await bikeshop()
 		"paper": if G.s.flags.get("paper", -1) == int(G.s.day) or G.pay(1.2): G.s.flags.paper = int(G.s.day); await Ads.open(w, false)
 		"geton": w.rides.hop_on(); UI.pad.tip("Steer with your left thumb. Hold RUN to go flat out.", 4)
 		"getoff": w.rides.hop_off()
 		"phone": await Phone.open(self)
+		"aboutbiz": await biz(a if DB.BIZ.has(a) else str(w.in_place.get("uid", a)))
+		_: await trade.run(p[0], a, d)
 
 func swap() -> void:
 	var o := [""]
@@ -112,7 +108,7 @@ func shiftend() -> void: ## the last hour of the first shift, three ways to play
 		1: await UI.pass_time("Clocking out", 5)
 		2:
 			var sc := await Mini.play("pick", {title = "Look natural"}); G.add_xp("stealth", 30 + 40 * sc); await UI.pass_time("Clocking out, slowly", 10)
-			if sc > .45: G.s.food += 2; G.earn(14.0, true); log.append(["In your coat", "2 shops and £14"]); log.append(["Anyone notice?", "No"])
+			if sc > .45: Pantry.give({bread = 8, cheese = 5, eggs = 6}); G.earn(14.0, true); log.append(["In your coat", "Bread, cheese, eggs and £14"]); log.append(["Anyone notice?", "No"])
 			else: j.perf = maxf(0, j.perf - 20); log.append(["In your coat", "One bruised pear"]); log.append(["Anyone notice?", "Your manager"])
 	G.earn(snappedf(pay, .01), false, true); j.worked = G.s.day; G.s.flags.clocked = true; log.push_front(["Pay (into bank)", snappedf(pay, .01)]); log.append(["Boss's opinion", "%d%%" % int(j.perf)])
 	await UI.report("Shift done", log, UI.TEAL, "Friday night. Two days before the beep starts again."); G.check_goals(); await w.go_out()
@@ -245,41 +241,6 @@ func board() -> void:
 	await UI.menu("Rankings", it, {hue = UI.TEAL, sub = "Study, classes and passed exams all score. Everyone else is trying too."})
 
 # ---------------------------------------------------------------- shops and food
-func shop(place: String) -> void:
-	while true:
-		var it := []; var ids := []
-		var disc := .75 if place == "costless" and G.s.friends.priya[0] >= 4 else 1.0
-		for k in DB.FOOD:
-			var f: Array = DB.FOOD[k]
-			if f[4] == place: ids.append(k); it.append({t = f[0].to_upper(), sub = "%s for your kitchen. In the cupboard: %d" % ["Five meals" if k == "shop" else "Two meals", G.s.food] if k in ["shop", "beans"] else ("Fills you %d, cheers you %d" % [f[2], f[3]] if f[2] > 0 else "Cheers you %d" % f[3]), right = G.gbp(f[1] * disc)})
-		for k in DB.GEAR:
-			var g: Array = DB.GEAR[k]
-			if g[2] == place: ids.append(k); it.append({t = g[0].to_upper(), sub = "Owned" if G.s.inv.has(k) else ("Weapons level %d to swing it" % g[3] if g[4] > 0 else "Harder to recognise. Harder to explain."), right = G.gbp(g[1]), off = G.s.inv.has(k)})
-		var nm: String = w.in_place.get("name", "Shop"); var i := await UI.menu(nm, it, {hue = UI.TEAL if place in ["costless", "cafe"] else UI.CORAL, sub = "Cash %s   Bank %s" % [G.gbp(G.s.cash), G.gbp(G.s.bank)]})
-		if i < 0: return
-		var k: String = ids[i]
-		if DB.GEAR.has(k):
-			if G.pay(DB.GEAR[k][1]): G.s.inv[k] = 1; UI.toast("Bought: " + DB.GEAR[k][0])
-			continue
-		if not G.pay(DB.FOOD[k][1] * disc): continue
-		if k in ["shop", "beans"]: G.s.food += 5 if k == "shop" else 2; UI.toast("Kitchen stocked: %d meals" % G.s.food); continue
-		var f: Array = DB.FOOD[k]; G.s.needs.hunger = minf(100, G.s.needs.hunger + f[2]); G.s.needs.fun = minf(100, G.s.needs.fun + f[3]); G.s.hp = minf(100, G.s.hp + f[2] * .2)
-		if place == "vape": G.advance(5); UI.toast("Smells of a sweet shop on fire."); continue
-		if k in ["coffee", "energy", "teac"]: G.s.needs.energy = minf(100, G.s.needs.energy + 14)
-		if k in ["pint", "half", "cans", "wine"]: G.s.needs.social = minf(100, G.s.needs.social + 10); G.s.needs.energy -= 4
-		if f[2] > 15: G.s.stats.meals += 1
-		G.advance(12); UI.toast(["Hits the spot.", "Tastes of vinegar and hope.", "You barely chewed.", "Worth every penny. Nearly."].pick_random())
-func fridge() -> void:
-	while true:
-		var it := []
-		if G.s.beer > 0: it.append({t = "DRINK THE BEER", sub = "The only thing in there" if G.s.food <= 0 else "Still warm"})
-		it.append({t = "COOK SOMETHING", sub = "Ingredients for %d meals" % G.s.food if G.s.food > 0 else "Nothing to cook with", off = G.s.food <= 0}); it.append({t = "MARK FRESH & SAVE ON THE MAP", sub = "A weekly shop is £18 and makes five meals"})
-		var i := await UI.menu("Fridge", it, {hue = UI.TEAL, w = .56, look = G.s.look, info = "You need to do a food shop." if G.s.food <= 0 else "", sub = ("One beer, one light bulb." if G.s.beer > 0 else "One light bulb.") if G.s.food <= 0 else "%d meals' worth in here." % G.s.food})
-		if i < 0: return
-		match it[i].t:
-			"DRINK THE BEER": G.s.beer = 0; G.s.needs.fun = minf(100, G.s.needs.fun + 10); G.advance(12); UI.toast("Warm. The fridge might be on its way out too.")
-			"COOK SOMETHING": await cook("kitchen_s"); return
-			_: var p: Vector3 = w.town.places.costless.pos; G.s.flags.wp = [p.x, p.z]; UI.toast("Fresh & Save is on your map", UI.TEAL); return
 func telly() -> void:
 	var free := Folk.perk("builder"); var i := await UI.menu("Broken telly", [{t = "MEND IT YOURSELF", sub = "Fiddly. You'll want Repair level 4", right = "LV 4", off = G.lvl("repair") < 4}, {t = "TAKE IT APART AND LEARN", sub = "Teaches you Repair. Once a day", off = G.s.flags.get("tinker", -1) == int(G.s.day)}, {t = "RING A HANDYMAN", sub = "A mate's doing it for nothing" if free else "Costs more than the telly did", right = "FREE" if free else "£65"}, {t = "WATCH IT ANYWAY", sub = "It's a black screen. There's a face in it. It's yours."}], {hue = UI.NAVY.lightened(.2), w = .6, sub = "Twenty-four inches, bought for £15, dead by Tuesday"})
 	match i:
@@ -291,33 +252,6 @@ func telly() -> void:
 		2: if free or G.pay(65): await UI.pass_time("A man called Keith, and his van", 90); await _telly_on()
 		3: G.s.needs.fun = minf(100, G.s.needs.fun + 2); G.advance(15); UI.toast("Not much on tonight.")
 func _telly_on() -> void: G.s.flags.telly = 1; Au.play("good"); await UI.splash("It works", "Four channels and a slight hum", UI.TEAL, 1.8); await w.rebuild_home()
-func phoneshop() -> void:
-	const P := [["PEBBLE 1", "Brick. Calls, texts, a map", 0], ["GULL 5, REFURBISHED", "Smartphone: app store, SwapShop, HomeFinder", 95], ["GULL 12 PRO", "Smartphone: twice the small ads, better pay from gigs", 540]]
-	while true:
-		var it := []
-		for n in 3: it.append({t = P[n][0], sub = P[n][1], right = "YOURS" if n == int(G.s.phone) else (G.gbp(P[n][2]) if n > int(G.s.phone) else ""), off = n <= int(G.s.phone), tick = n == int(G.s.phone)})
-		var i := await UI.menu("Phone Home", it, {hue = UI.BLUE, look = G.s.look, anim = "phone", w = .6, sub = "New, used, and dropped in a toilet once"})
-		if i < 0: return
-		if i > int(G.s.phone) and G.pay(P[i][2]): G.s.phone = i; Au.play("good"); await UI.splash("New phone", "Open it and look in the app store", UI.TEAL, 2.0)
-func bikeshop() -> void:
-	const P := [["bike", 125, "Steady, quiet, never needs charging"], ["scoot", 330, "No pedalling. Quick off the mark"], ["bike2", 480, "The fastest thing here without a number plate"]]
-	while true:
-		var own: Dictionary = G.s.ride; var it := []
-		for q in P: it.append({t = (Rides.KIND[q[0]][0] as String).to_upper(), sub = q[2], right = "YOURS" if own.get("k", "") == q[0] else G.gbp(q[1]), off = own.get("k", "") == q[0]})
-		var i := await UI.menu("Tyred & Emotional", it, {hue = UI.TEAL, w = .6, sub = "Bikes and scooters. We take your old one in part exchange" if not own.is_empty() else "Bikes and scooters. Helmets are encouraged"})
-		if i < 0: return
-		var off := 0.0
-		for q in P: if q[0] == own.get("k", ""): off = q[1] * .4
-		if not G.pay(P[i][1] - off): continue
-		var o: Vector3 = w.in_place.get("out", Vector3.FORWARD); var p: Vector3 = w.in_place.pos + o * 1.5 + Vector3(-o.z, 0, o.x) * 1.4; Rides.give(P[i][0], p); w.rides.refresh(); G.check_goals(); await UI.note("It's yours", "The %s is parked outside. Walk up to it and tap GET ON. It stays wherever you leave it." % (Rides.KIND[P[i][0]][0] as String).to_lower()); return
-func cook(item: String) -> void:
-	if G.s.food <= 0: await UI.note("Nothing to cook", "The cupboards are empty. You need to do a food shop: Fresh & Save sells a weekly shop for £18, which makes five meals."); return
-	var it := []
-	for c in DB.COOK: it.append({t = c[0].to_upper(), sub = "Fills %d, fun %d" % [c[2], c[3]], right = "LV %d" % c[1], off = G.lvl("cooking") < c[1]})
-	var i := await UI.menu("Cook", it, {sub = "Ingredients for %d meals" % G.s.food})
-	if i < 0: return
-	var c: Array = DB.COOK[i]; var sc := await Mini.play("fry", {rounds = 3, title = c[0], zone = .24 + DB.FURN[item][5] * .003}); G.s.food -= 1; var k: float = .5 + sc * .6 + DB.FURN[item][5] * .004
-	G.s.needs.hunger = minf(100, G.s.needs.hunger + c[2] * k); G.s.needs.fun = minf(100, G.s.needs.fun + c[3] * k); G.s.stats.meals += 1; G.add_xp("cooking", 26 + 34 * sc + i * 14); await UI.pass_time("Cooking " + (c[0] as String).to_lower(), 35 + i * 14)
 func style(kind: String) -> void: await Wardrobe.open(w, kind != "home", kind == "hair")
 func pawn() -> void:
 	if not (G.s.flips as Array).is_empty(): await Ads.sell(.8)
@@ -463,15 +397,16 @@ func car(it: Node3D) -> void:
 	else: w.crime("Carjacking", 2.4, 34); w.panic(c.global_position, 20)
 	c.owned = c == w.my_car; w.enter(c); G.add_xp("driving", 20)
 func holdup(k: String) -> void:
-	var need: int = {offie = 1, chippy = 15, cafe = 15, kebab = 15, pawn = 30, bank = 50}.get(k, 1)
+	var hd := Trades.hold(k); if hd.is_empty(): UI.toast("Nothing in the till worth having.", UI.MUTE); return
+	var uid := str(w.in_place.get("uid", k)); var need: int = hd[0]
 	if G.lvl("holdups") < need: await UI.note("Bit ambitious", "You need Hold-ups level %d for this place. Muggings and corner shops first." % need, UI.CORAL); return
 	if G.s.weapon == "": await UI.note("With what?", "You'd be robbing them with your personality. Equip a weapon first.", UI.CORAL); return
-	if G.s.flags.get("h_" + k, -9) > G.s.day - 5: await UI.note("Already done", "They've got a baseball bat under the counter now and it's got your name on it.", UI.CORAL); return
+	if G.s.flags.get("h_" + uid, -9) > G.s.day - 5: await UI.note("Already done", "They've got a baseball bat under the counter now and it's got your name on it.", UI.CORAL); return
 	if not await UI.yes("Hold-up", "Fear opens the till. Too little and they hit the alarm, too much and they freeze. The police WILL come.", "HANDS UP", "BACK OUT", UI.CORAL): return
-	G.s.flags["h_" + k] = G.s.day
+	G.s.flags["h_" + uid] = G.s.day
 	if w.inside.people.size() > 0: for p in w.inside.people: p.play("handsup")
-	await UI.splash("Nobody move", "Till. Bag. Now.", UI.CORAL, 1.0); var sc := await Mini.play("till", {secs = 9.0 + G.lvl("holdups") * .05, zone = .24 + G.lvl("holdups") * .002}); var base: float = {offie = 220, chippy = 420, cafe = 420, kebab = 420, pawn = 1300, bank = 7800}.get(k, 200)
-	G.earn(snappedf(base * (.2 + sc * 1.1), 1), true); G.s.stats.holdups += 1; G.add_xp("holdups", 90 + base * .10); G.commit("Armed robbery", {offie = 3.2, bank = 7.0}.get(k, 4.4)); await w.go_out(); UI.pad.tip("RUN. Lose them, then lie low.", 5); w.cop_cd = 2.0
+	await UI.splash("Nobody move", "Till. Bag. Now.", UI.CORAL, 1.0); var sc := await Mini.play("till", {secs = 9.0 + G.lvl("holdups") * .05, zone = .24 + G.lvl("holdups") * .002}); var base: float = hd[1]
+	G.earn(snappedf(base * (.2 + sc * 1.1), 1), true); G.s.stats.holdups += 1; G.add_xp("holdups", 90 + base * .10); G.commit("Armed robbery", hd[2]); await w.go_out(); UI.pad.tip("RUN. Lose them, then lie low.", 5); w.cop_cd = 2.0
 
 # ---------------------------------------------------------------- court and prison
 func court() -> void:
@@ -567,12 +502,14 @@ func portfolio() -> void:
 func bizlist() -> void:
 	while true:
 		var ks := DB.BIZ.keys(); var it := []
-		for k in ks: var b: Dictionary = DB.BIZ[k]; it.append({t = b.name.to_upper(), sub = b.blurb if G.lvl("business") >= b.lvl else "Needs Business level %d" % b.lvl, right = "YOURS" if G.s.biz.has(k) else G.gbp(G.biz_price(k)), off = G.lvl("business") < b.lvl, tick = G.s.biz.has(k)})
+		for q in w.town.shops: if not q.k in ["empty", "station", "lighthouse"] and not Trades.deal(q.uid).is_empty() and not DB.BIZ.has(q.k): ks.append(q.uid)
+		ks.sort_custom(func(x, y): return G.biz_price(x) < G.biz_price(y))
+		for k in ks: var b := Trades.deal(k); it.append({t = b.name.to_upper(), sub = b.blurb if G.lvl("business") >= b.lvl else "Needs Business level %d" % b.lvl, right = "YOURS" if G.s.biz.has(k) else G.gbp(G.biz_price(k)), off = G.lvl("business") < b.lvl, tick = G.s.biz.has(k)})
 		var i := await UI.menu("Businesses", it, {hue = UI.ACID, w = .66, sub = "Profit lands in the bank every midnight."})
 		if i < 0: return
 		await biz(ks[i])
 func biz(k: String) -> void:
-	var d: Dictionary = DB.BIZ[k]
+	var d := Trades.deal(k); if d.is_empty(): await UI.note("Not for sale", "This one isn't going anywhere.", UI.BLUE); return
 	if not G.s.biz.has(k):
 		if G.lvl("business") < d.lvl: await UI.note(d.name, "Needs Business level %d. The library has books on it." % d.lvl); return
 		if await UI.yes(d.name, "%s\n\n%s buys it. Typical takings about %s a day before costs." % [d.blurb, G.gbp(G.biz_price(k)), G.gbp(d.base)], "BUY IT", "NOT YET", UI.ACID) and G.pay(G.biz_price(k)):

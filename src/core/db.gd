@@ -150,7 +150,7 @@ const RIVALS := ["Beatrix Holloway", "Kwame Mensah", "Imogen Thistlewood", "Rhys
 
 const GOALS := [ # id, path, title, description, waypoint, reward cash, check expression
 	["clockout", "STORY", "Finish Shift at Supermarket", "Stock final produce aisle or Clock Out at the Till", "costless", 0, "int(s.flags.get('onshift', -1)) != s.day or s.flags.has('clocked')"],
-	["foodshop", "STORY", "Do a food shop", "There's one beer in your fridge. Buy a weekly shop at Fresh & Save, then cook at home.", "costless", 10, "s.food >= 2 or s.stats.meals >= 3"],
+	["foodshop", "STORY", "Do a food shop", "There's one beer in your fridge. Fill a basket at Fresh & Save, pay at the till, then cook at home.", "costless", 10, "s.flags.has('shopped')"],
 	["wheels", "STORY", "Get some wheels", "Tyred & Emotional sells bikes and scooters. There are cheaper ones in the Weymouth Echo.", "cycles", 0, "not s.ride.is_empty()"],
 	["eat", "STORY", "Something hot", "Eat or cook a meal.", "chippy", 5, "s.stats.meals >= 1"],
 	["friend", "STORY", "Somebody to talk to", "Rank up a friendship. Try Priya at Fresh & Save or Dazza outside Gull Court.", "flat", 25, "best_friend() >= 1"],

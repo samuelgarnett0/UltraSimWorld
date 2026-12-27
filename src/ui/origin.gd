@@ -40,7 +40,7 @@ static func give(r: Dictionary) -> void:
 		"nan": G.s.flags.nan = 35
 		"picks": G.s.inv.lockpick = 1
 		"bat": G.s.inv.bat = 1; G.s.inv.balaclava = 1
-		"meals": G.s.food = int(G.s.food) + 8
+		"meals": Pantry.basics(2); Pantry.give({tea = 10})
 
 class Card extends Control: ## the page behind each question
 	var n := 0; var of := 1; var q := ""; var t := 0.0; var res := {}

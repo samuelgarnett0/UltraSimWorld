@@ -74,7 +74,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 
 func _new_day() -> void:
 	s.day += 1
-	if int(s.day) % 3 == 0 and Folk.perk("fisher"): s.food = int(s.food) + 1; say("Fresh fish left on your doorstep")
+	if int(s.day) % 3 == 0 and Folk.perk("fisher"): Pantry.give({fish = 1}); say("Fresh fish left on your doorstep")
 	Groom.grow(s.hair); Groom.wear(s.look, s.hair)
 	var rep := {lines = []}
 	var yesterday := weekday(s.day - 1)
@@ -83,8 +83,8 @@ func _new_day() -> void:
 		rep.lines.append(["Missed your shift at %s" % DB.CAREERS[s.job.id].name, 0.0])
 		if s.job.missed >= 3: rep.lines.append(["SACKED from %s" % DB.CAREERS[s.job.id].name, 0.0]); s.job = {id = "", rank = 0, perf = 0.0, worked = -1, missed = 0}
 	for k in s.biz:
-		var r := biz_day(k); rep.lines.append([DB.BIZ[k].name, r.profit]); s.bank += r.profit
-		if r.clean > 0: rep.lines.append(["Laundered through " + DB.BIZ[k].name, r.clean]); s.bank += r.clean; s.dirty -= r.clean; s.stats.laundered += r.clean
+		var r := biz_day(k); rep.lines.append([Trades.deal(k).get("name", k), r.profit]); s.bank += r.profit
+		if r.clean > 0: rep.lines.append(["Laundered through " + Trades.deal(k).get("name", k), r.clean]); s.bank += r.clean; s.dirty -= r.clean; s.stats.laundered += r.clean
 	if weekday() == 0: # weekly bills on Monday
 		if s.home < 0: _bill(rep, "Rent, Flat 2B", s.rent_due)
 		for id in s.props:
@@ -181,7 +181,7 @@ func jail(v: Dictionary) -> Array:
 	if v.days > 0 and s.job.id != "": lost.append("your job at " + DB.CAREERS[s.job.id].name); s.job = {id = "", rank = 0, perf = 0.0, worked = -1, missed = 0}
 	if v.days >= 20 and s.course.id != "": lost.append("your place at college"); s.course = {id = "", done = 0, score = 0.0}
 	if v.days >= 25 and s.stats.laundered > 500:
-		if s.biz.size() > 0: var k = s.biz.keys()[-1]; lost.append(DB.BIZ[k].name + " (proceeds of crime)"); s.biz.erase(k)
+		if s.biz.size() > 0: var k = s.biz.keys()[-1]; lost.append(Trades.deal(k).get("name", k) + " (proceeds of crime)"); s.biz.erase(k)
 		elif s.props.size() > 0:
 			var id = s.props.keys()[-1]; lost.append(s.props[id].addr + " (proceeds of crime)"); s.props.erase(id); if str(s.home) == str(id): s.home = -1
 	s.record += v.sev; s.stats.arrests += 1; charges.clear(); wanted = 0.0; wanted_change.emit()
@@ -208,9 +208,9 @@ func buy_home(b: Dictionary, mortgage: bool) -> bool:
 	s.props[str(b.id)] = {addr = b.addr, price = p, mort = p - up, let = false, tier = b.tier, kind = b.kind}
 	if s.home < 0: s.home = b.id
 	check_goals(); save(); return true
-func biz_price(k: String) -> float: return DB.BIZ[k].price * (.85 if k == "club" and s.friends.vinny[0] >= 5 else 1.0)
+func biz_price(k: String) -> float: return float(Trades.deal(k).get("price", 0.0)) * (.85 if k == "club" and s.friends.vinny[0] >= 5 else 1.0)
 func biz_day(k: String) -> Dictionary:
-	var d: Dictionary = DB.BIZ[k]; var b: Dictionary = s.biz[k]
+	var d := Trades.deal(k); var b: Dictionary = s.biz[k]
 	var want := clampf(1.35 - (b.price - 1.0) * 1.1, .15, 1.6) # dearer prices thin the crowd
 	var q: float = .55 + b.staff * .22 + b.upg * .2 + lvl("business") * .006 + (.25 if "deg_bus" in s.quals else 0.0)
 	var rev: float = d.base * want * b.price * q * randf_range(.8, 1.2) * (1.25 if weekday(s.day - 1) >= 4 else 1.0) * (1.0 + b.ads * .22)
@@ -282,6 +282,7 @@ func load_save() -> bool:
 		if d.has(k):
 			if b[k] is Dictionary and d[k] is Dictionary and k in ["needs", "stats", "stash", "job", "course", "friends"]: b[k].merge(d[k], true)
 			else: b[k] = d[k]
+	for k in d: if not b.has(k): b[k] = d[k]
 	var fit: Dictionary = d.look.get("fit", {}) if d.get("look") is Dictionary else {}; b.look = Look.lead(); if not fit.is_empty(): b.look.fit = fit
 	b.hair = Groom.fresh().merged(d.hair, true) if d.get("hair") is Dictionary else Groom.fresh(); Groom.wear(b.look, b.hair)
 	b.name = "Aethel" # one lead character: older saves carry on as him
@@ -297,7 +298,12 @@ func load_save() -> bool:
 	if int(d.get("v", 1)) < 3 and not b.furn.is_empty(): # homes were redrawn: old furniture is refunded and the place comes furnished
 		for id in b.furn: for it in b.furn[id]: if DB.FURN.has(it[0]): b.bank += float(DB.FURN[it[0]][1])
 		b.furn = {}
+	if d.has("food") and int(d.food) > 0 and not d.has("larder"): b.larder = {}; b.larder_from = int(d.food); b.food = 0
+	for k in ["larder", "tubs", "snacks", "gifts"]: if b.get(k) is Dictionary: for q in b[k]: b[k][q] = int(b[k][q])
+	if b.furn.get("-2") is Array: for it in b.furn["-2"]: if it[0] == "kitchen_s": it[0] = "kitchen_f"
 	b.v = SAVE_V
-	s = b; wanted = 0.0; charges.clear(); return true
+	s = b; wanted = 0.0; charges.clear()
+	if int(s.get("larder_from", 0)) > 0: Pantry.basics(int(s.larder_from)); s.erase("larder_from")
+	return true
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED and running: save()

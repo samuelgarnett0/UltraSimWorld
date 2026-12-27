@@ -36,6 +36,7 @@ static func kit() -> Array:
 	return G.s.kit
 static func known(id: String) -> bool: return R[id][8] == "" or id in G.s.get("recipes", []) or (R[id][8] as String) in G.s.get("books", [])
 static func add(k: String, n := 1) -> void: var b := box(); b[k] = int(b.get(k, 0)) + int(ING[k][2]) * n
+static func tub(k: String, n := 1) -> void: var t: Dictionary = G.s.get("tubs", {}); t[k] = int(t.get(k, 0)) + n; G.s.tubs = t
 static func give(d: Dictionary) -> void: var b := box(); for k in d: b[k] = int(b.get(k, 0)) + int(d[k])
 static func furn() -> Array: ## what stands in the kitchen of the place you are in
 	return G.world.inside.layout.map(func(it): return it[0]) if G.world and G.world.inside else []

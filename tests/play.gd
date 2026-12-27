@@ -112,15 +112,15 @@ func t_interiors() -> void:
 			ok(got, "%s: can use %s" % [k, p.label])
 	for t in 7:
 		await w.go_in("home", w.town.places.flat, t, -2 if t == 0 else t, false, false); await get_tree().process_frame
-		for need in ["sleep", "cook", "washself", "relax"]: ok(w.inside.pts.any(func(p): return p.act.begins_with(need)), "home tier %d has %s" % [t, need])
+		for need in ["sleep", "cook", "washself", "relax"]: ok(w.inside.pts.any(func(p): return p.act.begins_with(need) or (need == "relax" and p.act.begins_with("telly"))), "home tier %d has %s" % [t, need])
 	await w.go_out(); ok(w.inside == null and w.town.visible, "leaves")
 func t_honest() -> void:
 	w.start(false); G.s.min = 8.8 * 60; await w.go_in("costless", w.town.places.costless); var b: float = G.s.bank
 	await act("work:retail", null, [.9]); ok(G.s.stats.shifts == 1, "shift counted"); ok(G.s.bank > b + 50, "wages", G.s.bank); ok("shift1" in G.s.goals, "first goal", G.s.goals); ok(G.h() > 14 and G.h() < 16, "time passed", G.clock())
-	await act("work:retail"); ok(G.s.stats.shifts == 1, "one shift a day"); G.s.needs.hunger = 30.0; await act("shop:costless", null, [0]); ok(G.s.needs.hunger > 50, "eats", G.s.needs.hunger); ok(G.s.stats.meals == 1, "meal counted")
+	await act("work:retail"); ok(G.s.stats.shifts == 1, "one shift a day"); G.s.needs.hunger = 30.0; await act("shop:cafe", null, [1]); ok(G.s.needs.hunger > 50, "eats", G.s.needs.hunger); ok(G.s.stats.meals == 1, "meal counted")
 	await act("friend:priya", null, [0, 0]); ok(G.s.friends.priya[0] == 1, "friend rank", G.s.friends.priya); await act("sleep:bed1", null, [0]) if false else null
 	await w.go_home(); await act("sleep:bed1", null, [0]); ok(G.s.day == 1 and absf(G.h() - 7) < .2, "sleeps to morning", [G.s.day, G.clock()]); ok(G.s.needs.energy > 60, "rested", G.s.needs.energy)
-	G.s.food = 2; await act("cook:kitchen", null, [0, .8]); ok(G.s.food == 1 and G.lvl("cooking") > 1, "cooks", G.lvl("cooking")); await act("washself:shower"); ok(G.s.needs.hygiene > 95, "washes")
+	Pantry.give({bread = 4, beans = 2}); await act("cook:kitchen", null, [0, .8]); ok(int(Pantry.box().beans) == 1 and float(G.s.xp.get("cooking", 0)) > 20, "cooks", G.s.xp); await act("washself:shower"); ok(G.s.needs.hygiene > 95, "washes")
 	var x: float = G.s.xp.get("academics", 0.0); await act("library", null, [0, 1.0]); ok(G.s.xp.academics > x + 60, "studies", G.s.xp.academics); G.s.needs.energy = 90.0
 	await act("enrol", null, [0]); ok(G.s.course.id == "gcse", "enrols")
 	for i in 4: G.s.min = 600.0; await act("class", null, [1.0]); G.s.day += 1; G.s.needs.energy = 90.0
@@ -443,7 +443,7 @@ func t_opening() -> void:
 
 func t_newbits() -> void: ## the empty flat, phones, bikes, small ads, people and what they think of you
 	w.start(false); G.s.cash = 5000; await w.go_home(true); var L: Array = w.inside.pts.map(func(q): return q.act)
-	ok(w.inside.pts.any(func(q): return q.act == "fridge") and "telly:tv1" in L and L.any(func(q): return (q as String).begins_with("sleep")) and L.any(func(q): return (q as String).begins_with("washself")), "flat: fridge, dead telly, bed and wash", L); ok(G.s.food == 0 and G.s.beer == 1, "one beer, no food")
+	ok(w.inside.pts.any(func(q): return q.act == "fridge") and "telly:tv1" in L and L.any(func(q): return (q as String).begins_with("sleep")) and L.any(func(q): return (q as String).begins_with("washself")), "flat: fridge, dead telly, bed and wash", L); ok(Pantry.stocked() == 0 and G.s.beer == 1, "one beer, no food")
 	for q in w.inside.pts: # every point can be reached
 		var got := false
 		for a in 16: var v: Vector3 = q.pos + Vector3(cos(a * TAU / 16), 0, sin(a * TAU / 16)) * q.r * .8; w.player.position = World.IN + v; w._context(); if w.ctx_acts.any(func(c): return c[1] == q.act): got = true; break
@@ -455,7 +455,7 @@ func t_newbits() -> void: ## the empty flat, phones, bikes, small ads, people an
 		elif k == "cycles": await act("bikeshop", null, [0]); ok(G.s.ride.get("k", "") == "bike", "bought a bike", G.s.ride)
 		elif k == "news": await act("paper", null, [0, -1]); ok(G.s.ads_paper.l.size() > 2, "paper has ads")
 		if k not in ["phones", "cycles"]: G.s.needs.hunger = 10.0; await act("shop:" + k, null, [0, 1, 2, -1]); ok(k in ["vape", "costless"] or G.s.needs.hunger > 11.0, "ate at " + k, G.s.needs.hunger)
-	await w.go_out(); w.rides.refresh(); w.place(w.rides.global_position + Vector3(.8, .2, 0)); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "geton"), "button to get on", w.ctx_acts.map(func(c): return c[1]))
+	w.acts.trade.basket = {}; await w.go_out(); w.rides.refresh(); w.place(w.rides.global_position + Vector3(.8, .2, 0)); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "geton"), "button to get on", w.ctx_acts.map(func(c): return c[1]))
 	w.place(Vector3(-2, .2, 60)); G.s.ride.x = -2.0; G.s.ride.z = 60.0; w.rides.refresh(); await act("geton"); ok(w.rides.on, "on the bike"); var p0 := w.player.global_position
 	for i in 240: w.player.tick(1.0 / 60, Vector2(0, -1), 0.0); await get_tree().physics_frame
 	ok(w.player.global_position.distance_to(p0) > 6.0, "the bike goes", w.player.global_position.distance_to(p0)); await act("getoff"); ok(not w.rides.on and w.rides.near(w.player.global_position), "off again, bike beside him")
@@ -501,3 +501,49 @@ func t_bustle() -> void: ## quiet on a Tuesday night, heaving on a Saturday
 		G.s.day = 14 + q[1]; G.s.min = q[2] * 60.0; w.dn.rainy = 0.0; w.fill_streets(); await wait(2.5)
 		var n := w.peds.filter(func(p): return p.visible and p.global_position.distance_to(w.player.global_position) < 70).size(); var c := w.cars.filter(func(x): return x.visible).size(); seen[q[0]] = n; print("LOG %s: %s, %d people near, %d cars out" % [q[0], Bustle.word(), n, c])
 	ok(seen["tue 03"] * 4 < seen["tue 13"], "weekday small hours are nearly empty", seen); ok(seen["fri 22"] > seen["tue 22"] * 2, "friday night beats tuesday night", seen); ok(seen["sat 01"] > seen["mon 01"] * 3, "saturday 1am beats monday 1am", seen); ok(seen["sat 13"] > seen["tue 22"], "days are busy", seen)
+
+func t_trades() -> void: ## every shop, every shelf, the basket, the kitchen, the cards
+	var man: Dictionary = Street._index("goods").man
+	for k in Wares.M: ok(man.has(Wares.M[k]), "model for " + k, Wares.M[k])
+	for k in Wares.FOOD: ok(man.has(Wares.FOOD[k]), "model for food " + k, Wares.FOOD[k])
+	for k in Wares.EXTRA: ok(man.has(Wares.EXTRA[k][2]), "model for " + k); ok(Pantry.AISLES.has(Wares.EXTRA[k][4]), "aisle for " + k)
+	for k in DB.FOOD: ok(k in ["shop", "beans"] or Wares.FOOD.has(k), "food has a model " + k)
+	for k in Pantry.ING: ok(man.has(Pantry.ING[k][4]), "model for " + k, Pantry.ING[k][4]); ok(Pantry.AISLES.has(Pantry.ING[k][3]), "aisle of " + k)
+	for k in Pantry.KIT: ok(man.has(Pantry.KIT[k][2]), "model for " + k)
+	for k in Pantry.SOLD: for q in Pantry.SOLD[k]: ok(Pantry.KIT.has(q), "sold in " + k, q)
+	for k in Pantry.BOOKS: ok(man.has(Pantry.BOOKS[k][2]), "model for " + k)
+	for k in Pantry.R:
+		ok(man.has(Pantry.R[k][7]), "model for " + k, Pantry.R[k][7])
+		for q in Pantry.R[k][1]: ok(Pantry.ING.has(q), "recipe %s needs %s" % [k, q])
+	for k in Trades.T: if Trades.T[k].has("goods"): for g in Trades.T[k].goods: ok(Wares.M.has(g[0]) or g[0] == "One Pan, Six Suppers" or g[2].has("furn"), "%s sells %s" % [k, g[0]]); if g[2].has("furn"): ok(DB.FURN.has(g[2].furn), "furniture " + str(g[2].furn))
+	w.start(false); G.s.cash = 90000.0; G.s.min = 11 * 60.0
+	# the supermarket
+	await w.go_in("costless", w.town.places.costless, 0, -1, false, false); var shelves: Array = w.inside.pts.filter(func(q): return (q.act as String).begins_with("aisle")); ok(shelves.size() >= 10, "aisles", shelves.size())
+	for q in shelves: var n0: int = w.acts.trade.count(); await act(q.act, q, [0, 0, 1, -1]); ok(w.acts.trade.count() == n0 + 3, "basket from " + q.act, w.acts.trade.count() - n0)
+	var tot: float = w.acts.trade.total(); var c0: float = G.s.cash; await act("till", null, [-2]); ok(absf(c0 - G.s.cash - tot) < .02 and w.acts.trade.count() == 0, "paid at the till", [c0 - G.s.cash, tot]); ok(Pantry.stocked() > 6, "cupboard", Pantry.box()); ok(G.s.flags.has("shopped"), "goal flag")
+	await act("aisle:veg", null, [0]); await act("exit", null, [1]); ok(w.inside == null, "put it back and leave"); ok(w.acts.trade.count() == 0, "nothing carried")
+	# the kitchen
+	await w.go_home(true); for k in Pantry.ING: Pantry.add(k, 6)
+	await act("fridge", null, [-1]); var h: float = 20.0; G.s.needs.hunger = h; await act("cook:kitchen_f", null, [0, .9]); ok(G.s.needs.hunger > h + 10, "cooked and ate", G.s.needs.hunger)
+	for k in Pantry.KIT: if not k in Pantry.kit(): Pantry.kit().append(k)
+	G.s.books = Pantry.BOOKS.keys(); G.s.xp.cooking = 999999.0
+	for k in Pantry.R:
+		G.s.needs.hunger = 10.0
+		for q in Pantry.ING: Pantry.add(q, 2)
+		UI.auto = [.9, 0, 0, 0]; await w.acts.trade.cook(k, ["ck_new"]); UI.auto = []; ok(G.s.needs.hunger > 10.0 or Pantry.R[k][4] <= 0 or not (G.s.get("gifts", {}) as Dictionary).is_empty(), "cooks " + k, G.s.needs.hunger)
+	G.s.tubs = {chcurry = 1}; await act("fridge", null, [0, 0]); G.s.books = []; G.s.recipes = []; await act("cook:kitchen_f", null, [-2, 0, 1, -2]); ok(true, "tried something")
+	# every shop in the town
+	for q in w.town.shops:
+		if int(q.n) > 0: continue
+		await w.go_in(q.k, q, 0, -1, false, false); await get_tree().process_frame; ok(w.inside != null, "inside " + q.uid)
+		for p in w.inside.pts.duplicate():
+			if p.act == "exit" or (p.act as String).begins_with("casino") or w.inside == null: continue
+			var c1: float = G.s.cash; await act(p.act, p, [0, 0, .7, 0]); if OS.has_environment("V"): print("LOG    %s %s %.2f" % [q.uid, p.act, c1 - G.s.cash])
+			if w.inside == null: await w.go_in(q.k, q, 0, -1, false, false)
+		if not Trades.hold(q.k).is_empty() and w.inside: ok(Trades.hold(q.k).size() == 3, "hold-up " + q.k)
+	if w.inside: await w.go_out()
+	# selling the furniture it all came as, and cards
+	ok(not (G.s.boxed as Dictionary).is_empty() or not Haul.due().is_empty(), "big things bought", [G.s.boxed, Haul.due().size()])
+	for i in 40: for c in Cards.pack(): Cards.mine().append(c)
+	ok(Cards.kinds_owned() > 30, "cards", Cards.kinds_owned()); ok(Cards.total() > 20 and Cards.total() < 2500, "worth", Cards.total()); for c in Cards.ALL: ok(Cards.KINDS.has(c[1]) and Cards.RARE.has(c[2]), "card " + c[0])
+	G.save(); ok(G.load_save(), "saves"); ok(Cards.kinds_owned() > 30 and Pantry.stocked() > 10, "still there after loading", Pantry.stocked())

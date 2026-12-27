@@ -24,6 +24,7 @@ static func take(w: World, ks: Array, free := false) -> void:
 		var car: bool = w.my_car != null and w.my_car.global_position.distance_to(w.outside_pos()) < 70.0 and large.all(func(k): return area(k) < 1.3)
 		if car: it.append({t = "PUT IT IN YOUR CAR", sub = "Seats down, boot tied with string"})
 		var i := await UI.menu("Getting it home", it, {hue = UI.TEAL, back = false, w = .58, info = "The %s is yours. It has to get to %s." % [nm, where()]})
+		if i < 0: _add(large, int(G.s.day) + 1, 11 * 60.0, "Tidewell Haulage", "10:00 to 12:00"); return
 		if i == 0:
 			if await _slot(large, free): return
 		elif i == 1:
@@ -66,19 +67,19 @@ static func _carry(ks: Array, need: float) -> bool:
 	UI.toast("Home, in one piece. Decorate to put it in place.", UI.TEAL); return true
 ## Called as the day goes by. The van turns up at its time: at home, somebody has to let them in; not at home, there is a card on the mat.
 static func tick(w: World) -> void:
-	if due().is_empty() or w.busyact or UI.open_count() > 0: return
+	if due().is_empty() or w.busyact or UI.depth > 0: return
 	var at_home: bool = w.inside != null and w.in_key == "home" and w.in_home == (-2 if int(G.s.home) < 0 else int(G.s.home)) and w.burgle.is_empty()
 	for d: Dictionary in due():
 		var late: float = (int(G.s.day) - int(d.day)) * 1440.0 + G.s.min - float(d.at); if late < 0: continue
 		if at_home: due().erase(d); await arrive(w, d); return
 		if late < 28.0:
-			if not d.get("rung", false): d.rung = true; UI.toast("%s: \"We're outside yours with your %s. Are you in?\"" % [d.who, (DB.FURN[d.k[0]][0] as String).to_lower()], UI.ACID); Au.play("phone")
+			if not d.get("rung", false): d.rung = true; UI.toast("%s: \"We're outside yours with your %s. Are you in?\"" % [d.who, (DB.FURN[d.k[0]][0] as String).to_lower()], UI.ACID); Au.play("chime")
 			continue
 		d.rung = false; d.tries = int(d.tries) + 1; d.day = int(G.s.day) + 1
 		if d.tries == 1: UI.toast("You missed the van. They'll try again tomorrow at the same time.", UI.CORAL)
 		else: d.day = 99999; UI.toast("Missed again. It's gone back to the depot. Collect it from Tidewell Haulage.", UI.CORAL)
 static func arrive(w: World, d: Dictionary) -> void:
-	w.busyact = true; Au.play("bell"); var lk := CastLooks.of("robyn" if hash(d.day) % 2 else "lenny"); var nm := "ROBYN" if hash(d.day) % 2 else "LENNY"; var flat: bool = int(G.s.home) < 0
+	w.busyact = true; Au.play("knock"); var lk := CastLooks.of("robyn" if hash(d.day) % 2 else "lenny"); var nm := "ROBYN" if hash(d.day) % 2 else "LENNY"; var flat: bool = int(G.s.home) < 0
 	var i := await UI.talk(nm, ["%s for %s. %s" % [DB.FURN[d.k[0]][0], G.s.name, "Two floors up and no lift. Course there isn't." if flat else "Nice wide door. You've no idea how rare that is."]], {look = lk, col = UI.TEAL, choices = ["Bring it in, please", "I'll give you a hand", "Here's a tenner for the stairs" if flat else "Here's a tenner for your trouble"]})
 	if i == 1: G.add_xp("strength", 25); G.s.needs.energy = maxf(0, G.s.needs.energy - 6); await UI.talk(nm, ["You've done this before. Mind your fingers on the banister."], {look = lk, col = UI.TEAL})
 	elif i == 2 and G.pay(10): await UI.talk(nm, ["That's very decent. We'll put it exactly where you want it, then."], {look = lk, col = UI.TEAL}); G.add_xp("charisma", 15)

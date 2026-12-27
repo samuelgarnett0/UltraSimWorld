@@ -25,7 +25,7 @@ func _snap() -> void: # one still picture of the shop, made small and soft. Noth
 	_ready_now()
 func _ready_now() -> void:
 	set_meta("covers", true); modulate.a = 1.0
-	bg = TextureRect.new(); bg.texture = last; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.show_behind_parent = true; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bg); bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	bg = TextureRect.new(); bg.texture = last; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.show_behind_parent = true; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	turn = Turn.new(); add_child(turn)
 	sc = ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 14; sc.get_v_scroll_bar().modulate.a = 0; add_child(sc); list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 4); sc.add_child(list)
 	blurb = UI.label("", UI.F_BODY, 19, UI.PAPER, true); add_child(blurb)
@@ -37,10 +37,11 @@ func _place() -> void:
 	if sc == null: return
 	var s := size if size.x > 8 else UI.size(); var m := UI.margin(); var half := s.x * .5
 	sc.position = Vector2(m, 124); sc.size = Vector2(half - m - 14, s.y - 124 - 84); back.position = Vector2(m, s.y - 74); back.size = Vector2(190, 60)
-	var side := minf(half * .92, s.y * .60); turn.size = Vector2(side, side); turn.position = Vector2(half + (half - side) * .5, maxf(6.0, s.y * .32 - side * .5)); var y := _namey()
+	var sy := minf((half - 30.0) / 1.302, s.y * .64); turn.size = Vector2(sy * 1.302, sy); turn.position = Vector2(half + (half - turn.size.x) * .5 + 8, maxf(4.0, s.y * .33 - sy * .5)); var y := _namey()
 	blurb.position = Vector2(half + 40, y + 74); blurb.size = Vector2(half - 80, 60); buy.size = Vector2(minf(330, half - 60), 70); buy.position = Vector2(s.x - UI.margin() - buy.size.x, s.y - 84)
-	for i in more.size(): var b: UI.Btn = more[i]; b.size = Vector2(170, 60); b.position = Vector2(half + 24 + i * 176, s.y - 78)
-func _namey() -> float: var s := size if size.x > 8 else UI.size(); return maxf(s.y * .32 + minf(s.x * .23, s.y * .30) + 34.0, 60.0) if s.y < s.x * .7 else s.y * .32 + minf(s.x * .23, s.y * .30) + 50.0
+	var room := buy.position.x - half - 24.0; var up := room < more.size() * 176.0; var bw := minf(230.0, (half - 60.0) / maxf(1, more.size()) - 8.0) if up else 170.0 # no room beside the main button: a row above it
+	for i in more.size(): var b: UI.Btn = more[i]; b.size = Vector2(bw, 56); b.position = Vector2(s.x - UI.margin() - (more.size() - i) * (bw + 8.0) + 8.0, s.y - 152) if up else Vector2(half + 24 + i * 176, s.y - 78)
+func _namey() -> float: return turn.position.y + turn.size.y + 6.0
 func _notification(w: int) -> void: if w == NOTIFICATION_RESIZED: _place()
 ## Shows these items and waits: the number of the one bought, -1 to leave, or -2, -3 ... for the extra buttons
 func pick(its: Array, o := {}) -> int:
@@ -61,7 +62,7 @@ func _fill() -> void:
 	if not same:
 		for b in btns: b.queue_free()
 		btns = []
-		for i in items.size(): var b := UI.Btn.new(); b.mouse_filter = Control.MOUSE_FILTER_PASS; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.custom_minimum_size = Vector2(120, 62); b.pressed.connect(_tap.bind(i)); list.add_child(b); btns.append(b)
+		for i in items.size(): var b := UI.Btn.new(); b.mouse_filter = Control.MOUSE_FILTER_PASS; b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.big = 24; b.custom_minimum_size = Vector2(120, 70); b.pressed.connect(_tap.bind(i)); list.add_child(b); btns.append(b)
 	for i in items.size():
 		var it: Dictionary = items[i]; var b: UI.Btn = btns[i]; b.t = (it.t as String).to_upper(); b.right = it.get("right", ""); b.sub = it.get("sub", ""); b.off = it.get("off", false); b.tick = it.get("tick", false) or int(it.get("n", 0)) > 0
 		if int(it.get("n", 0)) > 0: b.right = "x%d   %s" % [it.n, b.right]
@@ -74,14 +75,17 @@ func _tap(i: int) -> void:
 func _look() -> void:
 	if items.is_empty(): turn.show_it(""); buy.visible = false; blurb.text = ""; return
 	var it: Dictionary = items[at]; turn.show_it(it.get("m", "")); buy.visible = true; buy.off = it.get("off", false); buy.t = it.get("verb", verb); buy.right = it.get("right", ""); buy.queue_redraw(); blurb.text = it.get("info", it.get("sub", "")); queue_redraw()
+static var _sh: GradientTexture2D
+static func _shade() -> Texture2D: # the soft shadow under whatever is turning
+	if _sh == null: _sh = GradientTexture2D.new(); _sh.fill = GradientTexture2D.FILL_RADIAL; _sh.fill_from = Vector2(.5, .5); _sh.fill_to = Vector2(1.0, .5); _sh.width = 128; _sh.height = 128; var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, .45, 1.0]); g.colors = PackedColorArray([Color(0, 0, .03, .46), Color(0, 0, .03, .26), Color(0, 0, .03, 0)]); _sh.gradient = g
+	return _sh
 func _process(d: float) -> void: t += d; queue_redraw()
 func _draw() -> void:
 	if sc == null: return
 	var s := size; var e := 1.0 - pow(1.0 - clampf(t * 3.4, 0, 1), 3); var half := s.x * .5; var sl := s.y * .10; var x := half * e
 	draw_rect(Rect2(half, 0, half, s.y), Color(UI.NAVY, .18))
 	draw_polygon(PackedVector2Array([Vector2(half, s.y * .55), Vector2(s.x, s.y * .55), s, Vector2(half, s.y)]), PackedColorArray([Color(UI.NAVY, 0), Color(UI.NAVY, 0), Color(UI.NAVY, .92), Color(UI.NAVY, .92)]))
-	var c := turn.position + turn.size * Vector2(.5, .84); draw_set_transform(c, 0, Vector2(1, .24)); for i in 8: draw_circle(Vector2.ZERO, turn.size.x * (.40 - .035 * i), Color(0, 0, 0, .055))
-	draw_set_transform(Vector2.ZERO)
+	var c := turn.position + turn.size * Vector2(.5, turn.low); var sw := turn.size.x * .78; draw_texture_rect(_shade(), Rect2(c - Vector2(sw, sw * .26) * .5, Vector2(sw, sw * .26)), false)
 	draw_colored_polygon(PackedVector2Array([Vector2(0, 0), Vector2(x + sl * .5, 0), Vector2(x - sl * .5, s.y), Vector2(0, s.y)]), Color(UI.NAVY, .97)); draw_colored_polygon(PackedVector2Array([Vector2(x + sl * .5, 0), Vector2(x + sl * .5 + 7, 0), Vector2(x - sl * .5 + 7, s.y), Vector2(x - sl * .5, s.y)]), UI.ACID)
 	draw_polygon(PackedVector2Array([Vector2(0, s.y * .4), Vector2(x, s.y * .4), Vector2(x - sl * .4, s.y), Vector2(0, s.y)]), PackedColorArray([Color(hue, 0), Color(hue, 0), Color(hue.darkened(.2), .55), Color(hue.darkened(.4), .8)]))
 	var fs := 40; while fs > 22 and UI.F_TITLE.get_string_size(title.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > half - UI.margin() - 60: fs -= 2
