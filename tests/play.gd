@@ -1021,3 +1021,20 @@ func t_touch() -> void: ## benches, bins, phone boxes, post boxes, the fountain
 			"phone": await act("touch:phone", got, [1, 0, 0, 0]); ok(absf(float(G.s.cash) - c0 + .6) < .01, "a call costs 60p", [c0, G.s.cash]); G.set_wanted(1); seed(3); await act("touch:phone", got, [2]); ok(int(G.s.flags.tip) == int(G.s.day), "rang the police")
 			"post": await act("touch:post", got, [0]); ok(float(G.s.cash) < c0 and int(G.s.flags.posted) == int(G.s.day), "posted a card")
 			"wish": await act("touch:wish", got); ok(absf(float(G.s.cash) - c0 + 1.0) < .01, "a pound for a wish")
+
+func t_audit() -> void: ## can every building be gone into?
+	w.start(false); await wait(.4); var c := {}; var shut := {}; var pts := []
+	for b in w.town.buildings:
+		var k := str(b.get("kind", "?")); c[k] = int(c.get(k, 0)) + 1
+		if b.tier > 0 or b.kind == "flat": continue
+		var got := ""
+		for j in w.town.places: if w.town.places[j].pos.distance_to(b.door) < 3.5 and (j in ["flat", "clock"] or Sights.AT.has(j) or Interior.has(j)): got = j
+		for q in w.town.shops: if q.pos.distance_to(b.door) < 3.0: got = q.k
+		if got == "": pts.append([b.kind, b.name, b.addr, b.door.round()])
+	for j in w.town.places: if not (j in ["flat", "clock"] or Sights.AT.has(j) or Interior.has(j)): shut[j] = w.town.places[j].pos.round()
+	print("LOG no way in %d " % pts.size(), pts.slice(0, 40)); print("LOG places with nothing ", shut); ok(true, "audit")
+
+func t_forecourt() -> void: ## the petrol station shop: door, till, map
+	w.start(false); await wait(.4); var p: Dictionary = w.town.places.forecourt; w.place(p.pos + p.out * .8); await wait(.4); var o := labels(); ok(o.has("ENTER"), "a door you can use", o)
+	await w.go_in("forecourt", p, 0, -1, false, false); await wait(.2); ok(w.inside != null and w.inside.people.size() >= 1, "somebody at the till"); G.s.cash = 50.0; await w.go_out(); await wait(.2); ok(w.player.global_position.distance_to(p.pos) < 3.0, "back out by the pumps", w.player.global_position)
+func labels() -> Array: return w.ctx_acts.map(func(a): return a[0])

@@ -657,7 +657,6 @@ func _context() -> void:
 		if shift and not player.sneaking:
 			o = o.filter(func(e): return not str(e[1]).begins_with("enter")); o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID, "Your shift ends at 18:00"]); o.append(["VIEW HOUSING", "bedsits", null, UI.PAPER]); o.append(["SHIFT LOG", "shiftlog", null, UI.PAPER])
 		elif o.size() < 3:
-			if not player.sneaking and player.velocity.length() < 2.6: o.append_array(Touch.ctx(self, player.global_position))
 			var pet := life.near_pet(pp); if not pet.is_empty(): o.append(["FUSS " + (pet.name as String).to_upper(), "pet", pet, UI.TEAL])
 		if not G.s.get("ride_gone", {}).is_empty(): chained.missed(pp)
 		if rides.near(pp) and Motors.yard(self).distance_to(pp) < 14.0 and G.s.ride.k != "wreck" and not G.s.ride.get("broke", false): o.append(["SELL IT TO LENNY", "bikelenny", null, UI.CORAL, G.gbp(Chained.value(G.s.ride.k)) + " or so"])
@@ -680,5 +679,6 @@ func _context() -> void:
 		if o.is_empty(): # your own car, or one you hold the key to
 			for c in parked + ([my_car] if my_car else []): if c.visible and c.global_position.distance_to(pp) < 3.1 and absf(c.speed) < 7 and (c == my_car or c.owned): o.append(["GET IN", "car", c, UI.ACID]); break
 		if o.is_empty() and not Motors.keys().is_empty(): var st := parking.close(pp); if st and Motors.has_key("p%d" % st.at): o.append(["UNLOCK IT", "car", st, UI.ACID, "You have the key"])
+		if o.size() < 3 and not player.sneaking and player.velocity.length() < 2.6: o.append_array(Touch.ctx(self, pp))
 		if o.size() < 4 and buses.near(pp) >= 0 and not buses.can_board(pp): o.append(["BUS TIMES", "busstop", buses.near(pp), UI.PAPER])
 	ctx_acts = o.slice(0, 4); UI.pad.ctx = ctx_acts.map(func(a): var ent: String = a[1]; return {label = a[0], col = a[3], sub = a[4] if a.size() > 4 else "", icon = icon_for(ent), bad = ent == "shut", place = ent.trim_prefix("enter:") if ent.begins_with("enter:") or ent == "flat" else (town.places.find_key(a[2]) if ent == "shut" else "")})

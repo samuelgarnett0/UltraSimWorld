@@ -54,7 +54,9 @@ func have(e: Dictionary, nm: String, model: String) -> bool: ## true if it was e
 	n.hunger = minf(100, n.hunger + e.get("h", 0)); n.energy = clampf(n.energy + e.get("e", 0), 0, 100); n.hygiene = minf(100, n.hygiene + e.get("y", 0)); n.social = minf(100, n.social + e.get("so", 0)); G.s.hp = minf(100, G.s.hp + e.get("hp", 0) + e.get("h", 0) * .15)
 	if float(e.get("h", 0)) > 15: G.s.stats.meals += 1
 	for k in e.get("xp", {}): G.add_xp(k, e.xp[k])
-	if e.has("flag"): G.s.flags[e.flag] = 1
+	if e.has("flag"):
+		G.s.flags[e.flag] = 1
+		if e.flag == "roadmap": for id in w.town.places: TownMap.mark(w.town.places[id].pos, 70.0)
 	if e.has("inv"): G.s.inv[e.inv] = 1
 	if e.has("gift"): var g: Dictionary = G.s.get("gifts", {}); g[e.gift] = int(g.get(e.gift, 0)) + 1; G.s.gifts = g
 	if e.has("flip"): G.s.flips = G.s.get("flips", []) + [[nm, snappedf(e.flip * randf_range(.55, 1.5), 1)]]
