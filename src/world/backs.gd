@@ -459,7 +459,9 @@ func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the 
 		r.seed = hash(b.id * 31 + 7); var back: Vector3 = -b.out; var side := Vector3(b.out.z, 0, -b.out.x); var B: Vector3 = b.pos + back * (b.d * .5 + .02); put("b:backdoor", B + side * (b.w * .5 - 1.1), back)
 		for fl in range(1, maxi(2, int((b.h - .6) / 2.9))): # flats over the shops
 			var nw := maxi(1, int(b.w / 2.6))
-			for q in nw: if fl > 1 or q > 0: put("b:backwin_o" if r.randf() < .14 else "b:backwin", B + side * ((q + .5) / nw - .5) * (b.w - .8) + Vector3(0, .95 + fl * 2.9 + .62, 0), back, Vector3(.78, 1.05, 1))
+			for q in nw: if fl > 1 or q > 0 or nw < 3: put("b:backwin_o" if r.randf() < .14 else "b:backwin", B + side * ((q + .5) / nw - .5) * (b.w - .8) + Vector3(0, .95 + fl * 2.9 + .62, 0), back, Vector3(.78, 1.05, 1))
+		for q in clampi(int((b.w - 2.4) / 2.4), 1, 3): # storeroom and staff toilet windows, high up
+			var gx: float = b.w * .5 - 2.9 - q * 2.4; put("b:backwin", B + side * gx + Vector3(0, 2.05, 0), back, Vector3(.62, .52, 1))
 		if b.h > 8 and r.randf() < .45: put("b:escape", B - side * .2, back, Vector3(-1, 1, 1) if false else Vector3.ONE)
 		elif r.randf() < .7: put("b:vent", B - side * (b.w * .5 - .8), back)
 		if shut.any(func(m: Rect2): return m.grow(1.4).has_point(Vector2(B.x, B.z) + Vector2(back.x, back.z) * 1.2)): continue

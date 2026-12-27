@@ -296,7 +296,7 @@ func s_origin(_w: World) -> void:
 		bs[(i * 3 + 1) % bs.size()].pressed.emit(); await get_tree().create_timer(.9).timeout
 	await get_tree().create_timer(1.6).timeout; Engine.time_scale = 1.0; RenderingServer.render_loop_enabled = true; for i in 5: await get_tree().process_frame
 
-## From above. KEY: x,z,height,span,tilt
+## From above. KEY: x,z,height[,and from which side: x,z],span,tilt
 func s_top(w: World) -> void:
 	var q := OS.get_environment("KEY").split(","); w.start(false); w.live = false; UI.hud.visible = false; var c := Vector3(float(q[0]), 0, float(q[1])); w.town.backs.now(c, 95.0); for q2 in w.town.backs.get_children(): q2.visibility_range_end = 0.0
 	w.player.global_position = c + Vector3(0, -50, 0); G.s.min = 13 * 60; w.dn.apply(13.0, c)
@@ -412,6 +412,7 @@ func s_air(w: World) -> void: # looking down on the town. KEY: x,z,height
 	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(Vector3(float(q[0]), 0, float(q[1]))); G.s.min = 13.0 * 60; UI.hud.visible = false
 	for i in 30: await get_tree().process_frame
 	var c := Vector3(float(q[0]), 0, float(q[1])); w.town.backs.now(c, 90.0); w.cam_over = [Transform3D(Basis(), c + Vector3(0, float(q[2]), .1)).looking_at(c, Vector3(0, 0, -1)), 50.0]
+	if q.size() > 4: var up := Vector3(0, 3, 0) + Vector3.UP * Hill.at(c.x, c.z); w.cam_over = [Transform3D(Basis(), c + up + Vector3(float(q[3]), float(q[2]), float(q[4]))).looking_at(c + up), 60.0]
 	for i in 30: await get_tree().process_frame
 func s_find(w: World) -> void: # where pieces with KEY in the name have been put
 	w.start(false); var k := OS.get_environment("KEY")
