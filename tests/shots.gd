@@ -27,9 +27,11 @@ func s_target(w: World) -> void: # the reference picture: St. Mary Street, a qua
 	w.start(false); w.place(Vector3(-2.5, 0, 79.8)); w.cam_yaw = PI; w.cam_pitch = 0.0; w.player.rotation.y = PI; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45; G.s.flags.onshift = 4; G.s.track = "clockout"; for i in 60: await get_tree().process_frame
 func s_peds(w: World) -> void: # a row of townsfolk in daylight
 	w.start(false); w.place(Vector3(2.2, 0, 70)); G.s.min = 17.0 * 60; w.cam_yaw = PI; UI.hud.visible = false; await get_tree().process_frame
+	var r := RandomNumberGenerator.new(); r.seed = int(OS.get_environment("SEED"))
 	for i in w.peds.size():
-		var p: Ped = w.peds[i]; p.state = "static" if i < 7 else "off"; p.visible = i < 7; p.global_position = Vector3(1.6 - i * .72, Town.height(1.6 - i * .72, 76), 76.0) if i < 7 else Vector3(0, -500, 0); p.rotation.y = 0.0 if OS.get_environment("KEY") != "back" else PI; p.h.play("idle")
-	w.cam_over = [Transform3D(Basis(), Vector3(-.6, 1.35, 71.4)).looking_at(Vector3(-.6, .95, 76)), 40.0]; w.cam.global_transform = w.cam_over[0]
+		var p: Ped = w.peds[i]; if i < 14: var l := Look.fresh(r); if OS.has_environment("BAG"): l.bag = Bags.KINDS[(i + int(OS.get_environment("BAG"))) % 6]; p.h.build(l)
+		p.state = "static" if i < 14 else "off"; p.visible = i < 14; p.global_position = Vector3(1.9 - (i % 7) * .80 - (.4 if i > 6 else 0.0), Town.height(1.9 - (i % 7) * .80 - (.4 if i > 6 else 0.0), 76), 76.0 + (1.3 if i > 6 else 0.0)) if i < 14 else Vector3(0, -500, 0); p.rotation.y = 0.0 if OS.get_environment("KEY") != "back" else PI; p.h.play("idle"); if OS.has_environment("BAG"): p.visible = i < 6; pass
+	w.cam_over = [Transform3D(Basis(), Vector3(-.2, 1.35, 72.6)).looking_at(Vector3(-.2, 1.12, 76)), 24.0] if OS.has_environment("BAG") else [Transform3D(Basis(), Vector3(-.6, 1.35, 71.4)).looking_at(Vector3(-.6, .95, 76)), 40.0]; w.cam.global_transform = w.cam_over[0]
 	for i in 30: await get_tree().process_frame
 func s_street(w: World) -> void: # KEY: x,z,yaw degrees[,hour]
 	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(Vector3(float(q[0]), 0, float(q[1]))); w.cam_yaw = deg_to_rad(float(q[2])); w.cam_pitch = 0.0; w.player.rotation.y = w.cam_yaw; G.s.min = (float(q[3]) if q.size() > 3 else 14.0) * 60; for i in 60: await get_tree().process_frame

@@ -50,8 +50,8 @@ static func rest(sex: int) -> Array:
 ## Nobody shares a figure either. x shoulders and chest, y waist, z hips, w arms and legs: how much wider than the pattern they were cut from.
 static func figure(l: Dictionary) -> Vector4:
 	var r := RandomNumberGenerator.new(); r.seed = hash([l.voice, l.hair, l.skin, snappedf(l.height, .01), snappedf(l.weight, .01)]); var w: float = l.weight - .35; var m: float = l.muscle - .35; var old := .05 if l.get("old", false) else 0.0; var j := func(a: float) -> float: return r.randf_range(-a, a)
-	if l.sex == 0: return Vector4(.985 + m * .14 + w * .05 - old * .7 + j.call(.025), .945 + w * .16 + old + j.call(.03), .955 + w * .10 + j.call(.02), .955 + m * .10 + w * .10 + j.call(.03))
-	return Vector4(.945 + m * .06 + w * .06 + j.call(.02), .915 + w * .20 + old + j.call(.03), .985 + w * .12 + j.call(.03), .925 + w * .12 + m * .05 + j.call(.03))
+	if l.sex == 0: return Vector4(.985 + m * .14 + w * .05 - old * .7 + j.call(.025), .945 + w * .24 + old + j.call(.035), .955 + w * .15 + j.call(.025), .955 + m * .13 + w * .13 + j.call(.035))
+	return Vector4(.945 + m * .06 + w * .06 + j.call(.02), .915 + w * .27 + old + j.call(.035), .985 + w * .17 + j.call(.035), .925 + w * .15 + m * .05 + j.call(.03))
 const GIRTH := {0: 2, 1: 1, 2: 0, 5: 3, 6: 3, 8: 3, 9: 3, 11: 3, 12: 3, 14: 3, 15: 3} # bone -> which of the four
 static func skin(sex: int, f := Vector4.ONE) -> Skin:
 	f = f.snappedf(.01); var key := [sex, f]
@@ -98,6 +98,22 @@ static func _filter(I: PackedInt32Array, masks: Array) -> PackedInt32Array:
 		t += 1
 	o.resize(n); return o
 
+## The skin that shows. Under a long sleeve there is none, so an elbow can bend without coming through.
+static var _bares := {}
+static func _bare(l: Dictionary, L: String, n: Dictionary) -> PackedInt32Array:
+	var key: String = n.top + n.legs + n.shoes + L; if _bares.has(key): return _bares[key]
+	var p := part("skin" + n.s + L); var I := _filter(p.I, [part("h_" + n.top + L).H, part("h_" + n.legs + L).H, part("h_" + n.shoes + L).H]); var g := part(n.top + L); var sh: float = .1556 if l.sex == 0 else .1288; var end := 0.0
+	for v: Vector3 in g.V: end = maxf(end, absf(v.x))
+	if end > .44: # it comes down to the wrist. People are cut out with their arms held out and down
+		var o := PackedInt32Array(); var V: PackedVector3Array = p.V; var a := Vector3(sh, 1.408, .004); var d := Vector3(.717, -.697, 0)
+		for i in range(0, I.size(), 3):
+			var c := (V[I[i]] + V[I[i + 1]] + V[I[i + 2]]) / 3.0; c.x = absf(c.x); var k := (c - a).dot(d)
+			if (k > -.05 and k < .462 and (c - a - d * k).length() < .085) or (c.x > .072 and c.y > 1.25 and c.y < 1.478): continue
+			o.append_array([I[i], I[i + 1], I[i + 2]])
+		I = o
+	if _bares.size() > 300: _bares.clear()
+	_bares[key] = I; return I
+
 static func _under(p: Dictionary, V0: PackedVector3Array, y: float) -> PackedVector3Array: # trousers and skirts draw in wherever a top hangs over them
 	var V := V0.duplicate()
 	for i in V.size():
@@ -136,13 +152,14 @@ static func mesh(l: Dictionary, lod: int, one := false) -> ArrayMesh: ## one: a 
 		var p := part(nm)
 		if p.is_empty(): return
 		parts.append([p, _morph(p, l) if morph else p.V, p.I if I == null else I, far(nm, PackedInt32Array() if I == null else I, p.V.size())])
-	add.call("skin" + n.s + L, _filter(part("skin" + n.s + L).I, [part("h_" + n.top + L).H, part("h_" + n.legs + L).H, part("h_" + n.shoes + L).H]))
+	add.call("skin" + n.s + L, _bare(l, L, n))
 	add.call(n.top + L)
+	if l.get("bag", "") != "": var bg := Bags.piece(l, parts[-1][1], parts[-1][0]); parts.append([bg, bg.V, bg.I, {}])
 	add.call(n.legs + L)
 	if not TOPS[l.top] in TUCKED: parts[-1][1] = _under(parts[-1][0], parts[-1][1], float(man.hem[n.top]) - .004)
 	add.call(n.shoes + L)
 	var hem := float(man.hem[n.legs]); if hem < .13 and LEGS[l.legs] != "leggings": parts[-1][1] = _boot(parts[-1][1], hem + .012)
-	if l.hair > 0 and l.hat != 6: add.call("hair%d%s%s" % [l.hair, "h" if l.hat in [1, 2, 3, 4, 7] else "", L])
+	if l.hair > 0 and l.hat != 6: add.call("hair%d%s%s" % [l.hair, "h" if l.hat in [1, 2, 3, 4, 7] else "", L]); if l.get("flip", false) and parts[-1][0].size() > 0: parts[-1] = _mirror(parts[-1])
 	if l.hat > 0: add.call("hat%d%s%s" % [l.hat, n.s, L])
 	if l.glasses > 0: add.call("glasses%d%s%s" % [l.glasses, n.s, L])
 	if l.beard > 1: add.call("beard%d%s%s" % [l.beard, n.s, L])
@@ -151,6 +168,14 @@ static func mesh(l: Dictionary, lod: int, one := false) -> ArrayMesh: ## one: a 
 	else: _merge(am, parts, STEPS[mini(lod, 1)])
 	if lod > 0: var h := part("head" + n.s + L); _surface(am, h, _shaped(h, l), h.I, far("head" + n.s + L, PackedInt32Array(), 0))
 	return am
+
+static func _mirror(q: Array) -> Array: # the same haircut, parted the other way
+	var p: Dictionary = q[0].duplicate(); var V: PackedVector3Array = q[1].duplicate(); var N: PackedVector3Array = p.N.duplicate(); var X := Vector3(-1, 1, 1); for i in V.size(): V[i] *= X; N[i] *= X
+	p.N = N; var turn := func(J: PackedInt32Array) -> PackedInt32Array:
+		var o := J.duplicate(); for i in range(0, o.size() - 2, 3): var t := o[i + 1]; o[i + 1] = o[i + 2]; o[i + 2] = t
+		return o
+	var lods := {}; for e in q[3]: lods[e] = turn.call(q[3][e])
+	return [p, V, turn.call(q[2]), lods]
 
 ## Nobody shares a face: the look's own dials plus a few drawn from everything else about them.
 static func features(l: Dictionary) -> Dictionary:
@@ -213,4 +238,4 @@ static func palette(l: Dictionary) -> PackedColorArray:
 	var shoe := Color(Look.cloth(l.shoes_col)); var acc := Color(Look.cloth(l.top_col))
 	if absf(shoe.get_luminance() - acc.get_luminance()) < .12: acc = Color("f4f1ea") if shoe.get_luminance() < .4 else Color("1a1c2c")
 	return PackedColorArray([Color(Look.cloth(l.top_col)), Color(Look.cloth(l.top_col2)), Color("f1ece0"), Color("20202e"), Color("a9afbd"), Color(Look.cloth(l.legs_col)), shoe, acc,
-		Color(Look.cloth(l.hat_col)) if l.hat != 7 else Color("20243a"), Color(Look.SKINS[l.skin]), Color(Look.HAIRS[l.hair_col]), Color("cfe6f2")])
+		Color(Look.cloth(l.hat_col)) if l.hat != 7 else Color("20243a"), Look.skin_of(l), Look.hair_of(l), Color("cfe6f2")])

@@ -49,7 +49,7 @@ void vertex() {
 	ao = COLOR.b; tint = COLOR.g; alp = COLOR.a; far = smoothstep(1.2, 5.0, -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z);
 	if (kind == 5.0) { // shirts under open jackets: held back so they never break through
 		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-		VERTEX += normalize(VERTEX - eye) * 0.030 * clamp(UV2.x - k, 0.0, 0.4); // none at all by the collar
+		VERTEX += normalize(VERTEX - eye) * 0.050 * clamp(UV2.x - k, 0.0, 0.4); // none at all by the collar
 	} else if (kind == 1.0 && layer < 30.5) { // and skin always sits a little behind whatever covers it
 		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; VERTEX += normalize(VERTEX - eye) * 0.009 * smoothstep(1.475, 1.445, UV.y) * smoothstep(0.17, 0.13, abs(UV.x));
 	}

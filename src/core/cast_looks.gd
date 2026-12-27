@@ -30,4 +30,5 @@ static func of(id: String) -> Dictionary:
 	Look.dress(l, r, 0 if age < 32 else (1 if age < 58 else 2)); l.hat = 0
 	l.skin = q[0]; l.hair = q[1]; l.hair_col = q[2]; l.beard = q[3]; l.glasses = q[4]; l.weight = q[5]; l.muscle = q[6]
 	if WEAR.has(id): l.merge(Fitout.PLAIN, true); l.merge(WEAR[id], true)
+	l.flip = r.randf() < .5; l.tone = [r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)]; if not WEAR.has(id): l.bag = Bags.pick(r, l, 0 if age < 32 else (1 if age < 58 else 2)); l.hat_col = [1, 14, 10, 15, 4, 5, 9, 7, 16][r.randi() % 9]
 	_c[id] = l; return l

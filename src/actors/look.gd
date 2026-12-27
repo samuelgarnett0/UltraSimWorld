@@ -52,6 +52,20 @@ static func default() -> Dictionary:
 		hair = 2, hair_col = 1, beard = 0, detail = 3, makeup = 0, top = 11, top_col = 9, top_col2 = 7, legs = 0, legs_col = 1,
 		shoes = 0, shoes_col = 0, hat = 0, hat_col = 1, glasses = 0, voice = 1}
 
+## Nobody is quite the same shade as anyone else.
+static func skin_of(l: Dictionary) -> Color: var c := Color(SKINS[l.skin]); var k: Array = l.get("tone", [0.0, 0.0, 0.0, 0.0]); return Color.from_hsv(fposmod(c.h + k[0] * .010, 1.0), clampf(c.s * (1.0 + k[1] * .13), 0, 1), clampf(c.v * (1.0 + k[0] * .025), 0, 1))
+static func hair_of(l: Dictionary) -> Color: var c := Color(HAIRS[l.hair_col]); var k: Array = l.get("tone", [0.0, 0.0, 0.0, 0.0]); return Color.from_hsv(fposmod(c.h + k[2] * .018, 1.0), clampf(c.s * (1.0 + k[2] * .20), 0, 1), clampf(c.v * (1.0 + k[3] * .22), 0, 1))
+static var _seen := [] # the last few dozen people sent out
+## Somebody who doesn't look like anyone who has been out lately.
+static func fresh(r: RandomNumberGenerator) -> Dictionary:
+	var best := {}; var bs := INF
+	for i in 7:
+		var l := random(r); var s := 0.0
+		for q: Dictionary in _seen: var k := (3.0 if q.hair == l.hair and q.sex == l.sex else 0.0) + (1.0 if q.hair_col == l.hair_col else 0.0) + (3.0 if q.top == l.top else 0.0) + (2.0 if q.top_col == l.top_col else 0.0) + (1.0 if q.legs == l.legs else 0.0) + (1.0 if q.legs_col == l.legs_col else 0.0) + (1.0 if q.bag == l.bag and l.bag != "" else 0.0); s += k * k * k
+		if s < bs: bs = s; best = l
+	_seen.append(best); if _seen.size() > 46: _seen.pop_front()
+	return best
+
 ## Who you see on a south coast high street in April. Everything a kind of person might own goes with everything else on their row.
 const RAIL := [ # weight, 0 men 1 women 2 either, ages, tops, colours, second colours, legs, leg colours, shoes, shoe colours, hats
 	[10, 0, [0, 1], [1, 2, 27, 13, 10], [1, 17, 2, 16, 5, 3], [0, 4, 9, 7], [1, 1, 0, 2], [1, 17, 16, 2], [0, 0, 1], [0, 0, 1, 23], [0, 0, 0, 1, 3]], # lads
@@ -99,7 +113,7 @@ static func dress(l: Dictionary, r: RandomNumberGenerator, age: int) -> void:
 static func random(r: RandomNumberGenerator) -> Dictionary:
 	var l := default()
 	l.sex = r.randi() % 2
-	l.height = r.randf(); l.weight = pow(r.randf(), 1.4); l.muscle = r.randf() * 0.8
+	l.height = r.randf(); l.weight = pow(r.randf(), 1.25); l.muscle = r.randf() * 0.8
 	l.skin = [0, 0, 0, 1, 1, 1, 1, 10, 10, 10, 2, 2, 3, 11, 4, 5, 6, 7, 8, 9][r.randi() % 20]; l.jaw = r.randf()
 	l.eyes = r.randi() % EYE_N.size(); l.eye_col = r.randi() % 8; l.brow = r.randi() % 5; l.mouth = r.randf()
 	var age := r.randf() # students, workers, pensioners
@@ -113,4 +127,7 @@ static func random(r: RandomNumberGenerator) -> Dictionary:
 	dress(l, r, 0 if age < .42 else (1 if age < .74 else 2))
 	l.glasses = [0, 0, 0, 0, 0, 1, 2][r.randi() % 7]
 	l.voice = r.randi() % 4
+	l.flip = r.randf() < .5; l.tone = [r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)]
+	if not People.LEGS[l.legs] in ["jeans", "straight", "ripped"] and l.top != 22 and r.randf() < .5: var c: int = _of(r, [15, 16, 19, 14, 18, 6, 10, 25, 9]); if c != l.top_col: l.legs_col = c # not everyone owns only dark trousers
+	l.bag = Bags.pick(r, l, 0 if age < .42 else (1 if age < .74 else 2)); if l.hat == 0: l.hat_col = _of(r, [1, 14, 10, 15, 4, 5, 9, 7, 16, 2, 13]) # with no hat on, that is the colour of the bag
 	return l

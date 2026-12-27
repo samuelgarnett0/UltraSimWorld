@@ -90,7 +90,7 @@ func _caster(m: Mesh, sk: Skin) -> void:
 func studio(k: Vector3) -> void: ## portraits: light from a fixed side
 	for m in ([face, body] if not self is Hero else [face, body, self.hair]): m.set_shader_parameter("own_key", k.normalized())
 func _scale() -> void:
-	scale = Vector3.ONE * lerpf(0.93, 1.07, look.height)
+	scale = Vector3.ONE * (lerpf(0.93, 1.07, look.height) if look.get("hero", false) else lerpf(.905, 1.085, look.height))
 
 func loosen() -> Flex:
 	if flex == null: flex = Flex.new(); flex.h = self; skel.add_child(flex)
@@ -225,9 +225,9 @@ func _process(d: float) -> void:
 	face.set_shader_parameter("gape", maxf(maxf(_w.get("A", 0.0), _w.get("O", 0.0)), maxf(_w.get("joy", 0.0), maxf(_w.get("smile", 0.0), _w.get("sad", 0.0)) * .5)))
 
 func _style_face() -> void:
-	var fem: bool = look.sex == 1; var hc := Color(Look.HAIRS[look.hair_col]); var sk := Color(Look.SKINS[look.skin]); var old: float = 1.0 if look.get("old", false) else 0.0
+	var fem: bool = look.sex == 1; var hc := Look.hair_of(look); var sk := Look.skin_of(look); var old: float = 1.0 if look.get("old", false) else 0.0
 	var f := {skin = sk, iris = Color(Look.EYES[look.eye_col]), brow_col = hc.darkened(.34).lerp(Color("2a1f1c"), .25 if old == 0.0 else 0.0), hair_col = hc.darkened(.12), age = old,
 		freckles = 1.0 if look.detail == 1 else 0.0, scar = 1.0 if look.detail == 2 else 0.0, bruise = 1.0 if look.detail == 4 else 0.0, buzz = .85 if look.hair == 1 else 0.0,
-		stubble = 0.0 if fem else [0.0, 0.9, 0.35, 0.7, 0.2][look.beard], lipstick = [0.0, 0.75, 0.0, 0.85, 1.0][look.makeup], eyeshadow = [0.0, 0.0, 0.8, 0.9, 1.0][look.makeup],
+		flip = 1.0 if look.get("flip", false) else 0.0, stubble = 0.0 if fem else [0.0, 0.9, 0.35, 0.7, 0.2][look.beard], lipstick = [0.0, 0.75, 0.0, 0.85, 1.0][look.makeup], eyeshadow = [0.0, 0.0, 0.8, 0.9, 1.0][look.makeup],
 		shades = Vector2(look.hair + (24 if fem else 0) if look.hair > 1 and look.hat != 6 else -1, 48 + look.hat + (8 if fem else 0) if look.hat > 0 else -1), lip = [Color("a04048"), Color("b8434d"), Color("a04048"), Color("c4203c"), Color("2a1020")][look.makeup], shadow_col = [Color.BLACK, Color.BLACK, Color("8a4fa8"), Color("c06a4a"), Color("1a1020")][look.makeup]}
 	for k in f: face.set_shader_parameter(k, f[k])

@@ -28,7 +28,7 @@ func populate(step := Callable()) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 77; var n: int = [15, 27, 40][G.settings.quality]
 	var who := _about(r)
 	for i in n:
-		var id: String = who[i] if i < who.size() and i % 4 != 3 else ""; var p := Ped.make(self, Look.random(r) if id == "" else CastLooks.of(id)); p.cast = id; add_child(p); peds.append(p); p.reset(); p.global_position = Vector3(0, -50, 0); if i % 5 == 1 or i % 5 == 4: p.lead = peds[i - 1] # two in every five have somebody with them
+		var id: String = who[i] if i < who.size() and i % 4 != 3 else ""; var p := Ped.make(self, Look.fresh(r) if id == "" else CastLooks.of(id)); p.cast = id; add_child(p); peds.append(p); p.reset(); p.global_position = Vector3(0, -50, 0); if i % 5 == 1 or i % 5 == 4: p.lead = peds[i - 1] # two in every five have somebody with them
 		if step.is_valid(): step.call(float(i) / n); await get_tree().process_frame
 	life.staff(r)
 	for i in 5:

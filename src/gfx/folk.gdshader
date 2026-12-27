@@ -21,6 +21,7 @@ uniform float buzz = 0.0;     // cropped hair painted on the skull
 uniform float brow_t = 1.0;   // brow thickness
 uniform sampler2D shade_map : filter_linear_mipmap, repeat_disable; // tools/art/folkshade.py: the drawn shape of the shade for every direction of light
 uniform sampler2D fringe_map : filter_linear, repeat_disable; // what hair and hats throw on the brow
+uniform float flip = 0.0; // haircut the other way round
 uniform vec2 shades = vec2(-1.0); // which hair, which hat
 uniform vec3 hf = vec3(0.0);      // which way the head points; nought: the way the body does
 uniform float gape = 0.0; // how open the mouth is
@@ -57,7 +58,7 @@ void fragment() {
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); float k, e;
 		if (part < 0.5) {
 			vec3 f = dot(hf, hf) > 0.1 ? hf : -normalize(MODEL_MATRIX[2].xyz); vec3 r = normalize(cross(f, vec3(0.0, 1.0, 0.0))); vec3 L = normalize((dot(own_key, own_key) > 0.01 ? own_key : sunward) + vw * 0.75); float az = atan(dot(L, r), dot(L, f)); vec2 m = texture(shade_map, UV).rg;
-			k = (az > 0.0 ? m.r : m.g) - min(abs(az) / 1.5708, 1.0) * 0.74; vec2 q = clamp(vec2(fract(min(UV.x, 0.99999) * 2.0) + clamp(az, -0.9, 0.9) * 0.010, UV.y), 0.01, 0.99); float fr = 1.0;
+			k = (az > 0.0 ? m.r : m.g) - min(abs(az) / 1.5708, 1.0) * 0.74; vec2 q = clamp(vec2(fract(min(UV.x, 0.99999) * 2.0) + clamp(az, -0.9, 0.9) * 0.010, UV.y), 0.01, 0.99); float fr = 1.0; if (flip > 0.5) q.x = 1.0 - q.x;
 			if (shades.x >= 0.0) fr = texture(fringe_map, (vec2(mod(shades.x, 8.0), floor(shades.x / 8.0)) + q) / 8.0).r;
 			if (shades.y >= 0.0) fr = min(fr, texture(fringe_map, (vec2(mod(shades.y, 8.0), floor(shades.y / 8.0)) + q) / 8.0).r);
 			k = min(k, (fr - 0.5) * 0.45); e = fwidth(k) * 0.8 + 0.006;

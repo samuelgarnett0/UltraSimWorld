@@ -70,7 +70,7 @@ static func _ways(T: Town) -> void:
 			if k < 2: var b := Vector3(PX[k + 1], 0, PZ[r]); T._road(p, b); T._link(p, b); T._kerb_lamps(p, b)
 			if r < 2: var b := Vector3(PX[k], 0, PZ[r + 1]); T._road(p, b); T._link(p, b); T._kerb_lamps(p, b)
 	var e := Vector3(0, 0, BILL - 8.0); T._road(Vector3(0, 0, 835), e, HW, HW, 0.0); T._link(Vector3(0, 0, 835), e); T._kerb_lamps(Vector3(0, 0, 835), e)
-	T.gquad(-12, BILL - 8.0, 12, BILL + 6.0, -.02, 5, "6a6e7c", 1.0, [Vector2(0, 7), Vector2(24, 7), Vector2(24, -7), Vector2(0, -7)]) # where the coaches turn
+	_kerb(T, Vector3(-HW, -.02, BILL - 8), Vector3(HW, -.02, BILL - 8), Vector3.FORWARD); T.gquad(-12, BILL - 8.0, 12, BILL + 6.0, -.02, 5, "6a6e7c", 1.0, [Vector2(0, 7), Vector2(24, 7), Vector2(24, -7), Vector2(0, -7)]) # where the coaches turn
 static func _poly(T: Town, poly: PackedVector2Array, y: float, kind: float, col: String) -> void: ## any shape of open ground, in hundred-metre pieces so what is out of view is not drawn
 	var lo := Vector2(INF, INF); var hi := -lo; for v in poly: lo = lo.min(v); hi = hi.max(v)
 	for i in range(floori(lo.x / 100.0), floori(hi.x / 100.0) + 1): for j in range(floori(lo.y / 100.0), floori(hi.y / 100.0) + 1):
