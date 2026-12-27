@@ -128,7 +128,7 @@ func play(a: String, speed := 1.0, restart := false) -> void:
 	cur = a
 	if restart: ap.stop(true)
 	ap.play(_clip(a), .22 if ph >= 0.0 else (.35 if a == "idle" else -1.0))
-	if a == "idle" and not restart: ap.seek(rng.randf() * ap.current_animation_length) # nobody breathes in time with anybody else
+	if a in ["idle", "chatsit", "dine", "serve", "talk", "foldarms", "lean", "listen", "read", "tea", "dance", "cheer", "type", "sit"] and not restart and (a == "idle" or not look.get("hero", false)): ap.seek(rng.randf() * ap.current_animation_length) # nobody breathes in time with anybody else
 	if ph >= 0.0: ap.seek(ph * ap.current_animation_length) # keep the same foot forward when the pace changes
 	ap.speed_scale = speed
 

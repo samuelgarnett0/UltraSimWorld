@@ -93,5 +93,21 @@ static func ctrl(n: String, t: float) -> Dictionary:
 			o.p = Vector3(.022, -.030 + .010 * sigh, .012); o.r0 = Vector3(.05, .06, .045); o.r1 = Vector3(-.09 + .05 * sigh, -.03, -.03); o.r2 = Vector3(-.13 + .08 * sigh - .04 * up, -.05 * up, -.02); o.look = Vector3(-.36 + .10 * sigh - .02 * up, .08 - .06 * up, .04)
 			o.FR = Vector3(.09, 0, .02); o.FL = Vector3(-.13, 0, -.07); o.tL = Vector3(0, .34, 0); o.KL = Vector3(-.2, 0, -1)
 			o.HR = Vector3(.185, .895, -.115).lerp(Vector3(.055, 1.475 - .085 * wipe, -.275 + .010 * wipe), up); o.HL = Vector3(-.215, .900, -.055); o.PR = Vector3(.45, 0, 1).lerp(Vector3(.70, -1, .15), up); o.WR = Vector3(.35 * up, 0, 0)
+		"chatsit": # sat back with hands in the lap; leans in to say it with one hand, sits back and listens
+			var a := smoothstep(.06, .16, t) * (1.0 - smoothstep(.36, .46, t)); var b := smoothstep(.62, .70, t) * (1.0 - smoothstep(.82, .92, t)); var q := sin(w * 6.0); var nod := maxf(0.0, sin(arc(t, .46, .62) * TAU * 1.5))
+			o.p = Vector3(0, -.44, .02); o.r0 = Vector3(.05 - .05 * a, .02 * s, 0); o.r1 = Vector3(-.05 - .07 * a, .03 * s, 0); o.r2 = Vector3(-.06 - .06 * a + .03 * b, .10 * a - .07 * b, .02 * s); o.look = Vector3(-.03 - .04 * absf(q) * a - .09 * nod, .07 * sin(w * 2.0), .06 * sin(w + .6) + .08 * b)
+			o.FL = Vector3(-.10, 0, -.34); o.FR = Vector3(.13, 0, -.46); o.tR = Vector3(0, -.3, 0); o.KL = Vector3(-.12, .8, -1); o.KR = Vector3(.12, .8, -1)
+			o.HR = Vector3(.115, .635, -.335).lerp(Vector3(.225 + .02 * q, .870 + .035 * q, -.290), a).lerp(Vector3(.265, .810, -.250), b); o.HL = Vector3(-.105, .640, -.320).lerp(Vector3(-.265, .805, -.250), b); o.PR = Vector3(.8, -.7, .5); o.PL = Vector3(-.8, -.7, .5); o.WR = Vector3(.20 * a + .25 * b, 0, 0); o.WL = Vector3(.25 * b, 0, 0)
+		"lean": # back against the wall, one foot up on it, arms folded, watching the street go by
+			var br := sin(w * 2.0) * .005; var see := smoothstep(.10, .24, t) * (1.0 - smoothstep(.40, .54, t)); var oth := smoothstep(.58, .70, t) * (1.0 - smoothstep(.84, .98, t))
+			o.p = Vector3(.010 * s, -.055, .060); o.r0 = Vector3(.12, 0, 0); o.r1 = Vector3(.02, 0, 0); o.r2 = Vector3(-.05, .03 * (see - oth), 0); o.look = Vector3(-.08, .42 * see - .34 * oth, .04)
+			o.FR = Vector3(.095, 0, -.19); o.FL = Vector3(-.085, .27, .165); o.tL = Vector3(-.75, .10, 0); o.KL = Vector3(-.15, .3, -1)
+			o.HR = Vector3(-.045, 1.135 + br, -.125); o.HL = Vector3(.050, 1.080 + br, -.075); o.PR = Vector3(1, -.75, .10); o.PL = Vector3(-1, -.85, .10); o.WR = Vector3(.42, 0, 0); o.WL = Vector3(.30, 0, 0)
+		"serve": # taps it into the till, wipes down the counter, then hands flat and a look up at whoever is next
+			var tap := smoothstep(.02, .08, t) * (1.0 - smoothstep(.27, .33, t)); var wipe := smoothstep(.34, .41, t) * (1.0 - smoothstep(.62, .68, t)); var up := smoothstep(.66, .74, t) * (1.0 - smoothstep(.93, 1.0, t)); var pk := maxf(0.0, sin(arc(t, .08, .27) * TAU * 4.0)); var cr := arc(t, .38, .64) * TAU * 3.0
+			o.p = Vector3(.016 * tap + .030 * wipe * sin(cr), -.022, -.020 * wipe); o.r0 = Vector3(-.05 - .05 * wipe, 0, .02 * wipe * sin(cr)); o.r1 = Vector3(-.05 - .06 * wipe + .05 * up, -.03 * tap, 0); o.r2 = Vector3(-.06 - .05 * wipe + .05 * up, -.10 * tap + .08 * wipe * sin(cr), 0); o.look = Vector3(-.24 * (1.0 - up) - .06 * wipe + .02 * up, -.10 * tap + .10 * wipe * sin(cr) + .10 * up * sin(w * 2.0), .09 * up)
+			o.FL = Vector3(-.12, 0, -.03); o.FR = Vector3(.12, 0, .02)
+			o.HR = Vector3(.170, 1.050, -.330).lerp(Vector3(.225 - .05 * pk, 1.095 - .030 * pk, -.400), tap).lerp(Vector3(.075 + .115 * cos(cr), 1.035, -.400 + .050 * sin(cr)), wipe); o.HL = Vector3(-.175, 1.040, -.330); o.PR = Vector3(.9, -.8, .35); o.PL = Vector3(-.9, -.8, .35)
+			o.WR = Vector3(.25 * (1.0 - tap), 0, 0); o.WL = Vector3(.30, 0, 0)
 	return o
 static func pose(n: String, t: float) -> Dictionary: return Brawl.solve(ctrl(n, t))
