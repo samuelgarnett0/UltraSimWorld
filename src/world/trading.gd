@@ -164,8 +164,8 @@ func caught(price: float) -> void:
 		0: if G.pay(price * 1.0): UI.toast("Paid. Barely looked you in the eye.", UI.MUTE)
 		1:
 			if randf() < .30 + G.lvl("charisma") * .015: G.add_xp("charisma", 40); UI.toast("They let it go. This once.", UI.TEAL)
-			else: w.crime("Shoplifting", 1.0, 40); await w.go_out()
-		_: G.add_xp("fitness", 20); await w.go_out(); w.crime("Shoplifting", 1.2, 60)
+			else: w.report("Shoplifting", 1.0, 9.0); await w.go_out()
+		_: G.add_xp("fitness", 20); await w.go_out(); w.report("Shoplifting", 1.2, 7.0)
 
 # ---------------------------------------------------------------- the supermarket: aisle by aisle, then the till
 func _key(k: String) -> Dictionary: ## what a basket line is

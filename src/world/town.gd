@@ -586,7 +586,8 @@ func _railing(t: MK, w: float, z: float) -> void:
 func _trim(w: float, h: float, z0: float, col: Color, sd: float, dodgy: bool, shop := false) -> void:
 	k("gutter", Vector3(0, h - .12, z0 - .24), Color.WHITE, .5, Vector3(w, 1, 1))
 	k("pipe", Vector3(-w * .5 + .14, 3.6 if shop else 0.0, z0), Color.WHITE, .5, Vector3(1, h - .2 - (3.6 if shop else 0.0), 1))
-	if dodgy: if r2.randf() < .6: k("c:dish2", Vector3(-w * .5 + .62, h - .95, z0))
+	if dodgy:
+		if r2.randf() < .6: k("c:dish2", Vector3(-w * .5 + .62, h - .95, z0))
 	elif r2.randf() < .2: k("dish", Vector3(-w * .5 + .55, h - .75, z0))
 	if r2.randf() < .25: k("alarm", Vector3(w * .5 - .4, h - .9, z0), Color(["ffd23f", "3f63c9", "ff4f5e"][r2.randi() % 3]))
 

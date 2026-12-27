@@ -370,7 +370,9 @@ func _lived(R: Dictionary, go: int) -> void:
 	if R.k == "bath" and chance(.4): pic(R, "pic_sea", [E, W, S])
 func _nook(R: Dictionary) -> void: # a second place to sit where there's room for one
 	var kind := one(["read", "eat", "read"] if cls > 0 else ["eat"])
-	if kind == "eat": var t := mid(R, "table" if cls > 1 else "table_s", [0, 90], .6); if not t.is_empty(): at(R, "rug" if cls > 1 else "rug_r", t.q.get_center(), int(t.rot))
+	if kind == "eat":
+		var t := mid(R, "table" if cls > 1 else "table_s", [0, 90], .6)
+		if not t.is_empty(): at(R, "rug" if cls > 1 else "rug_r", t.q.get_center(), int(t.rot))
 	else:
 		var ak: String = ["bean", "arm", "arm", "arm_w", "arm_w"][cls]; var ch := mid(R, ak, [0, 90, 180, 270], 1.0)
 		if ch.is_empty(): return

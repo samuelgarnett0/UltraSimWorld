@@ -6,7 +6,7 @@ const IN := Vector3(0, 400, 0)
 const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate = [9, 18], bank = [9, 17], jobs = [9, 17], clothes = [9, 18], barber = [9, 19], furniture = [9, 18], law = [8, 18], tech = [8, 19], chippy = [11, 23], cafe = [7, 18], pawn = [9, 18], vape = [9, 21], offie = [9, 24], hardware = [8, 18], kebab = [11, 28], launderette = [6, 24], pub = [11, 25], club = [21, 28], gym = [5, 24], docks = [5, 20], dealer = [9, 18], phones = [9, 19], cycles = [9, 18], news = [6, 21]}
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
 var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cam_hard := Callable(); var dazza: Ped
-var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var rides: Rides; var aim := Aim.new()
+var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var raid: Raid; var rides: Rides; var aim := Aim.new()
 var gulls: Gulls
 var life: Life
 var birds: Birds
@@ -97,6 +97,7 @@ func _sim(frame: float) -> void:
 		if player.car: _drive(dt)
 		else: player.tick(dt, aim.steer(dt, UI.pad.move), cam_yaw)
 		if not inside: _crowd(dt); _traffic(dt); _police(dt); _hazards(dt)
+		if not reports.is_empty(): _reports(dt)
 		if not burgle.is_empty(): _burgle(dt)
 		if inside and not blocked() and inside.at_door(player.position - IN, player.velocity) and UI.pad.move.length() > .3: acts.run("exit", null)
 		if blocked(): break
@@ -289,13 +290,53 @@ func _run_over(q: Ped, c: Car) -> void:
 	var v := absf(c.speed); q.hurt(v * 7, c.global_position, v > 11); q.tossed(-c.global_basis.z * signf(c.speed), v); c.speed *= .8; kick(.25); Au.play("hit"); crime("Death by dangerous driving" if v > 11 else "Hit and run", 4.0 if v > 11 else 2.0, 40)
 
 # ---------------------------------------------------------------- crime
+var reports := []; var beat_t := 30.0 # calls on their way to the police: {t, n, sev, by, p}
+## Can this person see him doing it? They have to be looking roughly his way, with nothing in between.
+func eyes(q: Ped, pp: Vector3, r: float) -> bool:
+	if not q.visible or q.state in ["down", "dead", "off", "tumble", "hands", "tell"]: return false
+	var to := pp - q.global_position; var d := Vector2(to.x, to.z).length(); if d > r: return false
+	if d > 2.6 and (-q.global_basis.z).dot(to / to.length()) < .05: return false
+	return not wall_between(q.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0))
+## Something illegal. Police who see it come straight away. Anybody else who sees it has to tell them first, and can be stopped. True if it was seen at all.
 func crime(n: String, sev: float, radius := 22.0) -> bool:
-	## Only counts if somebody notices.
-	var pp := player.global_position; var seen := false; var r := radius * (1.0 - minf(.4, G.lvl("stealth") * .01)) * (.75 if G.is_night() else 1.0) * (.7 if G.s.inv.has("balaclava") else 1.0)
-	for p in peds + cops: if p.visible and not (p.state in ["down", "dead"]) and p.global_position.distance_to(pp) < r and not wall_between(p.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.4, 0)): seen = true; break
-	G.commit(n, sev, seen)
-	if seen and G.stars() == 1 and not G.s.flags.has("tip_w"): G.s.flags.tip_w = true; UI.pad.tip("You've been seen. Get out of sight until the stars fade.", 6)
-	return seen
+	var pp := outside_pos(); var r := radius * (1.0 - minf(.4, G.lvl("stealth") * .01)) * (.75 if G.is_night() else 1.0) * (.7 if G.s.inv.has("balaclava") else 1.0)
+	for c in cops: if eyes(c, pp, maxf(r, 26.0)): _seen_by(n, sev); return true
+	for c in pcars: if c.visible and c.global_position.distance_to(pp) < maxf(r, 30.0) and not wall_between(c.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0)): _seen_by(n, sev); return true
+	for q in reports: if q.by and is_instance_valid(q.by) and q.by.state == "tell" and eyes_on(q.by, pp, r): q.more.append([n, sev]); return true # they are ringing already, and this goes in as well
+	var by: Ped = null; var bd := 1e9
+	for q in peds:
+		if q.state == "fight" or q == dazza: continue
+		var d: float = q.global_position.distance_to(pp); if d < bd and (eyes(q, pp, r) or (radius >= 40.0 and q.visible and d < radius * 1.3 and not q.state in ["down", "dead", "off", "hands", "tell"])): bd = d; by = q
+	if by == null: return false
+	by.tell(); reports.append({t = randf_range(5.5, 8.5) if G.stars() == 0 else 3.0, n = n, sev = sev, by = by, p = pp, more = []})
+	if not G.s.flags.has("tip_w"): G.s.flags.tip_w = true; UI.pad.tip("Somebody saw that, and they're about to ring the police. Stop them, or be somewhere else.", 6)
+	return true
+func eyes_on(q: Ped, pp: Vector3, r: float) -> bool: return q.global_position.distance_to(pp) < r * 1.4
+func _seen_by(n: String, sev: float) -> void: G.commit(n, sev); if not G.s.flags.has("tip_c"): G.s.flags.tip_c = true; UI.pad.tip("The police saw that. Get out of sight until the stars fade.", 6)
+## Rung in later by whoever found out: a shop, a neighbour, the people who live there
+func report(n: String, sev: float, secs: float) -> void: reports.append({t = secs, n = n, sev = sev, by = null, p = outside_pos(), more = []})
+func _reports(dt: float) -> void:
+	for i in range(reports.size() - 1, -1, -1):
+		var q: Dictionary = reports[i]
+		if q.by != null and (not is_instance_valid(q.by) or q.by.state != "tell"):
+			reports.remove_at(i); if is_instance_valid(q.by) and q.by.state in ["down", "dead", "hands"]: UI.toast("That call isn't getting made.", UI.ACID)
+			continue
+		if inside and burgle.is_empty() and q.by == null: continue # indoors, minding his own business: it keeps
+		q.t -= dt; if q.t > 0.0: continue
+		reports.remove_at(i); if q.by: q.by.told()
+		if q.by == null and outside_pos().distance_to(q.p) > 150.0: UI.toast("It's been reported. You're nowhere near it.", UI.TEAL); continue
+		G.commit(q.n, q.sev); for m in q.more: G.commit(m[0], m[1])
+		UI.toast("Reported to the police: " + (q.n as String).to_lower(), UI.CORAL)
+## How it went, once he is back outside
+func _away() -> void:
+	if burgle.is_empty(): return
+	if burgle.get("rung", false): return
+	if burgle.get("seen", false) or (raid and raid.called): report("Burglary", 2.6, randf_range(18.0, 32.0)); UI.toast("They'll find another phone. Get well away from here.", UI.CORAL)
+	elif burgle.got > 0: G.add_xp("stealth", 40 + 20 * int(burgle.tier)); UI.toast("Nobody saw a thing.", UI.ACID)
+func _sill_out(sl: Dictionary) -> void:
+	var room := inside; player.busy = 0.0; await steps(IN + sl.stand - sl.n * .12, .4); if inside != room: return
+	var y0 := player.rotation.y; player.h.play("use", 1.5, true); Au.play("slide", 1.0, -6); var t := 0.0
+	while t < .34: t += get_process_delta_time(); player.rotation.y = lerp_angle(y0, atan2(sl.n.x, sl.n.z), smoothstep(0, .3, t)); await get_tree().process_frame
 func panic(p: Vector3, r: float) -> void:
 	birds.startle(p, r)
 	for q in peds: if q.visible and q.state in ["walk", "chat", "spot"] and q.global_position.distance_to(p) < r: q.state = "flee"; q.st = 1; q.h.hold("")
@@ -328,7 +369,9 @@ func police_near() -> bool:
 	return false
 func _police(dt: float) -> void:
 	var st := G.stars(); var pp := player.global_position; bust = maxf(0, bust - dt * .16)
+	for c in cops: if c.visible and c.state == "walk" and st > 0 and c.global_position.distance_to(pp) < 45 and eyes(c, pp, 45.0): c.state = "fight"
 	if st == 0:
+		beat_t -= dt; if beat_t <= 0.0: beat_t = randf_range(70, 170) * (.7 if G.is_night() else 1.0); _beat()
 		for c in cops: if c.visible and (c.global_position.distance_to(pp) > 50 or c.state in ["down", "dead"] and c.st > 12): c.visible = false; c.state = "off"
 		for c in pcars:
 			if c.visible: c.flash(false)
@@ -357,6 +400,13 @@ func _police(dt: float) -> void:
 		if c.visible: _chase(c, dt)
 	if bust >= 1.0 and not busyact: arrest()
 	UI.pad.boss = bust
+func _beat() -> void: ## an officer on foot, out of sight round a corner, going about the day
+	if cops.any(func(c): return c.visible): return
+	var pp := player.global_position
+	for q in 12:
+		var a := randf() * TAU; var p := pp + Vector3(cos(a), 0, sin(a)) * randf_range(32, 46); if on_screen(p): continue
+		var c: Ped = cops[0]; c.reset(); c.armed = false; c.global_position = p; c._rejoin(); p = c.lp(c.along); if on_screen(p) or p.distance_to(pp) < 24 or p.distance_to(pp) > 49: c.state = "off"; c.visible = false; continue
+		p.y = Town.height(p.x, p.z); c.global_position = p; c.visible = true; c.state = "walk"; return
 func _chase(c: Car, dt: float) -> void:
 	c.flash(true); var tgt := player.global_position; var d := c.global_position.distance_to(tgt); var goal := tgt
 	if d > (30.0 if player.car else 16.0) and c.rev <= 0: # far away: follow the road graph exactly
@@ -410,7 +460,7 @@ func on_player_down() -> void:
 	if player.car: leave_car()
 	await UI.splash("Trolley'd", "Weymouth General. Corridor. Trolley 14.", UI.TEAL, 2.4); await UI.close_wipe(); var hrs := 19 * 60.0; G.s.hp = 60; player.dead = false; clear_heat(); burgle = {}; _drop_inside(); place(town.places.hospital.pos); await UI.open_wipe(); await UI.pass_time("Nineteen hours on a trolley", hrs, {hunger = -1.0, energy = 1.5, hygiene = -1.0, fun = -1.0, social = -.5}); var lost := snappedf(G.s.cash * .1, .01); G.s.cash -= lost
 	busyact = false; await UI.note("Patched up", "The NHS saved your life for nothing. The bloke on the next trolley nicked %s out of your coat." % G.gbp(lost)); player.h.play("getup", 1, true)
-func clear_heat() -> void: G.charges.clear(); G.set_wanted(0); bust = 0; _hide_cops()
+func clear_heat() -> void: reports.clear(); G.charges.clear(); G.set_wanted(0); bust = 0; _hide_cops()
 func _hide_cops() -> void: for c in cops: c.visible = false; c.state = "off"; c.global_position = Vector3(0, -50, 0)
 func clear_pcars() -> void: for c in pcars: c.visible = false; c.flash(false); c.global_position = Vector3(0, -160, 0)
 func arrest() -> void:
@@ -443,24 +493,29 @@ func hours(k: String) -> String:
 	var a: Array = hrs(k); var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
 	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
 	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
-const ICON := {exit = "exit", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
+const ICON := {exit = "exit", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
 	telly = "relax", fridge = "cook", phoneshop = "shop", bikeshop = "shop", paper = "paper", geton = "bike", getoff = "exit", broken = "wrench", carboot = "boot", carwindow = "smash", bootown = "boot", chop = "cash", chatin = "talk", aboutbiz = "biz", keys = "key", shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
 static func icon_for(act: String) -> String:
 	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
 	return "study" if p[0] == "class" else ICON.get(p[0], "enter")
 func _drop_inside() -> void:
-	if inside: inside.queue_free(); inside = null
+	raid = null; if inside: inside.queue_free(); inside = null
 	town.visible = true; in_home = -1; dn.indoor = false; dazza.visible = true
 func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true, who := -1) -> void:
 	busyact = true
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
-	if inside: inside.queue_free()
+	raid = null; if inside: inside.queue_free()
 	inside = Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, buses]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
-	if wipe: # in through the door, which closes behind him
+	var sl: Dictionary = inside.sill() if burg and pl.get("via", "") == "window" else {}
+	if not sl.is_empty(): # in by the window, and that is the way out again
+		in_place = pl.duplicate(); in_place.sill = sl; inside.shut = true; inside.spawn = sl.stand; place(IN + sl.stand - sl.n * .22); player.rotation.y = atan2(-sl.n.x, -sl.n.z); cam_yaw = player.rotation.y; player.sneaking = true
+		for q in inside.pts: if q.act == "exit": q.pos = sl.stand; q.label = "CLIMB OUT"; q.r = .85; q.room = sl.room
+		_camera(1.0); if wipe: Au.play("step"); UI.open_wipe(.34); await steps(IN + sl.stand, .5)
+	elif wipe: # in through the door, which closes behind him
 		var to := IN + inside.spawn; player.global_position = to + Vector3(0, 0, 1.0); if inside.front: inside.front.rotation.y = -1.45
 		_camera(1.0); UI.open_wipe(.34); await steps(to, .62); inside.swing(false, .30)
 	busyact = false
@@ -489,9 +544,12 @@ func go_out() -> void:
 	if in_key == "costless" and acts.trade.count() > 0 and not await acts.trade.at_door():
 		if inside: player.position.z -= .9
 		return
-	busyact = true; await _step_out(); if inside == null: busyact = false; return
-	if inside.front == null or inside.front.rotation.y > -.01: Au.play("door")
-	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
+	busyact = true; var sl: Dictionary = in_place.get("sill", {})
+	if sl.is_empty(): await _step_out()
+	else: await _sill_out(sl)
+	if inside == null: busyact = false; return
+	if sl.is_empty() and (inside.front == null or inside.front.rotation.y > -.01): Au.play("door")
+	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); _away(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
 	if my_car: my_car.visible = true
 	fill_streets()
 	for c in cars: c.visible = c.mode != "off"
@@ -506,10 +564,16 @@ func go_home(instant := false) -> void:
 func rebuild_home() -> void: var p := player.position; var y := player.rotation.y; var cy := cam_yaw; await go_in("home", in_place, home_tier(in_home), in_home, false, false); player.position = p; player.rotation.y = y; cam_yaw = cy
 
 func _burgle(dt: float) -> void:
-	burgle.t -= dt; UI.pad.target_hp = burgle.t / burgle.max; UI.pad.target_name = "TIME UNTIL SOMEONE NOTICES"; npc_scan = 5
+	npc_scan = 5; burgle.t -= dt; if raid: raid.tick(dt)
+	if burgle.is_empty(): return
+	var sus := raid.most() if raid else 0.0; UI.pad.target_hp = -1.0
+	if burgle.get("rung", false): UI.pad.target_hp = 1.0 - burgle.over / 22.0; UI.pad.target_name = "POLICE ON THE WAY"
+	elif sus > .02: UI.pad.target_hp = sus; UI.pad.target_name = "THEY'RE NOTICING YOU" if raid.folk.any(func(o): return not o.trusts) else "WATCH YOUR HANDS"
+	elif burgle.why != "back" and burgle.t < 120.0: UI.pad.target_hp = burgle.t / minf(burgle.max, 120.0); UI.pad.target_name = "ALARM" if burgle.why == "alarm" else "SOMEBODY WILL HAVE HEARD"
+	if burgle.t <= 0 and burgle.why == "back" and raid: burgle.t = INF; raid.arrive()
 	if burgle.t <= 0 and not burgle.get("rung", false): burgle.rung = true; UI.toast("Someone's rung 999. RUN.", UI.CORAL); Au.play("alarm"); G.commit("Burglary", 3.5); burgle.t = 0.0
 	if burgle.get("rung", false): burgle.over = burgle.get("over", 0.0) + dt
-	if burgle.get("over", 0.0) > 14.0: arrest()
+	if burgle.get("over", 0.0) > 22.0: arrest()
 
 # ---------------------------------------------------------------- context actions
 func _buttons() -> void:
@@ -537,11 +601,12 @@ func _context() -> void:
 			if q.get("first", false): d -= 2.0
 			if d < bd: bd = d; b = q
 		if b: o.append([b.label, b.act, b, UI.PAPER if b.act != "exit" else UI.ACID])
+		if b and b.act != "exit" and not burgle.is_empty(): for q in inside.pts: if q.act == "exit" and Vector2(q.pos.x + IN.x - pp.x, q.pos.z + IN.z - pp.z).length() < q.r: o.append([q.label, "exit", q, UI.ACID]) # the way out never hides behind a laptop
+		var cl = raid.caller(pp) if raid else null; if cl: o.push_front(["TAKE THE PHONE OFF THEM", "snatch", cl, UI.CORAL])
 		if aim.on: o = aim.options() + o
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
 		if buses.can_board(pp): o.append(["BOARD THE BUS", "busboard", null, UI.ACID, G.gbp(Buses.FARE)])
-		elif buses.near(pp) >= 0: o.append(["BUS TIMES", "busstop", buses.near(pp), UI.PAPER])
 		if Motors.lost_near(pp): o.append(["PICK UP THE KEYS", "lostkeys", null, UI.ACID, "Somebody dropped them"])
 		var shift: bool = on_shift() and town.places.costless.pos.distance_to(pp) < 9.0
 		# whoever has been chosen comes first. Without choosing: only pockets, behind somebody's back at a crouch or once they are on the floor
@@ -589,4 +654,5 @@ func _context() -> void:
 		if o.is_empty(): # your own car, or one you hold the key to
 			for c in parked + ([my_car] if my_car else []): if c.visible and c.global_position.distance_to(pp) < 3.1 and absf(c.speed) < 7 and (c == my_car or c.owned): o.append(["GET IN", "car", c, UI.ACID]); break
 		if o.is_empty() and not Motors.keys().is_empty(): var st := parking.close(pp); if st and Motors.has_key("p%d" % st.at): o.append(["UNLOCK IT", "car", st, UI.ACID, "You have the key"])
+		if o.size() < 4 and buses.near(pp) >= 0 and not buses.can_board(pp): o.append(["BUS TIMES", "busstop", buses.near(pp), UI.PAPER])
 	ctx_acts = o.slice(0, 4); UI.pad.ctx = ctx_acts.map(func(a): var ent: String = a[1]; return {label = a[0], col = a[3], sub = a[4] if a.size() > 4 else "", icon = icon_for(ent), bad = ent == "shut", place = ent.trim_prefix("enter:") if ent.begins_with("enter:") or ent == "flat" else (town.places.find_key(a[2]) if ent == "shut" else "")})

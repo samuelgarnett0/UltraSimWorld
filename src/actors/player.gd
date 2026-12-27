@@ -20,7 +20,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if w.rides.on: _wheels(dt, mv); return
 	if pad.take("sneak"): sneaking = not sneaking; Au.play("tick")
 	var sp := 0.0
-	if mv.length() > .05: sp = (1.35 if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length())))) * (.75 if inside else 1.0)
+	if mv.length() > .05: sp = lerpf(.95, 2.55, smoothstep(.50, .96, mv.length())) if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length()))) * (.75 if inside else 1.0) # a slow push creeps without a sound, a full one is a quick crawl
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
 	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0))); step_t += dt
 	else: G.s.stam = minf(100, G.s.stam + dt * 13)
@@ -57,8 +57,10 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if not grounded:
 		if air_t > .06 and not h.cur in ["leap", "hop"]: h.play("leap" if gone > 2.4 else "hop"); h.ap.seek(.30, true) # walked off an edge
 	elif not walking or not steady:
-		var hot := w.fighting(); idle_t += dt; h.play("guard" if combo_t > -2.0 and hot else ("aim" if G.s.weapon == "pistol" and hot else ("idle" if fmod(idle_t, 17.0) < 9.0 else "idle2")))
-		if not hot: _fidget(dt)
+		var hot := w.fighting(); idle_t += dt
+		if sneaking and not hot: h.play("sneak", .04); idle_t = 0.0 # stays down, barely moving
+		else: h.play("guard" if combo_t > -2.0 and hot else ("aim" if G.s.weapon == "pistol" and hot else ("idle" if fmod(idle_t, 17.0) < 9.0 else "idle2")))
+		if not hot and not sneaking: _fidget(dt)
 	elif sneaking: h.play("sneak", maxf(gone, .4) / 1.19)
 	else: h.go(maxf(gone, .7))
 	_glance(dt)

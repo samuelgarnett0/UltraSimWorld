@@ -643,3 +643,13 @@ func s_trip(w: World) -> void: # the ride as a strip. KEY: from,to[,seconds betw
 func s_stops(w: World) -> void: # picking a stop. KEY: which one is tapped, -1 for none
 	await street(w); w.live = true; G.running = true; var B := w.buses; w.place(B.stops[3].p - B.stops[3].out); var m := MapView.new(); m.w = w; m.picks = B.stops; m.here = 3; m.set_meta("covers", true); UI._open(m); for i in 30: await get_tree().process_frame
 	var k := int(OS.get_environment("KEY")); if k >= 0: m._tap(m.town_pt(B.stops[k].p)); for i in 60: await get_tree().process_frame
+func s_raid(w: World) -> void: # a break-in with people at home. KEY: which house[,s to stand up]
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; G.running = true; G.s.min = 19.5 * 60; G.s.xp.burglary = 40000.0; var D := w.acts.doors; RenderingServer.render_loop_enabled = false
+	var hs := w.town.buildings.filter(func(b): return b.tier in [1, 2] and b.has("back") and not b.get("shut", false) and D.state(b).home and not D.state(b).asleep); var b: Dictionary = hs[int(q[0])]; w.place(b.back.win - b.out * .8); await get_tree().process_frame; await D.enter(b, "window")
+	var im := []
+	for i in 4:
+		for k in (30 if i == 0 else 330): w.raid.folk.map(func(o): o.sus = minf(o.sus, .2 * i)); await get_tree().process_frame
+		if i == 3: w.player.sneaking = q.size() < 2; w.raid.noise(w.player.global_position - World.IN, 20.0)
+		if i == 3: for k in 60: await get_tree().process_frame
+		im.append(await _snap())
+	_strip(im, 2, "raid")

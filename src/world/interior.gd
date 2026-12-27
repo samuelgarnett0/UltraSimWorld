@@ -222,7 +222,30 @@ func swing(open: bool, secs := .34) -> void:
 	if front == null: return
 	var tw := front.create_tween(); tw.tween_property(front, "rotation:y", -1.45 if open else 0.0, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN); await tw.finished
 	if not open and is_inside_tree(): Au.play("door", .82, -8)
-func at_door(p: Vector3, v: Vector3) -> bool: return absf(p.x) < .62 and p.z > size.y * .5 - .60 and v.z > .25 # walking into it
+var shut := false # came in by the window: the front door stays shut
+## The window he can get in and out by, and the floor under it: {p, n, stand, room}. Looks out of the back if there is a choice.
+func sill() -> Dictionary:
+	var o := {}; var bs := 1e9
+	for q in plan.win:
+		if q[2] == "shopwin": continue
+		var s := _side_of(q[0], q[1]); var p: Vector3 = s.at; p.y = 0.0; var n: Vector3 = s.n
+		if absf(n.z) > .5: p.x = q[3]
+		else: p.z = q[3]
+		for i in 10:
+			var c := p + n * (.42 + i * .16); if not plan.can_stand(Vector2(c.x, c.z)): continue
+			var sc: float = i * .5 + (0.0 if q[1] == 0 else .6) + (1.2 if plan.rooms[q[0]].k in ["bath", "bed"] else 0.0); if sc < bs: bs = sc; o = {p = p, n = n, stand = c, room = room_at(c)}
+			break
+	if not o.is_empty(): return o
+	for q in plan.win: # something is in the way under all of them: the nearest bit of floor beside it will do
+		if q[2] == "shopwin": continue
+		var s := _side_of(q[0], q[1]); var p: Vector3 = s.at; p.y = 0.0; var n: Vector3 = s.n
+		if absf(n.z) > .5: p.x = q[3]
+		else: p.z = q[3]
+		for i in range(-9, 10): for j in range(2, 13):
+			var c := p + n * (j * .18) + n.cross(Vector3.UP) * (i * .18); if room_at(c) != q[0] or not plan.can_stand(Vector2(c.x, c.z)): continue
+			var sc := c.distance_to(p); if sc < bs: bs = sc; o = {p = p, n = n, stand = c, room = q[0]}
+	return o
+func at_door(p: Vector3, v: Vector3) -> bool: return not shut and absf(p.x) < .62 and p.z > size.y * .5 - .60 and v.z > .25 # walking into it
 
 func _boxes() -> void:
 	_col(Vector3(0, -.1, 0), Vector3(size.x + 8.0, .2, size.y + 8.0)); _col(Vector3(0, 1.5, size.y * .5 + .02), Vector3(1.5, 3.6, .14)) # the doorway itself is only passed through on purpose, and the ground goes on outside it

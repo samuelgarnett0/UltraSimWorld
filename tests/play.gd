@@ -177,7 +177,13 @@ func t_fight() -> void:
 	ok(q.state == "down", "knocks them out", [q.state, q.hp, t]); ok(w.ctx_acts.any(func(c): return c[1] == "rob") or q.robbed, "can go through pockets", w.ctx_acts.map(func(c): return c[0])); await act("rob", q); ok(G.s.dirty > 0, "loots cash")
 	G.set_wanted(0); q.reset(); q.global_position = w.player.global_position + Vector3(0, 0, -9); G.s.weapon = "pistol"; G.s.xp.weapons = 40000.0; w.player.arm(); w.cam_yaw = 0; t = 0; q.state = "static"
 	while q.state != "dead" and t < 10: UI.pad.hit.attack = true; await wait(.4); t += .4
-	ok(q.state == "dead", "gunfire hits", [q.state, q.hp]); ok(G.stars() >= 1, "shooting brings police", G.wanted); G.s.weapon = ""
+	ok(q.state == "dead", "gunfire hits", [q.state, q.hp]); G.s.weapon = ""; w.clear_heat()
+	var wi: Ped = w.peds.filter(func(p): return p != q)[0]; var here := w.player.global_position # one person watching, nobody else about
+	wi.reset(); wi.nerve = .1; wi.visible = true; wi.state = "static"; wi.global_position = here + Vector3(0, 0, -7); wi.rotation.y = PI; ok(w.crime("Assault", 1.2), "somebody sees it"); ok(G.stars() == 0 and wi.state == "tell", "no police until they are told", [G.stars(), wi.state]); t = 0.0
+	while G.stars() == 0 and t < 14.0: await wait(.25); t += .25
+	ok(G.stars() >= 1 and t > 3.0, "the witness rings them", [G.stars(), t]); w.clear_heat(); wi.reset(); wi.visible = true; wi.global_position = here + Vector3(0, 0, -6); wi.state = "static"; wi.rotation.y = 0.0; ok(not w.crime("Assault", 1.2), "nobody sees through the back of their head")
+	wi.rotation.y = PI; w.crime("Assault", 1.2); await wait(.3); wi.hurt(200, here); await wait(9.0); ok(G.stars() == 0, "a call that never got made", G.stars()); w.clear_heat()
+	var co: Ped = w.cops[0]; co.reset(); co.visible = true; co.state = "walk"; co.global_position = here + Vector3(0, 0, -9); co.rotation.y = PI; w.crime("Assault", 1.2); ok(G.stars() >= 1, "an officer who sees it needs no telling", G.stars()); w.clear_heat()
 	G.s.hp = 3.0; G.set_wanted(0); w.clear_heat(); w.player.inv_t = 0; w.player.hurt(50, w.player.global_position + Vector3.ONE); ok(w.player.dead, "goes down"); t = 0; UI.auto = [-1, -1, -1]
 	while (w.player.dead or w.busyact) and t < 30: await wait(.2); t += .2
 	ok(not w.player.dead and G.s.hp > 40, "wakes in hospital", [G.s.hp, w.player.global_position]); await wait(.5); ok(w.player.global_position.distance_to(w.town.places.hospital.pos) < 6, "at the hospital")
@@ -353,7 +359,7 @@ func t_homes() -> void:
 	ok(bad < 3, "all homes are sound", bad); ok(sets.size() > 480, "no two the same", sets.size()); print("LOG %d homes, %d different, %d kinds of furniture, %.1f ms each" % [490, sets.size(), pieces.size(), (Time.get_ticks_msec() - t0) / 490.0])
 ## doors, fences, windows, alarms
 func t_doors() -> void:
-	w.start(false); G.s.min = 18.5 * 60; var D := w.acts.doors; var hs := w.town.buildings.filter(func(b): return b.tier in [1, 2] and b.has("back")); ok(hs.size() > 100, "houses with backs", hs.size()); var seen := {}
+	w.start(false); G.s.min = 18.5 * 60; var D := w.acts.doors; var hs := w.town.buildings.filter(func(b): return b.tier in [1, 2] and b.has("back") and not b.get("shut", false)); ok(hs.size() > 100, "houses with backs", hs.size()); var seen := {}
 	for i in 14: # knock on fourteen doors, take a different answer each time
 		var b: Dictionary = hs[(i * 37) % hs.size()]; w.place(b.door + b.out * .9); await wait(.05); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "knock"), "can knock", [w.ctx_acts.map(func(c): return c[0]), b.kind, b.addr, b.door, w.player.global_position]); await act("knock", b, [i % 4, i % 3, i % 2]); seen[D.state(b).home] = 1
 		if w.inside: await act("exit")
@@ -716,3 +722,31 @@ func t_traffic() -> void: # drivers: smooth, no crashes, stop for people, go rou
 	ok((c.global_position - st).dot(d) > 8.0 and close > 1.9, "drivers: goes round a wreck", [(c.global_position - st).dot(d), close, t, c.side, c.held]); w.parked.erase(k); k.queue_free()
 	# being shunted
 	c.enter_traffic(w.town, a, b, .1); c.speed = 6.0; await wait(.3); c.bumped(Vector3.RIGHT, 8.0); await wait(1.5); ok(c.speed < .2 and c.shaken > 0.0, "drivers: stops after a crash", [c.speed, c.shaken]); await wait(12.0); ok(c.speed > 1.0 and c.offs.length() < 1.5, "drivers: carries on afterwards", [c.speed, c.offs])
+
+func t_raid() -> void:
+	w.start(false); G.s.min = 19.0 * 60; var D := w.acts.doors; var hs := w.town.buildings.filter(func(b): return b.tier in [1, 2, 3] and b.has("back") and b.back.alarm != 2); G.s.xp.burglary = 40000.0; var n := 0; var out := 0
+	for b in hs: # people at home, awake, over a dozen houses
+		if n >= 12: break
+		var s: Dictionary = D.state(b); if not s.home or s.asleep: continue
+		n += 1; w.place(b.back.win - b.out * .8); await wait(.05); await D.enter(b, "smash" if n % 6 == 5 else "window"); ok(w.inside != null and w.raid != null and w.raid.folk.size() >= 1, "somebody is in"); if w.raid == null: continue
+		var lv := w.inside.pts.filter(func(p): return p.act == "exit"); var via: bool = w.in_place.has("sill"); out += int(via); if via: ok(lv.size() == 1 and lv[0].label == "CLIMB OUT" and lv[0].pos.distance_to(w.player.global_position - World.IN) < .9, "in by the window, out by the window", lv[0].pos)
+		if n <= 6: # nobody watching him: they get on with their lives, and never walk through anything
+			w.raid.folk.map(func(o): o.sus = 0.0); w.player.sneaking = true; var kinds := {}; var t := 0.0; var bad := 0; var far := 0.0; var was: Vector3 = w.raid.folk[0].h.position
+			while t < 45.0:
+				w.raid.folk.map(func(o): o.sus = 0.0; o.t += .4 if o.there and o.st == "day" else 0.0); await wait(.1); t += .1; if w.raid == null: break
+				for o in w.raid.folk:
+					if o.there and o.st == "day" and not o.jobs.is_empty(): kinds[o.jobs[o.job].k] = 1
+					elif o.st in ["day", "go"] and not o.there and o.rise <= 0.0 and w.inside.layout.any(func(e): return not Plan.flat(e[0]) and Plan.rect_of(e[0], e[1], e[2], e[3]).has_point(Vector2(o.h.position.x, o.h.position.z))): bad += 1
+				far = maxf(far, was.distance_to(w.raid.folk[0].h.position))
+			ok(kinds.size() >= 2 and far > 1.0, "they get on with things", [kinds.keys(), far]); ok(bad == 0, "round the furniture, not through it", bad)
+			if w.raid: # a noise brings them over
+				var o = w.raid.folk[0]; o.st = "day"; o.sus = 0.0; w.raid.noise(o.h.position + Vector3(.5, 0, .5), 3.0); ok(o.st == "hear", "they hear it", o.st); t = 0.0
+				while o.st != "look" and t < 9.0: o.sus = 0.0; await wait(.1); t += .1
+				ok(o.st == "look", "and come to see", o.st)
+		if w.raid:
+			var o = w.raid.folk[0]; w.raid.go(o, "day"); o.path.clear(); o.there = true; o.t = 0.0; w.player.sneaking = false; var t := 0.0
+			while not w.burgle.get("rung", false) and t < 24.0 and w.raid: w.player.global_position = World.IN + o.h.position - o.h.basis.z * 1.1; w.player.velocity = Vector3.ZERO; await wait(.1); t += .1
+			ok(w.burgle.get("rung", false) and G.stars() >= 1 and (t > 4.0 or w.raid.folk.size() > 1), "seen, and the police rung", [t, G.stars(), o.st])
+		await act("exit"); ok(w.inside == null and (not via or w.player.global_position.distance_to(b.back.win) < 2.5), "out where he came in", w.player.global_position.distance_to(b.back.win)); w.clear_heat(); G.s.hp = 100.0; w.player.dead = false; G.s.min = 19.0 * 60
+	ok(out >= 9, "nearly always a window to use", [out, n]); var e: Dictionary = hs[40]; G.s.flags["away%d" % e.id] = int(G.s.day); w.place(e.back.win - e.out * .8); await wait(.05); await D.enter(e, "window"); ok(w.raid.folk.is_empty() and w.burgle.t > 200.0, "an empty house gives him ages", w.burgle.t)
+	w.burgle.t = .2; await wait(.6); ok(w.raid.folk.size() == 1, "until somebody comes home"); await act("exit"); ok(G.stars() == 0, "and nobody the wiser", G.stars())

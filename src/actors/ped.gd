@@ -89,6 +89,8 @@ const REMARK := {preach = ["It's been underneath us the whole time!", "They buil
 static func make(ww: World, l: Dictionary, is_cop := false) -> Ped:
 	var p := Ped.new(); p.w = ww; p.look = l; p.cop = is_cop; p.h = Human.make(l, 1); p.add_child(p.h); return p
 
+func tell() -> void: state = "tell"; st = 0.0; fdir = Vector3.ZERO; if h.flex: h.flex.stop()
+func told() -> void: h.hold(""); state = "flee" if w.player.global_position.distance_to(global_position) < 14 else "walk"; st = 0.0; if state == "walk" and spot < 0 and not resident: _rejoin()
 func reset() -> void:
 	together = false; hp = 60.0 if not cop else 95.0; state = "walk"; robbed = false; chatted = false; stun = 0.0; vel = Vector3.ZERO; nerve = randf(); wealth = randf(); power = randf_range(4, 8) + (4.0 if cop else 0.0); pace = randf_range(1.15, 1.7)
 	h.rotation = Vector3.ZERO; h.position = Vector3.ZERO; h.hold(""); wait = 0.0; minding = null; if dog and dog.own == self: dog.own = null; dog.st = "off"
@@ -220,6 +222,15 @@ func tick(dt: float) -> void:
 			if st > .2: st = 0; fdir = (-to.normalized()).rotated(Vector3.UP, randf_range(-.5, .5))
 			h.go(5.0); step(fdir, 5.0, dt)
 			if d > 45: state = "walk"; _rejoin()
+		"tell": # away from him first, then the phone comes out, or an officer if there is one about
+			var c: Ped = null; for q in w.cops: if q.visible and q.state == "walk" and q.global_position.distance_to(global_position) < 45: c = q
+			if c:
+				var cd_ := c.global_position - global_position; cd_.y = 0; if cd_.length() < 2.4: for q in w.reports: if q.by == self: q.t = 0.0
+				h.go(4.8); step(cd_.normalized(), 4.8, dt)
+			else:
+				if fdir == Vector3.ZERO: fdir = (-to.normalized()).rotated(Vector3.UP, randf_range(-.4, .4))
+				if d < 8.5 and st < 3.2: h.go(4.6); step(fdir, 4.6, dt)
+				else: face(to, 5, dt); if h.cur != "call": h.hold("phone"); h.play("call"); bark(["Police, please.", "Yeah, police. Now.", "Hello? Police. It's happening right now."], 2.4)
 		"fight":
 			if stun > 0: return
 			if pl.dead: h.play("idle"); return
@@ -258,7 +269,9 @@ func _stroll(dt: float, pl: Player, to: Vector3, d: float) -> void:
 		lane_t = .18; var m := loop.ahead(along, sgn, 6, sp); if m == 0: m = loop.ahead(along, sgn, 3, sp)
 		if m == 0: m = loop.lanes(along + sgn * .5, sp)
 		lane_m = m; var ln := Town.Walk.pick(m, side) if m != 0 else INF
-		if ln == INF: turned += 1; sgn = -sgn; gv = Vector3.ZERO; lane_t = 1.2; if turned > 3: lost()
+		if ln == INF:
+			turned += 1; sgn = -sgn; gv = Vector3.ZERO; lane_t = 1.2
+			if turned > 3: lost()
 		else: lane = ln
 	along += sgn * clampf(rel.dot(hd) + dt * .1, 0.0, pace * dt * 3.0); var rt := hd.cross(Vector3.UP)
 	# somebody in the way: give them room early, stop only if there is none, and go round if they will not move

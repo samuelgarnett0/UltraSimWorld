@@ -38,6 +38,7 @@ func _do(act: String, d) -> void:
 		"boards": await boards(d)
 		"loot": loot(a, d)
 		"rummage": rummage(d)
+		"snatch": await w.raid.snatch(d)
 		"car": await car(d)
 		"pick": await pick(d)
 		"rob": rob(d)
@@ -377,7 +378,8 @@ func supplier() -> void:
 			if G.pay_street([20.0 if fr >= 3 else 35.0, 40.0, 1450.0][i - 3]): G.s.inv[g] = 1; UI.toast("Got: " + DB.GEAR[g][0])
 const FOUND := ["Socks. So many socks.", "A drawer of takeaway menus and one single glove.", "Batteries. All dead. Kept anyway.", "Love letters. You read one. You feel worse.", "A birthday card that says 'To Grandad'. You put it back.", "Three sets of keys to nothing.", "Somebody's teeth.", "A half-finished jigsaw of this exact street.", "A diary. Tuesday: 'mince'. That's all it says.", "Custard creams, 2019."]
 func rummage(d: Dictionary) -> void:
-	w.inside.pts.erase(d); w.player.busy = 1.0; var p: Vector3 = d.pos + World.IN; w.player.rotation.y = atan2(-(p.x - w.player.global_position.x), -(p.z - w.player.global_position.z)); w.player.h.play("kneel" if randf() < .4 else "use"); Au.play("tick"); await get_tree().create_timer(.95).timeout
+	w.inside.pts.erase(d); if w.raid: w.raid.touch(); w.raid.noise(w.player.global_position - World.IN, 2.4 if w.player.sneaking else 4.2)
+	w.player.busy = 1.0; var p: Vector3 = d.pos + World.IN; w.player.rotation.y = atan2(-(p.x - w.player.global_position.x), -(p.z - w.player.global_position.z)); w.player.h.play("kneel" if randf() < .4 else "use"); Au.play("tick"); await get_tree().create_timer(.95).timeout
 	if not is_instance_valid(w.inside) or w.burgle.is_empty(): return
 	w.player.h.play("idle"); var r := randf(); var t: int = w.burgle.tier; G.add_xp("burglary", 14 + t * 6)
 	if r < .34: var c := 5 + randi() % (20 + 25 * (t + 1)); G.earn(c, true); Au.play("cash"); UI.toast("%s, folded very small." % G.gbp(c), UI.ACID)
@@ -407,11 +409,10 @@ func burgle(b: Dictionary) -> void:
 	if G.s.flags.get("b%d" % b.id, -9) > G.s.day - 7: await UI.note("Too hot", "You've already done this one. They've changed the locks and bought a camera. Give it a week.", UI.CORAL); return
 	var sc := await Mini.play("lock", {rounds = 3, zone = .12 + G.lvl("burglary") * .002, title = "Pick the lock"})
 	if sc < .6: G.add_xp("burglary", 10); UI.toast("The lock screamed.", UI.CORAL); w.crime("Attempted burglary", 1.0, 26); return
-	G.s.flags["b%d" % b.id] = G.s.day; var home := randf() < (.4 if G.is_night() else .15); var secs: float = 34.0 + (10 if G.lvl("tech") >= 35 else 0) - b.tier * 2 - (14 if home else 0); await w.go_in("home", {pos = b.door, out = b.out, name = b.addr}, b.tier, -1, true); w.burgle = {t = secs, max = secs, tier = b.tier, got = 0}; w.player.sneaking = true
-	UI.pad.tip("Somebody's asleep upstairs. Be quick." if home else "Nobody home. Grab what you can and get out.", 4)
+	await doors.enter(b, "pick")
 func loot(it: String, d: Dictionary) -> void:
 	if not w.inside.pts.has(d): return
-	w.inside.pts.erase(d); d.node.queue_free(); w.player.h.play("pick", 1.3, true); w.player.busy = .5; w.burgle.got += 1; Au.play("cash")
+	w.inside.pts.erase(d); d.node.queue_free(); w.player.h.play("pick", 1.3, true); w.player.busy = .5; w.burgle.got += 1; Au.play("cash"); if w.raid: w.raid.touch(); w.raid.noise(w.player.global_position - World.IN, 1.8 if w.player.sneaking else 3.6)
 	if it == "cash": G.earn(20 + randi() % 60 * (1 + w.burgle.tier), true)
 	else: G.s.loot[it] = G.s.loot.get(it, 0) + 1; UI.toast("Bagged: " + DB.LOOT[it][0])
 	G.add_xp("burglary", 40 + w.burgle.tier * 38)

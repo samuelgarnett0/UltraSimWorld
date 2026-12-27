@@ -45,7 +45,9 @@ func tick(dt: float, p: Vector3) -> void:
 				var left: float = -q.off; q.v = minf(q.v, sqrt(maxf(0.0, 2.0 * 1.15 * left)) + .06); q.off = minf(0.0, q.off + q.v * dt); _place(q)
 				if left < .02: q.off = 0.0; q.v = 0.0; q.st = "stand"; q.t = randf_range(28, 55); _place(q); if p.distance_to(Vector3(-50, 0, q.z)) < 60.0: Au.play("hiss", 1.0, -7)
 			"stand":
-				if q.t < 0.0: q.st = "out"; if p.distance_to(Vector3(-50, 0, q.z)) < 60.0: Au.play("whistle", 1.0, -10)
+				if q.t < 0.0:
+					q.st = "out"
+					if p.distance_to(Vector3(-50, 0, q.z)) < 60.0: Au.play("whistle", 1.0, -10)
 				elif q.t < 9.0 and q.t + dt >= 9.0: _announce("Platform %d for %s. %s" % [runs.find(q) + 1, GONE.pick_random(), LATE.pick_random()], p)
 			"out":
 				q.v = minf(TOP, q.v + .95 * dt); q.off -= q.v * dt; _place(q)

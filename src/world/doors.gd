@@ -223,32 +223,34 @@ func backdoor(b: Dictionary) -> void:
 	var i := await UI.menu("Back door", it, {hue = Color("5a4a96"), sub = b.addr, info = _bell(b) + "\n\n" + _in(b)}); if i < 0: return
 	match it[i].a:
 		"try":
-			if key: await enter(b, "key"); return
+			if key: await enter(b, "backkey"); return
 			w.player.h.play("use"); Au.play("wood", 1.2, -6); await _t(.6)
-			if hash(int(b.id) * 17 + int(G.s.day)) % 100 < 14: UI.toast("It's open. It's actually open.", UI.ACID); await enter(b, "window")
+			if hash(int(b.id) * 17 + int(G.s.day)) % 100 < 14: UI.toast("It's open. It's actually open.", UI.ACID); await enter(b, "back")
 			else: UI.toast("Locked. Worth a try.", UI.MUTE)
 		"pick":
 			if not _able(b): return
 			var sc := await Mini.play("lock", {rounds = 3, zone = .13 + G.lvl("burglary") * .002, title = "Pick the lock"})
 			if sc < .6: G.add_xp("burglary", 10); UI.toast("The lock screamed.", UI.CORAL); w.crime("Attempted burglary", 1.0, 22)
-			else: await enter(b, "window")
-		"kick": if _able(b): w.player.h.play("kick", 1.0, true); await _t(.24); Au.play("slam"); Au.play("wood", .7); w.crime("Burglary", 1.2, 26); await enter(b, "smash")
+			else: await enter(b, "back")
+		"kick": if _able(b): w.player.h.play("kick", 1.0, true); await _t(.24); Au.play("slam"); Au.play("wood", .7); w.crime("Burglary", 1.2, 26); await enter(b, "kick")
 		"bell": await _kill(b)
 
 ## Over the threshold, one way or another. How you got in decides how long you have.
 func enter(b: Dictionary, how: String) -> void:
 	var s := state(b); var live: bool = b.back.alarm == 2 and not _today(b, "al") if b.has("back") else false; G.s.flags["b%d" % b.id] = int(G.s.day); _mark(b, "away" if false else "job")
-	var secs: float = 36.0 + (10 if G.lvl("tech") >= 35 else 0) + G.lvl("burglary") * .2 - b.tier * 2; if how == "smash": secs -= 12.0
-	if how in ["con", "key"]: live = false; secs += 6.0
-	elif how == "force": live = false; secs = 20.0
-	elif s.home: secs -= 6.0 if s.asleep else 15.0
-	if live: secs = 15.0
-	var from: Vector3 = b.door; var o: Vector3 = b.out
-	if how in ["window", "smash"] and b.has("back"): from = b.back.win; o = -b.out; if how == "window": await _through(b)
-	await w.go_in("home", {pos = from, out = o, name = b.addr}, b.tier, -1, true, true, b.id); w.burgle = {t = maxf(9.0, secs), max = maxf(9.0, secs), tier = b.tier, got = 0, alarm = live, id = b.id}; w.player.sneaking = how != "force"
-	if how == "force" or how == "con": # they are in there with you
-		var p := who(b); var q := Human.make(p.look, 0); w.inside.add_child(q); q.position = w.inside.spawn + Vector3(1.3, 0, -1.7); q.rotation.y = PI * .85; q.play("handsup" if how == "force" else "talk"); q.express("shock" if how == "force" else "smile"); w.inside.people.append(q)
-	UI.pad.tip({con = "\"Two sugars?\" shouts the kitchen. Be quick and look official.", force = "They're terrified. Somebody's already ringing it in.", key = "You have a key. That almost makes it worse."}.get(how, "The alarm box was REAL. Grab something and go." if live else ("Somebody's asleep upstairs. Be quick." if s.home and s.asleep else ("Somebody's home. They're in the front room. Be a ghost." if s.home else "Nobody home. Grab what you can and get out."))), 4.5)
+	if how in ["con", "key", "backkey", "force"]: live = false
+	var from: Vector3 = b.door; var o: Vector3 = b.out; var via := "door"
+	if b.has("back"):
+		if how in ["window", "smash"]:
+			from = b.back.win; o = -b.out; via = "window"
+			if how == "window": await _through(b)
+		elif how in ["back", "kick", "backkey"]: from = b.back.door; o = -b.out
+	var loud: bool = how in ["smash", "kick"]; await w.go_in("home", {pos = from, out = o, name = b.addr, via = via}, b.tier, -1, true, true, b.id); if w.inside == null: return
+	# an empty house is an empty house until somebody comes home. A live alarm, or a door going in, is another matter
+	var home: bool = s.home or how in ["con", "force"]; var why := "alarm" if live else ("heard" if how == "force" or (loud and randf() < .6) else "back"); var secs := 32.0 + G.lvl("tech") * .3 if live else (48.0 if how == "force" else (85.0 if why == "heard" else (INF if home else randf_range(230.0, 340.0) + G.lvl("burglary"))))
+	w.burgle = {t = secs, max = secs, tier = b.tier, got = 0, alarm = live, id = b.id, why = why}; w.raid = Raid.make(w, b, s, how); w.player.sneaking = not how in ["force", "con"]
+	if loud: w.raid.noise(w.player.global_position - World.IN, 9.0)
+	UI.pad.tip({con = "\"Two sugars?\" shouts the kitchen. Don't let them see you touch anything.", force = "They're terrified, and next door heard all of it. Be quick.", key = "You have a key. That almost makes it worse.", backkey = "You have a key. That almost makes it worse."}.get(how, "The alarm box was real. Grab something and go." if live else ("Somebody's asleep. Go slowly: a fast crawl makes noise." if s.home and s.asleep else ("Somebody's home. Stay out of their sight, and go slowly past them." if s.home else "Nobody home. Take your time, but not all night."))), 5.0)
 func _through(b: Dictionary) -> void: # one leg, then the other
 	var pl := w.player; w.busyact = true; pl.velocity = Vector3.ZERO; var f: Vector3 = b.out; var a: Vector3 = pl.global_position; var m := Act.hop(1.18, .4, .85); Au.play("slide", 1.0, -6); pl.h.play("use"); var t := 0.0; var y0 := pl.rotation.y; var y1 := atan2(-f.x, -f.z)
 	while t < .45: t += get_process_delta_time(); pl.rotation.y = lerp_angle(y0, y1, smoothstep(0, .3, t)); await get_tree().process_frame
