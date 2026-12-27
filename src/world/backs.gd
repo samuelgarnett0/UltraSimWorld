@@ -43,7 +43,7 @@ func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, tur
 	if nm.begins_with("r:truck_"): spots.append([T.out_xf(p, face) * Vector3(.1, .55, -.42), face, "serve"])
 	if nm == "s:marquee": spots.append([T.out_xf(p, face) * Vector3(.4, 0, -.42), face, "serve"])
 	if nm == "s:bench" and r.randf() < .42: var bd := T.out_xf(p, face); spots.append([bd * Vector3(r.randf_range(-.45, .45), 0, .06), face, "sit"])
-	cells[k].list.append([nm, T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO)])
+	cells[k].list.append([nm, Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO))])
 func solid(p: Vector3, sz: Vector3, face := Vector3.FORWARD, turn := 0.0) -> void: T.col_box(p + Vector3(0, sz.y * .5, 0), sz, atan2(-face.x, -face.z) + turn)
 func soft(p: Vector3, w: float, d := 0.0) -> void: T.shade(Transform3D.IDENTITY, p + Vector3(0, .046, 0), w, d if d > 0 else w, .8, true)
 func plant(nm: String, p: Vector3, s := 1.0) -> void: T.kit.put(nm, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3.ONE * s), p), Color.WHITE, r.randf())
@@ -311,7 +311,7 @@ func m_skate(R: Rect2) -> void:
 	put("b:funbox", c, Vector3.FORWARD); solid(c, Vector3(2.0, .5, 1.8)); put("b:hoop", c + Vector3(R.size.x * .5 - 1.6, 0, 0), Vector3.LEFT); ring(R, "b:chain", .95, 4, 3.0)
 	for i in 3: var q := Vector3(R.position.x + 1.5, 0, R.position.y + 3 + i * 4.0); put("s:bench", q, Vector3.RIGHT); solid(q, Vector3(.6, .9, 1.7))
 	spots.append([c + Vector3(-R.size.x * .5 + 2.6, 0, 1), Vector3.LEFT, "talk"]); spots.append([c + Vector3(3.6, 0, -2.0), Vector3.LEFT, "phone"]); put("b:bike", c + Vector3(-R.size.x * .5 + 2.2, 0, 4)); for q: Vector2 in [R.position + Vector2(1.4, 1.4), R.end - Vector2(1.4, 1.4)]: tree(Vector3(q.x, 0, q.y), 1.1)
-func _slope(p: Vector3, sz: Vector3, ry: float, rx: float) -> CollisionShape3D: var s := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = sz; s.shape = b; s.transform = Transform3D(Basis(Vector3.UP, ry) * Basis(Vector3.RIGHT, rx), p); return s
+func _slope(p: Vector3, sz: Vector3, ry: float, rx: float) -> CollisionShape3D: var s := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = sz; s.shape = b; s.transform = Transform3D(Basis(Vector3.UP, ry) * Basis(Vector3.RIGHT, rx), p); s.transform = Hill.lift(s.transform); return s
 func m_works(R: Rect2) -> void: # a builder's yard
 	ground(R, .024, 4, "8f8b85"); ring(R, "b:rail5", 3.0, 2, 4.0); var c := _mid(R)
 	for i in int(R.size.x / 4.6): var p := Vector3(R.position.x + 2.6 + i * 4.6, 0, R.position.y + 2.2); var nm: String = pick(["b:skip", "b:pallets", "b:pallets", "b:kegs", "b:tyres", "b:boxes"]); put(nm, p); solid(p, Vector3(3.2 if nm == "b:skip" else 1.4, 1.1, 1.6)); soft(p, 2.6)
@@ -426,7 +426,7 @@ func _gardens(rc: Rect2) -> void: # Greenhill Park
 	for e: Array in [[Vector3(0, 0, hz - 1), Vector3.BACK], [Vector3(0, 0, -hz + 1), Vector3.FORWARD], [Vector3(hx - 1, 0, 0), Vector3.RIGHT], [Vector3(-hx + 1, 0, 0), Vector3.LEFT]]: put("b:rosearch", p + e[0], e[1], Vector3(1.75, 1.35, 1.6)); var sd: Vector3 = (e[1] as Vector3).cross(Vector3.UP); for s: float in [-1.0, 1.0]: solid(p + e[0] + sd * s * 1.85, Vector3(.4, 2.6, .8), e[1]); put("b:topiary", p + e[0] - e[1] * 1.6 + sd * s * 2.7)
 	# bandstand, with a way up from the south
 	put("b:bandstand", p); soft(p, 12.0); var cv := ConvexPolygonShape3D.new(); var pts := PackedVector3Array(); for i in 8: var a := (i + .5) * TAU / 8; pts.append(Vector3(cos(a) * 5.7, 0, sin(a) * 5.7)); pts.append(Vector3(cos(a) * 4.35, .54, sin(a) * 4.35))
-	cv.points = pts; var cs := CollisionShape3D.new(); cs.shape = cv; cs.position = p; T.sbody.add_child(cs)
+	cv.points = pts; var cs := CollisionShape3D.new(); cs.shape = cv; cs.position = Hill.lift(Transform3D(Basis(), p)).origin; T.sbody.add_child(cs)
 	for i in 8: var a := (i + 1) * TAU / 8; if i != 1: solid(p + Vector3(cos(a), 0, sin(a)) * 3.70 + Vector3(0, .5, 0), Vector3(3.0, 1.0, .12), Vector3(cos(a), 0, sin(a)))
 	spots.append([p + Vector3(.2, .54, -.6), Vector3.BACK, "guitar"]); put("b:amp", p + Vector3(1.4, .54, -.8), Vector3.BACK); for i in 4: var a := PI * .5 + (i - 1.5) * .42; var d := Vector3(cos(a), 0, sin(a)); spots.append([p + d * (7.4 + (i % 2) * .7), -d, ["listen", "idle", "listen", "phone"][i]])
 	for q: Vector2 in [Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]: var b := p + Vector3(q.x * 9.2, 0, q.y * 9.2); put("b:bed_round", b); solid(b, Vector3(3.6, .5, 3.6)); full.append([b, 3.4])

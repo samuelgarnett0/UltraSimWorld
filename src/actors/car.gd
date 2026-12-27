@@ -140,8 +140,8 @@ func _dir(x: float) -> Vector3: var h: float = spec[0] * .3; var d := _pt(x + h)
 
 ## What is on the line between here and there? Gives [distance from the bumper, how fast it is moving away, what]. sh = that many metres to the right of our lane
 func _scan(bl: Array, from: float, to: float, sh: float, slack := .10) -> Array:
-	var l := []; var c := _pt((from + to) * .5); var rr := (to - from) * .5 + 5.0; rr *= rr
-	for o in bl: if o != self and is_instance_valid(o) and o.visible: var r: Vector3 = o.global_position - c; if absf(r.y) < 2.5 and r.length_squared() < rr: l.append(o)
+	var l := []; var c := _pt((from + to) * .5); c.y = global_position.y; var rr := (to - from) * .5 + 5.0; rr *= rr
+	for o in bl: if o != self and is_instance_valid(o) and o.visible: var r: Vector3 = o.global_position - c; if absf(r.y) < 4.5 and r.length_squared() < rr: l.append(o)
 	if l.is_empty(): return [99.0, 0.0, null]
 	var hw: float = spec[1] * .5; var spots := []
 	for o in l:

@@ -108,7 +108,7 @@ func pool(id: String) -> void:
 # ------------------------------------------------------------ the car on its line
 func _put(x: float, snap := false) -> void:
 	s = x; var F := _pt(s); if snap: rear = F - (_pt(minf(s + 1.0, cum[-1])) - _pt(maxf(s - 1.0, 0.0))).normalized() * 2.6; if s < 3.0: rear = F - (_pt(2.0) - _pt(0.0)).normalized() * 2.6
-	var h := F - rear; h.y = 0; h = h.normalized(); rear = F - h * 2.6; var c := F - h * 1.3; c.y = Town.height(c.x, c.z); b.global_position = c; b.rotation.y = atan2(-h.x, -h.z); body.global_transform = b.global_transform; for q in [nose, b, tail]: q.set_meta("v", v)
+	var h := F - rear; h.y = 0; h = h.normalized(); rear = F - h * 2.6; var c := F - h * 1.3; c.y = Town.height(c.x, c.z); b.global_position = c; b.rotation = Vector3(Hill.nose(c, h, 1.3), atan2(-h.x, -h.z), 0); body.global_transform = b.global_transform; for q in [nose, b, tail]: q.set_meta("v", v)
 func _show(on: bool) -> void: b.visible = on; if not on: body.global_position.y = -90.0
 func _roll(dt: float) -> void: var c: Car = b; c.speed = v; c._spin(dt, 0.0); c.lights(w.dn_night())
 func _faces() -> void:

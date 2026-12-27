@@ -11,6 +11,8 @@ var B := PackedInt32Array()
 var W := PackedFloat32Array()
 var I := PackedInt32Array()
 var skinned := false
+var R := PackedFloat32Array() # while a town is laid out: how far each point goes up with its building, or nothing if it lies on the ground
+static var laying := false; static var rise := NAN
 var bone := 0
 var kind := 0.0
 var noline := 0.0
@@ -22,6 +24,7 @@ func _init(skin := false) -> void:
 
 func vert(p: Vector3, n: Vector3, c: Color, uv := Vector2.ZERO, b := -1, b2 := -1, w := 1.0) -> int:
 	V.append(xf * p)
+	if laying: R.append(rise)
 	N.append((xf.basis * n).normalized())
 	C.append(c.srgb_to_linear())
 	U.append(uv)

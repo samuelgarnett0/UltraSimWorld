@@ -90,7 +90,7 @@ func hop_off() -> void:
 	if not on: return
 	on = false; var p := w.player; var q := p.global_position; G.s.ride.x = q.x; G.s.ride.z = q.z; G.s.ride.y = p.rotation.y; refresh(); p.global_position += p.global_basis * Vector3(-.42, 0, .12); p.h.position = Vector3.ZERO; p.h.rotation = Vector3.ZERO; p.h.play("idle")
 func ride(dt: float, sp: float, turn: float) -> void: ## follows him along
-	var p := w.player; global_position = p.global_position; lean = lerpf(lean, clampf(-turn * sp * .085, -.42, .42), 1.0 - exp(-dt * 7.0)); rotation = Vector3(0, p.rotation.y, lean); roll += sp * dt / (.115 if kind == "scoot" else .335); for q in whl: q.rotation.x = -roll
+	var p := w.player; global_position = p.global_position; lean = lerpf(lean, clampf(-turn * sp * .085, -.42, .42), 1.0 - exp(-dt * 7.0)); rotation = Vector3(Hill.nose(p.global_position, -p.global_basis.z, .55), p.rotation.y, lean); p.h.rotation.x = rotation.x; roll += sp * dt / (.115 if kind == "scoot" else .335); for q in whl: q.rotation.x = -roll
 	var pedalling: bool = UI.pad.held.has("gas") or UI.pad.held.has("run") or UI.pad.move.y < -.45; if pedalling: turn_ += sp * dt / .335 * .42
 	if crank: crank.rotation.x = -(turn_ + PI)
 	if kind == "wreck": whl[1].rotation.z = sin(roll) * .035; whl[0].rotation.z = sin(roll * .97 + 1.0) * .012 # not quite round any more

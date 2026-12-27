@@ -222,7 +222,7 @@ func _traffic(dt: float) -> void:
 	if my_car: block.append(my_car)
 	for p in pcars: if p.visible: block.append(p)
 	block.append_array(buses.blockers()); block.append_array(cabs.blockers()); block.append_array(parked)
-	for p in peds: if p.visible and p.global_position.y < -.04: block.append(p) # anyone in the road
+	for p in peds: if p.visible and p.global_position.y - Hill.at(p.global_position.x, p.global_position.z) < -.04: block.append(p) # anyone in the road
 	var lot := motors()
 	for i in cars.size():
 		var c: Car = cars[i]; if c.mode == "player": continue

@@ -164,7 +164,7 @@ func step(d: Vector3, sp: float, dt: float) -> void:
 	for a in [0.0, .8, -.8, 1.6, -1.6]:
 		var dd := d.rotated(Vector3.UP, a)
 		if not w.wall_between(global_position + Vector3(0, .8, 0), global_position + Vector3(0, .8, 0) + dd * .9): global_position += dd * sp * dt; face(dd, 10, dt); break
-	if global_position.y < 2.0 or state != "fight": global_position.y = Town.height(global_position.x, global_position.z)
+	if global_position.y < Hill.at(global_position.x, global_position.z) + 2.0 or state != "fight": global_position.y = Town.height(global_position.x, global_position.z)
 
 func hurt(dmg: float, from: Vector3, lethal := false) -> void:
 	if state in ["down", "dead"]: return

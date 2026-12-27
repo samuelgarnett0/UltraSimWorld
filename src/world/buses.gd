@@ -118,7 +118,7 @@ func _pt(x: float) -> Vector3:
 func _road(i: int, side := 0.0) -> Vector3: var q: Dictionary = stops[i]; return q.bay - q.out * 0.0 + q.out * pull + q.d * side # the middle of the road beside a stop
 func _put(x: float, snap := false) -> void: # the front axle is on the line, the back one follows it
 	s = x; var F := _pt(s); if snap: rear = F - (_pt(minf(s + 1.0, cum[-1])) - _pt(maxf(s - 1.0, 0.0))).normalized() * 5.0; if s < 5.0: var u := (_pt(2.0) - _pt(0.0)).normalized(); rear = F - u * 5.0
-	var h := F - rear; h.y = 0; h = h.normalized(); rear = F - h * 5.0; var c := F - h * 2.25; F.y = Town.height(F.x, F.z); rear.y = F.y; c.y = Town.height(c.x, c.z); b.global_position = c; b.rotation.y = atan2(-h.x, -h.z); body.global_transform = b.global_transform; for q in [nose, b, tail]: q.set_meta("v", v)
+	var h := F - rear; h.y = 0; h = h.normalized(); rear = F - h * 5.0; var c := F - h * 2.25; F.y = Town.height(F.x, F.z); rear.y = F.y; c.y = Town.height(c.x, c.z); b.global_position = c; b.rotation = Vector3(Hill.nose(c, h, 3.0), atan2(-h.x, -h.z), 0); body.global_transform = b.global_transform; for q in [nose, b, tail]: q.set_meta("v", v)
 func arrive_way(i: int) -> void:
 	var q: Dictionary = stops[i]; var T := w.town; var z: int = q.e[0]; var pre := -1; var best := -9.0
 	for j: int in T.tadj[z]: if j != q.e[1]: var u: Vector3 = (T.nodes[z] - T.nodes[j]).normalized(); var k := absf(u.cross(q.d).y) + randf() * .3; if k > best: best = k; pre = j

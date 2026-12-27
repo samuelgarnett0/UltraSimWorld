@@ -857,8 +857,10 @@ func t_harm() -> void: # injuries, limping, being found, robbed, a coma, stateme
 
 func t_arcade() -> void: ## every machine plays, pays about what it should, and can always be left
 	w.start(false); G.s.cash = 500.0; G.s.min = 14 * 60.0; var a: Array = w.town.shops.filter(func(q): return q.k == "arcade"); ok(a.size() == 3, "arcades", a.map(func(q): return [q.name, q.pos]))
-	var near := func(p) -> bool: return range(16).any(func(i): return w.inside.plan.can_stand(Vector2(p.pos.x, p.pos.z) + Vector2.from_angle(i * TAU / 16.0) * float(p.r) * .8)) # there is a stool right in front
-	for q in a: await w.go_in("arcade", q, 0, -1, false, false); var l: Array = w.inside.pts.filter(func(p): return (p.act as String).begins_with("cab:")); ok(l.size() >= 12, "machines in " + q.name, l.size()); ok(l.all(near), "can get to each machine"); ok(w.inside.pts.any(func(p): return p.act == "prizes"), "prize desk"); await w.go_out(); await wait(.2)
+	var sh := CylinderShape3D.new(); sh.radius = .24; sh.height = 1.2
+	var clear := func(v: Vector3) -> bool: var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collision_mask = 1; q.transform = Transform3D(Basis(), World.IN + v + Vector3(0, .8, 0)); return w.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+	var near := func(p) -> bool: return range(16).any(func(i): return clear.call(p.pos + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16.0) * float(p.r) * .8)) # there is a stool right in front
+	for q in a: await w.go_in("arcade", q, 0, -1, false, false); await wait(.1); var l: Array = w.inside.pts.filter(func(p): return (p.act as String).begins_with("cab:")); ok(l.size() >= 12, "machines in " + q.name, l.size()); ok(l.all(near), "can get to each machine", l.filter(func(p): return not near.call(p)).map(func(p): return [p.act, p.pos])); ok(w.inside.pts.any(func(p): return p.act == "prizes"), "prize desk"); await w.go_out(); await wait(.2)
 	for c in w.town.shops.filter(func(q): return q.k in ["chippy", "kebab", "curry", "pub"]): await w.go_in(c.k, c, 0, -1, false, false); ok(w.inside.pts.any(func(p): return p.act == "cab:fruit"), "fruit machine in " + c.name); await w.go_out(); await wait(.2)
 	var back := 0; var n := 0
 	for i in 10: for j in 10: for q in 10: back += Cabinet.pays(Cabinet.line([i, j, q])); n += 1
