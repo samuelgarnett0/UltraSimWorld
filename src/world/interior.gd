@@ -159,7 +159,7 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 		for it in fur:
 			if it[0] != "ward": continue
 			bn += 1; if bn % 3 == 2: continue
-			var bp: Vector3 = Plan.xf(it[1], it[2], it[3]) * Vector3(0, 0, .02); ppl.append([bp.x, bp.z, it[3] + 180.0, "sleep", "", .46])
+			var bp: Vector3 = Plan.xf(it[1], it[2], it[3]) * Vector3(0, 0, .02); ppl.append([bp.x, bp.z, it[3] + 180.0, "sleep", "", .56])
 	for p in ppl:
 		var who := ""; var on: bool = p[4] in ["clerk", "staff", "guard"] or (k == "costless" and p[3] == "scan" and p[4] == ""); if on and p[4] != "guard" and not crew.is_empty(): who = crew.pop_front()
 		var full := Look.default(); full.merge(DB.FRIENDS[p[4]].look if DB.FRIENDS.has(p[4]) else (CastLooks.of(who) if who != "" else Look.random(steady if on else r)), true)
@@ -167,7 +167,8 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 		if p[4] != "" and DB.FRIENDS.has(p[4]): full = friend_look(p[4])
 		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); hm.ap.seek(r.randf() * 2.0); people.append(hm)
 		hm.set_meta("who", {look = full, cast = who, chatted = false, nerve = .2, on = on, friend = p[4] if DB.FRIENDS.has(p[4]) else "", k = k})
-		if p[3] == "sleep": hm.remove_meta("who") # let them rest
+		if p[3] == "sleep": # let them rest, tucked in to the chest
+			hm.remove_meta("who"); var bk := MK.new(); bk.box(Vector3(0, .775, .42), Vector3(.98, .33, 1.18), Color("8fc4cc"), Vector2(.80, .94)); bk.box(Vector3(0, .81, -.18), Vector3(.93, .27, .13), Color("eef4f5"), Vector2(.82, .9)); var bi := MeshInstance3D.new(); bi.mesh = bk.commit(Mats.toon(.004)); add_child(bi); bi.position = Vector3(p[0], 0, p[1]); bi.rotation.y = deg_to_rad(p[2] - 180.0)
 		if p[4] != "" and not p[4] in ["staff", "guard"]: folk[p[4]] = hm
 		if p[3] == "scan": Checkout.at(self, hm, people.size() * 2)
 		if p[3] in ["scan", "idle", "serve", "browse", "talk", "phone", "tea", "use"]: _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))

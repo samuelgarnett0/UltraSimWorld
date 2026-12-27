@@ -1,19 +1,18 @@
 # Ultra Sim World
 
-A 3D open-world life sim for Android, set in Wexmouth, a faded seaside town on the south coast of England. You start on the tills at Costless, living alone in Flat 2B on a dodgy street. What you do next is up to you.
+A 3D open-world life sim for Android, set in a seaside town inspired by Weymouth, with Portland across the causeway. You play Aethel, 21, on the tills at Fresh & Save and living alone in a second-floor flat on a rough street. What you do next is up to you.
 
 **Rated 18+**: strong language, violence, drug references and gambling with in-game money. There are no real-money purchases, no adverts and no network access.
 
 ## What's in it
 
-- An open town with traffic, pedestrians, weather and a live clock with a calendar
-- 19 skills, levelled 1 to 99, covering study, work, fitness and crime
-- Careers, GCSE to degree study, and tech freelancing
-- Every house in town can be bought, rented out or lived in and decorated
-- Eight businesses, from a burger van to a hotel
-- A casino with slots, roulette and blackjack
-- Pickpocketing, burglary, hold-ups, dealing, brawling and weapons, with police, court and prison on the other side
-- A character creator with face, body, hair and clothes
+- An open town with traffic, buses, taxis, bikes, changing crowds, weather and a live clock with a calendar
+- Skills levelled 1 to 99, covering study, work, fitness, fishing and crime
+- Careers, exams, odd jobs, and businesses of many kinds
+- Homes to view, rent, buy, furnish and cook in
+- A named cast with linked stories, friendships, dating and meet-ups
+- Burglary, theft, hold-ups, dealing and fighting, with police who only act on what is seen or reported
+- A casino, arcades, trading cards, fishing off the quays and pier, and a seafront to play about on
 
 ## Building
 

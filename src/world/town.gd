@@ -898,8 +898,9 @@ func _street_bits(rc: Rect2) -> void:
 			if not bus and rc.size.x > 50 and t < L - 24.0 and _stop_ok(p + d * .6, out): bus = true; _shelter(p + d * 2.2, out); step = 11.0
 			elif r < .20: _prop("bin_", p, out, .25)
 			elif r < .32: _prop("bench", p - out * .05, -out, .8); 
-			elif r < .38: _prop("postbox", p, -out, .3)
-			elif r < .43: _prop("phonebox", p - out * .12, -out, .45)
+			elif r < .38 and _rare("post", p, 90.0): _prop("postbox", p, -out, .3)
+			elif r < .43 and r >= .38 and _rare("phone", p, 120.0): _prop("phonebox", p - out * .12, -out, .45)
+			elif r < .32 + .06: _prop("bin_", p, out, .25)
 			elif r < .50: _prop("cabinet", p, -out, .5)
 			elif r < .58: _prop("bikes", p, d, 1.0, Vector3(1, 1, .8)); step = 7.0
 			elif r < .66: _prop("meter", p, -out, .15)
@@ -921,6 +922,11 @@ func bit(nm: String, p: Vector3, face: Vector3, rad := 0.0, h := 1.1, sc := 1.0)
 	kit.put("s:" + nm, out_xf(p, face) * Transform3D(Basis.from_scale(Vector3.ONE * sc), Vector3.ZERO)); shade(out_xf(p, face), Vector3(0, .016, 0), maxf(rad * 2.0, .3) + .3, maxf(rad * 2.0, .3) + .3, .85, true)
 	if rad > 0.0: col_box(p + Vector3(0, h * .5, 0), Vector3(rad * 2.0, h, rad * 2.0), atan2(-face.x, -face.z))
 
+var rares := {}
+func _rare(k: String, p: Vector3, gap: float) -> bool: ## only one of these to a neighbourhood, and never across the viaduct arches
+	var ar: Rect2 = lots.get(Vector2i(2, 1), Rect2()); if absf(p.x - ar.position.x) < 6.0 and p.z > -192.0 and p.z < -164.0: return false
+	for q: Vector3 in rares.get(k, []): if q.distance_to(p) < gap: return false
+	rares[k] = rares.get(k, []) + [p]; return true
 func _prop(nm: String, p: Vector3, face: Vector3, rad: float, sc := Vector3.ONE) -> void:
 	if p.x < -188.0 and p.x > -200.0 and absf(p.z + 90.0) < 15.5: return # the way in to the petrol station
 	nm = SWAP.get(nm, nm)
