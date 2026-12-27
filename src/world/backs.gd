@@ -79,7 +79,7 @@ func ring(q: Rect2, nm: String, h: float, doors := 2, wide := 2.4) -> void:
 
 # ------------------------------------------------------------------ closing the open sides
 func _fill(bk: Vector2i, rc: Rect2) -> void:
-	var keep := {Vector2i(0, 1): Rect2(rc.position, Vector2(rc.size.x, 46)), Vector2i(1, 2): Rect2(rc.end.x - 34, rc.position.y, 34, rc.size.y), Vector2i(4, 0): Rect2(rc.position.x + 20, rc.end.y - 40, 60, 40), Vector2i(2, 1): Rect2(rc.position.x, rc.position.y + 11, rc.size.x, rc.size.y - 11)}
+	var keep := {Vector2i(0, 1): Rect2(rc.position, Vector2(rc.size.x, 46)), Vector2i(0, 3): Rect2(rc.end.x - 28, rc.position.y, 28, rc.size.y), Vector2i(2, 2): Rect2(rc.end.x - 13, rc.position.y, 13, rc.size.y), Vector2i(1, 2): Rect2(rc.end.x - 34, rc.position.y, 34, rc.size.y), Vector2i(4, 0): Rect2(rc.position.x + 20, rc.end.y - 40, 60, 40), Vector2i(2, 1): Rect2(rc.position.x, rc.position.y + 11, rc.size.x, rc.size.y - 11)}
 	var kind: String = {0: "semi", 1: "terr", 2: "terr", 3: "terr", 4: "terr"}[bk.x]
 	if bk.y == 9: kind = "cott"
 	elif bk == Vector2i(4, 0): kind = "semi"

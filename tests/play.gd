@@ -972,8 +972,10 @@ func t_kerbs() -> void: ## a car can be driven off the road, over the kerb and i
 	for z in [-159.0, -156.5]: runs.append([Vector3(-97, 0, z), Vector3.RIGHT])
 	for x in [-251.5, -251.0]: runs.append([Vector3(x, 0, -241.0), Vector3.BACK])
 	for v in runs:
+		for q in w.cops + w.pcars: q.global_position.y = -80.0; q.visible = false
+		w.clear_heat(); G.s.hp = 100.0; c.hp = 100.0; w.reports.clear()
 		var p: Vector3 = v[0]; p.y = Town.height(p.x, p.z) + .1; c.global_position = p; c.rotation.y = atan2(-v[1].x, -v[1].z); c.speed = 0; await wait(.3); UI.pad.held.gas = true; await wait(2.6); UI.pad.held.clear()
-		ok(p.distance_to(c.global_position) > 12.0 or v[0].z == -99.0 and p.distance_to(c.global_position) < 8.0, "in by the entrance, and only there", [v[0], p.distance_to(c.global_position)])
+		ok(p.distance_to(c.global_position) > 12.0 or v[0].z == -99.0 and p.distance_to(c.global_position) < 8.0, "in by the entrance, and only there", [v[0], p.distance_to(c.global_position), w.player.car == c, UI.depth, w.blocked(), c.mode, UI.menus.get_children().map(func(q): return q.get_class() + str(q.name))])
 
 func t_round() -> void: ## ordering at the bar by looking at it
 	await street(); G.s.cash = 40; UI.auto = []; await w.go_in("pub", w.town.places.pub, 0, -1, false, false); ok(Round.can(w), "there is a bar to look at"); var got := [""]; var go := func(): got[0] = "in"; got[0] = await Round.open(w, true) + "!"

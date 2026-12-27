@@ -6,7 +6,7 @@ var T: Town
 const PLAT := "c2b8a8"
 
 func lay(b: Backs) -> void: ## before the yards are filled in, so they keep clear
-	B = b; T = b.T; B.r.seed = 7171; railway(T.lots[Vector2i(2, 1)]); dealer(T.lots[Vector2i(0, 1)]); diy(T.lots[Vector2i(1, 2)]); fuel(T.lots[Vector2i(1, 2)])
+	B = b; T = b.T; B.r.seed = 7171; railway(T.lots[Vector2i(2, 1)]); dealer(T.lots[Vector2i(0, 1)]); diy(T.lots[Vector2i(1, 2)]); fuel(T.lots[Vector2i(1, 2)]); hospital(T.lots[Vector2i(0, 3)]); college(T.lots[Vector2i(2, 2)])
 func finish() -> void: B.r.seed = 8118; walls()
 func u(nm: String, p: Vector3, f := Vector3.FORWARD, sz := Vector3.ZERO, shade := 0.0) -> void: ## put it, make it solid, give it a soft shadow
 	B.put(nm, p, f)
@@ -128,6 +128,55 @@ func diy(rc: Rect2) -> void:
 	for i in 3: u("r:treepots", Vector3(x0 + 3.0, 0, z - 18.6 - i * 3.0), Vector3.RIGHT, Vector3(2.4, 1.2, .8), 2.8)
 	u("b:shed", Vector3(x0 + .6, 0, z + 14.6), Vector3.RIGHT, Vector3(2.2, 2.2, 1.7), 3.2); u("b:shed_b", Vector3(x0 + .6, 0, z + 18.4), Vector3.RIGHT, Vector3(1.9, 2.1, 1.5), 3.0); u("b:playhouse", Vector3(x0 + .6, 0, z + 21.6), Vector3.RIGHT, Vector3(1.5, 1.6, 1.3), 2.4); u("b:greenhouse", Vector3(x0 + .8, 0, z + 25.4), Vector3.RIGHT, Vector3(2.0, 2.0, 2.4), 3.4)
 	who(Vector3(x0 + 1.6, 0, z - 19.6), Vector3.LEFT, "use"); who(Vector3(x0 + 2.2, 0, z - 24.2), Vector3.LEFT, "water"); who(Vector3(x0 + 2.4, 0, z + 15.0), Vector3.LEFT, "idle"); who(Vector3(x0 + 2.0, 0, z + 1.6), Vector3.RIGHT, "smoke"); who(Vector3(x0 + 3.0, 0, z + 9.6), Vector3.BACK, "use")
+
+# ------------------------------------------------------------------ Weymouth General: off the road behind a hedge, a way in and a way out, somewhere to park, somewhere for the ambulances
+func hospital(rc: Rect2) -> void:
+	var E := rc.end.x; var x0 := E - 27.0; var z := rc.get_center().y; var z0 := rc.position.y; var z1 := rc.end.y; B.keep.append(area(x0 - 1.0, z0, E, z1))
+	B.ground(area(x0, z0, E, z1), .02, 9, "b9b6ae"); B.ground(area(x0 + 5.0, z0 + 1.6, x0 + 13.4, z1 - 1.6), .026, 4, "6d7078") # the lane past the doors
+	for k in [4, 5]: way_in(Town.MOUTHS[k], Vector3.RIGHT, 12.0, "P")
+	B.shut.append(area(E - 13.0, z - 2.4, E, z + 2.4)); B.bays(area(E - 13.4, z0 + 1.6, E - .5, z1 - 1.6), true, .74)
+	B.ground(area(x0 + 13.4, z - 1.7, E, z + 1.7), .038, 2, "c9c2b4"); var g: MK = T.c(Vector3(x0 + 9.0, 0, z)).g; g.kind = 9; g.noline = 1 # the way across from the pavement to the doors
+	for i in 8: var a := Vector3(x0 + 5.5 + i * 1.05, .040, z); T.quad_to(g, a + Vector3(0, 0, -1.7), a + Vector3(.55, 0, -1.7), a + Vector3(.55, 0, 1.7), a + Vector3(0, 0, 1.7), Color("e8ebee"), [], Vector3.UP)
+	g.noline = 0
+	B.run(Vector3(E - .2, 0, z0 + .3), Vector3(E - .2, 0, z1 - .3), "b:hedge", 1.1, [[-11.3 - z0 - .3, 7.8], [31.3 - z0 - .3, 7.8], [z - z0 - .3, 3.4]])
+	for q: float in [z0 + .2, z1 - .2]: B.run(Vector3(x0 + 1.0, 0, q), Vector3(E - .3, 0, q), "b:ironrail", 1.2, [[3.0, 1.6]])
+	# a canopy over the doors
+	var t: MK = T.c(Vector3(x0 + 2.4, 0, z)).t; t.kind = 0; t.box(Vector3(x0 + 2.5, 3.05, z), Vector3(5.0, .26, 11.0), Color("f1f4f5")); t.box(Vector3(x0 + 4.98, 3.05, z), Vector3(.06, .34, 11.1), Color("3f63c9")); t.box(Vector3(x0 + 2.5, 2.90, z), Vector3(4.7, .05, 10.6), Color("dfe7ea"))
+	for s: float in [-1.0, 1.0]: for q: float in [2.4, 5.0]: t.cyl(Vector3(x0 + 4.6, 0, z + s * q), Vector3(x0 + 4.6, 3.0, z + s * q), .085, .085, 12, Color("c9ced3")); T.col_box(Vector3(x0 + 4.6, 1.5, z + s * q), Vector3(.24, 3, .24))
+	T.shade(Transform3D.IDENTITY, Vector3(x0 + 2.5, .05, z), 5.6, 11.6, .55, true)
+	# accident and emergency, at the north end
+	var az := z - 21.5; t.box(Vector3(x0 + .10, 3.1, az), Vector3(.16, .9, 7.4), Color("c2272d")); T.sign3("EMERGENCY", T.out_xf(Vector3(x0 + .20, 3.1, az), Vector3.RIGHT), Vector3.ZERO, .62, Color("ffffff"), 6.8); t.box(Vector3(x0 + .06, 1.35, az), Vector3(.08, 2.7, 3.2), Color("8fb4c4")); for s: float in [-1.0, 0.0, 1.0]: t.box(Vector3(x0 + .11, 1.35, az + s * 1.6), Vector3(.05, 2.7, .10), Color("e9edf0"))
+	for i in 2: ambulance(Vector3(x0 + 7.4 + i * .5, 0, az - 3.6 + i * 7.6), Vector3(.10 - i * .16, 0, -1).normalized())
+	# benches, tubs, trees, a board saying where everything is
+	for s: float in [-1.0, 1.0]:
+		u("s:bench", Vector3(x0 + 1.0, 0, z + s * 8.2), Vector3.RIGHT, Vector3(.6, .9, 1.7), 1.6); u("s:tub", Vector3(x0 + 1.1, 0, z + s * 6.4), Vector3.RIGHT, Vector3(.7, .8, .7), 1.2); u("s:bin2", Vector3(x0 + 1.0, 0, z + s * 10.2), Vector3.RIGHT, Vector3(.6, 1.1, .6), .9)
+		B.tree(Vector3(x0 + 3.0, 0, z + s * 15.0), 1.0); B.tree(Vector3(x0 + 2.6, 0, z + s * 33.0), 1.2); u("r:planterb", Vector3(E - 2.0, 0, z + s * 3.0), Vector3.RIGHT)
+	u("r:bikeshed", Vector3(x0 + 2.2, 0, z + 21.0), Vector3.RIGHT, Vector3(4.2, 2.2, 2.0), 4.4); u("r:paym", Vector3(x0 + 4.2, 0, z + 12.4), Vector3.RIGHT, Vector3(.5, 1.6, .5), .9); u("r:tariff", Vector3(x0 + 4.2, 0, z + 13.6), Vector3.RIGHT)
+	who(Vector3(x0 + 1.6, 0, z + 8.2), Vector3.RIGHT, "phone"); who(Vector3(x0 + 4.0, 0, z - 12.2), Vector3.RIGHT, "smoke"); who(Vector3(x0 + 3.4, 0, z - 6.0), Vector3.BACK, "talk"); who(Vector3(x0 + 3.4, 0, z - 4.4), Vector3.FORWARD, "listen"); who(Vector3(x0 + 5.6, 0, az + 1.0), Vector3.RIGHT, "use")
+## White van, checks down the side, blue lights on top. It stays where it is.
+func ambulance(p: Vector3, f: Vector3) -> void:
+	var n := Turn.build("car:van:f4f1ea"); T.add_child(n); n.transform = Hill.lift(Transform3D(Basis.looking_at(f), p)); var m := MK.new(); m.kind = 3; var L := 4.4; var k := 11
+	for s: float in [-1.0, 1.0]:
+		for i in k: for j in 2: m.box(Vector3(s * 1.022, .86 + j * .21, -L * .5 + .35 + (i + .5) * L / k), Vector3(.012, .21, L / k), Color("d8e23a") if (i + j) % 2 else Color("2f8a4f"))
+		m.box(Vector3(s * 1.024, 1.78, .55), Vector3(.016, .34, 2.6), Color("f4f1ea")); var l := Label3D.new(); l.text = "AMBULANCE"; l.font = UI.F_TITLE; l.font_size = 64; l.outline_size = 0; l.pixel_size = .0046; l.modulate = Color("1f7a45"); l.double_sided = false; l.transform = Transform3D(Basis(Vector3.UP, s * PI * .5), Vector3(s * 1.040, 1.78, .55)); n.add_child(l)
+		m.box(Vector3(s * .42, 2.33, -1.30), Vector3(.52, .12, .26), Color("3a7bff"))
+	m.box(Vector3(0, 2.31, -1.30), Vector3(1.5, .07, .34), Color("e9edf0")); m.box(Vector3(0, 2.34, 2.3), Vector3(1.2, .10, .16), Color("3a7bff"))
+	var o := MeshInstance3D.new(); o.mesh = m.commit(Mats.toon(.0)); n.add_child(o)
+	for q: Node in n.find_children("*", "GeometryInstance3D", true, false): (q as GeometryInstance3D).visibility_range_end = 95.0
+	B.solid(p, Vector3(2.0, 2.3, 5.3), f); B.soft(p, 3.4, 6.4)
+
+# ------------------------------------------------------------------ Weymouth College: lawns, a path up to the doors, bikes chained to everything
+func college(rc: Rect2) -> void:
+	var E := rc.end.x; var x0 := E - 12.0; var z := rc.get_center().y; var z0 := rc.position.y; var z1 := rc.end.y; B.keep.append(area(x0 - .6, z0, E, z1)); B.ground(area(x0, z0, E, z1), .02, 0, "6fa552")
+	B.ground(area(x0, z - 3.0, E, z + 3.0), .030, 2, "c9c2b4"); B.ground(area(x0, z0 + 8.0, x0 + 2.6, z1 - 8.0), .028, 2, "c9c2b4")
+	B.run(Vector3(E - .2, 0, z0 + .3), Vector3(E - .2, 0, z1 - .3), "b:ironrail", 1.2, [[z - z0 - .3, 6.0], [10.0, 1.8], [rc.size.y - 10.6, 1.8]])
+	for s: float in [-1.0, 1.0]:
+		B.run(Vector3(x0 + .4, 0, z + s * (rc.size.y * .5 - .2)), Vector3(E - .3, 0, z + s * (rc.size.y * .5 - .2)), "b:ironrail", 1.2, [[3.4, 1.8]])
+		for i in 3: B.tree(Vector3(E - 3.4, 0, z + s * (10.0 + i * 11.5)), 1.0 + .12 * i); u("s:bench", Vector3(x0 + 3.4, 0, z + s * (8.0 + i * 11.5)), Vector3.RIGHT, Vector3(.6, .9, 1.7), 1.6)
+		for i in 2: u("r:bikerow", Vector3(x0 + 5.6, 0, z + s * (13.8 + i * 11.5)), Vector3.RIGHT, Vector3(1.8, 1.0, 3.0), 3.0)
+		u("r:planterb", Vector3(E - 1.6, 0, z + s * 4.2), Vector3.RIGHT, Vector3(1.0, .7, 1.0), 1.4); u("b:picnic", Vector3(x0 + 7.0, 0, z + s * 8.6), Vector3.RIGHT, Vector3(1.8, .8, 1.6), 2.4)
+		who(Vector3(x0 + 4.4, 0, z + s * 6.2), Vector3(1, 0, s * .4).normalized(), "talk" if s < 0 else "phone"); who(Vector3(x0 + 5.6, 0, z + s * 6.0), Vector3(-1, 0, s * .2).normalized(), "listen" if s < 0 else "idle")
+	u("b:noticeboard", Vector3(x0 + 1.4, 0, z + 4.2), Vector3.RIGHT, Vector3(.3, 1.8, 1.4), 1.2); B.tufts(area(x0 + 3.0, z0 + 1.0, E - 1.0, z - 4.0), 40); B.tufts(area(x0 + 3.0, z + 4.0, E - 1.0, z1 - 1.0), 40)
 
 # ------------------------------------------------------------------ petrol, on the west side of the DIY place
 static func fuel_lot(rc: Rect2) -> Rect2: return Rect2(rc.position.x - 3.2, rc.get_center().y - 15.0, 27.0, 30.0)

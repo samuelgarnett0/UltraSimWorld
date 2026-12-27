@@ -110,7 +110,7 @@ func street_at(p: Vector3) -> String: ## name of the road you are on or nearest 
 const PADS := [[-20.0, -4.0], [16.0, 30.0], [68.6, 88.6], [112.0, 126.0]] # stone build-outs on the west side of St. Mary Street
 const PADW := 3.3
 ## Where cars cross the pavement into a car park: x, z, wide, deep. Nothing is ever stood, parked or planted here.
-const MOUTHS := [Rect2(-107.8, -122.4, 5.6, 7.4), Rect2(-107.8, -72.4, 5.6, 7.4), Rect2(-97.6, -161.6, 5.6, 7.4), Rect2(-253.7, -237.4, 7.4, 5.6)]
+const MOUTHS := [Rect2(-107.8, -122.4, 5.6, 7.4), Rect2(-107.8, -72.4, 5.6, 7.4), Rect2(-97.6, -161.6, 5.6, 7.4), Rect2(-253.7, -237.4, 7.4, 5.6), Rect2(-207.8, -15.0, 5.6, 7.4), Rect2(-207.8, 27.6, 5.6, 7.4)]
 static func mouth(p: Vector3) -> bool:
 	for m: Rect2 in MOUTHS: if m.has_point(Vector2(p.x, p.z)): return true
 	return false
@@ -802,7 +802,7 @@ func _blocks() -> void:
 					plot("big", Vector3(rc.end.x - 12, 0, rc.get_center().y), Vector3(1, 0, 0), 60, {d = 18, h = 9.0, style = 5, side = 5, col = "c9b08a", name = "Weymouth College", place = "college", scol = "19808a", street = S.call("e")})
 					front("w", rc, "terr", S.call("w"), {})
 				Vector2i(0, 3):
-					plot("big", Vector3(rc.end.x - 16, 0, rc.get_center().y), Vector3(1, 0, 0), 56, {d = 22, h = 15.0, style = 5, side = 5, col = "dfe7ea", name = "Weymouth General", place = "hospital", scol = "3f63c9", street = S.call("e")})
+					plot("big", Vector3(rc.end.x - 27, 0, rc.get_center().y), Vector3(1, 0, 0), 56, {d = 22, h = 15.0, style = 5, side = 5, col = "dfe7ea", name = "Weymouth General", place = "hospital", scol = "3f63c9", sy = 5.3, street = S.call("e")})
 				Vector2i(1, 3): _park(rc)
 				Vector2i(2, 3):
 					plot("big", Vector3(rc.position.x + 4, 0, rc.get_center().y - 14), Vector3(-1, 0, 0), 30, {d = 14, h = 9.0, style = 5, side = 8, col = "a9b4c6", name = "Police", place = "police", scol = "2a3560", street = S.call("w")})
