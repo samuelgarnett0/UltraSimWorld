@@ -36,7 +36,7 @@ static func day(rep: Dictionary) -> void: ## at midnight: late ones are gone, th
 static func open(w: World) -> void: ## the list on the phone
 	while true:
 		var it := []; var ks := []
-		for q in jobs(): var j: Dictionary = q[1]; var left := int(j.day) - int(G.s.day); it.append({t = str(j.what).left(1).to_upper() + str(j.what).substr(1), sub = "%s, for %s. About %s" % [K[q[0]][0], j.who, _long(j.mins)], right = "%s, %s" % [G.gbp(j.pay), "TODAY" if left <= 0 else ("TOMORROW" if left == 1 else G.date(int(j.day)))], hot = UI.CORAL if left <= 0 else UI.TEAL, col = Color("fff0c0") if left <= 0 else UI.PAPER}); ks.append(q)
+		for q in jobs(): var j: Dictionary = q[1]; var left := int(j.day) - int(G.s.day); it.append({t = str(j.what).left(1).to_upper() + str(j.what).substr(1), sub = "%s, for %s. About %s" % [K[q[0]][0], j.who, _long(j.mins)], right = "%s, %s" % [G.gbp(j.pay), "TODAY" if left <= 0 else ("TOMORROW" if left == 1 else str(G.date(int(j.day))[2]))], hot = UI.CORAL if left <= 0 else UI.TEAL, col = Color("fff0c0") if left <= 0 else UI.PAPER}); ks.append(q)
 		for k in all(): it.append({t = str(K[k][0]).to_upper(), sub = word(float(all()[k].rep)), right = "%d done" % int(all()[k].done), bar = float(all()[k].rep) / 100.0}); ks.append(k)
 		it.append({t = "START SOMETHING NEW", sub = "Anything you can do at a kitchen table", col = Color("bfeaf2")}); ks.append("")
 		var i := await UI.menu("From home", it, {hue = UI.ACID, w = .66, sub = "Work is done at your place. Late jobs are lost, and so is some of your name."})

@@ -186,7 +186,7 @@ func window(b: Dictionary) -> void:
 	var k: Dictionary = b.back; var it := []; var known: bool = _today(b, "tr") or k.open
 	if G.s.flags.get("b%d" % b.id, -9) > G.s.day - 7: await UI.note("Too hot", "You've already done this one. New locks, new camera, new hatred of you. Give it a week.", UI.CORAL); return
 	if k.open: it.append({t = "CLIMB IN", sub = "It's wide open", col = UI.ACID, a = "in"})
-	elif known and k.unlocked: it.append({t = "CLIMB IN", sub = "It slides right up", col = UI.ACID, a = "in"})
+	elif known and k.unlocked: it.append({t = "CLIMB IN", sub = "It swings right out", col = UI.ACID, a = "in"})
 	elif not known: it.append({t = "TRY IT", sub = "People forget", a = "try"})
 	if not k.open and (not known or not k.unlocked): it.append({t = "JEMMY IT OPEN", sub = "Quiet, if you're good" if G.s.inv.has("crowbar") or G.s.inv.has("lockpick") else "Needs a crowbar or lockpicks", off = not (G.s.inv.has("crowbar") or G.s.inv.has("lockpick")), a = "jemmy"}); it.append({t = "PUT IT IN", sub = "Fast and very, very loud", a = "smash"})
 	if k.alarm > 0 and not _today(b, "al"): it.append({t = "SEE TO THE ALARM", sub = "Tech and a steady hand", a = "bell"})
@@ -195,13 +195,13 @@ func window(b: Dictionary) -> void:
 		"in": await enter(b, "window")
 		"try":
 			_mark(b, "tr"); w.player.h.play("push", .8); Au.play("slide" if k.unlocked else "wood", 1.0, -4); await _t(.7); w.player.h.play("idle")
-			if k.unlocked: UI.toast("It gives. Of course it does.", UI.ACID); G.add_xp("burglary", 14); await window(b)
+			if k.unlocked: _ease(b, 14.0); UI.toast("It gives. Of course it does.", UI.ACID); G.add_xp("burglary", 14); await window(b)
 			else: UI.toast("Locked.", UI.MUTE)
 		"jemmy":
 			if not _able(b): return
 			var sc := await Mini.play("lock", {rounds = 2, zone = .15 + G.lvl("burglary") * .002, title = "Jemmy the window"})
 			if sc < .55: Au.play("wood", .8); G.add_xp("burglary", 10); UI.toast("It shrieks like a gull. Somebody heard that.", UI.CORAL); w.crime("Attempted burglary", 1.0, 26); return
-			Au.play("slide", .9, -4); k.unlocked = true; await enter(b, "window")
+			Au.play("slide", .9, -4); k.unlocked = true; _ease(b, 10.0, .3); await _t(.3); await enter(b, "window")
 		"smash": if not _able(b): return
 		"bell": await _kill(b)
 		"peer": w.player.h.flex.act("peek"); await _t(1.6); var s := state(b); G.s.flags["seen%d" % b.id] = int(G.s.day); G.add_xp("stealth", 8); UI.toast(("Somebody's asleep in there." if s.asleep else "Somebody's in. They nearly saw you.") if s.home else "Nobody home. Nice telly.", UI.CORAL if s.home else UI.ACID); if s.home and not s.asleep and randf() < .18: w.crime("Trespass", .6, 14)
@@ -251,13 +251,27 @@ func enter(b: Dictionary, how: String) -> void:
 	w.burgle = {t = secs, max = secs, tier = b.tier, got = 0, alarm = live, id = b.id, why = why}; w.raid = Raid.make(w, b, s, how); w.player.sneaking = not how in ["force", "con"]
 	if loud: w.raid.noise(w.player.global_position - World.IN, 9.0)
 	UI.pad.tip({con = "\"Two sugars?\" shouts the kitchen. Don't let them see you touch anything.", force = "They're terrified, and next door heard all of it. Be quick.", key = "You have a key. That almost makes it worse.", backkey = "You have a key. That almost makes it worse."}.get(how, "The alarm box was real. Grab something and go." if live else ("Somebody's asleep. Go slowly: a fast crawl makes noise." if s.home and s.asleep else ("Somebody's home. Stay out of their sight, and go slowly past them." if s.home else "Nobody home. Take your time, but not all night."))), 5.0)
-func _through(b: Dictionary) -> void: # one leg, then the other
-	var pl := w.player; w.busyact = true; pl.velocity = Vector3.ZERO; var f: Vector3 = b.out; var a: Vector3 = pl.global_position; var m := Act.hop(1.18, .4, .85); Au.play("slide", 1.0, -6); pl.h.play("use"); var t := 0.0; var y0 := pl.rotation.y; var y1 := atan2(-f.x, -f.z)
-	while t < .45: t += get_process_delta_time(); pl.rotation.y = lerp_angle(y0, y1, smoothstep(0, .3, t)); await get_tree().process_frame
-	pl.h.flex.stop(); pl.h.flex.feet = false; pl.h.once("over", m.anim); t = 0.0; var o := Vector3(b.back.sill.x, a.y - .08, b.back.sill.z) - f * .02; var bs := Basis(Vector3.UP, y1); var d: Vector3 = a - (o + bs * (m.root[0] as Vector3))
+func _through(b: Dictionary) -> void: # round to the handle side, swing it right back, then one leg and the other
+	var pl := w.player; w.busyact = true; pl.velocity = Vector3.ZERO; var f: Vector3 = b.out; var a: Vector3 = pl.global_position; var m := Act.hop(1.18, .4, .85); var y0 := pl.rotation.y; var y1 := atan2(-f.x, -f.z); var bs := Basis(Vector3.UP, y1); var hs: float = b.back.hs
+	var o := Vector3(b.back.sill.x, a.y - .08, b.back.sill.z) - f * .02 + bs * Vector3(-.24 * hs, 0, 0); var at: Vector3 = o + bs * (m.root[0] as Vector3); at.y = a.y; var lf: MeshInstance3D = b.back.leaf; var d0: float = lf.get_meta("deg"); var t := 0.0
+	if d0 < 90.0:
+		var by: Vector3 = Vector3(b.back.sill.x, a.y, b.back.sill.z) + bs * Vector3(-1.02 * hs, 0, .62); var far := Vector2(by.x - a.x, by.z - a.z).length(); var T := clampf(far / 1.5, .15, 1.1); pl.h.play("walk", clampf(far / T / 1.4, .5, 1.2)); var yw := atan2(-(by.x - a.x), -(by.z - a.z))
+		while t < T: t += get_process_delta_time(); pl.global_position = a.lerp(by, smoothstep(0, T, t)); pl.rotation.y = lerp_angle(lerp_angle(y0, yw, smoothstep(0, .2, t)), y1 - .55 * hs, smoothstep(T - .25, T, t)); await get_tree().process_frame
+		pl.h.play("use"); t = 0.0; var rang := false
+		while t < 1.15: # the hand goes out, the frame sticks for a moment, then it comes
+			t += get_process_delta_time(); Backs.swing(lf, lerpf(d0, d0 + 7.0, smoothstep(.22, .36, t)) if t < .46 else lerpf(d0 + 7.0, 104.0, smoothstep(.44, 1.05, t)) + sin(clampf((t - .95) / .2, 0, 1) * PI) * 3.0)
+			if t > .24 and not rang: rang = true; Au.play("wood", 1.35, -14); Au.play("slide", 1.15, -7)
+			await get_tree().process_frame
+		pl.h.play("walk", .8); t = 0.0; a = pl.global_position; y0 = pl.rotation.y
+		while t < .55: t += get_process_delta_time(); var g := smoothstep(0, .55, t); pl.global_position = a.lerp(at, g) + bs * Vector3(0, 0, .16) * sin(g * PI); pl.rotation.y = lerp_angle(y0, y1, g); await get_tree().process_frame
+	else:
+		while t < .3: t += get_process_delta_time(); pl.rotation.y = lerp_angle(y0, y1, smoothstep(0, .3, t)); await get_tree().process_frame
+	a = pl.global_position; pl.h.flex.stop(); pl.h.flex.feet = false; pl.h.once("over", m.anim); t = 0.0; var d: Vector3 = a - (o + bs * (m.root[0] as Vector3)); Au.play("step", .8, -8)
 	while t < 1.02: t += get_process_delta_time(); var g: float = t * 30.0; var i := mini(int(g), m.root.size() - 2); pl.global_position = o + bs * (m.root[i] as Vector3).lerp(m.root[i + 1], g - i) + d * (1.0 - smoothstep(0, .26, t)); await get_tree().process_frame
 	pl.h.flex.feet = true
 	w.busyact = false
+func _ease(b: Dictionary, deg: float, secs := .6) -> void: ## the window gives a little when it turns out to be open
+	var lf: MeshInstance3D = b.back.leaf; var d0: float = lf.get_meta("deg"); var tw := lf.create_tween(); tw.tween_method(func(v: float): Backs.swing(lf, v), d0, deg, secs).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 # ---------------------------------------------------------------- over the fence
 ## A wall or fence straight ahead that a fit adult could get over: {top, over, h}

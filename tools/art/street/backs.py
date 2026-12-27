@@ -118,6 +118,19 @@ def bwin(m, w, h, up=0.): # white casement with one opener; up lifts it open
 def backwin(m): bwin(m, 1.5, 1.15)
 @part
 def backwin_o(m): bwin(m, 1.5, 1.15, 34)
+def _frame(m, s): # the window you can climb through: one fixed pane, one dark gap where the opener (backleaf) hangs. s 1: opener towards +x
+    m.box((0, 0, -.02), (1.5, 1.15, .08), 'e8e6de', 0); m.box((-.49 * s, 0, -.065), (.40, 1.01, .01), '43525e', 0); m.box((0, -.605, -.08), (1.66, .07, .18), 'c9c2b3', 0, '', 9); m.box((.24 * s, 0, -.062), (.92, 1.03, .012), '15181c', 0)
+def _leaf(m, s): # hinge at x 0, .96 wide, handle on the far side
+    m.box((.48 * s, .47, 0), (.96, .09, .04), 'efede5', .006); m.box((.48 * s, -.47, 0), (.96, .09, .04), 'efede5', .006); m.box((.045 * s, 0, 0), (.09, .86, .04), 'efede5', .006); m.box((.915 * s, 0, 0), (.09, .86, .04), 'efede5', .006)
+    m.box((.48 * s, 0, 0), (.80, .86, .012), '5a6d7a', 0); m.box((.90 * s, -.10, .035), (.03, .13, .03), GAL, 0, '', 10); m.box((.90 * s, -.06, .055), (.10, .025, .02), GAL, 0, '', 10)
+@part
+def backframe(m): _frame(m, 1)
+@part
+def backframe_m(m): _frame(m, -1)
+@part
+def backleaf(m): _leaf(m, 1)
+@part
+def backleaf_m(m): _leaf(m, -1)
 @part
 def patiodoor(m): m.box((0, 1.06, -.02), (2.3, 2.14, .08), 'e8e6de', 0); [m.box((x, 1.06, -.065), (1.02, 1.94, .01), '46545f', 0) for x in (-.55, .55)]; [m.box((x, 1.06, -.075), (.10, 1.94, .01), '6d7d86', 0) for x in (-.80, .30)]; m.box((-.06, 1.0, -.085), (.03, .30, .03), GAL, 0, '', 10); m.box((0, .05, -.25), (2.6, .10, .5), 'b5ad9f', 0, '-y', 9)
 @part

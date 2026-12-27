@@ -756,3 +756,10 @@ func s_round(w: World) -> void: # KEY: which drink (-1 the whole bar), then seco
 func s_side(w: World) -> void: # KEY: phone model
 	await street(w); G.s.phone = int(OS.get_environment("KEY")); G.s.cash = 300; Side.all().merge({cakes = {rep = 42.0, jobs = [], done = 9, total = 310.0, helper = false}, fixing = {rep = 8.0, jobs = [], done = 1, total = 24.0, helper = false}}); seed(5); for k in ["cakes", "fixing", "cakes"]: Side.ring(k)
 	Side.all().cakes.jobs[0].day = G.s.day; UI.auto = []; Side.open(w); for i in 60: await get_tree().process_frame
+func s_sash(w: World) -> void: # KEY: which house: opening the back window and going in, as a strip
+	await street(w); G.running = false; UI.hud.visible = false; var D := w.acts.doors; var hs := w.town.buildings.filter(func(b): return b.has("back") and not b.back.open and not b.get("shut", false)); var b: Dictionary = hs[int(OS.get_environment("KEY"))]; w.place(b.back.win - b.out * .7); w.player.rotation.y = atan2(-b.out.x, -b.out.z)
+	for i in 50: await get_tree().process_frame
+	var bs := Basis(Vector3.UP, atan2(-b.out.x, -b.out.z)); var e: Vector3 = w.player.global_position + bs * Vector3(-2.3 * b.back.hs, 1.75, 1.5); w.cam_over = [Transform3D(Basis(), e).looking_at(b.back.sill + Vector3(-0, w.player.global_position.y - b.back.sill.y + 1.25, 0)), 62.0]; for i in 10: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = false; var im := []; D._through(b); var t := 0.0; var want := [.5, 1.15, 1.5, 1.75, 2.1, 2.5, 2.9, 3.2]
+	while w.busyact and im.size() < 8: await get_tree().process_frame; t += get_process_delta_time(); if t >= want[im.size()]: im.append(await _snap())
+	_strip(im, 4, "sash")

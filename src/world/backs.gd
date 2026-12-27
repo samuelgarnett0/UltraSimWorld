@@ -44,6 +44,10 @@ func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, tur
 	if nm == "s:marquee": spots.append([T.out_xf(p, face) * Vector3(.4, 0, -.42), face, "serve"])
 	if nm == "s:bench" and r.randf() < .42: var bd := T.out_xf(p, face); spots.append([bd * Vector3(r.randf_range(-.45, .45), 0, .06), face, "sit"])
 	cells[k].list.append([nm, Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO))])
+func _leaf(p: Vector3, face: Vector3, deg: float, s: float) -> MeshInstance3D: ## the part of a back window that swings, hung on its hinge
+	var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("backs", "backleaf" if s > 0 else "backleaf_m"); var x := Hill.lift(T.out_xf(p, face)); mi.set_meta("shut", x * Transform3D(Basis(), Vector3(-.24 * s, 0, -.085))); mi.set_meta("s", s); swing(mi, deg)
+	mi.visibility_range_end = 60.0; add_child(mi); return mi
+static func swing(mi: MeshInstance3D, deg: float) -> void: var x: Transform3D = mi.get_meta("shut"); mi.transform = x * Transform3D(Basis(Vector3.UP, deg_to_rad(deg) * float(mi.get_meta("s"))), Vector3.ZERO); mi.set_meta("deg", deg)
 func solid(p: Vector3, sz: Vector3, face := Vector3.FORWARD, turn := 0.0) -> void: T.col_box(p + Vector3(0, sz.y * .5, 0), sz, atan2(-face.x, -face.z) + turn)
 func soft(p: Vector3, w: float, d := 0.0) -> void: T.shade(Transform3D.IDENTITY, p + Vector3(0, .046, 0), w, d if d > 0 else w, .8, true)
 func plant(nm: String, p: Vector3, s := 1.0) -> void: T.kit.put(nm, Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3.ONE * s), p), Color.WHITE, r.randf())
@@ -179,15 +183,16 @@ func _behind(b: Dictionary, want: float) -> void:
 	var fl := 1.0 if q.randf() < .5 else -1.0; var rich: int = b.tier; var dod: bool = b.get("dodgy", false)
 	var dx := fl * (w * .5 - .95) if b.kind != "semi" and b.kind != "villa" else 0.0; var wx := -fl * (w * .5 - (1.15 if w < 9 else .95)); var bk := B + back * .02
 	var unlocked := q.randf() < (.34 if dod else .24); var alarm := 0 if q.randf() < [.2, .82, .62, .5, .34, .15, 0][clampi(rich, 0, 6)] else (1 if q.randf() < .34 else 2) # 0 none, 1 dead or dummy, 2 live
-	var open := q.randf() < .30; put("b:backwin_o" if open else "b:backwin", bk + side * wx + Vector3(0, 1.62, 0), back)
+	var open := q.randf() < .30
 	var kind := "door"
 	if b.kind == "semi" and q.randf() < .34: put("b:ext", bk, back); solid(bk + back * 1.3, Vector3(2.9, 2.5, 2.6), back); kind = "ext"
 	elif b.kind == "semi" and q.randf() < .45: put("b:conserv", bk, back); solid(bk + back * 1.25, Vector3(3.2, 2.5, 2.5), back); kind = "conserv"
 	elif b.kind == "semi" and q.randf() < .6: put("b:patiodoor", bk, back)
 	else: put("b:backdoor", bk + side * dx, back)
 	if b.kind == "villa": open = false
+	var hs := (1.0 if wx < 0 else -1.0) * (-1.0 if kind == "ext" else 1.0); put("b:backframe" if hs > 0 else "b:backframe_m", bk + side * wx + Vector3(0, 1.62, 0), back); var leaf := _leaf(bk + side * wx + Vector3(0, 1.62, 0), back, 34.0 if open else 0.0, hs)
 	if alarm > 0: put("b:bell" if alarm == 2 else "b:bell_old", bk + side * wx * .55 + Vector3(0, 3.35 if b.h > 5 else 2.8, 0), back)
-	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, face = out, open = open, unlocked = unlocked, alarm = alarm}
+	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, leaf = leaf, hs = hs, wx = wx, face = out, open = open, unlocked = unlocked, alarm = alarm}
 	# how deep can the garden be?
 	var d := want; var ok := false
 	while d >= 3.4:
@@ -236,7 +241,7 @@ func _garden(b: Dictionary, B: Vector3, back: Vector3, side: Vector3, w: float, 
 		var ex := (w * .5 - .62) * (1.0 if i % 2 else -1.0); var ez := pd + room * q.randf_range(.10, .55); var p3: Vector3 = P.call(ex, ez); if absf(ex - far.x) < 1.4 and ez > d - 3.4: continue
 		var nm2: String = pick(["b:bed_flow", "b:bed_veg", "b:compost", "b:pots", "b:birdtable", "b:gnome", "b:bed_flow", "b:logs", "b:ladder"]) if not dod else pick(["b:binbags", "b:mattress", "b:ladder", "b:bike", "b:compost", "b:pots"]); put(nm2, p3, side * -signf(ex)); soft(p3, 1.1)
 	for i in 3: # against the house
-		var nx: float = [-.44, .44, -.12][i] * w; if absf(nx - dx) < 1.15 or kind != "door" and absf(nx) < 2.3: continue
+		var nx: float = [-.44, .44, -.12][i] * w; if absf(nx - dx) < 1.15 or absf(nx - float(b.back.wx) - float(b.back.hs) * .6) < 1.3 or kind != "door" and absf(nx) < 2.3: continue
 		var nm3: String = pick(["b:butt", "b:pots", "b:bbq", "b:bike", "b:pots", "b:trike", "b:acunit"]) if q.randf() < .8 else ""; if nm3 != "": var p4: Vector3 = P.call(nx, .55 if nm3 != "b:bbq" else 1.3); put(nm3, p4, back if nm3 != "b:bike" else side); soft(p4, 1.0)
 	if q.randf() < .35: put("b:football", P.call(q.randf_range(-1.5, 1.5), pd + room * .75))
 	if not paved:
