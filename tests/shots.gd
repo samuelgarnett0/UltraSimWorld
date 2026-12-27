@@ -551,10 +551,16 @@ func s_ride(w: World) -> void: # KEY: kind,side yaw
 	w.live = false; var p := w.player.global_position; var a := deg_to_rad(float(q[1])); w.cam_over = [Transform3D(Basis(), p + Vector3(sin(a) * 3.0, 1.25, cos(a) * 3.0)).looking_at(p + Vector3(0, .85, 0)), 42.0]; print("LOG ride at ", p, " ", w.rides.global_position); for i in 8: await get_tree().process_frame
 func s_web(w: World) -> void:
 	await street(w); for i in 7: G.s.friends[["priya", "dazza", "mags"][i % 3]] = [i % 4 + 1, 0.0, -1]; var q: Ped = w.peds[i * 2]; var p := Folk.meet(q); p.named = true; p.rel = [62, 24, 8, -30, 48, 15, 80][i]; p.ro = 1 if i == 6 else 0; if i % 2 == 0: Folk.relative(p.id)
-	Web.open(); for i in 50: await get_tree().process_frame
+	for c in ["anita", "margaret", "constance"]: Folk.known(c)
+	for c in ["dev", "dean", "harriet", "farida", "lorraine"]: Folk._heard(c)
+	Web.open(); for i in 260: await get_tree().process_frame
 func s_chat2(w: World) -> void: await street(w); var q: Ped = w.peds[3]; Folk.chat(q, w); for i in 60: await get_tree().process_frame
 func s_dazza(w: World) -> void:
 	await street(w); w.start(false); var d := w.dazza; d.visible = true; w.place(d.global_position + Vector3(0, 0, .95)); w.player.rotation.y = d.rotation.y; w.player.h.play("idle"); var f := -d.global_basis.z; var m := d.global_position + Vector3(0, 0, .48); w.cam_over = [Transform3D(Basis(), m + f * 3.4 + Vector3(0, 1.35, 0)).looking_at(m + Vector3(0, 1.02, 0)), 38.0]; for i in 60: await get_tree().process_frame
+func s_people(w: World) -> void:
+	await street(w); G.s.phone = 1; G.s.friends.priya = [2, 0.0, -1]; for c in ["anita", "margaret", "constance", "dev"]: Folk.known(c).rel = randf_range(-20, 60)
+	Phone.open(w.acts); for i in 40: await get_tree().process_frame
+	Phone.contacts(w); for i in 200: await get_tree().process_frame
 func s_phone2(w: World) -> void: await street(w); G.s.phone = 1; G.s.apps = ["swap", "gigs"]; Phone.open(w.acts); for i in 50: await get_tree().process_frame
 
 func s_leap(w: World) -> void: # a jump as he does it in the game, eight pictures. KEY: speed 0 or 1[, every so many seconds[, x,z,yaw]]

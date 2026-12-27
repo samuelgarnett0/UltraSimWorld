@@ -69,8 +69,8 @@ static func contacts(w: World) -> bool:
 	if not Handset.on: await people(w); return false
 	while true:
 		var ids: Array = G.s.known.keys().filter(func(k): return G.s.known[k].look != "" and G.s.known[k].get("met", -1) >= 0); ids.sort_custom(func(x, y): return float(G.s.known[x].rel) > float(G.s.known[y].rel)); var fr: Array = G.s.friends.keys().filter(func(f): return G.s.friends[f][0] > 0); var it := [{t = "HOW THEY FIT TOGETHER", sub = "Family, friends, partners, rivals", col = UI.ACID}]
-		for f in fr: it.append({t = DB.FRIENDS[f].name, sub = DB.FRIENDS[f].role, bar = G.s.friends[f][0] / 5.0, hot = Color(DB.FRIENDS[f].col)})
-		for id in ids: var p: Dictionary = G.s.known[id]; it.append({t = p.name if p.get("named", false) or p.num else "Somebody from " + str(Folk.kd_of(p).job).to_lower(), sub = "%s. %s" % [Folk.kd_of(p).job, Folk.rank(p)] + ("" if p.num else ". No number yet"), bar = clampf(p.rel / 100.0, 0.0, 1.0), hot = Folk.col(p)})
+		for f in fr: it.append({face = Interior.friend_look(f), t = DB.FRIENDS[f].name, sub = DB.FRIENDS[f].role, bar = G.s.friends[f][0] / 5.0, hot = Color(DB.FRIENDS[f].col)})
+		for id in ids: var p: Dictionary = G.s.known[id]; it.append({face = Folk.looks(p), t = p.name if p.get("named", false) or p.num else str(Folk.kd_of(p).job), sub = ("%s. %s" % [Folk.kd_of(p).job, Folk.rank(p).capitalize()] if p.get("named", false) or p.num else "You never got their name. %s" % Folk.rank(p).capitalize()) + ("" if p.num else ". No number yet"), bar = clampf(p.rel / 100.0, 0.0, 1.0), hot = Folk.col(p)})
 		var i := await UI.menu("People", it, {sub = "You don't know anybody yet. Tap somebody in the street to talk." if ids.is_empty() and fr.is_empty() else "Tap a name to ring, text or meet them."}); if i < 0: return false
 		if i == 0: await people(w)
 		elif i <= fr.size():
@@ -112,9 +112,18 @@ static func people(w: World) -> void:
 		var id := await Web.open()
 		if id == "": return
 		if id.begins_with("f:"): await friend(id.substr(2)); continue
+		if id.begins_with("w:"): await _rumour(id.substr(2)); continue
 		var p: Dictionary = G.s.known[id]
 		if p.look == "" and not p.kin.is_empty(): var o: String = p.kin.keys()[0]; await UI.note(p.name, "You haven't met yet. %s is their %s. You might run into them about town." % [G.s.known[o].name, p.kin[o]], UI.BLUE); continue
 		if await Folk.call_up(id, w): return
+## Somebody you know only by name: what they do, whose they are, and what has been said behind their back
+static func _rumour(c: String) -> void:
+	var P: Array = Cast.P[c]; var l := [{t = P[3], sub = "%d years old. %s." % [P[2], P[5]], off = true}]
+	for o in Cast.P:
+		var known_: bool = G.s.known.has("c_" + str(o)) or (G.s.friends.has(o) and G.s.friends[o][0] > 0); if not known_: continue
+		if P[7].has(o): l.append({face = CastLooks.of(o), t = Cast.P[o][0], sub = "Their %s" % P[7][o] if not " " in str(P[7][o]) else str(P[7][o]).capitalize(), off = true})
+		for g in Cast.P[o][10]: if g[0] == c: l.append({face = CastLooks.of(o), t = "%s says" % Cast.first(o), sub = "\"%s\"" % g[1], off = true})
+	await UI.menu(P[0], l, {hue = UI.MUTE.darkened(.4), look = CastLooks.of(c), sub = "You haven't met yet. They're about town somewhere.", w = .6})
 static func friend(k: String) -> bool:
 	var F: Dictionary = DB.FRIENDS[k]; var pk := []
 	for n in F.perk.size(): pk.append({t = F.perk[n] if F.perk[n] != "" else "They know your name", right = str(n + 1), off = G.s.friends[k][0] < n + 1, tick = G.s.friends[k][0] >= n + 1})

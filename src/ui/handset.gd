@@ -130,6 +130,7 @@ func _process(d: float) -> void:
 		var lim := _most(); if absf(vel) > 4.0: page.y += vel * d; vel *= exp(-d * 4.2)
 		if page.y < 0.0 or page.y > lim: page.y = lerpf(page.y, clampf(page.y, 0.0, lim), 1.0 - exp(-d * 16.0)); vel *= exp(-d * 14.0); live = true
 		hx = lerpf(hx, clampf(roundf(hx), 0.0, 1.0), 1.0 - exp(-d * 14.0))
+	if not Faces.q.is_empty() or Faces.busy: live = true # pictures still coming
 	if fmod(t, 1.0) < d: live = true # the clock
 	if portrait: portrait.position = Vector2(scr.size.x - portrait.size.x - 8 * k, 42 * k - float(page.get("y", 0.0))) + Vector2((1.0 - _ez(slide)) * scr.size.x * way, 0); portrait.visible = true
 	for q in key_t.keys(): key_t[q] -= d; pic.queue_redraw(); if key_t[q] <= 0.0: key_t.erase(q)
@@ -251,12 +252,13 @@ func _list(q: Dictionary, front: bool) -> void:
 	y += 10 * k
 	if str(o.get("info", "")) != "": var tx: String = o.info; var h := UI.F_BODY.get_multiline_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, s.x - m * 2 - 32 * k, int(19 * k)).y; _card(Rect2(m, y, s.x - m * 2, h + 28 * k), CARD, 14); scr.draw_multiline_string(UI.F_BODY, Vector2(m + 16 * k, y + 14 * k + 16 * k), tx, HORIZONTAL_ALIGNMENT_LEFT, s.x - m * 2 - 32 * k, int(19 * k), -1, UI.PAPER); y += h + 40 * k
 	for i in q.items.size():
-		var it: Dictionary = q.items[i]; var r_: String = str(it.get("right", "")); var rw := _tw(UI.F_BOLD, r_, 18) if r_ != "" else 0.0; var lw := s.x - m * 2 - 34 * k - (rw + 14 * k if rw > 0 else 0.0) - (26 * k if it.get("tick", false) else 0.0)
-		var t1 := UI.F_BOLD.get_multiline_string_size(it.get("t", ""), HORIZONTAL_ALIGNMENT_LEFT, lw, int(19 * k)).y; var su := str(it.get("sub", "")); var t2 := UI.F_BODY.get_multiline_string_size(su, HORIZONTAL_ALIGNMENT_LEFT, s.x - m * 2 - 34 * k, int(16 * k)).y if su != "" else 0.0; var bar: float = it.get("bar", -1.0); var h := maxf(52 * k, t1 + t2 + 26 * k + (13 * k if bar >= 0 else 0.0))
+		var it: Dictionary = q.items[i]; var r_: String = str(it.get("right", "")); var rw := _tw(UI.F_BOLD, r_, 18) if r_ != "" else 0.0; var fx: float = 58 * k if it.has("face") else 0.0; var lw := s.x - m * 2 - 34 * k - fx - (rw + 14 * k if rw > 0 else 0.0) - (26 * k if it.get("tick", false) else 0.0)
+		var t1 := UI.F_BOLD.get_multiline_string_size(it.get("t", ""), HORIZONTAL_ALIGNMENT_LEFT, lw, int(19 * k)).y; var su := str(it.get("sub", "")); var t2 := UI.F_BODY.get_multiline_string_size(su, HORIZONTAL_ALIGNMENT_LEFT, s.x - m * 2 - 34 * k - fx, int(16 * k)).y if su != "" else 0.0; var bar: float = it.get("bar", -1.0); var h := maxf(68 * k if fx > 0.0 else 52 * k, t1 + t2 + 26 * k + (13 * k if bar >= 0 else 0.0))
 		if y + h > 0.0 and y < s.y:
 			var off: bool = it.get("off", false); var al := .45 if off else 1.0; var dn: bool = front and hit == i and not off; _card(Rect2(m, y, s.x - m * 2, h), (EDGE if dn else CARD) if not off else Color(CARD, .6), 13); var ac: Color = it.get("hot", o.get("hue", UI.ACID)) if bar >= 0 or not it.has("col") else it.col; _card(Rect2(m, y + 10 * k, 4 * k, h - 20 * k), Color(ac.lerp(UI.ACID, .25), al), 2)
-			var ty := y + (h - t1 - t2 - (13 * k if bar >= 0 else 0.0)) * .5; scr.draw_multiline_string(UI.F_BOLD, Vector2(m + 17 * k, ty + 16 * k), it.get("t", ""), HORIZONTAL_ALIGNMENT_LEFT, lw, int(19 * k), 3, Color(UI.PAPER, al))
-			if su != "": scr.draw_multiline_string(UI.F_BODY, Vector2(m + 17 * k, ty + t1 + 14 * k), su, HORIZONTAL_ALIGNMENT_LEFT, s.x - m * 2 - 34 * k, int(16 * k), 5, Color(SOFT, al))
+			if fx > 0.0: Faces.disc(scr, Vector2(m + 39 * k, y + h * .5 - (4 * k if bar >= 0 else 0.0)), 23 * k, it.face, it.get("t", ""), ac.lerp(UI.ACID, .25), al)
+			var ty := y + (h - t1 - t2 - (13 * k if bar >= 0 else 0.0)) * .5; scr.draw_multiline_string(UI.F_BOLD, Vector2(m + 17 * k + fx, ty + 16 * k), it.get("t", ""), HORIZONTAL_ALIGNMENT_LEFT, lw, int(19 * k), 3, Color(UI.PAPER, al))
+			if su != "": scr.draw_multiline_string(UI.F_BODY, Vector2(m + 17 * k + fx, ty + t1 + 14 * k), su, HORIZONTAL_ALIGNMENT_LEFT, s.x - m * 2 - 34 * k - fx, int(16 * k), 5, Color(SOFT, al))
 			if rw > 0: _txt(UI.F_BOLD, Vector2(s.x - m - 15 * k - rw - (26 * k if it.get("tick", false) else 0.0), ty + 17 * k), r_, 18, Color(UI.ACID, al))
 			if it.get("tick", false): var c := Vector2(s.x - m - 22 * k, ty + 11 * k); scr.draw_polyline(PackedVector2Array([c + Vector2(-8, 0) * k, c + Vector2(-2, 6) * k, c + Vector2(8, -7) * k]), Color("7fe0a0", al), 3.4 * k, true)
 			if bar >= 0: var br := Rect2(m + 17 * k, y + h - 17 * k, s.x - m * 2 - 34 * k, 6 * k); _card(br, Color(1, 1, 1, .12), 3); if bar > .02: _card(Rect2(br.position, Vector2(maxf(6 * k, br.size.x * minf(bar, 1.0)), br.size.y)), Color(ac.lightened(.15), al), 3)

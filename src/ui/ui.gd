@@ -81,7 +81,7 @@ static func label(t: String, f: Font, sz: int, col: Color, wrap := false) -> Lab
 
 # ------------------------------------------------------------ widgets
 class Btn extends Button:
-	var t := ""; var sub := ""; var right := ""; var col := UI.PAPER; var fg := UI.NAVY; var off := false; var big := 30; var hot := UI.ACID; var k := 0.0; var idx := 0; var bar := -1.0; var tick := false
+	var t := ""; var sub := ""; var right := ""; var col := UI.PAPER; var fg := UI.NAVY; var off := false; var big := 30; var hot := UI.ACID; var k := 0.0; var idx := 0; var bar := -1.0; var face := {}; var tick := false
 	func _init(tt := "", s := "", r := "") -> void:
 		t = tt; sub = s; right = r; flat = true; focus_mode = Control.FOCUS_NONE
 		for n in ["normal", "hover", "pressed", "disabled", "focus", "hover_pressed"]: add_theme_stylebox_override(n, StyleBoxEmpty.new())
@@ -94,15 +94,17 @@ class Btn extends Button:
 		var r := Rect2(Vector2(2 + k * 10, 3), size - Vector2(18, 10)); var ac := UI.ACID if col == UI.PAPER else col; var strong := col != UI.PAPER and sub == "" and right == ""; var bg := Color(0, 0, 0, .90).lerp(ac, k); var f := UI.PAPER.lerp(UI.INK, k if ac.get_luminance() > .2 else 0.0)
 		if off: bg = Color(.07, .09, .12, .80); f = UI.MUTE; ac = Color(UI.MUTE, .5)
 		UI.bar(self, r, bg, 1, Color(ac, 1.0 if strong or k > .05 else .0), .26); draw_rect(Rect2(r.position, Vector2(5, r.size.y)), ac if k < .5 else UI.INK)
+		var ix := 22.0
+		if not face.is_empty(): ix = 84.0; Faces.disc(self, Vector2(r.position.x + 44, r.get_center().y), 27.0, face, t, hot if hot is Color else UI.ACID, 1.0 if not off else .5); if Faces.of(face) == null: queue_redraw()
 		if bar >= 0.0: draw_rect(Rect2(r.position + Vector2(5, r.size.y - 5), Vector2((r.size.x - 20) * clampf(bar, .02, 1), 5)), ac if k < .5 else UI.INK)
-		var fs := mini(big, 27); var room := r.size.x - 44; var rw := UI.F_TITLE.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x if right != "" else 0.0
+		var fs := mini(big, 27); var room := r.size.x - 22 - ix; var rw := UI.F_TITLE.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x if right != "" else 0.0
 		while fs > 13 and UI.F_TITLE.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > room - rw - 8: fs -= 1
 		var y := r.position.y + (r.size.y * .5 + fs * .36 if sub == "" else 7 + fs * .92)
-		draw_string(UI.F_TITLE, Vector2(r.position.x + 22, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, f)
+		draw_string(UI.F_TITLE, Vector2(r.position.x + ix, y), t, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, f)
 		if sub != "":
 			var ss := 17
 			while ss > 11 and UI.F_BODY.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss).x > room: ss -= 1
-			draw_string(UI.F_BODY, Vector2(r.position.x + 22, r.end.y - 11), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, Color(f, .80))
+			draw_string(UI.F_BODY, Vector2(r.position.x + ix, r.end.y - 11), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, Color(f, .80))
 		if right != "": draw_string(UI.F_TITLE, Vector2(r.end.x - rw - 24, r.position.y + (r.size.y * .5 + 8 if sub == "" else 31)), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, (UI.ACID if col == UI.PAPER else col).lerp(UI.INK, k) if not off else UI.MUTE)
 		if tick: var c := Vector2(r.position.x + 5, r.position.y + 1); draw_circle(c, 9, UI.ACID); draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-1, 4), c + Vector2(5, -4)]), UI.INK, 2.5, true)
 
@@ -199,7 +201,8 @@ func menu(title: String, items: Array, o := {}) -> int:
 	var cols: int = o.get("cols", 1); var gr := GridContainer.new(); gr.columns = cols; gr.size_flags_horizontal = Control.SIZE_EXPAND_FILL; gr.add_theme_constant_override("h_separation", 4); gr.add_theme_constant_override("v_separation", 5); sc.add_child(gr)
 	var done := [false, -1]; var i := 0
 	for it in items:
-		var b := Btn.new(it.get("t", ""), it.get("sub", ""), it.get("right", "")); b.off = it.get("off", false); b.bar = it.get("bar", -1.0); b.tick = it.get("tick", false); if it.has("col"): b.col = it.col
+		var b := Btn.new(it.get("t", ""), it.get("sub", ""), it.get("right", "")); b.off = it.get("off", false); b.bar = it.get("bar", -1.0); b.tick = it.get("tick", false); if it.has("face"): b.face = it.face
+		if it.has("col"): b.col = it.col
 		if it.has("fg"): b.fg = it.fg
 		b.hot = it.get("hot", bd.hue if bd.hue != PAPER else ACID); b.size_flags_horizontal = Control.SIZE_EXPAND_FILL; b.mouse_filter = Control.MOUSE_FILTER_PASS; var n := i
 		b.pressed.connect(func():
