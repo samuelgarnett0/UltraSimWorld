@@ -7,7 +7,7 @@ static func open(a: Acts) -> void:
 	while true:
 		var smart: bool = int(G.s.phone) > 0; var kn := 0
 		for k in G.s.known: kn += int(G.s.known[k].look != "")
-		var it := [{t = "STATS", sub = "Mood: %s" % G.mood_word().capitalize()}, {t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "BAG", sub = "What's in your pockets"}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "WORK", sub = "Job, course, and your record"}]
+		var it := [{t = "STATS", sub = "Mood: %s" % G.mood_word().capitalize()}, {t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "TAXI", sub = "Harbour Cars"}, {t = "BAG", sub = "What's in your pockets"}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "WORK", sub = "Job, course, and your record"}]
 		if smart:
 			for q in STORE: if q[0] in G.s.apps: it.append({t = q[1], sub = {swap = "Second-hand, near you", home = "%d owned" % G.s.props.size(), biz = "%d running" % G.s.biz.size(), gigs = "One a day"}[q[0]], col = Color("bfeaf2")})
 			it.append({t = "APP STORE", sub = "%d apps to get" % (STORE.size() - G.s.apps.size()), col = Color("bfeaf2")})
@@ -20,7 +20,8 @@ static func open(a: Acts) -> void:
 		match it[i].t:
 			"STATS": await stats()
 			"MAP": await MapView.open(w)
-			"PEOPLE": await contacts(w)
+			"PEOPLE": if await contacts(w): break
+			"TAXI": if await w.cabs.ring(): break
 			"GOALS": await goals()
 			"SKILLS": await skills()
 			"BAG": await bag(a)
@@ -51,16 +52,18 @@ static func today() -> Array:
 	if G.s.furn.is_empty() and G.s.props.is_empty(): l.append(["HOMEFINDER", "Rent", "%s, taken on Mondays." % G.gbp(G.s.rent_due)])
 	return l
 ## Everybody you know, nearest friends first
-static func contacts(w: World) -> void:
-	if not Handset.on: await people(w); return
+static func contacts(w: World) -> bool:
+	if not Handset.on: await people(w); return false
 	while true:
 		var ids: Array = G.s.known.keys().filter(func(k): return G.s.known[k].look != "" and G.s.known[k].get("met", -1) >= 0); ids.sort_custom(func(x, y): return float(G.s.known[x].rel) > float(G.s.known[y].rel)); var fr: Array = G.s.friends.keys().filter(func(f): return G.s.friends[f][0] > 0); var it := [{t = "HOW THEY FIT TOGETHER", sub = "Family, friends, partners, rivals", col = UI.ACID}]
 		for f in fr: it.append({t = DB.FRIENDS[f].name, sub = DB.FRIENDS[f].role, bar = G.s.friends[f][0] / 5.0, hot = Color(DB.FRIENDS[f].col)})
 		for id in ids: var p: Dictionary = G.s.known[id]; it.append({t = p.name if p.get("named", false) or p.num else "Somebody from " + str(Folk.kd_of(p).job).to_lower(), sub = "%s. %s" % [Folk.kd_of(p).job, Folk.rank(p)] + ("" if p.num else ". No number yet"), bar = clampf(p.rel / 100.0, 0.0, 1.0), hot = Folk.col(p)})
-		var i := await UI.menu("People", it, {sub = "You don't know anybody yet. Tap somebody in the street to talk." if ids.is_empty() and fr.is_empty() else "Tap a name to ring, text or meet them."}); if i < 0: return
+		var i := await UI.menu("People", it, {sub = "You don't know anybody yet. Tap somebody in the street to talk." if ids.is_empty() and fr.is_empty() else "Tap a name to ring, text or meet them."}); if i < 0: return false
 		if i == 0: await people(w)
-		elif i <= fr.size(): await friend(fr[i - 1])
-		else: await Folk.call_up(ids[i - 1 - fr.size()], w)
+		elif i <= fr.size():
+			if await friend(fr[i - 1]): return true
+		elif await Folk.call_up(ids[i - 1 - fr.size()], w): return true
+	return false
 static func store() -> void:
 	while true:
 		var it := []
@@ -98,12 +101,19 @@ static func people(w: World) -> void:
 		if id.begins_with("f:"): await friend(id.substr(2)); continue
 		var p: Dictionary = G.s.known[id]
 		if p.look == "" and not p.kin.is_empty(): var o: String = p.kin.keys()[0]; await UI.note(p.name, "You haven't met yet. %s is their %s. You might run into them about town." % [G.s.known[o].name, p.kin[o]], UI.BLUE); continue
-		await Folk.call_up(id, w)
-static func friend(k: String) -> void:
+		if await Folk.call_up(id, w): return
+static func friend(k: String) -> bool:
 	var F: Dictionary = DB.FRIENDS[k]; var pk := []
 	for n in F.perk.size(): pk.append({t = F.perk[n] if F.perk[n] != "" else "They know your name", right = str(n + 1), off = G.s.friends[k][0] < n + 1, tick = G.s.friends[k][0] >= n + 1})
 	pk.append({t = "SHOW ME WHERE THEY ARE", col = UI.ACID})
-	if await UI.menu(F.name, pk, {hue = Color(F.col).darkened(.2), look = Interior.friend_look(k), sub = F.role, w = .56}) == pk.size() - 1: var p: Vector3 = G.town.places[F.place].pos; G.s.flags.wp = [p.x, p.z]; G.s.flags.gps = "own"; UI.toast("Marked on your map")
+	if G.s.friends[k][0] >= 2: pk.append({t = "ASK FOR A LIFT", sub = "To anywhere in town", col = UI.ACID})
+	if G.s.friends[k][0] >= 2 and Cabs.works_with("f:" + k): pk.append({t = "SHARE LIFTS TO WORK", sub = "They pick you up on work days", tick = G.s.flags.get("pool", "") == "f:" + k, col = UI.ACID})
+	var pi := await UI.menu(F.name, pk, {hue = Color(F.col).darkened(.2), look = Interior.friend_look(k), sub = F.role, w = .56}); if pi < 0: return false
+	match str(pk[pi].t):
+		"ASK FOR A LIFT": return await G.world.cabs.ask("f:" + k)
+		"SHARE LIFTS TO WORK": G.world.cabs.pool("f:" + k); return false
+	if pk[pi].t == "SHOW ME WHERE THEY ARE": var p: Vector3 = G.town.places[F.place].pos; G.s.flags.wp = [p.x, p.z]; G.s.flags.gps = "own"; UI.toast("Marked on your map")
+	return false
 static func business(a: Acts) -> void:
 	var ks: Array = G.s.biz.keys()
 	if ks.is_empty(): await UI.note("Business", "You don't own one yet. Weymouth Savings on the St. Mary Street lists everything for sale. A burger van starts at %s." % G.gbp(DB.BIZ.van.price)); return

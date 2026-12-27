@@ -653,3 +653,14 @@ func s_raid(w: World) -> void: # a break-in with people at home. KEY: which hous
 		if i == 3: for k in 60: await get_tree().process_frame
 		im.append(await _snap())
 	_strip(im, 2, "raid")
+
+func s_cab(w: World) -> void: # a taxi ride as a strip. KEY: from,to
+	var kk := OS.get_environment("KEY").split(","); await street(w); w.live = true; G.running = true; G.s.cash = 50.0; var C := w.cabs; var P := w.town.places; w.place(P[kk[0]].pos + P[kk[0]].out); C.call_for(P[kk[1]].pos, "there"); C.wait_t = -1.0; C.at = 0; C.arrive_way(0); C._put(C.cum[-1], true); C._show(true); C._faces(); C.st = "stand"; C.t = 50.0; w.place(C.stops[0].p); w.cam_yaw = C.b.rotation.y - .9
+	var over := [false]; var im := []; RenderingServer.render_loop_enabled = false; for i in 20: await get_tree().process_frame
+	im.append(await _snap()); var go := func(): await C.board(); over[0] = true
+	go.call(); var t := 0.0; var nx := 3.0
+	while not over[0] and im.size() < 6: await get_tree().process_frame; t += get_process_delta_time(); if t >= nx: nx += 3.9; im.append(await _snap())
+	RenderingServer.render_loop_enabled = true; _strip(im, 3, "cab"); print("LOG cab ", im.size(), " ", t)
+func s_whither(w: World) -> void:
+	await street(w); w.live = true; G.running = true; var m := MapView.new(); m.w = w; m.cab = w.cabs; m.set_meta("covers", true); UI._open(m); for i in 30: await get_tree().process_frame
+	m._tap(m.town_pt(w.town.places.library.pos)); for i in 60: await get_tree().process_frame

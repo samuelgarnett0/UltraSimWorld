@@ -167,15 +167,17 @@ static func chapter(p: Dictionary, o: Dictionary) -> void: ## the next part of t
 	o.choices = ops; var i := clampi(await UI.talk(f.to_upper(), c[0], o), 0, ops.size() - 1); o.erase("choices"); await UI.talk(f.to_upper(), [c[1][i][2]], o); p.st = int(p.st) + 1; like(p, c[1][i][1] + 4.0); G.s.needs.social = minf(100, G.s.needs.social + 20); G.add_xp("charisma", 40); G.advance(20)
 	if int(p.st) >= kd.story.size(): await UI.splash(f, kd.perk, UI.TEAL, 2.4); like(p, 12)
 ## Ring somebody up: meet, ask a favour, take things further.
-static func call_up(id: String, w: World) -> void:
+static func call_up(id: String, w: World) -> bool:
 	while true:
 		var p: Dictionary = K()[id]; var f := call_me(p); var kd := kd_of(p); var o := {look = looks(p), col = UI.BLUE}; var again: bool = p.last == int(G.s.day)
 		var kin := ", ".join(p.kin.keys().filter(func(k): return K().has(k)).map(func(k): return "%s: %s" % [(p.kin[k] as String).capitalize(), K()[k].name]))
 		var it := [{t = "MEET UP", sub = "Seen them today already" if again else ("They want to tell you something" if p.st < kd.story.size() and p.rel >= 20 else "An hour together"), off = again or not p.num}, {t = "GO FOR A MEAL", right = "£24", sub = "Your treat", off = again or not p.num or p.rel < 14}, {t = "SEND A TEXT", sub = "Keeps you in touch", off = int(p.get("txt", -1)) == int(G.s.day) or not p.num}]
 		if p.ro == 1 and p.rel >= 60: it.append({t = "ASK TO MAKE IT OFFICIAL", col = Color("ffd0dd")})
+		if p.num and p.rel >= 22: it.append({t = "ASK FOR A LIFT", sub = "To anywhere in town"})
+		if p.num and p.rel >= 22 and Cabs.works_with(id): it.append({t = "SHARE LIFTS TO WORK", sub = "They pick you up on work days", tick = G.s.flags.get("pool", "") == id})
 		if p.rel >= 45: it.append({t = "BORROW £20", sub = "Costs a bit of goodwill", off = int(p.get("lent", -99)) > int(G.s.day) - 7})
 		var i := await UI.menu(p.name, it, {look = o.look, hue = col(p).darkened(.35), sub = "%s   %s   %s" % [kd.job, rank(p), kd.nature], info = kin if kin != "" else "", w = .56})
-		if i < 0: return
+		if i < 0: return false
 		match it[i].t:
 			"MEET UP", "GO FOR A MEAL":
 				if i == 1 and not G.pay(24): continue
@@ -183,6 +185,9 @@ static func call_up(id: String, w: World) -> void:
 				if p.st < kd.story.size() and p.rel >= 20: await chapter(p, o)
 				else: await UI.talk(f.to_upper(), [["I needed this. It's been a week.", "You're easy company, you know that?", "Same again soon?"].pick_random()], o)
 				await UI.pass_time("With " + f, 90 if i == 1 else 60, {social = 14.0, fun = 9.0 * (2.0 if p.kind == "busker" and p.rel >= 45 else 1.0), hunger = 38.0 if i == 1 or (p.kind == "retired" and p.rel >= 45) else -3.0}); like(p, 9.0 if i == 1 else 6.0)
+			"ASK FOR A LIFT": if await w.cabs.ask(id): return true
+			"SHARE LIFTS TO WORK": w.cabs.pool(id)
 			"SEND A TEXT": p.txt = int(G.s.day); like(p, 2.5); UI.toast("%s: \"%s\"" % [f, ["Ha! That made my day.", "Busy, but alright. You?", "Pint soon?", "You'll never guess who I just saw."].pick_random()], UI.TEAL)
 			"ASK TO MAKE IT OFFICIAL": p.ro = 2; await UI.talk(f.to_upper(), ["I was wondering when you'd ask.", "Yes. Obviously, yes."], o); await UI.splash("Together", "%s and %s" % [G.s.name, p.name], Color("c04a78"), 2.4); like(p, 10)
 			"BORROW £20": p.lent = int(G.s.day); G.earn(20); like(p, -6)
+	return false

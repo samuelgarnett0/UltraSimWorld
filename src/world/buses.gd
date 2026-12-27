@@ -8,7 +8,7 @@ const SEAT := Vector3(-.98, .40, .25)
 var w: World; var stops := [] # {p the kerb by the door, out, d which way the bus faces, nm, e [node behind, node ahead], bay where the middle of the bus stands}
 var b: Node3D; var body: AnimatableBody3D; var nose: Node3D; var tail: Node3D; var crew := []
 var st := "off"; var at := -1; var way := PackedVector3Array(); var cum := PackedFloat32Array(); var s := 0.0; var v := 0.0; var t := 0.0; var goal := 0.0; var rear := Vector3.ZERO; var door := 0.0; var door_to := 0.0; var kept := false; var bob := 0.0; var honk := 0.0
-var film: Control
+var film: Control; var pull := PULL # how far out from the middle of the road it stops
 
 # ------------------------------------------------------------ the bus
 static var _glass: StandardMaterial3D
@@ -110,12 +110,12 @@ func _lay(pts: Array, from_kerb: bool, to_kerb: bool) -> void: ## a line along t
 		var u: Vector3 = f[mini(i + 1, f.size() - 1)] - f[maxi(i - 1, 0)]; u.y = 0; u = u.normalized(); var k := 0.0
 		if from_kerb: k = maxf(k, 1.0 - smoothstep(2.0, 16.0, cum[i]))
 		if to_kerb: k = maxf(k, smoothstep(tot - 19.0, tot - 5.0, cum[i]))
-		g[i] += Vector3(u.z, 0, -u.x) * (PULL - LANE) * k
+		g[i] += Vector3(u.z, 0, -u.x) * (pull - LANE) * k
 	way = g; cum = PackedFloat32Array([0.0]); for i in range(1, way.size()): cum.append(cum[-1] + way[i].distance_to(way[i - 1]))
 	s = 0.0
 func _pt(x: float) -> Vector3:
 	x = clampf(x, 0.0, cum[-1]); var i := clampi(cum.bsearch(x), 1, way.size() - 1); return way[i - 1].lerp(way[i], (x - cum[i - 1]) / maxf(.001, cum[i] - cum[i - 1]))
-func _road(i: int, side := 0.0) -> Vector3: var q: Dictionary = stops[i]; return q.bay - q.out * 0.0 + q.out * PULL + q.d * side # the middle of the road beside a stop
+func _road(i: int, side := 0.0) -> Vector3: var q: Dictionary = stops[i]; return q.bay - q.out * 0.0 + q.out * pull + q.d * side # the middle of the road beside a stop
 func _put(x: float, snap := false) -> void: # the front axle is on the line, the back one follows it
 	s = x; var F := _pt(s); if snap: rear = F - (_pt(minf(s + 1.0, cum[-1])) - _pt(maxf(s - 1.0, 0.0))).normalized() * 5.0; if s < 5.0: var u := (_pt(2.0) - _pt(0.0)).normalized(); rear = F - u * 5.0
 	var h := F - rear; h.y = 0; h = h.normalized(); rear = F - h * 5.0; var c := F - h * 2.25; F.y = Town.height(F.x, F.z); rear.y = F.y; c.y = Town.height(c.x, c.z); b.global_position = c; b.rotation.y = atan2(-h.x, -h.z); body.global_transform = b.global_transform; for q in [nose, b, tail]: q.set_meta("v", v)

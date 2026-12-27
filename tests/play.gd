@@ -652,7 +652,7 @@ func t_phone() -> void: ## the phone in his hand, the two markers and the line t
 		var h := Handset.on; ok(h != null and h.page.get("k", "") == "home" and h.page.items[0].t == "STATS", "phone %d: opens on the first page, stats first" % kind); if h == null: continue
 		h.up = 1.0; h.lit = 1.0; var c0: int = UI.depth
 		for i in h.page.items.size():
-			var nm: String = h.page.items[i].t; if nm in ["MAP", "WORM", "SIDE GIG"]: continue
+			var nm: String = h.page.items[i].t; if nm in ["MAP", "TAXI", "WORM", "SIDE GIG"]: continue
 			h._press(i); await _wait_f(8); ok(h.page.k == "list" and UI.depth == c0, "phone %d: %s opens on the phone" % [kind, nm]); if h.page.k != "list": continue
 			var tries := 0
 			while h.page.k != "home" and tries < 6: tries += 1; h._homeward(); await _wait_f(8)
@@ -750,3 +750,21 @@ func t_raid() -> void:
 		await act("exit"); ok(w.inside == null and (not via or w.player.global_position.distance_to(b.back.win) < 2.5), "out where he came in", w.player.global_position.distance_to(b.back.win)); w.clear_heat(); G.s.hp = 100.0; w.player.dead = false; G.s.min = 19.0 * 60
 	ok(out >= 9, "nearly always a window to use", [out, n]); var e: Dictionary = hs[40]; G.s.flags["away%d" % e.id] = int(G.s.day); w.place(e.back.win - e.out * .8); await wait(.05); await D.enter(e, "window"); ok(w.raid.folk.is_empty() and w.burgle.t > 200.0, "an empty house gives him ages", w.burgle.t)
 	w.burgle.t = .2; await wait(.6); ok(w.raid.folk.size() == 1, "until somebody comes home"); await act("exit"); ok(G.stars() == 0, "and nobody the wiser", G.stars())
+
+func t_cabs() -> void: # ring, wait, ride and pay; a friend's lift; the lift to work
+	await street(); var C := w.cabs; var T := w.town; var miss := 0
+	for id in T.places: var k := C.kerb(T.places[id].pos, id); ok(not k.is_empty(), "cab: a kerb by " + id); if k.is_empty(): continue
+	for id in T.places: var k := C.kerb(T.places[id].pos, id); if k.p.distance_to(T.places[id].pos) > 45.0: miss += 1; print("LOG far ", id, " ", k.p.distance_to(T.places[id].pos))
+	ok(miss <= 4, "cab: stops near where you asked", miss); var lo := 99.0; var hi := 0.0
+	for a in ["flat", "costless", "casino", "hospital"]: for z in ["library", "pub", "college", "station"]: var q := C.plan(T.places[a].pos, T.places[z].pos); if not q.is_empty(): lo = minf(lo, q.fare); hi = maxf(hi, q.fare)
+	ok(lo > 3.5 and hi < 24.0, "cab: fair fares", [lo, hi]); G.s.cash = 60.0; G.s.min = 700.0; w.place(T.places.flat.pos + T.places.flat.out * 4.0); w.fill_streets(); await wait(.2)
+	ok(C.call_for(T.places.costless.pos, "Fresh & Save"), "cab: one is coming"); var t := 0.0
+	while C.st != "stand" and t < 90.0: await wait(.5); t += .5
+	ok(C.st == "stand", "cab: turns up", [C.st, t, C.v]); w.place(C.stops[0].p); await wait(.3); ok(w.ctx_acts.any(func(q): return q[1] == "cabin"), "cab: get in", w.ctx_acts.map(func(q): return q[0])); var m0: float = G.s.min; await act("cabin")
+	ok(w.player.global_position.distance_to(C.stops[1].p) < 2.5 and w.cam_hard.is_null() and UI.depth == 0, "cab: drops you there", w.player.global_position.distance_to(C.stops[1].p)); ok(G.s.cash < 57.0 and G.s.cash > 36.0, "cab: takes the fare", G.s.cash); ok(G.s.min > m0, "cab: takes time"); await wait(1.0)
+	t = 0.0
+	while C.st != "off" and t < 60.0: await wait(.5); t += .5
+	ok(C.st == "off", "cab: drives away", C.st); G.s.friends.priya[0] = 3; G.s.job.id = "retail"; ok(Cabs.works_with("f:priya"), "lift: Priya works there too"); C.pool("f:priya"); G.s.day = 16; while G.weekday() != 1: G.s.day += 1
+	G.s.job.worked = G.s.day - 1; G.s.min = 9 * 60.0 - 30.0; w.place(T.places.flat.pos + T.places.flat.out * 4.0); await wait(.5); ok(C.busy() and C.who.get("id", "") == "priya", "lift: comes on a work morning", [C.st, C.wait_t]); t = 0.0
+	while C.st != "stand" and t < 90.0: await wait(.5); t += .5
+	w.place(C.stops[0].p); await wait(.3); var c0: float = G.s.cash; await act("cabin"); ok(G.s.cash == c0 and w.player.global_position.distance_to(T.places.costless.pos) < 45.0, "lift: free, and to work", w.player.global_position.distance_to(T.places.costless.pos))

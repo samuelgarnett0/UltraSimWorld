@@ -49,6 +49,7 @@ func _do(act: String, d) -> void:
 		"broken": await broken()
 		"busstop": await w.buses.stop_menu(d)
 		"busboard": await w.buses.board()
+		"cabin": await w.cabs.board()
 		"lostkeys": await Motors.pick_up(w)
 		"carboot": await Motors.boot(w, d)
 		"carwindow": await Motors.window(w, d)
