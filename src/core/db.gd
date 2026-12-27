@@ -69,7 +69,7 @@ const FOOD := {meal = ["Meal deal", 3.5, 28, 5, "costless"], pasty = ["Pasty", 2
 	cans = ["Four cans of lager", 5.2, 4, 18, "offie"], wine = ["Bottle of red", 7.5, 3, 18, "offie"], nuts = ["Dry roasted nuts", 1.3, 9, 3, "offie"],
 	v_mint = ["Disposable vape, cool mint", 5.5, 0, 11, "vape"], v_blue = ["Disposable vape, blueberry", 5.5, 0, 12, "vape"], v_kit = ["Refillable kit and a bottle of mango", 24, 0, 26, "vape"], v_pop = ["Can of cherry pop", 1.6, 3, 4, "vape"],
 	choc = ["Bar of chocolate", 1.1, 10, 8, "news"], mints = ["Packet of mints", .8, 2, 3, "news"], ncrisps = ["Bag of crisps", 1.0, 9, 4, "news"], ntea = ["Tea from the machine", 1.2, 2, 3, "news"]}
-const GEAR := {bat = ["Cricket bat", 24, "hardware", 1, 16], crowbar = ["Crowbar", 18, "hardware", 5, 19], knife = ["Knife", 40, "street", 12, 26], pistol = ["Pistol", 1450, "street", 25, 45], lockpick = ["Lockpick set", 35, "street", 1, 0], balaclava = ["Balaclava", 9, "hardware", 1, 0]}
+const GEAR := {bat = ["Cricket bat", 24, "hardware", 1, 16], crowbar = ["Crowbar", 18, "hardware", 5, 19], knife = ["Knife", 40, "street", 12, 26], pistol = ["Pistol", 1450, "street", 25, 45], cutters = ["Bolt cutters", 27, "hardware", 1, 0], lockpick = ["Lockpick set", 35, "street", 1, 0], balaclava = ["Balaclava", 9, "hardware", 1, 0]}
 const COOK := [["Beans on toast", 1, 34, 6], ["Spag bol", 8, 48, 12], ["Full English", 18, 60, 16], ["Sunday roast", 30, 76, 24], ["Beef wellington", 45, 100, 40]]
 
 const FURN := { # name, price, footprint w,d, comfort need, amount

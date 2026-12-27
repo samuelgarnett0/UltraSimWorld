@@ -337,9 +337,12 @@ func bikes() -> void:
 		for q in P: if q[0] == own.get("k", ""): off = q[1] * .4
 		for q in P: it.append({t = Rides.KIND[q[0]][0], sub = q[2], m = "bike:" + str(q[0]), right = "YOURS" if own.get("k", "") == q[0] else G.gbp(q[1] - off), off = own.get("k", "") == q[0], tags = ["%d mph flat out" % int(Rides.KIND[q[0]][2] * 2.24)]})
 		var hm: bool = G.s.inv.has("helmet"); it.append({t = "Helmet", sub = "For the inside of your head", m = "helmet", right = "YOURS" if hm else G.gbp(28), off = hm, tags = ["softer landings"]})
+		var lk: bool = G.s.inv.has("bikelock"); it.append({t = "D-lock", sub = "Goes on by itself when you park", m = "fixit", right = "YOURS" if lk else G.gbp(32), off = lk, tags = ["keeps thieves off"]})
 		var ok: String = own.get("k", ""); var fee: float = {bike = 15.0, bike2 = 28.0, scoot = 34.0}.get(ok, 0.0); it.append({t = "Service", sub = "New cables, true wheels, a drop of oil" if fee > 0 else ("They looked at yours and shook their heads" if ok == "wreck" else "Bring a bike, and they'll look after it"), m = "bike:" + (ok if fee > 0 else "bike"), right = G.gbp(fee) if fee > 0 else "-", off = fee <= 0.0 or w.rides.cond() > .97, tags = ["%d%% wear" % int((1.0 - w.rides.cond()) * 100)] if fee > 0 else []})
 		var i := await s.pick(it); if i < 0: break
 		if i == P.size() + 1:
+			if G.pay(32): G.s.inv.bikelock = 1; Au.play("tick"); UI.toast("It goes on by itself whenever you park.", UI.TEAL)
+		elif i == P.size() + 2:
 			if G.pay(fee): own.m = 0.0; own.st = 0; own.erase("broke"); w.rides.refresh(); Au.play("good"); G.advance(30); UI.toast("Quiet as a mouse.", UI.TEAL)
 		elif i == P.size():
 			if G.pay(28): G.s.inv.helmet = 1

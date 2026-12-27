@@ -855,6 +855,18 @@ func t_harm() -> void: # injuries, limping, being found, robbed, a coma, stateme
 		UI.pad.move = Vector2(0, -1); var fell := false; for i in 40: await wait(.05); fell = fell or P.h.cur == "down"; if fell: UI.pad.move = Vector2.ZERO
 		UI.pad.move = Vector2.ZERO; UI.pad.held.erase("run"); await wait(2.5); ok(fell == run, "bump: " + ("both go over" if run else "just a brush"), [fell, q.state]); ok(P.h.cur != "down" and not P.dead, "bump: up again", P.h.cur)
 
+func t_bikes() -> void: ## other people's bikes can be taken, and so can his
+	w.start(false); G.s.min = 13 * 60.0; UI.auto = []; var C := w.chained; ok(C.slots.size() > 20, "places to lock up", C.slots.size()); var seen := {}; var pick_ := {}
+	for i in C.slots.size(): var d := C.at(i); if not d.is_empty(): seen[d.k] = int(seen.get(d.k, 0)) + 1; if not pick_.has(d.lock): pick_[d.lock] = i
+	ok(seen.size() == 3, "all sorts", seen); print("LOG bikes ", seen, " locks ", pick_)
+	for lk in pick_:
+		G.s.ride = {}; G.s.erase("ride_left"); w.rides.refresh(); w.clear_heat(); w.place(C.slots[pick_[lk]][0] + C.slots[pick_[lk]][2] * 1.3); await wait(1.0); var b: Node3D = C.here.get(pick_[lk]); ok(b != null, "standing there"); if b == null: continue
+		w.aim.on = b; w.ctx_t = 0.0; await wait(.3); G.s.inv.erase("cutters"); G.s.inv.erase("lockpick"); ok(C.options(b)[0][1] == ("biketake" if lk == 0 else "bikelook"), "needs tools", C.options(b)); G.s.inv.cutters = 1; G.s.inv.lockpick = 1; ok(C.options(b).size() == (1 if lk == 0 else 2), "with tools")
+		UI.auto = [] if lk == 0 else [1.0]; await C.take("biketake" if lk == 0 else ("bikecut" if lk == 1 else "bikepick"), b); await wait(.3); ok(w.rides.on and G.s.ride.get("hot", false), "riding it"); w.rides.hop_off(); await wait(.7); ok(not C.here.has(pick_[lk]), "gone from the wall")
+	C.trace = {at = 0.0}; w.clear_heat(); w.rides.global_position = w.player.global_position; C._traced(); ok(w.reports.size() == 1, "tracker brings the police"); w.clear_heat()
+	var a: Dictionary = G.s.ride; G.s.ride_left = {k = "bike", x = a.x + 3.0, z = a.z, y = 0.0, m = 0.0}; await wait(.8); ok(C.left != null, "the old one waits"); C._swap(C.left.d); await wait(1.4); ok(G.s.ride.k == "bike" and G.s.has("ride_left"), "swapped"); w.rides.hop_off()
+	UI.auto = [0]; var c0: float = G.s.cash + G.s.dirty if G.s.has("dirty") else G.s.cash; await C.lenny(); ok((G.s.ride as Dictionary).is_empty(), "sold to Lenny")
+	Rides.give("bike", w.player.global_position); w.rides.refresh(); C.lose(); ok((G.s.ride as Dictionary).is_empty(), "his own goes"); UI.auto = [2]; await C.missed(w.player.global_position); ok(not G.s.has("ride_gone"), "and he notices"); G.s.flags.bikeback = {k = "bike", col = "", day = 0, ok = true}; C.daily(); ok(G.s.ride.k == "bike", "the police find it"); UI.auto = []
 func t_dealers() -> void: ## every lot has cars, prices make sense, and buying, finance, test drives and selling all work
 	w.start(false); G.s.bank = 60000.0; G.s.min = 12 * 60.0; UI.auto = []
 	for k in Dealers.LOT: var l := Dealers.stock(w, k); ok(l.size() >= 3, "stock at " + k, l.map(func(q): return [q.name, Dealers.price(q)])); ok(l.all(func(q): return Dealers.price(q) > 100), "prices at " + k)

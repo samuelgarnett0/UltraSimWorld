@@ -11,15 +11,17 @@ static func _wheel(p: Node3D, at: Vector3, r: float, th: float, spokes: bool) ->
 	if spokes: for k in 7: var a := TAU * k / 14.0; _tube(n, Vector3(0, cos(a), sin(a)) * (r - th), -Vector3(0, cos(a), sin(a)) * (r - th), .0022, _m("c3cad4", true))
 	else: var c := CylinderMesh.new(); c.top_radius = r - th; c.bottom_radius = r - th; c.height = .03; var j := MeshInstance3D.new(); j.mesh = c; j.rotation.z = PI * .5; j.material_override = _m("8a919c", true); n.add_child(j)
 	return n
-func make(k: String) -> void:
+var paint := "" # its colour, if not the usual one
+func make(k: String, col := "") -> void:
+	paint = col
 	kind = k; if body: body.queue_free()
 	body = Node3D.new(); add_child(body); whl = []; crank = null; var dark := _m("23262e"); var met := _m("aeb6c2", true)
 	if k == "scoot":
-		var f := _m("2b3038"); var ac := _m("35b6c4"); whl = [_wheel(body, Vector3(0, .115, -.50), .115, .035, false), _wheel(body, Vector3(0, .115, .46), .115, .035, false)]; var dk := BoxMesh.new(); dk.size = Vector3(.17, .05, .74); var i := MeshInstance3D.new(); i.mesh = dk; i.position = Vector3(0, .155, .02); i.material_override = f; body.add_child(i)
+		var f := _m("2b3038"); var ac := _m(col if col != "" else "35b6c4"); whl = [_wheel(body, Vector3(0, .115, -.50), .115, .035, false), _wheel(body, Vector3(0, .115, .46), .115, .035, false)]; var dk := BoxMesh.new(); dk.size = Vector3(.17, .05, .74); var i := MeshInstance3D.new(); i.mesh = dk; i.position = Vector3(0, .155, .02); i.material_override = f; body.add_child(i)
 		var gp := BoxMesh.new(); gp.size = Vector3(.14, .008, .62); var j := MeshInstance3D.new(); j.mesh = gp; j.position = Vector3(0, .185, .04); j.material_override = dark; body.add_child(j); _tube(body, Vector3(0, .16, -.34), Vector3(0, .20, -.46), .028, f); _tube(body, Vector3(0, .12, -.50), Vector3(0, 1.08, -.38), .021, ac); _tube(body, Vector3(-.24, 1.08, -.38), Vector3(.24, 1.08, -.38), .014, f)
 		for s: float in [-1.0, 1.0]: _tube(body, Vector3(s * .15, 1.08, -.38), Vector3(s * .25, 1.08, -.38), .019, dark)
 	else:
-		var old := k == "wreck"; var race := k == "bike2"; var f := _m({"bike": "2f7f9a", "bike2": "d8dde4"}.get(k, "7c6a4e")); var rust := _m("8a4b2c"); var r := .335; var bb := Vector3(0, .29, .06); var st := Vector3(0, .82, .22); var hd := Vector3(0, .84, -.36); var g2 := rust if old else met
+		var old := k == "wreck"; var race := k == "bike2"; var f := _m(col if col != "" else {"bike": "2f7f9a", "bike2": "d8dde4"}.get(k, "7c6a4e")); var rust := _m("8a4b2c"); var r := .335; var bb := Vector3(0, .29, .06); var st := Vector3(0, .82, .22); var hd := Vector3(0, .84, -.36); var g2 := rust if old else met
 		whl = [_wheel(body, Vector3(0, r, -.52), r, .022 if race else .034, true), _wheel(body, Vector3(0, r, .50), r, .022 if race else .034, true)]
 		for q in whl: for s: float in [-1.0, 1.0]: _tube(q, Vector3(s * .03, 0, 0), Vector3(s * .05, 0, 0), .014, g2)
 		for e in [[bb, st, .017], [st, hd, .016], [bb, hd + Vector3(0, -.10, -.015), .021], [st, Vector3(.05, r, .50), .009], [st, Vector3(-.05, r, .50), .009], [bb, Vector3(.05, r, .50), .011], [bb, Vector3(-.05, r, .50), .011], [hd + Vector3(0, -.14, -.02), hd + Vector3(0, .10, .03), .023], [hd + Vector3(0, -.12, -.02), Vector3(.05, r, -.52), .013], [hd + Vector3(0, -.12, -.02), Vector3(-.05, r, -.52), .013]]: _tube(body, e[0], e[1], e[2], f)
@@ -48,7 +50,7 @@ func make(k: String) -> void:
 func refresh() -> void: ## what he owns and where it was left
 	var r: Dictionary = G.s.get("ride", {}); visible = not r.is_empty() and w.inside == null
 	if r.is_empty(): return
-	if kind != r.k: make(r.k)
+	if kind != r.k or paint != r.get("col", ""): make(r.k, r.get("col", ""))
 	if not on: global_position = Vector3(r.x, Town.height(r.x, r.z), r.z); rotation = Vector3(0, r.get("y", 0.0), .16)
 func near(p: Vector3) -> bool: return not on and not (G.s.get("ride", {}) as Dictionary).is_empty() and w.inside == null and global_position.distance_to(p) < 1.9
 static func give(k: String, p: Vector3) -> void: G.s.ride = {k = k, x = p.x, z = p.z, y = 0.0, m = 0.0}

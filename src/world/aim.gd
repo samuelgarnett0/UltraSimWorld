@@ -9,7 +9,8 @@ const FAR := 16.0
 
 func ok(q) -> bool: return q != null and is_instance_valid(q) and (q as Node3D).is_visible_in_tree()
 func clear() -> void: on = null; hint = null; going = {}
-func _mid(q: Node3D) -> Vector3: return q.global_position + Vector3(0, .75 if car(q) else (.4 if q is Ped and q.state in ["down", "dead", "tumble"] else 1.1), 0)
+func _mid(q: Node3D) -> Vector3: return q.global_position + Vector3(0, .6 if bike(q) else .75 if car(q) else (.4 if q is Ped and q.state in ["down", "dead", "tumble"] else 1.1), 0)
+func bike(q) -> bool: return q is Chained.Bike
 func car(q) -> bool: return q is Car or q is Parking.Stood
 func person(q) -> bool: return q is Ped or q is Human
 func all() -> Array: ## everything that could be tapped from here
@@ -18,6 +19,7 @@ func all() -> Array: ## everything that could be tapped from here
 	else:
 		for q in w.peds + w.cops + [w.dazza]: if q.visible and q.state != "off": o.append(q)
 		for i in w.parking.here: o.append(w.parking.here[i])
+		o.append_array(w.chained.here.values()); if w.chained.left: o.append(w.chained.left)
 		o.append_array(w.parked + w.cars); if w.my_car: o.append(w.my_car)
 	return o.filter(func(q): return ok(q))
 ## A tap on the glass, in the pad's own coordinates. True if it landed on something.
@@ -45,11 +47,11 @@ func tick() -> void:
 		if q is Ped and q.state in ["flee", "fight", "down", "dead"]: continue
 		var sc := d + (0.0 if person(q) else 1.2); if sc < bs: bs = sc; hint = q
 ## Close enough to do it now?
-func reach(q: Node3D) -> float: return 1.95 if person(q) else 3.2
+func reach(q: Node3D) -> float: return 1.5 if bike(q) else 1.95 if person(q) else 3.2
 func act(a: String, d) -> bool: ## true if he has to walk there first
 	if not (d is Node3D) or not ok(d) or w.player.car: return false
 	var q: Node3D = d; if q.global_position.distance_to(w.player.global_position) <= reach(q) + .5: return false
-	if not (person(q) or car(q)): return false
+	if not (person(q) or car(q) or bike(q)): return false
 	going = {act = a, d = d, t = 0.0}; return true
 func steer(dt: float, mv: Vector2) -> Vector2: ## the thumbstick, or his own feet when he has been told to walk over
 	if going.is_empty(): return mv
@@ -69,6 +71,7 @@ func title(q: Node3D) -> Array: ## the name over their head, and a line under it
 		var m: Dictionary = q.get_meta("who", {}); if m.get("friend", "") != "": return [DB.FRIENDS[m.friend].name, "Rank %d" % int(G.s.friends[m.friend][0])]
 		var c: String = m.get("cast", ""); if c != "" and Cast.P.has(c): return [Cast.P[c][0], Cast.P[c][3]]
 		return ["Staff" if m.get("on", false) else "Customer", ""]
+	if bike(q): return w.chained.title(q)
 	var i := Motors.info(w, q); return [i.name, i.line]
 ## What can be done with whoever is chosen
 func options() -> Array:
@@ -89,5 +92,6 @@ func options() -> Array:
 		if m.get("on", false) and w.burgle.is_empty():
 			var key: String = w.in_key if DB.BIZ.has(w.in_key) else str(w.in_place.get("uid", w.in_key)); if not Trades.deal(key).is_empty() and w.in_key != "costless": o.append(["RUN THE BUSINESS" if G.s.biz.has(key) else "ABOUT THE BUSINESS", "aboutbiz:" + w.in_key, on, UI.PAPER])
 			if G.s.weapon != "" and not Trades.hold(w.in_key).is_empty(): o.append(["HOLD THEM UP", "holdup:" + w.in_key, on, UI.CORAL])
+	elif bike(on): o = w.chained.options(on)
 	else: o = Dealers.options(w, on, Motors.options(w, on))
 	return o

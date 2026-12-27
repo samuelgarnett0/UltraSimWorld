@@ -62,6 +62,8 @@ func _do(act: String, d) -> void:
 		"carwindow": await Motors.window(w, d)
 		"bootown": await UI.note("The boot", "A spare wheel, a blanket and half a roll of kitchen paper. Everything you own could fit in here.")
 		"chop": await Motors.chop(w)
+		"biketake", "bikecut", "bikepick", "bikelook", "bikeback": await w.chained.take(a, d)
+		"bikelenny": await w.chained.lenny()
 		"pet": await pet(d)
 		"friend": await friend(a, d)
 		"supplier": await supplier()

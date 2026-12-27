@@ -82,6 +82,10 @@ func s_cops(w: World) -> void: await street(w); G.commit("Robbery", 6.0); G.s.hp
 func s_plan(w: World) -> void: # a shop from above
 	await street(w); w.live = true; await w.go_in(OS.get_environment("KEY"), w.town.places[OS.get_environment("KEY")], 0, -1, false, false); w.player.visible = false; var z := w.inside.size; var h := maxf(z.y * 1.25, z.x * .85); w.cam_over = [Transform3D(Basis(), World.IN + Vector3(0, h * 1.45, h * .95)).looking_at(World.IN + Vector3(0, 0, .2)), 38.0]
 	for n in 40: await get_tree().process_frame
+func s_bikes(w: World) -> void: # KEY: which one of today's locked bikes
+	await street(w); var n := int(OS.get_environment("KEY")); var C := w.chained; var S := range(C.slots.size()).filter(func(i): return not C.at(i).is_empty()); var q: Array = C.slots[S[n]]; w.place(q[0] + q[2] * 1.5 + Vector3(-q[2].z, 0, q[2].x) * .9); w.cam_yaw = atan2(q[2].x, q[2].z) + .3; w.player.rotation.y = w.cam_yaw; w.cam_pitch = -.12; for i in 40: await get_tree().process_frame
+	G.s.inv.cutters = 1; w.aim.on = C.here.get(S[n]); w.ctx_t = 0.0; for i in 10: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true; for i in 6: await get_tree().process_frame
 func s_lot(w: World) -> void: # one car on a dealer's lot. KEY: kingfisher, banger or halcyon
 	await street(w); G.s.bank = 9000.0; var k := OS.get_environment("KEY"); var l := Dealers.stock(w, k); var s: Dictionary = l[l.size() / 2]; w.place(w.parking.slots[s.slot][0] + w.parking.slots[s.slot][1] * 3.4); for i in 30: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
