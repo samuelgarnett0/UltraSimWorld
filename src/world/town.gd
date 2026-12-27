@@ -583,7 +583,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 		var dw := 1.0 if kind != "big" else 2.6
 		t.box(Vector3(door.x, 1.12, z0), Vector3(dw + .1, 2.24, .03), Color("efe9da")); t.box(Vector3(door.x, 1.06, z0), Vector3(dw - .1, 2.05, .05), dc)
 		var dk: String = "door_big" if kind == "big" else ("door_shop" if kind in ["shop", "pub"] else "door_house")
-		k(dk, Vector3(door.x, 0, z0 - .005), dc if kind != "big" else Color(o.get("scol", "b3202f")), 1.0 + sd * .9 if dk != "door_house" else sd, Vector3(1.12, 1.08, 1) if kind in ["geo", "villa"] else Vector3.ONE)
+		k(dk, Vector3(door.x, 0, z0 - .005), dc if kind != "big" else Color(o.get("scol", "b3202f")), 3.0 + sd * .9 if dk == "door_big" else (1.0 + sd * .9 if dk != "door_house" else sd), Vector3(1.12, 1.08, 1) if kind in ["geo", "villa"] else Vector3.ONE)
 	if grot: _shabby(w, h, d, z0, door.x, o)
 	col_box(xf * Vector3(0, h * .5, z0 + d * .5), Vector3(w, h, d), xf.basis.get_euler().y)
 	var lift := _footing(t, w, z0, d, kind == "big")
@@ -1150,6 +1150,7 @@ func _harbour() -> void:
 	for q in 16:
 		var bx := -320.0 + q * 30.0; if absf(bx) < 20 or bx > 165: continue
 		_prop(["pots", "bench", "pots", "bin_"][q % 4], Vector3(bx, 0, 163.0), Vector3(0, 0, 1) if q % 4 != 1 else Vector3(0, 0, 1), .6)
+		if q % 2 == 0 and bx + 8.0 > -300.0 and bx + 8.0 < -242.0: continue
 		kit.put("boat", Transform3D(Basis(Vector3.UP, PI / 2 + r2.randf_range(-.15, .15)), Vector3(bx + 8, SEA - .16, 168.6 if q % 2 else 211.6)), Color(["3f63c9", "ff4f5e", "f4f1ea", "2d6f5a", "ffd23f"][q % 5]))
 	# lifting bridge
 	var t: MK = c(Vector3(0, 0, 190)).t; t.kind = 0; var st := Color("4a6478")
@@ -1160,7 +1161,7 @@ func _harbour() -> void:
 	# boats
 	for q in 30:
 		var x := -320.0 + q * 16.5
-		if absf(x) < 14: continue
+		if absf(x) < 14 or (q % 2 == 1 and x > -300.0 and x < -242.0): continue # the coaster has that berth
 		var near := q % 2 == 0; _boat(Vector3(x + rng.randf_range(-3, 3), SEA, 171.0 if near else 209.0), rng.randf_range(.8, 1.3), q)
 	var h := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(984, 50); h.mesh = pm; h.position = Vector3(-332, SEA, 190); h.material_override = Mats.named("sea"); add_child(h)
 	# south side
@@ -1171,7 +1172,7 @@ func _harbour() -> void:
 		if k == 1: front("n", rc, "cott", EW_N[6], {})
 		else: wharves(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.end.x, 0, rc.position.y), Vector3.FORWARD, EW_N[6], k)
 		front("s", rc, "villa" if k == 1 else ("cott" if k == 2 else "semi"), EW_N[7], {})
-	gquad(94.2, 225.8, 176, 330, .005, 0, "5f9a4c"); gquad(-340, 225.8, -204.2, 330, .005, 5, "6a6e7c", 1.0, [Vector2(0, 40), Vector2(130, 40), Vector2(130, -40), Vector2(0, -40)])
+	gquad(94.2, 225.8, 176, 330, .005, 0, "5f9a4c"); gquad(-340, 225.8, -204.2, 330, .005, 4, "7c7d7c")
 	plot("big", Vector3(-262, 0, 250), Vector3(0, 0, -1), 60, {d = 30, h = 9.0, style = 6, side = 6, col = "8c6a5a", roof = "gable", rh = 3, rs = 9, rc = "7d8494", name = "Weymouth Docks", place = "docks", scol = "15151f", ink = "ffd23f", street = "Nothe Parade", sy = 6})
 	# lighthouse
 	var lp := Vector3(158, 0, 262); t = c(lp).t; t.kind = 0

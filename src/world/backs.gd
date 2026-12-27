@@ -422,9 +422,35 @@ func _headland() -> void: # The Nothe: gardens, a viewpoint and a few caravans
 	for i in 6: var p := Vector3(101 + i * 4.4, 0, 296 + (i % 2) * 14.0); put("b:caravan", p, Vector3.FORWARD, Vector3.ONE, .3); solid(p, Vector3(4.2, 2.4, 2.2), Vector3.FORWARD, .3); soft(p, 5, 3.4); put(pick(["b:patio", "b:bbq", "b:washing", "b:picnic"]), p + Vector3(0, 0, -3.6)); if i % 2: spots.append([p + Vector3(.9, 0, -2.2), Vector3.FORWARD, pick(["talk", "smoke", "phone"])])
 	for i in 5: var b := Vector3(134 + i * 8.0, 0, 268.4); put("s:bench", b, Vector3.FORWARD); solid(b, Vector3(1.7, .9, .6)); put("b:picnic", Vector3(112, 0, 236 + i * 6.5))
 	put("b:noticeboard", Vector3(131.4, 0, 232)); m_play(Rect2(136, 276, 30, 26)); run(Vector3(172, 0, 229), Vector3(172, 0, 327), "b:ironrail", 1.2)
-func _docks() -> void:
-	for i in 22: var p := Vector3(-330 + (i % 11) * 11.4, 0, 292 + (i / 11) * 14.0); var nm: String = pick(["b:boat_t", "b:pallets", "b:skip", "b:kegs", "b:boat_t", "b:crates", "b:pallets"]); put(nm, p, pick([Vector3.LEFT, Vector3.FORWARD])); solid(p, Vector3(2.2, 1.2, 2.6)); soft(p, 3.4)
-	for i in 4: spots.append([Vector3(-318 + i * 26, 0, 287), Vector3.BACK, ["walk_carry", "talk", "smoke", "use"][i]])
+func big(nm: String, p: Vector3, face := Vector3.FORWARD, turn := 0.0) -> void: T.kit.put(nm, T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn), Vector3.ZERO)) # seen from a long way off
+func _box(p: Vector3, turn: float, high := 1) -> void: ## a stack of containers
+	for i in high: big("b:contain_" + pick(["r", "b", "y", "g", "w", "b", "r"]), p + Vector3(0, i * 2.6, 0), Vector3.FORWARD, turn + (PI if r.randf() < .5 else 0.0))
+	solid(p, Vector3(6.1, 2.6 * high, 2.5), Vector3.FORWARD, turn); soft(p, 7.6 if absf(sin(turn)) < .5 else 4.0, 4.0 if absf(sin(turn)) < .5 else 7.6)
+func _docks() -> void: # ship and cranes on the quay, warehouse with loading doors, container park, contractors' row and a gate on Cutler Street
+	r.seed = 2606; var W := Rect2(-292, 250, 60, 30) # the warehouse
+	big("b:coaster", Vector3(-271, Town.SEA, 209.6)); big("b:dockcrane", Vector3(-283, 0, 220.4)); big("b:dockcrane", Vector3(-258, 0, 220.4)); for x in [-283.0, -258.0]: solid(Vector3(x, 0, 220.4), Vector3(7, 1.4, 1.2)); for s: float in [-1.0, 1.0]: solid(Vector3(x + s * 3.0, 0, 220.4), Vector3(.8, 3.0, 6.6))
+	for z: float in [217.4, 223.4]: ground(Rect2(-312, z - .07, 80, .14), .02, 4, "4c5055") # the cranes' rails
+	for i in 7: put("b:tyres", Vector3(-292 + i * 7.0, 0, 215.9))
+	for x in [-286.0, -279.0, -246.0, -239.0]: big("b:dockdoor", Vector3(x, 0, W.position.y - .02), Vector3.FORWARD); Town.halo(T.c(Vector3(x, 0, 246)).l, Vector3(x - 3.05, 3.7, 249.6), 1.5, Color("ffdf9e")); T.lamps.append(Vector3(x - 3.0, 3.6, 248.6))
+	for z in [257.0, 265.0, 273.0]: big("b:dockdoor", Vector3(W.end.x + .02, 0, z), Vector3.RIGHT)
+	for x in [-283.0, -274.0, -250.0, -241.0]: big("b:dockdoor", Vector3(x, 0, W.end.y + .02), Vector3.BACK)
+	for q in [[Vector3(-279, 0, 248.9), 0.0], [Vector3(-239, 0, 248.9), .02]]: big("b:lorry", q[0], Vector3.FORWARD, q[1]); solid(q[0] + Vector3(0, 0, -8.0), Vector3(2.6, 3.8, 16.2)); soft(q[0] + Vector3(0, 0, -6.4), 3.6, 14.0); soft(q[0] + Vector3(0, 0, -14), 3.4, 5.0) # being loaded
+	put("b:stacker", Vector3(-255, 0, 243), Vector3.RIGHT); solid(Vector3(-255, 0, 243), Vector3(3, 3, 6.4), Vector3.RIGHT); soft(Vector3(-255, 0, 243), 7, 4); _box(Vector3(-250.0, 0, 236.5), .06); put("b:stacker", Vector3(-303, 0, 282), Vector3.BACK); solid(Vector3(-303, 0, 282), Vector3(3, 3, 6.4)); soft(Vector3(-303, 0, 282), 4, 7)
+	for row in 3: # the container park, west of the warehouse
+		for i in 4: if r.randf() < .92: _box(Vector3(-331 + i * 7.2, 0, 238 + row * 11.5), 0.0, 1 + r.randi() % 3); if r.randf() < .8: _box(Vector3(-331 + i * 7.2, 0, 240.7 + row * 11.5), 0.0, 1 + r.randi() % 2)
+	for i in 6: _box(Vector3(-335.5, 0, 276 + i * 8.6), PI * .5, 1 + r.randi() % 2)
+	for i in 9: if i != 4: _box(Vector3(-322 + i * 13.2, 0, 326.2), 0.0, 1 + (i * 2) % 3)
+	ground(Rect2(-326, 234.0, 32.0, .14), .02, 4, "d8b24a"); ground(Rect2(-326, 270.4, 32.0, .14), .02, 4, "d8b24a"); for x in [-300.4, -222.0]: ground(Rect2(x, 228, .14, 86), .02, 4, "d8b24a")
+	var y := Rect2(-296, 289, 74, 24); run(Vector3(y.position.x, 0, y.position.y), Vector3(y.end.x, 0, y.position.y), "b:chain", 1.8, [[14.0, 6.0], [52.0, 6.0]]); run(Vector3(y.end.x, 0, y.end.y), Vector3(y.position.x, 0, y.end.y), "b:chain", 1.8); run(Vector3(y.position.x, 0, y.end.y), Vector3(y.position.x, 0, y.position.y), "b:chain", 1.8); run(Vector3(y.end.x, 0, y.position.y), Vector3(y.end.x, 0, y.end.y), "b:chain", 1.8)
+	ground(y, .016, 8, "8a8478"); tufts(y, 40) # the boat yard: hulls on trailers, pots, timber
+	for i in 7: var p := Vector3(-290 + i * 10.2, 0, 306.5); put("b:boat_t", p, Vector3.FORWARD if i % 3 else Vector3.LEFT); solid(p, Vector3(2.4, 1.6, 4.4), Vector3.FORWARD if i % 3 else Vector3.LEFT); soft(p, 4.2)
+	for i in 8: var p := Vector3(-292 + i * 9.4, 0, 294.2 if i % 2 else 299.4); if absf(p.x + 282) < 4.0 or absf(p.x + 244) < 4.0: continue; var nm: String = ["b:lobsterpots", "b:pallets", "b:workbench", "b:lobsterpots", "b:drums" if false else "b:skip", "b:crates", "b:lobsterpots", "b:logs"][i]; put(nm, p, pick([Vector3.FORWARD, Vector3.LEFT])); solid(p, Vector3(2.4, 1.1, 1.6)); soft(p, 3.4)
+	for q in [[-300, 229], [-232, 229], [-306, 272], [-212, 268], [-262, 284.6], [-216, 318]]: var p := Vector3(q[0], 0, q[1]); big("b:floodmast", p); solid(p, Vector3(.5, 4, .5)); T.lamps.append(p + Vector3(0, 9.0, 0)); var g: MK = T.c(p).l; Town.halo(g, p + Vector3(0, 13.8, 0), 2.6, Color("fff0d0")); g.kind = 0
+	for q in [[-296, 247.4], [-268, 248.6], [-228, 282], [-228, 231.6], [-310, 230]]: var p := Vector3(q[0], 0, q[1]); put(pick(["b:pallets", "b:crates", "b:lobsterpots", "b:pallets", "b:kegs"]), p); solid(p, Vector3(2, 1.1, 1.4)); soft(p, 3)
+	run(Vector3(-205.2, 0, 236.5), Vector3(-205.2, 0, 329), "b:chain", 1.8); run(Vector3(-205.2, 0, 329), Vector3(-339, 0, 329), "b:chain", 1.8); run(Vector3(-339, 0, 329), Vector3(-339, 0, 227), "b:chain", 1.8)
+	big("b:gatehut", Vector3(-208.4, 0, 237.6), Vector3.RIGHT, PI * .5); solid(Vector3(-208.4, 0, 237.6), Vector3(2.3, 2.6, 2.3)); put("b:noticeboard", Vector3(-206.4, 0, 241.0), Vector3.RIGHT)
+	ground(Rect2(-222, 270, 14, 40), .02, 4, "77797c"); bays(Rect2(-221, 273, 13, 34), true, .6)
+	for q in [[Vector3(-272, 0, 218.6), Vector3.FORWARD, "phone"], [Vector3(-290, 0, 227.2), Vector3.RIGHT, "walk_carry"], [Vector3(-284, 0, 248.2), Vector3.BACK, "use"], [Vector3(-244, 0, 246.2), Vector3.LEFT, "talk"], [Vector3(-245.4, 0, 246.2), Vector3.RIGHT, "talk"], [Vector3(-206.8, 0, 233.4), Vector3.RIGHT, "smoke"], [Vector3(-252, 0, 297), Vector3.BACK, "use"], [Vector3(-306, 0, 262), Vector3.LEFT, "phone"], [Vector3(-226, 0, 262), Vector3.RIGHT, "smoke"]]: spots.append(q)
 func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the shop rows
 	for b in T.buildings:
 		if b.kind != "shop": continue

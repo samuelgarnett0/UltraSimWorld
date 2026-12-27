@@ -41,8 +41,13 @@ vec3 room(vec2 uv, vec3 d, float id, bool shop, out float lum) {
 	vec3 wallc = shop ? vec3(0.86, 0.80, 0.70) : mix(vec3(0.62, 0.46, 0.38), vec3(0.42, 0.52, 0.56), step(0.5, fract(id * 3.7)));
 	if (!shop && fract(id * 3.7) > 0.8) wallc = vec3(0.70, 0.60, 0.40);
 	vec3 c = wallc; lum = 1.0;
+	bool hall = seed > 2.9; if (hall) wallc = vec3(0.74, 0.77, 0.78);
+	c = wallc;
 	if (k == t.z) { // back wall
-		if (shop) {
+		if (hall) { // a front hall: panelled wall, dark doorway, a notice board and a desk
+			c = mix(wallc * 0.86, vec3(0.30, 0.42, 0.52), step(p.y, -0.55)); c = mix(c, vec3(0.20, 0.25, 0.30), step(abs(p.x - 1.1), 0.55) * step(p.y, 0.55)); c = mix(c, vec3(0.62, 0.50, 0.36), step(abs(p.x + 0.9), 0.62) * step(abs(p.y - 0.05), 0.36));
+			c = mix(c, vec3(0.93, 0.91, 0.85), step(abs(fract(p.x * 3.1) - 0.5), 0.30) * step(abs(p.x + 0.9), 0.56) * step(abs(p.y - 0.06), 0.24)); c = mix(c, vec3(0.47, 0.34, 0.24), step(abs(p.x + 0.7), 1.0) * step(p.y, -0.62));
+		} else if (shop) {
 			vec2 g = vec2(p.x * 2.2, (p.y + 1.55) * 1.9); vec2 f = fract(g); float it = h21(floor(g) + id * 31.0);
 			float shelf = step(0.86, f.y); float gd = step(abs(f.x - 0.5), 0.20 + 0.2 * it) * step(f.y, 0.35 + 0.45 * fract(it * 7.0));
 			c = mix(wallc * 0.62, rgb(it * 0.8 + id) * 0.9, gd); c = mix(c, vec3(0.30, 0.18, 0.12), shelf);
@@ -57,7 +62,8 @@ vec3 room(vec2 uv, vec3 d, float id, bool shop, out float lum) {
 	else { c = wallc * 0.80; lum = 0.8; }
 	// card at mid depth: sofa, lamp or plant / counter and displays
 	float z = shop ? 0.75 : 1.35; vec2 q = (o + d * (z / max(d.z, 0.001))).xy;
-	if (shop) {
+	if (hall) {}
+	else if (shop) {
 		float cx = floor(q.x * 1.35); float r = h21(vec2(cx, id * 17.0)); vec2 f = vec2(fract(q.x * 1.35) - 0.5, q.y + 1.22);
 		float plinth = step(abs(f.x), 0.36) * step(f.y, 0.30);
 		float body = step(length(vec2(f.x, max(0.0, abs(f.y - 0.55 - r * 0.25) - 0.18 - r * 0.2)) * vec2(1.0, 1.0)), 0.13 + 0.10 * fract(r * 5.0));
