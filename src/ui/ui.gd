@@ -33,6 +33,7 @@ func margin() -> float:
 
 # ------------------------------------------------------------ drawing kit
 static func slab(ci: CanvasItem, r: Rect2, col: Color, skew := 14.0, shadow := Color(0, 0, 0, 0), off := Vector2(6, 6)) -> void:
+	if r.size.y < 1.0 or r.size.x <= skew + 1.0: return # nothing to see yet
 	skew = minf(skew, r.size.y * .42); var p := PackedVector2Array([r.position + Vector2(skew, 0), Vector2(r.end.x, r.position.y), r.end - Vector2(skew, 0), Vector2(r.position.x, r.end.y)])
 	if shadow.a > 0:
 		var q := PackedVector2Array(); for v in p: q.append(v + off * .7)
@@ -70,6 +71,7 @@ static func dots(ci: CanvasItem, r: Rect2, col: Color, step := 14.0, grow := 1) 
 		y += step * .86; row += 1
 
 static func star(ci: CanvasItem, c: Vector2, r: float, col: Color, rot := 0.0, n := 5, inner := .45) -> void:
+	if r < .5: return
 	var p := PackedVector2Array()
 	for i in n * 2: var a := rot - PI / 2 + PI * i / n; p.append(c + Vector2(cos(a), sin(a)) * (r if i % 2 == 0 else r * inner))
 	ci.draw_colored_polygon(p, col)
@@ -303,7 +305,7 @@ class Splash extends Control:
 	func _process(d: float) -> void: t += d; queue_redraw()
 	func _draw() -> void:
 		var s := size; var k := 1.0 - pow(1.0 - clampf(t * 5, 0, 1), 3); var y := s.y * .5
-		var c := UI.BLUE if col == UI.NAVY else col; draw_rect(Rect2(Vector2.ZERO, s), Color(UI.INK, .55 * k)); var h := 96.0 * k; var sl := 46.0
+		var c := UI.BLUE if col == UI.NAVY else col; draw_rect(Rect2(Vector2.ZERO, s), Color(UI.INK, .55 * k)); var h := 96.0 * k; var sl := 46.0; if h < 1.0: return
 		draw_colored_polygon(PackedVector2Array([Vector2(0, y - h + sl - 9), Vector2(s.x, y - h - sl - 9), Vector2(s.x, y - h - sl), Vector2(0, y - h + sl)]), c); draw_colored_polygon(PackedVector2Array([Vector2(0, y - h + sl), Vector2(s.x, y - h - sl), Vector2(s.x, y + h - sl), Vector2(0, y + h + sl)]), Color(0, 0, 0, .95)); draw_colored_polygon(PackedVector2Array([Vector2(0, y + h + sl), Vector2(s.x, y + h - sl), Vector2(s.x, y + h - sl + 9), Vector2(0, y + h + sl + 9)]), c)
 		var fs := 104
 		while fs > 36 and UI.F_TITLE.get_string_size(a, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > s.x * .84: fs -= 4
