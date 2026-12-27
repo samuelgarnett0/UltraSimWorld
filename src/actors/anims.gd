@@ -3,9 +3,9 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], holdball = [2.0, 1], slide = [1.6, 1], shoot = [.95, 0], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [6.4, 1], waltz = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [6.4, 1], fish = [5.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], holdball = [2.0, 1], slide = [1.6, 1], shoot = [.95, 0], pet = [2.2, 1], knock = [1.1, 0], listen = [6.0, 1], foldarms = [6.5, 1], push = [2.6667, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [6.0, 1], tea = [6.4, 1], waltz = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1],
-	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [3.6, 1], read = [9.0, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
+	talk = [2.4, 1], talk2 = [6.6, 1], neck = [6.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [3.6, 1], read = [9.0, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
 	guard = [1.3, 1], guardw = [1.6, 1], jab = [.44, 0], cross = [.50, 0], hook = [.56, 0], kick = [.72, 0], swing = [.66, 0], stab = [.50, 0], hit = [.52, 0], hit2 = [.52, 0], block = [1.4, 1], dodge = [.50, 0],
 	trip = [.80, 0], trip_up = [1.15, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [2.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
 
@@ -76,7 +76,7 @@ static var speed_of := {} # ground speed at which a clip's feet do not slide
 static func _moves(lib: AnimationLibrary) -> void:
 	var f := FileAccess.open("res://assets/anim/moves.bin", FileAccess.READ); var nj := f.get_32(); var nr := f.get_32(); var man: Dictionary = JSON.parse_string(f.get_buffer(nj).get_string_from_utf8()); var raw := f.get_buffer(f.get_length() - f.get_position()).decompress(nr, FileAccess.COMPRESSION_DEFLATE)
 	for nm: String in man:
-		if Brawl.LEN.has(nm): continue
+		if Brawl.LEN.has(nm) or nm in Moves2.OWN: continue
 		var e: Dictionary = man[nm]; var n := int(e.n); var o := int(e.o); var a := Animation.new(); a.length = e.d; a.loop_mode = Animation.LOOP_LINEAR if int(e.loop) == 1 else Animation.LOOP_NONE; var dt: float = e.d / (n - 1); var ho := o + n * 29 * 8
 		for b in 29:
 			var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b])
@@ -188,7 +188,6 @@ static func pose(n: String, t: float) -> Dictionary:
 	match n:
 		"idle": return stance("a", t)
 		"stand_a", "stand_b", "stand_c", "stand_d", "stand_e", "stand_f", "stand_g": return stance(n.right(1), t)
-		"sad": return {"p": v(0, -.012 + s * .004, 0), 1: v(-.12), 2: v(-.16 + s * .02), 3: v(-.14), 4: v(-.28, s * .05, 0), 5: v(.10, 0, .06), 6: v(.18), 8: v(.10, 0, -.06), 9: v(.18), 11: v(.03, 0, .02), 12: v(-.08), 13: v(.05), 14: v(.03, 0, -.02), 15: v(-.08), 16: v(.05)}
 		"idle2": return {"p": v(-.020, -.008 + s * .003, 0), 0: v(0, -.10, .045), 1: v(-.02 + s * .012, .03, -.03), 2: v(-.02 + s * .015, .05, -.03), 3: v(.02), 4: v(.02 - s * .01, .06 * sin(w * .5), 0), 5: v(.10 + s * .015, .2, .08), 6: v(.30), 8: v(-.06 + s * .015, 0, -.14), 9: v(.26), 11: v(.10, -.20, .09), 12: v(-.24), 13: v(.14), 14: v(.0, .10, -.02), 15: v(-.04), 16: v(.03)}
 		"walk", "walk_f", "jog", "run", "sprint": return gait(n, t)
 		"walk_old":
@@ -215,7 +214,6 @@ static func pose(n: String, t: float) -> Dictionary:
 			var L := [A, B, A, C, D, C, E, C]; var x := t * 8.0; var i := int(x) % 8; var k := smoothstep(.45, 1.0, x - floorf(x)); var o := {}; var a1: Dictionary = L[i]; var b1: Dictionary = L[(i + 1) % 8]
 			for q in ["p"] + BODY: o[q] = (a1.get(q, Vector3.ZERO) as Vector3).lerp(b1.get(q, Vector3.ZERO), k)
 			o[2] += v(sin(w * 3.0) * .012); return o
-		"paint": return add(easy(t), {5: v(.95 + .08 * s, 0, -.02 + .10 * c), 6: v(.85 + .12 * c), 8: v(.42, 0, -.02), 9: v(1.35, 0, .62), 4: v(-.05 + .05 * s, .10 * sin(w * .5), .06), 2: v(0, -.06, 0)}, 1)
 		"fish": return add(easy(t), {5: v(.55 + s * .02, 0, -.12), 6: v(1.12), 8: v(.62 + s * .02, 0, .22), 9: v(1.05, 0, .42), 4: v(-.10, .06 * s, 0), 1: v(-.03)}, 1)
 		"cast": # up and back over the shoulder, then a long flick at the water
 			var bk := bump(t, .0, .30, .46); var fw := bump(t, .38, .54, .95); return add(easy(t), {"p": v(0, -.02 * bk, .05 * bk - .06 * fw), 5: v(.55 + 1.75 * bk + .55 * fw, 0, -.12 - .10 * bk), 6: v(1.12 + .55 * bk - .85 * fw), 7: v(-.35 * bk + .25 * fw), 8: v(.62 + 1.25 * bk + .50 * fw, 0, .22), 9: v(1.05 + .45 * bk - .35 * fw, 0, .42), 1: v(-.03 + .10 * bk - .12 * fw), 2: v(.12 * bk - .14 * fw, -.22 * bk + .10 * fw, 0), 4: v(-.10 * bk, 0, 0), 11: v(.10 * fw), 12: v(-.12 * bk), 14: v(-.12 * fw)}, 1)
@@ -231,7 +229,6 @@ static func pose(n: String, t: float) -> Dictionary:
 			return {"p": v(.02, -.47, .05), 0: v(-.10), 1: v(-.20 + s * .01), 2: v(-.14), 3: v(-.04), 4: v(-.10, .06 * s, .08), 5: v(.98 + .10 * sin(w * 4.0), 0, -.10 + .08 * cos(w * 4.0)), 6: v(.42 + .14 * sin(w * 4.0 + .8)), 8: v(.62, 0, -.10), 9: v(.95, 0, .35), 11: v(1.52, 0, .10), 12: v(-1.52), 13: v(.10), 14: v(.18, 0, -.08), 15: v(-1.78), 16: v(-.42)}
 		"guitar": # strumming hand over the hole, other hand up the neck
 			var st := sin(w * 4.0); return add(easy(t), {"p": v(s * .012, 0, 0), 5: v(.12, .52, .12), 6: v(1.18 + st * .10, 0, -.52), 7: v(-.1, 0, st * .16), 8: v(.55, -.10, -.34), 9: v(1.52, 0, .18 + .06 * sin(w * 2.0)), 10: v(0, -.6, 0), 4: v(-.12 + .05 * sin(w * 2.0), -.12, .05 * s), 11: v(0, 0, 0), 2: v(-.04, .06 * s, 0), 13: v(.10 * maxf(0.0, sin(w * 4.0)))}, 1)
-		"preach": var pk := sin(w * 2.0); return add(easy(t), {5: v(1.55 + .45 * pk, 0, .30), 6: v(.95 - .30 * pk), 8: v(.75 + .35 * s, 0, -.40), 9: v(1.10 - .2 * s), 4: v(.10 + .06 * pk, .22 * s, 0), 2: v(.02, .12 * s, 0), 1: v(-.03 * pk)}, 1)
 		"waltz": # a gentle turn on the spot, arms round nobody in particular
 			var b3 := absf(sin(w * 2.0)); return {"p": v(s * .035, -.012 - b3 * .012, 0), 0: v(0, .10 * s, .05 * s), 1: v(0, 0, -.04 * s), 2: v(.02, .05 * s, -.04 * s), 4: v(.03, 0, .08 * s), 5: v(.92, 0, .26 + .03 * s), 6: v(.52, 0, -.42), 8: v(1.12, 0, -.34 + .03 * s), 9: v(.46, 0, .20), 11: v(.10 * maxf(0.0, s), 0, .03), 12: v(-.22 * maxf(0.0, s) - .04), 13: v(.05), 14: v(.10 * maxf(0.0, -s), 0, -.03), 15: v(-.22 * maxf(0.0, -s) - .04), 16: v(.05)}
 		"scale": # up and over a fence: reach, haul, press, swing the legs, drop
@@ -247,7 +244,6 @@ static func pose(n: String, t: float) -> Dictionary:
 				[.30, {"p": v(0, .02, 0), 0: v(-.30, 0, -.20), 1: v(-.15, 0, -.15), 5: v(.65, 0, .18), 6: v(.12), 8: v(.6, 0, -.65), 9: v(.6), 11: v(.95, 0, -.25), 12: v(-1.1), 14: v(.65, 0, -.55), 15: v(-.8)}],
 				[.60, {"p": v(0, .02, 0), 0: v(-.12, 0, -.35), 1: v(-.10, 0, -.10), 5: v(.05, 0, .28), 6: v(.10), 8: v(.8, 0, -.8), 9: v(.5), 11: v(1.15, 0, -.35), 12: v(-.75), 14: v(1.0, 0, -.60), 15: v(-.65)}],
 				[1.0, {"p": v(0, -.12, 0), 1: v(-.14), 5: v(.2, 0, .2), 6: v(.8), 8: v(.4, 0, -.25), 9: v(.8), 11: v(.72), 12: v(-.95), 13: v(.25), 14: v(.25), 15: v(-.65), 16: v(-.1)}]], t)
-		"listen": return add(easy(t), {4: v(-.05, .18, .16), 3: v(-.08), 2: v(-.06), 5: v(.10), 6: v(.35)}, 1)
 		"sneak":
 			var p := gait(n, t); p[5] += v(.45); p[8] += v(.45); p[4] += v(.12); return p
 		"cycle": # feet follow the pedals: each leg solved from the hip to the pedal
@@ -279,10 +275,11 @@ static func pose(n: String, t: float) -> Dictionary:
 			return add(easy(t), {1: v(-.05 * bz), 2: v(-.08 * bz, .10 * sin(w * 2.0) * bz, 0), 4: v(-.30 * bz, .10 * sin(w * 2.0), 0), 5: v(.52 + .14 * sin(w * 4.0) * bz, 0, -.06), 6: v(.98 - .16 * sin(w * 4.0) * bz, 0, -.16), 8: v(.50 - .14 * sin(w * 4.0 + .7) * bz, 0, .06), 9: v(1.0 + .14 * sin(w * 4.0 + .7) * bz, 0, .16)}, 1)
 		"lounge": # sat on the grass, one knee up, leaning back on a hand
 			return {"p": v(0, -.835, 0), 0: v(.16, .06, 0), 1: v(.10 + s * .008), 2: v(-.10 + s * .012), 3: v(-.06), 4: v(-.06 + c * .03, .16 * s, 0), 11: v(1.92, 0, .14), 12: v(-1.62), 13: v(-.42), 14: v(1.40, 0, -.16), 15: v(-.12), 16: v(-.10), 5: v(.95 + s * .05, 0, -.05), 6: v(.62 + c * .05), 8: v(-.62, 0, -.30), 9: v(.06), 10: v(-.85)}
-		"talk": return add(easy(t), {5: v(.45 + s * .22, 0, .05), 6: v(1.0 + c * .35, 0, -.2), 8: v(.15 + c * .1), 9: v(.35), 4: v(s * .06, c * .08, 0), 2: v(0, s * .06, 0)}, 1)
 		"phone": return add(easy(t), {5: v(.72, 0, -.16), 6: v(1.45), 4: v(-.38 + s * .02), 3: v(-.12)}, 1)
 		"scan": return add(easy(0), {0: v(0, s * .10, 0), 2: v(-.10, s * .22, 0), 4: v(-.22, s * .1, 0), 5: v(.75 - c * .2, 0, .10 + s * .25), 6: v(.95 + c * .15), 8: v(.75 + c * .2, 0, -.10 + s * .25), 9: v(.95 - c * .15)}, 1)
-		"dance", "cheer", "lift", "knock", "tea", "handsup", "type", "read", "dine": return Moves2.pose(n, t)
+		"sad": return {"p": v(0, -.012 + s * .004, 0), 1: v(-.12), 2: v(-.16 + s * .02), 3: v(-.14), 4: v(-.28, s * .05, 0), 5: v(.10, 0, .06), 6: v(.18), 8: v(.10, 0, -.06), 9: v(.18), 11: v(.03, 0, .02), 12: v(-.08), 13: v(.05), 14: v(.03, 0, -.02), 15: v(-.08), 16: v(.05)}
+		"talk": return add(easy(t), {5: v(.45 + s * .22, 0, .05), 6: v(1.0 + c * .35, 0, -.2), 8: v(.15 + c * .1), 9: v(.35), 4: v(s * .06, c * .08, 0), 2: v(0, s * .06, 0)}, 1)
+		"dance", "cheer", "lift", "knock", "tea", "handsup", "type", "read", "dine", "paint", "preach", "listen", "foldarms", "push", "talk2", "neck": return Moves2.pose(n, t)
 		"smoke":
 			var k := bump(t, .1, .3, .6)
 			return add(easy(t), {5: v(.35 + k * .55, 0, k * .1), 6: v(1.0 + k * 1.15, 0, -.25 * k), 4: v(k * .12), 8: v(.2), 9: v(.5)}, 1)

@@ -84,7 +84,7 @@ static func solve(c: Dictionary) -> Dictionary:
 		var flat := ((H * S).transposed() * turn * Basis(Vector3.RIGHT, T.x)).orthonormalized().get_rotation_quaternion(); o[13 + i * 3] = flat.slerp(Quaternion(Vector3.RIGHT, T.x), T.z).get_euler(); o[27 + i] = Vector3(clampf(-T.x * on, 0, .9), 0, 0)
 		var W: Vector3 = c.HR if i == 0 else c.HL; var pl: Vector3 = c.PR if i == 0 else c.PL
 		var cl := Basis.from_euler(Vector3(0, 0, -sx * .09)); var sh := cl * Vector3(sx * .130, -.027, .014) + Vector3(sx * .026, .185, -.010); var a := Anims.limb(sh, Q2.transposed() * (W - cp), Q2.transposed() * pl, .262, .250, 1.0)
-		o[5 + i * 3] = (cl.transposed() * (a[0] as Basis)).orthonormalized().get_euler() - Vector3(0, 0, sx * .17); o[6 + i * 3] = Vector3(a[1], 0, 0); o[7 + i * 3] = Vector3(.06, 0, 0)
+		o[5 + i * 3] = (cl.transposed() * (a[0] as Basis)).orthonormalized().get_euler() - Vector3(0, 0, sx * .17); o[6 + i * 3] = Vector3(a[1], 0, 0); o[7 + i * 3] = Vector3(.06, 0, 0) + ((c.get("WR", Vector3.ZERO) if i == 0 else c.get("WL", Vector3.ZERO)) as Vector3)
 		var aim: Vector3 = c.get("AIM", Vector3.ZERO)
 		if i == 0 and aim.length() > .2: # what he is holding points this way: the wrist, and the forearm behind it, turn to suit
 			var A := Q2 * (a[0] as Basis) * Basis(Vector3.RIGHT, a[1]); var z := -aim.normalized(); var y := (A.y - z * A.y.dot(z)).normalized(); var h := (A.transposed() * Basis(y.cross(z), y, z)).orthonormalized().get_rotation_quaternion(); var tw := wrapf(2.0 * atan2(h.y, h.w), -PI, PI) * .6

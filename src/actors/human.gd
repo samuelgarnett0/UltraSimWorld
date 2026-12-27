@@ -96,7 +96,10 @@ func loosen() -> Flex:
 	if flex == null: flex = Flex.new(); flex.h = self; skel.add_child(flex)
 	return flex
 
-func _clip(a: String) -> String: return a if a != "idle" else ("stand_a" if held else stand)
+func _clip(a: String) -> String:
+	if held == null and a == "talk" and randf() < .55: return "talk2" # not everybody makes a point the same way
+	if held == null and a == "sad" and randf() < .35: return "neck"
+	return a if a != "idle" else ("stand_a" if held else stand)
 func _stand() -> String:
 	var k := posmod(hash([look.voice, look.hair, look.skin, snappedf(look.height, .01), 7]), 12)
 	if look.get("old", false): return ["stand_c", "stand_a", "stand_e", "stand_c"][k % 4]
