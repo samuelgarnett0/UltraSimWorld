@@ -43,19 +43,21 @@ func setup(world: World) -> void:
 		var l := Label3D.new(); l.text = str(stops[-1].nm).to_upper(); l.font = UI.F_BOLD; l.font_size = 56; l.pixel_size = .0026; l.outline_size = 0; l.modulate = Color("eef4f4"); l.visibility_range_end = 38.0; var X := T.out_xf(q[0], out); l.transform = X * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 2.42, -.700)); add_child(l)
 	b = model(); add_child(b); b.visible = false; body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 2; body.collision_mask = 0; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(2.5, 2.8, 10.0); cs.shape = bx; cs.position.y = 1.6; body.add_child(cs); add_child(body); body.position.y = -90
 	nose = Node3D.new(); nose.position.z = -3.6; b.add_child(nose); tail = Node3D.new(); tail.position.z = 3.6; b.add_child(tail)
-func _edge(p: Vector3, d: Vector3) -> Array: # which stretch of road this is, in the direction the bus will be going
+func _edge(p: Vector3, d: Vector3, strict := true) -> Array: # which stretch of road this is, in the direction the bus will be going
 	var T := w.town; var best := []; var bd := 7.0
 	for i in T.nodes.size():
 		for j: int in T.tadj[i]:
 			var A: Vector3 = T.nodes[i]; var B: Vector3 = T.nodes[j]; var u := B - A; u.y = 0; if u.normalized().dot(d) < .97: continue
-			var q := Geometry3D.get_closest_point_to_segment(p, A, B); var x := Vector2(q.x - p.x, q.z - p.z).length(); if x < bd and q.distance_to(A) > 16.0 and q.distance_to(B) > 12.0: bd = x; best = [i, j]
-	return best
+			var q := Geometry3D.get_closest_point_to_segment(p, A, B); var x := Vector2(q.x - p.x, q.z - p.z).length(); if x < bd and (not strict or (q.distance_to(A) > 16.0 and q.distance_to(B) > 12.0)): bd = x; best = [i, j]
+	return _edge(p, d, false) if best.is_empty() and strict else best # the sea front is made of short stretches
 func _name(p: Vector3, out: Vector3, used: Dictionary) -> String:
 	var T := w.town; var best := ""; var bd := 62.0
 	for id in T.places: if id != "clock" and TownMap.KIND.has(id): var x: float = T.places[id].pos.distance_to(p); var k: String = str(T.places[id].name).trim_prefix("Flat 2B, "); if x < bd and not used.has(k): bd = x; best = k
 	if best != "": pass
 	else: # no landmark: the road, and the one it is nearest to crossing
 		best = T.street_at(p); var c := ""; var cd := 999.0; var ns := absf(out.x) > .5; var L: Array = (Town.ZS if ns else Town.XS); var N: Array = (Town.EW_N if ns else Town.NS_N)
+		if p.z > 340.0: L = Portland.PZ if ns else Portland.PX; N = Portland.EW if ns else Portland.NS
+		elif p.z > 200.0 and ns == false: L = [-200.0, -100.0, 90.0]; N = [Town.NS_N[1], Town.NS_N[2], Town.NS_N[4]]
 		for i in L.size(): var x := absf((p.z if ns else p.x) - L[i]); if x < cd and N[i] != best: cd = x; c = N[i]
 		if c != "": best += " by " + c
 	var n := best; var c2 := 2
@@ -98,12 +100,12 @@ func _lay(pts: Array, from_kerb: bool, to_kerb: bool) -> void: ## a line along t
 		if i + 1 < L.size():
 			var d1: Vector3 = L[i][1]; var d2: Vector3 = L[i + 1][1]; var c: float = d1.x * d2.z - d1.z * d2.x
 			if absf(c) < .05: o.append(L[i][2]); continue
-			var r: Vector3 = L[i + 1][0] - L[i][0]; var X: Vector3 = L[i][0] + d1 * ((r.x * d2.z - r.z * d2.x) / c); var R := 6.5 if c < 0 else 8.0 # left turns are tight
+			var r: Vector3 = L[i + 1][0] - L[i][0]; var X: Vector3 = L[i][0] + d1 * ((r.x * d2.z - r.z * d2.x) / c); var R := clampf((X - o[-1]).dot(d1) * .95, 1.5, 6.5 if c < 0 else 8.0) # left turns are tight, and a stop can be close to the corner
 			for q in 11: var u := q / 10.0; o.append((X - d1 * R).lerp(X, u).lerp(X.lerp(X + d2 * R, u), u))
 		else: o.append(L[i][2])
 	var f := PackedVector3Array([o[0]])
 	for i in range(1, o.size()): # a point every metre, so the pull in and out can be smooth
-		var a := o[i - 1]; var z := o[i]; var n := maxi(1, int(a.distance_to(z))); for q in range(1, n + 1): f.append(a.lerp(z, float(q) / n))
+		var a := o[i - 1]; var z := o[i]; var n := maxi(1, ceili(a.distance_to(z))); for q in range(1, n + 1): f.append(a.lerp(z, float(q) / n))
 	cum = PackedFloat32Array([0.0]); for i in range(1, f.size()): cum.append(cum[-1] + f[i].distance_to(f[i - 1]))
 	var tot := cum[-1]; var g := f.duplicate()
 	for i in f.size():
@@ -111,6 +113,7 @@ func _lay(pts: Array, from_kerb: bool, to_kerb: bool) -> void: ## a line along t
 		if from_kerb: k = maxf(k, 1.0 - smoothstep(2.0, 16.0, cum[i]))
 		if to_kerb: k = maxf(k, smoothstep(tot - 19.0, tot - 5.0, cum[i]))
 		g[i] += Vector3(u.z, 0, -u.x) * (pull - LANE) * k
+	for n in 5: var h := g.duplicate(); for i in range(1, g.size() - 1): g[i] = (h[i - 1] + h[i] * 2.0 + h[i + 1]) * .25 # no kinks
 	way = g; cum = PackedFloat32Array([0.0]); for i in range(1, way.size()): cum.append(cum[-1] + way[i].distance_to(way[i - 1]))
 	s = 0.0
 func _pt(x: float) -> Vector3:

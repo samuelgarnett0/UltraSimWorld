@@ -7,7 +7,7 @@ const PLAT := "c2b8a8"
 
 func lay(b: Backs) -> void: ## before the yards are filled in, so they keep clear
 	B = b; T = b.T; B.r.seed = 7171; railway(T.lots[Vector2i(2, 1)]); dealer(T.lots[Vector2i(0, 1)]); diy(T.lots[Vector2i(1, 2)]); fuel(T.lots[Vector2i(1, 2)]); hospital(T.lots[Vector2i(0, 3)]); college(T.lots[Vector2i(2, 2)]); way_in(Town.MOUTHS[6], Vector3.BACK, 18.6, "P")
-func finish() -> void: B.r.seed = 8118; walls()
+func finish() -> void: B.r.seed = 8118; walls(); stops()
 func u(nm: String, p: Vector3, f := Vector3.FORWARD, sz := Vector3.ZERO, shade := 0.0) -> void: ## put it, make it solid, give it a soft shadow
 	B.put(nm, p, f)
 	if sz != Vector3.ZERO: B.solid(p, sz, f)
@@ -193,6 +193,21 @@ func fuel(rc: Rect2) -> void:
 	B.run(Vector3(F.end.x, 0, F.position.y), Vector3(F.position.x + 3.6, 0, F.position.y), "b:ironrail", 1.2, []); B.run(Vector3(F.position.x + 3.6, 0, F.end.y), Vector3(F.end.x, 0, F.end.y), "b:ironrail", 1.2, [])
 	who(Vector3(F.end.x - 6.4, 0, z + 2.6), Vector3.LEFT, "smoke"); T.places["fuel"] = {name = "Saltway Fuel", pos = Vector3(x, 0, z), out = Vector3.LEFT, kind = "fuel", b = -1}
 
+# ------------------------------------------------------------------ stops where the walk was too long: the sea front and over the bridge
+func stops() -> void:
+	var hw := Town.HW + .62; var L := []
+	for z in [-190.0, -10.0, 96.0]: L.append([z, Vector3.RIGHT])
+	for z in [-110.0, 40.0, 128.0]: L.append([z, Vector3.LEFT])
+	for x in [-150.0, 45.0]: L.append([x, Vector3.FORWARD]); L.append([x + 8.0, Vector3.BACK])
+	for q in L:
+		var out: Vector3 = q[1]
+		for i in 12: # shuffle along until clear of lamps, trees and flower beds
+			var u: float = q[0] + (i + 1) / 2 * (1.0 if i % 2 else -1.0) * 2.0
+			var p := Vector3(Town.esp(u) - out.x * hw, 0, u) if out.x != 0.0 else Vector3(u, 0, Town.SZ[0] + hw if out.z < 0.0 else Town.SZ[1] - hw); var ok := true
+			for l in T.lamps: if Vector2(l.x - p.x, l.z - p.z).length() < 3.2: ok = false
+			for l in T.trees: if Vector2(l.x - p.x, l.z - p.z).length() < 4.6: ok = false
+			if ok: T._shelter(p, out); break
+
 # ------------------------------------------------------------------ something on every blank wall
 func walls() -> void:
 	var art := ["r:m_ghost1", "r:m_wave", "r:m_ghost2", "r:bill1", "r:m_fish", "r:m_ghost3", "r:bill2", "r:ivy", "r:bill3"]; var wide := {"r:m_wave": 6.4, "r:m_fish": 5.4, "r:bill1": 6.5, "r:bill2": 6.5, "r:bill3": 6.5, "r:ivy": 3.0}; var n := 0; var ends := 0; var last := []
@@ -204,9 +219,9 @@ func walls() -> void:
 			if _blocked(b, at + f * .5) or _blocked(b, at + f * .5 + b.out * d * .35) or _blocked(b, at + f * .5 - b.out * d * .35): continue
 			n += 1; B.r.seed = hash(b.id * 7 + int(s)); var roll := B.r.randf(); if b.kind == "semi": if roll < .25: B.put("r:satdish", at + Vector3(0, 4.4, 0) + b.out * d * .3, f)
 			if b.kind == "semi" and roll < .7: continue
-			B.put("r:plinth", at, f, Vector3(d, 1, 1)); if b.h > 8.4: B.put("r:endhi", at + b.out * B.r.randf_range(-.8, .8), f)
+			B.put("r:plinth", at, f, Vector3(d, 1, 1)); var hi: bool = b.h > 8.4; if hi: B.put("r:endhi", at + b.out * B.r.randf_range(-.8, .8), f)
 			var near := last.any(func(q): return q.distance_to(at) < 70.0)
-			if not near and b.h > 6.0 and b.kind != "semi": var nm: String = art[n % art.size()]; var w: float = wide.get(nm, 4.6); if w < d - .4: last.append(at); B.put(nm, at + Vector3(0, 0.0 if nm == "r:ivy" else maxf(.8, b.h * .5 - 1.4), 0), f); continue
+			if not near and b.h > 6.0 and b.kind != "semi": var nm: String = art[n % art.size()]; var w: float = wide.get(nm, 4.6); if w < d - .4: last.append(at); B.put(nm, at + Vector3(0, 0.0 if nm == "r:ivy" else .9 if hi else maxf(.8, b.h * .5 - 1.4), 0), f); continue
 			var e: Array = ["end_duct", "end_win", "end_scar", "end_brick", "end_pipes", "end_win"] if b.kind == "shop" else ["end_win", "end_pipes", "end_brick", "end_scar"]; if d > 6.4 and b.kind in ["shop", "terr"]: ends += 1; B.put("r:" + e[(ends * 5 + int(s)) % e.size()], at, f)
 			if roll < (.22 if b.kind in ["shop", "terr"] else .5): B.put("r:ivy", at - b.out * d * .30, f)
 			B.put("r:drainpipe", at + b.out * (d * .5 - .5), f)

@@ -149,6 +149,10 @@ func _camera(dt: float) -> void:
 	if not inside:
 		var hit := ray(foc, foc + back * (want + .3))
 		if not hit.is_empty(): want = maxf(.7, foc.distance_to(hit.position) - .3)
+		var ex: Array[RID] = [player.get_rid()]; if player.car: ex.append(player.car.get_rid())
+		var pq := PhysicsPointQueryParameters3D.new(); pq.position = foc + back * want; pq.collision_mask = 2; pq.exclude = ex # never sit the camera inside a bus or a van
+		if not get_world_3d().direct_space_state.intersect_point(pq, 1).is_empty():
+			var rq := PhysicsRayQueryParameters3D.create(foc, pq.position, 2, ex); var h2 := get_world_3d().direct_space_state.intersect_ray(rq); if not h2.is_empty(): want = maxf(.7, foc.distance_to(h2.position) - .3)
 	cam_d = lerpf(cam_d, want, 1.0 - exp(-dt * (18 if want < cam_d else 5))); var p := foc + back * cam_d
 	if not inside: p.y = maxf(p.y, Town.height(p.x, p.z) + .3)
 	if shake > 0 and G.settings.shake: p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * .35

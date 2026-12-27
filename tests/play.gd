@@ -1040,4 +1040,4 @@ func t_forecourt() -> void: ## the petrol station shop: door, till, map
 func labels() -> Array: return w.ctx_acts.map(func(a): return a[0])
 
 func t_gap() -> void:
-	w.start(false); await wait(.3); for b in w.town.buildings: if b.pos.x > -50 and b.pos.x < 0 and b.pos.z > 128 and b.pos.z < 150: print("LOG ", b.kind, b.pos.round(), b.out, " w ", b.w, " d ", b.d)
+	w.start(false); await wait(.3); for q in w.buses.stops: print("LOG ", q.nm, " ", q.p.round(), " ", q.out)
