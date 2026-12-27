@@ -571,6 +571,13 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 			shell(f, w, d, h, z0, o.get("style", 5), o.get("side", o.get("style", 5)), col, sd)
 			roof(f, w, d, h, z0, o.get("rh", 0.0), o.get("roof", "flat"), o.get("rs", 11), Color(o.get("rc", "5d6274")), sd, col, 0)
 			f.kind = 0.0 + sd; f.noline = 999
+			if o.get("roof", "flat") == "flat": # felt inside the parapet, with rooflights and vents
+				f.box(Vector3(0, h + .53, d * .5), Vector3(w - .5, .08, d - .5), Color("7f8a92"))
+				for q in int(w / 7.0):
+					var rx := -w * .5 + 4.0 + q * 7.0
+					f.box(Vector3(rx, h + .60, d * .5), Vector3(.10, .06, d - .6), Color("6c767e"))
+					if absf(rx + 2.6 - w * .2) > 3.2: f.box(Vector3(rx + 2.6, h + .70, d * .30), Vector3(1.5, .30, 2.6), Color("b9d3dc")); f.box(Vector3(rx + 2.6, h + .70, d * .72), Vector3(1.5, .30, 2.6), Color("b9d3dc"))
+					elif d > 14.0: f.box(Vector3(rx + 2.6, h + .85, d * .8), Vector3(1.1, .6, 1.1), Color("8f9aa1"))
 			if o.get("roof", "flat") == "flat": f.box(Vector3(0, h + .25, d * .5), Vector3(w + .3, .5, d + .3), col.lightened(.15)); f.box(Vector3(w * .2, h + 1.2, d * .5), Vector3(4, 1.6, 3), col.darkened(.2))
 			if o.has("name"):
 				var bw: float = minf(w * .75, o.name.length() * .85 * o.get("sz", 1.0) + 2.0); var by: float = o.get("sy", 3.7)

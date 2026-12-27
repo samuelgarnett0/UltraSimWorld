@@ -31,7 +31,7 @@ class Loading extends Control:
 
 class Title extends Control: ## Aethel on the right, the name on black slabs with cyan edges, the harbour going by behind
 	var t := 0.0; var st: UI.Stage
-	func _ready() -> void: st = UI.Stage.new(Look.lead(), true); st.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(st)
+	func _ready() -> void: st = UI.Stage.new(Look.lead(), true); st.vp.size = Vector2i(1250, 1350); st.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(st)
 	func _process(d: float) -> void: t += d; var s := size; var e := 1.0 - pow(1.0 - clampf(t * 1.3 - .25, 0, 1), 3); var sw := minf(s.x * .60, s.y * .98); st.size = Vector2(sw, minf(s.y * 1.04, sw * 1.08)); st.position = Vector2(s.x - sw * (.96 if s.x > s.y * 1.4 else .90) - UI.margin() * .3 + (1.0 - e) * 260.0, s.y - st.size.y + 4.0); queue_redraw()
 	func _word(tx: String, y: float, sz: int, e: float, col: Color) -> void:
 		var x := UI.margin() + 14.0; var w := UI.F_TITLE.get_string_size(tx, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; UI.bar(self, Rect2(0, y, (x + w + 44) * e, sz * 1.16), Color(0, 0, 0, .97), 1, UI.ACID); draw_string(UI.F_TITLE, Vector2(x - (1.0 - e) * 200.0, y + sz * .97), tx, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, Color(col, e))
