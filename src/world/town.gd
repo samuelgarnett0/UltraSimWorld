@@ -22,6 +22,7 @@ const SHOPC := ["3f6488", "26384f", "3f6b56", "2b2b2f", "7f3636", "46586a", "2c5
 
 const PLACE := {"super": ["costless", "Fresh & Save"], "pub": ["pub", "The Harbour Inn"], "chippy": ["chippy", "The Salty Plaice"], "cafe": ["cafe", "Bean Machine"], "pawn": ["pawn", "Cash Cow Pawnbrokers"], "vape": ["vape", "Vape Escape"], "offie": ["offie", "Booze Brothers"], "hardware": ["hardware", "Gale's Hardware"], "kebab": ["kebab", "Kebabylon"], "launderette": ["launderette", "Spin Cycle Launderette"], "estate": ["estate", "Hartley & Crumb Estates"], "bank": ["bank", "Weymouth Savings"], "jobs": ["jobs", "Job Centre"], "clothes": ["clothes", "Threadbare"], "barber": ["barber", "Fade Away Barbers"], "furniture": ["furniture", "Home Truths Furniture"], "law": ["law", "Pike & Daughters Law"], "tech": ["tech", "Saltwire Digital"], "gym": ["gym", "The Iron Kipper Gym"], "library": ["library", "Weymouth Library"], "club": ["club", "Neon Herring"], "phones": ["phones", "Phone Home"], "cycles": ["cycles", "Tyred & Emotional"], "news": ["news", "Corner Stores"]}
 const FILL := ["bakery", "charity", "shoes", "music", "hair", "toys", "antiques", "pizza", "optician", "travel", "sweets", "cycles", "flowers", "surf", "butcher", "phones", "tattoo", "chemist", "icecream", "empty", "curry", "news", "books", "gallery", "chandler", "kipper", "white", "secondhand", "brown", "pets", "bookies", "cards", "grocer"]
+var stops := []       # bus shelters: [where, which way the road is]
 var shops := []       # every shop with a door you can use: {k what kind, n which one of that kind, uid, name, pos, out, b}
 var _nth := {}
 var ch := {}          # chunk key -> {f, g, t, l}
@@ -751,7 +752,7 @@ func _street_bits(rc: Rect2) -> void:
 			var near := false
 			for l in lamps: if Vector2(l.x - p.x, l.z - p.z).length_squared() < 4.4: near = true; break
 			if near: t += 2.2; continue
-			if r < .10 and not bus and rc.size.x > 50: bus = true; _prop("shelter", p + d * .6, -out if false else out, 1.8, Vector3(1, 1, .72)); step = 9.0
+			if not bus and rc.size.x > 50 and t < L - 24.0 and _stop_ok(p + d * .6, out): bus = true; _shelter(p + d * 2.2, out); step = 11.0
 			elif r < .20: _prop("bin_", p, out, .25)
 			elif r < .32: _prop("bench", p - out * .05, -out, .8); 
 			elif r < .38: _prop("postbox", p, -out, .3)
@@ -765,6 +766,13 @@ func _street_bits(rc: Rect2) -> void:
 			elif r < .92: _streettree(p - out * .08)
 			t += step + r2.randf() * 4.0
 
+## A bus stop where there isn't one within a short walk, somewhere the bus can pull in: clear of the corners, on a road with traffic.
+func _stop_ok(p: Vector3, out: Vector3) -> bool:
+	for q in stops: if (q[0] as Vector3).distance_to(p) < 92.0: return false
+	return true
+func _shelter(p: Vector3, out: Vector3) -> void:
+	var xf := out_xf(p, out); kit.put("v:shelter" if stops.size() % 2 == 0 else "v:shelter2", xf); shade(xf, Vector3(0, .016, 0), 4.3, 1.5, .8, true); stops.append([p, out]); var yaw := xf.basis.get_euler().y
+	col_box(xf * Vector3(0, 1.2, .46), Vector3(3.9, 2.4, .10), yaw); col_box(xf * Vector3(-1.92, 1.1, -.02), Vector3(.18, 2.2, .92), yaw); col_box(xf * Vector3(.95, .3, .30), Vector3(1.6, .6, .16), yaw)
 const SWAP := {bin_ = "s:bin2", postbox = "s:pillarbox", bollard = "s:bollard", bench = "s:bench", planter = "s:tub"}
 func bit(nm: String, p: Vector3, face: Vector3, rad := 0.0, h := 1.1, sc := 1.0) -> void: ## a modelled street piece, with an optional solid column
 	kit.put("s:" + nm, out_xf(p, face) * Transform3D(Basis.from_scale(Vector3.ONE * sc), Vector3.ZERO)); shade(out_xf(p, face), Vector3(0, .016, 0), maxf(rad * 2.0, .3) + .3, maxf(rad * 2.0, .3) + .3, .85, true)

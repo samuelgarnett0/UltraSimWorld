@@ -654,3 +654,32 @@ func t_phone() -> void: ## the phone in his hand, the two markers and the line t
 		h._tell(-1); await _wait_f(50); ok(Handset.on == null and UI.depth == 0 and w.player.h.visible and w.cam_over == null, "phone %d: put away" % kind)
 	G.s.phone = 1; G.s.crack = 0; Handset.drop(1.0); ok(G.s.crack == 1, "screen cracks when dropped"); G.s.phone = 0; Handset.drop(1.0); ok(G.s.crack == 1, "the brick never does")
 func _wait_f(n: int) -> void: for i in n: await get_tree().process_frame
+
+func t_bus() -> void: # wait, board, choose a stop, ride, get off; missed buses; the timetable
+	await street(); var B := w.buses; ok(B.stops.size() >= 18, "bus: stops all round the town", B.stops.size()); var names := {}
+	for q in B.stops: names[q.nm] = true; ok(q.bay.distance_to(q.p) < 9.0 and absf((q.bay - q.p).dot(q.out)) < 3.2, "bus: pulls in at the kerb", [q.nm, q.bay, q.p])
+	ok(names.size() == B.stops.size(), "bus: every stop has its own name"); var bad := []; var ed := []
+	for a in w.town.nodes.size():
+		for b: int in w.town.tadj[a]: if a < b: ed.append([w.town.nodes[a], w.town.nodes[b]])
+	for i in B.stops.size(): # it can get from anywhere to anywhere, on the road, without a jump
+		var j: int = (i * 7 + 3) % B.stops.size(); if j == i: continue
+		B.ride_way(i, j); var worst := 0.0; var off := 0.0; for k in range(1, B.way.size()): worst = maxf(worst, B.way[k].distance_to(B.way[k - 1]))
+		for k in range(0, B.way.size(), 14):
+			var p: Vector3 = B.way[k]; var bd := 99.0
+			for q in ed: bd = minf(bd, Geometry3D.get_closest_point_to_segment(p, q[0], q[1]).distance_to(p))
+			off = maxf(off, bd)
+		if worst > 3.0 or off > 6.5 or B.cum[-1] < 20.0 or B.cum[-1] > 2600.0: bad.append([i, j, worst, off, B.cum[-1]])
+	ok(bad.is_empty(), "bus: a road between any two stops", bad.slice(0, 4))
+	G.s.day = 1; G.s.min = 600.0; var l := B.times(3, 4); ok(l.size() == 4 and l[1] - l[0] == 30.0 and l[0] >= 600.0, "bus: every half hour by day", l); G.s.min = 1290.0; l = B.times(3, 3); ok(l.size() == 3 and (l[1] - l[0] >= 60.0), "bus: hourly at night, then the morning", l.map(func(m): return Buses.hm(m)))
+	# stand at the stop and wait
+	G.s.min = 602.0; G.s.cash = 20.0; var i := 3; var S: Dictionary = B.stops[i]; w.place(S.p - S.out * .9); await wait(.3); ok(w.ctx_acts.any(func(q): return q[1] == "busstop"), "bus: timetable at the shelter", w.ctx_acts.map(func(q): return q[0]))
+	UI.auto = [0]; await B.stop_menu(i); ok(B.due(i) < 12.0 and B.due(i) > 5.0, "bus: waiting skips to just before it comes", B.due(i)); var t := 0.0
+	while B.st != "stand" and t < 40.0: await wait(.25); t += .25
+	ok(B.st == "stand" and B.b.global_position.distance_to(S.bay) < 1.6, "bus: arrives and stops", [B.st, t, B.b.global_position, S.bay]); await wait(1.2); ok(B.can_board(w.player.global_position) and w.ctx_acts.any(func(q): return q[1] == "busboard"), "bus: get on", w.ctx_acts.map(func(q): return q[0]))
+	var m: float = G.s.min; var j := 13; var cash: float = G.s.cash; UI.auto = [j]; await w.acts.run("busboard", null); await wait(.3); var Z: Dictionary = B.stops[j]; ok(w.player.global_position.distance_to(Z.p) < 5.0, "bus: gets off where he asked", [w.player.global_position, Z.p]); ok(absf(cash - G.s.cash - Buses.FARE) < .01, "bus: pays the fare", [cash, G.s.cash]); ok(G.s.min > m + 3.0 and G.s.min < m + 60.0, "bus: the ride takes a believable time", G.s.min - m)
+	ok(w.player.collision_layer == 2 and w.cam_over == null and not w.cam_hard.is_valid() and not w.blocked() and w.player.visible, "bus: back in control"); var p := w.player.global_position; UI.pad.move = Vector2(0, -1); w.cam_yaw = atan2(Z.out.x, Z.out.z); await wait(1.2); UI.pad.move = Vector2.ZERO; ok(w.player.global_position.distance_to(p) > 1.0, "bus: walks away"); t = 0.0
+	while B.st != "off" and t < 60.0: await wait(.5); t += .5
+	ok(B.st == "off" and not B.b.visible, "bus: drives off out of sight", [B.st, t])
+	# no money, and changing his mind
+	B.at = i; w.place(S.p - S.out * .9); B.arrive_way(i); B._put(B.cum[-1], true); B._show(true); B.st = "stand"; B.t = 9.0; B.door = 1.0; B.door_to = 1.0; G.s.cash = 0.0; G.s.bank = 0.0; UI.auto = [j, 0, 0, 0]; await B.board(); await wait(.2); ok(w.player.global_position.distance_to(S.p) < 4.0 and w.player.collision_layer == 2, "bus: no fare, no ride", w.player.global_position)
+	UI.auto = [-1]; B.st = "stand"; await B.board(); ok(w.player.global_position.distance_to(S.p) < 4.0 and not w.blocked(), "bus: change your mind and get off"); G.s.cash = 50.0; UI.auto = []

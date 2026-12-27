@@ -42,6 +42,7 @@ func setup(world: World) -> void:
 	for p in w.town.backs.parks: add(p[0], p[1], p[2] if p.size() > 2 else KINDS[r.randi() % KINDS.size()], p[3] if p.size() > 3 else PAINT[r.randi() % PAINT.size()])
 	_kerbs(r)
 func add(p: Vector3, f: Vector3, kind: String, paint: String) -> void:
+	if not Buses.bay_clear(w.town, p): return
 	var k := Vector2i(floori(p.x / 25.0), floori(p.z / 25.0)); if not grid.has(k): grid[k] = []
 	for i in grid[k]: if slots[i][0].distance_squared_to(p) < 5.0: return
 	grid[k].append(slots.size()); slots.append([p, f, kind, paint, slots.size() * 37 % 9000])

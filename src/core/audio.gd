@@ -49,7 +49,8 @@ func scene(w: World) -> void: ## called every frame while the world is live
 	var c := w.player.car; _loop("engine", .34 + clampf(absf(c.speed) / 60.0, 0, .3) if c else 0.0, .55 + (fmod(absf(c.speed), 11.0) * .075 + absf(c.speed) * .018 if c else 0.0))
 	var near := 999.0
 	for q in w.pcars: if q.visible and out: near = minf(near, q.global_position.distance_to(p))
-	_loop("siren", clampf(1.0 - near / 95.0, 0, 1) * .5); var tr: Array = w.trains.heard(p) if out and w.trains else [0.0, 1.0]; _loop("train", tr[0], tr[1])
+	_loop("siren", clampf(1.0 - near / 95.0, 0, 1) * .5); var tr: Array = w.trains.heard(p) if out and w.trains else [0.0, 1.0]; var bs: Array = w.buses.heard(p) if out and w.buses else [0.0, 1.0]; if bs[0] > tr[0]: tr = bs
+	_loop("train", tr[0], tr[1])
 	var d := get_process_delta_time(); gull_t -= d
 	if gull_t < 0: gull_t = randf_range(6, 22); if out and not g.is_night() and p.x > 60: play("gull", randf_range(.85, 1.15), -9)
 	var v := Vector2(w.player.velocity.x, w.player.velocity.z).length()

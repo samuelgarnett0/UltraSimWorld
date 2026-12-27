@@ -612,5 +612,26 @@ func s_way(w: World) -> void: # the route line. KEY: hud|map
 	await street(w); w.live = true; G.running = true; w.place(Vector3(-3, 0, 66)); w.cam_yaw = .3; TownMap.hometown(w.town); G.s.track = "furn" if false else DB.GOALS[1][0]; G.s.flags.wp = [-190.0, -60.0]; G.s.flags.gps = "own"; Motors.find_key(w, w.player.global_position); G.s.lookmap = true
 	for g in DB.GOALS: if g[4] != "" and g[4] != "news" and w.town.places[g[4]].pos.distance_to(w.player.global_position) > 90.0: G.s.track = g[0]; break
 	UI.pad.set("map_t", 99.0); for i in 30: await get_tree().process_frame
-	if OS.get_environment("KEY") == "map": var m := MapView.new(); m.w = w; m.set_meta("covers", true); UI._open(m); m.kw[0] = 1.5; for i in 90: await get_tree().process_frame
+	if OS.get_environment("KEY") == "map": var m := MapView.new(); m.w = w; m.set_meta("covers", true); UI._open(m); m.kw[0] = 4.0; m.sel = "@" + w.town.shops[3].uid if false else ""; for i in 90: await get_tree().process_frame
 	print("LOG goal ", w.goal_mark(), " own ", w.own_mark(), " way ", Gps.now(w).size())
+
+func s_coach(w: World) -> void: # the bus standing at a real stop. KEY: front|kerb|back|aisle|seat|over|driver|post[,stop]
+	var kk := OS.get_environment("KEY").split(","); var i := int(kk[1]) if kk.size() > 1 else 0; await street(w); var B := w.buses; print("LOG stops ", B.stops.size(), " ", B.stops.map(func(q): return q.nm))
+	w.live = true; G.running = true; UI.hud.visible = false; var S: Dictionary = B.stops[i]; w.place(S.sh - S.out * .1); w.fill_streets(); for q in w.cars: q.visible = false
+	var on := kk[0] in ["seat", "aisle", "over", "lap"]; B.at = i; B.arrive_way(i); B._put(B.cum[-1], true); B._show(true); B._faces(); B.st = "stand"; B.t = 999.0; B.door_to = 0.0 if on else 1.0
+	for q in 50: await get_tree().process_frame
+	w.live = false; if on: B._seat(); w.player.h.ap.advance(3.0); Human.lens = Vector3.INF
+	var b := B.b; var V: Array = {front = [Vector3(-3.2, 1.75, -10.6), Vector3(-.4, 1.35, -1.6), 44], kerb = [Vector3(-4.6, 1.9, -8.2), Vector3(-1.0, 1.3, -.6), 60], back = [Vector3(7.0, 3.0, 10.5), Vector3(0, 1.2, 1), 42], far = [Vector3(8.5, 1.6, -7.0), Vector3(0, 1.4, -.4), 50], aisle = [Vector3(.05, 1.85, 4.2), Vector3(0, 1.35, -3), 62], seat = [Vector3(.40, 1.63, -.28), Vector3(-1.02, 1.49, .10), 46], lap = [Vector3(.75, 1.42, -.12), Vector3(-1.0, 1.05, .15), 52], over = [Vector3(-.30, 1.86, 1.22), Vector3(-1.62, 1.42, -.9), 54], driver = [Vector3(-3.0, 1.9, -8.0), Vector3(.5, 1.4, -3.4), 30]}[kk[0]]
+	var o: Vector3 = b.global_transform * V[0]; w.cam.global_transform = Transform3D(Basis.looking_at(b.global_transform * V[1] - o), o); w.cam.fov = float(V[2])
+	for q in 6: await get_tree().process_frame
+	var hh: Human = w.player.h; var inv: Transform3D = b.get_node("body").global_transform.affine_inverse(); print("LOG him ", inv * w.player.global_position, " hips ", inv * (hh.skel.global_transform * hh.skel.get_bone_global_pose(0).origin), " low ", range(hh.skel.get_bone_count()).map(func(q): return snappedf((inv * (hh.skel.global_transform * hh.skel.get_bone_global_pose(q).origin)).y, .01)), " h ", hh.position, " cur ", hh.cur)
+
+func s_trip(w: World) -> void: # the ride as a strip. KEY: from,to[,seconds between pictures]
+	var kk := OS.get_environment("KEY").split(","); var i := int(kk[0]); var j := int(kk[1]); var every := float(kk[2]) if kk.size() > 2 else 1.6; await street(w); w.live = true; G.running = true; var B := w.buses; var S: Dictionary = B.stops[i]; w.place(S.p - S.out * .8); w.fill_streets()
+	B.at = i; B.arrive_way(i); B._put(B.cum[-1], true); B._show(true); B._faces(); B.st = "held"; B.door = 1.0; B.door_to = 1.0; var over := [false]; var im := []; RenderingServer.render_loop_enabled = false
+	var go := func(): await B.ride(i, j); over[0] = true
+	go.call(); var t := 0.0; var nx := .5
+	while not over[0] and im.size() < 24:
+		await get_tree().process_frame; t += get_process_delta_time()
+		if t >= nx: nx += every; im.append(await _snap())
+	RenderingServer.render_loop_enabled = true; _strip(im, 4, "trip" + OS.get_environment("SUF")); print("LOG trip ", im.size(), " pictures, ", t, " s, him ", w.player.global_position.round(), " stop ", B.stops[j].p.round(), " ", B.stops[j].nm)

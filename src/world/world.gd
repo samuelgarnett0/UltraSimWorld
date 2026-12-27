@@ -5,7 +5,7 @@ extends Node3D
 const IN := Vector3(0, 400, 0)
 const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate = [9, 18], bank = [9, 17], jobs = [9, 17], clothes = [9, 18], barber = [9, 19], furniture = [9, 18], law = [8, 18], tech = [8, 19], chippy = [11, 23], cafe = [7, 18], pawn = [9, 18], vape = [9, 21], offie = [9, 24], hardware = [8, 18], kebab = [11, 28], launderette = [6, 24], pub = [11, 25], club = [21, 28], gym = [5, 24], docks = [5, 20], dealer = [9, 18], phones = [9, 19], cycles = [9, 18], news = [6, 21]}
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
-var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var dazza: Ped
+var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cam_hard := Callable(); var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var rides: Rides; var aim := Aim.new()
 var gulls: Gulls
 var life: Life
@@ -36,7 +36,7 @@ func populate(step := Callable()) -> void:
 	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 2.6, 0, fp.z + 10); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
 	for i in [6, 9, 12][G.settings.quality]:
 		var c := Car.make(["hatch", "city", "saloon", "estate", "suv", "van", "estate", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
-	parking = Parking.new(); add_child(parking); parking.setup(self); trains = Trains.new(); add_child(trains); trains.setup(self)
+	parking = Parking.new(); add_child(parking); parking.setup(self); trains = Trains.new(); add_child(trains); trains.setup(self); buses = Buses.new(); add_child(buses); buses.setup(self)
 	for i in 3: var c := Car.make("police"); add_child(c); pcars.append(c); c.town = town; c.mode = "off"; c.visible = false; c.global_position = Vector3(0, -160, i * 9)
 	refresh_car()
 
@@ -112,7 +112,7 @@ func _process(dt: float) -> void:
 	if weather_t < 0: # maritime climate
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
 	dn.follow(dt, G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
-	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); a = _took("parking", a); trains.tick(dt, outside_pos()); a = _took("trains", a)
+	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); a = _took("parking", a); trains.tick(dt, outside_pos()); a = _took("trains", a); buses.tick(dt, outside_pos()); a = _took("buses", a)
 	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)
@@ -123,7 +123,8 @@ func _took(nm: String, a: int) -> int:
 	var b := Time.get_ticks_usec(); if (b - a) * .001 > slowest[1]: slowest = [nm, (b - a) * .001]
 	return b
 func _camera(dt: float) -> void:
-	Human.lens = Vector3.INF if cam_over != null else cam.global_position
+	Human.lens = Vector3.INF if cam_over != null or cam_hard.is_valid() else cam.global_position
+	if cam_hard.is_valid(): var c: Array = cam_hard.call(); if c.size() == 2: cam.global_transform = c[0]; cam.fov = c[1]; return
 	if cam_over != null: cam.global_transform = cam.global_transform.interpolate_with(cam_over[0], 1.0 - exp(-dt * 9)); cam.fov = lerpf(cam.fov, cam_over[1], dt * 9); return
 	var foc: Vector3; var want: float
 	if player.car:
@@ -216,6 +217,7 @@ func _traffic(dt: float) -> void:
 	var pp := player.global_position if not player.car else player.car.global_position; var block: Array = cars + [player.car if player.car else player]
 	if my_car: block.append(my_car)
 	for p in pcars: if p.visible: block.append(p)
+	block.append_array(buses.blockers())
 	var lot := motors()
 	for i in cars.size():
 		var c: Car = cars[i]; if c.mode == "player": continue
@@ -452,7 +454,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	inside = Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
-	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains]]: for q in a: if q: q.visible = false
+	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, buses]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	if wipe: # in through the door, which closes behind him
 		var to := IN + inside.spawn; player.global_position = to + Vector3(0, 0, 1.0); if inside.front: inside.front.rotation.y = -1.45
@@ -490,7 +492,7 @@ func go_out() -> void:
 	fill_streets()
 	for c in cars: c.visible = c.mode != "off"
 	for c in parked: c.visible = true
-	parking.visible = true; trains.visible = true
+	parking.visible = true; trains.visible = true; buses.visible = true
 	refresh(); var out_ := player.global_position; player.global_position = out_ - o * .5; UI.open_wipe(.34); await steps(out_, .36); busyact = false; G.save()
 func home_tier(id: int) -> int: return 0 if id < 0 else int(town.buildings[id].tier)
 func go_home(instant := false) -> void:
@@ -534,6 +536,8 @@ func _context() -> void:
 		if aim.on: o = aim.options() + o
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
+		if buses.can_board(pp): o.append(["BOARD THE BUS", "busboard", null, UI.ACID, G.gbp(Buses.FARE)])
+		elif buses.near(pp) >= 0: o.append(["BUS TIMES", "busstop", buses.near(pp), UI.PAPER])
 		if Motors.lost_near(pp): o.append(["PICK UP THE KEYS", "lostkeys", null, UI.ACID, "Somebody dropped them"])
 		var shift: bool = on_shift() and town.places.costless.pos.distance_to(pp) < 9.0
 		# whoever has been chosen comes first. Without choosing: only pockets, behind somebody's back at a crouch or once they are on the floor

@@ -268,6 +268,7 @@ func _minimap() -> void:
 		var q: Vector2 = f.call(w.town.places[e[1]].pos); if (q - c).length() > r - 8: continue
 		if shown.any(func(o): return o.distance_to(q) < 19.0): continue
 		shown.append(q); TownMap.icon(self, TownMap.KIND[e[1]], q, 7.6)
+	for e in w.town.shops: if e.k != "empty": var q: Vector2 = f.call(e.pos); if (q - c).length() < r - 7 and not shown.any(func(o): return o.distance_to(q) < 15.0): shown.append(q); TownMap.shop_icon(self, e.k, q, 5.6)
 	for id in G.s.props: var b: Dictionary = w.town.buildings[int(id)]; var q: Vector2 = f.call(b.door); if (q - c).length() < r - 6: TownMap.icon(self, "home", q, 6.5, Color.WHITE, UI.BLUE)
 	for q in w.pcars + w.cops: if q.visible: var v: Vector2 = f.call(q.global_position); if (v - c).length() < r - 4: draw_circle(v, 5, Color.WHITE); draw_circle(v, 3.8, Color("2f6fe0") if int(t * 4) % 2 else UI.CORAL)
 	for e in Motors.keys(): var q: Vector2 = f.call(Vector3(e.x, 0, e.z)); if (q - c).length() < r - 8: draw_circle(q, 9.4, Color.WHITE, true, -1, true); draw_circle(q, 8.0, Color("20507a"), true, -1, true); Icons.put(self, "key", q, 5.6)

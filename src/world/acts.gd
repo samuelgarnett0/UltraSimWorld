@@ -45,6 +45,8 @@ func _do(act: String, d) -> void:
 		"chat": await chat(d)
 		"chatin": await chatin(d)
 		"broken": await broken()
+		"busstop": await w.buses.stop_menu(d)
+		"busboard": await w.buses.board()
 		"lostkeys": await Motors.pick_up(w)
 		"carboot": await Motors.boot(w, d)
 		"carwindow": await Motors.window(w, d)

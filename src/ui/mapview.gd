@@ -7,13 +7,24 @@ enum {TOWN, UK}
 var w: World; var lv := TOWN; var t := 0.0; var open_t := 0.0
 var c := [Vector2.ZERO, Vector2(500, 900)]; var k := [2.1, 1.2]; var cw := [Vector2.ZERO, Vector2.ZERO]; var kw := [2.1, 1.2] # where it is, and where it is gliding to
 var vel := Vector2.ZERO; var moved := 0.0; var pinch := {}; var pd := 0.0; var fade := 0.0; var over := 0.0
-var sel := ""; var card := 0.0; var fog: ColorRect; var over_ui: Control; var tabs := []; var go: UI.Btn; var stat := ""
+var sel := ""; var card := 0.0; var fog: ColorRect; var over_ui: Control; var tabs := []; var go: UI.Btn; var find: UI.Btn; var stat := ""
 const KIND_UK := {seaside = "SEASIDE TOWN", harbour = "HARBOUR TOWN", market = "MARKET TOWN", city = "CITY", industrial = "INDUSTRIAL CITY", neo = "NEO CITY"}
 
 static func open(ww: World) -> void:
 	if not UI.auto.is_empty(): return
 	var m := MapView.new(); m.w = ww; m.set_meta("covers", true); UI._open(m); Au.play("open"); await m.done; UI._close(m)
 
+## Choosing a stop: every stop is on it, tap one to see the way there, and GET OFF HERE. Gives back which, or -1. look = only looking
+var picks := []; var here := -1; var pi := -1; var line := PackedVector3Array(); var only := false; var info := []
+static func pick(ww: World, l: Array, at: int, look := false) -> int:
+	if not UI.auto.is_empty(): var a = UI.auto.pop_front(); return a if a is int else -1
+	var m := MapView.new(); m.w = ww; m.picks = l; m.here = at; m.only = look; m.set_meta("covers", true); UI._open(m); Au.play("open"); await m.done; UI._close(m); return m.pi if not look and m.info.has("go") else -1
+func _paint_picks(used: Array) -> void:
+	var o := over_ui; if line.size() > 1: var wl := PackedVector2Array(); for q in line: wl.append(town_pt(q)); Gps.draw(o, wl, PackedVector2Array(), UI.ACID, 6.0)
+	for i in picks.size(): used.append(Rect2(town_pt(picks[i].p) - Vector2(13, 13), Vector2(26, 26)))
+	for i in picks.size():
+		var p := town_pt(picks[i].p); var hot := i == pi; if i == here: o.draw_arc(p, 17 + sin(t * 4.0) * 1.5, 0, TAU, 32, Gps.GOAL, 3.0, true)
+		TownMap.icon(o, "bus", p, 12.0 if not hot else 15.0, Color.WHITE if not hot else UI.INK, Color("1f5f96") if not hot else UI.ACID); _name(p, str(picks[i].nm).to_upper() if i != here else "YOU ARE HERE", 15, 14, used, hot, picks[i].out.x > .5)
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP; TownMap.make(w.town); Nation.make(); if not TownMap.seen_tx: TownMap.load_seen()
 	var p := w.outside_pos(); c[TOWN] = Vector2(p.x, p.z); c[UK] = Nation.at("weymouth") + Vector2(20, -30); cw = c.duplicate(); k[UK] = 2.6; kw = k.duplicate()
@@ -21,6 +32,7 @@ func _ready() -> void:
 	over_ui = Control.new(); over_ui.set_anchors_preset(Control.PRESET_FULL_RECT); over_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; over_ui.draw.connect(_paint); add_child(over_ui)
 	for i in 2:
 		var b := UI.Btn.new(["WEYMOUTH", "UNITED KINGDOM"][i]); b.big = 23; b.pressed.connect(func(): Au.play("tick"); _level(i)); add_child(b); tabs.append(b)
+	find = UI.Btn.new("FIND A PLACE"); find.big = 22; find.pressed.connect(_find); add_child(find)
 	go = UI.Btn.new("SET MARKER"); go.big = 22; go.col = UI.ACID; go.visible = false; go.pressed.connect(_mark); add_child(go)
 	UI._back(self, func(): done.emit()); _sheet(); _count()
 
@@ -45,7 +57,7 @@ func area() -> Rect2: return TownMap.R if lv == TOWN else Nation.KM
 func pt(v: Vector2) -> Vector2: return size * .5 + (v - c[lv]) * k[lv]
 func un(p: Vector2) -> Vector2: return c[lv] + (p - size * .5) / k[lv]
 func town_pt(p: Vector3) -> Vector2: return pt(Vector2(p.x, p.z))
-func _lim() -> Vector2: return Vector2(.62, 4.2) if lv == TOWN else Vector2(maxf(.5, size.y / Nation.KM.size.y * .92), 7.0)
+func _lim() -> Vector2: return Vector2(.62, 6.0) if lv == TOWN else Vector2(maxf(.5, size.y / Nation.KM.size.y * .92), 7.0)
 func _zoom(f: float, at: Vector2) -> void:
 	var l := _lim(); var o: float = kw[lv]; var n := clampf(o * f, l.x, l.y)
 	if lv == TOWN and o * f < l.x: over += 1.0 - f
@@ -74,11 +86,16 @@ func _input(e: InputEvent) -> void:
 			pd = d; moved = 99
 
 func _tap(p: Vector2) -> void:
+	if not picks.is_empty():
+		var n := -1; var nd := 46.0; for i in picks.size(): var d := town_pt(picks[i].p).distance_to(p); if d < nd and i != here: nd = d; n = i
+		if n < 0 or n == pi: return
+		pi = n; card = 0.0; sel = "#stop"; Au.play("ok"); w.buses.ride_way(here, pi); line = w.buses.way.duplicate(); info = [ceilf(3.0 + w.buses.cum[-1] / 26.0)]; return
 	var b := ""; var bd := 38.0
 	if lv == TOWN:
 		for id in w.town.places:
 			if not TownMap.KIND.has(id) or not TownMap.known(w.town.places[id].pos): continue
 			var d := town_pt(w.town.places[id].pos).distance_to(p); if d < bd: bd = d; b = id
+		if k[TOWN] >= 2.4: for q in w.town.shops: if q.k != "empty" and TownMap.known(q.pos): var d := town_pt(q.pos).distance_to(p) + 2.0; if d < minf(bd, 26.0): bd = d; b = "@" + q.uid
 		var g := w.goal_mark(); var o := w.own_mark()
 		if o != Vector3.INF and (town_pt(o) + Vector2(0, -10)).distance_to(p) < 30.0: G.s.flags.erase("wp"); G.s.flags.erase("gps"); sel = ""; Au.play("back"); UI.toast("Your marker is off the map"); return
 		if g != Vector3.INF and town_pt(g).distance_to(p) <= minf(26.0, bd + 1.0): b = "#goal"
@@ -87,9 +104,27 @@ func _tap(p: Vector2) -> void:
 		for id in Nation.TOWNS: if Nation.been(id): var d := pt(Nation.at(id)).distance_to(p); if d < bd: bd = d; b = id
 	if b != sel: card = 0.0
 	sel = b; Au.play("ok")
+func _at(id: String) -> Dictionary: ## a place, or one of the small shops
+	if not id.begins_with("@"): return w.town.places[id]
+	for q in w.town.shops: if q.uid == id.substr(1): return q
+	return w.town.shops[0]
+## Everything you know of, nearest first, sorted by what you are after
+func _find() -> void:
+	const SORT := [["FOOD AND DRINK", ["bakery", "pizza", "curry", "icecream", "sweets", "butcher", "grocer", "kipper", "kiosk", "costless", "chippy", "cafe", "kebab", "pub", "offie", "club", "bar"]], ["CLOTHES AND LOOKS", ["shoes", "hair", "tattoo", "clothes", "barber", "optician"]], ["FOR THE FLAT", ["white", "brown", "secondhand", "charity", "furniture", "diy", "hardware", "antiques", "gallery", "flowers", "storage"]], ["GETTING ABOUT", ["cycles", "station", "travel", "dealer", "haulage"]], ["GOOD FOR YOU", ["college", "library", "gym", "hospital", "chemist", "books", "park"]], ["MONEY AND WORK", ["bank", "jobs", "law", "estate", "tech", "pawn", "bookies", "casino"]], ["THE REST", []]]
+	while true:
+		var i := await UI.menu("Find a place", SORT.map(func(q): return {t = q[0]}), {w = .5, sub = "Drops your pin and draws the way there"}); if i < 0: return
+		var l := []; var me := w.outside_pos(); var all := []; for q in SORT: all.append_array(q[1])
+		for id in w.town.places: if TownMap.KIND.has(id) and TownMap.known(w.town.places[id].pos) and (id in SORT[i][1] or (SORT[i][1].is_empty() and not id in all)): l.append([id, w.town.places[id]])
+		for q in w.town.shops: if q.k != "empty" and TownMap.known(q.pos) and (q.k in SORT[i][1] or (SORT[i][1].is_empty() and not q.k in all)): l.append(["@" + str(q.uid), q])
+		l.sort_custom(func(a, b): return a[1].pos.distance_squared_to(me) < b[1].pos.distance_squared_to(me)); l = l.slice(0, 24)
+		var j := await UI.menu((SORT[i][0] as String).capitalize(), l.map(func(q): var kk: String = str(q[1].k) if q[1].has("k") else str(q[0]); return {t = q[1].name, sub = ("Open now" if w.open_now(kk) else "Shut just now") if not World.hrs(kk).is_empty() else "", right = "%d m" % int(q[1].pos.distance_to(me))}), {w = .5}); if j < 0: continue
+		sel = l[j][0]; var p: Vector3 = l[j][1].pos; cw[TOWN] = Vector2(p.x, p.z); kw[TOWN] = maxf(kw[TOWN], 1.8); card = 0.0; _mark(); return
 func _mark() -> void:
+	if sel == "#stop":
+		if only: return
+		info.append("go"); Au.play("good"); done.emit(); return
 	if sel == "#goal": G.s.flags.gps = "goal"; UI.toast("Route set to your goal", Gps.GOAL); return
-	if lv == TOWN and sel != "": var q: Vector3 = w.town.places[sel].pos; G.s.flags.wp = [q.x, q.z]; G.s.flags.gps = "own"; UI.toast("Marked: " + str(w.town.places[sel].name))
+	if lv == TOWN and sel != "": var q: Vector3 = _at(sel).pos; G.s.flags.wp = [q.x, q.z]; G.s.flags.gps = "own"; UI.toast("Marked: " + str(_at(sel).name))
 
 func _process(d: float) -> void:
 	t += d; open_t = minf(1.0, open_t + d * 1.9); fade = maxf(0.0, fade - d * 3.0); card = minf(1.0, card + d * 5.0); over = maxf(0.0, over - d * .4)
@@ -97,8 +132,12 @@ func _process(d: float) -> void:
 	var a := area(); cw[lv] = cw[lv].clamp(a.position, a.end); var e := 1.0 - exp(-d * 11.0); k[lv] = lerpf(k[lv], kw[lv], e); c[lv] = c[lv].lerp(cw[lv], e)
 	var m: ShaderMaterial = fog.material; m.set_shader_parameter("c", (c[lv] - a.position) / a.size); m.set_shader_parameter("span", size / k[lv] / a.size); m.set_shader_parameter("px", size); m.set_shader_parameter("t", t); m.set_shader_parameter("open", 1.0 - pow(1.0 - open_t, 3) if fade <= 0 else 1.0 - fade * .55)
 	var mg := UI.margin(); var x := mg
-	for i in 2: var b: UI.Btn = tabs[i]; b.size = Vector2(UI.F_TITLE.get_string_size(b.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 74, 50); b.position = Vector2(x, 92); b.col = UI.ACID if i == lv else UI.PAPER; x += b.size.x - 6; b.queue_redraw()
-	go.visible = lv == TOWN and sel != ""; go.t = "GUIDE ME" if sel == "#goal" else "SET MARKER"; go.col = Gps.GOAL if sel == "#goal" else UI.ACID; go.size = Vector2(196, 50); go.position = Vector2(mg + 18, size.y - 74); over_ui.queue_redraw()
+	for i in 2: var b: UI.Btn = tabs[i]; b.visible = picks.is_empty(); b.size = Vector2(UI.F_TITLE.get_string_size(b.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 74, 50); b.position = Vector2(x, 92); b.col = UI.ACID if i == lv else UI.PAPER; x += b.size.x - 6; b.queue_redraw()
+	find.visible = lv == TOWN and picks.is_empty(); find.size = Vector2(212, 50); find.position = Vector2(size.x - 212 - mg * .7, size.y - 74)
+	go.visible = lv == TOWN and sel != ""; go.visible = go.visible and not only
+	if sel == "#stop": go.t = "GET OFF HERE"; go.col = UI.ACID
+	else: go.t = "GUIDE ME" if sel == "#goal" else "SET MARKER"; go.col = Gps.GOAL if sel == "#goal" else UI.ACID
+	go.size = Vector2(196, 50); go.position = Vector2(mg + 18, size.y - 74); over_ui.queue_redraw()
 
 func _tx(f: Font, p: Vector2, s: String, z: int, col := UI.PAPER, o := 0) -> void:
 	if o: over_ui.draw_string_outline(f, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, o, Color(0, 0, 0, .92 * col.a))
@@ -117,11 +156,11 @@ func _paint() -> void:
 	if lv == TOWN: _paint_town()
 	else: _paint_uk()
 	# heading, in the same black slabs as the street view
-	var ti := "TOWN MAP" if lv == TOWN else "THE COUNTRY"; UI.bar(o, Rect2(0, 24, (mg + _w(UI.F_TITLE, ti, 38) + 40) * ez, 56), Color(0, 0, 0, .97), 1, UI.ACID); UI.ransom(o, ti, Vector2(mg, 66), 38, 5, [UI.PAPER], clampf(t * 3.0, 0, 1))
+	var ti := ("WHERE TO?" if not only else "TOWN LOOP") if not picks.is_empty() else "TOWN MAP" if lv == TOWN else "THE COUNTRY"; UI.bar(o, Rect2(0, 24, (mg + _w(UI.F_TITLE, ti, 38) + 40) * ez, 56), Color(0, 0, 0, .97), 1, UI.ACID); UI.ransom(o, ti, Vector2(mg, 66), 38, 5, [UI.PAPER], clampf(t * 3.0, 0, 1))
 	var sw := _w(UI.F_BOLD, stat, 18); UI.bar(o, Rect2(0, 148, (mg + sw + 26) * ez, 28), Color(0, 0, 0, .90), 1); _tx(UI.F_BOLD, Vector2(mg, 168), stat, 18, Color(UI.ACID, ez))
 	if sel != "": _card()
 	else:
-		var tip := "TAP ANYWHERE TO DROP YOUR PIN, TAP THE PIN TO REMOVE IT" if lv == TOWN else "ROADS AND TOWNS APPEAR AS YOU REACH THEM"; UI.bar(o, Rect2(0, s.y - 56, mg + _w(UI.F_BOLD, tip, 18) + 30, 32), Color(0, 0, 0, .92), 1, UI.ACID); _tx(UI.F_BOLD, Vector2(mg, s.y - 34), tip, 18)
+		var tip := "TAP THE STOP YOU WANT" if not picks.is_empty() else "TAP ANYWHERE TO DROP YOUR PIN, TAP THE PIN TO REMOVE IT" if lv == TOWN else "ROADS AND TOWNS APPEAR AS YOU REACH THEM"; UI.bar(o, Rect2(0, s.y - 56, mg + _w(UI.F_BOLD, tip, 18) + 30, 32), Color(0, 0, 0, .92), 1, UI.ACID); _tx(UI.F_BOLD, Vector2(mg, s.y - 34), tip, 18)
 
 func _paint_town() -> void:
 	var o := over_ui; var tw := w.town; var used := []; var me := town_pt(w.outside_pos()); used.append(Rect2(me - Vector2(18, 18), Vector2(36, 36))); var zoom := smoothstep(.8, 2.6, k[TOWN]); var r := lerpf(9.0, 13.0, zoom); var ids := []
@@ -133,6 +172,10 @@ func _paint_town() -> void:
 		Gps.draw(o, wl, PackedVector2Array(), Gps.GOAL if w.to_goal() else UI.ACID, 6.0)
 	for id in ids: var p := town_pt(tw.places[id].pos); used.append(Rect2(p - Vector2(r, r), Vector2(r, r) * 2))
 	for id in ids: var p := town_pt(tw.places[id].pos); if k[TOWN] > 1.05 or id == sel: _name(p, str(tw.places[id].name).to_upper(), 15, r, used, id == sel, tw.places[id].out.x > .5)
+	if not picks.is_empty(): _paint_picks(used)
+	for q in tw.shops if picks.is_empty() else []: # the little ones, once you are close enough to read them
+		var p := town_pt(q.pos); var hot: bool = sel == "@" + q.uid; if q.k == "empty" or not TownMap.known(q.pos) or (k[TOWN] < 2.4 and not hot) or not Rect2(-40, -40, size.x + 80, size.y + 80).has_point(p) or (used.any(func(u): return u.grow(7.5).has_point(p)) and not hot): continue
+		used.append(Rect2(p - Vector2(8, 8), Vector2(16, 16))); TownMap.shop_icon(o, q.k, p, 8.5 if not hot else 12.0, hot); if k[TOWN] > 3.0 or hot: _name(p, str(q.name).to_upper(), 13 if not hot else 15, 9, used, hot, q.out.x > .5)
 	for id in G.s.props: var b: Dictionary = tw.buildings[int(id)]; TownMap.icon(o, "home", town_pt(b.door), r * .85, Color.WHITE, UI.BLUE)
 	for id in ids: var p := town_pt(tw.places[id].pos); var q := r * (1.25 + .06 * sin(t * 5.0)) if id == sel else r; TownMap.icon(o, TownMap.KIND[id], p, q, Color.WHITE if id != sel else UI.INK, Color.BLACK if id != sel else UI.ACID)
 	for e in Motors.keys(): var p := town_pt(Vector3(e.x, 0, e.z)); o.draw_circle(p, r + 2.0, Color.WHITE, true, -1, true); o.draw_circle(p, r, Color("20507a"), true, -1, true); Icons.put(o, "key", p, r * .68); if k[TOWN] > 1.3: _name(p, str(e.nm).to_upper(), 14, r, used, false)
@@ -155,10 +198,11 @@ func _paint_uk() -> void:
 
 func _card() -> void: # what you know about the place you tapped
 	var o := over_ui; var mg := UI.margin(); var e := 1.0 - pow(1.0 - card, 3); var ti := ""; var l1 := ""; var l2 := ""
-	if sel == "#goal": var g: Array = G.goal(G.s.track); ti = str(g[2]).to_upper(); l1 = "YOUR GOAL"; l2 = str(g[3])
+	if sel == "#stop": ti = str(picks[pi].nm).to_upper(); l1 = "%d MINUTES ON THE BUS" % int(info[0]); l2 = w.town.street_at(picks[pi].p)
+	elif sel == "#goal": var g: Array = G.goal(G.s.track); ti = str(g[2]).to_upper(); l1 = "YOUR GOAL"; l2 = str(g[3])
 	elif lv == TOWN:
-		var pl: Dictionary = w.town.places[sel]; ti = str(pl.name).to_upper(); l2 = "%d m from you, %s" % [int(pl.pos.distance_to(w.outside_pos())), w.town.street_at(pl.pos)]
-		if not World.hrs(sel).is_empty(): var h: Array = World.hrs(sel); l1 = "%s   %02d:00 TO %02d:00" % ["OPEN" if w.open_now(sel) else "SHUT", h[0], int(h[1]) % 24]
+		var pl: Dictionary = _at(sel); var kk: String = str(pl.k) if pl.has("k") else sel; ti = str(pl.name).to_upper(); l2 = "%d m from you, %s" % [int(pl.pos.distance_to(w.outside_pos())), w.town.street_at(pl.pos)]
+		if not World.hrs(kk).is_empty(): var h: Array = World.hrs(kk); l1 = "%s   %02d:00 TO %02d:00" % ["OPEN" if w.open_now(kk) else "SHUT", h[0], int(h[1]) % 24]
 		else: l1 = "ALWAYS OPEN"
 	else: var T: Array = Nation.TOWNS[sel]; ti = T[0].to_upper(); l1 = KIND_UK[T[3]] + ("   YOU ARE HERE" if sel == "weymouth" else "   %d MILES" % Nation.miles("weymouth", sel)); l2 = T[5]
 	var ww := maxf(maxf(_w(UI.F_TITLE, ti, 30), _w(UI.F_BODY, l2, 19)), 210.0) + 76; var h := 116.0 + (56.0 if lv == TOWN else 0.0); var x := (mg + ww) * (e - 1.0); var y := size.y - h - 14
