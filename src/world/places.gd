@@ -6,7 +6,7 @@ var T: Town
 const PLAT := "c2b8a8"
 
 func lay(b: Backs) -> void: ## before the yards are filled in, so they keep clear
-	B = b; T = b.T; B.r.seed = 7171; railway(T.lots[Vector2i(2, 1)]); dealer(T.lots[Vector2i(0, 1)]); diy(T.lots[Vector2i(1, 2)]); fuel(T.lots[Vector2i(1, 2)]); hospital(T.lots[Vector2i(0, 3)]); college(T.lots[Vector2i(2, 2)])
+	B = b; T = b.T; B.r.seed = 7171; railway(T.lots[Vector2i(2, 1)]); dealer(T.lots[Vector2i(0, 1)]); diy(T.lots[Vector2i(1, 2)]); fuel(T.lots[Vector2i(1, 2)]); hospital(T.lots[Vector2i(0, 3)]); college(T.lots[Vector2i(2, 2)]); way_in(Town.MOUTHS[6], Vector3.BACK, 18.6, "P")
 func finish() -> void: B.r.seed = 8118; walls()
 func u(nm: String, p: Vector3, f := Vector3.FORWARD, sz := Vector3.ZERO, shade := 0.0) -> void: ## put it, make it solid, give it a soft shadow
 	B.put(nm, p, f)

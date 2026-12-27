@@ -111,7 +111,7 @@ func street_at(p: Vector3) -> String: ## name of the road you are on or nearest 
 const PADS := [[-20.0, -4.0], [16.0, 30.0], [68.6, 88.6], [112.0, 126.0]] # stone build-outs on the west side of St. Mary Street
 const PADW := 3.3
 ## Where cars cross the pavement into a car park: x, z, wide, deep. Nothing is ever stood, parked or planted here.
-const MOUTHS := [Rect2(-107.8, -122.4, 5.6, 7.4), Rect2(-107.8, -72.4, 5.6, 7.4), Rect2(-97.6, -161.6, 5.6, 7.4), Rect2(-253.7, -237.4, 7.4, 5.6), Rect2(-207.8, -15.0, 5.6, 7.4), Rect2(-207.8, 27.6, 5.6, 7.4)]
+const MOUTHS := [Rect2(-107.8, -122.4, 5.6, 7.4), Rect2(-107.8, -72.4, 5.6, 7.4), Rect2(-97.6, -161.6, 5.6, 7.4), Rect2(-253.7, -237.4, 7.4, 5.6), Rect2(-207.8, -15.0, 5.6, 7.4), Rect2(-207.8, 27.6, 5.6, 7.4), Rect2(-22.6, 142.2, 6.0, 5.6)]
 static func mouth(p: Vector3) -> bool:
 	for m: Rect2 in MOUTHS: if m.has_point(Vector2(p.x, p.z)): return true
 	return false

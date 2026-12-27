@@ -10,6 +10,7 @@ _u, _f, _z = ct.POINTER(ct.c_uint), ct.POINTER(ct.c_float), ct.c_size_t; SIMP = 
 SIMP.argtypes = [_u, _u, _z, _f, _z, _z, _f, _z, _f, _z, ct.POINTER(ct.c_ubyte), _z, ct.c_float, ct.c_uint, _f]
 ABS, PRUNE, PERM = 4, 8, 32
 LEAF = 7
+PIC = [.25] # how much a slipped picture matters; cars are painted from one sheet, so for them it matters a lot
 STEPS = (.006, .018, .045, .11, .25) # metres
 def one(V, at, wt, F, err, lock=None):
     q = lambda x, t: x.ctypes.data_as(t); p = np.ascontiguousarray(V, 'f4'); a = np.ascontiguousarray(at, 'f4'); w = np.ascontiguousarray(wt, 'f4'); I = np.ascontiguousarray(F.ravel(), 'u4'); out = np.zeros(len(I), 'u4'); r = ct.c_float()
@@ -26,7 +27,7 @@ def levels(V, N, C, U, K, F): # C 0..1 colours (any width), K whole numbers that
     kind = K[:, 0]; sign = (kind == 6) | (kind == 4) | (kind == 5) # pictures: their mapping must hold
     out, last = [], len(F); K = rank(K); leaf = (kind[F] == LEAF).all(1); L_, F = F[leaf], F[~leaf]
     for e in STEPS:
-        at = np.c_[N, C, U, K]; wt = np.r_[np.full(3, e * .55), np.full(C.shape[1], e * 3.), np.full(2, e * .25), np.full(1, max(1., e * 9))]
+        at = np.c_[N, C, U, K]; wt = np.r_[np.full(3, e * .55), np.full(C.shape[1], e * 3.), np.full(2, e * PIC[0] if PIC[0] < 1 else PIC[0]), np.full(1, max(1., e * 9))]
         lock = np.where(sign, 1, 0).astype('u1') if sign.any() else None
         T = one(V, at, wt, F, e, lock) if len(F) else F; T = np.r_[T, leaves(V, L_, e)].astype('<i4') if len(L_) else T
         if len(T) == 0: T = np.r_[F, L_][:1].astype('<i4') # nothing left worth drawing
@@ -49,5 +50,5 @@ def patch(path):
     j = json.dumps(J, separators=(',', ':')).encode(); open(path, 'wb').write(struct.pack('<I', len(j)) + j + b''.join(blobs)); print(os.path.basename(path), round(len(f) / 1e6, 2), '->', round((off + len(j)) / 1e6, 2), 'MB'); return a0
 if __name__ == '__main__':
     for nm in sys.argv[1:] or ['shops', 'inside', 'bits', 'backs', 'rail', 'rooms', 'cars', 'kit']:
-        r = patch(A + ('town/' if nm == 'kit' else 'street/') + nm + '.bin')
+        PIC[0] = 7. if nm == 'cars' else .25; r = patch(A + ('town/' if nm == 'kit' else 'street/') + nm + '.bin')
         for q, l in r.items(): l.sort(key=lambda x: -x[1]); print('  ', q, ' | '.join('%s %d>%s' % (k, n, '>'.join(map(str, t))) for k, n, t in l[:7]))

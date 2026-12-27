@@ -375,11 +375,20 @@ func m_orchard(R: Rect2) -> void:
 			if (i + j) % 3 != 2: tree(Vector3(R.position.x + (i + .5) * R.size.x / nx, 0, R.position.y + (j + .5) * R.size.y / nz), r.randf_range(.65, .9))
 	var c := _mid(R); put("b:picnic", c + Vector3(1.8, 0, 2.6)); solid(c + Vector3(1.8, 0, 2.6), Vector3(1.7, .8, 1.5)); put("b:polytunnel", c + Vector3(-R.size.x * .3, 0, R.size.y * .5 - 4.2)); solid(c + Vector3(-R.size.x * .3, 0, R.size.y * .5 - 4.2), Vector3(3.0, 2, 6)); for i in 3: put("b:coop", c + Vector3(-3 + i * 3.4, 0, -R.size.y * .5 + 1.6), Vector3.BACK)
 	tufts(R.grow(-1.0), 44); spots.append([c + Vector3(.4, 0, -2.0), Vector3.FORWARD, "harvest"])
-func m_delivery(R: Rect2) -> void: # behind the shops
-	ground(R, .024, 4, "85827d"); var c := _mid(R)
-	for i in int(R.size.y / 4.4): var p := Vector3(R.end.x - 1.4, 0, R.position.y + 2.4 + i * 4.4); var nm: String = pick(["b:eurobin", "b:pallets", "b:crates", "b:boxes", "s:rollcage", "b:kegs"]); put(nm, p, Vector3.LEFT); solid(p, Vector3(1.2, 1.1, 1.3)); soft(p, 1.9)
-	for i in 3: parks.append([c + Vector3(-R.size.x * .25 + i * R.size.x * .22, 0, -R.size.y * .22 + i * 5.0), Vector3.FORWARD])
-	put("s:trolleys", c + Vector3(-R.size.x * .4, 0, R.size.y * .3)); put("b:trolley_d", c + Vector3(1, 0, R.size.y * .36)); spots.append([c + Vector3(R.size.x * .5 - 3.0, 0, 2), Vector3.RIGHT, "smoke"]); cats.append(c + Vector3(R.size.x * .4, 0, -4))
+func m_delivery(R: Rect2) -> void: # behind the shops: a lane for the vans, a small car park, and a garden the neighbours keep
+	ground(R, .024, 4, "85827d"); var L := R.end.x - 9.0; var c := _mid(R)
+	for i in int(R.size.y / 3.1): var p := Vector3(R.end.x - 1.2, 0, R.position.y + 1.8 + i * 3.1); var nm: String = pick(["b:eurobin", "b:pallets", "b:crates", "b:boxes", "s:rollcage", "b:kegs", "b:binbags", "s:lowcage"]); put(nm, p, Vector3.LEFT, Vector3.ONE, r.randf_range(-.16, .16)); solid(p, Vector3(1.2, 1.1, 1.3)); soft(p, 1.9)
+	for i in 2: parks.append([Vector3(L - .2, 0, R.position.y + 6.0 + i * 17.0), Vector3.FORWARD, "van", ["f4f1ea", "3a6a8a"][i]])
+	for i in 9: var p := Vector3(L + 1.6, .05, R.position.y + 3.0 + i * 3.4); ground(Rect2(p.x, p.z, .10, 2.0), .05, 9, "e9d79a")
+	var Q := Rect2(R.position.x + .4, R.position.y + .4, L - 2.6 - R.position.x, 16.6); bays(Q, false, .78); put("r:paym", Vector3(Q.end.x + .5, 0, Q.position.y + 3.0), Vector3.LEFT); solid(Vector3(Q.end.x + .5, 0, Q.position.y + 3.0), Vector3(.5, 1.6, .5)); put("r:flood", Vector3(Q.end.x + .5, 0, Q.end.y - .4)); solid(Vector3(Q.end.x + .5, 0, Q.end.y - .4), Vector3(.4, 5, .4))
+	var W := Rect2(Q.position.x, Q.end.y + 1.0, Q.size.x, R.end.y - Q.end.y - 1.4); var w := _mid(W); ground(W, .030, 0, "6f9f50"); ground(Rect2(W.position.x, w.z - .7, W.size.x, 1.4), .038, 9, "cfc1a4"); ring(W, "b:picket", .9, 4, 2.0)
+	for i in 6:
+		for s: float in [-1.0, 1.0]: var p := Vector3(W.position.x + 4.0 + i * (W.size.x - 8.0) / 5.0, 0, w.z + s * 2.6); if absf(p.x - w.x) < 2.0: continue
+		else: put(["b:bed_veg", "b:bed_bean", "b:bed_flow"][(i + int(s)) % 3], p, Vector3(0, 0, -s)); solid(p, Vector3(2.0, .5, 1.1))
+	for q: Array in [["b:greenhouse", 4.0, -1.0, Vector3(2.0, 2.2, 2.6)], ["b:shed_g", -5.0, -1.0, Vector3(2.0, 2.2, 1.8)], ["b:picnic", -9.5, 1.0, Vector3(1.7, .8, 1.5)], ["b:compost", 9.0, 1.0, Vector3(1.4, .9, 1.2)]]: var p := Vector3((W.position.x if q[1] > 0 else W.end.x) + q[1], 0, w.z + q[2] * (W.size.y * .5 - 1.7)); put(q[0], p, Vector3(0, 0, -q[2])); solid(p, q[3]); soft(p, 2.6)
+	for q: Array in [[.32, -1.0, .8], [.55, 1.0, 1.0], [.78, 1.0, .75], [.16, 1.0, .85]]: tree(Vector3(W.position.x + W.size.x * q[0], 0, w.z + q[1] * (W.size.y * .5 - 1.6)), q[2])
+	put("s:bench", w + Vector3(0, 0, -1.9), Vector3.BACK); solid(w + Vector3(0, 0, -1.9), Vector3(1.7, .8, .6)); put("b:noticeboard", Vector3(W.end.x + .7, 0, w.z + 2.4), Vector3.RIGHT); tufts(W.grow(-.8), 40)
+	spots.append([Vector3(W.position.x + 4.0, 0, w.z + 1.3), Vector3.BACK, "harvest"]); spots.append([Vector3(R.end.x - 3.2, 0, c.z + 2), Vector3.RIGHT, "smoke"]); spots.append([Vector3(L + 2.4, 0, R.position.y + 9.6), Vector3.LEFT, "talk"]); cats.append(Vector3(R.end.x - 3.0, 0, c.z - 4)); cats.append(w + Vector3(6, 0, 1))
 func m_beer(R: Rect2) -> void: # pub garden
 	ground(R, .024, 0, "64994e"); ring(R, "b:fence_b", 1.8, 2, 2.4); var c := _mid(R)
 	for i in int(R.size.x / 4.4): for j in int(R.size.y / 5.0): var p := Vector3(R.position.x + 2.6 + i * 4.4, 0, R.position.y + 3.0 + j * 5.0); put("b:picnic" if (i + j) % 3 else "b:patio", p); solid(p, Vector3(1.7, .8, 1.5)); if (i * 3 + j) % 4 == 0: spots.append([p + Vector3(0, 0, 1.5), Vector3.FORWARD, "talk"])
@@ -425,6 +434,7 @@ func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the 
 			for q in nw: if fl > 1 or q > 0: put("b:backwin_o" if r.randf() < .14 else "b:backwin", B + side * ((q + .5) / nw - .5) * (b.w - .8) + Vector3(0, .95 + fl * 2.9 + .62, 0), back, Vector3(.78, 1.05, 1))
 		if b.h > 8 and r.randf() < .45: put("b:escape", B - side * .2, back, Vector3(-1, 1, 1) if false else Vector3.ONE)
 		elif r.randf() < .7: put("b:vent", B - side * (b.w * .5 - .8), back)
+		if shut.any(func(m: Rect2): return m.grow(1.4).has_point(Vector2(B.x, B.z) + Vector2(back.x, back.z) * 1.2)): continue
 		if r.randf() < .8: var p := B + back * .9 - side * r.randf_range(.2, b.w * .3); var nm: String = pick(["b:eurobin", "b:crates", "b:boxes", "b:acunit", "b:pallets", "b:binbags"]); put(nm, p, back); solid(p, Vector3(1.3, 1.0, .9), back); soft(p, 1.8)
 
 ## Things going on around town: you come across them, nobody announces them.
