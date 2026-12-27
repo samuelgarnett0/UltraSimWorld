@@ -1218,15 +1218,7 @@ func _outskirts() -> void:
 		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -388 - rng.randf() * 60) if side == 0 else (Vector3(-344 - rng.randf() * 60, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 352 + rng.randf() * 46))
 		var ts := rng.randf_range(1.3, 2.4); if side != 2 or absf(p.x) > 34.0: _tree(c(p).t, p, ts)
 	# rolling hills with a chalk gull, and an island over the water
-	var hm := MK.new()
-	for h in [[-640, -560, 420, 95, "5a9048"], [-250, -780, 460, 120, "4f8648"], [150, -700, 330, 80, "68a052"], [-760, -120, 330, 105, "639b4e"], [-740, 320, 360, 85, "548c4a"]]:
-		var rr := []
-		for i in 9: var a := i / 8.0 * PI * .5; rr.append({c = Vector3(h[0], sin(a) * h[3] - 6, h[1]), rx = maxf(cos(a) * h[2], .1), rz = maxf(cos(a) * h[2] * .7, .1)})
-		var cc := Color(h[4]); hm.loft(rr, 26, func(i, j): return cc.lightened(.05 * ((i + j) % 2)))
-	for i in 2: # chalk gull on the hill
-		var s := -1.0 if i == 0 else 1.0
-		var o := Vector3(-395, 74, -372); hm.kind = 0
-		hm.strand([o, o + Vector3(18 * s, 13, -6), o + Vector3(44 * s, 6, -2)], 4.5, 1.0, .5, Color("fdfaf0"), 5, Vector3(1, 1, 1))
+	Downs.build(self); var hm := MK.new()
 	var isl := []
 	for a in [[-260.0, 10, 4], [-200.0, 60, 34], [-60.0, 95, 62], [80.0, 90, 48], [200.0, 70, 24], [280.0, 20, 5]]: isl.append({c = Vector3(900 + a[0] * .5, a[2] * .4 - 4, 950 + a[0]), rx = a[1], rz = a[2] * .6, u = Vector3(.9, 0, -.45).normalized(), v = Vector3.UP, e = .8})
 	hm.loft(isl, 14, func(_i, j): return Color("6f8f6a") if j > 1 and j < 6 else Color("a99e8a"))

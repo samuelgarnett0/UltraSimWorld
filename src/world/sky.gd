@@ -108,7 +108,7 @@ func apply(hour: float, focus: Vector3, full := true) -> void:
 	sun.look_at_from_position(focus + dir * 40.0, focus, Vector3.UP)
 	sun.light_color = mx.call(4).lerp(Color("c8d0e8"), g * .8); sun.light_energy = lerpf(a[5], b[5], t) * lerpf(1.0, .45, g)
 	env.ambient_light_color = mx.call(6).lerp(Color("8a94b8"), g * .4 * (1.0 - night)); env.ambient_light_energy = lerpf(a[7], b[7], t) * lerpf(1.0, 1.15, g)
-	env.fog_light_color = mx.call(3).lerp(mx.call(2), .45).lerp(grey, g * .8); env.fog_depth_begin = lerpf(lerpf(28, 40, night), 8, g); env.fog_depth_end = lerpf(lerpf(520, 800, night), 220, g)
+	env.fog_light_color = mx.call(3).lerp(mx.call(2), .45).lerp(grey, g * .8); env.fog_depth_begin = lerpf(lerpf(28, 40, night), 8, g); env.fog_depth_end = lerpf(lerpf(520, 800, night), 220, g); Downs.air(env.fog_light_color, lerpf(.52, .95, g))
 	if indoor:
 		var dk := smoothstep(.3, .9, night); sun.light_energy = lerpf(.95, .22, dk); sun.light_color = Color("fff0d8").lerp(Color("9fb8e0"), dk); sun.look_at_from_position(focus + Vector3(-6.0, 10, 1.6), focus, Vector3.UP); env.ambient_light_color = Color("b9c6d2").lerp(Color("6f7fa6"), dk); env.ambient_light_energy = lerpf(.92, .74, dk); night = 0.0
 		env.background_mode = Environment.BG_COLOR; env.background_color = Color("0b1029"); env.fog_enabled = false
