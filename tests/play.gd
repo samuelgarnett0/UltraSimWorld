@@ -667,7 +667,7 @@ func t_bus() -> void: # wait, board, choose a stop, ride, get off; missed buses;
 	for q in B.stops: names[q.nm] = true; ok(q.bay.distance_to(q.p) < 9.0 and absf((q.bay - q.p).dot(q.out)) < 3.2, "bus: pulls in at the kerb", [q.nm, q.bay, q.p])
 	ok(names.size() == B.stops.size(), "bus: every stop has its own name"); var bad := []; var ed := []
 	for a in w.town.nodes.size():
-		for b: int in w.town.tadj[a]: if a < b: ed.append([w.town.nodes[a], w.town.nodes[b]])
+		for b: int in w.town.tadj[a]: if a < b or not a in w.town.tadj[b]: ed.append([w.town.nodes[a], w.town.nodes[b]])
 	for i in B.stops.size(): # it can get from anywhere to anywhere, on the road, without a jump
 		var j: int = (i * 7 + 3) % B.stops.size(); if j == i: continue
 		B.ride_way(i, j); var worst := 0.0; var off := 0.0; for k in range(1, B.way.size()): worst = maxf(worst, B.way[k].distance_to(B.way[k - 1]))

@@ -311,7 +311,12 @@ func _link(a: Vector3, b: Vector3, quiet := false) -> void:
 	adj[i].append(j); adj[j].append(i)
 	if not quiet: tadj[i].append(j); tadj[j].append(i)
 
-func _road(a: Vector3, b: Vector3, hwid := HW, trim0 := HW, trim1 := HW, style := -1) -> void:
+## How each road has been looked after: 0 just resurfaced, 1 cracked, patched and full of holes.
+static func worn(a: Vector3, b: Vector3) -> float:
+	var m := (a + b) * .5; if m.x > 100.0: return .05
+	if m.distance_to(Vector3(-190, 0, -290)) < 75.0: return .95 # the end of town where he lives
+	return [.0, .25, .45, .7, .15, .55, .9, .35][absi(hash([roundi(m.x / 30.0) if absf(a.x - b.x) < 1.0 else 77, roundi(m.z / 30.0) if absf(a.z - b.z) < 1.0 else 55])) % 8]
+func _road(a: Vector3, b: Vector3, hwid := HW, trim0 := HW, trim1 := HW, style := -1, way := false) -> void:
 	var d := (b - a).normalized(); var s := Vector3(d.z, 0, -d.x) * hwid
 	var p := a + d * trim0; var q := b - d * trim1
 	var L := p.distance_to(q); var n := maxi(1, int(L / 40.0))
@@ -319,23 +324,51 @@ func _road(a: Vector3, b: Vector3, hwid := HW, trim0 := HW, trim1 := HW, style :
 		var u := p.lerp(q, float(i) / n); var v := p.lerp(q, float(i + 1) / n)
 		var m: MK = c((u + v) * .5).g; m.kind = 13 if L < 120 and trim0 > 0 and trim1 > 0 and (absf(a.x) + absf(b.x) < 230 or absf(a.z - 60) < 1) else 1; m.noline = hwid
 		if style >= 0: m.kind = style
+		else: m.kind += snappedf(worn(a, b), .1) * .2 + (.25 if way else 0.0)
 		var tone := Color(SETT if style == 21 else TAR)
 		var y := Vector3(0, -.12, 0)
 		m.quad(u - s + y, v - s + y, v + s + y, u + s + y, tone, [Vector2(-hwid, L * i / n), Vector2(-hwid, L * (i + 1) / n), Vector2(hwid, L * (i + 1) / n), Vector2(hwid, L * i / n)], Vector3.UP); m.C.resize(m.C.size() - 4); var rc := tone.srgb_to_linear(); rc.a = L / 255.0 if trim0 > 0 and trim1 > 0 else 1.0; m.C.append_array([rc, rc, rc, rc])
 
+## One-way streets: [which line of crossings runs along it, from, to]
+const ONEWAY := [[Vector2i(2, 2), Vector2i(1, 2)], [Vector2i(1, 3), Vector2i(1, 2)], [Vector2i(2, 1), Vector2i(2, 2)], [Vector2i(0, 1), Vector2i(1, 1)]] # crossings as (column, row)
+func _way(k: int, r: int, k2: int, r2: int) -> int: # 1 the way it is laid, -1 against it, 0 both ways
+	for q in ONEWAY:
+		if q[0] == Vector2i(k, r) and q[1] == Vector2i(k2, r2): return 1
+		if q[1] == Vector2i(k, r) and q[0] == Vector2i(k2, r2): return -1
+	return 0
+func _single(a: Vector3, b: Vector3, dir: int) -> void: # a street everybody drives the same way along
+	if dir < 0: var t := a; a = b; b = t
+	_road(a, b, HW, HW, HW, -1, true); _link(a, b); tadj[_node(b)].erase(_node(a)); var d := (b - a).normalized(); var s := Vector3(d.z, 0, -d.x)
+	for x: float in [-1.0, 1.0]: # no entry at the far end, a blue arrow at the near one
+		_disc(b - d * (HW + 1.1) + s * x * (HW + .55), d, true); _disc(a + d * (HW + 1.1) + s * x * (HW + .55), -d, false)
+func _disc(p: Vector3, face: Vector3, no: bool) -> void:
+	var m: MK = c(p).t; var u := face.cross(Vector3.UP).normalized(); var h := Vector3(0, 2.35, 0); m.cyl(p, p + Vector3(0, 2.72, 0), .036, .036, 7, Color("7d858f")); m.cyl(p + h - face * .012, p + h + face * .030, .31, .31, 20, Color("e8ebee")); m.cyl(p + h + face * .02, p + h + face * .040, .285, .285, 20, Color("c8242c") if no else Color("1f5fae"))
+	var f := p + h + face * .048; var q := func(x0: float, y0: float, x1: float, y1: float) -> void: m.quad(f + u * x0 + Vector3(0, y0, 0), f + u * x1 + Vector3(0, y0, 0), f + u * x1 + Vector3(0, y1, 0), f + u * x0 + Vector3(0, y1, 0), Color("f4f5f6"), [], face)
+	if no: q.call(-.20, -.045, .20, .045)
+	else: q.call(-.035, -.18, .035, .06); m.tri(f + u * -.12 + Vector3(0, .04, 0), f + u * .12 + Vector3(0, .04, 0), f + Vector3(0, .20, 0), Color("f4f5f6")); m.tri(f + u * .12 + Vector3(0, .04, 0), f + u * -.12 + Vector3(0, .04, 0), f + Vector3(0, .20, 0), Color("f4f5f6"))
+	col_box(p + Vector3(0, 1.3, 0), Vector3(.12, 2.6, .12))
 func _roads() -> void:
 	var ex := func(r: int) -> Vector3: return Vector3(esp(ZS[r]), 0, ZS[r])
 	for r in 6:
 		for k in 5:
 			var a := Vector3(XS[k], 0, ZS[r])
 			var b: Vector3 = Vector3(XS[k + 1], 0, ZS[r]) if k < 4 else ex.call(r)
-			_road(a, b); _link(a, b); _kerb_lamps(a, b)
+			var way := _way(k, r, k + 1, r)
+			if way != 0: _single(a, b, way)
+			else: _road(a, b); _link(a, b)
+			_kerb_lamps(a, b)
 		for k in 6:
 			var p: Vector3 = Vector3(XS[k], 0, ZS[r]) if k < 5 else ex.call(r)
 			gquad(p.x - HW, p.z - HW, p.x + HW, p.z + HW, -.118, 21 if k == 3 and r == 4 else 4, SETT if k == 3 and r == 4 else TAR)
 			if r in [3, 4] and k == 3: _road(p, Vector3(XS[k], 0, ZS[r + 1]), HW, HW, HW, 21); _link(p, Vector3(XS[k], 0, ZS[r + 1]), true)
 			elif r < 5 and k < 5:
-				_road(p, Vector3(XS[k], 0, ZS[r + 1])); _link(p, Vector3(XS[k], 0, ZS[r + 1])); _kerb_lamps(p, Vector3(XS[k], 0, ZS[r + 1]))
+				var way := _way(k, r, k, r + 1)
+				if way != 0: _single(p, Vector3(XS[k], 0, ZS[r + 1]), way)
+				else: _road(p, Vector3(XS[k], 0, ZS[r + 1])); _link(p, Vector3(XS[k], 0, ZS[r + 1]))
+				_kerb_lamps(p, Vector3(XS[k], 0, ZS[r + 1]))
+	for i in 99: # the curve is laid in straight lengths that never quite meet: one strip of tarmac runs underneath all of it
+		var z0 := -345.0 + i * 5.0; if z0 > 149.0: break
+		var a := esp(z0); var b := esp(z0 + 5.4); var m: MK = c(Vector3(a, 0, z0 + 2.0)).g; m.kind = 4; m.noline = 1; m.quad(Vector3(a - HW - 4.0, -.165, z0), Vector3(b - HW - 4.0, -.165, z0 + 5.4), Vector3(b + HW, -.165, z0 + 5.4), Vector3(a + HW, -.165, z0), Color(TAR), [], Vector3.UP)
 	for r in 5: # esplanade curve
 		var n := 8
 		for i in n:
@@ -361,6 +394,10 @@ func _kerb_lamps(a: Vector3, b: Vector3) -> void:
 		_lamp(a + d * t + s * sd * (HW + .7), -s * sd)
 		i += 1; t += 24.0
 
+## A bloom of light in the air. way: 1 seen from anywhere, 2 only from in front of what carries it, 3 only from behind.
+static func halo(g: MK, at: Vector3, size: float, col: Color, way := 1.0) -> void:
+	g.kind = way; g.noline = size; g.quad(at, at, at, at, col, [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)], Vector3.UP); g.kind = 0.0; g.noline = 0.0
+func lamp_head(p: Vector3, inward: Vector3, fancy: bool) -> Vector3: return p + (Vector3(0, 3.62, 0) if fancy else inward * 1.42 + Vector3(0, 5.60, 0))
 func _lamp(p: Vector3, inward: Vector3, fancy := false) -> void:
 	var e := c(p); var lx := out_xf(p, inward)
 	if fancy:
@@ -370,7 +407,8 @@ func _lamp(p: Vector3, inward: Vector3, fancy := false) -> void:
 	shade(Transform3D.IDENTITY, p + Vector3(0, .012, 0), .9, .9, .9, true)
 	lamps.append(p + inward * 1.3 + Vector3(0, 5.3, 0))
 	var g: MK = e.l; var q := p + inward * 1.4 + Vector3(0, .03 if not on_road(p.x + inward.x * 1.4, p.z + inward.z * 1.4) else -.06, 0); var r := 5.2
-	g.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("ff9a4a").darkened(.35))
+	g.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("ff9a4a").darkened(.12))
+	halo(g, lamp_head(p, inward, fancy), 2.6 if fancy else 3.0, Color("ffc27a") if fancy else Color("ffab5e"))
 	col_box(p + Vector3(0, 1.5, 0), Vector3(.2, 3, .2))
 
 # ------------------------------------------------------------- buildings
@@ -679,6 +717,9 @@ func _tree(t: MK, p: Vector3, s := 1.0) -> void:
 	var g := Color(["3f8a50", "57994a", "2f7550", "7aa845"][rng.randi() % 4])
 	var nm: String = ["tree_a", "tree_a", "tree_b", "tree_d"][["3f8a50", "57994a", "2f7550", "7aa845"].find(g.to_html(false))]
 	if nm == "tree_a" and r2.randf() < .22: nm = "tree_c"
+	var pk := absi(hash(Vector2i(roundi(gp.x * 3.0), roundi(gp.z * 3.0)))) % 100 # a pine here, a poplar there, more pines the nearer the sea
+	if pk < (30 if gp.x > 60.0 else 12): nm = "tree_e"
+	elif pk > 88: nm = "tree_f"
 	kit.put(nm, Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * s * r2.randf_range(.92, 1.08)), gp), Color.WHITE, r2.randf())
 	shade(Transform3D.IDENTITY, gp + Vector3(0, .02, 0), 2.6 * s, 2.6 * s, .8, true)
 
@@ -1005,6 +1046,9 @@ func _seafront() -> void:
 		if int(z) % 20 == 4 and absf(z + 60) > 14: # shelters/benches
 			_prop("bench", Vector3(a + 9.5, 0, z + 5), Vector3(1, 0, 0), .8); _prop("bin_", Vector3(a + 9.7, 0, z + 7.2), Vector3(-1, 0, 0), .25)
 		if int(z) % 60 == 4 and absf(z + 60) > 20: _prop("planter", Vector3(a + 6.0, 0, z + 2), Vector3(-1, 0, 0), .7); _prop("sign_way" if int(z) % 120 == 4 else "cafeset", Vector3(a + 8.0, 0, z + 9), Vector3(-1, 0, 0), .3)
+		if posmod(int(z), 40) == 26 and absf(z + 60) > 22: # palms in flower beds all along the front
+			var fz := z + 4.0; var bp := Vector3(esp(fz) + 7.1, 0, fz); _prop("bed", bp, Vector3(-1, 0, 0), 0.0); col_box(bp + Vector3(0, .5, 0), Vector3(1.9, 1.0, 4.7)); kit.put("tree_p", Transform3D(Basis(Vector3.UP, fz), bp + Vector3(0, .2, 0)), Color.WHITE, .5); trees.append(bp); shade(Transform3D.IDENTITY, bp + Vector3(0, .02, 0), 3.0, 5.6, .7, true)
+			for q in 4: kit.put("lavender", Transform3D(Basis(Vector3.UP, q * 1.7), bp + Vector3(.45 if q % 2 else -.45, .22, -1.5 + q)), Color.WHITE, .5)
 		if absf(z + 60) > 8 and r2.randf() < .5: kit.put("gull", Transform3D(Basis(Vector3.UP, r2.randf() * TAU), Vector3(a + r2.randf_range(6, 11) if r2.randf() < .4 else a + 11.6, 0.0 if false else 1.04, z + r2.randf() * 9)) if r2.randf() < .5 else Transform3D(Basis(Vector3.UP, r2.randf() * TAU), Vector3(a + 14 + r2.randf() * 20, height(a + 24, z) + .02, z + r2.randf() * 9)))
 		z = z1
 	# beach huts
@@ -1083,7 +1127,7 @@ func _harbour() -> void:
 	# lifting bridge
 	var t: MK = c(Vector3(0, 0, 190)).t; t.kind = 0; var st := Color("4a6478")
 	for s: float in [-1.0, 1.0]:
-		col_box(Vector3(7.4 * s, .5, 190), Vector3(.2, 1.6, 50)); t.box(Vector3(7.4 * s, 1.0, 190), Vector3(.12, .08, 50), st); t.box(Vector3(7.4 * s, .55, 190), Vector3(.05, .05, 50), st); t.box(Vector3(7.4 * s, -.5, 190), Vector3(.4, 1.0, 50), st)
+		col_box(Vector3(7.4 * s, .5, 190), Vector3(.2, 1.6, 50)); t.box(Vector3(7.4 * s, 1.0, 190), Vector3(.12, .08, 50), st); t.box(Vector3(7.4 * s, .55, 190), Vector3(.05, .05, 50), st); t.box(Vector3(7.4 * s, -.46, 190), Vector3(.4, 1.0, 50), st)
 		for q in 26: t.box(Vector3(7.4 * s, .5, 165 + q * 2.0), Vector3(.06, 1.0, .06), st)
 		for zz: float in [180.0, 200.0]: t.box(Vector3(8.3 * s, -.6, zz), Vector3(1.8, 4.4, 1.8), Color("c9bda6")); t.box(Vector3(8.3 * s, 1.7, zz), Vector3(2.1, .22, 2.1), Color("d8cdb8")); bit("lamppost", Vector3(8.3 * s, 1.8, zz), Vector3(-s, 0, 0), 0.0, 1.1, .7); lamps.append(Vector3(8.3 * s, 5.0, zz))
 	# boats

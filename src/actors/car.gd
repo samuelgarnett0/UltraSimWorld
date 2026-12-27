@@ -85,9 +85,11 @@ func _build() -> void:
 		var p := Node3D.new(); var sd := 1.0 if i % 2 == 0 else -1.0; p.position = Vector3(L.tw * sd, L.r, L.f if i < 2 else L.b); add_child(p); var r := Node3D.new(); p.add_child(r)
 		var w := MeshInstance3D.new(); w.mesh = rim; var k: float = L.r / .33; w.scale = Vector3(k * (1.12 if type == "sport" else 1.0), k, k); w.rotation.y = 0.0 if sd > 0 else PI; w.visibility_range_end = 34.0; r.add_child(w); wheels.append([p, r])
 	beams = MeshInstance3D.new()
-	if not _mesh.has("beam"):
-		var m := MK.new(); m.quad(Vector3(-2.4, .06, -2.0), Vector3(2.4, .06, -2.0), Vector3(3.4, .06, -13), Vector3(-3.4, .06, -13), Color("fff0c0"), [Vector2(.1, .5), Vector2(.9, .5), Vector2(.9, 0), Vector2(.1, 0)], Vector3.UP); _mesh["beam"] = m.commit(Mats.named("glow"))
-	beams.mesh = _mesh["beam"]; beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(beams); beams.visible = false
+	if not _mesh.has("beam" + type):
+		var m := MK.new(); m.quad(Vector3(-2.4, .06, -2.0), Vector3(2.4, .06, -2.0), Vector3(3.4, .06, -13), Vector3(-3.4, .06, -13), Color("fff0c0"), [Vector2(.1, .5), Vector2(.9, .5), Vector2(.9, 0), Vector2(.1, 0)], Vector3.UP)
+		for s: float in [-1.0, 1.0]: Town.halo(m, Vector3(s * L.W * .36, L.H * .47, -L.L * .5 - .05), 1.7, Color("fff3d0"), 2.0); Town.halo(m, Vector3(s * L.W * .38, L.H * .52, L.L * .5 + .05), .85, Color("ff3a30"), 3.0)
+		_mesh["beam" + type] = m.commit(Mats.named("glow"))
+	beams.mesh = _mesh["beam" + type]; beams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(beams); beams.visible = false
 	plain(self); rocker.add_child(shade(type))
 	if type == "police": siren = OmniLight3D.new(); siren.position.y = 1.9; siren.omni_range = 9; siren.light_energy = 0; siren.light_color = Color("2f6bff"); add_child(siren)
 	_lamp()

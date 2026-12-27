@@ -50,4 +50,4 @@ static func build(t: Town) -> void:
 
 static func _lamp(t: Town, p: Vector3, inward: Vector3) -> void:
 	t.bit("lamppost", p, inward, .10, 3.0); t.lamps.append(p + Vector3(0, 4.0, 0)); var g: MK = t.c(p).l; var q := p + Vector3(0, .03, 0) + inward * .6; var r := 5.0
-	g.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("ffb469").darkened(.35))
+	g.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("ffb469").darkened(.12)); Town.halo(g, p + Vector3(0, 3.72, 0), 2.7, Color("ffc27a"))

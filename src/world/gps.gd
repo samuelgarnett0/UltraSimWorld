@@ -11,13 +11,13 @@ static func _map(t: Town, car: bool) -> AStar3D:
 	var a := AStar3D.new(); var g: Array = t.tadj if car else t.adj
 	for i in t.nodes.size(): a.add_point(i, t.nodes[i])
 	for i in t.nodes.size():
-		for j in g[i]: if j > i: a.connect_points(i, j)
+		for j in g[i]: if j > i or not i in g[j]: a.connect_points(i, j, i in g[j])
 	stars[car] = a; return a
 static func _edge(t: Town, g: Array, p: Vector3) -> Array: ## the nearest bit of street: [end, other end, point on it]
 	var best := [-1, -1, p]; var bd := INF
 	for i in t.nodes.size():
 		for j in g[i]:
-			if j < i: continue
+			if j < i and i in g[j]: continue
 			var q := Geometry3D.get_closest_point_to_segment(p, t.nodes[i], t.nodes[j]); var d := Vector2(q.x - p.x, q.z - p.z).length_squared(); if d < bd: bd = d; best = [i, j, q]
 	return best
 static func find(t: Town, a: Vector3, b: Vector3, car := false) -> PackedVector3Array:

@@ -6,6 +6,8 @@ uniform sampler2DArray surf : filter_linear_mipmap_anisotropic, repeat_enable;
 varying flat float len;
 varying flat float style;
 varying flat float wide;
+varying flat float worn_; // roads: 0 new, 1 falling to bits
+varying flat float oneway;
 varying vec3 w;
 varying float veil; // cloud and tree shade drifting over the town
 #include "res://src/gfx/veil.gdshaderinc"
@@ -19,7 +21,7 @@ vec3 lay(vec2 q, vec2 sz, float vary, float joint, float a) { // courses of bloc
 	float dx = min(fx - l, h - fx) * wd; float dy = min(q.y - r * sz.y, (r + 1.0) * sz.y - q.y); float d = min(dx, dy); float ln = 1.0 - smoothstep(joint * 0.5 - a * 0.4, joint * 0.5 + a, d); ln *= clamp(joint / max(a, 1e-4) * 1.2, 0.0, 1.0);
 	return vec3(ln, h21(vec2(id, r) + 7.3), h21(vec2(id, r) * 1.7 + 31.0));
 }
-void vertex() { len = floor(COLOR.a * 255.0 + 0.5); style = floor(UV2.x + 0.5); wide = UV2.y; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() { len = floor(COLOR.a * 255.0 + 0.5); style = floor(UV2.x + 0.5); wide = UV2.y; float ex = max(UV2.x - style, 0.0); oneway = step(0.24, ex); worn_ = style == 1.0 || style == 13.0 ? (ex - oneway * 0.25) * 5.0 : 0.45; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 p = UV; vec3 c = COLOR.rgb;
 	float a = max(fwidth(w.x), fwidth(w.z)) * 0.8 + 0.002;
@@ -32,16 +34,22 @@ void fragment() {
 		vec2 fc = floor(w.xz * 3.0); float fh = h21(fc); vec2 fo = fract(w.xz * 3.0) - 0.5 - (vec2(h21(fc + 3.0), h21(fc + 7.0)) - 0.5) * 0.6;
 		c = mix(c, fh > 0.985 ? vec3(0.95, 0.80, 0.25) : vec3(0.92, 0.92, 0.88), step(0.965, fh) * (1.0 - smoothstep(0.07, 0.10, length(fo))) * (1.0 - far) * step(0.5, big + 0.02));
 	} else if (style == 1.0 || style == 4.0 || style == 13.0) {
-		float t = tex(5.0, w.xz / 3.6); c = toned(c, t); c *= 0.86 + 0.28 * big;
+		float t = tex(5.0, w.xz / 3.6); c = toned(c, t); c *= 0.86 + 0.28 * big; c = mix(c * vec3(0.70, 0.71, 0.76), c, smoothstep(0.0, 0.40, worn_)); c *= 1.0 + 0.10 * smoothstep(0.6, 1.0, worn_);
 		vec2 pc = floor(w.xz / vec2(5.5, 7.0)); vec2 pf = fract(w.xz / vec2(5.5, 7.0)) * vec2(5.5, 7.0); float ph = h21(pc); // tarmac repairs
 		vec2 pd = abs(pf - vec2(2.6, 3.4)) - vec2(0.5 + ph * 1.2, 0.6 + fract(ph * 7.0) * 1.6); float pm = max(pd.x, pd.y);
-		c = mix(c, c * 0.80, step(0.80, ph) * step(pm, 0.0)); c = mix(c, c * 0.55, step(0.80, ph) * (1.0 - smoothstep(0.03, 0.03 + a, abs(pm))));
+		float pt = step(1.0 - 0.42 * worn_, ph) * step(0.12, worn_); c = mix(c, c * mix(0.72, 1.14, step(0.93, ph)), pt * step(pm, 0.0)); c = mix(c, c * 0.55, pt * (1.0 - smoothstep(0.03, 0.03 + a, abs(pm))));
 		gloss = smoothstep(0.50, 0.545, tex(1.0, w.xz / vec2(9.0, 12.0) + 0.7));
+		if (worn_ > 0.5) { // cracks wander across it, and here and there the top has gone
+			float near = 1.0 - smoothstep(0.02, 0.09, a); vec2 cw = w.xz + (vec2(ns(w.xz * 1.9), ns(w.xz * 1.9 + 8.0)) - 0.5) * 0.7; float na = ns(cw * 0.42), nb = ns(cw * 0.30 + 21.0); float mp = max(length(fwidth(cw)), 0.0005); float r1 = min(abs(na - 0.5) / max(fwidth(na) / mp, 0.10), abs(nb - 0.5) / max(fwidth(nb) / mp, 0.08)); float cr = (1.0 - smoothstep(0.012, 0.020 + mp * 0.7, r1)) * smoothstep(0.42, 0.50, ns(w.xz * 0.16 + 5.0)); c = mix(c, c * 0.42, cr * near * smoothstep(0.5, 0.75, worn_));
+			vec2 hc = floor(w.xz / 6.5); float hh = h21(hc + 11.0); vec2 hf = (fract(w.xz / 6.5) - 0.3 - vec2(h21(hc + 3.0), h21(hc + 5.0)) * 0.4) * 6.5; float hr = length(hf * vec2(1.0, 0.8 + hh * 0.5)) + (tex(1.0, w.xz / 1.7) - 0.5) * 0.9; float R = 0.26 + 0.34 * h21(hc + 17.0); float on = step(1.0 - 0.46 * smoothstep(0.6, 1.0, worn_), hh);
+			float pit = on * (1.0 - smoothstep(R - a, R + a, hr)); c = mix(c, vec3(0.20, 0.185, 0.18) * (0.75 + 0.5 * tex(5.0, w.xz / 0.9)), pit); c = mix(c, c * 0.45, on * (1.0 - smoothstep(0.025, 0.035 + a, abs(hr - R)))); c = mix(c, c * 1.16, on * step(R, hr) * (1.0 - smoothstep(0.0, 0.10, hr - R - 0.03))); gloss = max(gloss, pit);
+		}
 		if (style != 4.0) {
 			float ax = abs(p.x); float e = len > 0.5 && len < 254.5 ? min(p.y, len - p.y) : 99.0;
-			float worn = 0.62 + 0.38 * step(0.44, tex(5.0, w.xz / 1.1));
+			float worn = mix(1.0, 0.62 + 0.38 * step(0.44, tex(5.0, w.xz / 1.1)), smoothstep(0.05, 0.3, worn_)); worn *= 1.0 - smoothstep(0.55, 1.0, worn_) * (0.30 + 0.60 * step(0.50, tex(5.0, w.zx / 2.3)));
 			float z = style == 13.0 ? 4.2 : 0.0;
-			float dash = (1.0 - smoothstep(0.06, 0.06 + a, ax)) * step(fract(p.y / 6.0), 0.5) * step(z + 1.4, e);
+			float dash = (1.0 - smoothstep(0.06, 0.06 + a, ax)) * step(fract(p.y / 6.0), 0.5) * step(z + 1.4, e) * (1.0 - oneway);
+			if (oneway > 0.5) { vec2 ar = vec2(p.x - 1.15, (fract(p.y / 19.0) - 0.5) * 19.0); float sh = step(abs(ar.x), 0.075) * step(abs(ar.y + 0.6), 1.3); float hd = step(0.5, ar.y) * step(ar.y, 1.9) * step(abs(ar.x), (1.9 - ar.y) * 0.30); dash = max(sh, hd) * step(z + 2.0, e); }
 			float yl = ((1.0 - smoothstep(0.045, 0.045 + a, abs(ax - (wide - 0.36)))) + (1.0 - smoothstep(0.045, 0.045 + a, abs(ax - (wide - 0.58))))) * step(z + 0.2, e) * step(e, 14.0);
 			float bay = wide < 4.0 ? 0.0 : (1.0 - smoothstep(0.04, 0.04 + a, abs(ax - (wide - 1.92)))) * step(fract(p.y / 1.3), 0.55) * step(14.6, e) + step(abs(e - 14.6), 0.05 + a) * step(wide - 1.92, ax); // parking down the kerb
 			float stop = style == 13.0 ? 0.0 : step(abs(e - 0.45), 0.10 + a) * step(fract(p.x / 0.9), 0.62) + step(abs(e - 0.85), 0.10 + a) * step(fract(p.x / 0.9), 0.62) * 0.0;
@@ -63,7 +71,8 @@ void fragment() {
 		vec3 b = lay(vec2(w.x, w.z), vec2(0.86, 0.46), 0.5, 0.016, a); float near = 1.0 - smoothstep(0.05, 0.22, a);
 		vec3 k = c * (0.91 + 0.18 * b.y); k = mix(k, c * vec3(1.00, 0.95, 0.90), step(0.80, b.z) * 0.7); k = mix(k, c * vec3(0.86, 0.87, 0.88), step(b.z, 0.13) * 0.8); c = mix(c, k, near);
 		c *= 1.0 + (tex(1.0, w.xz / 2.3) - 0.5) * 0.22 + (big - 0.5) * 0.30; float st = tex(1.0, w.xz / 4.7 + 0.21); c = mix(c, c * vec3(0.84, 0.81, 0.79), smoothstep(0.545, 0.56, st) * 0.55);
-		c = mix(c, c * vec3(0.46, 0.41, 0.38), b.x * 0.85); gloss = smoothstep(0.50, 0.55, tex(1.0, w.xz / 6.0 + 0.2));
+		float tired = max(smoothstep(0.52, 0.68, ns(w.xz / 70.0 + 4.0)), 1.0 - smoothstep(50.0, 95.0, length(w.xz - vec2(-190.0, -290.0)))); // cracked slabs, odd replacements, green in the joints
+		float bk = step(0.80, b.y) * near * tired; float ck = abs(ns(w.xz * 2.3 + b.z * 40.0) - 0.5); c = mix(c, c * 0.40, bk * (1.0 - smoothstep(0.015, 0.040, ck))); c = mix(c, c * vec3(0.80, 0.80, 0.82), step(b.z, 0.10) * near * tired); c = mix(c, c * vec3(0.46, 0.41, 0.38), b.x * 0.85); c = mix(c, vec3(0.13, 0.21, 0.07), b.x * near * tired * step(0.52, tex(9.0, w.xz / 1.9))); gloss = smoothstep(0.50, 0.55, tex(1.0, w.xz / 6.0 + 0.2));
 	} else if (style == 21.0) { // small brick blocks
 		vec3 b = lay(vec2(w.x, w.z), vec2(0.31, 0.135), 0.0, 0.012, a); float near = 1.0 - smoothstep(0.03, 0.12, a);
 		vec3 k = c * (0.88 + 0.22 * b.y); k = mix(k, c * vec3(1.02, 0.95, 0.90), step(0.84, b.z) * 0.7); k = mix(k, c * vec3(0.80, 0.81, 0.84), step(b.z, 0.12) * 0.8); c = mix(c, k, near);

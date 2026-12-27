@@ -1,5 +1,6 @@
 """Town kit: windows, doors, shopfronts, roof bits, street furniture and trees, modelled once and placed by the thousand.
 Local space: metres, Y up, the street side is -Z. python kit.py -> assets/town/kit.bin
+AFTERWARDS run: python thinner.py kit  (puts back the lighter far-away versions; without it the phone draws four times as much)
 Vertex colour alpha 0 = takes the colour given to that copy. UV2.x kind: 0 matte 3 gloss 4 lamp 5 neon 6 room behind glass 7 leaves 8 wood 9 stone 10 painted foliage"""
 import sys, json, zlib, struct, numpy as np
 import bpy; from mathutils import Vector; from mathutils.bvhtree import BVHTree
@@ -376,6 +377,48 @@ def bake(m):
             memo[k] = 1 - .85 * h / len(rr)
         A[i] = memo[k]
     C[:, :3] = np.sqrt(np.clip(C[:, :3] * (A ** 1.1)[:, None] / 1.5, 0, 1)); return dict(V=V, N=N, C=C, U=U, K=np.c_[K_, np.zeros(len(V))], I=F[:, ::-1])
+# ------------------------------------------------------------------ more plants (kept last, with dice of their own, so nothing above changes)
+def palm(m, seed, fr, st, sides): # the hardy palm of every British seafront
+    r = np.random.default_rng(seed); h = 3.5; m.kind = 8; m.tube([(0, -.02, 0), (.02, .3, 0), (.06, h * .35, .02), (.07, h * .7, .03), (.04, h, .02)], [.24, .17, .145, .135, .15], '7a6248', sides)
+    if sides > 6:
+        for i in range(13): y = .30 + i * .245; a = y / h; m.tube([(.06 * min(a * 2.6, 1), y, .02 * a), (.065 * min(a * 2.6, 1), y + .05, .02 * a)], [.185 - a * .03, .165 - a * .03], '5f4b38', sides)
+    V, N, F, C = [], [], [], []; lo, mi, hi = lin('2c6a3f'), lin('4d944a'), lin('93c35c'); top = np.array([.04, h + .02, .02])
+    for i in range(fr):
+        q = (i + .5) / fr; el = np.pi * (.46 - .66 * q); a = i * 2.39996 + r.uniform(-.2, .2); o = np.array([np.cos(a), 0, np.sin(a)]); s = np.array([-o[2], 0, o[0]]); L = r.uniform(1.35, 1.65) * (1 - .15 * abs(q - .4)); dr = .75 + q * .35; P = [top + (o * np.cos(el) + [0, np.sin(el), 0]) * L * t - np.array([0, dr * L * t * t * .62, 0]) for t in np.linspace(0, 1, st + 1)]
+        for j in range(st):
+            t = (j + .5) / st; w = .46 * np.sin(np.pi * min(1, .16 + t * .86)) ** .7 + .03; d = P[j + 1] - P[j]; u = np.cross(s, d); u /= np.linalg.norm(u); u = u if u[1] > 0 else -u; c = (lo + (mi - lo) * min(1, t * 1.8)) if t < .55 else mi + (hi - mi) * (t - .55) * 2.0; c = c * r.uniform(.86, 1.1) * (.72 if q > .75 else 1)
+            for sd in (-1, 1): k = len(V); V += [P[j] - d * .25, P[j + 1] + d * .12, P[j] + d * 1.25 + s * sd * w - u * w * .30]; n = u + s * sd * .3; n /= np.linalg.norm(n); N += [n] * 3; C += [c * .80, c, c * 1.12]; F += [(k, k + 1, k + 2), (k, k + 2, k + 1)]
+    V, N, F, C = map(np.array, (V, N, F, C)); m.kind = 7; m.add(V, F, '4d944a', N); m.C[-1] = np.c_[np.clip(C, 0, 1), np.ones(len(C))]; m.kind = 0
+@part
+def tree_p(m): palm(m, 51, 30, 9, 9)
+@part
+def tree_p_lo(m): palm(m, 51, 15, 4, 5)
+@part
+def tree_e(m): # a pine, blown about by the wind off the sea
+    tree(m, 4.2, [((.2, 5.3, 0), .95), ((1.15, 4.75, .2), .80), ((-.95, 4.5, -.3), .78), ((.4, 4.4, -1.0), .66), ((.75, 5.75, .2), .62)], ['1f4f45', '2f6b55', '558f68'], 52, '7a4a34', 1300)
+@part
+def tree_f(m): # a poplar: tall and narrow
+    tree(m, 5.2, [((0, 2.5, 0), .62), ((.06, 3.6, .04), .74), ((-.05, 4.7, 0), .70), ((.04, 5.8, 0), .58), ((0, 6.7, 0), .38)], ['3a7a3f', '5f9c48', '9cc862'], 53, '6f5a48', 1200)
+def _lo2(nm, i):
+    m = M(); h, bl, cols, tk = LO[i]; m.kind = 8; m.tube([(0, 0, 0), (0, h, 0)], [.18, .09], tk, 5); m.kind = 0; puff(m, bl, cols, i, 260, .40, .16); K[nm + '_lo'] = m
+_lo2('tree_e', 52); _lo2('tree_f', 53)
+def _flowers(m, r, x0, x1, z0, z1, y, n, cols):
+    for i in range(n): x, z = r.uniform(x0, x1), r.uniform(z0, z1); m.ball((x, y + r.uniform(.0, .10), z), r.uniform(.05, .075), cols[r.integers(len(cols))], 5, 3)
+@part
+def bed(m): # a seafront flower bed in a stone kerb, planted in bands, with room in the middle for a palm
+    r = np.random.default_rng(54); m.kind = 0
+    for z in (-.86, .86): m.box((0, .17, z), (4.6, .34, .16), 'd9d2c2', .03)
+    for x in (-2.22, 2.22): m.box((x, .17, 0), (.16, .34, 1.60), 'd9d2c2', .03)
+    m.box((0, .13, 0), (4.4, .22, 1.6), '4a362a', 0); m.kind = 7
+    for i in range(40): x = r.uniform(-2.05, 2.05); m.ball((x, .29, r.uniform(-.68, .68)), r.uniform(.15, .23), ['3f7d43', '5c9a4a', '4f8c46', '7fae5a'][i % 4], 5, 4)
+    for x0, x1, cs in ((-2.05, -1.35, ['ff4f5e', 'e8384a']), (-1.35, -.55, ['ffd23f', 'ffe27a']), (-.5, .5, ['f4f1ea', 'cfe3f4']), (.55, 1.35, ['ffd23f', 'ffe27a']), (1.35, 2.05, ['ff4f5e', 'e8384a'])): _flowers(m, r, x0, x1, -.66, .66, .45, 11, cs)
+    m.kind = 0
+@part
+def lavender(m): # a clump of spikes
+    r = np.random.default_rng(55); V, N, F, C = [], [], [], []; m.kind = 7; m.ball((0, .10, 0), (.24, .16, .24), '6b8a6a', 7, 4)
+    for i in range(34):
+        a, l = r.uniform(0, 6.28), r.uniform(.05, .26); o = np.array([np.cos(a), 0, np.sin(a)]); p = o * l * .5; q = o * l * 1.3 + [0, r.uniform(.38, .56), 0]; s = np.array([-o[2], 0, o[0]]) * .020; e = p + (q - p) * .52; k = len(V); V += [p - s * .3, p + s * .3, e, e - s, e + s, q]; N += [[0, 1, 0]] * 6; F += [(k, k + 1, k + 2), (k, k + 2, k + 1), (k + 3, k + 4, k + 5), (k + 3, k + 5, k + 4)]; g, v = lin('6f9a68'), lin(['8a6fd0', '7a5cc0', 'a48ae0'][i % 3]); C += [g * .7, g * .7, g, v * .8, v * .8, v]
+    V, N, F, C = map(np.array, (V, N, F, C)); m.add(V, F, '7a5cc0', N); m.C[-1] = np.c_[C, np.ones(len(C))]; m.kind = 0
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
     only = sys.argv[1:]; names = list(K); 

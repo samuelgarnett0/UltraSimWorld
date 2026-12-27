@@ -327,6 +327,7 @@ func m_square(R: Rect2) -> void: # the town square: a stage, food trucks, tables
 	ground(R, .024, 9, "cbbfae"); var c := _mid(R); var hx := R.size.x * .5; var hz := R.size.y * .5; print_verbose("square ", R)
 	ground(Rect2(c.x - 1.6, R.position.y, 3.2, R.size.y), .03, 6, "a89c8e"); ground(Rect2(R.position.x, c.z - 1.6, R.size.x, 3.2), .032, 6, "a89c8e")
 	put("b:fountain", c); solid(c, Vector3(3.8, .6, 3.8)); solid(c, Vector3(1.2, 1.8, 1.2)); soft(c, 5.4)
+	for x: float in [-3.4, 3.4]: for z: float in [-2.7, 2.7]: T._lamp(c + Vector3(x, 0, z), Vector3(-signf(x), 0, 0), true)
 	for i in 4: # raised beds you can sit on, round the fountain
 		var a := (i + .5) * TAU / 4; var p := c + Vector3(cos(a) * minf(hx * .52, 9.0), 0, sin(a) * minf(hz * .40, 8.0)); put("r:planterb", p); solid(p, Vector3(2.9, .55, 2.9)); soft(p, 4.0); tree(p + Vector3(0, .4, 0), 1.1); spots.append([p + Vector3(.3, .12, 1.42 if i > 1 else -1.42), Vector3.BACK if i > 1 else Vector3.FORWARD, "sit"]); if i % 2: spots.append([p + Vector3(1.42, .12, .2), Vector3.RIGHT, "sit"])
 	var st := c + Vector3(0, 0, -hz + 2.6); put("r:stage", st, Vector3.BACK); solid(st + Vector3(0, 0, -1.4), Vector3(6.0, 3.4, .5)); solid(st, Vector3(6.0, .33, 3.6)); soft(st, 7.0, 4.6)

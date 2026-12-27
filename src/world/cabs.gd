@@ -18,7 +18,7 @@ func kerb(p: Vector3, nm: String, over := false) -> Dictionary: # over = across 
 	for i in T.nodes.size():
 		for j: int in T.tadj[i]:
 			var A: Vector3 = T.nodes[i]; var B: Vector3 = T.nodes[j]; var u := B - A; u.y = 0; var L := u.length(); if L < 36.0: continue
-			u /= L; var out := Vector3(-u.z, 0, u.x); var r := p - A; r.y = 0; if (r.dot(out) > 0.0) != over: continue # the other side of the road goes the other way
+			u /= L; var out := Vector3(-u.z, 0, u.x); var r := p - A; r.y = 0; if (r.dot(out) > 0.0) != over and i in T.tadj[j]: continue # the other side of the road goes the other way
 			var x := clampf(r.dot(u), 19.0, L - 15.0); var q := A + u * x; var d := Vector2(q.x - p.x, q.z - p.z).length(); if d >= bd: continue
 			bd = d
 			for o in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 12.0, -12.0, 15.0, -15.0]: # a gap between the parked cars, to get in and out through
