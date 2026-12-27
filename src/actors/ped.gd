@@ -12,7 +12,7 @@ const SHY := ["Oh! Sorry, love.", "Whoops, my fault.", "Sorry, miles away.", "Pa
 
 # people with something to do: which spot, where exactly, what they are doing, who they are with
 var resident := false; var spot := -1; var at := Vector3.ZERO; var facing := Vector3.FORWARD; var doing := ""; var mate: Ped; var turn_t := 0.0; var dog = null; var wait := 0.0; var minding: Node3D; var vis_speed := 0.0
-const DOING := {phone = ["phone", "phone"], call = ["call", "handset"], smoke = ["smoke", "cig"], dig = ["dig", "spade"], water = ["water", "can"], harvest = ["harvest", ""], chop = ["chop", "axe"], use = ["kneel", ""], idle = ["foldarms", ""], sit = ["sit", ""], lounge = ["lounge", ""], swing = ["sit", ""], walk_carry = ["walk_carry", "crate"], yoga = ["yoga", ""], detect = ["walk_detect", "detector"], serve = ["foldarms", ""], read = ["read", "book"], sing = ["talk", ""], paint = ["paint", "brush"], fish = ["fish", "rod"], push = ["walk_push", ""], listen = ["listen", ""], guitar = ["guitar", ""], preach = ["preach", ""], tea = ["tea", ""]}
+const DOING := {phone = ["phone", "phone"], call = ["call", "handset"], smoke = ["smoke", "cig"], dig = ["dig", "spade"], water = ["water", "can"], harvest = ["harvest", ""], chop = ["chop", "axe"], use = ["kneel", ""], idle = ["foldarms", ""], sit = ["sit", ""], lounge = ["lounge", ""], swing = ["sit", ""], walk_carry = ["walk_carry", "crate"], yoga = ["yoga", ""], detect = ["walk_detect", "detector"], serve = ["foldarms", ""], read = ["read", "book"], sing = ["talk", ""], paint = ["paint", "brush"], fish = ["fish", "rod"], push = ["walk_push", ""], listen = ["listen", ""], guitar = ["guitar", ""], preach = ["preach", ""], waltz = ["waltz", ""]}
 func take_spot(i: int, p: Vector3, f: Vector3, act: String) -> void:
 	reset(); act = "call" if act == "phone" and i % 3 == 0 else act; spot = i; at = Vector3(p.x, maxf(p.y, Town.height(p.x, p.z)), p.z); facing = f; doing = act; mate = null; state = "spot"; visible = true; st = randf() * 4.0; turn_t = randf_range(1, 5); global_position = at; rotation.y = atan2(-f.x, -f.z); h.position = Vector3.ZERO; along = 0.0; sgn = 1.0; var d: Array = DOING.get(act, ["idle", ""]); h.hold(d[1]); h.wear("guitar" if act == "guitar" else "")
 	if act in ["dig", "water", "harvest", "yoga"]: nerve = minf(nerve, .7)
@@ -74,7 +74,7 @@ func _busy(dt: float, pl: Player, to: Vector3, d: float) -> void:
 		elif randf() < dt * .18 and h.flex and h.flex.active: h.flex.act(["nod", "shake", "shrug", "nod"].pick_random())
 		return
 	var a: String = DOING.get(doing, ["idle", ""])[0]
-	if doing in ["yoga", "tea"]: # everybody in time with everybody else
+	if doing in ["yoga", "waltz"]: # everybody in time with everybody else
 		if h.cur != doing: h.play(doing)
 		var L := h.ap.current_animation_length; var want_ := fposmod(w.t, L); var df := wrapf(want_ - h.ap.current_animation_position, -L * .5, L * .5); h.ap.speed_scale = clampf(1.0 + df * .5, .6, 1.5)
 		if d < 2.4 and said <= 0.0 and turn_t < 0.0: turn_t = 40.0; bark(REMARK[doing], 2.2)

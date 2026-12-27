@@ -165,7 +165,8 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 		var full := Look.default(); full.merge(DB.FRIENDS[p[4]].look if DB.FRIENDS.has(p[4]) else (CastLooks.of(who) if who != "" else Look.random(steady if on else r)), true)
 		if on: _uniform(k, p[4], full)
 		if p[4] != "" and DB.FRIENDS.has(p[4]): full = friend_look(p[4])
-		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); hm.ap.seek(r.randf() * 2.0); people.append(hm)
+		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); if p[3] == "tea": hm.hold("mug")
+		hm.ap.seek(r.randf() * 2.0); people.append(hm)
 		hm.set_meta("who", {look = full, cast = who, chatted = false, nerve = .2, on = on, friend = p[4] if DB.FRIENDS.has(p[4]) else "", k = k})
 		if p[3] == "sleep": # let them rest, tucked in to the chest
 			hm.remove_meta("who"); var bk := MK.new(); bk.box(Vector3(0, .775, .42), Vector3(.98, .33, 1.18), Color("8fc4cc"), Vector2(.80, .94)); bk.box(Vector3(0, .81, -.18), Vector3(.93, .27, .13), Color("eef4f5"), Vector2(.82, .9)); var bi := MeshInstance3D.new(); bi.mesh = bk.commit(Mats.toon(.004)); add_child(bi); bi.position = Vector3(p[0], 0, p[1]); bi.rotation.y = deg_to_rad(p[2] - 180.0)

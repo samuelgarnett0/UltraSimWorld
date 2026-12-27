@@ -567,7 +567,7 @@ func _scenes() -> void:
 	for e: Array in [[Vector3(-1.2, 0, 34.0), Vector3.BACK], [_mid(mids[Vector2i(3, 2)]) + Vector3(5.0, 0, -5.0), Vector3.FORWARD]]: # buskers and who stops for them
 		var p: Vector3 = e[0]; var f: Vector3 = e[1]; put("b:amp", p + f.cross(Vector3.UP) * .9 - f * .2, f); spots.append([p, f, "guitar"]); for i in 3: var a := (i - 1) * .55; var d := f.rotated(Vector3.UP, a); spots.append([p + d * r.randf_range(3.0, 3.6), -d, ["listen", "idle", "phone"][i]])
 	var sp := Vector3(1.4, 0, 98.0); put("b:soapbox", sp, Vector3.LEFT); spots.append([sp + Vector3(0, .30, 0), Vector3.LEFT, "preach"]); spots.append([sp + Vector3(-2.6, 0, .5), Vector3.RIGHT, "listen"]) # somebody has seen the plates
-	for z: float in [14.0]: var p := Vector3(Town.esp(z) + 7.2, 0, z); put("b:radio", p + Vector3(1.6, 0, .4), Vector3.LEFT); for i in 4: spots.append([p + Vector3(.33 if i % 2 else -.33, 0, (i / 2) * 1.9 - .95), Vector3.LEFT if i % 2 else Vector3.RIGHT, "tea"]) # tea dance by the clock
+	for z: float in [14.0]: var p := Vector3(Town.esp(z) + 7.2, 0, z); put("b:radio", p + Vector3(1.6, 0, .4), Vector3.LEFT); for i in 4: spots.append([p + Vector3(.33 if i % 2 else -.33, 0, (i / 2) * 1.9 - .95), Vector3.LEFT if i % 2 else Vector3.RIGHT, "waltz"]) # tea dance by the clock
 	for l in [Vector2i(0, 1), Vector2i(1, 2)]: # men looking at a hole
 		var c: Vector3 = _mid(mids[l]) + Vector3(-5.0, 0, 3.0); put("b:roadworks", c); solid(c + Vector3(0, 0, -1.0), Vector3(2.1, 1.0, .3)); spots.append([c + Vector3(-.4, 0, 1.2), Vector3.FORWARD, "dig"]); spots.append([c + Vector3(-1.7, 0, .6), Vector3.RIGHT, "idle"]); spots.append([c + Vector3(-1.6, 0, 1.8), Vector3(1, 0, -.6).normalized(), "phone"])
 

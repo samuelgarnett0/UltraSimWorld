@@ -29,5 +29,19 @@ static func ctrl(n: String, t: float) -> Dictionary:
 			o.p = Vector3(-.012 * k, -.012 - .016 * k, -.045 * k); o.r0 = Vector3(-.03 * k, .14 * k, -.02 * k); o.r1 = Vector3(-.02 - .03 * k, .05 * k, 0); o.r2 = Vector3(-.03 - .03 * k, .16 * k - .02 * rap, 0); o.look = Vector3(-.03 * k, -.12 * k, .16 * ear)
 			o.FL = Vector3(-.10, 0, -.10 * k); o.tR = Vector3(-.32 * k, -.24, 0); o.HR = REST.HR.lerp(Vector3(.10, 1.36 + .012 * rap, -.36 - .085 * rap), k); o.PR = REST.PR.lerp(Vector3(.8, -1, .1), k)
 			o.HL = Vector3(-.20, .91, -.04 + .03 * k)
+		"tea": # a mug at the chest, a blow on it, a proper sip, and back
+			var up := smoothstep(.30, .42, t) * (1.0 - smoothstep(.56, .68, t)); var tip := smoothstep(.40, .46, t) * (1.0 - smoothstep(.52, .58, t)); var drift := sin(w + .4)
+			o.p = Vector3(.026 + .008 * drift, -.016, .008); o.r0 = Vector3(.015, .10 + .02 * drift, .05); o.r1 = Vector3(-.02, -.03, -.035); o.r2 = Vector3(-.03 + .03 * up, -.05 - .02 * drift, -.025); o.look = Vector3(-.10 * (1.0 - up) * smoothstep(.0, .2, t) * (1.0 - smoothstep(.80, .95, t)) + .13 * tip - .05 * up, .10 * drift, .03)
+			o.FR = Vector3(.085, 0, .02); o.FL = Vector3(-.125, 0, -.07); o.tL = Vector3(0, .36, 0)
+			o.HR = Vector3(.135 - .080 * up, 1.115 + .295 * up + .006 * drift, -.275 + .055 * up); o.PR = Vector3(.75, -1, .25); o.HL = Vector3(-.185, .965, -.045); o.PL = Vector3(-.8, 0, .9)
+		"handsup": # palms out by the ears, weight back, not taking his eyes off it
+			var sh := sin(w * 7.0) * .004; var g := sin(w * 2.0 + .7)
+			o.p = Vector3(.012 * s, -.035, .035); o.r0 = Vector3(.05, .06 * s, .02 * s); o.r1 = Vector3(-.03, -.03 * s, -.02 * s); o.r2 = Vector3(.02, -.04 * s, 0); o.look = Vector3(-.05, .14 * g, .03 * s)
+			o.FL = Vector3(-.12, 0, -.07); o.FR = Vector3(.13, 0, .09); o.HR = Vector3(.35 + sh, 1.50 + .012 * g, -.12); o.HL = Vector3(-.35 + sh, 1.485 - .012 * g, -.13); o.PR = Vector3(1, -.9, .15); o.PL = Vector3(-1, -.9, .15)
+		"type": # forearms on the desk, both hands going, a pause to read it back
+			var busy := 1.0 - smoothstep(.62, .68, t) * (1.0 - smoothstep(.90, .97, t)); var a := sin(w * 14.0) * busy; var b := sin(w * 11.0 + 1.0) * busy; var rd := 1.0 - busy
+			o.p = Vector3(0, -.44, .0 + .02 * rd); o.r0 = Vector3(-.02, 0, 0); o.r1 = Vector3(-.09 + .05 * rd, .02 * s, 0); o.r2 = Vector3(-.13 + .06 * rd, .02 * c, 0); o.look = Vector3(-.16 + .10 * rd, .06 * sin(w * 2.0) * busy - .10 * rd, .05 * rd)
+			o.FL = Vector3(-.11, 0, -.40); o.FR = Vector3(.12, 0, -.36); o.KL = Vector3(-.12, .8, -1); o.KR = Vector3(.12, .8, -1)
+			o.HR = Vector3(.115 + .012 * b, .775 + .008 * a, -.35 - .008 * b).lerp(Vector3(.055, .985, -.175), rd); o.HL = Vector3(-.115 + .012 * a, .775 + .008 * b, -.35 + .008 * a); o.PR = Vector3(.6, -1, .4); o.PL = Vector3(-.6, -1, .4)
 	return o
 static func pose(n: String, t: float) -> Dictionary: return Brawl.solve(ctrl(n, t))
