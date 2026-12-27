@@ -12,7 +12,7 @@ static func today(app: bool) -> Array:
 		var pool := FOR_SALE.duplicate()
 		if app: pool = pool + CODED
 		pool.shuffle(); var l := []
-		if not app and (G.s.ride as Dictionary).is_empty(): l.append([FOR_SALE[0][0], 45, FOR_SALE[0][2], FOR_SALE[0][3]]) # there is always a bike in the paper until he has one
+		if not app and G.s.ride.get("k", "") in ["", "wreck"]: l.append([FOR_SALE[0][0], 45, FOR_SALE[0][2], FOR_SALE[0][3]]) # there is always a bike in the paper until he has one
 		for q in pool: if l.size() < (6 + 2 * int(G.s.phone) if app else 5) and not l.any(func(x): return x[0] == q[0]): l.append([q[0], snappedf(q[1] * randf_range(.7, 1.05) if app else q[1] * randf_range(.95, 1.25), 1), q[2], q[3]])
 		a = {day = int(G.s.day), l = l}; G.s[key] = a
 	return a.l

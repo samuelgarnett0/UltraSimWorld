@@ -151,10 +151,10 @@ const RIVALS := ["Beatrix Holloway", "Kwame Mensah", "Imogen Thistlewood", "Rhys
 const GOALS := [ # id, path, title, description, waypoint, reward cash, check expression
 	["clockout", "STORY", "Finish Shift at Supermarket", "Stock final produce aisle or Clock Out at the Till", "costless", 0, "int(s.flags.get('onshift', -1)) != s.day or s.flags.has('clocked')"],
 	["foodshop", "STORY", "Do a food shop", "There's one beer in your fridge. Fill a basket at Fresh & Save, pay at the till, then cook at home.", "costless", 10, "s.flags.has('shopped')"],
-	["wheels", "STORY", "Get some wheels", "Tyred & Emotional sells bikes and scooters. There are cheaper ones in the Weymouth Echo.", "cycles", 0, "not s.ride.is_empty()"],
+	["wheels", "STORY", "Find a better bike", "People sell bikes in the small ads of the Weymouth Echo. Any corner shop has the paper. Tyred & Emotional sells new ones.", "news", 0, "not s.ride.get('k', '') in ['', 'wreck']"],
 	["eat", "STORY", "Something hot", "Eat or cook a meal.", "chippy", 5, "s.stats.meals >= 1"],
 	["friend", "STORY", "Somebody to talk to", "Rank up a friendship. Try Priya at Fresh & Save or Dazza outside Gull Court.", "flat", 25, "best_friend() >= 1"],
-	["shift1", "STORY", "Clock in", "Work a weekday shift at Fresh & Save. Start 9am.", "costless", 20, "s.stats.shifts >= 1"],
+	["shift1", "STORY", "Clock in", "Work a weekday shift at Fresh & Save. It starts at 9:00.", "costless", 20, "s.stats.shifts >= 1"],
 	["study1", "MIND", "Crack a book", "Study at Weymouth Library.", "library", 15, "s.stats.study >= 1"],
 	["enrol", "MIND", "Back to school", "Enrol on a course at Weymouth College.", "college", 25, "s.course.id != '' or s.quals.size() > 0"],
 	["gcse", "MIND", "Prove Hopkins wrong", "Pass your Maths & English resits.", "college", 150, "'gcse' in s.quals"],

@@ -23,6 +23,44 @@ static func also(a: Dictionary, b: Dictionary) -> Dictionary: var o := a.duplica
 ## len, loops, keys [[seconds, {channel: value}], ...], br: how deep the breathing is, world: hands are in room space
 static func score(n: String) -> Dictionary:
 	match n:
+		"leap": # a running jump: off the left foot, right knee driving up, arms against legs, then the front foot reaches for the ground
+			return {len = .70, loop = false, br = 0.0, keys = [
+				[.0, {hp = v(0, .015, -.05), hr = v(-.10, .10, 0), sp = v(-.12, -.10, 0), ch = v(-.10, -.14, 0), hd = v(.05, .0, 0), rt = v(.09, .46, -.24), ro = v(-.25, 0, 0), rk = v(.10, 0, -1), lt = v(-.08, .115, .47), lo = v(-1.0, 0, 0), lk = v(-.08, 0, -1),
+					la = v(-.20, 1.20, -.33), lp = v(-.7, -.5, .6), lf = v(.15, .75, -.65), ln = v(1, .1, .2), lc = LOOSE, ra = v(.29, 1.02, .30), rp = v(.6, .2, 1), rf = v(-.05, -.9, .1), rn = v(-1, 0, .1), rc = LOOSE}],
+				[.12, {hp = v(0, .02, -.05), hr = v(-.12, .14, 0), sp = v(-.10, -.12, 0), ch = v(-.08, -.16, 0), hd = v(.02, .0, 0), rt = v(.09, .56, -.44), ro = v(-.10, 0, 0), lt = v(-.08, .30, .56), lo = v(-1.15, 0, 0), la = v(-.22, 1.36, -.36), lf = v(.1, .9, -.4), ra = v(.36, 1.07, .37), rf = v(.1, -.7, .5)}],
+				[.30, {hp = v(0, .0, -.02), hr = v(-.10, .10, 0), sp = v(-.08, -.06, 0), ch = v(-.06, -.08, 0), hd = v(-.06, .0, 0), rt = v(.09, .40, -.62), ro = v(.10, 0, 0), lt = v(-.09, .44, .46), lo = v(-1.0, 0, 0), la = v(-.40, 1.24, -.24), lp = v(-.8, -.3, .6), lf = v(-.4, .1, -.9), ln = v(.4, -.9, 0), lc = OPEN, ra = v(.45, 1.16, .16), rp = v(.8, -.1, .7), rf = v(.8, -.2, .2), rn = v(-.2, -1, 0), rc = OPEN}],
+				[.48, {hp = v(0, -.02, .0), hr = v(-.06, -.04, 0), sp = v(-.10, .02, 0), ch = v(-.08, .02, 0), hd = v(-.14, .0, 0), rt = v(.09, .16, -.46), ro = v(.30, 0, 0), lt = v(-.09, .42, .22), lo = v(-.7, 0, 0), la = v(-.36, 1.06, .04), lf = v(-.3, -.8, -.2), ra = v(.38, 1.12, -.12), rf = v(.3, -.3, -.8)}],
+				[.70, {hp = v(0, -.03, .0), hr = v(-.05, -.08, 0), sp = v(-.12, .04, 0), ch = v(-.08, .06, 0), hd = v(-.10, .0, 0), rt = v(.09, .10, -.26), ro = v(.12, 0, 0), lt = v(-.09, .32, .18), lo = v(-.6, 0, 0), la = v(-.26, .98, .14), lp = v(-.6, .1, 1), lf = v(.05, -1, .1), ln = v(1, 0, .2), lc = LOOSE, ra = v(.25, 1.08, -.24), rp = v(.6, -.4, .8), rf = v(-.1, .2, -.9), rn = v(-1, 0, .1), rc = LOOSE}]]}
+		"cycle", "cycle2", "cycle3": # riding: feet on the pedals all the way round, hands on the grips. 2 = racing bars, 3 = out of the saddle
+			var race := n == "cycle2"; var up := n == "cycle3"; var keys := []; var N := 12
+			for i in N + 1:
+				var w := TAU * i / N; var k := {hp = v(0, .062, .225) if not up else v(.022 * cos(w), .135 + .018 * cos(w * 2.0), .035), hr = v(-.42 if race else (-.34 if up else -.20), 0, .030 * cos(w)), sp = v(-.20 if race else -.10, 0, -.02 * cos(w)), ch = v(-.20 if race else -.10, .035 * sin(w), -.02 * cos(w)), hd = v(.06, .02 * sin(w), 0)}
+				if race: k.merge({ra = v(.206, 1.002, -.368), rp = v(.45, -.8, .5), rf = v(-.16, -.42, -.90), rn = v(-.94, -.30, .10), rc = GRIP, la = v(-.206, 1.002, -.368), lp = v(-.45, -.8, .5), lf = v(.16, -.42, -.90), ln = v(.94, -.30, .10), lc = GRIP})
+				else: k.merge({ra = v(.312, 1.078, -.248), rp = v(.62, -.62, .5), rf = v(-.30, -.10, -.95), rn = v(-.10, -.98, .12), rc = GRIP, la = v(-.312, 1.078, -.248), lp = v(-.62, -.62, .5), lf = v(.30, -.10, -.95), ln = v(.10, -.98, .12), lc = GRIP})
+				if up: k.ra.x += .078 * cos(w); k.la.x += .078 * cos(w)
+				for sd in 2:
+					var a := w + (PI if sd == 0 else 0.0); var f := v((.108 if sd == 0 else -.108) + (.022 * cos(w) if up else 0.0), .29 + cos(a) * .165 + .105, .06 - sin(a) * .165 + .085); var pit := -.16 - .22 * maxf(0.0, -sin(a)) - .10 * maxf(0.0, -cos(a)) + .10 * maxf(0.0, sin(a))
+					if sd == 0: k.rt = f; k.ro = v(pit, -.05, 0); k.rk = v(.10, .1, -1)
+					else: k.lt = f; k.lo = v(pit, .05, 0); k.lk = v(-.10, .1, -1)
+				keys.append([float(i) / N, k])
+			return {len = 1.0, loop = true, world = true, br = 0.0, keys = keys}
+		"mount": # from standing on the left of it: hands to the bars, right leg swung over the back wheel, down onto the saddle and the pedals
+			return {len = .92, loop = false, world = true, br = 0.0, keys = [
+				[.0, {hp = v(-.42, -.012, .12), hr = v(.015, .06, .03), sp = v(-.02), ch = v(-.035), hd = v(-.1), ra = v(-.215, .915, .086), rp = v(.45, 0, 1), rf = v(-.10, -1, -.16), rn = v(-1, .08, .45), rc = LOOSE, la = v(-.618, .912, .10), lp = v(-.45, 0, 1), lf = v(.10, -1, -.16), ln = v(1, .08, .45), lc = LOOSE,
+					rt = v(-.34, .088, .13), rk = v(.12, 0, -1), ro = v(0, -.12, 0), lt = v(-.535, .088, .05), lk = v(-.3, 0, -1), lo = v(0, .30, 0)}],
+				[.22, {hp = v(-.36, -.03, .10), hr = v(-.16, -.10, 0), sp = v(-.12), ch = v(-.12), hd = v(-.30, -.2, 0), la = v(-.312, 1.078, -.248), lp = v(-.62, -.62, .5), lf = v(.30, -.10, -.95), ln = v(.10, -.98, .12), lc = GRIP, ra = v(-.02, 1.08, -.27), rp = v(.62, -.62, .5), rf = v(.1, -.2, -.95), rn = v(0, -1, 0), rc = OPEN, rt = v(-.30, .095, .22)}],
+				[.38, {hp = v(-.30, .0, .10), hr = v(-.42, -.20, .10), sp = v(-.12), ch = v(-.05), hd = v(-.16, -.1, 0), rt = v(-.20, .52, .66), rk = v(.7, 0, -1), ro = v(-.7, -.4, 0), lt = v(-.42, .088, .06)}],
+				[.52, {hp = v(-.19, .045, .12), hr = v(-.46, -.16, .22), rt = v(.08, .86, .60), rk = v(1, .2, -.6), ro = v(-.8, -.5, 0), ra = v(.20, 1.09, -.25), rf = v(-.30, -.10, -.95), rn = v(-.10, -.98, .12), rc = GRIP}],
+				[.68, {hp = v(-.05, .075, .20), hr = v(-.30, -.04, .08), sp = v(-.10), ch = v(-.10), hd = v(.04), rt = v(.20, .46, .30), rk = v(.35, .1, -1), ro = v(-.3, -.1, 0), ra = v(.312, 1.078, -.248), lt = v(-.24, .16, .10), lo = v(-.35, .1, 0)}],
+				[.92, {hp = v(0, .062, .225), hr = v(-.20, 0, .030), sp = v(-.10, 0, -.02), ch = v(-.10, 0, -.02), hd = v(.06), rt = v(.108, .23, .145), rk = v(.10, .1, -1), ro = v(-.26, -.05, 0), lt = v(-.108, .56, .145), lk = v(-.10, .1, -1), lo = v(-.16, .05, 0)}]]}
+		"hop": # straight up from standing: arms throw, toes leave last, knees come up a little, feet find the floor
+			return {len = .66, loop = false, br = 0.0, keys = [
+				[.0, {hp = v(0, .02, -.01), hr = v(-.02), sp = v(.02), ch = v(.04), hd = v(.10, 0, 0), rt = v(.09, .115, .06), ro = v(-.85, -.05, 0), rk = v(.12, 0, -1), lt = v(-.10, .115, .08), lo = v(-.85, .05, 0), lk = v(-.12, 0, -1),
+					ra = v(.24, 1.26, -.34), rp = v(.7, -.6, .4), rf = v(-.05, .7, -.7), rn = v(-1, 0, 0), rc = LOOSE, la = v(-.25, 1.22, -.34), lp = v(-.7, -.6, .4), lf = v(.05, .7, -.7), ln = v(1, 0, 0), lc = LOOSE}],
+				[.13, {hp = v(0, .02, -.01), hr = v(-.04), sp = v(.0), ch = v(.05), hd = v(.12), rt = v(.10, .20, .16), ro = v(-1.05, -.05, 0), lt = v(-.11, .23, .19), lo = v(-1.05, .05, 0), ra = v(.29, 1.46, -.26), rf = v(.05, .9, -.3), la = v(-.30, 1.42, -.28), lf = v(-.05, .9, -.3)}],
+				[.30, {hp = v(0, .0, .0), hr = v(-.10), sp = v(-.10), ch = v(-.04), hd = v(-.02), rt = v(.12, .33, -.02), ro = v(-.45, -.08, 0), lt = v(-.13, .36, .03), lo = v(-.5, .08, 0), ra = v(.42, 1.24, -.18), rp = v(.8, -.2, .6), rf = v(.6, 0, -.7), rn = v(-.3, -1, 0), rc = OPEN, la = v(-.42, 1.20, -.16), lp = v(-.8, -.2, .6), lf = v(-.6, 0, -.7), ln = v(.3, -1, 0), lc = OPEN}],
+				[.48, {hp = v(0, -.01, .0), hr = v(-.08), sp = v(-.12), ch = v(-.08), hd = v(-.14), rt = v(.12, .15, -.08), ro = v(.05, -.10, 0), lt = v(-.13, .14, -.03), lo = v(.02, .10, 0), ra = v(.38, 1.04, -.18), rf = v(.3, -.5, -.8), la = v(-.38, 1.02, -.15), lf = v(-.3, -.5, -.8)}],
+				[.66, {hp = v(0, -.03, .01), hr = v(-.08), sp = v(-.12), ch = v(-.08), hd = v(-.08), rt = v(.12, .10, -.06), ro = v(.0, -.10, 0), lt = v(-.13, .10, -.02), lo = v(.0, .10, 0), ra = v(.28, .96, -.12), rp = v(.5, 0, 1), rf = v(0, -.9, -.4), rn = v(-1, 0, .2), rc = LOOSE, la = v(-.28, .95, -.10), lp = v(-.5, 0, 1), lf = v(0, -.9, -.4), ln = v(1, 0, .2), lc = LOOSE}]]}
 		"talk": # small and loose: a hand turns over to make the point, drops; later the other one joins in; weight shifts in between
 			var HR := {ra = v(.202, .915, -.034), rp = v(.45, 0, 1), rf = v(-.10, -1, -.16), rn = v(-1, .08, .45), rc = LOOSE}; var HL := {la = v(-.198, .912, -.022), lp = v(-.45, 0, 1), lf = v(.10, -1, -.16), ln = v(1, .08, .45), lc = LOOSE}
 			return {len = 8.4, loop = true, keys = [
@@ -239,7 +277,7 @@ static func arm(K: Dictionary, i := 0) -> Dictionary:
 	var o := solve(P); var sx := 1.0 if i == 0 else -1.0; var r := {}; for b in [5, 6, 7]: r[b + i * 3] = (o[b + i * 3] as Basis).get_euler()
 	r[5 + i * 3] -= v(0, 0, sx * .17); return r
 
-const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up"]
+const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "cycle", "cycle2", "cycle3", "mount"]
 static func into(lib: AnimationLibrary) -> void:
 	for n in CLIPS:
 		if lib.has_animation(n): lib.remove_animation(n)

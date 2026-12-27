@@ -235,7 +235,9 @@ class TalkBox extends Control:
 			var nw := UI.F_TITLE.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 56; UI.bar(self, Rect2(a + Vector2(16, -26), Vector2(nw * k, 38)), UI.INK, 1, UI.ACID); draw_string(UI.F_TITLE, a + Vector2(34, 1), nm, HORIZONTAL_ALIGNMENT_LEFT, nw * k, 24, UI.PAPER)
 		if shown >= full.length(): var b := absf(sin(t * 5)) * 6; draw_colored_polygon(PackedVector2Array([a + Vector2(w - 78, 122 + b), a + Vector2(w - 56, 122 + b), a + Vector2(w - 67, 136 + b)]), UI.ACID)
 
+var heard = null # tests listen in here
 func talk(nm: String, lines: Array, o := {}) -> int:
+	if heard != null: heard.append_array(lines)
 	## Plays lines, then optional choices. Returns the choice index.
 	if not auto.is_empty():
 		var a = auto.pop_front(); await get_tree().process_frame; return a if a is int else 0

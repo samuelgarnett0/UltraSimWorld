@@ -9,7 +9,7 @@ signal wanted_change()
 signal hour(h: int)
 
 const SAVE := "user://save.json"
-const SAVE_V := 3
+const SAVE_V := 4
 const MONTHS := ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"]
 const DAYS := ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
 var s := {}
@@ -23,7 +23,7 @@ var _last_h := -1
 
 func fresh() -> Dictionary:
 	return {v = SAVE_V, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
-		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 34.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
+		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 70.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
 		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 0, beer = 1, phone = 0, apps = [], ride = {}, known = {}, boxed = {}, flips = [], ads_app = {}, ads_paper = {}, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
 		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth", views = [], outfits = [], hair = Groom.fresh()}
@@ -60,8 +60,8 @@ func advance(mins: float, live := false, rest := {}) -> void:
 	while left > 0.0:
 		var st := minf(left, 30.0); left -= st; s.min += st
 		var hr := st / 60.0
-		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, fun = -2.8, social = -2.2}
-		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["fun", "social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
+		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, social = -2.2}
+		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
 		for k in rate: s.needs[k] = clampf(s.needs[k] + float(rest.get(k, rate[k])) * hr, 0, 100)
 		if s.needs.hunger <= 0.0: s.hp = maxf(5.0, s.hp - 5.0 * hr)
 		elif s.hp < 100.0: s.hp = minf(100.0, s.hp + 7.0 * hr)
@@ -141,7 +141,7 @@ func total_level() -> int:
 	for k in DB.SKILLS: t += lvl(k)
 	return t
 func mood() -> float:
-	var n: Dictionary = s.needs; return clampf((n.hunger + n.energy + n.hygiene * .7 + n.fun + n.social * .7) / 440.0, 0, 1)
+	var n: Dictionary = s.needs; return clampf((n.hunger + n.energy + n.hygiene * .7 + n.social * .7) / 340.0, 0, 1)
 func mood_word() -> String: return ["ROCK BOTTOM", "MISERABLE", "MEH", "ALRIGHT", "BUZZING", "ON TOP"][clampi(int(mood() * 6.0), 0, 5)]
 func add_xp(k: String, a: float) -> void:
 	var m := lerpf(.6, 1.35, mood())
@@ -195,7 +195,7 @@ func serve(days: int) -> void:
 			var r := {lines = []}; if s.home < 0: _bill(r, "", s.rent_due)
 			for id in s.props: if s.props[id].mort > 0: _bill(r, "", s.props[id].price * .011)
 		for j in s.rivals.size(): s.rivals[j] += randf_range(.5, 3.0)
-	s.needs = {hunger = 60.0, energy = 70.0, hygiene = 45.0, fun = 15.0, social = 20.0}; s.min = 9 * 60.0
+	s.needs = {hunger = 60.0, energy = 70.0, hygiene = 45.0, fun = 70.0, social = 20.0}; s.min = 9 * 60.0
 
 # ---------------------------------------------------------------- property and business
 func prop_price(b: Dictionary) -> float: return snappedf(float(s.flags["deal%d" % b.id]) if s.flags.has("deal%d" % b.id) else b.price * (.88 if s.friends.tobias[0] >= 5 else (.95 if s.friends.tobias[0] >= 2 else 1.0)), 10)
@@ -268,10 +268,22 @@ func goal(id: String) -> Array:
 func save() -> void:
 	TownMap.store_seen()
 	if world and world.player: var p: Vector3 = world.outside_pos(); s.pos = [p.x, p.y, p.z]
+	s.doors = {}
+	if world and world.town: for id in s.props: var bd: Dictionary = world.town.buildings[int(id)]; s.doors[id] = [snappedf(bd.door.x, .1), snappedf(bd.door.z, .1)] # where each home really is, in case the streets are numbered differently one day
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	if not f: return
 	f.store_string(JSON.stringify(s)); f.close()
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
+func _renumber(b: Dictionary, doors: Dictionary) -> void: ## homes are found again by where their front doors are
+	var props := {}; var furn := {}; var home: int = b.home
+	for id in b.furn: if not doors.has(id): furn[id] = b.furn[id]
+	for id in doors:
+		var at := Vector2(doors[id][0], doors[id][1]); var best := int(id); var bd := 1e9
+		for q in world.town.buildings: if q.get("tier", 0) > 0 and q.kind != "flat": var e: float = Vector2(q.door.x, q.door.z).distance_squared_to(at); if e < bd: bd = e; best = q.id
+		if b.props.has(id): props[str(best)] = b.props[id]
+		if b.furn.has(id): furn[str(best)] = b.furn[id]
+		if int(b.home) == int(id): home = best
+	b.props = props; b.furn = furn; b.home = home
 func has_save() -> bool: return FileAccess.file_exists(SAVE)
 func load_save() -> bool:
 	if not has_save(): return false
@@ -298,6 +310,12 @@ func load_save() -> bool:
 	if int(d.get("v", 1)) < 3 and not b.furn.is_empty(): # homes were redrawn: old furniture is refunded and the place comes furnished
 		for id in b.furn: for it in b.furn[id]: if DB.FURN.has(it[0]): b.bank += float(DB.FURN[it[0]][1])
 		b.furn = {}
+	if int(d.get("v", 1)) == 3: # shops were added in between the houses, so the numbers no longer match: homes are bought back at full price, furniture and all
+		for id in b.props: b.bank += maxf(0.0, float(b.props[id].price) - float(b.props[id].mort))
+		for id in b.furn.keys(): if id != "-2": for it in b.furn[id]: if DB.FURN.has(it[0]): b.bank += float(DB.FURN[it[0]][1])
+		for id in b.furn.keys(): if id != "-2": b.furn.erase(id)
+		b.props = {}; b.home = -1
+	elif d.get("doors") is Dictionary and world and world.town: _renumber(b, d.doors)
 	if d.has("food") and int(d.food) > 0 and not d.has("larder"): b.larder = {}; b.larder_from = int(d.food); b.food = 0
 	for k in ["larder", "tubs", "snacks", "gifts"]: if b.get(k) is Dictionary: for q in b[k]: b[k][q] = int(b[k][q])
 	if b.furn.get("-2") is Array: for it in b.furn["-2"]: if it[0] == "kitchen_s": it[0] = "kitchen_f"

@@ -639,6 +639,8 @@ func front(side: String, rc: Rect2, kind: String, street: String, o := {}) -> vo
 	var d := (b - a).normalized(); var L := a.distance_to(b) - ins * 2.0
 	var from: float = o.get("from", 0.0); var to: float = o.get("to", 1.0)
 	var L0 := ins + L * from; L = L * (to - from)
+	if o.has("corner"): # a shop on the end of the terrace, where the two streets meet
+		Street.mesh("shops", "pub"); var cw: float = Street.info[o.corner].w; shopfront(o.corner, a + d * (L0 + cw * .5), out, 1.0, street, {}); L0 += cw; L -= cw; o = o.duplicate(); o.erase("corner")
 	var n := int((L + gap) / (W + gap))
 	if n < 1: return
 	if gap == 0.0: W = L / n
@@ -675,11 +677,11 @@ func _blocks() -> void:
 				Vector2i(0, 1):
 					plot("big", Vector3(rc.get_center().x + 4, 0, rc.position.y + 26), Vector3(0, 0, -1), 34, {d = 18, h = 5.5, style = 5, side = 6, col = "cfd6e4", name = "Kingfisher Motors", place = "dealer", scol = "2a3560", street = S.call("n")})
 					front("s", rc, "terr", S.call("s"), {dodgy = true})
-				Vector2i(1, 1): for s in "nsew": front(s, rc, "terr", S.call(s), {dodgy = true, inset = 0.0 if s in "ns" else 12.0})
+				Vector2i(1, 1): for s in "nsew": front(s, rc, "terr", S.call(s), {dodgy = true, inset = 0.0 if s in "ns" else 12.0}.merged({corner = "news"} if s == "s" else {}))
 				Vector2i(2, 1):
 					plot("big", Vector3(rc.get_center().x, 0, rc.end.y - 14), Vector3(0, 0, 1), 46, {d = 12, h = 6.0, style = 1, side = 8, col = "a4553e", roof = "gable", rh = 3.2, rs = 9, name = "Weymouth Station", place = "station", scol = "15151f", street = S.call("s"), sy = 4.6})
 					green = "-"
-				Vector2i(3, 1): for s in "nsew": front(s, rc, "semi" if s in "nw" else "terr", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
+				Vector2i(3, 1): for s in "nsew": front(s, rc, "semi" if s in "nw" else "terr", S.call(s), {inset = 0.0 if s in "ns" else 16.0}.merged({corner = "news"} if s == "s" else {}))
 				Vector2i(0, 2): for s in "nsew": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(1, 2):
 					plot("big", Vector3(rc.end.x - 34, 0, rc.get_center().y - 6), Vector3(1, 0, 0), 46, {d = 30, h = 6.2, style = 6, side = 6, col = "f2efe6", name = "Bodge & Son DIY", place = "diy", scol = "3f5f7a", ink = "f4f1ea", sy = 4.9, sz = 1.7, street = S.call("e")})
@@ -698,8 +700,8 @@ func _blocks() -> void:
 					row(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.call("w"), ["cycles", "tattoo", "surf", "optician", "flowers", "pizza", "chemist", "icecream", "vape", "bakery", "music", "travel", "sweets", "antiques", "charity", "butcher"])
 					row(Vector3(16.4, 0, rc.end.y), Vector3(rc.end.x, 0, rc.end.y), Vector3.BACK, S.call("s"), [], FILL); front("e", rc, "terr", S.call("e"), {inset = 12.0})
 				Vector2i(3, 2): row(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.call("w"), [], FILL); front("e", rc, "terr", S.call("e"), {}); 
-				Vector2i(0, 4): for s in "nse": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0})
-				Vector2i(1, 4): for s in "nsew": front(s, rc, "terr", S.call(s), {inset = 0.0 if s in "ns" else 12.0})
+				Vector2i(0, 4): for s in "nse": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0}.merged({corner = "news"} if s == "n" else {}))
+				Vector2i(1, 4): for s in "nsew": front(s, rc, "terr", S.call(s), {inset = 0.0 if s in "ns" else 12.0}.merged({corner = "news"} if s == "s" else {}))
 				Vector2i(2, 4):
 					row(Vector3(rc.end.x, 0, rc.position.y), Vector3(rc.end.x, 0, 80), Vector3.RIGHT, S.call("e"), ["jobs", "estate"])
 					shopfront("super", Vector3(rc.end.x, 0, 87.2), Vector3.RIGHT, 1.0, S.call("e"), {place = "costless", name = "Fresh & Save"})

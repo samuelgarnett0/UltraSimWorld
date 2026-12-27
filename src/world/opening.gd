@@ -1,6 +1,6 @@
 class_name Opening
 extends Object
-## The first scene: Friday, quarter past five, on the till. Filmed like television: every line has its own shots, cut while things are moving,
+## The first scene: Monday, quarter past five, on the till. Filmed like television: every line has its own shots, cut while things are moving,
 ## the camera breathing a little and the background out of focus. Places are given as right, up, forward from where he stands behind the till.
 const SPOT := Vector3(-2.3, 0, 2.82)
 static func at(x: float, y: float, f: float) -> Vector3: return World.IN + SPOT + Vector3(-x, y, f)

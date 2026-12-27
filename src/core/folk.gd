@@ -58,8 +58,24 @@ static func looks(p: Dictionary) -> Dictionary: var l = str_to_var(p.look) if p.
 static func perk(kind: String) -> bool: ## somebody of that sort is a good mate
 	for id in K(): if K()[id].kind == kind and K()[id].rel >= 45: return true
 	return false
+## The town's own people carry their trade, stories and family with them; everybody else gets one of the sorts above.
+static var _kd := {}
+static func kd_of(p: Dictionary) -> Dictionary:
+	var id: String = p.get("cast", ""); if id == "" or not Cast.P.has(id): return KINDS.get(p.kind, KINDS.office)
+	if not _kd.has(id):
+		var c: Array = Cast.P[id]; _kd[id] = {job = c[3], nature = c[5], likes = c[6], open = c[8], topics = c[9], story = [c[11]] if c.size() > 11 and not (c[11] as Array).is_empty() else [], gossip = c[10], ties = c[7], perk = "%s thinks of you as a friend now." % Cast.first(id)}
+	return _kd[id]
+static func call_me(p: Dictionary) -> String: return Cast.first(p.cast) if p.get("cast", "") != "" else (p.name as String).split(" ")[0]
+## Somebody from the written cast
+static func known(id: String) -> Dictionary:
+	var k := "c_" + id; var c: Array = Cast.P[id]
+	if not K().has(k): K()[k] = {name = c[0], sex = int(c[1]), kind = "cast", cast = id, look = var_to_str(CastLooks.of(id)), rel = 0.0, met = int(G.s.day), last = -1, st = 0, num = false, ro = 0, kin = {}, asked = [], id = k, told = 0, tied = []}
+	var me: Dictionary = K()[k]
+	for o in c[7]: if K().has("c_" + str(o)): me.kin["c_" + str(o)] = c[7][o]; var ot: Dictionary = Cast.P[o][7]; if ot.has(id): K()["c_" + str(o)].kin[k] = ot[id]
+	return me
 ## Works out who somebody is, the first time you speak. One in three turns out to belong to somebody you already know.
-static func meet(q: Ped) -> Dictionary:
+static func meet(q) -> Dictionary:
+	if q.cast != "" and Cast.P.has(q.cast): return known(q.cast)
 	var id := "h%d" % hash(var_to_str(q.look)); if K().has(id): return K()[id]
 	var sex := int(q.look.get("sex", 0)); var old: bool = q.look.get("old", false)
 	for k in K().keys(): # a relative you have only heard about
@@ -72,7 +88,7 @@ static func meet(q: Ped) -> Dictionary:
 		K()[id] = fresh(sex, "retired" if old else (KINDS.keys().filter(func(k): return k != "retired")).pick_random())
 	var me: Dictionary = K()[id]; me.look = var_to_str(q.look); me.met = int(G.s.day); me.id = id
 	if K().size() > 60:
-		for k in K().keys(): if K()[k].rel < 5 and K()[k].rel > -14 and not K()[k].num and k != id and K()[k].kin.is_empty(): K().erase(k); break
+		for k in K().keys(): if K()[k].rel < 5 and K()[k].rel > -14 and not K()[k].num and k != id and K()[k].kin.is_empty() and K()[k].kind != "cast": K().erase(k); break
 	return me
 static func fresh(sex: int, kind: String, last := "") -> Dictionary: return {name = "%s %s" % [(FIRST[sex] as Array).pick_random(), last if last != "" else LAST.pick_random()], sex = sex, kind = kind, look = "", rel = 0.0, met = -1, last = -1, st = 0, num = false, ro = 0, kin = {}, asked = []}
 static func relative(id: String) -> String: ## mentions somebody in their life, who may turn up later
@@ -90,35 +106,48 @@ static func like(p: Dictionary, pts: float) -> void:
 	if a != b and p.rel >= 5: UI.toast("%s is now: %s" % [f, b], col(p))
 
 ## A conversation in the street. Returns "walk", "fight" or "flee".
-static func chat(q: Ped, w: World) -> String:
-	var p := meet(q); var kd: Dictionary = KINDS[p.kind]; var o := {look = q.look, col = UI.BLUE}; var known: bool = p.met < int(G.s.day) or p.last >= 0; var f: String = (p.name as String).split(" ")[0]; var nm := func() -> String: return f.to_upper() if p.last >= 0 or p.num or p.get("named", false) else "STRANGER"
-	if q.chatted: await UI.talk(nm.call(), [["Sorry, I've got to get on. Another time?", "I'd love to, but I'm late as it is.", "Let me go and do my shopping, will you?"].pick_random()], o); return "walk"
+static func chat(q, w: World) -> String: ## q is somebody in the street, or the card a person indoors carries
+	var p := meet(q); var kd := kd_of(p); var o := {look = q.look, col = UI.BLUE}; var known_: bool = p.met < int(G.s.day) or p.last >= 0; var f := call_me(p); var cast: bool = p.kind == "cast"; if cast and q is Dictionary and q.get("on", false): p.named = true # it's on the badge
+	var nm := func() -> String: return f.to_upper() if p.last >= 0 or p.num or p.get("named", false) else "STRANGER"
+	if q.chatted: await UI.talk(nm.call(), [SmallTalk.pick(SmallTalk.BUSY, "busy")], o); return "walk"
 	if p.rel < -14:
 		o.mood = -1.0; await UI.talk(nm.call(), [["I've got nothing to say to you.", "You've got a nerve.", "Keep walking."].pick_random()], o); return "fight" if p.rel < -40 and randf() < .5 else "walk"
-	var hello: String = ["Oh, hello again!", "There you are. I was just thinking about you.", "Alright? Good to see you."].pick_random() if known and p.rel >= 5 else (kd.open as Array).pick_random(); q.chatted = true; var used := {}; var res := "walk"
-	if p.rel >= 20 and p.st < kd.story.size() and p.last != int(G.s.day): await chapter(p, o); p.last = int(G.s.day); return "walk"
-	for turn in 4:
-		var ch := []; var act := []; var tp: Array = kd.topics.filter(func(t): return not (t[0] in p.asked) and not used.has(t[0])); var sm: Array = SMALL.filter(func(t): return not used.has(t[0]))
+	var hello: String = SmallTalk.pick(SmallTalk.AGAIN, "again") if known_ and p.rel >= 5 and randf() < .6 else SmallTalk.pick(kd.open, "open" + str(p.get("cast", p.kind))); q.chatted = true; var used := {}; var res := "walk"
+	if p.rel >= (9 if cast else 20) and p.st < kd.story.size() and p.last != int(G.s.day): await chapter(p, o); p.last = int(G.s.day); return "walk"
+	for turn in (5 if cast else 4):
+		var ch := []; var act := []; var tp: Array = kd.topics.filter(func(t): return not (t[0] in p.asked) and not used.has(t[0]))
 		if tp.size() > 0: ch.append(tp[0][0]); act.append(["ask", tp[0]])
-		if sm.size() > 0: var s: Array = sm.pick_random(); ch.append(s[0]); act.append(["small", s])
+		var tied := []
+		if cast: for id in kd.ties: if Cast.P.has(id) and not (id in p.get("tied", [])) and (K().has("c_" + str(id)) or kd.ties[id] in SmallTalk.FAMILY): tied.append(id)
+		if cast and p.get("told", 0) < kd.gossip.size(): ch.append("Heard any gossip?" if int(p.get("told", 0)) == 0 else "What else have you heard?"); act.append(["gossip"])
+		elif tied.size() > 0: ch.append("How's %s?" % Cast.first(tied[0]) if K().has("c_" + str(tied[0])) else "How's your %s?" % kd.ties[tied[0]]); act.append(["tie", tied[0]])
+		var si := SmallTalk.question(used); if ch.size() < 3: ch.append(SmallTalk.all()[si][0]); act.append(["small", si])
 		if not p.get("named", false): ch.append("I'm %s, by the way." % G.s.name); act.append(["name"])
-		elif not p.num and p.rel >= 8: ch.append("Can I get your number?"); act.append(["num"])
-		elif p.rel >= 14 and not (q.look.get("old", false)) and p.kin.values().filter(func(v): return v in ["wife", "husband", "girlfriend", "boyfriend"]).is_empty(): ch.append("Flirt a little"); act.append(["flirt"])
-		else: var pr: Array = PRAISE.pick_random(); ch.append(pr[0]); act.append(["praise", pr])
-		ch.append("Pick an argument" if turn == 0 else "See you around."); act.append(["row"] if turn == 0 else ["bye"])
-		o.choices = ch; var i := clampi(await UI.talk(nm.call(), [hello], o), 0, ch.size() - 1); o.erase("choices"); var a: Array = act[i]; hello = ""
+		elif not p.num and p.rel >= 8 and ch.size() < 4: ch.append("Can I get your number?"); act.append(["num"])
+		elif p.rel >= 14 and ch.size() < 4 and not (q.look.get("old", false)) and p.kin.values().filter(func(v): return v in ["wife", "husband", "girlfriend", "boyfriend"]).is_empty() and (not cast or kd.ties.values().filter(func(v): return v in SmallTalk.LOVE).is_empty()): ch.append("Flirt a little"); act.append(["flirt"])
+		elif ch.size() < 3: var pr: Array = PRAISE.pick_random(); ch.append(pr[0]); act.append(["praise", pr])
+		ch.append("Pick an argument" if turn == 0 and G.s.get("path", "") == "STREET" else ("I'll let you get on." if turn == 0 else "See you around.")); act.append(["row"] if turn == 0 and G.s.get("path", "") == "STREET" else ["bye"])
+		o.choices = ch; var i := clampi(await UI.talk(nm.call(), [hello], o), 0, ch.size() - 1); o.erase("choices"); var a: Array = act[i]; hello = ""; o.erase("mood")
 		match a[0]:
 			"ask", "small":
-				var t: Array = a[1]; used[t[0]] = 1
+				var t: Array = a[1] if a[0] == "ask" else SmallTalk.all()[a[1]]; used[t[0] if a[0] == "ask" else a[1]] = 1; var said: String = t[1] if t[1] is String else ""
 				if a[0] == "ask": p.asked.append(t[0])
+				else: SmallTalk.asked(a[1]); said = SmallTalk.answer(a[1])
+				if said == "": said = (t[1] as Array).pick_random()
 				var ops := []; for r in t[2]: ops.append(r[0])
-				o.choices = ops; var j := clampi(await UI.talk(nm.call(), [t[1] if t[1] is String else (t[1] as Array).pick_random()], o), 0, ops.size() - 1); o.erase("choices"); var r: Array = t[2][j]; o.mood = .6
-				await UI.talk(nm.call(), [r[2]], o); like(p, (7.0 if r[1] == kd.likes else 3.5) * (1.0 if a[0] == "ask" else .7)); G.add_xp("charisma", 14)
-				if a[0] == "ask" and randf() < .6: var rl := relative(p.id); if rl != "": hello = ["You'd get on with %s.", "I was saying the same to %s, only yesterday.", "Ask %s, if you ever meet."].pick_random() % rl
-				if hello == "": hello = ["Anyway. How about you?", "So what brings you out?", "Listen to me, going on."].pick_random()
-			"name": p.named = true; like(p, 3); hello = "%s. Nice to meet you. I'm %s. %s." % [G.s.name, f, kd.job if randf() < .7 else "Lived here years"]
+				o.choices = ops; var j := clampi(await UI.talk(nm.call(), [said], o), 0, ops.size() - 1); o.erase("choices"); var r: Array = t[2][j]; o.mood = .6
+				hello = r[2]; like(p, (7.0 if r[1] == kd.likes else 3.5) * (1.0 if a[0] == "ask" else .7)); G.add_xp("charisma", 14)
+				if a[0] == "ask" and not cast and randf() < .6: var rl := relative(p.id); if rl != "": hello += " " + ["You'd get on with %s.", "I was saying the same to %s, only yesterday.", "Ask %s, if you ever meet."].pick_random() % rl
+				if hello == r[2] and randf() < .3: hello += " " + SmallTalk.pick(SmallTalk.ON, "on")
+			"gossip":
+				var gs: Array = kd.gossip[int(p.get("told", 0))]; p.told = int(p.get("told", 0)) + 1; o.mood = .4; hello = gs[1]; like(p, 2.5); G.add_xp("charisma", 10)
+				if Cast.P.has(gs[0]): _heard(gs[0])
+				if randf() < .35: hello += " " + SmallTalk.pick(["You didn't hear it from me.", "Don't go repeating that. Well. Not with my name on it.", "That's as much as anybody knows.", "I'm not one to gossip. I just remember things out loud.", "Ask them yourself, if you see them.", "I might have a detail wrong. Not the good one, though.", "And that's the short version."], "gsp")
+			"tie":
+				var id: String = a[1]; var td: Array = p.get("tied", []); td.append(id); p.tied = td; hello = SmallTalk.tie(kd.ties[id], Cast.first(id)); like(p, 4.0); _heard(id)
+			"name": p.named = true; like(p, 3); hello = "%s. Nice to meet you. I'm %s. %s." % [G.s.name, p.name if cast else f, (kd.job as String) if randf() < .8 or cast else "Lived here years"]
 			"num":
-				if p.rel >= 8 and randf() < .65 + G.lvl("charisma") * .01 + p.rel * .006: p.num = true; hello = "Go on, then. Text me."; UI.toast("%s added to your contacts" % f, UI.ACID); Au.play("good")
+				if p.rel >= 8 and randf() < .65 + G.lvl("charisma") * .01 + p.rel * .006: p.num = true; hello = SmallTalk.pick(["Go on, then. Text me.", "Here. Put it in yourself, I can never find the button.", "It ends in four sevens. You'll remember that.", "I don't always pick up. Keep trying.", "Ring it now, so I've got yours.", "There you go. No calls before nine."], "numb"); UI.toast("%s added to your contacts" % f, UI.ACID); Au.play("good")
 				else: hello = "Maybe when I know you a bit better."
 			"flirt":
 				if randf() < .35 + p.rel * .008 + G.lvl("charisma") * .012: like(p, 8); p.ro = maxi(int(p.ro), 1 if p.rel >= 20 else 0); hello = ["Are you always this smooth?", "Oh, stop it. No, actually, carry on.", "You're trouble. I can tell."].pick_random()
@@ -127,18 +156,20 @@ static func chat(q: Ped, w: World) -> String:
 			"row":
 				o.mood = -1.0; o.choices = ["Actually, sorry. Long day.", "You heard me."]; var j := await UI.talk(nm.call(), [["Excuse me?", "What did you just say to me?", "Is there a problem?"].pick_random()], o); o.erase("choices")
 				if j == 0: like(p, -3); hello = "Right. Well. We all have them."
-				else: like(p, -28); G.s.needs.fun = minf(100, G.s.needs.fun + 4); p.last = int(G.s.day); return "fight" if q.nerve > .45 else "flee"
+				else: like(p, -28); p.last = int(G.s.day); return "fight" if q.nerve > .45 else "flee"
 			"bye": break
-	o.mood = .3; await UI.talk(nm.call(), [["Right, I'd better get going. Nice talking to you.", "Look after yourself.", "See you about, then."].pick_random() if p.rel >= 0 else "I'm off."], o)
+	o.mood = .3; var last := [hello] if hello != "" else []; last.append(SmallTalk.bye() if p.rel >= 0 else "I'm off."); await UI.talk(nm.call(), last, o)
 	p.last = int(G.s.day); G.s.needs.social = minf(100, G.s.needs.social + 14); G.add_xp("charisma", 18); G.advance(10); return res
+static func _heard(id: String) -> void: ## you know the name now: they turn up in your people, waiting to be met
+	var n: Array = G.s.get("heard", []); if not id in n and not K().has("c_" + id): n.append(id); G.s.heard = n
 static func chapter(p: Dictionary, o: Dictionary) -> void: ## the next part of their own story
-	var kd: Dictionary = KINDS[p.kind]; var c: Array = kd.story[int(p.st)]; var f: String = (p.name as String).split(" ")[0]; var ops := []; for r in c[1]: ops.append(r[0])
+	var kd := kd_of(p); var c: Array = kd.story[int(p.st)]; var f := call_me(p); var ops := []; for r in c[1]: ops.append(r[0])
 	o.choices = ops; var i := clampi(await UI.talk(f.to_upper(), c[0], o), 0, ops.size() - 1); o.erase("choices"); await UI.talk(f.to_upper(), [c[1][i][2]], o); p.st = int(p.st) + 1; like(p, c[1][i][1] + 4.0); G.s.needs.social = minf(100, G.s.needs.social + 20); G.add_xp("charisma", 40); G.advance(20)
 	if int(p.st) >= kd.story.size(): await UI.splash(f, kd.perk, UI.TEAL, 2.4); like(p, 12)
 ## Ring somebody up: meet, ask a favour, take things further.
 static func call_up(id: String, w: World) -> void:
 	while true:
-		var p: Dictionary = K()[id]; var f: String = (p.name as String).split(" ")[0]; var kd: Dictionary = KINDS[p.kind]; var o := {look = looks(p), col = UI.BLUE}; var again: bool = p.last == int(G.s.day)
+		var p: Dictionary = K()[id]; var f := call_me(p); var kd := kd_of(p); var o := {look = looks(p), col = UI.BLUE}; var again: bool = p.last == int(G.s.day)
 		var kin := ", ".join(p.kin.keys().filter(func(k): return K().has(k)).map(func(k): return "%s: %s" % [(p.kin[k] as String).capitalize(), K()[k].name]))
 		var it := [{t = "MEET UP", sub = "Seen them today already" if again else ("They want to tell you something" if p.st < kd.story.size() and p.rel >= 20 else "An hour together"), off = again or not p.num}, {t = "GO FOR A MEAL", right = "£24", sub = "Your treat", off = again or not p.num or p.rel < 14}, {t = "SEND A TEXT", sub = "Keeps you in touch", off = int(p.get("txt", -1)) == int(G.s.day) or not p.num}]
 		if p.ro == 1 and p.rel >= 60: it.append({t = "ASK TO MAKE IT OFFICIAL", col = Color("ffd0dd")})

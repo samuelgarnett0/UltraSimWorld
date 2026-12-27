@@ -542,3 +542,45 @@ func s_chat2(w: World) -> void: await street(w); var q: Ped = w.peds[3]; Folk.ch
 func s_dazza(w: World) -> void:
 	await street(w); w.start(false); var d := w.dazza; d.visible = true; w.place(d.global_position + Vector3(0, 0, .95)); w.player.rotation.y = d.rotation.y; w.player.h.play("idle"); var f := -d.global_basis.z; var m := d.global_position + Vector3(0, 0, .48); w.cam_over = [Transform3D(Basis(), m + f * 3.4 + Vector3(0, 1.35, 0)).looking_at(m + Vector3(0, 1.02, 0)), 38.0]; for i in 60: await get_tree().process_frame
 func s_phone2(w: World) -> void: await street(w); G.s.phone = 1; G.s.apps = ["swap", "gigs"]; Phone.open(w.acts); for i in 50: await get_tree().process_frame
+
+func s_leap(w: World) -> void: # a jump as he does it in the game, eight pictures. KEY: speed 0 or 1[, every so many seconds[, x,z,yaw]]
+	var q := OS.get_environment("KEY").split(","); await street(w); for e in w.peds: e.state = "off"; e.visible = false; e.global_position.y = -90.0
+	w.live = false; UI.hud.visible = false; w.place(Vector3(float(q[2]), 0, float(q[3])) if q.size() > 4 else Vector3(-2, 0, 62)); var p := w.player; var yaw := deg_to_rad(float(q[4])) if q.size() > 4 else 0.0; p.rotation.y = yaw; w.cam_yaw = yaw; var run: bool = q[0] == "1"; var im := []; var dt := 1.0 / 60.0
+	if run: UI.pad.held.run = true
+	for i in 50: p.tick(dt, Vector2(0, -1) if run else Vector2.ZERO, yaw); await get_tree().process_frame
+	UI.pad.hit.jump = true; var gap := float(q[1]) if q.size() > 1 else .085; var side := Basis(Vector3.UP, yaw)
+	for i in 8:
+		var c := p.global_position; c.y = Town.height(c.x, c.z); w.cam.global_transform = Transform3D(Basis(), c + side * Vector3(3.6, 1.25, 0.0)).looking_at(c + Vector3(0, 1.05, 0)); w.cam.fov = 46.0; im.append(await _snap()); print("LOG ", i, " ", p.h.cur, " y ", snappedf(p.global_position.y - c.y, .01), " v ", snappedf(p.velocity.length(), .1))
+		var n := roundi(gap / dt); for z in n: p.tick(dt, Vector2(0, -1) if run else Vector2.ZERO, yaw); await get_tree().process_frame
+	_strip(im, 4, "leap_%s" % q[0])
+
+func s_aim(w: World) -> void: # the screen with somebody chosen. KEY: ped, car, idle, bike, shop, near
+	var k := OS.get_environment("KEY"); await street(w); w.live = true; G.running = true; w.place(Vector3(-4.6, 0, 70)); w.cam_yaw = 0.0; w.cam_pitch = -.12; w.player.rotation.y = 0.0; w.parking.tick(0.0, w.player.global_position, true); for i in 8: await get_tree().process_frame
+	var q: Ped = w.peds[0]
+	if k in ["ped", "near", "hot"]: q.reset(); q.visible = true; q.state = "static"; q.global_position = w.player.global_position + Vector3(.5, 0, -2.6 if k != "ped" else -4.2); q.rotation.y = PI
+	if k == "ped": w.aim.on = q; G.s.weapon = "bat"; G.s.inv.bat = 1; G.s.flags.tapped = 1
+	if k == "car": var st := w.parking.close(w.player.global_position, 14.0); if st: w.aim.on = st; w.cam_yaw = atan2(-(st.global_position - w.player.global_position).x, -(st.global_position - w.player.global_position).z); G.s.flags.tapped = 1
+	if k == "bike": Rides.give("wreck", w.player.global_position); w.rides.refresh(); w.rides.hop_on(); G.s.ride.m = w.rides.lasts() * .6; UI.pad.held.gas = true
+	if k == "shop": await w.go_in("bakery", w.town.shops.filter(func(s): return s.k == "bakery")[0], 0, -1, false, false); w.live = true; w.aim.on = w.inside.people[0]
+	if k == "stars": G.commit("Theft", 1.4, true); G.s.hp = 32.0; G.s.needs.hunger = 9.0
+	for i in (290 if k in ["idle", "stars"] else 70): await get_tree().process_frame
+	UI.pad.held.erase("gas"); print("LOG ", w.ctx_acts.map(func(a): return [a[0], a[4] if a.size() > 4 else ""]), " mode ", UI.pad.mode, " show ", UI.pad.show)
+
+func s_pedal(w: World) -> void: # riding, eight pictures a sixth of a turn apart. KEY: kind,side yaw
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = false; UI.hud.visible = false; for e in w.peds: e.state = "off"; e.visible = false; e.global_position.y = -90.0
+	w.start(false); w.live = false; w.place(Vector3(-2, 0, 66)); await get_tree().process_frame; Rides.give(q[0], w.player.global_position + Vector3(.3, 0, 0)); w.rides.refresh(); w.rides.hop_on(); w.player.rotation.y = 0.0; UI.pad.held["run" if q.size() > 2 else "gas"] = true; G.s.stam = 100.0; var im := []; var p := w.player
+	for i in 60: p.tick(1.0 / 60, Vector2.ZERO, 0.0); await get_tree().process_frame
+	for i in 8:
+		var a := deg_to_rad(float(q[1])); var c := p.global_position; w.cam.global_transform = Transform3D(Basis(), c + Vector3(sin(a) * 3.2, 1.1, cos(a) * 3.2)).looking_at(c + Vector3(0, .82, 0)); w.cam.fov = 40.0; im.append(await _snap())
+		for z in 7: p.tick(1.0 / 60, Vector2.ZERO, 0.0); await get_tree().process_frame
+	UI.pad.reset(); _strip(im, 4, "pedal_%s" % "_".join(q))
+
+func s_mount(w: World) -> void: # a leg over. KEY: side yaw[,off]
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = false; UI.hud.visible = false; for e in w.peds: e.state = "off"; e.visible = false; e.global_position.y = -90.0
+	w.start(false); w.live = false; w.place(Vector3(-2, 0, 66)); await get_tree().process_frame; Rides.give("wreck", w.player.global_position + Vector3(1.2, 0, 0)); w.rides.refresh(); var im := []; var p := w.player; p.rotation.y = 0.0; p.h.play("idle"); for i in 20: await get_tree().process_frame
+	if q.size() > 1: w.rides.hop_on(); for i in 30: p.tick(1.0 / 60, Vector2.ZERO, 0.0); await get_tree().process_frame
+	var c := w.rides.global_position; if q.size() > 1: w.rides.dismount()
+	else: w.rides.mount()
+	for i in 12:
+		var a := deg_to_rad(float(q[0])); w.cam.global_transform = Transform3D(Basis(), c + Vector3(sin(a) * 3.4, 1.2, cos(a) * 3.4)).looking_at(c + Vector3(0, .85, 0)); w.cam.fov = 42.0; im.append(await _snap()); for z in 6: await get_tree().process_frame
+	_strip(im, 4, "mount%d" % (q.size() - 1))

@@ -259,14 +259,16 @@ func _through(b: Dictionary) -> void: # one leg, then the other
 
 # ---------------------------------------------------------------- over the fence
 ## A wall or fence straight ahead that a fit adult could get over: {top, over, h}
-func climbable() -> Dictionary:
-	var p := w.player; if not p.grounded or p.busy > 0.0: return {}
-	var f := -p.global_basis.z; var o := p.global_position; var a := w.ray(o + Vector3(0, .62, 0), o + Vector3(0, .62, 0) + f * .95); if a.is_empty(): return {}
+func climbable(far := .95) -> Dictionary: ## a wall or fence in front that can be got over, looking this far ahead
+	var p := w.player; if p.busy > 0.05 or w.inside != null: return {}
+	var f := -p.global_basis.z; var o := p.global_position
+	if not p.grounded: o.y = minf(o.y, maxf(Town.height(o.x, o.z), o.y - 1.1)) # already in the air: measured from the ground he left
+	var a := w.ray(o + Vector3(0, .62, 0), o + Vector3(0, .62, 0) + f * far); if a.is_empty(): return {}
 	var n: Vector3 = a.normal; n.y = 0; if n.length() < .5 or f.dot(-n.normalized()) < .45: return {}
 	n = n.normalized(); if not w.ray(o + Vector3(0, 2.42, 0), o + Vector3(0, 2.42, 0) - n * 1.5).is_empty(): return {} # too tall
 	var hp: Vector3 = a.position; var t := w.ray(Vector3(hp.x, o.y + 2.42, hp.z) - n * .06, Vector3(hp.x, o.y + .3, hp.z) - n * .06); if t.is_empty(): return {}
 	var top: float = t.position.y - o.y; if top < .55: return {}
 	for reach: float in [.85, 1.15, 1.5]: # somewhere to come down
 		var q: Vector3 = Vector3(hp.x, o.y, hp.z) - n * reach; var g := w.ray(q + Vector3(0, 2.42, 0), q - Vector3(0, 1.2, 0)); var gy: float = g.position.y if not g.is_empty() else Town.height(q.x, q.z)
-		if gy - o.y < top - .25 and gy - o.y > -1.6 and not w.wall_between(Vector3(q.x, gy + .5, q.z), Vector3(q.x, gy + 1.5, q.z)): q.y = gy; Act.prepare(top, q.y - o.y, reach); return {top = top, over = q, h = top, wall = Vector3(hp.x, o.y, hp.z), n = n}
+		if gy - o.y < top - .25 and gy - o.y > -1.6 and not w.wall_between(Vector3(q.x, gy + .5, q.z), Vector3(q.x, gy + 1.5, q.z)): q.y = gy; Act.prepare(top, q.y - o.y, reach); return {top = top, over = q, h = top, wall = Vector3(hp.x, o.y, hp.z), n = n, y = o.y, d = Vector2(hp.x - o.x, hp.z - o.z).length()}
 	return {}

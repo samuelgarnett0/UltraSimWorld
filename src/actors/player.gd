@@ -17,25 +17,23 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if combo_t <= 0: combo = 0; hits = 0
 	if dead: return
 	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and G.s.stam > 1 and mv.length() > .2 and not inside
-	var rd: Rides = w.rides if w.rides.on else null
-	if rd: for x in ["sneak", "jump", "dodge", "attack"]: pad.take(x)
+	if w.rides.on: _wheels(dt, mv); return
 	if pad.take("sneak"): sneaking = not sneaking; Au.play("tick")
 	var sp := 0.0
 	if mv.length() > .05: sp = (1.35 if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length())))) * (.75 if inside else 1.0)
-	if rd and sp > 0: sp = Rides.KIND[rd.kind][2 if run else 1] * smoothstep(.0, .9, mv.length())
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
-	if run and not sneaking and not (rd and rd.kind == "scoot"): G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0))); step_t += dt
+	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0))); step_t += dt
 	else: G.s.stam = minf(100, G.s.stam + dt * 13)
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
 	if busy > 0: sp *= .18
 	var tv := dir.normalized() * sp if sp > 0 else Vector3.ZERO
-	var y0 := rotation.y
-	if rd and sp > 0: tv = -global_basis.z * sp * clampf(.35 + .65 * (-global_basis.z).dot(dir.normalized()), .25, 1.0) # wheels go where they point
-	var gr := 1.0 - exp(-dt * ((2.6 if sp < .1 else 2.2) if rd else (13.0 if sp < .1 else 8.5))); velocity.x = lerpf(velocity.x, tv.x, gr); velocity.z = lerpf(velocity.z, tv.z, gr)
+	if reach_t > 0.0 and grounded and not goal_w.is_empty(): tv = -(goal_w.n as Vector3) * maxf(4.2, gone) # he has made his mind up: straight at the wall
+	var gr := 1.0 - exp(-dt * ((13.0 if sp < .1 else 8.5) if grounded else (.35 if sp < .1 else 1.9))); # little to push against in the air
+	velocity.x = lerpf(velocity.x, tv.x, gr); velocity.z = lerpf(velocity.z, tv.z, gr)
 	var cr := h.flex.carry(dt); if cr != Vector3.ZERO: velocity.x = cr.x / dt; velocity.z = cr.z / dt # stepping to keep our balance
-	if sp > .1 and busy <= 0: rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * (3.4 if rd else 11.0)))
-	vy -= 19.0 * dt
-	if grounded and pad.take("jump") and not sneaking: vy = 6.2; grounded = false; Au.play("jump")
+	if sp > .1 and busy <= 0: rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), 1.0 - exp(-dt * (11.0 if grounded else 3.0)))
+	if _spring(dt, pad): return
+	vy -= (17.0 if vy > 0.0 else 23.0) * dt # quicker down than up
 	var pre := Vector3(velocity.x, 0, velocity.z); var fell := -vy; var air := not grounded
 	velocity.y = vy; velocity *= World.sk; move_and_slide(); velocity /= World.sk; grounded = is_on_floor()
 	if grounded: vy = -1.0
@@ -52,12 +50,12 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if pad.take("attack") and busy <= .06 and not inside: _attack()
 	var v := Vector2(velocity.x, velocity.z).length(); var steady: bool = h.flex.st.is_empty()
 	if not steady and h.cur != "idle" and grounded and Human.stride(h.cur): h.play("idle")
-	if rd: h.flex.feet = false; rd.ride(dt, v, wrapf(rotation.y - y0, -PI, PI) / maxf(dt, .001)); return
 	if busy > 0: return
 	h.flex.feet = grounded; h.flex.floor_y = global_position.y if inside else NAN; h.flex.puff = move_toward(h.flex.puff, 1.0 - G.s.stam / 60.0 if G.s.stam < 60 else 0.0, dt * .5); was_run = maxf(0.0, was_run - dt) if v < 4.6 else 1.5
 	gone = lerpf(gone, v, 1.0 - exp(-dt * 12.0)); still = 0.0 if v > .30 else still + dt; walking = still < .22 if walking else v > .55 # legs settle on a pace, they do not twitch at every knock
 	if walking or not grounded: idle_t = 0.0
-	if not grounded: h.play("jump")
+	if not grounded:
+		if air_t > .06 and not h.cur in ["leap", "hop"]: h.play("leap" if gone > 2.4 else "hop"); h.ap.seek(.30, true) # walked off an edge
 	elif not walking or not steady:
 		var hot := w.fighting(); idle_t += dt; h.play("guard" if combo_t > -2.0 and hot else ("aim" if G.s.weapon == "pistol" and hot else ("idle" if fmod(idle_t, 17.0) < 9.0 else "idle2")))
 		if not hot: _fidget(dt)
@@ -68,8 +66,37 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 ## Up and over. The path is worked out from the real wall, so hands meet the top and feet clear it.
 static var caught := 0 # how often that was needed: tests want none
 var over := {}; var walking := false; var gone := 0.0; var still := 9.0
+## One button. A wall in front: over it, even if you press a moment early or a moment after leaving the ground. Otherwise a jump.
+var ahead := {}; var goal_w := {}; var press_t := 0.0; var reach_t := 0.0; var air_t := 0.0; var wind := 0.0
+func _spring(dt: float, pad: Pad) -> bool:
+	air_t = 0.0 if grounded else air_t + dt; press_t -= dt; reach_t -= dt; if pad.take("jump"): press_t = .18
+	if w.inside: # a hop on the spot, nothing to climb
+		if press_t > 0.0 and grounded and busy <= 0.0: _leap(0.0)
+		return false
+	if wind > 0.0: # knees bent, about to go
+		wind -= dt; if wind <= 0.0: _launch(4.9)
+		return false
+	if press_t > 0.0 or reach_t > 0.0:
+		var v := Vector2(velocity.x, velocity.z).length()
+		if busy <= .05:
+			var c := w.acts.doors.climbable(.95 + v * .045)
+			if not c.is_empty(): press_t = 0.0; reach_t = 0.0; sneaking = false; climb(c); return true
+		if press_t > 0.0 and air_t < .11 and vy <= .5 and busy <= .05:
+			var far := w.acts.doors.climbable(.95 + v * .42) if v > 1.6 and grounded else {}
+			if not far.is_empty(): goal_w = far; reach_t = .50; press_t = 0.0; sneaking = false
+			else: _leap(v)
+		elif reach_t > 0.0 and reach_t <= dt and grounded: _leap(v)
+	else: goal_w = {}
+	return false
+func _leap(v: float) -> void:
+	press_t = 0.0; goal_w = {}; sneaking = false
+	if v > 2.2: _launch(5.2 + minf(v, 6.3) * .06); reach_t = .55; return
+	wind = .085; h.flex.dip_v -= 1.5; h.flex.feet = true # standing: down first, then up
+func _launch(up: float) -> void:
+	wind = 0.0; vy = up; grounded = false; air_t = .12; var fast := Vector2(velocity.x, velocity.z).length() > 2.2; h.flex.feet = false; h.play("leap" if fast else "hop", 1.0, true); G.s.stam = maxf(0.0, G.s.stam - 4.0); Au.play("jump", 1.05, -5)
+	if fast: var k := -global_basis.z * .7; velocity.x += k.x; velocity.z += k.z
 func climb(c: Dictionary) -> void:
-	var n: Vector3 = c.n; var D := absf((c.over - c.wall).dot(n)); var m := Act.hop(c.top, c.over.y - global_position.y, D); over = c.duplicate(); over.m = m; over.t = 0.0; over.tall = c.top > 1.15; over.dur = m.len; over.o = Vector3(c.wall.x, global_position.y, c.wall.z); over.yaw = rotation.y
+	var n: Vector3 = c.n; var D := absf((c.over - c.wall).dot(n)); var fy: float = c.get("y", global_position.y); var m := Act.hop(c.top, c.over.y - fy, D); over = c.duplicate(); over.m = m; over.t = 0.0; over.tall = c.top > 1.15; over.dur = m.len; over.o = Vector3(c.wall.x, fy, c.wall.z); over.yaw = rotation.y
 	var b := Basis(Vector3.UP, atan2(n.x, n.z)); over.b = b; over.d = global_position - (over.o + b * (m.root[0] as Vector3)) # where we really are when it starts, eased away in the first strides
 	velocity = Vector3.ZERO; vy = 0.0; h.flex.stop(); h.flex.feet = false; h.once("over", m.anim); G.s.stam = maxf(0, G.s.stam - (14 if over.tall else 6)); G.add_xp("fitness", 6 if over.tall else 2); Au.play("step", .8, -4); collision_mask = 0
 func letgo() -> void: # whatever moved him, he's no longer on the wall
@@ -81,6 +108,30 @@ func _over(dt: float) -> void:
 	if c.t > (.32 if c.tall else .18) and not c.has("s1"): c.s1 = true; Au.play("wood", 1.15, -8)
 	if c.t > m.land and not c.has("s2"): c.s2 = true; Au.play("step", .75, -1); Au.play("fall", 1.5, -14); w.birds.startle(global_position, 6)
 	if c.t >= m.len or (c.t > m.land + .15 and UI.pad.move.length() > .3): letgo(); grounded = true; h.play("idle") # push the stick to run straight out of the landing
+
+## On two wheels: pedal, brake, lean into the bend. The stick steers, the camera falls in behind.
+func _wheels(dt: float, mv: Vector2) -> void:
+	var rd := w.rides; var pad := UI.pad; for x in ["sneak", "dodge", "attack", "gas", "brake", "run"]: pad.take(x)
+	if pad.take("horn"): Au.play("chime" if rd.kind != "scoot" else "beep", 2.0, -4); w.birds.startle(global_position, 9); for q: Ped in w.peds: if q.visible and q.state == "walk" and q.global_position.distance_to(global_position) < 9.0: q.minding = self; q.wait = maxf(q.wait, .5)
+	if pad.take("exit"): w.acts.run("getoff", null); return
+	var tired: bool = G.s.needs.energy < 8 or G.s.hp < 20; var sprint: bool = pad.held.has("run") and rd.kind != "scoot" and G.s.stam > 1.0; var go: bool = pad.held.has("gas") or sprint or mv.y < -.45; var stop: bool = pad.held.has("brake") or mv.y > .7
+	var was_y := rotation.y; var r := rd.push(dt, mv.x, go, stop, sprint, tired); rotation.y += r
+	if go and rd.kind != "scoot": G.s.stam = clampf(G.s.stam - dt * (11.0 if sprint else -4.0), 0.0, 100.0); step_t += dt * (1.0 if sprint else .4)
+	else: G.s.stam = minf(100.0, G.s.stam + dt * 13.0)
+	if step_t > 12.0: step_t = 0.0; G.add_xp("fitness", 9)
+	var f := -global_basis.z; velocity.x = f.x * rd.v; velocity.z = f.z * rd.v; vy -= 19.0 * dt
+	if pad.take("jump") and grounded and rd.v > 1.5: vy = 3.5; grounded = false; Au.play("jump", 1.3, -8)
+	var pre := Vector3(velocity.x, 0, velocity.z); var air := not grounded; var fell := -vy; velocity.y = vy; velocity *= World.sk; move_and_slide(); velocity /= World.sk; grounded = is_on_floor(); if grounded: vy = -1.0
+	var g := Town.height(global_position.x, global_position.z)
+	if global_position.y <= g + (.12 if vy <= 0 else 0.0): var up_ := g - global_position.y; global_position.y = lerpf(global_position.y, g, 1.0 - exp(-dt * 22)) if global_position.y > g - .4 else g; grounded = true; vy = 0.0; if up_ > .04 and rd.v > 2.0: rd.jolt(up_ * 9.0)
+	if air and grounded and fell > 1.0: rd.jolt(fell * .4); Au.play("step", .9, -8)
+	if is_on_wall():
+		var n := get_wall_normal(); n.y = 0; n = n.normalized(); var into := -pre.dot(n)
+		if into > 4.6 and bump_t <= 0.0: # over the bars
+			var hel: float = .45 if G.s.inv.has("helmet") else 1.0; rd.v = 0.0; rd.wear(120.0); Au.play("crash", 1.7, -10); w.rides.hop_off(); struck(n, 2.4 + into * .5 * hel); G.s.hp = maxf(5.0, G.s.hp); return
+		rd.v = maxf(0.0, Vector2(velocity.x, velocity.z).length() if into < 2.0 else rd.v * .25)
+	if air_t < .2: _touch(dt, pre, minf(rd.v, .05))
+	var v := Vector2(velocity.x, velocity.z).length(); h.flex.feet = false; gone = v; rd.ride(dt, v, wrapf(rotation.y - was_y, -PI, PI) / maxf(dt, .001))
 
 ## Walls, cars and people answer back. What the body does depends on what was hit, how fast, and on which side.
 func _touch(_dt: float, pre: Vector3, sp: float) -> void:
@@ -134,7 +185,6 @@ func _fidget(dt: float) -> void: # nobody stands perfectly still
 	fid_t = randf_range(5.0, 11.0); var n: Dictionary = G.s.needs; var c := ["watch", "scratch", "roll", "around", "peek", "tap", "sigh"]
 	if w.inside == null and (w.dn.rainy > .4 or G.h() < 7 or G.h() > 21): c += ["shiver", "shiver", "shiver"]
 	if n.get("energy", 100) < 40: c += ["yawn", "yawn", "yawn", "stretch"]
-	if n.get("fun", 100) < 35: c += ["sigh", "sigh"]
 	h.flex.act(c.pick_random())
 
 func _glance(dt: float) -> void: # look at whoever is close and in front

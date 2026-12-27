@@ -43,6 +43,12 @@ func _do(act: String, d) -> void:
 		"mug": mug(d)
 		"deal": await deal(d)
 		"chat": await chat(d)
+		"chatin": await chatin(d)
+		"broken": await broken()
+		"carboot": await Motors.boot(w, d)
+		"carwindow": await Motors.window(w, d)
+		"bootown": await UI.note("The boot", "A spare wheel, a blanket and half a roll of kitchen paper. Everything you own could fit in here.")
+		"chop": await Motors.chop(w)
 		"pet": await pet(d)
 		"friend": await friend(a, d)
 		"supplier": await supplier()
@@ -86,8 +92,10 @@ func _do(act: String, d) -> void:
 		"map": await MapView.open(w)
 		"telly": await telly()
 		"paper": if G.s.flags.get("paper", -1) == int(G.s.day) or G.pay(1.2): G.s.flags.paper = int(G.s.day); await Ads.open(w, false)
-		"geton": w.rides.hop_on(); UI.pad.tip("Steer with your left thumb. Hold RUN to go flat out.", 4)
-		"getoff": w.rides.hop_off()
+		"geton":
+			await w.rides.mount()
+			if not G.s.flags.has("rode"): G.s.flags.rode = 1; UI.pad.tip("Hold PEDAL. Steer with your left thumb", 5)
+		"getoff": await w.rides.dismount()
 		"phone": await Phone.open(self)
 		"aboutbiz": await biz(a if DB.BIZ.has(a) else str(w.in_place.get("uid", a)))
 		_: await trade.run(p[0], a, d)
@@ -111,11 +119,11 @@ func shiftend() -> void: ## the last hour of the first shift, three ways to play
 			if sc > .45: Pantry.give({bread = 8, cheese = 5, eggs = 6}); G.earn(14.0, true); log.append(["In your coat", "Bread, cheese, eggs and £14"]); log.append(["Anyone notice?", "No"])
 			else: j.perf = maxf(0, j.perf - 20); log.append(["In your coat", "One bruised pear"]); log.append(["Anyone notice?", "Your manager"])
 	G.earn(snappedf(pay, .01), false, true); j.worked = G.s.day; G.s.flags.clocked = true; log.push_front(["Pay (into bank)", snappedf(pay, .01)]); log.append(["Boss's opinion", "%d%%" % int(j.perf)])
-	await UI.report("Shift done", log, UI.TEAL, "Friday night. Two days before the beep starts again."); G.check_goals(); await w.go_out()
+	await UI.report("Shift done", log, UI.TEAL, "Monday, done. The next one starts at nine tomorrow."); G.check_goals(); await w.go_out()
 	UI.pad.tip("The evening's yours. The marker shows the next step of the optional tutorial. Change or hide it under GOALS on your phone.", 6)
 func shiftlog() -> void:
 	var j: Dictionary = G.s.job; var c: Dictionary = DB.CAREERS.retail; var rt: float = c.ranks[j.rank][1]
-	await UI.report("Shift log", [["Mon to Thu", "36 hours"], ["Today", "9:00 to 18:00"], ["Rate", G.gbp(rt) + " an hour"], ["Breaks taken", "1 of 10"], ["Boss's opinion", "%d%%" % int(j.perf)], ["Next shift", "Monday 9:00"]], UI.TEAL, "%s, badge 0417" % G.s.name.to_upper())
+	await UI.report("Shift log", [["This week", "Monday to Friday"], ["Today", "9:00 to 18:00"], ["Rate", G.gbp(rt) + " an hour"], ["Breaks taken", "1 of 10"], ["Boss's opinion", "%d%%" % int(j.perf)], ["Next shift", "Tomorrow, 9:00"]], UI.TEAL, "%s, badge 0417" % G.s.name.to_upper())
 func bedsits() -> void: ## the cheapest rooms in town, from the window
 	var L: Array = w.town.buildings.filter(func(b): return b.price > 0 and b.kind != "flat" and b.tier > 0 and not G.s.props.has(str(b.id))); L.sort_custom(func(a, b): return a.price < b.price); L = L.slice(0, 12); var it := []
 	for b in L: it.append({t = b.addr.to_upper(), sub = "Rough end of town" if b.get("dodgy", false) else "Nice street", right = G.gbp(G.prop_price(b))})
@@ -126,7 +134,7 @@ func work(id: String) -> void:
 	if G.s.job.id != id:
 		var r: Array = c.ranks[0]; await UI.note(c.name, "You don't work here. They're after a %s at %s an hour%s. Apply at the Job Centre." % [r[0], G.gbp(r[1]), "" if r[3] == "" else ", " + DB.COURSES[r[3]].name + " needed"]); return
 	if G.s.job.worked == G.s.day: await UI.note("Go home", "You've done today's shift. Legally they can't make you do another. Spiritually they'd love to."); return
-	if G.weekday() > 4: await UI.note("Weekend", "You're not on the rota at weekends. Go and do something you'll regret."); return
+	if G.weekday() > 4: await UI.note("Weekend", "You're not on the rota at weekends. The town's all yours."); return
 	if G.h() < c.start - 1.0: await UI.note("Too early", "Your shift starts at %d:00. The doors aren't even unlocked properly." % c.start); return
 	if G.h() > c.start + c.hours - 1.5: await UI.note("Missed it", "Your shift was %d:00 to %d:00. The manager is pretending not to see you." % [c.start, c.start + c.hours]); return
 	if G.s.needs.energy < 10: await UI.note("Dead on your feet", "You'd fall asleep in the machinery. Get some kip first."); return
@@ -325,11 +333,13 @@ func pick(q: Ped) -> void:
 		var tiers := [[1, "", 3 + q.wealth * 9], [8, "", 14 + q.wealth * 40], [18, "phone", 10.0], [32, "watch", 10.0], [50, "jewels", 10.0]].filter(func(x): return l >= x[0]); var g: Array = tiers.pick_random() if randf() < .5 else tiers[-1]
 		G.earn(snappedf(g[2], .01), true)
 		if g[1] != "": G.s.loot[g[1]] = G.s.loot.get(g[1], 0) + 1; UI.toast("Lifted: " + DB.LOOT[g[1]][0])
+		if randf() < .14 + l * .002: Motors.find_key(w, q.global_position)
 		G.s.stats.picks += 1; G.add_xp("pickpocket", 34 + l * 1.6); G.add_xp("stealth", 10); q.robbed = true; q.state = "walk"
 	else: q.state = "fight" if q.nerve > .5 else "flee"; q.st = 1.0; w.crime("Theft from the person", 1.0, 26); UI.toast("\"OI! THIEF!\"", UI.CORAL); G.add_xp("pickpocket", 8); Au.play("no")
 func rob(q: Ped) -> void:
 	q.robbed = true; w.player.h.play("pick", 1.0, true); w.player.busy = .6; var c := snappedf(6 + q.wealth * 70, .01); G.earn(c, true)
-	if randf() < .25: G.s.loot.phone = G.s.loot.get("phone", 0) + 1; UI.toast("And their phone")
+	if randf() < .22: Motors.find_key(w, q.global_position)
+	elif randf() < .25: G.s.loot.phone = G.s.loot.get("phone", 0) + 1; UI.toast("And their phone")
 	w.crime("Robbery", 1.4, 24); G.add_xp("holdups", 22)
 	if q.state == "hands": q.state = "flee"; q.st = 1
 func mug(q: Ped) -> void:
@@ -388,10 +398,12 @@ func loot(it: String, d: Dictionary) -> void:
 	G.add_xp("burglary", 40 + w.burgle.tier * 38)
 	if w.burgle.got == 1: G.s.stats.burgles += 1
 func car(it: Node3D) -> void:
+	var inf := Motors.info(w, it); if inf.fob and not inf.held and not inf.mine and not (it is Car and it.mode != "parked"): UI.toast("Keyless. Without its fob it isn't going anywhere.", UI.MUTE); return
 	var c: Car = w.parking.real(it) if it is Parking.Stood else it
 	if c.owned or c == w.my_car: w.enter(c); return
+	if inf.held: Au.play("beep", 1.4, -6); Motors.used(inf.k); w.enter(c); G.commit("Vehicle theft", .4, false); return
 	if c.mode == "parked":
-		var sc := await Mini.play("lock", {rounds = 2 if G.lvl("driving") >= 20 else 3, zone = .14 + G.lvl("driving") * .002, title = "Hot-wire"})
+		var sc := await Mini.play("lock", {rounds = (2 if G.lvl("driving") >= 20 else 3) + int(inf.lock), zone = .14 + G.lvl("driving") * .002, title = "Hot-wire", sub = "Break the steering lock, then the wires" if inf.lock else ""})
 		if sc < .5: UI.toast("The alarm's going.", UI.CORAL); w.crime("Attempted vehicle theft", .8, 30); Au.play("alarm"); return
 		w.crime("Vehicle theft", 1.4, 22)
 	else: w.crime("Carjacking", 2.4, 34); w.panic(c.global_position, 20)
@@ -459,6 +471,23 @@ func pet(a: Dictionary) -> void:
 func chat(q: Ped) -> void:
 	q.state = "chat"; var r := await Folk.chat(q, w); q.state = r
 	if r == "fight": UI.toast("They've had enough. They're squaring up.", UI.CORAL)
+func chatin(q: Human) -> void: ## somebody in a shop, on whichever side of the counter
+	var m: Dictionary = q.get_meta("who", {}); if m.is_empty(): return
+	var was := q.rotation.y; var to := w.player.global_position - q.global_position; if q.flex: q.flex.aim = w.player
+	if not m.get("on", false): q.create_tween().tween_property(q, "rotation:y", lerp_angle(was, atan2(-to.x, -to.z), 1.0), .3)
+	w.player.rotation.y = atan2(to.x, to.z); await Folk.chat(m, w); q.set_meta("who", m)
+	if is_instance_valid(q) and not m.get("on", false): q.create_tween().tween_property(q, "rotation:y", was, .5)
+func broken() -> void: ## standing over what's left of the bike
+	var r: Dictionary = G.s.ride; var k: String = r.get("k", "")
+	if k == "wreck":
+		await UI.note("That's that, then", "The back wheel has folded and the chain is in two pieces. It isn't worth mending.\n\nPeople sell bikes in the small ads of the Weymouth Echo. Any corner shop has the paper.", UI.TEAL); G.s.ride = {}; w.rides.kind = ""; w.rides.refresh()
+		if not "wheels" in G.s.goals: G.s.track = "wheels"
+		UI.pad.peek("goal", 12.0); return
+	var cost: float = {bike = 22.0, bike2 = 38.0, scoot = 55.0}.get(k, 25.0); var i := await UI.menu("Bike trouble", [{t = "FIX IT HERE", sub = "Repair level 8, and a fair bit of swearing", off = G.lvl("repair") < 8}, {t = "RING THE BIKE SHOP", sub = "They'll come out to you and mend it", right = G.gbp(cost), off = not G.can_pay(cost)}], {hue = UI.TEAL, sub = "Flat tyre and a slipped chain" if k != "scoot" else "The battery's cooked"})
+	if i == 0: await UI.pass_time("On your knees with a spanner", 40, {hygiene = -14.0}); G.add_xp("repair", 90)
+	elif i == 1 and G.pay(cost): await UI.pass_time("Waiting for the van", 50)
+	else: return
+	r.erase("broke"); r.m = w.rides.lasts() * (.55 if i == 0 else 0.0); r.st = 0; w.rides.refresh(); UI.toast("Rides like it used to.", UI.TEAL)
 func friend(k: String, d) -> void:
 	var f: Array = G.s.friends[k]; var F: Dictionary = DB.FRIENDS[k]; var lk := Interior.friend_look(k); var opt := {look = lk, col = Color(F.col).darkened(.15)}; var nm: String = (F.name as String).to_upper()
 	if f[1] >= 3.0 + f[0] * 3.0 and f[0] >= 1 and f[0] < 5 or f[0] == 0: # rank scene ready

@@ -2,7 +2,7 @@ class_name Ped
 extends Node3D
 ## Townsperson or officer. Pooled and recycled around the player.
 
-var h: Human; var look := {}; var w: World
+var h: Human; var look := {}; var w: World; var cast := "" # who from the town this is, if anybody we have written
 var cop := false; var armed := false; var state := "walk"; var hp := 60.0; var nerve := .5; var wealth := .4; var power := 5.0
 var loop: Town.Walk; var side := 0.0; var along := 0.0; var sgn := 1.0; var pace := 1.4; var cd := 0.0; var st := 0.0; var robbed := false; var buyer := false; var under := false; var chatted := false; var fdir := Vector3.FORWARD; var home_anim := ""; var fid := ""; var stun := 0.0; var vel := Vector3.ZERO; var bump_t := 0.0; var gv := Vector3.ZERO; var press := 0.0; var held_up := 0.0; var go_round := 0.0; var weave := 0.0; var weave_t := 0.0; var moving := false; var closing_in := false; var gait := "walk"; var look_t := 0.0; var stare := 0.0; var fid_t := 4.0; var said := 0.0; var fall_f := false; var turn_to: Node3D; var wary := 0.0; var seen_t := 0.0; var dodge := 0.0; var dodge_to := 0.0
 const BUMP := ["Oi, watch it.", "Eyes front, mate.", "Excuse you.", "You blind or what?", "Mind out.", "Do you mind?", "Careful!", "Bloody hell.", "Knobhead.", "Sorry. Wait, no, that was you.", "I'm walking here. Allegedly.", "Manners cost nothing.", "Tourists. Honestly.", "Watch the coat!"]

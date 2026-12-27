@@ -80,6 +80,17 @@ def knife(c): c.poly([(44, 56), (86, 8), (92, 14), (66, 72), (54, 68)], 255, 2);
 def bat(c): c.line([(14, 88), (44, 54)], 8); c.poly([(40, 52), (72, 14), (88, 30), (48, 60)], 255, 6); return c.dot(13, 89, 7)
 def bar(c): c.line([(18, 88), (72, 24), (84, 20), (90, 32)], 10); return c.line([(12, 86), (24, 94)], 8)
 def hanger(c): c.arc(50, 22, 11, 180, 400, 7); c.line([(50, 34), (50, 42)], 7); return c.line([(50, 42), (92, 72), (90, 80), (10, 80), (8, 72), (50, 42)], 8)
+def bike(c): c.ring(22, 64, 19, 7); c.ring(78, 64, 19, 7); c.line([(22, 64), (38, 34), (66, 34), (78, 64)], 7); c.line([(38, 34), (50, 64), (66, 34)], 7); c.line([(22, 64), (50, 64)], 7); c.line([(32, 26), (46, 26)], 8); c.line([(66, 34), (62, 20), (76, 18)], 7); return c
+def bikebell(c): c.poly([(14, 70), (18, 46), (32, 28), (50, 22), (68, 28), (82, 46), (86, 70)], 255, 2); c.box(10, 74, 90, 84, 5); c.dot(50, 16, 8); return c.line([(30, 56), (38, 40)], 6, 0)
+def boot(c): c.box(8, 52, 92, 82, 7); c.box(16, 58, 84, 74, 2, 0); c.line([(14, 50), (22, 14), (84, 8)], 9); c.box(30, 40, 62, 70, 3); c.line([(30, 50), (62, 50)], 4, 0); return c.dot(84, 78, 5, 0)
+def smash(c): c.box(10, 10, 90, 90, 6); c.box(20, 20, 80, 80, 2, 0); [c.line([(48, 50), q], 5) for q in ((24, 24), (78, 30), (74, 76), (30, 78), (22, 52))]; c.poly([(40, 42), (58, 40), (60, 58), (44, 60)], 255, 1); return c
+def wrench(c): c.line([(28, 72), (62, 38)], 15); c.ring(70, 30, 21, 11); c.poly([(70, 30), (84, 4), (98, 16)], 0, 4); c.dot(26, 74, 13); return c.dot(26, 74, 5, 0)
+def busi(c): c.box(12, 12, 88, 80, 9); c.box(20, 22, 80, 48, 3, 0); c.line([(50, 22), (50, 48)], 5); c.dot(27, 64, 6, 0); c.dot(73, 64, 6, 0); c.box(20, 76, 34, 92, 4); return c.box(66, 76, 80, 92, 4)
+def paperi(c): c.box(12, 14, 80, 88, 5); c.box(80, 34, 92, 88, 4); c.box(20, 22, 72, 36, 2, 0); [c.line([(24, y), (44, y)], 5, 0) for y in (48, 60, 72)]; return c.box(52, 46, 72, 74, 2, 0)
+def fuel(c): c.box(18, 10, 60, 90, 6); c.box(26, 20, 52, 40, 2, 0); c.line([(60, 44), (74, 50), (74, 74), (86, 74), (86, 34), (72, 20)], 7); return c
+def plate(c): c.box(6, 30, 94, 72, 7); c.box(12, 36, 88, 66, 3, 0); return c.text('MOT', 50, 51, 28)
+def stats(c): c.box(12, 56, 32, 90, 3); c.box(40, 34, 60, 90, 3); return c.box(68, 12, 88, 90, 3)
+def eye(c): c.poly([(6, 50), (28, 28), (50, 20), (72, 28), (94, 50), (72, 72), (50, 80), (28, 72)], 255, 2); c.dot(50, 50, 19, 0); return c.dot(50, 50, 10)
 F = {
  'run': lambda c: c.figure((66, 13), [(58, 29), (46, 54)], [[(57, 31), (40, 38), (30, 26)], [(46, 55), (66, 62), (60, 84)]], [[(57, 31), (72, 44), (88, 36)], [(46, 55), (32, 72), (10, 74)]]),
  'jump': lambda c: c.figure((50, 27), [(50, 43), (50, 62)], [], [[(50, 43), (34, 38), (24, 20)], [(50, 43), (66, 38), (76, 20)], [(50, 62), (32, 66), (26, 86)], [(50, 62), (70, 62), (70, 82)]], 10.5, 15, 9).line([(38, 98), (62, 98)], 4) if False else c.figure((52, 14), [(50, 31), (47, 52)], [[(50, 33), (68, 30), (78, 14)], [(47, 53), (68, 55), (62, 74)]], [[(50, 33), (32, 34), (20, 20)], [(47, 53), (34, 66), (16, 66)]]).line([(26, 94), (74, 94)], 6),
@@ -89,7 +100,7 @@ F = {
  'hit': fist, 'fight': fist, 'swap': swap, 'phone': phone, 'enter': door, 'exit': lambda c: door(c, True), 'shut': pad, 'talk': bubble, 'pick': lambda c: hand(c, 0, -4).box(20, 70, 84, 96, 5).box(62, 78, 84, 88, 2, 0),
  'rob': lambda c: hand(c, 0, -6).dot(50, 80, 18).text('£', 50, 79, 25, 0), 'window': window, 'key': key, 'lockpick': lambda c: pad(c, True), 'knock': lambda c: fist(c, 10, 10, .74).line([(8, 30), (18, 38)], 6).line([(26, 8), (32, 20)], 6).line([(6, 54), (16, 54)], 6),
  'car': car, 'pet': paw, 'deal': lambda c: bag(c).text('£', 50, 64, 40, 0), 'shop': basket, 'food': fork, 'drink': cup, 'work': brief, 'clock': clock, 'study': book, 'list': list_, 'sleep': dumb_moon, 'wash': drops, 'gym': bell, 'cards': card, 'dice': dice, 'wheel': wheel,
- 'relax': sofa, 'cook': pan, 'cash': quid, 'style': shirt, 'hair': scis, 'heal': cross, 'trophy': cupwin, 'home': house, 'deco': roller, 'biz': shop, 'music': note, 'safe': safe, 'gas': go, 'brake': stop, 'hand': hb, 'horn': horn, 'drift': drift, 'gun': gun, 'knife': knife, 'bat': bat, 'bar': bar, 'hanger': hanger,
+ 'relax': sofa, 'cook': pan, 'cash': quid, 'style': shirt, 'hair': scis, 'heal': cross, 'trophy': cupwin, 'home': house, 'deco': roller, 'biz': shop, 'music': note, 'safe': safe, 'gas': go, 'brake': stop, 'hand': hb, 'horn': horn, 'drift': drift, 'gun': gun, 'knife': knife, 'bat': bat, 'bar': bar, 'hanger': hanger, 'bike': bike, 'bell': bikebell, 'boot': boot, 'smash': smash, 'wrench': wrench, 'bus': busi, 'paper': paperi, 'fuel': fuel, 'mot': plate, 'stats': stats, 'eye': eye,
  'hands': lambda c: c.figure((50, 24), [(50, 42), (50, 68)], [], [[(50, 44), (28, 44), (22, 16)], [(50, 44), (72, 44), (78, 16)], [(50, 68), (40, 96)], [(50, 68), (60, 96)]]),
 }
 S = 128; cols = 8; rows = -(-len(F) // cols); sheet = Image.new('L', (cols * S, rows * S), 0)

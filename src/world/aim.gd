@@ -1,0 +1,93 @@
+class_name Aim
+extends RefCounted
+## Tap somebody, or a car, to choose them. Only then does the screen offer things to do with them. Pick something from further off and he walks over first.
+var w: World
+var on: Node3D = null       # who or what is chosen
+var hint: Node3D = null     # somebody close enough to choose, marked with a small ring
+var going := {}             # walking over to do something: {act, d, t}
+const FAR := 16.0
+
+func ok(q) -> bool: return q != null and is_instance_valid(q) and (q as Node3D).is_visible_in_tree()
+func clear() -> void: on = null; hint = null; going = {}
+func _mid(q: Node3D) -> Vector3: return q.global_position + Vector3(0, .75 if car(q) else (.4 if q is Ped and q.state in ["down", "dead", "tumble"] else 1.1), 0)
+func car(q) -> bool: return q is Car or q is Parking.Stood
+func person(q) -> bool: return q is Ped or q is Human
+func all() -> Array: ## everything that could be tapped from here
+	var o := []
+	if w.inside: o = w.inside.people.filter(func(h): return is_instance_valid(h) and h.visible)
+	else:
+		for q in w.peds + w.cops + [w.dazza]: if q.visible and q.state != "off": o.append(q)
+		for i in w.parking.here: o.append(w.parking.here[i])
+		o.append_array(w.parked + w.cars); if w.my_car: o.append(w.my_car)
+	return o.filter(func(q): return ok(q))
+## A tap on the glass, in the pad's own coordinates. True if it landed on something.
+func tap(p: Vector2, sz: Vector2) -> bool:
+	if w.player.car or w.rides.on or w.cam == null: return false
+	var k := sz / Vector2(w.get_viewport().get_visible_rect().size); var best: Node3D = null; var bs := 1e9; var pp := w.player.global_position
+	for q: Node3D in all():
+		var d := q.global_position.distance_to(pp); if d > FAR or w.cam.is_position_behind(_mid(q)): continue
+		var a := w.cam.unproject_position(q.global_position + Vector3(0, .1, 0)) * k; var hi := 1.75 if person(q) else 1.3
+		if q is Ped and q.state in ["down", "dead", "tumble"]: hi = .5
+		var b := w.cam.unproject_position(q.global_position + Vector3(0, hi, 0)) * k; var tall := absf(a.y - b.y); var near := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p); var room := maxf(tall * (.30 if person(q) else 1.15), 34.0)
+		if near > room or w.wall_between(w.cam.global_position, _mid(q)) and w.wall_between(pp + Vector3(0, 1.4, 0), _mid(q)): continue
+		var sc := near / room + d * .05 + (0.0 if person(q) else .35); if sc < bs: bs = sc; best = q
+	if best == null:
+		if on: clear(); w.ctx_t = 0.0
+		return false
+	going = {}; on = null if best == on else best; Au.play("tick"); w.ctx_t = 0.0; w._context(); G.s.flags.tapped = 1; return true
+## Every few hundredths of a second: is the choice still any good, and who else is close enough to be worth a mark?
+func tick() -> void:
+	if on and (not ok(on) or on.global_position.distance_to(w.player.global_position) > FAR + 4.0 or (on is Ped and on.state == "off")): on = null; going = {}
+	hint = null; if on or w.player.car or w.rides.on or w.player.sneaking: return
+	var pp := w.player.global_position; var f := -Basis(Vector3.UP, w.cam_yaw).z; var bs := 1e9
+	for q: Node3D in all():
+		var to := q.global_position - pp; to.y = 0; var d := to.length(); if d > (3.4 if person(q) else 2.7) or f.dot(to / maxf(d, .01)) < .2: continue
+		if q is Ped and q.state in ["flee", "fight", "down", "dead"]: continue
+		var sc := d + (0.0 if person(q) else 1.2); if sc < bs: bs = sc; hint = q
+## Close enough to do it now?
+func reach(q: Node3D) -> float: return 1.95 if person(q) else 3.2
+func act(a: String, d) -> bool: ## true if he has to walk there first
+	if not (d is Node3D) or not ok(d) or w.player.car: return false
+	var q: Node3D = d; if q.global_position.distance_to(w.player.global_position) <= reach(q) + .5: return false
+	if not (person(q) or car(q)): return false
+	going = {act = a, d = d, t = 0.0}; return true
+func steer(dt: float, mv: Vector2) -> Vector2: ## the thumbstick, or his own feet when he has been told to walk over
+	if going.is_empty(): return mv
+	going.t += dt; var q = going.d
+	if mv.length() > .25 or going.t > 9.0 or not ok(q): going = {}; return mv
+	var to: Vector3 = q.global_position - w.player.global_position; to.y = 0
+	if q is Ped and to.length() < 7.0 and q.state in ["walk", "spot"]: q.wait = maxf(q.wait, .6); q.minding = w.player # they see him coming
+	if to.length() <= reach(q): var g := going; going = {}; w.acts.run(g.act, g.d); return Vector2.ZERO
+	var v := Vector2(to.x, to.z).normalized().rotated(w.cam_yaw); return v * (.95 if to.length() > 2.6 else .7)
+
+func title(q: Node3D) -> Array: ## the name over their head, and a line under it
+	if q is Ped:
+		if q == w.dazza: return ["Dazza Pike", "Boxing gloves, bad ideas"]
+		if q.cop: return ["Police officer", ""]
+		var kn: Dictionary = G.s.known.get("h%d" % hash(var_to_str(q.look)), {}); return [kn.name, (Folk.rank(kn) as String).capitalize()] if kn.get("named", false) else ["Stranger", ""]
+	if q is Human:
+		var m: Dictionary = q.get_meta("who", {}); if m.get("friend", "") != "": return [DB.FRIENDS[m.friend].name, "Rank %d" % int(G.s.friends[m.friend][0])]
+		var c: String = m.get("cast", ""); if c != "" and Cast.P.has(c): return [Cast.P[c][0], Cast.P[c][3]]
+		return ["Staff" if m.get("on", false) else "Customer", ""]
+	var i := Motors.info(w, q); return [i.name, i.line]
+## What can be done with whoever is chosen
+func options() -> Array:
+	var o := []; if not ok(on): return o
+	if on is Ped:
+		var q: Ped = on
+		if q.state in ["down", "dead", "tumble"]: return [["GO THROUGH POCKETS", "rob", q, UI.CORAL]] if not q.robbed else []
+		if q.state == "hands": return [["TAKE THEIR WALLET", "rob", q, UI.CORAL]]
+		if q == w.dazza: return [["TALK TO DAZZA", "friend:dazza", q, UI.ACID], ["DAZZA'S STOCK", "supplier", q, UI.PAPER]]
+		if q.cop or q.state in ["flee", "fight"]: return []
+		o.append(["TALK", "chat", q, UI.ACID])
+		if q.buyer and G.s.stash.values().any(func(v): return v > 0): o.append(["SELL TO THEM", "deal", q, UI.ACID])
+		if G.s.weapon != "": o.append(["MUG THEM", "mug", q, UI.CORAL])
+	elif on is Human:
+		var m: Dictionary = on.get_meta("who", {})
+		if m.get("friend", "") != "": o.append(["TALK TO " + (DB.FRIENDS[m.friend].name as String).split(" ")[0].to_upper(), "friend:" + str(m.friend), on, UI.ACID])
+		else: o.append(["TALK", "chatin", on, UI.ACID])
+		if m.get("on", false) and w.burgle.is_empty():
+			var key: String = w.in_key if DB.BIZ.has(w.in_key) else str(w.in_place.get("uid", w.in_key)); if not Trades.deal(key).is_empty() and w.in_key != "costless": o.append(["RUN THE BUSINESS" if G.s.biz.has(key) else "ABOUT THE BUSINESS", "aboutbiz:" + w.in_key, on, UI.PAPER])
+			if G.s.weapon != "" and not Trades.hold(w.in_key).is_empty(): o.append(["HOLD THEM UP", "holdup:" + w.in_key, on, UI.CORAL])
+	else: o = Motors.options(w, on)
+	return o

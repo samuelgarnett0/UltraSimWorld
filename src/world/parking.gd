@@ -105,7 +105,7 @@ static func wheels(tp: String) -> ArrayMesh: ## all four on one mesh
 	return _wheels[tp]
 ## The real thing, in the same spot, for when somebody gets in.
 func real(s: Stood) -> Car:
-	var c := Car.make(s.type, s.col); c.town = w.town; w.add_child(c); c.global_transform = Transform3D(Basis(Vector3.UP, s.global_rotation.y), s.global_position); c.hp = s.hp; c.lamps.w = s.lampv.w; c._lamp(); c.mode = "parked"; w.parked.append(c)
+	var c := Car.make(s.type, s.col); c.town = w.town; w.add_child(c); c.global_transform = Transform3D(Basis(Vector3.UP, s.global_rotation.y), s.global_position); c.hp = s.hp; c.lamps.w = s.lampv.w; c._lamp(); c.mode = "parked"; c.set_meta("slot", s.at); w.parked.append(c)
 	empty[s.at] = G.s.day; here.erase(s.at); s.queue_free(); return c
 func close(p: Vector3, d := 3.1) -> Stood:
 	var best: Stood = null; var bd := d * d

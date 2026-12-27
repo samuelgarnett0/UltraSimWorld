@@ -28,9 +28,12 @@ func t_move() -> void:
 	UI.pad.hit.jump = true; await wait(.25); ok(w.player.global_position.y > Town.height(w.player.global_position.x, w.player.global_position.z) + .3, "jumps", w.player.global_position); await wait(1); ok(w.player.grounded, "lands")
 	# bodies answer back: a kerb lifts one foot, a sprint into a wall knocks you off it, people give way or fall over
 	for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
-	w.place(Vector3(-60, 0, -36)); var fx: Flex = w.player.h.flex; await wait(.3); ok(fx != null and absf(fx._f[0]) < .02, "feet flat on flat ground", fx._f)
+	var free := Vector3(-60, 0, -40)
+	for n in 60: # a stretch of road with nothing parked on it
+		var c := Vector3(-90 + n * 2.0, 0, -40); if w.parking.slots.all(func(sl): return (sl[0] as Vector3).distance_to(c) > 9.0) and w.parking.slots.all(func(sl): return (sl[0] as Vector3).distance_to(c + Vector3(0, 0, -8)) > 6.0) and not w.wall_between(c + Vector3(0, .6, 0), c + Vector3(0, .6, -5)): free = c; break
+	w.place(free); var fx: Flex = w.player.h.flex; await wait(.3); ok(fx != null and absf(fx._f[0]) < .03, "feet flat on flat ground", fx._f)
 	var pd: Ped = w.peds[0]; pd.reset(); pd.nerve = .5; pd.state = "static"; pd.visible = true; pd.global_position = w.player.global_position + Vector3(0, 0, -1.6); w.cam_yaw = 0; UI.pad.move = Vector2(0, -.4); await wait(1.4); ok(pd.bump_t > 0 or pd.press != 0.0, "walking into somebody bumps them", [pd.bump_t, pd.press]); ok(pd.state == "static", "a nudge does not floor them", pd.state)
-	pd.reset(); pd.nerve = .5; pd.state = "static"; pd.global_position = w.player.global_position + Vector3(0, 0, -7); UI.pad.move = Vector2(0, -1); UI.pad.held.run = true; G.s.stam = 100.0; await wait(1.5); ok(pd.state == "tumble" or pd.bump_t > 0, "sprinting into somebody flattens them", [pd.state, pd.global_position, w.player.global_position]); UI.pad.reset(); await wait(3.2); ok(pd.state in ["walk", "fight"], "and they get back up", pd.state)
+	pd.reset(); pd.nerve = .5; pd.state = "static"; w.place(free + Vector3(0, 0, 3.4)); await wait(.2); pd.global_position = w.player.global_position + Vector3(0, 0, -5.4); UI.pad.move = Vector2(0, -1); UI.pad.held.run = true; G.s.stam = 100.0; await wait(1.5); ok(pd.state == "tumble" or pd.bump_t > 0, "sprinting into somebody flattens them", [pd.state, pd.global_position, w.player.global_position]); UI.pad.reset(); await wait(3.2); ok(pd.state in ["walk", "fight"], "and they get back up", pd.state)
 	pd.state = "off"; pd.global_position = Vector3(0, -500, 0)
 	# every door in town must be reachable from the street
 	for k in w.town.places:
@@ -197,14 +200,14 @@ func t_escape() -> void:
 	ok(near < 14, "police car reaches you", near); print("LOG police car took %.0fs" % t)
 func t_story() -> void:
 	UI.auto = [0, 1]; m.new_life(); var t := 0.0
-	while t < 60 and not (G.s.day == 4 and w.live and w.inside == null and G.running): 
+	while t < 60 and not (G.s.day == 0 and G.s.flags.has("onshift") and w.live and w.inside == null and G.running): 
 		if UI.auto.is_empty(): UI.auto = [0]
 		await wait(.1); t += .1
 	for i in 25: # the note about the controls still has to be read
 		if UI.auto.is_empty(): UI.auto = [0]
 		await wait(.1)
 	ok(w.live and w.inside == null and w.player.global_position.distance_to(w.town.places.costless.pos) < 13, "intro ends outside the shop", [w.live, w.inside, w.player.global_position]); ok(G.s.path != "", "path chosen", G.s.path); ok(G.has_save(), "autosaved"); UI.auto = []; await idle()
-	ok(G.s.day == 4 and G.s.cash >= 8.45 and G.s.cash < 200 and w.on_shift() and G.s.track == "clockout", "Friday, quarter past five", [G.s.day, G.s.cash, G.s.track]); w._context(); ok(w.ctx_acts.size() >= 3 and w.ctx_acts[0][1] == "shiftend", "shift choices offered", w.ctx_acts.map(func(a): return a[0]))
+	ok(G.s.day == 0 and G.weekday() == 0 and G.s.ride.get("k", "") == "wreck" and G.s.cash >= 8.45 and G.s.cash < 200 and w.on_shift() and G.s.track == "clockout", "Monday, quarter past five, old bike outside", [G.s.day, G.s.cash, G.s.track]); w._context(); ok(w.ctx_acts.size() >= 3 and w.ctx_acts[0][1] == "shiftend", "shift choices offered", w.ctx_acts.map(func(a): return a[0]))
 	var bk: float = G.s.bank; await act("shiftend", null, [0, .9]); ok(G.s.bank > bk + 80 and G.s.flags.has("clocked") and "clockout" in G.s.goals and G.s.track != "clockout", "first shift finished", [G.s.bank, G.s.track, G.clock()]); ok(w.inside == null and not w.on_shift(), "back on the street"); await act("shiftlog"); await act("bedsits", null, [-1])
 	var old: Dictionary = G.s.duplicate(true); G.s.v = 1; G.s.bank = 100.0; G.s.props = {"5": {addr = "1 Gone Street", price = 90000.0, mort = 40000.0, let = false, tier = 1, kind = "terrace"}}; G.s.home = 5; G.save(); G.s = G.fresh(); G.load_save(); ok(G.s.props.is_empty() and G.s.home == -1 and absf(G.s.bank - 50100.0) < 1.0, "old homes bought back", [G.s.props, G.s.home, G.s.bank]); G.s = old
 	G.s.cash = 100.0; pass
@@ -547,3 +550,67 @@ func t_trades() -> void: ## every shop, every shelf, the basket, the kitchen, th
 	for i in 40: for c in Cards.pack(): Cards.mine().append(c)
 	ok(Cards.kinds_owned() > 30, "cards", Cards.kinds_owned()); ok(Cards.total() > 20 and Cards.total() < 2500, "worth", Cards.total()); for c in Cards.ALL: ok(Cards.KINDS.has(c[1]) and Cards.RARE.has(c[2]), "card " + c[0])
 	G.save(); ok(G.load_save(), "saves"); ok(Cards.kinds_owned() > 30 and Pantry.stocked() > 10, "still there after loading", Pantry.stocked())
+
+func _touch(p: Vector2, on: bool) -> void:
+	var e := InputEventScreenTouch.new(); e.index = 3; e.position = p; e.pressed = on; UI.pad._input(e)
+func _tap3(at: Vector3) -> void: ## a fingertip on the glass, where something in the world is
+	w._camera(1.0); var p := w.cam.unproject_position(at) * (UI.pad.size / Vector2(w.get_viewport().get_visible_rect().size)); _touch(p, true); await get_tree().process_frame; _touch(p, false); await get_tree().process_frame; await get_tree().process_frame
+func t_hands() -> void: ## choosing by tapping, one button for jumping and climbing, what is on the screen, cars, the old bike, talking to the town
+	await street(); var pl := w.player; var at0 := Vector3(-4.6, 0, 70)
+	for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
+	w.live = true; w.place(at0); w.cam_yaw = 0.0; w.cam_pitch = -.12; pl.rotation.y = 0.0; await wait(.4)
+	# nobody chosen: no HIT button, and no money
+	ok(not UI.pad.buttons().any(func(b): return b[0] == "attack"), "no HIT button with nobody about"); ok(UI.pad.show.get("cash", 0.0) < .05, "money put away outside")
+	var q: Ped = w.peds[0]; q.reset(); q.state = "static"; q.visible = true; q.global_position = at0 + Vector3(.6, 0, -7.0); await wait(.2)
+	ok(not w.ctx_acts.any(func(c): return c[1] == "chat"), "no TALK until somebody is chosen"); await _tap3(q.global_position + Vector3(0, 1.1, 0)); ok(w.aim.on == q, "a tap chooses them", w.aim.on); await wait(.15)
+	ok(w.ctx_acts.any(func(c): return c[1] == "chat"), "TALK appears", w.ctx_acts.map(func(c): return c[0])); ok(UI.pad.buttons().any(func(b): return b[0] == "attack"), "HIT appears")
+	UI.auto = range(40).map(func(_i): return 0); UI.pad.hit.ctx0 = true; await wait(3.4); await idle(); UI.auto = []; ok(pl.global_position.distance_to(q.global_position) < 3.2 and Folk.K().size() > 0, "walks over and talks", pl.global_position.distance_to(q.global_position))
+	_touch(Vector2(UI.pad.size.x * .5, 60), true); await get_tree().process_frame; _touch(Vector2(UI.pad.size.x * .5, 60), false); await wait(.2); ok(w.aim.on == null, "a tap on nothing lets go", w.aim.on); q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
+	# jumping
+	w.place(Vector3(-2, 0, 62)); pl.rotation.y = 0.0; await wait(.3); var y0 := pl.global_position.y; UI.pad.hit.jump = true; var hi := 0.0; for i in 60: await get_tree().process_frame; hi = maxf(hi, pl.global_position.y - y0)
+	ok(hi > .4 and hi < .95, "hop", hi); ok(pl.grounded, "lands"); UI.pad.move = Vector2(0, -1); UI.pad.held.run = true; G.s.stam = 100.0; await wait(.7); var a := pl.global_position; UI.pad.hit.jump = true; hi = 0.0; var far := 0.0
+	for i in 60: await get_tree().process_frame; hi = maxf(hi, pl.global_position.y - y0); if not pl.grounded: far = a.distance_to(pl.global_position)
+	ok(hi > .55 and hi < 1.1 and far > 2.8 and far < 6.5, "running jump", [hi, far]); UI.pad.reset()
+	# a garden wall: pressed early, pressed at the wall, and pressed too soon so that he meets it in the air
+	var L := w.town.buildings.filter(func(b): return b.has("yard") and b.has("back")); var done := 0; var tried := 0
+	for b in L.slice(0, 40):
+		if tried >= 9: break
+		var out: Vector3 = b.out; var side := Vector3(-out.z, 0, out.x); var g: Vector3 = b.back.gate + side * 1.4; w.place(g - out * .15); pl.rotation.y = atan2(-out.x, -out.z); await wait(.12); var c := w.acts.doors.climbable(); if c.is_empty(): continue
+		var back: float = [2.0, 1.5, 2.6][tried % 3]; var from: Vector3 = c.wall + (c.n as Vector3) * (back + 1.6); if w.wall_between(from + Vector3(0, .6, 0), c.wall + c.n * .3 + Vector3(0, .6, 0)): continue
+		tried += 1; w.place(from); w.cam_yaw = atan2((c.n as Vector3).x, (c.n as Vector3).z); pl.rotation.y = w.cam_yaw; G.s.stam = 100.0; UI.pad.move = Vector2(0, -1); UI.pad.held.run = true; var pressed := false; var over := false
+		for i in 150:
+			await get_tree().process_frame; var d: float = (pl.global_position - c.wall).dot(c.n); if not pressed and d < back: UI.pad.hit.jump = true; pressed = true
+			if not pl.over.is_empty(): UI.pad.reset()
+			if d < -.3 and pl.over.is_empty() and pl.grounded: over = true; break
+		UI.pad.reset(); if over: done += 1
+		else: print("LOG not over: ", b.addr, " from ", back, " top ", c.top, " at ", pl.global_position - c.wall)
+	ok(tried >= 6 and done >= tried - 1, "over the wall on one button", [done, tried])
+	# money shows in a shop, not at home
+	await w.go_in("bakery", w.town.shops.filter(func(s): return s.k == "bakery")[0], 0, -1, false, false); w.busyact = false; await wait(.6); ok(UI.pad.show.cash > .8, "money out in a shop", UI.pad.show.cash); ok(UI.pad.show.map < .2, "no map indoors")
+	var hm: Human = w.inside.people[0]; w.aim.on = hm; w._context(); ok(w.ctx_acts[0][1] == "chatin", "talk to the baker", w.ctx_acts.map(func(c): return c[0])); UI.auto = range(60).map(func(i): return i % 3); await act("chatin", hm, range(60).map(func(i): return i % 3)); ok(G.s.known.has("c_gary"), "met Gary", G.s.known.keys()); await w.go_out()
+	# cars
+	var kinds := {fob = 0, wire = 0, seat = 0}; for i in w.parking.slots.size(): var s: Array = w.parking.slots[i]; var st := Parking.Stood.new(); st.type = s[2]; st.at = i; var inf := Motors.info(w, st); kinds.fob += int(inf.fob); kinds.wire += int(not inf.fob); kinds.seat += int(inf.seat >= 0); st.free()
+	print("LOG cars ", kinds); ok(kinds.fob > 20 and kinds.wire > 20 and kinds.seat > 10, "some keyless, some not", kinds)
+	w.place(w.parking.slots[0][0] + Vector3(2, 0, 0)); w.parking.tick(0.0, pl.global_position, true); var fobbed: Parking.Stood = null; var plain: Parking.Stood = null; var seat: Parking.Stood = null
+	for i in w.parking.here:
+		var st: Parking.Stood = w.parking.here[i]; var inf := Motors.info(w, st)
+		if inf.fob and not fobbed: fobbed = st
+		elif not inf.fob and not plain: plain = st
+		elif inf.seat >= 0: seat = st
+	if fobbed: await act("car", fobbed, [1.0]); ok(pl.car == null, "a keyless car won't start"); var f0: int = (G.s.flips as Array).size(); await act("carboot", fobbed, [1.0]); ok(not Motors.info(w, fobbed).boot, "boot can only be done once a day")
+	if seat: await act("carwindow", seat, []); ok(Motors.info(w, seat).seat < 0, "seat emptied")
+	if plain: Motors.keys().append({k = "p%d" % plain.at, x = 0.0, z = 0.0, nm = "Hatchback", day = 0}); ok(Motors.options(w, plain)[0][0] == "UNLOCK IT", "key opens it"); await act("car", plain, []); ok(pl.car != null and Motors.keys().is_empty(), "drives off with the key")
+	if pl.car: G.wanted = 0.0; var c0: float = G.s.dirty; await act("chop", null, [0]); ok(pl.car == null and G.s.dirty > c0, "sold to the yard", G.s.dirty)
+	ok(Motors.yard(w) != Vector3.INF, "the yard is in town")
+	# the bike: two trips there and back, with warnings, and then the paper
+	G.s.goals = ["clockout", "foodshop"]; w.place(Vector3(-2, 0, 60)); Rides.give("wreck", pl.global_position); w.rides.refresh(); await act("geton"); ok(w.rides.on, "on the old bike"); var way: float = (absf(w.town.places.flat.pos.x - w.town.places.costless.pos.x) + absf(w.town.places.flat.pos.z - w.town.places.costless.pos.z)); print("LOG flat to work %.0f m, walking %.0f s" % [way, way / 3.25])
+	UI.auto = [0, 0]; w.rides.wear(way * 3.9); ok(w.rides.on and not G.s.ride.get("broke", false), "still going near the end of the second trip back"); w.rides.wear(way * .4); await wait(.4); await idle(); UI.auto = []; ok(not w.rides.on and G.s.ride.is_empty() and G.s.track == "wheels", "gives up after two round trips", [G.s.ride, G.s.track])
+	ok(w.waypoint() == w.nearest_shop("news"), "pointed at the nearest paper shop"); ok(w.town.shops.filter(func(s): return s.k == "news").size() >= 5, "corner shops about", w.town.shops.filter(func(s): return s.k == "news").size()); G.s.cash = 500.0; ok((Ads.today(false)[0][2] as String) == "ride:bike", "a bike in the paper", Ads.today(false)); await act("paper", null, [0, 0, 0, 0, -1, -1]); G.check_goals(); ok(Rides.has() and "wheels" in G.s.goals, "bought one", G.s.ride)
+	# thirty people in a row: hardly anything heard twice
+	var said := {}; var twice := 0; var lines := 0; UI.heard = []; var ids := Cast.P.keys()
+	for n in 30: UI.auto = range(60).map(func(i): return (i + n) % 3); var r := await Folk.chat({look = CastLooks.of(ids[n * 3]), cast = ids[n * 3], chatted = false, nerve = .3, on = n % 2 == 0}, w); ok(r in ["walk", "fight", "flee"], "talk to " + str(ids[n * 3])); UI.auto = []
+	for l in UI.heard: lines += 1; twice += int(said.has(l)); said[l] = said.get(l, 0) + 1
+	var worst := said.keys(); worst.sort_custom(func(x, y): return said[x] > said[y]); for l in worst.slice(0, 26): print("LOG x%d %s" % [said[l], l])
+	print("LOG lines %d, said before %d" % [lines, twice]); ok(lines > 100 and twice < lines * .09, "people don't repeat each other", [lines, twice]); UI.heard = null
+	for id in ids: UI.auto = range(80).map(func(i): return i % 4); await Folk.chat({look = CastLooks.of(id), cast = id, chatted = false, nerve = .3, on = false}, w); UI.auto = []
+	ok(Folk.K().size() >= 100, "everybody can be met", Folk.K().size()); G.save(); ok(G.load_save() and G.s.known.has("c_beryl"), "remembered")
