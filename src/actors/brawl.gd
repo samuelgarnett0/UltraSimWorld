@@ -67,9 +67,11 @@ static func ctrl(n: String, t: float) -> Dictionary:
 		var s := sin(t * TAU); var c := cos(t * TAU); var m := 1.0 if n == "guard" else .5
 		o.p += Vector3(.016 * s, .014 * cos(t * TAU * 2.0), .010 * c) * m; o.r2 += Vector3(.02 * c, .05 * s, .012 * s) * m; o.r0.y += .03 * c * m
 		o.HL += Vector3(.010 * c, .018 * s, .016 * c) * m; o.HR += Vector3(-.008 * s, .014 * c, .010 * s) * m; o.tR.x -= .10 * maxf(0.0, c) * m
+	for q in ["HL", "HR"]: o[q].y -= .085 + .10 * smoothstep(.45, .85, -(o[q] as Vector3).z)
 	return o
-static func pose(n: String, t: float) -> Dictionary:
-	var c := ctrl(n, t); var o := {"p": c.p, 0: c.r0, 1: c.r1, 2: c.r2, 3: Vector3.ZERO}
+static func pose(n: String, t: float) -> Dictionary: return solve(ctrl(n, t))
+static func solve(c: Dictionary) -> Dictionary:
+	var o := {"p": c.p, 0: c.r0, 1: c.r1, 2: c.r2, 3: Vector3.ZERO}
 	var H := Basis.from_euler(c.r0); var hp: Vector3 = Vector3(0, .95, 0) + c.p; var Q1 := H * Basis.from_euler(c.r1); var Q2 := Q1 * Basis.from_euler(c.r2); var cp := hp + H * Vector3(0, .13, 0) + Q1 * Vector3(0, .17, 0)
 	var hd := (Q2.transposed() * Basis.from_euler(c.look)).orthonormalized().get_rotation_quaternion(); o[3] = Quaternion.IDENTITY.slerp(hd, .35).get_euler(); o[4] = Quaternion.IDENTITY.slerp(hd, .65).get_euler()
 	for i in 2:
@@ -79,7 +81,7 @@ static func pose(n: String, t: float) -> Dictionary:
 		var pole: Vector3 = (turn * Vector3(0, 0, -1)).lerp(kn, .5) if on > .5 else kn
 		var q := Anims.limb(Vector3(sx * .083, -.03, 0), H.transposed() * (ft - hp), H.transposed() * pole, Anims.THIGH, Anims.SHIN, -1.0); var S: Basis = q[0] * Basis(Vector3.RIGHT, q[1]); o[11 + i * 3] = (q[0] as Basis).get_euler(); o[12 + i * 3] = Vector3(q[1], 0, 0)
 		var flat := ((H * S).transposed() * turn * Basis(Vector3.RIGHT, T.x)).orthonormalized().get_rotation_quaternion(); o[13 + i * 3] = flat.slerp(Quaternion(Vector3.RIGHT, T.x), T.z).get_euler(); o[27 + i] = Vector3(clampf(-T.x * on, 0, .9), 0, 0)
-		var W: Vector3 = (c.HR if i == 0 else c.HL) - Vector3(0, .085 + .10 * smoothstep(.45, .85, -(c.HR if i == 0 else c.HL).z), 0); var pl: Vector3 = c.PR if i == 0 else c.PL
+		var W: Vector3 = c.HR if i == 0 else c.HL; var pl: Vector3 = c.PR if i == 0 else c.PL
 		var cl := Basis.from_euler(Vector3(0, 0, -sx * .09)); var sh := cl * Vector3(sx * .130, -.027, .014) + Vector3(sx * .026, .185, -.010); var a := Anims.limb(sh, Q2.transposed() * (W - cp), Q2.transposed() * pl, .262, .250, 1.0)
 		o[5 + i * 3] = (cl.transposed() * (a[0] as Basis)).orthonormalized().get_euler() - Vector3(0, 0, sx * .17); o[6 + i * 3] = Vector3(a[1], 0, 0); o[7 + i * 3] = Vector3(.06, 0, 0)
 	return o

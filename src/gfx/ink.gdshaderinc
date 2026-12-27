@@ -35,11 +35,12 @@ void fragment() {
 #endif
 #ifdef SKIN
 	float off_ = max(max(abs(1.0 / max(l, 1e-5) - z), abs(1.0 / max(r, 1e-5) - z)), max(abs(1.0 / max(u, 1e-5) - z), abs(1.0 / max(d, 1e-5) - z))); // a line only where one part stands clear of another, never down the ridge of the nose
-	s = mix(s, smoothstep(0.36, 0.95, e) * smoothstep(0.0034, 0.0065, off_), skin_pen.a); jump = mix(jump, 1.0, skin_pen.a);
+	float small = smoothstep(0.0030, 0.0075, pw * z); // once the pen is nearly as wide as a finger, draw the hand and not each finger
+	s = mix(s, smoothstep(0.36, 0.95, e) * smoothstep(0.0034, 0.0065, off_) * mix(1.0, smoothstep(0.022, 0.055, off_), small), skin_pen.a); jump = mix(jump, 1.0, skin_pen.a);
 #endif
 	float fade = 1.0 - smoothstep(reach * 0.12, reach, zz);
 	ALBEDO = ink.rgb; ALPHA = s * mix(0.62, 1.0, jump) * strength * fade * mix(1.0, 0.55, smoothstep(6.0, 40.0, zz));
 #ifdef SKIN
-	ALBEDO = mix(ALBEDO, skin_pen.rgb * mix(1.0, 0.12, night), skin_pen.a); ALPHA *= mix(1.0, 1.0 / strength, skin_pen.a);
+	ALBEDO = mix(ALBEDO, skin_pen.rgb * mix(1.0, 0.12, night), skin_pen.a); ALPHA *= mix(1.0, (1.0 - 0.42 * small) / strength, skin_pen.a);
 #endif
 }
