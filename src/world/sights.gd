@@ -1,6 +1,6 @@
 class_name Sights
 ## Things to do at the landmarks out on Portland.
-const AT := {prison = ["VISITING", 10.0, 16.0], castle = ["LOOK ROUND", 10.0, 17.0], quarry = ["ASK FOR WORK", 7.0, 15.0], bill = ["CLIMB THE TOWER", 9.0, 18.0]}
+const AT := {prison = ["VISITING", 10.0, 16.0], castle = ["LOOK ROUND", 10.0, 17.0], quarry = ["ASK FOR WORK", 7.0, 15.0], bill = ["CLIMB THE TOWER", 9.0, 18.0], halcyon = ["SEE THE CARS", 8.0, 19.0], banger = ["SEE THE CARS", 8.0, 19.0]}
 const COL := [
 	["You came. Nobody comes on a weekday. The tea is dreadful, don't let me forget to warn you.", "Thirty years I did houses, and I'll tell you what got me: a budgie. It said my name."],
 	["Back again. The lads are talking. They think you're my solicitor.", "Kitchen window. It's always the kitchen window. People cook, they open it, they go to bed. Listen before you climb, mind."],
@@ -15,6 +15,7 @@ static func go(w: World, k: String) -> void:
 		"castle": await castle()
 		"quarry": await quarry(w)
 		"bill": await bill(w)
+		"halcyon", "banger": await Dealers.office(w, k)
 static func once(k: String) -> bool: ## true the first time today
 	var key := "sight_" + k; if int(G.s.flags.get(key, -1)) == int(G.s.day): return false
 	G.s.flags[key] = int(G.s.day); return true

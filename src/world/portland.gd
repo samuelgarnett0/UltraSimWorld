@@ -55,7 +55,7 @@ static func outline() -> PackedVector2Array:
 # ------------------------------------------------------------ building it
 static func lay(T: Town) -> void: ## after the rest, so nothing in Weymouth moves
 	var s0 := T.rng.state; var s1 := T.r2.state; T.rng.seed = 5151; T.r2.seed = 6262
-	_ways(T); _ground(T); _causeway(T); _cliffs(T); _village(T); _castle(T); _prison(T); _quarry(T); _bill(T)
+	_ways(T); _ground(T); _causeway(T); _cliffs(T); _village(T); _castle(T); _prison(T); _quarry(T); _bill(T); _motors(T)
 	T.rng.state = s0; T.r2.state = s1
 static func pts() -> Array: ## the causeway, a node every so often
 	var o := [Vector3(0, 0, 320), Vector3(0, 0, 398)]; var z := 414.0; while z < 632.0: o.append(Vector3(cw(z), 0, z)); z += 16.0
@@ -199,6 +199,21 @@ static func _village(T: Town) -> void:
 					T.row(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.w, ["news", "bakery", "butcher", "charity", "antiques", "gallery"], Town.FILL)
 					T.front("n", rc, "cott", S.n, {from = .16}); T.front("e", rc, "semi", S.e, {inset = 15.0}); T.front("s", rc, "terr", S.s, {from = .16})
 			T._street_bits(rc)
+static func _motors(T: Town) -> void: ## two car dealers on the way out of town, one either side of the road and nothing else in common
+	var B := T.backs; var a := Rect2(8.0, 384.0, 34, 17); T.yards["banger"] = a; T.gquad(a.position.x, a.position.y, a.end.x, a.end.y, .012, 8, "9a8f7c")
+	var old := ["hatch", "city", "van", "estate", "hatch", "saloon", "city", "hatch", "estate", "van", "saloon", "hatch"]; var pc := ["b3202f", "7fb4d8", "f4f1ea", "2d6f5a", "d9772f", "5d6274", "6b2350", "cfd6e4", "2a3560", "f4f1ea", "15151f", "19808a"]
+	for i in 12: var p := Vector3(a.position.x + 3.2 + (i % 6) * 4.0, 0, a.position.y + (3.6 if i < 6 else 12.8)); B.parks.append([p, Vector3(.12 * sin(i * 2.3), 0, -1).normalized(), old[i], pc[i]]); if i % 3 == 0: B.put("r:pricecar%d" % (i / 3 % 3 + 1), p + Vector3(0, 1.62, 0), Vector3.FORWARD)
+	var hut := Vector3(a.end.x - 4.5, 0, a.position.y + 8.6); B.put("b:caravan", hut, Vector3.LEFT); B.solid(hut, Vector3(4.2, 2.4, 2.2), Vector3.LEFT); B.put("b:tyres", hut + Vector3(-.6, 0, 4.6), Vector3.LEFT); B.solid(hut + Vector3(-.6, 0, 4.6), Vector3(1.2, 1.0, 1.2)); B.put("b:skip", hut + Vector3(1.4, 0, -5.6), Vector3.LEFT); B.solid(hut + Vector3(1.4, 0, -5.6), Vector3(3.2, 1.3, 1.7), Vector3.LEFT)
+	for i in 4: B.put("r:dealerflags", Vector3(a.position.x + .5, 0, a.position.y + 1.5 + i * 4.6), Vector3.LEFT)
+	board(T, Vector3(9.4, 0, 383.2), Vector3.LEFT, "BANGER & MASH", "d9772f", "fff4dc"); T.places["banger"] = {name = "Banger & Mash", pos = hut + Vector3(-1.9, 0, 0), out = Vector3.LEFT, kind = "sight"}
+	var h := Rect2(-46.0, 384.0, 38, 17); T.yards["halcyon"] = Rect2(-26, 384, 18, 17); T.gquad(h.position.x, h.position.y, h.end.x, h.end.y, .012, 9, "b8bcc2")
+	T.plot("big", Vector3(-26.5, 0, 392.5), Vector3.RIGHT, 16, {d = 14, h = 6.0, style = 5, side = 5, col = "2b2f3a", name = "Halcyon Performance", place = "halcyon", scol = "15151f", ink = "9fe3f0", street = "Portland Road", sy = 5.0, sz = .8})
+	var fast := ["sport", "suv", "sport", "sport", "suv", "sport", "saloon", "sport"]; var fc := ["ffd23f", "15151f", "b3202f", "19808a", "cfd6e4", "2a3560", "15151f", "f4f1ea"]
+	for i in 8: B.parks.append([Vector3(-12.2 if i < 4 else -19.6, 0, 386.2 + (i % 4) * 4.2), Vector3(1, 0, .28).normalized(), fast[i], fc[i]])
+	board(T, Vector3(-9.0, 0, 383.2), Vector3.RIGHT, "HALCYON", "15151f", "9fe3f0")
+static func board(T: Town, p: Vector3, f: Vector3, tx: String, bg: String, ink: String) -> void: ## a sign on two posts beside the road, the same on both faces
+	var t: MK = T.c(p).t; var X := T.out_xf(p, f); t.xf = X; t.kind = 0; t.box(Vector3(-1.5, 1.3, 0), Vector3(.12, 2.6, .12), Color("5d6470")); t.box(Vector3(1.5, 1.3, 0), Vector3(.12, 2.6, .12), Color("5d6470")); t.box(Vector3(0, 2.6, 0), Vector3(3.9, 1.1, .16), Color(bg)); t.box(Vector3(0, 2.6, 0), Vector3(4.0, 1.2, .08), Color(ink)); t.xf = Transform3D.IDENTITY
+	T.sign3(tx, X, Vector3(0, 2.6, -.10), .46, Color(ink), 3.6); T.sign3(tx, X * Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO), Vector3(0, 2.6, -.10), .46, Color(ink), 3.6); T.col_box(p + Vector3(0, 1.2, 0), Vector3(3.2, 2.4, .2), atan2(-f.x, -f.z))
 static func _tower(t: MK, p: Vector3, r0: float, r1: float, h: float, col: Color, n := 20) -> void: t.cyl(p, p + Vector3(0, h, 0), r0, r1, n, col)
 static func _castle(T: Town) -> void: ## a low, rounded Tudor gun fort looking out over the harbour
 	var o := Vector3(124, 0, 655); MK.rise = Hill.at(o.x, o.z); Hill.pad(Rect2(104, 634, 40, 42), MK.rise); var e := T.c(o); var f: MK = e.f; f.xf = Transform3D.IDENTITY; var N := 26

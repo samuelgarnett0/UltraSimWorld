@@ -24,7 +24,9 @@ static func options(w: World, q: Node3D) -> Array:
 	elif i.held: o.append(["UNLOCK IT", "car", q, UI.ACID, "You have the key"])
 	elif i.fob: pass
 	else: o.append(["HOT-WIRE IT", "car", q, UI.CORAL, "Steering lock on" if i.lock else "No alarm that you can see"])
-	if i.mine: o.append(["OPEN THE BOOT", "bootown", q, UI.PAPER]); return o
+	if i.mine: o.append(["OPEN THE BOOT", "bootown", q, UI.PAPER])
+	if i.mine and not G.s.get("garage", []).is_empty(): o.append(["SWAP CAR", "swapcar", q, UI.PAPER, "%d in the lock-up" % G.s.garage.size()])
+	if i.mine: return o
 	if i.boot: o.append(["SEARCH THE BOOT", "carboot", q, UI.CORAL, "Not shut properly" if i.open else ""])
 	if i.seat >= 0: o.append(["SMASH THE BACK WINDOW", "carwindow", q, UI.CORAL, SEAT[i.seat][1]])
 	return o
@@ -122,7 +124,9 @@ static func workshop(w: World) -> void:
 		if i == 0 and G.pay(120): await UI.pass_time("Two teas and an old magazine", 60); G.s.car.m = 0.0; G.s.car.erase("broke"); Au.play("good"); UI.toast("Purrs.", UI.TEAL)
 		elif i == 1 and G.pay(55):
 			await UI.pass_time("Up on the ramp", 45)
-			if k < .25 or hpp < 45.0: await UI.note("Failed", "%s Get it seen to and bring it back." % ("Brakes, and an oil leak you could paddle in." if k < .25 else "The bodywork's sharp enough to shave with."), UI.CORAL)
+			if "rust" in G.s.car.get("faults", []):
+				if await UI.yes("Failed: rusty sills", "Welding both sides is £180, and then it passes.", "WELD IT", "NOT NOW") and G.pay(180): (G.s.car.faults as Array).erase("rust"); G.s.car.mot = int(G.s.day) + 28; await UI.splash("Passed", "Good for another four weeks", UI.TEAL, 1.6)
+			elif k < .25 or hpp < 45.0: await UI.note("Failed", "%s Get it seen to and bring it back." % ("Brakes, and an oil leak you could paddle in." if k < .25 else "The bodywork's sharp enough to shave with."), UI.CORAL)
 			else: G.s.car.mot = int(G.s.day) + 28; Au.play("good"); await UI.splash("Passed", "Good for another four weeks", UI.TEAL, 1.6)
 		elif i == 2 and G.pay(body): await UI.pass_time("Hammering, then spraying", 90); w.my_car.hp = 100.0; UI.toast("Like it never happened.", UI.TEAL)
 # ---- keys

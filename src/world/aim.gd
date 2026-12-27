@@ -89,5 +89,5 @@ func options() -> Array:
 		if m.get("on", false) and w.burgle.is_empty():
 			var key: String = w.in_key if DB.BIZ.has(w.in_key) else str(w.in_place.get("uid", w.in_key)); if not Trades.deal(key).is_empty() and w.in_key != "costless": o.append(["RUN THE BUSINESS" if G.s.biz.has(key) else "ABOUT THE BUSINESS", "aboutbiz:" + w.in_key, on, UI.PAPER])
 			if G.s.weapon != "" and not Trades.hold(w.in_key).is_empty(): o.append(["HOLD THEM UP", "holdup:" + w.in_key, on, UI.CORAL])
-	else: o = Motors.options(w, on)
+	else: o = Dealers.options(w, on, Motors.options(w, on))
 	return o

@@ -88,7 +88,9 @@ func _do(act: String, d) -> void:
 		"dance": await dance()
 		"caution": await caution()
 		"heal": await heal()
-		"cars": await cars()
+		"cars": await Dealers.office(w)
+		"lotcar": await Dealers.look(w, d)
+		"swapcar": await Dealers.swap(w)
 		"workshop": await Motors.workshop(w)
 		"petrol": await Motors.fill(w)
 		"stranded": await Motors.stranded(w)
@@ -344,18 +346,6 @@ func caution() -> void:
 	if G.s.record < .5: await UI.note("Clean", "\"Nothing on file for you. Keep it that way.\""); return
 	var c: float = 80 + G.s.record * 45
 	if await UI.yes("Pay it down", "A community resolution costs %s and takes a chunk off your record (now %.1f)." % [G.gbp(c), G.s.record], "PAY", "LEAVE IT", Color("3f7bff")) and G.pay(c): G.s.record = maxf(0, G.s.record - 3.0); UI.toast("Record: %.1f" % G.s.record, UI.TEAL)
-func cars() -> void:
-	var ks := ["hatch", "saloon", "van", "suv", "sport"]; var it := []
-	for k in ks: it.append({t = Car.T[k][-1].to_upper(), sub = "Top speed %d mph" % int(Car.T[k][5] * 2.6), right = G.gbp(G.haggle(Car.T[k][-2]))})
-	var i := await UI.menu("Wheeler's Dealers", it, {hue = UI.ACID, sub = "Nearly all the mileage is real." + ("  You own a car: part-exchange 40%." if not G.s.car.is_empty() else "")})
-	if i < 0: return
-	var cs := []
-	for q in Car.COLS: cs.append({t = "", col = Color(q)})
-	var j := await UI.menu("Pick a colour", cs, {cols = 3, hue = UI.ACID})
-	if j < 0: return
-	var back := 0.0 if G.s.car.is_empty() else float(Car.T[G.s.car.type][-2]) * .4
-	if G.pay(maxf(0, G.haggle(Car.T[ks[i]][-2]) - back)): G.s.car = {type = ks[i], col = Car.COLS[j], fuel = .5, m = 0.0, mot = int(G.s.day) + 28}; w.refresh_car(); w.my_car.visible = false; await UI.splash("Yours", "It's parked outside your place.", UI.ACID, 1.8)
-
 # ---------------------------------------------------------------- crime
 func pick(q: Ped) -> void:
 	var l := G.lvl("pickpocket"); var sc := await Mini.play("pick", {rounds = 2, zone = .11 + l * .003, title = "Light fingers", sub = "Stop inside the pocket"})

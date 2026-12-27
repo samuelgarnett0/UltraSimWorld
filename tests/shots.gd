@@ -80,6 +80,10 @@ func s_cops(w: World) -> void: await street(w); G.commit("Robbery", 6.0); G.s.hp
 func s_plan(w: World) -> void: # a shop from above
 	await street(w); w.live = true; await w.go_in(OS.get_environment("KEY"), w.town.places[OS.get_environment("KEY")], 0, -1, false, false); w.player.visible = false; var z := w.inside.size; var h := maxf(z.y * 1.25, z.x * .85); w.cam_over = [Transform3D(Basis(), World.IN + Vector3(0, h * 1.45, h * .95)).looking_at(World.IN + Vector3(0, 0, .2)), 38.0]
 	for n in 40: await get_tree().process_frame
+func s_lot(w: World) -> void: # one car on a dealer's lot. KEY: kingfisher, banger or halcyon
+	await street(w); G.s.bank = 9000.0; var k := OS.get_environment("KEY"); var l := Dealers.stock(w, k); var s: Dictionary = l[l.size() / 2]; w.place(w.parking.slots[s.slot][0] + w.parking.slots[s.slot][1] * 3.4); for i in 30: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
+	Dealers.deal(w, s, Store.open(Dealers.LOT[k][0], Dealers.LOT[k][5], Color(Dealers.LOT[k][6])), w.parking.here.get(s.slot)); for i in 70: await get_tree().process_frame
 func s_store(w: World) -> void: # the half-screen shop. KEY: item to look at
 	await street(w); await w.go_in("bakery", {pos = Vector3(0, 0, 70), out = Vector3.BACK, name = "bakery", n = 0}, 0, -1, false, false); for i in 30: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw # a picture has to exist before it can be blurred

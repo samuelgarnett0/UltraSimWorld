@@ -855,6 +855,21 @@ func t_harm() -> void: # injuries, limping, being found, robbed, a coma, stateme
 		UI.pad.move = Vector2(0, -1); var fell := false; for i in 40: await wait(.05); fell = fell or P.h.cur == "down"; if fell: UI.pad.move = Vector2.ZERO
 		UI.pad.move = Vector2.ZERO; UI.pad.held.erase("run"); await wait(2.5); ok(fell == run, "bump: " + ("both go over" if run else "just a brush"), [fell, q.state]); ok(P.h.cur != "down" and not P.dead, "bump: up again", P.h.cur)
 
+func t_dealers() -> void: ## every lot has cars, prices make sense, and buying, finance, test drives and selling all work
+	w.start(false); G.s.bank = 60000.0; G.s.min = 12 * 60.0; UI.auto = []
+	for k in Dealers.LOT: var l := Dealers.stock(w, k); ok(l.size() >= 3, "stock at " + k, l.map(func(q): return [q.name, Dealers.price(q)])); ok(l.all(func(q): return Dealers.price(q) > 100), "prices at " + k)
+	var S: Dictionary = Dealers.stock(w, "banger")[0]; ok(S.id == Dealers.sheet(w, S.slot).id, "the same car all week")
+	for k in ["banger", "halcyon"]: w.place(w.town.places[k].pos + w.town.places[k].out * .5); await wait(.5); w.ctx_t = 0.0; await wait(.3); ok(w.ctx_acts.any(func(c): return str(c[1]) == "sight:" + k), "offered at " + k, w.ctx_acts.map(func(c): return c[1]))
+	var pq: Vector3 = w.parking.slots[S.slot][0]; w.place(pq + Vector3(0, 0, 3.4)); await wait(.6); var q: Node3D = w.parking.here.get(S.slot); ok(q != null, "standing on the lot")
+	if q: ok(Dealers.options(w, q, []).size() == 1, "price first"); S.faults = ["clutch"]; w.enter; Dealers.test(w, S, q); await wait(.4); ok(w.player.car != null and w.player.car.has_meta("trial"), "out on a test drive"); ok(w.player.car.global_position.distance_to(pq) < 45, "on the road outside", w.player.car.global_position)
+	var c: Car = w.player.car; if c: Dealers.out.moved = 200.0; w.leave_car(); UI.auto = [0, 0, 0]; await wait(.5); ok(Dealers.out.is_empty(), "back again"); ok("clutch" in Dealers.note(S).found, "felt the clutch"); ok(w.reports.is_empty(), "nobody rang the police")
+	var had: float = G.s.bank + G.s.cash; UI.auto = [0]; ok(await Dealers.deal(w, S, Store.open("x")), "bought"); ok(G.s.car.type == S.type and G.s.bank + G.s.cash < had, "paid and yours"); ok(w.my_car != null and w.my_car.spec[6] < Car.T[S.type][6], "the clutch slips"); ok(not Dealers.stock(w, "banger").any(func(x): return x.slot == S.slot), "gone from the lot")
+	var H: Dictionary = Dealers.stock(w, "halcyon")[0]; UI.auto = [1, 1]; ok(await Dealers.deal(w, H, Store.open("x")), "on finance, keeping both", UI.auto); ok(G.s.garage.size() == 1 and int(G.s.hp_car.left) == 6, "one in the lock-up")
+	for i in 6: G.s.day += 7; Dealers.weekly(w)
+	ok(G.s.hp_car.is_empty(), "paid off"); UI.auto = [0]; await Dealers.sell(w, "kingfisher"); ok(G.s.garage.is_empty() and not G.s.car.is_empty(), "sold one, the other comes out")
+	G.s.hp_car = {per = 9e9, left = 6, due = int(G.s.day), miss = 1, name = "car"}; UI.auto = [0]; Dealers.weekly(w); await wait(.2); ok(G.s.car.is_empty(), "taken back"); UI.auto = [0, 0]; await Ads.got(w, ["x", 600, "car:hatch", ""]); ok(G.s.car.type == "hatch", "one from the phone"); UI.auto = []
+	var pr := []; for n in 400: var m := Dealers.make("banger", "hatch", "b3202f", n); pr.append(m.ask)
+	ok(pr.min() > 250 and pr.max() < 1100, "old hatchbacks are cheap", [pr.min(), pr.max()])
 func t_portland() -> void: ## you can get there, get about, never fall in the sea, and there is something to do
 	w.start(false); G.s.cash = 500.0; G.s.min = 12 * 60.0; var T := w.town; var sp := w.get_world_3d().direct_space_state
 	var box := BoxShape3D.new(); box.size = Vector3(1.9, 1.0, 4.2); var P := Portland.pts(); P.append_array([Vector3(-90, 0, 735), Vector3(0, 0, 735), Vector3(0, 0, 835), Vector3(0, 0, 918)]); var hit := []

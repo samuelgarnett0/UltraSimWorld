@@ -94,7 +94,7 @@ func _draw() -> void:
 	draw_string(UI.F_BOLD, Vector2(UI.margin() + 6, 108), sub, HORIZONTAL_ALIGNMENT_LEFT, half - UI.margin() - 40, 18, Color("a9dbe3"))
 	var ft := foot if foot != "" else "Cash %s    Bank %s" % [G.gbp(G.s.cash), G.gbp(G.s.bank)]; draw_string(UI.F_BOLD, Vector2(UI.margin() + 204, s.y - 38), ft, HORIZONTAL_ALIGNMENT_LEFT, half - UI.margin() - 240, 18, UI.PAPER)
 	if items.is_empty(): return
-	var it: Dictionary = items[at]; var y := _namey(); var nm: String = (it.t as String).to_upper(); var ns := 34; while ns > 18 and UI.F_TITLE.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x > half - 90: ns -= 2
+	var it: Dictionary = items[at]; var y := _namey(); var nm: String = str(it.get("head", it.t)).to_upper(); var ns := 34; while ns > 18 and UI.F_TITLE.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x > half - 90: ns -= 2
 	UI.bar(self, Rect2(half + 24, y - 8, (UI.F_TITLE.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, ns).x + 50) * e, 44), Color(0, 0, 0, .92), 1, Color(UI.ACID, .9)); draw_string(UI.F_TITLE, Vector2(half + 40, y + 26), nm, HORIZONTAL_ALIGNMENT_LEFT, -1, ns, UI.PAPER)
 	var tx := half + 40.0
 	for g: String in it.get("tags", []):

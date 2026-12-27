@@ -23,7 +23,8 @@ func show_it(m: String) -> void:
 	what = m; if body: body.queue_free(); body = null
 	if m == "": return
 	body = build(m); spin.add_child(body); t = 0.0; push = 0.0; yaw = .55
-	var bb := box(body); var c := bb.get_center(); var r := maxf(Vector2(bb.size.x, bb.size.z).length() * .5, .001); var k := minf(1.20 / r, 1.62 / maxf(bb.size.y, .001)); low = .5 + minf(.47, bb.size.y * k * .5 * .98 + .06); body.scale = Vector3.ONE * k; body.position = -c * k
+	var bb := box(body); if m.begins_with("car:"): var L: Dictionary = Car.info[m.get_slice(":", 1)]; bb = AABB(Vector3(-L.W * .5, 0, -L.L * .5), Vector3(L.W, L.H, L.L)) # not the beams of its headlights
+	var c := bb.get_center(); var r := maxf(Vector2(bb.size.x, bb.size.z).length() * .5, .001); var k := minf(1.20 / r, 1.62 / maxf(bb.size.y, .001)); low = .5 + minf(.47, bb.size.y * k * .5 * .98 + .06); body.scale = Vector3.ONE * k; body.position = -c * k
 	if m.begins_with("f:") and bb.size.y < bb.size.x * .3: yaw = .3
 var flat := false # a card shows its face and only rocks
 static func build(m: String) -> Node3D:

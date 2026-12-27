@@ -85,6 +85,7 @@ func railway(rc: Rect2) -> void:
 # ------------------------------------------------------------------ Kingfisher Motors
 func dealer(rc: Rect2) -> void:
 	var Q := area(rc.position.x + 1.0, rc.position.y + 1.4, rc.end.x - 1.0, rc.position.y + 16.4); B.keep.append(area(rc.position.x, rc.position.y, rc.end.x, rc.position.y + 25.6)); B.ground(area(rc.position.x, rc.position.y, rc.end.x, rc.position.y + 25.6), .022, 2, "a9abaf")
+	T.yards["kingfisher"] = Q.grow(1.0)
 	var n := int(Q.size.x / 3.5); var kinds := ["sport", "saloon", "suv", "hatch", "city", "estate", "sport", "suv"]; var cols := ["b3202f", "f4f1ea", "2a3560", "15151f", "7fb4d8", "d9772f", "5d6274", "19808a"]
 	for row in 2:
 		for i in n:
