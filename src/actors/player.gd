@@ -226,11 +226,11 @@ func _attack() -> void:
 		return
 	combo = combo + 1 if combo_t > 0 else 1; combo_t = .9; var fin := combo % 4 == 0
 	var a: String = (["jab", "cross", "hook", "kick" if G.lvl("brawling") >= 5 else "cross"][(combo - 1) % 4]) if wp == "" else ("stab" if wp == "knife" else "swing")
-	h.play(a, 1.15, true); busy = .30 if wp == "" else .44; Au.play("whoosh"); velocity += -global_basis.z * (2.6 if t and t.global_position.distance_to(global_position) > 1.2 else .8)
-	await get_tree().create_timer(.13 if wp == "" else .24).timeout
+	h.play(a, 1.15, true); busy = {jab = .27, cross = .32, hook = .36, kick = .52, stab = .36}.get(a, .48); Au.play("whoosh"); velocity += -global_basis.z * (2.6 if t and t.global_position.distance_to(global_position) > 1.2 else .8)
+	await get_tree().create_timer({jab = .12, cross = .13, hook = .16, kick = .22, stab = .14}.get(a, .25)).timeout
 	if t and is_instance_valid(t) and t.global_position.distance_to(global_position) < 2.2 and not (t.state in ["down", "dead"]):
 		var sm := 1.5 if G.lvl("strength") >= 50 else (1.3 if G.lvl("strength") >= 30 else (1.1 if G.lvl("strength") >= 10 else 1.0)); var dmg := (8.0 + G.lvl("brawling") * .22) if wp == "" else float(DB.GEAR[wp][4]) * (1.0 + G.lvl("weapons") * .008)
-		dmg *= Harm.punch() * sm * (1.6 if fin else 1.0); t.hurt(dmg, global_position, wp == "knife"); hits += 1; Au.play("hit" if wp != "knife" else "stab"); w.kick(.10 if not fin else .2); w.smack(t.global_position + Vector3(0, 1.45, 0), fin)
+		dmg *= Harm.punch() * sm * (1.6 if fin else 1.0); t.took = "hit2" if a in ["hook", "stab", "kick"] and randf() < .6 else "hit"; t.hurt(dmg, global_position, wp == "knife"); hits += 1; Au.play("hit" if wp != "knife" else "stab"); w.kick(.10 if not fin else .2); w.smack(t.global_position + Vector3(0, 1.45, 0), fin)
 		G.add_xp("brawling" if wp == "" else "weapons", 7 + (6 if fin else 0)); G.add_xp("strength", 2); w.on_hit(t, wp == "knife")
 
 func hurt(d: float, from: Vector3) -> void:
@@ -239,5 +239,5 @@ func hurt(d: float, from: Vector3) -> void:
 		if G.lvl("brawling") >= 30: combo_t = 1.2; var f := w.nearest_foe(2.6, false); if f: f.hurt(18, global_position); UI.toast("COUNTER!", UI.TEAL)
 		return
 	G.s.hp -= d * Feats.with("champ", .85) * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0; w.harm.blow(d); w.row.theirs(from)
-	if car == null: h.play("hit", 1.2, true); busy = .22; var k := global_position - from; k.y = 0; velocity += k.normalized() * 3; h.flex.shove(k, 2.0)
+	if car == null: h.play(["hit", "hit", "hit2"].pick_random(), 1.25, true); busy = .24; var k := global_position - from; k.y = 0; velocity += k.normalized() * 3; h.flex.shove(k, 2.0)
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("down", 1.0, true); w.on_player_down()

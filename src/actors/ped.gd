@@ -2,6 +2,7 @@ class_name Ped
 extends Node3D
 ## Townsperson or officer. Pooled and recycled around the player.
 
+var took := "hit" # which way the next blow folds them
 var h: Human; var look := {}; var w: World; var cast := "" # who from the town this is, if anybody we have written
 var cop := false; var armed := false; var state := "walk"; var hp := 60.0; var nerve := .5; var wealth := .4; var power := 5.0
 var loop: Town.Walk; var side := 0.0; var along := 0.0; var sgn := 1.0; var pace := 1.4; var cd := 0.0; var st := 0.0; var robbed := false; var buyer := false; var under := false; var chatted := false; var fdir := Vector3.FORWARD; var home_anim := ""; var fid := ""; var stun := 0.0; var vel := Vector3.ZERO; var bump_t := 0.0; var gv := Vector3.ZERO; var press := 0.0; var held_up := 0.0; var go_round := 0.0; var weave := 0.0; var weave_t := 0.0; var moving := false; var closing_in := false; var gait := "walk"; var look_t := 0.0; var stare := 0.0; var fid_t := 4.0; var said := 0.0; var fall_f := false; var turn_to: Node3D; var wary := 0.0; var seen_t := 0.0; var dodge := 0.0; var dodge_to := 0.0
@@ -168,7 +169,7 @@ func step(d: Vector3, sp: float, dt: float) -> void:
 
 func hurt(dmg: float, from: Vector3, lethal := false) -> void:
 	if state in ["down", "dead"]: return
-	hp -= dmg; stun = .35; h.play("hit", 1.0, true); _flash(); var k := (global_position - from); k.y = 0; global_position += k.normalized() * .22; w.blood(global_position + Vector3(0, 1.3, 0), 1.0 if lethal else .4)
+	hp -= dmg; stun = .35; h.play(took, 1.05, true); took = "hit"; _flash(); var k := (global_position - from); k.y = 0; global_position += k.normalized() * .22; w.blood(global_position + Vector3(0, 1.3, 0), 1.0 if lethal else .4)
 	if hp <= 0: state = "dead" if lethal else "down"; st = 0; h.play("down", 1.0, true); Au.play("fall")
 	elif state != "fight": state = "fight" if cop or nerve > .45 or fid != "" else "flee"
 func _flash() -> void:

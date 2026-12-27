@@ -6,7 +6,7 @@ const LIST := {
 	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [3.6, 1], fish = [5.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], holdball = [2.0, 1], slide = [1.6, 1], shoot = [.95, 0], pet = [2.2, 1], knock = [1.1, 0], listen = [3.0, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [4.2, 1], serve = [5.0, 1], preach = [3.4, 1], tea = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1],
 	talk = [2.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [0.8, 1], read = [3.6, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [3.5, 1],
-	guard = [1.2, 1], jab = [0.34, 0], cross = [0.40, 0], hook = [0.46, 0], kick = [0.56, 0], swing = [0.52, 0], stab = [0.40, 0], hit = [0.36, 0], block = [0.6, 1], dodge = [0.42, 0],
+	guard = [1.3, 1], jab = [.44, 0], cross = [.50, 0], hook = [.56, 0], kick = [.72, 0], swing = [.66, 0], stab = [.50, 0], hit = [.52, 0], hit2 = [.52, 0], block = [1.4, 1], dodge = [.50, 0],
 	trip = [.80, 0], trip_up = [1.15, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [1.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
 
 const BODY := [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 27, 28]
@@ -60,7 +60,7 @@ static func library() -> AnimationLibrary:
 			tr[b] = t
 		var pt := a.add_track(Animation.TYPE_POSITION_3D)
 		a.track_set_path(pt, "S:hips")
-		var steps := maxi(8, int(len * (30 if GAITS.has(nm) else 18)))
+		var steps := maxi(8, int(len * (60 if Brawl.LEN.has(nm) else (30 if GAITS.has(nm) else 18))))
 		for i in steps + 1:
 			var t := float(i) / steps
 			var p := pose(nm, t)
@@ -76,6 +76,7 @@ static var speed_of := {} # ground speed at which a clip's feet do not slide
 static func _moves(lib: AnimationLibrary) -> void:
 	var f := FileAccess.open("res://assets/anim/moves.bin", FileAccess.READ); var nj := f.get_32(); var nr := f.get_32(); var man: Dictionary = JSON.parse_string(f.get_buffer(nj).get_string_from_utf8()); var raw := f.get_buffer(f.get_length() - f.get_position()).decompress(nr, FileAccess.COMPRESSION_DEFLATE)
 	for nm: String in man:
+		if Brawl.LEN.has(nm): continue
 		var e: Dictionary = man[nm]; var n := int(e.n); var o := int(e.o); var a := Animation.new(); a.length = e.d; a.loop_mode = Animation.LOOP_LINEAR if int(e.loop) == 1 else Animation.LOOP_NONE; var dt: float = e.d / (n - 1); var ho := o + n * 29 * 8
 		for b in 29:
 			var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b])
@@ -86,7 +87,7 @@ static func _moves(lib: AnimationLibrary) -> void:
 		if lib.has_animation(nm): lib.remove_animation(nm)
 		lib.add_animation(nm, a)
 
-const FIST := ["cast", "reel", "holdup", "walk_detect", "walk_push", "paint", "fish", "knock", "guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
+const FIST := ["cast", "reel", "holdup", "walk_detect", "walk_push", "paint", "fish", "knock", "guard", "jab", "cross", "hook", "kick", "swing", "stab", "block", "dodge", "hit", "hit2", "drive", "aim", "fire", "lift", "scan", "phone", "smoke", "cheer"]
 static func fingers(nm: String) -> Dictionary:
 	if nm == "walk_phone": return {17: v(0, 0, -.09), 18: v(0, 0, .09), 19: v(0, 0, -.16), 20: v(0, 0, -.66), 21: v(.22, 0, -.55), 22: v(0, 0, -.55), 23: v(0, 0, .40), 24: v(0, 0, .50), 25: v(-.06, 0, -.15), 26: v(0, 0, -.15)}
 	var c := 1.35 if nm in FIST else .40; var d := 1.5 if nm in FIST else .50; var t := .55 if nm in FIST else -.15
@@ -181,6 +182,7 @@ static func mixp(a: Dictionary, b: Dictionary, k: float) -> Dictionary:
 	return o
 
 static func pose(n: String, t: float) -> Dictionary:
+	if Brawl.LEN.has(n): return Brawl.pose(n, t)
 	var w := t * TAU
 	var s := sin(w); var c := cos(w)
 	match n:
@@ -294,31 +296,6 @@ static func pose(n: String, t: float) -> Dictionary:
 			var k := bump(t, .1, .3, .6)
 			return add(easy(t), {5: v(.35 + k * .55, 0, k * .1), 6: v(1.0 + k * 1.15, 0, -.25 * k), 4: v(k * .12), 8: v(.2), 9: v(.5)}, 1)
 		"lean": return {"p": v(0, -.05, .06), 0: v(.12), 1: v(.05), 2: v(-.08 + s * .01), 4: v(-.05), 5: v(.45, 0, .25), 6: v(1.5, 0, -1.1), 8: v(.45, 0, -.25), 9: v(1.5, 0, 1.1), 11: v(.25), 12: v(-.15), 14: v(.75, 0, -.05), 15: v(-1.35), 16: v(.5)}
-		"guard": return add(guard(), {"p": v(0, absf(s) * .018, 0), 5: v(s * .06), 8: v(-s * .06)}, 1)
-		"jab":
-			var k := bump(t, 0, .35, 1)
-			return mixp(guard(), {"p": v(0, -.09, -.10), 0: v(-.1, -.75, 0), 1: v(-.15, -.1, 0), 2: v(-.15, -.35, 0), 4: v(.1, .9, 0), 5: v(.8, 0, .25), 6: v(2.1, 0, -.25), 8: v(1.68, 0, .15), 9: v(.08), 11: v(-.4, 0, .12), 12: v(-.25), 13: v(.5), 14: v(.65, 0, -.1), 15: v(-.6)}, k)
-		"cross":
-			var k := bump(t, 0, .4, 1)
-			return mixp(guard(), {"p": v(0, -.10, -.14), 0: v(-.12, .55, 0), 1: v(-.18, .25, 0), 2: v(-.18, .4, 0), 4: v(.15, -.9, 0), 5: v(1.68, 0, -.15), 6: v(.05), 8: v(.9, 0, -.2), 9: v(2.1, 0, .25), 11: v(-.55, 0, .1), 12: v(-.35), 13: v(.7), 14: v(.6, 0, -.1), 15: v(-.65)}, k)
-		"hook":
-			var k := bump(t, 0, .45, 1)
-			return mixp(guard(), {"p": v(0, -.12, -.12), 0: v(-.1, -1.0, .1), 1: v(-.1, -.3, 0), 2: v(-.1, -.5, 0), 4: v(.1, 1.2, 0), 5: v(.8, 0, .25), 6: v(2.1), 8: v(1.5, 0, -.75), 9: v(1.5, 0, .6), 11: v(-.4, 0, .1), 12: v(-.4), 14: v(.6), 15: v(-.7)}, k)
-		"kick":
-			var k := bump(t, 0, .45, 1)
-			return mixp(guard(), {"p": v(0, -.03, -.05), 0: v(.35, .9, 0), 1: v(.1), 2: v(-.1, -.3, 0), 4: v(-.2, -.5, 0), 5: v(.2, 0, .7), 6: v(1.2), 8: v(.9, 0, -.4), 9: v(1.6), 11: v(1.55, 0, .25), 12: v(-.05), 13: v(-.4), 14: v(-.2), 15: v(-.12)}, k)
-		"swing":
-			var a := smoothstep(0, .32, t) * (1.0 - smoothstep(.32, .58, t)); var k := smoothstep(.32, .56, t) * (1.0 - smoothstep(.72, 1.0, t))
-			var p := mixp(guard(), {"p": v(0, -.05, .04), 0: v(0, -.75, 0), 2: v(.05, -.6, 0), 4: v(0, 1.0, 0), 5: v(2.5, 0, .5), 6: v(1.4), 8: v(1.6, 0, .3), 9: v(1.3), 11: v(-.2), 12: v(-.3), 14: v(.4), 15: v(-.5)}, a)
-			return mixp(p, {"p": v(0, -.13, -.16), 0: v(-.2, .6, 0), 1: v(-.2, .2, 0), 2: v(-.2, .5, 0), 4: v(.2, -.8, 0), 5: v(1.15, 0, -.5), 6: v(.25), 8: v(.6, 0, -.3), 9: v(1.5), 11: v(-.5), 12: v(-.4), 14: v(.7), 15: v(-.8)}, k)
-		"stab": return pose("cross", t)
-		"hit":
-			var k := bump(t, 0, .25, 1)
-			return mixp(guard(), {"p": v(0, -.08, .10), 0: v(.2, .2, 0), 1: v(.25), 2: v(.25, .3, 0), 4: v(.45, .5, .2), 5: v(.2, 0, .6), 6: v(.9), 8: v(.3, 0, -.6), 9: v(.9), 11: v(.35), 12: v(-.5), 14: v(-.2), 15: v(-.3)}, k)
-		"block": return {"p": v(0, -.12, .02), 0: v(-.1, -.3, 0), 1: v(-.2), 2: v(-.25), 4: v(-.15, .25, 0), 5: v(1.35, 0, -.12), 6: v(2.0, 0, -.2), 8: v(1.35, 0, .12), 9: v(2.0, 0, .2), 11: v(.0, 0, .12), 12: v(-.55), 13: v(.4), 14: v(.55, 0, -.1), 15: v(-.7)}
-		"dodge":
-			var k := bump(t, 0, .4, 1)
-			return mixp(guard(), {"p": v(0, -.26, .12), 0: v(-.3), 1: v(-.35), 2: v(-.3), 4: v(.5), 5: v(1.1, 0, .1), 6: v(2.1), 8: v(1.1, 0, -.1), 9: v(2.1), 11: v(.9), 12: v(-1.4), 13: v(.5), 14: v(1.0), 15: v(-1.3), 16: v(.3)}, k)
 		"trip", "trip_up": # pushed from behind: a lunge, then hands and knees; up again through one knee
 			var lunge := {"p": v(0, -.17, -.16), 0: v(-.42), 1: v(-.26), 2: v(-.16), 4: v(.42), 5: v(.95, 0, .16), 6: v(.62), 7: v(.7), 8: v(.55, 0, -.20), 9: v(.80), 10: v(.6), 11: v(1.10), 12: v(-1.05), 13: v(.25), 14: v(-.25), 15: v(-.62), 16: v(-.55), 28: v(.6)}
 			var fours := {"p": v(0, -.485, -.34), 0: v(-1.33), 1: v(-.06), 2: v(-.05), 3: v(.10), 4: v(.42), 5: v(1.30, 0, .10), 6: v(.22), 7: v(1.25), 8: v(1.38, 0, -.10), 9: v(.18), 10: v(1.20), 11: v(1.43, 0, .06), 12: v(-1.58), 13: v(-.75), 14: v(1.27, 0, -.06), 15: v(-1.46), 16: v(-.75)}
