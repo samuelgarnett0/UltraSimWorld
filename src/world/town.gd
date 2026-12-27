@@ -81,6 +81,7 @@ class Walk:
 		return Vector3(p.x, Town.height(p.x, p.y), p.y)
 
 ## Buildings close to a point, without walking the whole list.
+var plates := 0
 var _near := {}
 var beach := [] # where the deckchairs and windbreaks stand
 func near(p: Vector3) -> Array:
@@ -166,7 +167,7 @@ func build() -> void:
 	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
-	_roads(); _blocks(); HighStreet.build(self); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); _floors()
+	_roads(); _blocks(); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); _floors()
 	for b in JSON.parse_string(FileAccess.get_file_as_string("res://assets/town/firm.json")): col_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5])) # odds and ends found by tools/art/solidcheck.py
 	for k in ch:
 		var e: Dictionary = ch[k]
@@ -404,6 +405,25 @@ func _kerb_lamps(a: Vector3, b: Vector3) -> void:
 static func halo(g: MK, at: Vector3, size: float, col: Color, way := 1.0) -> void:
 	g.kind = way; g.noline = size; g.quad(at, at, at, at, col, [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)], Vector3.UP); g.kind = 0.0; g.noline = 0.0
 func lamp_head(p: Vector3, inward: Vector3, fancy: bool) -> Vector3: return p + (Vector3(0, 3.62, 0) if fancy else inward * 1.42 + Vector3(0, 5.60, 0))
+## A name plate a little way into every road, on alternate sides, wherever it leaves another
+func _plates() -> void:
+	var id := func(n: String) -> String: return "st_" + ({"The Esplanade": "esplanade", "St. Mary Street": "mary", "Custom House Quay": "quay"}.get(n, n.get_slice(" ", 0).to_lower()) as String)
+	var stand := func(n: String, at: Vector3, f: Vector3) -> void:
+		var along := Vector3(f.z, 0, -f.x)
+		for o: float in [0.0, 1.3, -1.3, 2.6, -2.2, 3.9]: # clear of everybody's gate, and of lamps
+			var p := at + along * o; if mouth(p) or not on_land(p) or buildings.any(func(b): return absf((b.door - p).dot(along)) < 1.35 and absf((b.door - p).dot(f)) < 9.0) or Array(lamps).any(func(l): return Vector2(l.x - p.x, l.z - p.z).length() < 1.9): continue
+			bit(id.call(n), p, f); col_box(p + Vector3(0, .45, 0), Vector3(1.3, .9, .12), atan2(-f.x, -f.z)); plates += 1; return
+	for i in XS.size():
+		for j in ZS.size():
+			var s := 1.0 if (i + j) % 2 == 0 else -1.0; var u := 1.0 if j < ZS.size() - 1 else -1.0; var x: float = XS[i]; var z: float = ZS[j]
+			if i != 3 or z < -100.0: stand.call(NS_N[i], Vector3(x + s * (HW + PW - .18), 0, z + u * 10.6), Vector3(-s, 0, 0))
+			var v := 1.0 if i < XS.size() - 1 else -1.0; if i == 3 and z > -60.0: continue
+			stand.call(EW_N[j], Vector3(x + v * 10.6, 0, z - s * (HW + PW - .18)), Vector3(0, 0, s))
+	for i in Portland.PX.size():
+		stand.call(Portland.NS[i], Vector3(Portland.PX[i] + HW + PW - .18, 0, Portland.PZ[1] + 10.6), Vector3(-1, 0, 0)); if i < Portland.PZ.size(): stand.call(Portland.EW[i], Vector3(Portland.PX[1] + 10.6, 0, Portland.PZ[i] - HW - PW + .18), Vector3(0, 0, 1))
+	for j in 2: for x: float in [-190.0, 82.0]: stand.call(EW_N[6 + j], Vector3(x, 0, SZ[j] + HW + PW - .18), Vector3(0, 0, -1))
+func on_land(p: Vector3) -> bool: return not (p.x > PIT[0] - 2 and p.x < PIT[1] + 2 and p.z > PIT[4] - 2 and p.z < PIT[3] + 2) and p.x < esp(p.z) - 6.0
+
 func _lamp(p: Vector3, inward: Vector3, fancy := false) -> void:
 	if mouth(p): return
 	var e := c(p); var lx := out_xf(p, inward)

@@ -998,3 +998,6 @@ func t_rack() -> void: ## the shelf you look along in a shop
 	var hit := 0; for i in 12: var v := Vector2(T.vp.size); var k := minf(620 / v.x, 560 / v.y); var p := T.cam.unproject_position(T.cells[i].position + Vector3(0, .22, -.1)) * k + (T.size - v * k) * .5; hit += int(T._at(p) == i)
 	ok(hit == 12, "a finger on a thing picks that thing", hit); T.row_to = 1.0; for i in 40: await get_tree().process_frame
 	ok(absf(T.row - 1.0) < .05, "and it scrolls", T.row); T.show_rack(false); ok(T.spin.visible and not T.rack.visible, "taken down to look at"); T.queue_free()
+
+func t_names() -> void: ## a name plate at the end of every road
+	w.start(false); await wait(.2); print("LOG plates ", w.town.plates); ok(w.town.plates > 50, "every road says what it is called", w.town.plates)

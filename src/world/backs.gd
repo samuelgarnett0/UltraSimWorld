@@ -190,6 +190,7 @@ func _behind(b: Dictionary, want: float) -> void:
 	elif b.kind == "semi" and q.randf() < .6: put("b:patiodoor", bk, back)
 	else: put("b:backdoor", bk + side * dx, back)
 	if b.kind == "villa": open = false
+	if r.randf() < .6: T.kit.put("s:wallvent", T.out_xf(bk + side * (dx + wx) * .5 + Vector3(0, -.45 if r.randf() < .5 else 1.55, 0), back))
 	var hs := (1.0 if wx < 0 else -1.0) * (-1.0 if kind == "ext" else 1.0); put("b:backframe" if hs > 0 else "b:backframe_m", bk + side * wx + Vector3(0, 1.62, 0), back); var leaf := _leaf(bk + side * wx + Vector3(0, 1.62, 0), back, 34.0 if open else 0.0, hs)
 	if alarm > 0: put("b:bell" if alarm == 2 else "b:bell_old", bk + side * wx * .55 + Vector3(0, 3.35 if b.h > 5 else 2.8, 0), back)
 	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, leaf = leaf, hs = hs, wx = wx, face = out, open = open, unlocked = unlocked, alarm = alarm}

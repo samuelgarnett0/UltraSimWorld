@@ -763,3 +763,9 @@ func s_sash(w: World) -> void: # KEY: which house: opening the back window and g
 	RenderingServer.render_loop_enabled = false; var im := []; D._through(b); var t := 0.0; var want := [.5, 1.15, 1.5, 1.75, 2.1, 2.5, 2.9, 3.2]
 	while w.busyact and im.size() < 8: await get_tree().process_frame; t += get_process_delta_time(); if t >= want[im.size()]: im.append(await _snap())
 	_strip(im, 4, "sash")
+func s_props(w: World) -> void: # KEY: names joined by commas, metres apart, height looked at, metres back[,hour]
+	var q := OS.get_environment("KEY").split(","); await street(w); UI.hud.visible = false; w.player.visible = false; var nums := []; var nm := []; for a in q: (nums if a.is_valid_float() else nm).append(float(a) if a.is_valid_float() else a)
+	if nums.size() > 3: G.s.min = nums[3] * 60
+	var at := Vector3(-2.0, 0, 86.0); at.y = Town.height(at.x, at.z) + .03; for h in w.peds: if h.global_position.distance_to(at) < 9: h.visible = false
+	for i in nm.size(): var m := MeshInstance3D.new(); m.mesh = Street.mesh("backs" if Street._index("bits").man.get(nm[i]) == null else "bits", nm[i]); m.position = at + Vector3((i - (nm.size() - 1) * .5) * -nums[0], nums[1] if nm[i].begins_with("name") else 0.0, 0); m.rotation.y = .3; w.add_child(m)
+	w.cam_over = [Transform3D(Basis(), at + Vector3(.3, nums[1] + .35, -nums[2])).looking_at(at + Vector3(0, nums[1], 0)), 45.0]; for i in 60: await get_tree().process_frame

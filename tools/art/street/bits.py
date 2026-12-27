@@ -10,12 +10,27 @@ def bin2(m): # square black litter bin with a hood
         m.push(0, 0, 0, ry); m.quad((-.29, .10, -.29), (.29, .10, -.29), (.31, .86, -.31), (-.31, .86, -.31), c); m.quad((-.22, .16, -.300), (.22, .16, -.300), (.235, .80, -.318), (-.235, .80, -.318), sh(c, 1.12)); [m.tube([(-.31, y, -.300 - q), (.31, y, -.300 - q)], .006, 'b98f45', 4) for y, q in ((.20, .003), (.79, .017))]
         [m.box((s * .285, 1.02, -.285), (.07, .32, .07), c, .008) for s in (-1,)]; m.quad((-.25, .88, -.20), (.25, .88, -.20), (.25, 1.18, -.20), (-.25, 1.18, -.20), 'b4b9ba' if ry in (0, 180) else sh(c, .6)); m.sign('l_text', 0, .66, .40, -.322); m.sign('l_icon', 0, .42, .15, -.313); m.pop()
     m.box((0, .87, 0), (.66, .05, .66), sh(c, 1.15), .012); m.box((0, 1.20, 0), (.70, .07, .70), sh(c, 1.15), .015); V = [(-.35, 1.235, -.35), (.35, 1.235, -.35), (.35, 1.235, .35), (-.35, 1.235, .35), (-.17, 1.33, -.17), (.17, 1.33, -.17), (.17, 1.33, .17), (-.17, 1.33, .17)]; [m.quad(V[a], V[b], V[b + 4], V[a + 4], sh(c, 1.25)) for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))]; m.quad(V[4], V[5], V[6], V[7], sh(c, 1.35))
+def _tint(m, k0, fn): # painted light and wear: fn(points, normals) gives how bright each corner is
+    for i in range(k0, len(m.V)): m.C[i] = np.clip(m.C[i] * np.asarray(fn(m.V[i], m.N[i]))[:, None], 0, 1)
+def _arc(m, y, a0, a1, r, w, c, n=9): m.tube([(np.cos(np.radians(-90 + a)) * r, y, np.sin(np.radians(-90 + a)) * r) for a in np.linspace(a0, a1, n)], w, c, 4)
 @part
-def pillarbox(m): # red pillar box
-    c = 'b23a35'; m.lathe([(.27, 0), (.27, .28), (.255, .30)], '26272a', 24); m.lathe([(.245, .30), (.245, 1.30), (.262, 1.32), (.262, 1.36)], c, 24); n = 24
-    m.lathe([(.262, 1.36), (.30, 1.385), (.305, 1.42), (.305, 1.49), (.29, 1.51)], c, 24); [m.box((np.cos(a) * .305, 1.455, np.sin(a) * .305), (.022, .055, .022), sh(c, 1.15), 0) for a in np.linspace(0, 6.283, 29)[:-1]]; m.lathe([(.29, 1.51), (.25, 1.55), (.12, 1.585), (0, 1.59)], sh(c, 1.06), 24)
-    m.box((.0, 1.17, -.235), (.26, .09, .06), sh(c, 1.08), .012); m.box((0, 1.165, -.262), (.20, .035, .02), '1d1a1a', 0); m.sign('l_post', -.0, .93, .15, -.252); m.box((0, .93, -.243), (.18, .24, .02), sh(c, .8), .004); m.lathe([(.0, 0), (.028, .0), (.028, .012), (0, .014)], 'c9a350', 8, (.12, 1.17, -.255), True, 2)
-    m.sign('l_box', 0, .60, .24, -.249); m.tube([(-.12, .34, -.216), (-.12, 1.26, -.216)], .004, sh(c, .6), 3)
+def pillarbox(m): # red pillar box: black foot, a door on its hinges, a collection card, a deep mouth under a hooded lip, a toothed cap
+    c = 'b8352f'; k0 = len(m.V); R = .245; m.lathe([(.285, 0), (.285, .05), (.272, .07), (.272, .26), (.262, .285), (.24, .30), (.20, .30)], '232528', 32)
+    m.lathe([(.225, .27), (.252, .285), (.254, .305), (R, .325), (R, .55), (R, .80), (R, 1.05), (R, 1.27), (.250, 1.285), (.262, 1.295), (.262, 1.325), (.252, 1.335), (.252, 1.36), (.268, 1.375)], c, 32)
+    m.lathe([(.262, 1.365), (.296, 1.385), (.302, 1.40), (.302, 1.475), (.312, 1.485), (.312, 1.502), (.298, 1.512)], c, 32); m.lathe([(.300, 1.508), (.292, 1.535), (.262, 1.560), (.20, 1.590), (.11, 1.612), (0, 1.618)], sh(c, 1.05), 32)
+    for a in np.linspace(0, 360, 25)[:-1]: m.push(0, 1.437, 0, a); m.box((0, 0, -.305), (.040, .058, .022), sh(c, 1.10), .006); m.pop()
+    # the door, let in a little, with its hinges
+    for y in (.40, 1.235): _arc(m, y, -42, 42, R + .001, .0045, sh(c, .52))
+    for a in (-42, 42): m.tube([(np.cos(np.radians(-90 + a)) * (R + .001), y, np.sin(np.radians(-90 + a)) * (R + .001)) for y in (.40, 1.235)], .0045, sh(c, .52), 4)
+    for y in (.52, 1.10): m.push(0, y, 0, 42); m.box((0, 0, -R - .008), (.030, .085, .026), sh(c, .86), .006); m.pop()
+    # mouth
+    m.box((0, 1.150, -.232), (.270, .115, .050), sh(c, 1.06), .014); m.box((0, 1.146, -.2575), (.215, .046, .006), '120d0e', 0); m.box((0, 1.187, -.268), (.255, .020, .036), sh(c, 1.14), .006); m.box((0, 1.112, -.262), (.235, .012, .018), sh(c, 1.10), .004)
+    # card in its frame, lock, plate
+    m.box((0, .935, -.240), (.190, .245, .026), sh(c, .80), .006); m.sign('l_post', 0, .935, .155, -.2545); m.box((0, 1.052, -.256), (.196, .012, .012), sh(c, 1.1), .003); m.push(.0, 0, 0, 30); m.lathe([(0, 0), (.021, 0), (.021, .010), (.012, .016), (0, .016)], 'c9a350', 12, (0, .86, -R - .001), True, 2); m.box((0, .857, -R - .019), (.004, .014, .003), '2a2016', 0); m.pop()
+    m.sign('l_box', 0, .66, .235, -.2545); m.lathe([(0, 0), (.044, 0), (.048, .006), (.040, .012), (.030, .009), (0, .011)], sh(c, 1.12), 20, (0, .545, -.241), True, 2)
+    def light(V, N): # one soft bright band down the near left, sides falling away, grubby at the foot, a scuff or two
+        a = np.degrees(np.arctan2(V[:, 0], -V[:, 2])); f = .90 + .20 * np.exp(-((a - 30) / 20) ** 2) + .07 * np.exp(-((a + 66) / 12) ** 2) - .20 * np.clip((np.abs(a) - 62) / 80, 0, 1); f *= .80 + .20 * np.clip((V[:, 1] - .28) / .55, 0, 1); return np.where(V[:, 1] < .27, 1., f)
+    _tint(m, k0, light)
 @part
 def bollard(m): # fluted heritage bollard, gold rings and a crown
     c = '2f3439'; g = 'b8954a'; m.lathe([(.125, 0), (.125, .07), (.112, .09), (.112, .13), (.094, .16), (.078, .19)], c, 18); m.lathe([(.070, .19), (.066, .72), (.080, .745)], c, 18); [m.tube([(.071 * np.cos(a), .20, .071 * np.sin(a)), (.067 * np.cos(a), .71, .067 * np.sin(a))], .0085, sh(c, 1.22), 4) for a in np.arange(9) * 2 * np.pi / 9]
@@ -27,10 +42,26 @@ def signpost(m): # no vehicles + loading plate
 def lamppost(m): # black heritage lantern
     c = '2f3337'; m.lathe([(.17, 0), (.17, .12), (.13, .16), (.12, .62), (.15, .66), (.15, .72), (.075, .80), (.055, 1.5), (.07, 1.53), (.05, 1.57), (.042, 3.55), (.07, 3.60), (.07, 3.66), (.03, 3.72)], c, 12); m.tube([(-.32, 3.42, 0), (.32, 3.42, 0)], .016, c, 5); [m.ball((s * .33, 3.42, 0), .032, c, 6, 5) for s in (-1, 1)]
     m.lathe([(.09, 3.72), (.13, 3.76), (.13, 3.79)], c, 4); a = np.pi / 4; [m.tube([(np.cos(a + i * np.pi / 2) * .13, 3.78, np.sin(a + i * np.pi / 2) * .13), (np.cos(a + i * np.pi / 2) * .21, 4.22, np.sin(a + i * np.pi / 2) * .21)], .012, c, 4) for i in range(4)]; m.kind = 11; m.aux = .35; m.lathe([(.115, 3.80), (.19, 4.20)], 'f4e3b4', 4); m.kind = 0; m.aux = 0; m.push(0, 0, 0, 45); m.pop(); m.lathe([(.25, 4.21), (.25, 4.25), (.12, 4.42), (.07, 4.44), (.06, 4.52), (0, 4.60)], c, 8)
+def _plate(m, n): # cast plate in a raised rim, four screws, rust run from two of them
+    h = m.sign(n, 0, 0, 1.30, -.032, None, .02); [m.box((0, s * (h / 2 + .006), -.0175), (1.336, .018, .034), 'c9ccc9', .004) for s in (-1, 1)]; [m.box((s * .659, 0, -.0175), (.018, h + .012, .034), 'c9ccc9', .004) for s in (-1, 1)]
+    for sx in (-1, 1):
+        for sy in (-1, 1): m.lathe([(0, .008), (.011, .006), (.013, 0)], '6f655a', 8, (sx * .622, sy * (h / 2 - .032), -.040), True, 2)
+        m.box((sx * .622, -(h / 2 - .012), -.0335), (.008, .030, .001), 'b98a66', 0)
+def _street(n): # low plate on two posts at the back of the pavement, as on any corner in the country
+    def f(m):
+        [m.box((s * .56, .40, .012), (.065, .80, .045), '2b2f33', .008) for s in (-1, 1)]; m.push(0, .66, 0); _plate(m, 'n_' + n); m.pop()
+    K['st_' + n] = f
+from signs import ROADS
+[_street(n) for n in ['mary', 'market', 'king', 'quay'] + [q[0] for q in ROADS]]
 @part
-def nameplate(m): m.sign('n_mary', 0, 0, 1.30, -.03, None, .02)
+def wallvent(m): # louvred grille let into the brick, a rust streak under it
+    m.push(0, 1.0, 0); m.box((0, 0, -.006), (.36, .28, .022), '6b6a66', .005); m.box((0, 0, -.0185), (.30, .22, .004), '1c1d1f', 0)
+    for i in range(6): m.push(0, .088 - i * .035, -.024, 0, 38); m.box((0, 0, 0), (.30, .030, .006), '7f7d78', 0); m.pop()
+    m.box((-.09, -.20, .003), (.016, .12, .004), '8a5b45', 0); m.box((.07, -.18, .003), (.010, .08, .004), '8a5b45', 0); m.pop()
 @part
-def nameplate2(m): m.sign('n_market', 0, 0, 1.30, -.03, None, .02)
+def nameplate(m): _plate(m, 'n_mary')
+@part
+def nameplate2(m): _plate(m, 'n_market')
 def trolley(m, z):
     m.push(0, 0, z); r = .009; y0, y1 = .52, .98; F = lambda t, y: .20 + .06 * (y - y0) / (y1 - y0) # half width
     zf, zb = -.42, .38
