@@ -753,3 +753,6 @@ func s_round(w: World) -> void: # KEY: which drink (-1 the whole bar), then seco
 	var r: Round = UI.find_children("*", "Round", true, false)[0]; if int(q[0]) >= 0: r._look(int(q[0]))
 	if float(q[1]) > 0: r._order(true)
 	await get_tree().create_timer(maxf(.8, float(q[1]))).timeout
+func s_side(w: World) -> void: # KEY: phone model
+	await street(w); G.s.phone = int(OS.get_environment("KEY")); G.s.cash = 300; Side.all().merge({cakes = {rep = 42.0, jobs = [], done = 9, total = 310.0, helper = false}, fixing = {rep = 8.0, jobs = [], done = 1, total = 24.0, helper = false}}); seed(5); for k in ["cakes", "fixing", "cakes"]: Side.ring(k)
+	Side.all().cakes.jobs[0].day = G.s.day; UI.auto = []; Side.open(w); for i in 60: await get_tree().process_frame

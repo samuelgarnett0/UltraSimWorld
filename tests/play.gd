@@ -983,3 +983,10 @@ func t_round() -> void: ## ordering at the bar by looking at it
 	r._look(1); var c0: float = G.s.cash; r._order(true); await wait(7.0); ok(absf(c0 - float(G.s.cash) - 5.2) < .01 and float(G.s.get("units", 0)) > 1.5, "poured, paid for and drunk", [c0, G.s.cash, G.s.get("units", 0)]); ok(not r.busy, "and back at the bar")
 	r.done.emit(""); await wait(.3); ok(got[0] == "!" and w.cam_over == null and w.player.visible, "and away", got)
 	await w.go_out(); await w.go_in("club", w.town.places.get("club", w.town.places.pub), 0, -1, false, false); ok(w.inside.pts.any(func(q): return q.act == "shop:club"), "and at the club")
+
+func t_side() -> void: ## working from the kitchen table
+	w.start(false); G.s.cash = 500; await wait(.4); for k in Side.K: ok(DB.SKILLS.has(Side.K[k][2]) and Side.K[k][8].size() >= 3, "a whole trade: " + k)
+	UI.auto = [0]; await Side.start(); ok(Side.all().size() == 1, "started one", Side.all().keys()); var k: String = Side.all().keys()[0]; ok(Side.jobs().size() == 1 and int(Side.jobs()[0][1].day) > int(G.s.day), "and somebody rang")
+	var j: Dictionary = Side.jobs()[0][1]; ok(not Side.home(w), "not at home"); UI.auto = [0, 0]; await Side.work(w, k, j); ok(Side.jobs().size() == 1, "so it waits"); await w.go_home(true); ok(Side.home(w), "at home")
+	var c0: float = G.s.cash; UI.auto = [0, .95, 0, 0, 0]; await Side.work(w, k, j); ok(float(G.s.cash) >= c0 + float(j.pay) - .1 and Side.jobs().is_empty() and float(Side.all()[k].rep) > 4, "done, paid, and better known", [c0, G.s.cash, j, Side.all()])
+	Side.ring(k); Side.all()[k].jobs[0].day = int(G.s.day) - 1; var r0: float = Side.all()[k].rep; var rep := {lines = []}; Side.day(rep); ok(float(Side.all()[k].rep) < r0 and rep.lines.size() == 1, "letting people down costs", rep)

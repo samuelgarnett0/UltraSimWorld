@@ -9,6 +9,7 @@ static func open(a: Acts) -> void:
 		for k in G.s.known: kn += int(G.s.known[k].look != "")
 		var it := [{t = "STATS", sub = "Mood: %s" % G.mood_word().capitalize()}, {t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "TAXI", sub = "Harbour Cars"}, {t = "BAG", sub = "What's in your pockets"}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "WORK", sub = "Job, course, and your record"}]
 		if not Dates.all().is_empty(): it.insert(3, {t = "PLANS", sub = "%d in the diary" % Dates.all().size()})
+		it.append({t = "FROM HOME", sub = "Start something at your kitchen table" if Side.all().is_empty() else "%d jobs waiting" % Side.jobs().size()})
 		if Row.can_claim(): it.insert(3, {t = "INJURY LINE", sub = "Been knocked down? Claim"})
 		if smart:
 			for q in STORE: if q[0] in G.s.apps: it.append({t = q[1], sub = {swap = "Second-hand, near you", home = "%d owned" % G.s.props.size(), biz = "%d running" % G.s.biz.size(), gigs = "One a day"}[q[0]], col = Color("bfeaf2")})
@@ -35,6 +36,7 @@ static func open(a: Acts) -> void:
 			"SIDE GIG": await freelance()
 			"TWO'S COMPANY": await Dates.company(w)
 			"PLANS": await Dates.diary(w)
+			"FROM HOME": await Side.open(w)
 			"APP STORE": await store()
 			"WORM": if h: await h.worm()
 			"SETTINGS": if await settings(w): break
@@ -52,6 +54,7 @@ static func stats() -> void:
 static func today() -> Array:
 	var l := []; var g: Array = G.goal(G.s.track)
 	for q in Dates.all(): l.append(["PLANS", "%s, %s" % [Dates.first(q.who), Dates.what(q).to_lower()], "%s, %s" % [G.world.town.places[q.place].name, Dates.when(q.at)]])
+	for q in Side.jobs(): if int(q[1].day) <= int(G.s.day): l.append(["FROM HOME", "%s, for %s" % [str(q[1].what).left(1).to_upper() + str(q[1].what).substr(1), q[1].who], "Due today"])
 	for c in Row.cases(): l.append(["PLANS", "Court: you and " + str(c.nm), "%s, at %s." % [Row.when(c), G.world.town.places.law.name]])
 	if not g.is_empty(): l.append(["GOALS", g[2], g[3]])
 	for h in Harm.all(): l.append(["STATS", (Harm.PART[h.p][h.sev - 1] as String).capitalize(), Harm.left(h)])
