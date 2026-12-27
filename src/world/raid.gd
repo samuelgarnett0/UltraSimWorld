@@ -135,6 +135,7 @@ func sees(o: One, p: Vector3, low: bool) -> bool:
 	if o.st in ["sleep", "beat"]: return false
 	var a := o.h.position; var d := Vector2(p.x - a.x, p.z - a.z); var L := d.length(); if L > FAR or L < .01: return L < .01
 	var f := -o.h.basis.z; if L > .7 and (f.x * d.x + f.z * d.y) / L < cos(HALF): return false
+	if L < 1.5 and not low: return not w.wall_between(World.IN + Vector3(a.x, 2.3, a.z), World.IN + Vector3(p.x, 2.3, p.z)) # at arm's length only a real wall hides somebody standing up
 	return not _cut(a, p, low)
 func _cut(a: Vector3, z: Vector3, low: bool) -> bool: var y := .64 if low else 1.30; return w.wall_between(World.IN + Vector3(a.x, y, a.z), World.IN + Vector3(z.x, y, z.z))
 func most() -> float:

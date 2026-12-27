@@ -254,6 +254,7 @@ func _spend(n: int) -> float:
 func t_stand() -> void: ## standing still must not cost more and more
 	Engine.time_scale = 1.0; await street(); await wait(3.0); var b := w.town.backs; var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m0 := b.get_child_count(); var t0 := Performance.get_monitor(Performance.MEMORY_STATIC); await wait(30.0)
 	var m1 := b.get_child_count(); var live := 0; for k in b.cells: if b.cells[k].mi != null: live += 1
+	for q in b.get_children(): if q.has_meta("shut"): m1 -= 1 # window leaves hang on their own
 	print("LOG thirty seconds on one spot: patches built %d -> %d (%d wanted), nodes %d -> %d, memory %.1f -> %.1f MB" % [m0, m1, live, n0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), t0 / 1e6, Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6]); ok(m1 <= live + 2, "each patch of back gardens is built once", [m1, live])
 func t_rest() -> void: ## the phone eases off when nobody would notice, and wakes the moment it is touched
 	Engine.time_scale = 1.0; await street(); await wait(1.0); var P := Pace.me; G.settings.fps = 60; G.settings.cool = true; P.still = 0.0; ok(P.rate() == 60, "sixty in play", P.rate())
@@ -749,7 +750,7 @@ func t_raid() -> void:
 				ok(o.st == "look", "and come to see", o.st)
 		if w.raid:
 			var o = w.raid.folk[0]; w.raid.go(o, "day"); o.path.clear(); o.there = true; o.t = 0.0; w.player.sneaking = false; var t := 0.0
-			while not w.burgle.get("rung", false) and t < 24.0 and w.raid: w.player.global_position = World.IN + o.h.position - o.h.basis.z * 1.1; w.player.velocity = Vector3.ZERO; await wait(.1); t += .1
+			while not w.burgle.get("rung", false) and t < 24.0 and w.raid: w.player.global_position = World.IN + _room_side(o.h); w.player.velocity = Vector3.ZERO; await wait(.1); t += .1
 			ok(w.burgle.get("rung", false) and G.stars() >= 1 and (t > 4.0 or w.raid.folk.size() > 1), "seen, and the police rung", [t, G.stars(), o.st])
 		await act("exit"); ok(w.inside == null and (not via or w.player.global_position.distance_to(b.back.win) < 2.5), "out where he came in", w.player.global_position.distance_to(b.back.win)); w.clear_heat(); G.s.hp = 100.0; w.player.dead = false; G.s.min = 19.0 * 60
 	ok(out >= 9, "nearly always a window to use", [out, n]); var e: Dictionary = hs[40]; G.s.flags["away%d" % e.id] = int(G.s.day); w.place(e.back.win - e.out * .8); await wait(.05); await D.enter(e, "window"); ok(w.raid.folk.is_empty() and w.burgle.t > 200.0, "an empty house gives him ages", w.burgle.t)
@@ -1104,3 +1105,8 @@ func t_gap() -> void:
 	for y: float in [2.6, 4.2]:
 		for q in [[Vector3(20, y, -40), Vector3(0, 0, 14)], [Vector3(12, y, -40), Vector3(0, 0, 14)], [Vector3(-12, y, -40), Vector3(0, 0, 14)], [Vector3(12, y, 60), Vector3(0, 0, 14)], [Vector3(12, y, 60), Vector3(0, 0, -14)], [Vector3(-12, y, 60), Vector3(0, 0, 14)], [Vector3(-12, y, 60), Vector3(0, 0, -14)], [Vector3(12, y, 91.5), Vector3(0, 0, -14)], [Vector3(12, y, 91.5), Vector3(0, 0, 8)], [Vector3(9, y, 91.5), Vector3(0, 0, -14)], [Vector3(12, y, 150), Vector3(0, 0, -14)], [Vector3(-12, y, 150), Vector3(0, 0, -14)], [Vector3(0, y, 86), Vector3(14, 0, 0)], [Vector3(0, y, -34), Vector3(14, 0, 0)], [Vector3(0, y, 66), Vector3(14, 0, 0)], [Vector3(0, y, 66), Vector3(-14, 0, 0)], [Vector3(0, y, 53), Vector3(-14, 0, 0)], [Vector3(0, y, 144), Vector3(-14, 0, 0)], [Vector3(0, y, -34), Vector3(-14, 0, 0)]]:
 			var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(q[0], q[0] + q[1])); print("LOG ", q[0], " ", q[1], " -> ", h.position.snapped(Vector3.ONE * .01) if h else "none")
+
+func _room_side(h: Node3D) -> Vector3: ## a spot by somebody that is in the same room as them, in front if there is space
+	for q: Vector3 in [h.basis.z * -1.1, h.basis.x * .65, h.basis.x * -.65, h.basis.z * .65]:
+		if not w.wall_between(World.IN + h.position + Vector3(0, 2.3, 0), World.IN + h.position + q + Vector3(0, 2.3, 0)): return h.position + q
+	return h.position - h.basis.z * 1.1
