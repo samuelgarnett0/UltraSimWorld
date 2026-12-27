@@ -1004,7 +1004,7 @@ func t_names() -> void: ## a name plate at the end of every road
 
 func t_touch() -> void: ## benches, bins, phone boxes, post boxes, the fountain
 	w.start(false); await wait(.4); var n := {}; for k in Touch.at: for q in Touch.at[k]: n[q[0]] = int(n.get(q[0], 0)) + 1
-	print("LOG ", n); ok(n.size() == 6 and n.box > 4 and n.bench > 8 and n.bin > 8, "all six kinds are out there", n); G.s.cash = 100.0
+	print("LOG ", n); ok(n.size() == 12 and n.box > 4 and n.bench > 8 and n.bin > 8, "all twelve kinds are out there", n); G.s.cash = 100.0
 	var get_one := func(kind: String) -> Array:
 		for k in Touch.at:
 			for q in Touch.at[k]: if q[0] == kind and (q[1].origin.z < 150.0 or kind == "box"): return q
@@ -1053,6 +1053,34 @@ func t_fishing() -> void: ## off the quay and the pier, into the bag, into the b
 		await wait(.05)
 	ok(seen.has("card") and seen.has("fight"), "played one in by hand", seen.keys()); a.quit = true; await wait(.4); ok(UI.depth == 0 and w.player.h.held == null, "packed up", UI.depth)
 
+func t_larks() -> void: ## telescopes, helter skelter, hoops, puppets, noticeboards, deckchairs
+	w.start(false); await wait(.3); G.s.cash = 100.0; G.s.min = 13 * 60.0; var n := 0
+	for kind in ["deck", "slide", "show", "board", "hoop", "scope"]:
+		var q := []
+		for k in Touch.at: for e in Touch.at[k]: if e[0] == kind and q.is_empty(): q = e
+		var off := {deck = -1.0, slide = -4.3, show = -2.6, board = -1.1, hoop = -3.6, scope = -.95}; w.place(q[1] * Vector3(0, 0, -absf(off[kind]) if kind != "scope" else .95)); await wait(.3); var got := Touch.near(w.player.global_position); ok(not got.is_empty() and got[0] == kind, "in reach: " + kind, [w.player.global_position, q[1].origin]); if got.is_empty(): continue
+		ok(Touch.ctx(w, w.player.global_position).size() == 1, "offered: " + kind); var c0: float = G.s.cash
+		match kind:
+			"deck": await act("touch:deck", got); ok(not Settle.on.is_empty(), "sat in it"); await act("getup", null); ok(Settle.on.is_empty(), "and out")
+			"slide": await act("touch:slide", got); ok(absf(c0 - G.s.cash - 2.0) < .01 and w.player.collision_layer == 2 and w.cam_over == null and w.player.global_position.y < got[1].origin.y + .6, "down it goes", w.player.global_position)
+			"show": await act("touch:show", got, [0]); ok(c0 - G.s.cash > .9, "a pound in the hat")
+			"board": await act("touch:board", got, [0]); ok(G.s.cash > c0 + 10.0, "paid for the job", G.s.cash)
+			"hoop", "scope": await act("touch:" + kind, got, [.9]); ok(true, kind)
+	# by hand: shoot at the right moment, look at the pier
+	var h := []; for k in Touch.at: for e in Touch.at[k]: if e[0] == "hoop" and h.is_empty(): h = e
+	UI.auto = []; w.place(h[1] * Vector3(0, 0, -4.4)); await wait(.2); w.acts.run("touch:hoop", h); await wait(1.8); var a: Larks = null; for c in UI.menus.get_children(): if c is Larks: a = c
+	ok(a != null, "court is up"); if a == null: return
+	var tap := func(at: Vector2) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = at; e.pressed = true; a._gui_input(e)
+	var t0 := Time.get_ticks_msec(); while a.st != "done" and Time.get_ticks_msec() - t0 < 60000:
+		if a.st == "aim" and a.t > .3 and absf(a.pow_ - .72) < .06: tap.call(Vector2(300, 400))
+		await get_tree().process_frame
+	ok(a.hits >= 7, "they go in", [a.hits, a.shot]); a.quit = true; await wait(.4); ok(UI.depth == 0 and w.cam_over == null, "off the court")
+	var s := []; for k in Touch.at: for e in Touch.at[k]: if e[0] == "scope" and absf(e[1].origin.z + 92.0) < 2.0: s = e
+	w.place(s[1] * Vector3(0, 0, .95)); await wait(.2); w.acts.run("touch:scope", s); await wait(.5); a = null; for c in UI.menus.get_children(): if c is Larks: a = c
+	ok(a != null and not w.player.visible, "eye to it"); if a == null: return
+	for m in a.marks: if m[0] == "The end of the pier": var d: Vector3 = (m[1] - a.eye).normalized(); a.yaw = wrapf(atan2(-d.x, -d.z) - a.base, -PI, PI); a.pitch = asin(d.y)
+	await wait(.9); ok(G.s.get("spots", {}).has("The end of the pier"), "spotted it", [a.on_, a.yaw, a.pitch]); a.quit = true; await wait(.3); ok(w.player.visible and UI.depth == 0, "back on the prom")
+
 func t_audit() -> void: ## can every building be gone into?
 	w.start(false); await wait(.4); var c := {}; var shut := {}; var pts := []
 	for b in w.town.buildings:
@@ -1071,4 +1099,8 @@ func t_forecourt() -> void: ## the petrol station shop: door, till, map
 func labels() -> Array: return w.ctx_acts.map(func(a): return a[0])
 
 func t_gap() -> void:
-	w.start(false); await wait(.3); for q in w.buses.stops: print("LOG ", q.nm, " ", q.p.round(), " ", q.out)
+	w.start(false); await wait(.4); var sp := w.get_world_3d().direct_space_state; w.place(Vector3(0, 0, 60)); await wait(.4)
+	for b in w.town.buildings: if absf(b.door.x) < 26.0 and b.door.z > -50.0 and b.door.z < 160.0: print("LOG ", b.get("kind"), " ", b.get("name", ""), " ", b.door.snapped(Vector3.ONE * .1), " ", str(b.get("size", b.get("rect", ""))))
+	for y: float in [2.6, 4.2]:
+		for q in [[Vector3(20, y, -40), Vector3(0, 0, 14)], [Vector3(12, y, -40), Vector3(0, 0, 14)], [Vector3(-12, y, -40), Vector3(0, 0, 14)], [Vector3(12, y, 60), Vector3(0, 0, 14)], [Vector3(12, y, 60), Vector3(0, 0, -14)], [Vector3(-12, y, 60), Vector3(0, 0, 14)], [Vector3(-12, y, 60), Vector3(0, 0, -14)], [Vector3(12, y, 91.5), Vector3(0, 0, -14)], [Vector3(12, y, 91.5), Vector3(0, 0, 8)], [Vector3(9, y, 91.5), Vector3(0, 0, -14)], [Vector3(12, y, 150), Vector3(0, 0, -14)], [Vector3(-12, y, 150), Vector3(0, 0, -14)], [Vector3(0, y, 86), Vector3(14, 0, 0)], [Vector3(0, y, -34), Vector3(14, 0, 0)], [Vector3(0, y, 66), Vector3(14, 0, 0)], [Vector3(0, y, 66), Vector3(-14, 0, 0)], [Vector3(0, y, 53), Vector3(-14, 0, 0)], [Vector3(0, y, 144), Vector3(-14, 0, 0)], [Vector3(0, y, -34), Vector3(-14, 0, 0)]]:
+			var h := sp.intersect_ray(PhysicsRayQueryParameters3D.create(q[0], q[0] + q[1])); print("LOG ", q[0], " ", q[1], " -> ", h.position.snapped(Vector3.ONE * .01) if h else "none")

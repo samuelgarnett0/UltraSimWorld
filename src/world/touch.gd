@@ -1,8 +1,8 @@
 class_name Touch
 extends RefCounted
 ## Things standing in the street that do something: benches, litter bins, phone boxes, post boxes, the fountain.
-const KIND := {"s:bench": "bench", "bench": "bench", "s:bin2": "bin", "bin_": "bin", "phonebox": "phone", "s:pillarbox": "post", "postbox": "post", "b:fountain": "wish", "container": "box"}
-const REACH := {bench = 1.15, bin = .95, phone = 1.15, post = 1.0, wish = 2.75, box = 1.3}
+const KIND := {"s:bench": "bench", "bench": "bench", "s:bin2": "bin", "bin_": "bin", "phonebox": "phone", "s:pillarbox": "post", "postbox": "post", "b:fountain": "wish", "container": "box", "deckchair": "deck", "b:helter": "slide", "b:puppets": "show", "b:noticeboard": "board", "b:hoop": "hoop", "b:scope": "scope"}
+const REACH := {bench = 1.15, bin = .95, phone = 1.15, post = 1.0, wish = 2.75, box = 1.3, deck = 1.1, slide = 4.6, show = 3.6, board = 1.5, hoop = 5.6, scope = 1.05}
 const CELL := 8.0
 static var at := {} # Vector2i: [[kind, Transform3D]]
 static func wipe() -> void: at.clear()
@@ -24,28 +24,35 @@ static func ctx(w: World, p: Vector3) -> Array:
 		"phone": return [["USE THE PHONE BOX", "touch:phone", q, UI.PAPER, "60p a call"]]
 		"post": return [["POST SOMETHING", "touch:post", q, UI.PAPER]]
 		"wish": return [["MAKE A WISH", "touch:wish", q, UI.TEAL, "It costs a pound"]] if int(G.s.flags.get("wish", -1)) != int(G.s.day) else []
+		"deck": return [["SIT DOWN", "touch:deck", q, UI.PAPER, "Somebody has left it out"]]
+		"slide": return [["GO DOWN THE HELTER SKELTER", "touch:slide", q, UI.TEAL, "£2 a go"]] if G.h() > 9.0 and G.h() < 20.0 else []
+		"show": return [["WATCH THE PUPPETS", "touch:show", q, UI.TEAL]] if G.h() > 10.0 and G.h() < 18.0 else []
+		"board": return [["READ THE NOTICES", "touch:board", q, UI.PAPER]]
+		"hoop": return [["SHOOT SOME HOOPS", "touch:hoop", q, UI.TEAL]]
+		"scope": return [["LOOK THROUGH THE TELESCOPE", "touch:scope", q, UI.PAPER, "A pound a minute"]]
 		"box": return [["LOOK AT THE CONTAINER", "touch:box", q, UI.PAPER]] if not _done(q) else []
 	return []
 static func _id(q: Array) -> String: return "t%d_%d" % [roundi(q[1].origin.x), roundi(q[1].origin.z)]
 static func _done(q: Array) -> bool: return int(G.s.get("bins", {}).get(_id(q), -1)) == int(G.s.day)
 static func run(w: World, a: String, q) -> void:
 	match a:
-		"bench": await sit(w, q)
+		"bench", "deck": await sit(w, q)
 		"bin": await rummage(w, q)
 		"phone": await phone(w, q)
 		"post": await post(w, q)
 		"wish": await wish(w, q)
 		"box": await container(w, q)
+		"slide", "show", "board", "hoop", "scope": await Larks.run(w, a, q)
 		"watch": await watch(w)
 		"birds": await birds(w)
 static func _face(w: World, to: Vector3) -> void: var p := w.player; await Settle._turn(w, atan2(-(to.x - p.global_position.x), -(to.z - p.global_position.z)), .28)
 
 # ---------------------------------------------------------------- a bench
 static func sit(w: World, q: Array) -> void:
-	var p := w.player; var x: Transform3D = q[1]; var l := x.affine_inverse() * p.global_position; var dx := .42 if l.x >= 0.0 else -.42
+	var p := w.player; var x: Transform3D = q[1]; var l := x.affine_inverse() * p.global_position; var deck: bool = q[0] == "deck"; var dx := (.42 if l.x >= 0.0 else -.42) if not deck else 0.0
 	for h in w.peds: if h.visible and h.global_position.distance_to(x * Vector3(dx, 0, 0)) < .55: dx = -dx; break # somebody is already on that end
-	var stand: Vector3 = x * Vector3(dx, 0, -.58); stand.y = p.global_position.y; await w.steps(stand, clampf(p.global_position.distance_to(stand) / 1.8, .1, 1.4)); if p.dead: return
-	var yaw := x.basis.get_euler().y; Settle.on = {item = "street", out = true, x = x, kind = "sit", stand = stand, seat = Vector3((x * Vector3(dx, 0, .04)).x, x.origin.y, (x * Vector3(dx, 0, .04)).z), yaw = yaw}
+	var stand: Vector3 = x * Vector3(dx, 0, -.58 if not deck else -.78); stand.y = p.global_position.y; await w.steps(stand, clampf(p.global_position.distance_to(stand) / 1.8, .1, 1.4)); if p.dead: return
+	var yaw := x.basis.get_euler().y; Settle.on = {item = "street", out = true, x = x, kind = "sit", stand = stand, seat = Vector3((x * Vector3(dx, 0, .04)).x, x.origin.y - (.16 if deck else 0.0), (x * Vector3(dx, 0, .04)).z), yaw = yaw}
 	p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false; await Settle._turn(w, yaw, .34); await Settle._go(w, Settle.on.seat, yaw, "sit", .6)
 static func seated() -> Array:
 	var o := [["WATCH THE WORLD GO BY", "touch:watch", null, UI.ACID, "Twenty minutes"]]

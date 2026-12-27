@@ -23,6 +23,8 @@ static func build(t: Town) -> void:
 	# lamps, both sides, staggered
 	for z: float in [-24.0, 6.0, 36.0, 72.0, 109.5, 134.0]: _lamp(t, Vector3(hw + .55, 0, z), W)
 	for z: float in [-9.0, 21.0, 46.0, 101.0, 130.0]: _lamp(t, Vector3(-hw - .45, 0, z), E)
+	# its name on the end wall of every corner
+	for q in [[94.4, 1.055, N], [90.2, 1.0, S], [67.2, 1.0, N], [67.2, -1.0, N], [52.8, 1.0, S], [52.8, -1.0, S], [-32.8, 1.0, N], [-32.8, -1.0, N], [142.8, 1.055, S], [142.8, -1.055, S]]: t.kit.put("s:nameplate", t.out_xf(Vector3(q[1] * 8.15, 2.95, q[0]), q[2]))
 	# the corner by the pub
 	t.bit("signpost", Vector3(hw + 1.0, 0, 88.3), N, .08, 2.4); t.bit("pillarbox", Vector3(hw + 1.55, 0, 87.6), Vector3(-.45, 0, -1).normalized(), .27, 1.6); t.bit("bin2", Vector3(hw + 2.35, 0, 85.6), Vector3(-.4, 0, -1).normalized(), .33, 1.3)
 	t.bit("bin2", Vector3(hw + .75, 0, 103.6), W, .33, 1.3); t.bit("bollard", Vector3(hw + 2.2, 0, 94.0), W, .11, 1.0)
