@@ -4,9 +4,20 @@ func _ready() -> void:
 	for i in 3: await get_tree().process_frame
 	G.s.cash = 1240.0; G.s.dirty = 300.0; var i := 0
 	for k in OS.get_environment("KEY").split(","):
-		RenderingServer.render_loop_enabled = false; var f := await one(k); RenderingServer.render_loop_enabled = true; for j in 3: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = false; var f = await call("table" if k.begins_with("@") else "one", k); RenderingServer.render_loop_enabled = true; for j in 2: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("res://shots/slot%s_%d.jpg" % [OS.get_environment("SUF"), i], .92); print("LOG ", k); UI._close(f); i += 1
 	get_tree().quit()
+## KEY=@blackjack:play  : the tables. States: bet, play, spin, end
+func table(k: String) -> Felt:
+	var q := k.substr(1).split(":"); var f := Felt.new(); f.kind = q[0]; f.R.seed = 3; UI._open(f); f._setup(); f.R.seed = int(q[2]) if q.size() > 2 else 3
+	for i in 20: await get_tree().process_frame
+	var st: String = q[1] if q.size() > 1 else "bet"; var put: Array = {blackjack = [Vector3(0, 0, .4)], baccarat = [Vector3(.7, 0, .4), Vector3(0, 0, .4)], roulette = [Vector3(.2, 0, -.2), Vector3(.44, 0, -.25), Vector3(.1, 0, .24), Vector3(.5, 0, .1)], craps = [Vector3(-.5, 0, .48), Vector3(-.5, 0, .05)], poker = []}[f.kind]
+	for v in put: for z in 3: f.tapped(v)
+	if st != "bet":
+		if f.kind == "poker": f._sit()
+		else: f.go()
+	var n: int = {play = 190, spin = 90, end = 330}.get(st, 20); for i in n: await get_tree().process_frame
+	return f
 func one(key: String) -> Fruity: # stood at a fruit machine. KEY=game[+game]|state : idle, spin, win, held, ladder, board, hilo, wheel, tins, offer, lobby, info, free
 	var q := key.split(":"); var l := Array(q[0].split("+")); var f := Fruity.new(); f.list = l; UI._open(f); f._setup(); for i in 4: await get_tree().process_frame
 	f.lobby = q.size() > 1 and q[1] == "lobby"; f.s.R.seed = 5; f.credit = 12.4; f._lights(); var st: String = q[1] if q.size() > 1 else "idle"

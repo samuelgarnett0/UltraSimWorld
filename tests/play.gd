@@ -1044,6 +1044,51 @@ func t_slots() -> void: ## every fruit machine: the odds, the features, the mone
 			if k == "geezer": await f._wheel(); ok(f.win >= f.stake() * 5.0, "the wheel pays", f.win)
 		f.info = true; await wait(.05); f.info = false; f.lobby = true; await wait(.05); f.gone = true; f._out(); ok(f.credit == 0.0 and G.s.cash > 0.0, k + ": the money comes back out", G.s.cash); UI._close(f); await wait(.05)
 	w.start(false); w.clear_heat(); G.s.dirty = 400.0; var f := Fruity.new(); f.w = w; f.list = ["gull"]; UI._open(f); f._setup(); UI.auto = [4]; await f._note(); ok(f.dirty_in > 0.0 or f.credit > 0.0, "takes a note", [f.credit, f.dirty_in]); f._out(); UI._close(f); w.clear_heat()
+func t_tables() -> void: ## the casino tables: the hands, the odds, every table played, the money, walking out
+	var H := func(q: String) -> Array: return Array(q.split(" ")).map(func(x): return [{"A": 1, "J": 11, "Q": 12, "K": 13}.get(x.left(-1), int(x.left(-1))), "shdc".find(x.right(1))])
+	var up := ["2s 5h 9d Jc Kd", "2s 2h 9d Jc Kd", "2s 2h 9d 9c Kd", "2s 2h 2d Jc Kd", "As 2h 3d 4c 5d", "10s Jh Qd Kc Ad", "2s 5s 9s Js Ks", "2s 2h 2d Kc Kd", "2s 2h 2d 2c Kd", "5s 6s 7s 8s 9s"]
+	for i in up.size() - 1: ok(Pack.beats(Pack.best(H.call(up[i + 1])), Pack.best(H.call(up[i]))) > 0, up[i + 1] + " beats " + up[i], [Pack.call_(Pack.best(H.call(up[i + 1]))), Pack.call_(Pack.best(H.call(up[i])))])
+	ok(Pack.beats(Pack.best(H.call("As Ah 9d Jc Kd 2c 3h")), Pack.best(H.call("Ad Ac 9h Js Kc 4c 5h"))) == 0, "same five is a tie"); ok(Pack.total(H.call("As Kh")) == 21 and Pack.total(H.call("As Ah 9c")) == 21 and Pack.total(H.call("Ks Qh 5c")) == 25, "blackjack counts aces right")
+	var x := 0.0; var bad := []; for k in ["n17", "n0", "n17-18", "n0-3", "n1-2-4-5", "red", "black", "odd", "even", "low", "high", "col2", "doz3"]:
+		x = 0.0; for n in 37: x += Felt.rpays(k, n)
+		if absf(x / 37.0 - 36.0 / 37.0) > .001: bad.append([k, x / 37.0])
+	ok(bad.is_empty(), "every roulette bet gives back 36/37", bad)
+	for k in ["pass", "dont", "field", "seven", "eleven", "p4", "p5", "p6", "p8"]:
+		x = 0.0; var N := 40000; for i in N:
+			var pt: int = 6 if k.begins_with("p") and k != "pass" else 0; var v = null
+			while v == null: var a := randi_range(1, 6); var b := randi_range(1, 6); v = Felt.cpays(k, a, b, pt); if pt == 0 and a + b in Felt.BOX: pt = a + b
+			x += v
+		ok(x / N > .8 and x / N < 1.035, "craps gives back what it should: " + k, x / N)
+	var R := RandomNumberGenerator.new(); R.seed = 4; var S := []; var back := {player = 0.0, banker = 0.0, tie = 0.0}; for i in 30000:
+		if S.size() < 10: S = Pack.shoe(8, R)
+		var p := [S.pop_back(), S.pop_back()]; var b := [S.pop_back(), S.pop_back()]; var c = null
+		if Pack.bac(p) < 8 and Pack.bac(b) < 8:
+			if Pack.bac(p) <= 5: c = S.pop_back(); p.append(c)
+			if Felt.third(p, b, c): b.append(S.pop_back())
+		var e := Pack.bac(p) - Pack.bac(b); back.player += 2.0 if e > 0 else (1.0 if e == 0 else 0.0); back.banker += 1.95 if e < 0 else (1.0 if e == 0 else 0.0); back.tie += 9.0 if e == 0 else 0.0
+	ok(absf(back.player / 30000 - .988) < .02 and absf(back.banker / 30000 - .989) < .02 and back.tie / 30000 < .97, "baccarat gives back what it should", back)
+	for k in ["blackjack", "roulette", "baccarat", "craps"]:
+		G.s.cash = 5000.0; G.s.flags.erase("chips"); var f := Felt.new(); f.kind = k; UI._open(f); f._setup(); f.R.seed = 21; f.chose.get_connections(); var spots: Array = {blackjack = ["main"], roulette = ["red", "n17", "doz1"], baccarat = ["player", "banker", "tie"], craps = ["pass", "field", "eleven"]}[k]; var seen := {}
+		for i in 14 if k != "roulette" else 5:
+			for q in spots: if not (q == "pass" and f.point > 0): f.bet(q, Vector3.ZERO)
+			f.go(); var g := 0.0; while f.busy or f.stage != "bet":
+				g += get_process_delta_time(); f.quick = true; await get_tree().process_frame; if g > 40.0: break
+				if f.stage == "play" and not f.busy or f.stage == "play" and k == "blackjack":
+					var h: Array = f.hands[f.cur] if f.cur < f.hands.size() else []; if h.size() < 2: continue
+					var mv: String = "split" if h.size() == 2 and f.hands.size() == 1 and h[0][0] == h[1][0] else ("double" if Pack.total(h) in [10, 11] and h.size() == 2 else ("hit" if Pack.total(h) < 16 else "stand")); seen[mv] = 1; f.chose.emit(mv)
+			ok(g < 40.0, k + ": the round ends", [i, f.stage])
+		await wait(.1); ok(absf(G.s.cash + f._all() - 5000.0 - f.night - f._all()) < .01, k + ": the money adds up", [G.s.cash, f.night]); f.undo()
+		if k == "roulette": G.s.cash = 100.0; f.bet("red", Vector3.ZERO); f.bet("red", Vector3.ZERO); f.undo(); ok(G.s.cash == 100.0 - f.chip, "undo gives the last chip back", G.s.cash); f._out(); ok(G.s.cash == 100.0, "chips not played come home", G.s.cash)
+		if k == "blackjack": ok(seen.has("hit") and seen.has("stand"), "hits and stands", seen); G.s.cash = 100.0; f.bet("main", Vector3.ZERO); f.go(); await wait(.1); f.gone = true; f._out(); ok(G.s.cash < 100.0, "walk out mid-hand and it stays on the table", G.s.cash)
+		f.gone = true; UI._close(f); await wait(.05)
+	G.s.cash = 0.0; G.s.flags.chips = 5; var v := Felt.new(); v.kind = "baccarat"; UI._open(v); v._setup(); v.bet("tie", Vector3.ZERO); v.undo(); v._out(); ok(G.s.cash == 0.0 and G.s.flags.chips == 5, "Vinny's chips don't turn into cash", [G.s.cash, G.s.flags.chips]); v.gone = true; UI._close(v); G.s.flags.erase("chips")
+	G.s.cash = 1000.0; var f := Felt.new(); f.kind = "poker"; UI._open(f); f._setup(); f.R.seed = 5; ok(f.folk.size() == 3, "three people at the table", f.folk.map(func(q): return q.name)); f._sit(); var all: float = f.pot; for s in f.seat: all += s.stack
+	var hands_ := 0; var g := 0.0; while hands_ < 6 and g < 60.0 and f.stage != "sit" and not f.gone:
+		g += get_process_delta_time(); f.quick = true; await get_tree().process_frame
+		if f.between: hands_ += 1; var t: float = f.seat.reduce(func(c, q): return c + q.stack, 0.0); ok(absf(t - all) < .02 or f.seat.size() < 4, "hold'em: no money appears or vanishes", [t, all]); f.chose.emit("next")
+		elif f.stage == "play" and f.busy: f.chose.emit("call")
+	ok(hands_ >= 3 or f.stage == "sit", "hold'em: hands get played", [hands_, g]); f.gone = true; UI._close(f); await wait(.2); ok(G.s.cash > 0.0 or f.me.stack <= 0.0, "hold'em: his stack comes home", G.s.cash)
+	w.start(false); G.s.cash = 500.0; await w.go_in("casino", w.town.places.casino, 0, -1, false, false); var ac := w.inside.pts.map(func(p): return p.act); for k in ["roulette", "craps", "blackjack", "baccarat", "poker"]: ok("casino:" + k in ac, "there is a table for " + k)
 func t_arcade() -> void: ## every machine plays, pays about what it should, and can always be left
 	w.start(false); G.s.cash = 500.0; G.s.min = 14 * 60.0; var a: Array = w.town.shops.filter(func(q): return q.k == "arcade"); ok(a.size() == 3, "arcades", a.map(func(q): return [q.name, q.pos]))
 	var sh := CylinderShape3D.new(); sh.radius = .24; sh.height = 1.2

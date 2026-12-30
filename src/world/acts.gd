@@ -83,7 +83,8 @@ func _do(act: String, d) -> void:
 		"board": await board()
 		"library": await study("library")
 		"homestudy": await study("home", a)
-		"casino": await Casino.play(a)
+		"casino": G.save(); await Felt.play(a, w)
+		"vip": await vip()
 		"cab": await coin(a, p[2] if p.size() > 2 else "")
 		"sight": await Sights.go(w, a)
 		"prizes": await Cabinet.desk()
@@ -345,6 +346,9 @@ func feet_up(what: String) -> void:
 	var f: Array = DB.FURN.get(Settle.on.get("item", ""), DB.FURN.sofa)
 	if what == "nap": await UI.pass_time("Twenty minutes. Honest", 60, {energy = 9.0}); return
 	G.s.needs.fun = minf(100, G.s.needs.fun + 14 + f[5] * .7); await UI.pass_time("Whatever's on" if what == "telly" else "Doing nothing, beautifully", 60, {fun = 9.0 if what == "telly" else 6.0, energy = 1.5})
+func vip() -> void: ## behind the rope
+	if G.lvl("gambling") < 25 and G.s.friends.vinny[0] < 3: UI.toast("\"Members, sir.\" Get Gambling to 25, or get in with Vinny.", UI.CORAL); return
+	var k := ["blackjack", "baccarat", "roulette", "poker"]; var i := await UI.menu("The members' table", [{t = "BLACKJACK", sub = "Chips from £25 to £1,000"}, {t = "BACCARAT", sub = "Chips from £25 to £1,000"}, {t = "ROULETTE", sub = "A private wheel"}, {t = "HOLD'EM", sub = "£2,000 to sit down"}]); if i >= 0: G.save(); await Felt.play(k[i], w, true)
 func coin(k: String, games := "") -> void: ## stands at it properly, then the screen fills with it
 	var p := w.player; if k == "video": k = Cabinet.pick()
 	p.h.play("use"); if w.in_home == -1: G.save()
