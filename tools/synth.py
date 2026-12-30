@@ -165,5 +165,11 @@ def rail(): # platform chime, a train running, a whistle, doors
     for a in np.arange(0, 4, 1.0): 
         for d in (0, .14): j = int((a + d) * SR); c = nz(.09, 120, 1700) * np.exp(-T(.09) * 60); clack[j:j + len(c)] += c[:max(0, n - j)]
     wr('l_train', np.tanh(y * .9 + h + clack * .8) * .5, .35)
-A = dict(rail=rail, menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
+def bumps(): # sheet metal, a wire trolley, hollow plastic
+    S = {}; t = T(.9); S['clang'] = sum(a * np.sin(2 * np.pi * q * t + k) * np.exp(-t * d) for k, (q, a, d) in enumerate(((214, .5, 9), (387, .42, 11), (623, .30, 12), (911, .22, 15), (1480, .15, 19), (2310, .10, 26)))) * .8 + flt(R.randn(len(t)), 300, 4000) * np.exp(-t * 70) * .8
+    t = T(.8); x = flt(R.randn(len(t)), 900, 6000) * np.exp(-t * 60) * .5
+    for d in np.sort(R.uniform(0, .42, 16)): q = np.maximum(0, t - d); x += (t >= d) * np.sin(2 * np.pi * R.uniform(1500, 4200) * q) * np.exp(-q * 55) * .32 * np.exp(-d * 4)
+    S['rattle'] = x; t = T(.4); S['clunk'] = (np.sin(2 * np.pi * 148 * t) * np.exp(-t * 26) * .8 + np.sin(2 * np.pi * 305 * t) * np.exp(-t * 34) * .5 + flt(R.randn(len(t)), 200, 1800) * np.exp(-t * 60) * 1.1) * .8 + np.pad(np.sin(2 * np.pi * 190 * T(.12)) * np.exp(-T(.12) * 45) * .25, (int(.13 * SR), SR))[:len(t)]
+    for k, x in S.items(): wr('s_' + k, np.clip(x, -1, 1), .4)
+A = dict(bumps=bumps, rail=rail, menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
 for k in (sys.argv[1:] or A): A[k]()

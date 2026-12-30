@@ -687,6 +687,7 @@ func s_coach(w: World) -> void: # the bus standing at a real stop. KEY: front|ke
 func s_trip(w: World) -> void: # the ride as a strip. KEY: from,to[,seconds between pictures]
 	var kk := OS.get_environment("KEY").split(","); var i := int(kk[0]); var j := int(kk[1]); var every := float(kk[2]) if kk.size() > 2 else 1.6; await street(w); w.live = true; G.running = true; var B := w.buses; var S: Dictionary = B.stops[i]; w.place(S.p - S.out * .8); w.fill_streets()
 	B.at = i; B.arrive_way(i); B._put(B.cum[-1], true); B._show(true); B._faces(); B.st = "held"; B.door = 1.0; B.door_to = 1.0; var over := [false]; var im := []; draw(false)
+	if OS.has_environment("BAGS"): Carry.got("costless", [["i:eggs", 9]], 9.0)
 	var go := func(): await B.ride(i, j); over[0] = true
 	go.call(); var t := 0.0; var nx := .5
 	while not over[0] and im.size() < 24:
@@ -887,6 +888,10 @@ func s_bags(w: World) -> void: # KEY: basket:7 or bags:costless,bakery,... then 
 	var q := OS.get_environment("KEY").split("+"); await street(w); UI.hud.visible = false; w.player.h.hold(""); G.s.weapon = ""; w.live = false; var h: Human = w.player.h; var c := Carry.on(h); c.show_(q[0]); var y := deg_to_rad(float(q[1]) if q.size() > 1 else 30.0)
 	h.play(q[2] if q.size() > 2 else "idle"); for i in 70: c.show_(q[0]); await get_tree().process_frame
 	var p := w.player.global_position + Vector3(0, .86, 0); w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .18, -cos(y)) * 2.5).looking_at(p), 40.0]; w.cam.global_transform = w.cam_over[0]; for i in 6: await get_tree().process_frame
+func s_barbags(w: World) -> void: # shopping over the handlebars. KEY: bike kind;yaw
+	var q := OS.get_environment("KEY").split(";"); await street(w); UI.hud.visible = false; Carry.got("costless", [["i:eggs", 9]], 9.0); w.live = false; var P := w.player; w.rides.make(q[0]); w.rides.global_transform = P.global_transform; w.rides.on = true; w.rides.visible = true
+	for i in 60: P.velocity = Vector3.ZERO; P._ride_pose(.02) if P.has_method("_ride_pose") else w.rides.ride(.02, 2.0, 0.0); Carry.on(P.h).show_(Carry.want(P)); await get_tree().process_frame
+	var y := deg_to_rad(float(q[1])); var p := P.global_position + Vector3(0, .9, 0); w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .18, -cos(y)) * 2.9).looking_at(p), 40.0]; w.cam.global_transform = w.cam_over[0]; for i in 6: await get_tree().process_frame
 func s_sat(w: World) -> void: # sat down, from the side. KEY: sofas and so on, then the bed's edge, then a bench outside
 	await street(w); w.live = false; G.s.min = 13 * 60.0; UI.hud.visible = false; var P := w.player; var im := []; var B := Plan.bare(); B.append(["sofa_3", 1.4, .7, 0]); B.append(["bed2", -1.4, .2, 0]); G.s.furn["-2"] = B; await w.go_home(true); w.player.dead = false; w.busyact = true
 	var so := ""; for e in w.inside.layout: if e[0] in Settle.SOFAS: so = e[0]

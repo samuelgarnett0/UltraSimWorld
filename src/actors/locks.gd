@@ -109,7 +109,16 @@ func _follow() -> void:
 	step(clampf(get_process_delta_time(), 0.0, .10))
 
 func _headpose() -> Transform3D: return skel.get_bone_global_pose(head) * skel.get_bone_global_rest(head).affine_inverse()
+## Sat in something that moves: the hair goes along with it, and only answers to his own head. Whoever sits him there says so every frame.
+var _cab: Node3D; var _cab_f := -9; var _cab_was := Transform3D()
+func aboard(c: Node3D) -> void:
+	if c != _cab or Engine.get_process_frames() - _cab_f > 3: _cab = c; _cab_was = c.global_transform; _fresh = true
+	_cab_f = Engine.get_process_frames()
 func step(dt: float) -> void:
+	var inside := _cab != null and is_instance_valid(_cab) and Engine.get_process_frames() - _cab_f <= 3
+	if inside:
+		var by := _cab.global_transform * _cab_was.affine_inverse(); _cab_was = _cab.global_transform; _was = by * _was; _hv = by.basis * _hv
+		for i in _pos.size(): _pos[i] = by * _pos[i]; _vel[i] = by.basis * _vel[i]
 	var g := skel.global_transform; var hd := _headpose(); var now := g * hd; var n := _home.size()
 	if _fresh or now.origin.distance_to(_was.origin) > .8 + dt * 40.0 or not on:
 		for i in n: _pos[i] = now * _aim[i]; _vel[i] = Vector3.ZERO
@@ -117,7 +126,7 @@ func step(dt: float) -> void:
 	if dt > .0001 and n > 0:
 		_t += dt; var k := maxi(1, ceili(dt * 75.0 - .02)); var h := dt / k; var sc := g.basis.get_scale().y; var pv := now * Vector3(0, 1.62, 0); var hv := (pv - _was * Vector3(0, 1.62, 0)) / dt; hv = _hv.lerp(hv, 1.0 - exp(-dt * 30.0)); _hv = hv
 		var tip := (now.basis.orthonormalized() * Vector3(0, -1, 0)); var pull := (Vector3(0, -1, 0) - tip) * 9.8 * .8 # upright, the cut already hangs as it should; only a tilted head adds weight
-		var wind := gust * (.55 + .45 * sin(_t * 1.7) * sin(_t * .63 + 1.0)); var air := hv * .86 + wind; var A := []; var B := []; var fl := sin(_t * 9.0) * .16 * minf(1.0, (hv - wind).length() * .25)
+		var wind := Vector3.ZERO if inside else gust * (.55 + .45 * sin(_t * 1.7) * sin(_t * .63 + 1.0)); var air := hv * .86 + wind; var A := []; var B := []; var fl := sin(_t * 9.0) * .16 * minf(1.0, (hv - wind).length() * .25)
 		for i in rods.size(): var bx := g * skel.get_bone_global_pose(_rb[i]) * skel.get_bone_global_rest(_rb[i]).affine_inverse(); A.append(bx * (rods[i][1] as Vector3)); B.append(bx * (rods[i][2] as Vector3))
 		for s in k:
 			var x := _was.interpolate_with(now, float(s + 1) / k)

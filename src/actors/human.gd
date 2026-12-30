@@ -155,10 +155,13 @@ func go(v: float, walk := "walk") -> void:
 
 static func stride(a: String) -> bool: return a.begins_with("walk") or a in ["jog", "run", "sprint", "sneak"]
 
+var slung := false
 func hold(kind: String) -> void:
 	if held: held.queue_free(); held = null
 	if cur == "idle" and ap: _restand.call_deferred()
 	if fing: fing.grip = kind
+	if kind in ["basket", "bag"]: slung = true; Carry.on(self).show_("basket:%d" % (3 + hash(get_instance_id()) % 6) if kind == "basket" else "bags:costless"); return # hangs by its own weight
+	if slung: slung = false; Carry.off(self)
 	if kind == "": return
 	if kind == "novel": held = Tome.make(self); add_child(held); return
 	if kind == "mug": held = Brew.make(); hand.add_child(held); return

@@ -152,18 +152,22 @@ func _wheels(dt: float, mv: Vector2) -> void:
 ## Walls, cars and people answer back. What the body does depends on what was hit, how fast, and on which side.
 func _touch(_dt: float, pre: Vector3, sp: float) -> void:
 	var f := h.flex; var fast := pre.length(); var fw := -global_basis.z
+	if w.clatter: var kp := w.clatter.feet(global_position, pre); if kp < 1.0: velocity.x *= kp; velocity.z *= kp
 	if is_on_wall() and sp > .1 and bump_t <= 0.0 and f.st.is_empty():
 		var n := get_wall_normal(); n.y = 0; n = n.normalized(); var imp := -pre.dot(n); var ang := rad_to_deg(acos(clampf(fw.dot(-n), -1.0, 1.0))); var lat := global_basis.x.dot(-n); var r := lat > 0.0 if absf(lat) > .08 else randf() < .5
 		var c: PhysicsBody3D = null
 		for i in get_slide_collision_count(): if get_slide_collision(i).get_collider() is Car or get_slide_collision(i).get_collider() is Parking.Stood: c = get_slide_collision(i).get_collider()
+		var hp := global_position - n * .30; for i in get_slide_collision_count(): if absf(get_slide_collision(i).get_normal().y) < .5: hp = get_slide_collision(i).get_position()
+		var made := ""; if imp > .9 and c == null and w.clatter: made = w.clatter.indoor(hp, n, imp) if w.inside else w.clatter.hit(hp, -n, imp)
+		var thud := 0.0 if made == "" else -9.0 # the thing itself makes the noise
 		if imp > 2.2 and ang < 36.0: # square on: a hand and the shoulder meet it, then a step or two back
-			var hard := imp > 4.4; bump_t = 1.0; busy = maxf(busy, .46 if hard else .30); f.act("fend_r" if r else "fend_l", 1.0 if hard else .8); f.shove(n, 1.5 if hard else .8); f.stagger(n, .62 if hard else .24, .56 if hard else .38); Au.play("fall", 1.25, -5 if hard else -11); w.kick(.07 if hard else .02)
+			var hard := imp > 4.4; bump_t = 1.0; busy = maxf(busy, .46 if hard else .30); f.act("fend_r" if r else "fend_l", 1.0 if hard else .8); f.shove(n, 1.5 if hard else .8); f.stagger(n, .62 if hard else .24, .56 if hard else .38); Au.play("fall", 1.25, (-5 if hard else -11) + thud); w.kick(.07 if hard else .02)
 			if hard:
 				G.s.stam = maxf(0, G.s.stam - 4)
 				if h is Hero: (h as Hero).wince(.7)
 				get_tree().create_timer(.75).timeout.connect(func(): if is_instance_valid(self) and velocity.length() < 1.0: h.flex.act(["dust", "roll", "clutch"].pick_random()))
 		elif imp > 1.3 and ang < 70.0: # at an angle: that shoulder takes it and we slide off along the wall
-			var tg := (pre + n * imp).normalized(); bump_t = .7; f.act("barge_r" if r else "barge_l", clampf(imp / 3.0, .5, 1.0)); f.shove((n * .85 + tg * .3).normalized(), clampf(imp * .32, .6, 1.4)); velocity = tg * fast * .55 + Vector3(0, velocity.y, 0); Au.play("step", .6, 0.0)
+			var tg := (pre + n * imp).normalized(); bump_t = .7; f.act("barge_r" if r else "barge_l", clampf(imp / 3.0, .5, 1.0)); f.shove((n * .85 + tg * .3).normalized(), clampf(imp * .32, .6, 1.4)); velocity = tg * fast * .55 + Vector3(0, velocity.y, 0); Au.play("step", .6, thud)
 		elif imp > .3 and fast > 2.6: # brushing past
 			bump_t = .6; f.act("graze_r" if r else "graze_l"); f.shove(n, .35); Au.play("step", .75, -5)
 		if c and imp > 1.0: c.rock(-n, imp)

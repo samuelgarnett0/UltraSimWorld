@@ -69,3 +69,4 @@ func _mm(nm: String, rows: Array, to: float) -> void:
 		mi.visibility_range_end = to + rad
 	if not (nm in SHADOW or nm.begins_with("s:") or nm.begins_with("v:")): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+	if Clatter.T.has(nm): for i in rows.size(): Clatter.note(nm, mi, i, rows[i][0])

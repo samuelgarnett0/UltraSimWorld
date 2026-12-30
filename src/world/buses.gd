@@ -246,6 +246,7 @@ func _spot(l: Array, up: float, look: Vector3) -> Vector3: # the first place to 
 	return Vector3(l[0].x, Town.height(l[0].x, l[0].z) + up + .7, l[0].z)
 func _seat() -> void: # him, on the window seat
 	var p := w.player; p.global_transform = Transform3D(b.get_node("body").global_transform.basis.orthonormalized(), b.get_node("body").global_transform * SEAT); if p.h.cur != "window": p.h.flex.stop(); p.h.hold(""); p.h.play("window")
+	if p.h is Hero: (p.h as Hero).locks.aboard(b.get_node("body"))
 	p.h.flex.feet = false # his feet are on the bus, not on the road under it
 func _beat() -> float: # the town carries on while the film runs
 	await get_tree().process_frame; var dt := minf(get_process_delta_time(), .05); door = move_toward(door, door_to, dt * 1.5); leaves(b, smoothstep(0, 1, door)); w._crowd(dt); w._traffic(dt); _roll(dt)

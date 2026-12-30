@@ -46,6 +46,43 @@ func t_move() -> void:
 	# climb the outside stairs on foot
 	var f: Dictionary = w.town.places.flat; ok(f.pos.y > 2.5, "flat is upstairs", f.pos)
 ## Every way of meeting somebody on the pavement, watched frame by frame: nobody may jump, shiver, or flick between two animations.
+func t_clatter() -> void: # running into things: they rock, go over, get kicked along, and shelves drop their stock
+	await street(); for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
+	for c in w.cars: c.global_position = Vector3(0, -80, 0); c.mode = "off"
+	Engine.time_scale = 1.0; var P := w.player; var kinds := {}; for k in Clatter.at: for q in Clatter.at[k]: kinds[q.nm] = kinds.get(q.nm, 0) + 1
+	print("LOG ", kinds); ok(kinds.size() > 25, "plenty of kinds of thing answer", kinds.size())
+	var L := []; var seen := {}
+	for k in Clatter.at: for q in Clatter.at[k]: if q.t[1] < 3 and not seen.has(q.nm): seen[q.nm] = 1; L.append(q)
+	for q in L:
+		var dir := Vector3.FORWARD.rotated(Vector3.UP, 1.1); var x0: Transform3D = q.now; w.clatter.sweep = 99.0; w.clatter._move(q, dir, 6.0); var worst := 0.0
+		for i in 160: w.clatter._process(1 / 60.0); worst = maxf(worst, 0.0 if not q.busy else absf(q.mi.position.y))
+		ok(not q.busy, "%s comes to rest" % q.nm); var up: float = (q.now as Transform3D).basis.y.normalized().dot((x0 as Transform3D).basis.y.normalized())
+		ok(q.t[0] == "ball" or up < .3, "%s goes over when run into" % q.nm, up); ok(absf(q.now.origin.y - Town.height(q.now.origin.x, q.now.origin.z)) < 1.4, "%s is still on the ground" % q.nm, q.now.origin.y - Town.height(q.now.origin.x, q.now.origin.z)); ok(q.now.origin.distance_to(x0.origin) < 6.0, "%s has not flown off" % q.nm, q.now.origin.distance_to(x0.origin))
+	w.clatter.sweep = 0.0; w.place(Vector3(-60, 0, -34.6)); for j in 2: w.clatter.sweep = 0.0; w.clatter._process(.02)
+	ok(L.filter(func(q): return q.get("down", false) and q.now.origin.distance_to(P.global_position) > 80.0).is_empty(), "stood up again when nobody is about")
+	await w.go_in("costless", w.town.places.costless, 0, -1, false, false); var it = null
+	for q in w.inside.layout: if q[0].begins_with("aisle") or q[0].begins_with("gond"): it = q; break
+	ok(it != null, "the supermarket has shelves"); if it == null: return
+	var r := Plan.rect_of(it[0], it[1], it[2], it[3]); var at := w.inside.to_global(Vector3(r.end.x, .8, r.get_center().y)); var s := w.clatter.indoor(at, Vector3.RIGHT, 6.0); ok(s != "", "the shelf answers", s); ok(w.clatter.loose.size() >= 3, "things come off it", w.clatter.loose.size())
+	for i in 300: w.clatter._process(1 / 60.0)
+	for l in w.clatter.loose: ok(l.still, "it comes to rest", l.v); ok(l.n.global_position.y - w.inside.global_position.y < .5 and l.n.global_position.y > w.inside.global_position.y, "on the floor", l.n.global_position.y - w.inside.global_position.y)
+	var b: Dictionary = w.clatter.loose[0]; var p0: Vector3 = b.n.global_position; w.clatter.feet(p0 - Vector3(.1, 0, 0), Vector3(3, 0, 0)); for i in 60: w.clatter._process(1 / 60.0)
+	ok(b.n.global_position.distance_to(p0) > .3, "kicked along the floor", b.n.global_position.distance_to(p0)); await w.go_out(); await _wait_f(10); w.clatter._process(.02); ok(w.clatter.loose.is_empty(), "all put back once he has gone")
+func t_aboard() -> void: # hair rides along with a bus instead of blowing about in it
+	await street(); var L: Locks = (w.player.h as Hero).locks; var c := Node3D.new(); w.add_child(c); w.live = false; G.running = false; w.process_mode = Node.PROCESS_MODE_DISABLED; w.player.h.flex.feet = false; w.player.h.play("window"); var far := {}
+	for how in ["still", "loose", "aboard"]:
+		var aboard: bool = how == "aboard"
+		w.player.global_position = Vector3(-60, 0, -34); L.reset(); L.step(.016); var worst := 0.0; var jolt := 0.0; var hh := 0.0; var h0 := Vector3.INF; var lo := {}; var hi := {}; c.global_transform = Transform3D(Basis(), Vector3(-60, 0, -34)); var v := 0.0
+		for i in 240:
+			await get_tree().process_frame; v = minf(9.0, v + .1); var was: Vector3 = c.global_position
+			if how != "still": c.rotation.y += .01 * sin(i * .05); c.rotation.z = sin(i * .9) * .012; c.position += -c.basis.z * v / 60.0 + Vector3(0, sin(i * 1.7) * .012, 0); w.player.global_transform = c.global_transform
+			if aboard: L.aboard(c)
+			var off := (w.player.global_position - was).length() if i > 0 else 0.0; jolt = maxf(jolt, off)
+			L.step(1 / 60.0)
+			var hq := c.global_transform.affine_inverse() * (L.skel.global_transform * L._headpose() * Vector3(0, 1.62, 0)); hh = maxf(hh, hq.distance_to(h0)) if h0 != Vector3.INF else 0.0; h0 = hq; var hd: Transform3D = (L.skel.global_transform * L._headpose()).affine_inverse(); for j in L._home.size(): if i > 30: lo[j] = (lo[j] as Vector3).min(hd * L._pos[j]) if lo.has(j) else hd * L._pos[j]; hi[j] = (hi[j] as Vector3).max(hd * L._pos[j]) if hi.has(j) else hd * L._pos[j]
+		for j in lo: worst = maxf(worst, lo[j].distance_to(hi[j]))
+		far[how] = worst; print("LOG head ", how, " ", hh, " most he moved in a frame ", jolt)
+	print("LOG hair strays, loose then aboard ", far); ok(far.aboard < far.still + .012, "hair stays put on a bus", far)
 func t_bump() -> void:
 	await street(); for q in w.peds: q.state = "off"; q.visible = false; q.resident = false; q.spot = -1; q.global_position = Vector3(0, -500, 0)
 	for c in w.cars: c.global_position = Vector3(0, -80, 0); c.mode = "off"

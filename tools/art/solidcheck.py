@@ -65,3 +65,7 @@ if '--fix' in sys.argv: # boxes for what is left, except what is meant to give w
             F.append([round(x, 2), round(g + top / 2, 2), round(z, 2), round(max(dw * R - .1, .1), 2), top, round(max(dh * R - .1, .1), 2)])
     json.dump(F, open(os.path.dirname(os.path.abspath(__file__)) + '/../../assets/town/firm.json', 'w'), separators=(',', ':')); print('added', len(F) - n0, 'boxes, now', len(F))
 json.dump([[float(q) for q in r[:5]] + [r[6][0][0], r[7]] for r in rows], open('/home/user/art/out/loose.json', 'w'))
+
+if os.environ.get('LOOK'): # a close look at one spot: # drawn and solid, ! drawn but not solid, . solid only
+    x, z = map(float, os.environ['LOOK'].split(',')); i, j = int((z - Z0) / R), int((x - X0) / R)
+    for a in range(i - 30, i + 30): print(''.join(' .!#'[int(solid[a, b]) + 2 * int(A[:, a, b].any())] for b in range(j - 50, j + 50)))

@@ -5,7 +5,7 @@ extends Node3D
 const GRIP := Vector3(-.036, -.088, -.012)
 const ROOM := .186 # how far out from the middle the side of a leg gets
 class Bag:
-	var n: MeshInstance3D; var side := 0; var deep := .15; var tall := .42; var a := Vector2.ZERO; var v := Vector2.ZERO; var out := 0.0; var splay := 0.0
+	var n: MeshInstance3D; var side := 0; var deep := .15; var tall := .42; var a := Vector2.ZERO; var v := Vector2.ZERO; var out := 0.0; var splay := 0.0; var firm := false; var down := Vector3.INF
 var h: Human; var bags := []; var _p := [Vector3.ZERO, Vector3.ZERO]; var _pv := [Vector3.ZERO, Vector3.ZERO]; var kind := ""; var _ac := [Vector3.ZERO, Vector3.ZERO]
 
 static func on(who: Human) -> Carry:
@@ -17,15 +17,25 @@ func show_(k: String) -> void:
 	if k == kind: return
 	kind = k; for b: Bag in bags: b.n.queue_free()
 	bags = []
-	if k.begins_with("basket:"): _add(basket(int(k.get_slice(":", 1))), 0, .27, .30)
+	if k.begins_with("basket:"): _add(basket(int(k.get_slice(":", 1))), 0, .24, .30); (bags[-1] as Bag).firm = true
 	elif k.begins_with("left:"): var l := k.get_slice(":", 1).split(","); for i in mini(l.size(), 2): _add(bag(l[i], i), 1, .15, .42); (bags[-1] as Bag).splay = i * .37
+	elif k.begins_with("down:"): # stood beside him while he sits: "down:0.45:costless,bakery" is how high the floor or seat is
+		var l := k.get_slice(":", 2).split(","); for i in l.size(): _add(bag(l[i], i), 1, .15, .42); (bags[-1] as Bag).down = Vector3(.50, float(k.get_slice(":", 1)) + .425, -.02 - .20 * i)
 	elif k.begins_with("bags:"):
 		var l := k.get_slice(":", 1).split(","); for i in l.size(): _add(bag(l[i], i), 1 - i % 2, .15, .42); (bags[-1] as Bag).splay = .37 if i > 1 else 0.0
-	if h.fing: h.fing.load_ = Vector2(1.0 if bags.any(func(b): return b.side == 0) else 0.0, 1.0 if bags.any(func(b): return b.side == 1) else 0.0)
-	if h.flex: h.flex.load_ = h.fing.load_ if h.fing else Vector2.ZERO
+	if k.begins_with("down:"):
+		if h.fing: h.fing.load_ = Vector2.ZERO
+	elif h.fing: h.fing.load_ = Vector2(1.0 if bags.any(func(b): return b.side == 0) else 0.0, 1.0 if bags.any(func(b): return b.side == 1) else 0.0)
+	if h.flex: h.flex.wide = 1.0 if k.begins_with("basket:") else 0.0; h.flex.load_ = h.fing.load_ if h.fing else Vector2.ZERO
 	_p = [Vector3.ZERO, Vector3.ZERO]
 func _add(m: MeshInstance3D, side: int, deep: float, tall: float) -> void: var b := Bag.new(); b.n = m; b.side = side; b.deep = deep; b.tall = tall; add_child(m); bags.append(b)
-func _process(d: float) -> void:
+var _due := 0.0; var _tied := false
+func _process(d: float) -> void: # hung only once the body has finished moving for this frame: the arm that is read any sooner is not yet the arm that is drawn
+	if bags.is_empty() or h == null or h.skel == null: return
+	if not _tied: _tied = true; h.skel.skeleton_updated.connect(func(): if _due > 0.0: var dd := _due; _due = 0.0; _hang(dd))
+	if _due > .12: _due = 0.0; _hang(d) # nothing moves him just now
+	_due += d
+func _hang(d: float) -> void:
 	if bags.is_empty() or h == null or h.skel == null or not is_visible_in_tree(): return
 	d = clampf(d, .001, .05); var g := h.global_transform; var inv := g.affine_inverse(); var acc := [Vector3.ZERO, Vector3.ZERO]; var at := [Vector3.ZERO, Vector3.ZERO]
 	for s in 2:
@@ -34,10 +44,12 @@ func _process(d: float) -> void:
 		else: var v: Vector3 = (p - _p[s]) / d; _ac[s] = (_ac[s] as Vector3).lerp(inv.basis * ((v - _pv[s]) / d).limit_length(14.0), 1.0 - exp(-d * 9.0)); acc[s] = _ac[s]; _pv[s] = _pv[s].lerp(v, 1.0 - exp(-d * 22.0))
 		_p[s] = p
 	for b: Bag in bags:
+		if b.down != Vector3.INF: b.n.transform = Transform3D(Basis(Vector3.UP, .2), b.down); continue
 		var L := b.tall * .72; var ac: Vector3 = acc[b.side]; var sx := 1.0 if b.side == 0 else -1.0 # his right hand is on +x
 		b.v += (-b.a * 9.8 / L - b.v * 4.2 + Vector2(ac.z, -ac.x) / L * .55) * d; b.a += b.v * d; b.a = b.a.clamp(Vector2(-.38, -.30), Vector2(.38, .30))
 		var o: Vector3 = inv * at[b.side]; var need: float = ROOM + b.deep * .5 - absf(o.x); b.out = lerpf(b.out, clampf(need / b.tall * 1.3, 0.0, .55), 1.0 - exp(-d * 18.0)) # leans away from the leg rather than through it
 		var o0 := b.out + b.splay; var rz := sx * clampf(b.a.y * sx + o0, o0, .85)
+		if b.firm: rz = clampf(b.a.y * .5, -.10, .10); o.x += sx * clampf(need, 0.0, .05) * .5
 		var low := maxf(0.0, .03 + b.tall - o.y); b.n.transform = Transform3D(Basis.from_euler(Vector3(b.a.x, 0, rz)), o + Vector3(0, low, 0)) # and never through the floor
 # ------------------------------------------------------------ what they look like
 const LOOK := {"costless": ["f4f6fa", "19808a", "c9f227"], "": ["c8a678", "8a5f38", "f4ead4"]}
@@ -66,15 +78,16 @@ static func bag(k: String, seed_ := 0) -> MeshInstance3D:
 		3: m.box(Vector3(0, -.105, .0), Vector3(.05, .06, .10), Color("c8424a")); m.ball(Vector3(0, -.110, -.075), Vector3.ONE * .032, Color("e87a30"), 10, 7)
 	return _done(m)
 static func basket(n: int) -> MeshInstance3D:
-	var m := MK.new(); var c := Color("19808a"); var y0 := -.29; var hl := .19; var hw := .125; var top := -.135; var r := RandomNumberGenerator.new(); r.seed = 5
+	var m := MK.new(); var c := Color("19808a"); var y0 := -.29; var hl := .190; var hw := .118; var top := -.125; var r := RandomNumberGenerator.new(); r.seed = 5
 	m.box(Vector3(0, y0, 0), Vector3(hw * 1.75, .010, hl * 1.80), c.darkened(.25))
 	for s: float in [-1.0, 1.0]:
-		m.box(Vector3(s * hw, top, 0), Vector3(.012, .018, hl * 2 + .012), c.lightened(.1)); m.box(Vector3(0, top, s * hl), Vector3(hw * 2, .018, .012), c.lightened(.1))
+		m.box(Vector3(s * hw, top, 0), Vector3(.022, .026, hl * 2 + .022), c.lightened(.12)); m.box(Vector3(0, top, s * hl), Vector3(hw * 2, .026, .022), c.lightened(.12)); m.box(Vector3(s * hw * .985, top - .045, 0), Vector3(.006, .066, hl * 2), c); m.box(Vector3(0, top - .045, s * hl * .985), Vector3(hw * 2, .066, .006), c)
 		for i in 9: var z := lerpf(-hl, hl, i / 8.0); m.cyl(Vector3(s * hw, top, z), Vector3(s * hw * .88, y0, z * .9), .0036, .0036, 5, c, false)
 		for i in 5: var x := lerpf(-hw, hw, i / 4.0); m.cyl(Vector3(x, top, s * hl), Vector3(x * .88, y0, s * hl * .9), .0036, .0036, 5, c, false)
 		for q: float in [.33, .66]: var y := lerpf(top, y0, q); var f := lerpf(1.0, .88, q); m.box(Vector3(s * hw * f, y, 0), Vector3(.005, .006, hl * 2 * f), c); m.box(Vector3(0, y, s * hl * f), Vector3(hw * 2 * f, .006, .005), c)
-		var pr := Vector3(s * hw, top, .0); for q in [Vector3(s * hw * .92, -.075, 0), Vector3(s * hw * .55, -.018, 0), Vector3(0, 0, 0)]: m.cyl(pr, q, .0055, .0055, 6, Color("20283c")); pr = q
-	m.cyl(Vector3(0, 0, -.045), Vector3(0, 0, .045), .010, .010, 8, Color("20283c"))
+	for s: float in [-1.0, 1.0]: # two hoops, one from each end of the rim, that meet in the fist
+		var pr := Vector3(-hw * .96, top + .004, s * hl * .52)
+		for q in [Vector3(-hw * .90, top + .055, s * hl * .44), Vector3(-hw * .55, -.030, s * .060), Vector3(-.045, -.004, s * .014), Vector3(.045, -.004, s * .014), Vector3(hw * .55, -.030, s * .060), Vector3(hw * .90, top + .055, s * hl * .44), Vector3(hw * .96, top + .004, s * hl * .52)]: m.cyl(pr, q, .0085, .0085, 8, Color("f1efe6")); m.ball(q, Vector3.ONE * .0085, Color("f1efe6"), 8, 5); pr = q
 	var C := ["e8a53a", "c8424a", "f4f4ee", "5a9a48", "7a5ab0", "e87a30", "3a7ac8", "d9a45a"]; for i in mini(n, 12):
 		var col := Color(C[(i * 5 + 1) % 8]); var x: float = [-.055, .05][i % 2] + r.randf_range(-.012, .012); var z := -.13 + (i / 2) % 3 * .125; var y := y0 + .045 + (i / 6) * .070
 		match i % 3:
@@ -102,7 +115,10 @@ static func take_back() -> String: ## somebody else has it now
 	var n: int = q.bags.size(); none(); return "the shopping" if n < 2 else "all %d bags of shopping" % n
 static func _less(d: Dictionary, id: String, n: int) -> void: if d.has(id): d[id] = int(d[id]) - n; if d[id] <= 0: d.erase(id)
 static func want(p: Player) -> String: ## what should be in his hands this minute
-	var w := p.w; if p.car or p.dead or w == null or w.rides.on or not Settle.on.is_empty(): return ""
+	var w := p.w; if p.car or p.dead or w == null: return ""
+	var bg := ",".join(PackedStringArray(haul().get("bags", []))); if bg != "" and p.h.cur == "window": return "down:.45:" + bg # on the empty seat beside him
+	if bg != "" and w.rides.on and not w.inside: return "bags:" + bg # over the handlebars
+	if w.rides.on or not Settle.on.is_empty(): return "down:0:" + bg if bg != "" and not w.rides.on and Settle.on.get("out", false) else ""
 	if w.inside and w.acts and w.acts.trade.count() > 0: return "basket:%d" % w.acts.trade.count()
 	var q := haul(); return "" if q.is_empty() or w.fighting() or w.in_home != -1 and w.burgle.is_empty() else ("left:" if p.h.held else "bags:") + ",".join(PackedStringArray(q.bags))
 ## Home. The bags go down by the door, and everything finds its shelf.

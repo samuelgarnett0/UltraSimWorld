@@ -8,7 +8,7 @@ var peds := []; var cars := []; var cops := []; var pcars := []; var parked := [
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var raid: Raid; var rides: Rides; var chained: Chained; var aim := Aim.new()
 var gulls: Gulls
 var life: Life
-var birds: Birds
+var birds: Birds; var clatter: Clatter
 var drift: Drift
 var slowest := ["", 0.0] # which job took longest lately, for the hitch test
 var ctx_t := 0.0; var pace: Pace; static var sk := 1.0 # how much of this frame the present step covers
@@ -20,7 +20,7 @@ func build() -> void:
 	aim.w = self; player = Player.new(); player.w = self; add_child(player); player.dress(); acts = Acts.new(); acts.w = self; add_child(acts)
 	var so := Soles.new(); add_child(so); so.setup(self)
 	rides = Rides.new(); rides.w = self; add_child(rides); rides.visible = false
-	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
+	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); clatter = Clatter.new(self); add_child(clatter); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
 
 func populate(step := Callable()) -> void:
@@ -311,6 +311,7 @@ func enter(c: Car, quiet := false) -> void:
 	UI.pad.tip("Right thumb: GO and STOP. Left thumb steers.", 4) if not G.s.flags.has("drove") else null; G.s.flags.drove = true
 func _sat(c: Car) -> void: # him, in the driving seat
 	var x := c.body.global_transform * c.seat(); player.global_transform = Transform3D(Basis(x.basis.get_rotation_quaternion()), x.origin); player.scale = Vector3.ONE * .9
+	if player.h is Hero: (player.h as Hero).locks.aboard(c.body)
 func leave_car(at := Vector3.INF) -> void:
 	var c := player.car
 	if c == null: return
@@ -325,6 +326,7 @@ func _drive(dt: float) -> void:
 	if c.bump > .05: Au.play("step", .55, linear_to_db(clampf(c.bump * 5.0, .1, 1))); kick(clampf(c.bump * .5, 0, .12)); c.speed *= 1.0 - clampf(c.bump * .30, 0, .12)
 	if imp > 3.0:
 		for q in cars: if q.mode == "traffic" and q.shaken < 3.0 and q.global_position.distance_to(c.global_position) < 6.5: q.bumped(q.global_position - c.global_position, imp); bark(q, SHUNT.pick_random(), 2.6); break
+	if imp > 1.2: var fd := -c.global_basis.z * signf(c.speed if absf(c.speed) > .1 else 1.0); for sx in [-.6, 0.0, .6]: clatter.hit(c.global_position + fd * 2.3 + c.global_basis.x * sx, fd, maxf(imp, 5.0))
 	if imp > 5: birds.startle(c.global_position, 25.0)
 	if imp > 5: kick(clampf(imp * .02, .05, .4)); Au.play("crash", 1.0, linear_to_db(clampf(imp / 18.0, .2, 1)))
 	if imp > 14: player.hurt(imp * .5, c.global_position)

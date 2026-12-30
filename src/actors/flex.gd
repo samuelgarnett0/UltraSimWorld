@@ -61,7 +61,7 @@ func _step(i: int) -> Vector3: # how far foot i is from where the clip wants it,
 	return h.global_basis.orthonormalized().inverse() * (st.w * (at - st.d * _ease(t))) + Vector3(0, up, 0)
 func land(v: float) -> void: dip_v -= clampf(v * .22, .3, 2.2); act("land", clampf(v / 9.0, .3, 1.0))
 
-var load_ := Vector2.ZERO; var _lw := Vector2.ZERO
+var load_ := Vector2.ZERO; var _lw := Vector2.ZERO; var wide := 0.0 # something stiff in the hand is held clear of the leg
 const LOADED := ["idle", "walk", "run", "sprint", "sneak", "walk_limp", "talk"]
 func _process_modification() -> void:
 	var s := get_skeleton(); if s == null or h == null: return
@@ -80,7 +80,7 @@ func _process_modification() -> void:
 	else: _lw.x = move_toward(_lw.x, 0.0, dt * 5.0)
 	if load_.y > 0.0 and h.cur in LOADED: _lw.y = move_toward(_lw.y, 1.0, dt * 4.0)
 	else: _lw.y = move_toward(_lw.y, 0.0, dt * 5.0)
-	if _lw.x > 0.0: _to(s, 5, Vector3(.02 + sin(_t * 1.1) * .01, 0, -.02), .84 * _lw.x); _to(s, 6, Vector3(.13, 0, 0), .86 * _lw.x); _to(s, 7, Vector3.ZERO, .8 * _lw.x) # a full hand hangs: it does not swing
+	if _lw.x > 0.0: _to(s, 5, Vector3(.02 + sin(_t * 1.1) * .01, 0, -.02 + .20 * wide), .84 * _lw.x); _to(s, 6, Vector3(.13, 0, 0), .86 * _lw.x); _to(s, 7, Vector3.ZERO, .8 * _lw.x) # a full hand hangs: it does not swing
 	if _lw.y > 0.0: _to(s, 8, Vector3(.02 + sin(_t * 1.1) * .01, 0, .02), .84 * _lw.y); _to(s, 9, Vector3(.13, 0, 0), .86 * _lw.y); _to(s, 10, Vector3.ZERO, .8 * _lw.y)
 	# ---- gestures
 	var i := 0
