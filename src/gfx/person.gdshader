@@ -11,6 +11,8 @@ uniform vec2 top_pat = vec2(0.0, 1.0); // printed or woven pattern: kind, size
 uniform vec2 leg_pat = vec2(0.0, 1.0);
 uniform vec4 top_print : source_color = vec4(1.0);
 uniform vec4 leg_print : source_color = vec4(1.0);
+uniform vec4 sock : source_color = vec4(1.0, 1.0, 1.0, 0.0); // pulled up to the knee, when there are any
+uniform vec4 sock_top : source_color = vec4(1.0);
 uniform float shade = 0.0; // 1 when something stands between the person and the sun
 uniform vec4 flash : source_color = vec4(0.0);
 varying flat vec4 slot;
@@ -99,6 +101,9 @@ void fragment() {
 		c = mix(c, vec3(0.95, 0.98, 1.0) * mix(1.0, 0.35, night), smoothstep(0.35, 0.40, r.y) * 0.75);
 	} else if (kind == 4.0) { // spectacle lens
 		float q = UV.x * 0.62 + UV.y * 0.78; if (!(abs(q - 0.42) < 0.10 || abs(q - 0.64) < 0.035) || length(UV) > 0.86) discard;
+	} else if (kind == 1.0 && layer < 30.5 && sock.a > 0.5 && UV.y < 0.475 && layer != 26.0) { // football socks
+		float y = UV.y, fy = fwidth(y) + 0.0006; c = mix(sock.rgb, sock_top.rgb, max(smoothstep(0.442 - fy, 0.442 + fy, y), smoothstep(0.012 + fy, 0.012 - fy, abs(y - 0.408)))); c *= 1.0 - 0.45 * smoothstep(0.468, 0.475, y); c *= 1.0 + (band(UV.x * 160.0, 0.25) - 0.5) * 0.10 * smoothstep(0.6, 0.2, fwidth(UV.x * 160.0)); c *= 1.0 - 0.10 * smoothstep(0.35, 0.65, vn(vec2(UV.x * 9.0, y * 42.0))) * smoothstep(0.24, 0.10, y);
+		k -= (1.0 - ao) * 0.30; float f = form(k, 0.02, 0.80); e = rim(c, wn, K, nv, ao); c = cloth_tone(c, f);
 	} else if (kind == 1.0) { // skin, with the shadow the head throws on the neck
 		c = min(c * vec3(1.055, 1.10, 1.18), vec3(1.0)); if (layer > 30.5) { c = nails(c, UV, varnish); cast = 0.0; } else if (layer < 25.5) { float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0; cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09); }
 		k = min(k - 0.10, layer > 30.5 ? 1.0 : (ao - 0.50) * 1.4); k = mix(k, min(k, -0.35), cast); float w = fwidth(k) * 0.8 + 0.012; float ed = smoothstep(-w * 2.0 - 0.012, 0.0, k) * (1.0 - smoothstep(0.0, w * 2.0 + 0.012, k)); e = rim(c, wn, K, nv, ao) * 0.35; c = skin_flat(c, smoothstep(-w, w, k), ed * 0.55); if (layer == 26.0) c = mix(c, c * vec3(0.30, 0.16, 0.13), footlines(vec3(UV.x, UV2.y, UV.y), nv));

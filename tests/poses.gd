@@ -2,7 +2,8 @@ extends Node3D
 ## Aethel alone, through a clip: one row per clip, evenly spaced moments. C = clip,clip  N = moments  Y = turn  CAM = distance,height,fov
 func E(n: String, d: String) -> String: return OS.get_environment(n) if OS.has_environment(n) else d
 func her() -> Dictionary:
-	var l := Look.lead(int(E("SEX", "0"))); for q in E("WEAR", "").split(",", false): l.fit[q.split(":")[0]] = int(q.split(":")[1])
+	var l := Look.lead(int(E("SEX", "0"))); if not l.has("fit"): l.fit = {}
+	for q in E("WEAR", "").split(",", false): l.fit[q.split(":")[0]] = int(q.split(":")[1])
 	return l
 func _ready() -> void:
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA; var sky := DayNight.new(); add_child(sky); sky.apply(14.0, Vector3.ZERO)

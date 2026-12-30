@@ -236,6 +236,12 @@ const SHORT := {shorts = .765, mini = .715, pleat = .705} # where hers end
 static func lower(legs: String, shoes: String, sex := 1) -> ArrayMesh:
 	if man.is_empty(): _open()
 	var am := ArrayMesh.new(); var parts := []; var bare := []; var sf := "_f0" if sex == 1 else "_m0"
+	if legs == "shorts" and sex == 0: # his own legs, from inside the hem down into the shoe
+		var p := part("skin_m0"); var o := PackedInt32Array()
+		for i in range(0, p.I.size(), 3):
+			var hi := maxf(p.V[p.I[i]].y, maxf(p.V[p.I[i + 1]].y, p.V[p.I[i + 2]].y))
+			if hi < .60 and hi > .075: o.append_array([p.I[i], p.I[i + 1], p.I[i + 2]])
+		bare.append([p, p.V, o, {}])
 	if legs != "" and sex == 0: var g := part(legs + sf); parts.append([g, _under(g, g.V, .94), g.I, far(legs + sf, PackedInt32Array(), 0)])
 	if legs != "" and sex == 1:
 		var p := part("feet_%s_f0" % shoes if shoes in OPEN else "barelegs_f0"); var lo: float = INF; var g0 := part(legs + "_f0"); for v: Vector3 in g0.V: lo = minf(lo, v.y)

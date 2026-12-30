@@ -6,17 +6,17 @@
 - [~] No clipping: [x] chairs, sofas, benches, bed edge, carried things · [ ] hand through brick phone, phone in bed, climbing, windows
 ## 2 Movement and controls
 - [x] Brick phone grip low on the phone · [x] into bed, phone in bed, then sleep · [x] bike: button name, faster, steering before leaning · [x] garden jobs differ
-- [ ] Full control in shops, tap people and shelves · [ ] controller support with automatic targets · [x] crouch anywhere · [x] leave by door or window whichever way in · [x] carried things seen on him
+- [ ] Full control in shops, tap people and shelves · [x] controller support with automatic targets · [x] crouch anywhere · [x] leave by door or window whichever way in · [x] carried things seen on him
 ## 3 Screen and phones
 - [x] Minimap top left, tilted 3D, zoomed out, long press zoom, cash and date line, compass option, matches the phone · [x] shop menus · [x] six phones, battery, saver mode, plain settings · [x] bus times, job board, scores and tables, art shop when flat
 ## 4 Look of things
-- [ ] Own texture for every item on shelves · [ ] bottles with moving liquid · [x] aisle signs · Outside art: show sources and options first, always
+- [x] Own texture for every item on shelves · [ ] bottles with moving liquid · [x] aisle signs · Outside art: show sources and options first, always
 ## 5 People
 - [ ] 500+ named, none alike, saved by seed · [ ] police are named people with homes and shifts · [ ] uniforms on shift, own clothes off · [ ] stories, families, routines · [ ] faces and expressions · [~] conversations that react and never assume a past · [ ] local reputation and gossip
 ## 6 World and shops
 - [x] Flats: lobby and staircase · [ ] country lanes, alleyways, bridges, underground, roundabouts, Weymouth layout
 - [ ] Only chains repeat · [x] somebody always on the till · [ ] supermarket layout · [ ] back rooms, offices, upstairs · [ ] distractions · [ ] open doors and windows look open · [x] gardens: they notice; not in two places at once
-- [x] Shampoo is not food · [ ] baskets, carrying, stealing anywhere · [x] shopping bags · [x] muggings · [ ] weather matters · [ ] timetables · [ ] bookmaker, launderette, pawn shop, car boot sale
+- [x] Shampoo is not food · [ ] baskets, carrying, stealing anywhere · [x] shopping bags · [x] muggings · [ ] weather matters · [x] timetables · [ ] bookmaker, launderette, pawn shop, car boot sale
 ## 7 Crime
 - [ ] Easier tutorial, obvious fences · [x] face coverings · [x] police travel, climb, follow indoors, fair chases · [ ] dirty money loop
 ## 8 Casino, fruit machines, arcade (HIGH)
@@ -24,13 +24,13 @@
 - [x] Big casino, VIP · [x] roulette, blackjack, poker, craps, baccarat · [x] video versions, keno · [x] multi-game machines by brand · [x] quiz machine · [x] bingo · [x] change machine
 - [x] 2p and 10p pushers, ticket machines, prize counter, claw, pool, darts, air hockey, linked racers, hoops, pinball, punch bag, lane roller, VR darts, VR sword, shooter, dance, guitar, whack-a-mole, retro cabinets
 ## 9 Mini-games
-- [ ] In the game's own 3D · [ ] hotwiring minimal · [ ] workouts · [ ] painting: guided and freehand, gallery, online, car boot, stall
+- [ ] In the game's own 3D · [x] hotwiring minimal · [ ] workouts · [~] painting: guided and freehand, gallery, online, stall (car boot to come)
 ## 10 Sport
-- [ ] Football, rugby, cricket, golf, played as him (user, 30 Dec: rugby and cricket, no American football) · [ ] eSports · [ ] player or manager · [ ] teammates and fans · [ ] watching and ball knowledge
+- [ ] Football, rugby, cricket, golf, played as him (user, 30 Dec: rugby and cricket, no American football) · [ ] eSports · [ ] player or manager · [ ] teammates and fans · [x] watching and ball knowledge
 ## 11 Skills and work
-- [~] Skills to 99 · [ ] exact skills (each instrument, singing, comedy, painting…) · [ ] ability tree for each · [ ] agency shifts · [ ] careers and promotions · [ ] fame
+- [~] Skills to 99 · [x] exact skills (each instrument, singing, comedy, painting…) · [ ] ability tree for each · [x] agency shifts · [ ] careers and promotions · [~] fame
 ## 12 Living
-- [x] Rent, gas, electric · [x] cut-offs, public charging · [x] eviction, sleeping rough · [x] camping shop · [ ] camper vans, holiday parks with clubhouse and stage
+- [x] Rent, gas, electric · [x] cut-offs, public charging · [x] eviction, sleeping rough · [x] camping shop · [x] camper vans, holiday parks with clubhouse and stage
 
 ## Fruit machines and tables, second round (user, 30 Dec)
 - [x] High roller tables
@@ -53,5 +53,7 @@
 - [x] The easel: block in a view of the town (eight of them), or paint freehand; sell online, or to Cordelia at the gallery; Art skill
 - [x] Agency shifts: three a day, one can be covered
 - [x] Feet stand on the floor, not 2 cm into it
-- [ ] Hang your own paintings at home; sell them at a stall
-- [ ] Play the sports yourself, with kit; music, singing and comedy; gigs
+- [x] Hang your own paintings at home; sell them at a stall
+- [ ] Play the sports yourself, with kit
+- [x] Music, singing and comedy; gigs; busking; fame
+- [x] Townsfolk: long hair over the coat, bag straps that touch, clean cuffs

@@ -168,7 +168,7 @@ func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
 		for q in SKIRT: _low_skin.add_bind(_ix[q[0]], Transform3D(Basis(), q[1]).affine_inverse())
 	low.skin = _low_skin if sex == 1 else People.skin(0, Vector4.ONE); low.visible = true
 	var skin := Color(SKIN_LEG) if not L.has("tights") else Color(L.tights); var sh := Color(cs[5]) if shoes != "" else Color.WHITE; var leg := Color(cs[4]); var pr: Array = L.get("print", [0, 1.0, "ffffff"])
-	for bd: ShaderMaterial in lows: bd.set_shader_parameter("pal", PackedColorArray([leg, leg.lightened(.25), Color("f1ece0"), Color("20202e"), Color("a9afbd"), leg, sh, sh.lightened(.12), leg, skin, skin, Color("cfe6f2")])); bd.set_shader_parameter("leg_pat", Vector2(pr[0], pr[1])); bd.set_shader_parameter("leg_print", Color(pr[2]))
+	for bd: ShaderMaterial in lows: bd.set_shader_parameter("pal", PackedColorArray([leg, leg.lightened(.25), Color("f1ece0"), Color("20202e"), Color("a9afbd"), leg, sh, sh.lightened(.12), leg, skin, skin, Color("cfe6f2")])); bd.set_shader_parameter("leg_pat", Vector2(pr[0], pr[1])); bd.set_shader_parameter("leg_print", Color(pr[2])); bd.set_shader_parameter("sock", Color(L.sock[0]) if L.has("sock") else Color(1, 1, 1, 0)); bd.set_shader_parameter("sock_top", Color(L.sock[1] if L.has("sock") else "ffffff"))
 ## The same for a work tabard or a pyjama top, over his own two hands and neck.
 func _topped() -> bool: return Look.FIT.jacket[int(look.get("fit", {}).get("jacket", 0)) % Look.FIT.jacket.size()].size() > 4 # nothing with a pocket in it for that hand
 var ups: Array[ShaderMaterial] = []; var up: MeshInstance3D; static var _upm := {}

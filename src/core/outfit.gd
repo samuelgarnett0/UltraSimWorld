@@ -4,7 +4,7 @@ extends RefCounted
 ## G.s.worn = {on, own = the parts of their own outfit, dirt = {own, work, pjs: 0 to 100}, wet = {set: when it is dry}}. What is worn now is always G.s.look.fit
 const PARTS := ["jacket", "trim", "tee", "trousers", "trainers", "bag"]
 const WORK := {retail = ["Work tabard", "Your Fresh & Save tabard"], kitchen = ["Chip shop polo", "Your chip shop polo. It knows what you did"], health = ["Hospital polo", "Your hospital polo"], docks = ["Dockers' hi-vis", "Your hi-vis"], tech = ["", ""], law = ["Office blazer", "Your one good blazer"]}
-const NAMES := {own = "your clothes", work = "your uniform", pjs = "your pyjamas"}
+const NAMES := {own = "your clothes", work = "your uniform", pjs = "your pyjamas", foot = "your football kit", rug = "your rugby kit", cric = "your cricket whites", golf = "your golf things"}
 const SMELLS := 60.0
 static func up(t: String) -> String: return t.left(1).to_upper() + t.substr(1)
 static func kit() -> Dictionary:
@@ -23,7 +23,12 @@ static func parts(k: String) -> Dictionary:
 	match k:
 		"work": return {jacket = find("jacket", WORK[G.s.job.id][0]), bag = 1, trousers = own_part("trousers") if she else 0, trainers = own_part("trainers")}
 		"pjs": return {jacket = find("jacket", "Pyjama top"), bag = 1, trousers = find("trousers", "Pyjama bottoms"), trainers = find("trainers", "Sliders and socks")}
+		"foot": return _kit("Anchors shirt", "Anchors shorts", "Black")
+		"rug": return _kit("Breakers shirt", "Breakers shorts", "Black")
+		"cric": return _kit("Cricket whites", "Cricket trousers", "White")
+		"golf": return _kit("Golf polo", "Cricket trousers", "White")
 	return kit().own.duplicate()
+static func _kit(a: String, b: String, c: String) -> Dictionary: return {jacket = find("jacket", a), bag = 1, trousers = find("trousers", b), trainers = find("trainers", c)}
 static func own_part(p: String) -> int:
 	if on() == "own": return int(G.s.look.get("fit", {}).get(p, 0))
 	return int(kit().own.get(p, 0))
