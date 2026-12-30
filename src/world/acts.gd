@@ -84,7 +84,7 @@ func _do(act: String, d) -> void:
 		"library": await study("library")
 		"homestudy": await study("home", a)
 		"casino": await Casino.play(a)
-		"cab": await coin(a)
+		"cab": await coin(a, p[2] if p.size() > 2 else "")
 		"sight": await Sights.go(w, a)
 		"prizes": await Cabinet.desk()
 		"cage": await cage()
@@ -345,9 +345,12 @@ func feet_up(what: String) -> void:
 	var f: Array = DB.FURN.get(Settle.on.get("item", ""), DB.FURN.sofa)
 	if what == "nap": await UI.pass_time("Twenty minutes. Honest", 60, {energy = 9.0}); return
 	G.s.needs.fun = minf(100, G.s.needs.fun + 14 + f[5] * .7); await UI.pass_time("Whatever's on" if what == "telly" else "Doing nothing, beautifully", 60, {fun = 9.0 if what == "telly" else 6.0, energy = 1.5})
-func coin(k: String) -> void: ## stands at it properly, then the screen fills with it
+func coin(k: String, games := "") -> void: ## stands at it properly, then the screen fills with it
 	var p := w.player; if k == "video": k = Cabinet.pick()
-	p.h.play("use"); await Cabinet.play(k, w.in_home != -1); p.h.play("idle")
+	p.h.play("use"); if w.in_home == -1: G.save()
+	if k == "fruit": await Fruity.play(Array(games.split("+")) if games != "" else ["mackerel"], w)
+	else: await Cabinet.play(k, w.in_home != -1)
+	p.h.play("idle")
 func relax(item: String) -> void:
 	var f: Array = DB.FURN[item]; if Folk.perk("artist"): G.s.needs.fun = minf(100, G.s.needs.fun + 6)
 	if item in ["console", "pinball"]: await coin("pin" if item == "pinball" else "video"); return
