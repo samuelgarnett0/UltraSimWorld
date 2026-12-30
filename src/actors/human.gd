@@ -81,6 +81,7 @@ func _dress() -> void:
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if lod > 0 and i == mi.mesh.get_surface_count() - 1 else body)
 	body.set_shader_parameter("pal", People.palette(look)); body.set_shader_parameter("capped", 1.0 if look.hat > 0 else 0.0)
 	body.set_shader_parameter("sock", Color(look.sock[0]) if look.has("sock") else Color(1, 1, 1, 0)); if look.has("sock"): body.set_shader_parameter("sock_top", Color(look.sock[1]))
+	if look.top is int and look.top == 10: body.set_shader_parameter("num", float(look.get("num", 2 + absi(hash(str(look.get("hair", 0)) + str(look.get("skin", 0)) + str(look.top_col))) % 21))); body.set_shader_parameter("num_col", Color(look.get("num_col", "f4f4f0")))
 	for q in [["top_pat", "top_print"], ["leg_pat", "leg_print"]]: var pt: Array = look.get(q[0], [0, 1.0, "ffffff"]); body.set_shader_parameter(q[0], Vector2(pt[0], pt[1])); body.set_shader_parameter(q[1], Color(pt[2])) # [kind, size, colour]
 	_style_face(); _scale()
 

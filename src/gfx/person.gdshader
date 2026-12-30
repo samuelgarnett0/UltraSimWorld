@@ -15,6 +15,10 @@ uniform vec4 sock : source_color = vec4(1.0, 1.0, 1.0, 0.0); // pulled up to the
 uniform vec4 sock_top : source_color = vec4(1.0);
 uniform float shade = 0.0; // 1 when something stands between the person and the sun
 uniform vec4 flash : source_color = vec4(0.0);
+uniform float num = 0.0; // on the back of a football shirt; over 100 it's a real kit, so the shirt's own stripes come off
+uniform vec4 num_col : source_color = vec4(1.0);
+const int DIG[10] = {31599, 11415, 29671, 29647, 23497, 31183, 31215, 29257, 31727, 31695};
+float digit(vec2 q, int n) { return q.x < 0.0 || q.x >= 1.0 || q.y < 0.0 || q.y >= 1.0 ? 0.0 : float((DIG[n] >> (14 - int(q.y * 5.0) * 3 - int(q.x * 3.0))) & 1); }
 varying flat vec4 slot;
 varying flat float kind;
 varying flat float layer;
@@ -66,9 +70,15 @@ void fragment() {
 		vec2 u = UV * cut;
 		if (slot.r < 0.5 && top_pat.x > 0.5) c = printed(c, u, top_pat.x, top_pat.y, top_print.rgb);
 		else if (slot.r > 4.5 && slot.r < 5.5 && leg_pat.x > 0.5) c = printed(c, u, leg_pat.x, leg_pat.y, leg_print.rgb);
-		vec3 m = texture(wear, vec3(UV, layer)).rgb;
+		vec3 m = texture(wear, vec3(UV, layer)).rgb; float nb = 0.0;
+		if (layer == 10.0 && slot.r < 0.5 && UV.y < 0.672) {
+			if (num > 99.5) m.r = 0.0;
+			float x = -(UV.x > 0.5 ? UV.x - 0.9707 : UV.x) * 1024.0; float y = (UV.y * 1024.0 - 268.0) / 220.0;
+			if (abs(x) < 90.0 && UV.y > 0.275 && UV.y < 0.43) m.b = 0.0;
+			if (abs(x) < 130.0 && y > -0.1 && y < 1.1) { int n = int(mod(num, 100.0) + 0.5); if (n > 9) nb = max(digit(vec2((x + 122.0) / 114.0, y), n / 10), digit(vec2((x - 8.0) / 114.0, y), n % 10)); else if (n > 0) nb = digit(vec2((x + 60.0) / 120.0, y), n); }
+		}
 		c = mix(c, pal[int(slot.g)].rgb, smoothstep(0.35, 0.65, m.r));
-		c = mix(c, pal[int(slot.a)].rgb, smoothstep(0.35, 0.65, m.b));
+		c = mix(mix(c, pal[int(slot.a)].rgb, smoothstep(0.35, 0.65, m.b)), num_col.rgb, nb);
 		float g = m.g * 2.0;
 		c = g < 1.0 ? c * mix(vec3(0.13, 0.13, 0.19), vec3(1.0), g) : mix(c, c * 1.35 + 0.07, g - 1.0);
 		vec2 w = u * 900.0; float px = max(length(dFdx(w)), length(dFdy(w))); c *= 1.0 + (abs(fract(w.x + w.y * 0.6) - 0.5) * 2.0 - 0.5) * 0.07 * (1.0 - smoothstep(0.15, 0.45, px)); // twill, gone before it can shimmer

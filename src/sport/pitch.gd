@@ -544,6 +544,8 @@ static func look(r: RandomNumberGenerator, kit: Dictionary, n: int, gk: bool, se
 	var l := Look.random(r); l.sex = sex; if sex == 0 and l.hair in [7, 8, 9, 10, 11, 12, 17, 19, 20, 23]: l.hair = [1, 2, 3, 5, 14, 16, 18, 21][r.randi() % 8]
 	l.old = false; l.years = minf(l.get("years", 0.0), .2); if l.hair_col in [9, 10]: l.hair_col = 1
 	l.weight = r.randf() * .22; l.muscle = r.randf_range(.25, .6); l.hat = 0; l.glasses = 0; l.bag = ""; l.makeup = 0; l.top = 10; l.legs = 3; l.shoes = 0; l.top_col = kit.a if not gk else kit.get("k", "c6d83c"); l.top_col2 = kit.b if not gk else "23262e"; l.legs_col = kit.c if not gk else "23262e"; l.shoes_col = [0, 1, 21, 20, 22, 25][r.randi() % 6]; l.sock = [kit.s if not gk else kit.get("k", "c6d83c"), kit.b if not gk else "23262e"]
-	l.top_pat = [0, 1.0, "ffffff"] if gk or int(kit.get("pat", 0)) == 0 else [kit.pat, kit.get("size", 26.0), kit.b]; l.leg_pat = [0, 1.0, "ffffff"]; l.num = n; return l
+	l.top_pat = [0, 1.0, "ffffff"] if gk or int(kit.get("pat", 0)) == 0 else [kit.pat, kit.get("size", 26.0), kit.b]; l.leg_pat = [0, 1.0, "ffffff"]; l.num = 100 + n
+	var lum := Color(str(l.top_col)).get_luminance(); if l.top_pat[0] > 0: lum = (lum + Color(kit.b).get_luminance()) * .5
+	l.num_col = "14182a" if lum > .52 else "f6f6f2"; return l
 func rates() -> void: ## marks out of ten
 	for p: P in all: p.rate = clampf(p.rate + p.pc * .025 - (p.pt - p.pc) * .03 + p.tk * .07 + p.sv * .22 + p.sh * .04 - (.12 * score[1 - p.side] if p.role in ["d", "k"] else 0.0) + (.5 if score[1 - p.side] == 0 and p.role in ["d", "k"] else 0.0) + (.4 if winner() == p.side else 0.0), 3.0, 10.0)
