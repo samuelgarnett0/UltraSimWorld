@@ -40,7 +40,7 @@ static func build(m: String) -> Node3D:
 	else: l.append(["goods", m, 0.0])
 	for q in l:
 		if Street._index(q[0]).man.get(q[1]) == null: push_warning("no model for " + str(q[1])); q[0] = "goods"; q[1] = "fixit"
-		var i := MeshInstance3D.new(); i.mesh = Street.mesh(q[0], q[1]); i.position.x = q[2]; n.add_child(i)
+		var i := MeshInstance3D.new(); i.mesh = Street.mesh(q[0], q[1]); i.position.x = q[2]; n.add_child(i); i.rotation.y = PI / 2 if q[1] == "bread" else 0.0 # a loaf is read from the side
 		if q[0] == "rooms": for s in i.mesh.get_surface_count(): if i.mesh.surface_get_material(s) == Mats.named("street"): i.set_surface_override_material(s, paint())
 	return n
 static func box(n: Node3D) -> AABB: ## of everything inside, in n's own space
@@ -55,7 +55,7 @@ signal chose(i: int)
 var rack: Node3D; var racking := false; var cells := []; var row := 0.0; var row_to := 0.0; var rows := 0; var dragged := 0.0; var cols := 4; var still := 0; const CW := .62; const CH := .66
 static func rackable(its: Array) -> bool: return its.size() >= 4 and its.all(func(q): return str(q.get("m", "")) != "" and not str(q.get("m", "")).get_slice(":", 0) in ["f", "car", "bike"])
 static func _flat(c: Color) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = c; m.roughness = 1.0; m.metallic_specular = 0.0; m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON; return m
-const FIN := {wood = ["6b452e", "b98a5c", "f2e6cc"], fridge = ["cfe0ea", "f6fafc", "d9ecf4"], dark = ["18222f", "2c3c4e", "bfeaf2"], white = ["dce6e4", "fbfcfa", "ffffff"], steel = ["6d5a4c", "b9c2c7", "f3dfae"], paint = ["3f6a78", "e2d3b4", "f6f1e4"]} # back, boards, price strip
+const FIN := {wood = ["6b452e", "b98a5c", "f2e6cc"], fridge = ["6f9fb8", "c4d8e2", "eef8fc"], dark = ["18222f", "2c3c4e", "bfeaf2"], white = ["6c98a8", "c2d2d6", "f4f8f8"], steel = ["6d5a4c", "b9c2c7", "f3dfae"], paint = ["3f6a78", "e2d3b4", "f6f1e4"]} # back, boards, price strip
 static func finish(k: String) -> String:
 	for q in [["dark", "vape offie club music arcade tech phones mobile"], ["white", "costless chemist sweets icecream pharmacy hospital vet whitegoods"], ["steel", "chippy kebab curry pizza cafe pub kipper kiosk butcher"], ["paint", "charity books news flowers surf pets toys"]]: if k in (q[1] as String).split(" "): return q[0]
 	return "wood"
