@@ -75,7 +75,7 @@ static func run(w: World, a: String) -> void:
 	match a:
 		"post":
 			p.h.play("use", 1.0, true); await w.get_tree().create_timer(.6).timeout
-			if int(G.s.flags.get("post", 0)) == d: await UI.note("Your box", "Empty. You looked already today."); return
+			if int(G.s.flags.get("post", 0)) == d: await UI.note("Your box", ["Empty. You looked already today.", "Still empty. You check the one next to it. Also empty.", "Nothing. You close it gently, as if that helps."].pick_random()); return
 			G.s.flags.post = d; await UI.note("The post", POST[d % POST.size()])
 		"notice": await UI.note("The notice board", NOTICES[(d + int(G.h() / 6.0)) % NOTICES.size()])
 		"lift": p.h.play("use", 1.0, true); Au.play("no"); await UI.note("The lift", "Something in the shaft goes clunk, thinks about it, and stops. Stairs, then.")

@@ -59,7 +59,7 @@ func fit() -> void:
 func buttons() -> Array: # [id, centre, radius, icon, name under it]
 	var s := size; var m := UI.margin(); var k := _k; var r := Vector2(s.x - m + 4.0, s.y - 30.0); var o := []; var ph := ["phone", Vector2(s.x - m - 24, 50), 25, "phone", ""]; var w: Node = G.world
 	if mode == "foot":
-		if w and w.inside: return [ph]
+		if w and w.inside: return [ph, ["sneak", r + Vector2(-50, -52) * k, 42 * k, "sneak", "CROUCH"]]
 		var pl: Player = w.player if w else null; var wall: Dictionary = pl.ahead if pl else {}; var hot: bool = w != null and w.live and w.fighting()
 		o = [["run", r + Vector2(-60, -66) * k, 52 * k, "run", "RUN"], ["jump", r + Vector2(-66, -182) * k, 42 * k, "jump" if wall.is_empty() else "climb", "JUMP" if wall.is_empty() else ("CLIMB" if wall.top > 1.15 else "HOP OVER")], ["sneak", r + Vector2(-172, -158) * k, 40 * k, "sneak", "CROUCH"]]
 		if hot or G.s.weapon != "" or (w and w.aim.on is Ped and not w.aim.on.cop): o.append(["attack", r + Vector2(-172, -54) * k, 43 * k, {"": "hit", "bat": "bat", "crowbar": "bar", "knife": "knife", "pistol": "gun"}.get(G.s.weapon, "hit"), {"pistol": "SHOOT", "": "HIT"}.get(G.s.weapon, "SWING")])
@@ -74,7 +74,7 @@ func _weapons() -> Array: return ["bat", "crowbar", "knife", "pistol"].filter(fu
 var born := {}; var tapped := ""; var tap_t := 0.0
 func ctx_rect(i: int) -> Rect2:
 	var k := _k; var big := i == 0; var c: Dictionary = ctx[i]; var h := (66.0 if big else 50.0) * k; var w := maxf(_w(UI.F_TITLE, str(c.label), int((29 if big else 22) * k)), _w(UI.F_BODY, str(c.get("sub", "")), int(16 * k))) + (h + 46.0 * k)
-	var base := size.y - (30.0 if (G.world and G.world.inside) else 30.0 + 238.0 * k); var y := base - 66.0 * k - (0.0 if big else 8.0 * k + (i - 1) * 56.0 * k + 50.0 * k); return Rect2(size.x - UI.margin() - w, y, w, h)
+	var base := size.y - 30.0 + (112.0 if G.world and G.world.inside else 238.0) * k; var y := base - 66.0 * k - (0.0 if big else 8.0 * k + (i - 1) * 56.0 * k + 50.0 * k); return Rect2(size.x - UI.margin() - w, y, w, h)
 func _ctx_draw() -> void:
 	for i in ctx.size():
 		var c: Dictionary = ctx[i]; var id := str(c.label); if not born.has(id): born[id] = t

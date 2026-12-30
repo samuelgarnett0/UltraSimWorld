@@ -403,7 +403,7 @@ func bets() -> void:
 		if win == i: G.earn(st[j] * l[i][1]); Au.play("good"); await UI.splash(l[i][0], "Wins by a nose. %s back" % G.gbp(st[j] * l[i][1]), UI.TEAL, 1.8)
 		else: UI.toast("%s wins it. Yours is still thinking about the first fence." % l[win][0], UI.CORAL)
 func scrabble() -> void:
-	if int(G.s.flags.get("scrab", -9)) == int(G.s.day): UI.toast("Dust. You've had a look already today.", UI.MUTE); return
+	if int(G.s.flags.get("scrab", -9)) == int(G.s.day): await UI.pass_time("Another look behind the boxes", 5); UI.toast(["Dust, and a spider who pays no rent.", "A pen. It doesn't work. You put it back.", "Nothing new since this morning.", "One glove. Always the one."].pick_random(), UI.MUTE); return
 	G.s.flags.scrab = int(G.s.day); await UI.pass_time("Looking behind the boxes", 10)
 	match randi() % 5:
 		0: G.earn(randi_range(2, 14)); UI.toast("Loose change down the skirting board.", UI.TEAL)

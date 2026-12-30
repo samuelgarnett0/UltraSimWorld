@@ -538,7 +538,7 @@ func hours(k: String) -> String:
 	var a: Array = hrs(k); var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
 	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
 	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
-const ICON := {catch = "cash", fish = "relax", touch = "relax", biketake = "bike", bikecut = "wrench", bikepick = "lock", bikelook = "lock", bikeback = "bike", bikelenny = "bike", lotcar = "car", swapcar = "car", sight = "people", exit = "exit", cabin = "car", fixer = "wrench", petrol = "car", cab = "relax", prizes = "shop", hearing = "law", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
+const ICON := {catch = "cash", fish = "relax", touch = "relax", biketake = "bike", bikecut = "wrench", bikepick = "lock", bikelook = "lock", bikeback = "bike", bikelenny = "bike", lotcar = "car", swapcar = "car", sight = "people", exit = "exit", exitwin = "climb", cabin = "car", fixer = "wrench", petrol = "car", cab = "relax", prizes = "shop", hearing = "law", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
 	telly = "relax", fridge = "cook", phoneshop = "shop", bikeshop = "shop", paper = "paper", geton = "bike", getoff = "exit", broken = "wrench", carboot = "boot", carwindow = "smash", bootown = "boot", chop = "cash", chatin = "talk", aboutbiz = "biz", keys = "key", shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
 static func icon_for(act: String) -> String:
 	var p := act.split(":"); if p.size() > 1: var x: String = {"shop:pub": "drink", "shop:club": "drink", "shop:offie": "drink", "shop:chippy": "food", "shop:kebab": "food", "shop:cafe": "food", "style:hair": "hair", "casino:roulette": "wheel", "casino:slots": "dice"}.get(act, ""); if x != "": return x
@@ -555,10 +555,11 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, buses, cabs, fixer, dates]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
-	var sl: Dictionary = inside.sill() if burg and pl.get("via", "") == "window" else {}
-	if not sl.is_empty(): # in by the window, and that is the way out again
-		in_place = pl.duplicate(); in_place.sill = sl; inside.shut = true; inside.spawn = sl.stand; place(IN + sl.stand - sl.n * .22); player.rotation.y = atan2(-sl.n.x, -sl.n.z); cam_yaw = player.rotation.y; player.sneaking = true
-		for q in inside.pts: if q.act == "exit": q.pos = sl.stand; q.label = "CLIMB OUT"; q.r = .85; q.room = sl.room
+	var sl: Dictionary = inside.sill() if burg and who >= 0 and town.buildings[who].has("back") else {}; in_place = pl.duplicate()
+	if not sl.is_empty(): inside.pts.append({pos = sl.stand, label = "CLIMB OUT", act = "exitwin", r = .85, room = sl.room}); in_place.sill = sl # both ways out always work
+	if not sl.is_empty() and pl.get("via", "") == "window":
+		in_place.pos = town.buildings[who].door; in_place.out = town.buildings[who].out
+		inside.spawn = sl.stand; place(IN + sl.stand - sl.n * .22); player.rotation.y = atan2(-sl.n.x, -sl.n.z); cam_yaw = player.rotation.y; player.sneaking = true
 		_camera(1.0); if wipe: Au.play("step"); UI.open_wipe(.34); await steps(IN + sl.stand, .5)
 	elif wipe: # in through the door, which closes behind him
 		var to := IN + inside.spawn; player.global_position = to + inside.way; player.rotation.y = atan2(inside.way.x, inside.way.z); if inside.front and inside.way.z > .5: inside.front.rotation.y = -1.45
@@ -584,18 +585,19 @@ func _step_out() -> void: # hand to the handle, door swings away, off he goes
 	Au.play("door"); inside.swing(true, .36); t = 0.0
 	while t < .14: t += get_process_delta_time(); await get_tree().process_frame
 	if inside == room: steps(at + Vector3(0, 0, 1.5), .95)
-func go_out() -> void:
+func go_out(win := false) -> void:
 	if inside == null: return
 	if in_key == "costless" and acts.trade.count() > 0 and not await acts.trade.at_door():
 		if inside: player.position.z -= .9
 		return
-	busyact = true; Crumbs.drop("coming out of " + in_key); var sl: Dictionary = in_place.get("sill", {})
+	busyact = true; Crumbs.drop("coming out of " + in_key); var sl: Dictionary = in_place.get("sill", {}) if win else {}
 	if sl.is_empty(): await _step_out()
 	else: await _sill_out(sl)
 	if inside == null: busyact = false; return
 	if sl.is_empty() and (inside.front == null or inside.front.rotation.y > -.01): Au.play("door")
 	if in_key == "home" and in_home == -2 and G.stars() <= 0: Lobby.top = true; await go_in("lobby", town.places.flat); return # out of the flat is the landing, not the street
-	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); _away(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
+	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); if win and burgle.has("id"): var bb: Dictionary = town.buildings[int(burgle.id)]; p = bb.back.win; o = -bb.out
+	_drop_inside(); _away(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
 	if my_car: my_car.visible = true
 	fill_streets()
 	for c in cars: c.visible = c.mode != "off"
@@ -654,7 +656,7 @@ func _context() -> void:
 			var c = null; bd = 99.0
 			for q in inside.pts: var d: float = Vector2(q.pos.x + IN.x - pp.x, q.pos.z + IN.z - pp.z).length() - q.r; if d < 0 and d < bd and q.act != b.act and (q.get("room", -1) == -1 or q.room == at): bd = d; c = q
 			if c: o.append([c.label, c.act, c, UI.PAPER if c.act != "exit" else UI.ACID])
-		if b and b.act != "exit" and not burgle.is_empty(): for q in inside.pts: if q.act == "exit" and Vector2(q.pos.x + IN.x - pp.x, q.pos.z + IN.z - pp.z).length() < q.r: o.append([q.label, "exit", q, UI.ACID]) # the way out never hides behind a laptop
+		if b and not b.act.begins_with("exit") and not burgle.is_empty(): for q in inside.pts: if q.act.begins_with("exit") and Vector2(q.pos.x + IN.x - pp.x, q.pos.z + IN.z - pp.z).length() < q.r: o.append([q.label, q.act, q, UI.ACID]) # the way out never hides behind a laptop
 		var cl = raid.caller(pp) if raid else null; if cl: o.push_front(["TAKE THE PHONE OFF THEM", "snatch", cl, UI.CORAL])
 		if aim.on: o = aim.options() + o
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])

@@ -110,21 +110,25 @@ static func like(p: Dictionary, pts: float) -> void:
 static func chat(q, w: World) -> String: ## q is somebody in the street, or the card a person indoors carries
 	var p := meet(q); var kd := kd_of(p); var o := {look = q.look, col = UI.BLUE}; var known_: bool = p.met < int(G.s.day) or p.last >= 0; var f := call_me(p); var cast: bool = p.kind == "cast"; if cast and q is Dictionary and q.get("on", false): p.named = true # it's on the badge
 	var nm := func() -> String: return f.to_upper() if p.last >= 0 or p.num or p.get("named", false) else "STRANGER"
-	if q.chatted: await UI.talk(nm.call(), [SmallTalk.pick(SmallTalk.BUSY, "busy")], o); return "walk"
+	var now: float = G.s.day * 1440.0 + G.s.min; var again := 0 # talk to the same person as often as you like: they just have less left in them each time, and it wears off within the hour
+	if q.chatted:
+		if now - float(p.get("chat_at", -999.0)) < 60.0: again = int(p.get("chat_n", 0)); if again >= 3: await UI.talk(nm.call(), [SmallTalk.pick(SmallTalk.BUSY, "busy")], o); G.advance(1); return "walk"
+	p.chat_n = again + 1; p.chat_at = now
 	if p.rel < -14:
 		o.mood = -1.0; await UI.talk(nm.call(), [["I've got nothing to say to you.", "You've got a nerve.", "Keep walking."].pick_random()], o); return "fight" if p.rel < -40 and randf() < .5 else "walk"
 	var hello: String = SmallTalk.pick(SmallTalk.AGAIN, "again") if known_ and p.rel >= 5 and randf() < .6 else SmallTalk.pick(kd.open, "open" + str(p.get("cast", p.kind))); if known_ and randf() < .2 and not cast: hello = Banter.hello(w)
 	if known_ and p.has("scene") and Gab.AGAIN.has(p.scene) and randf() < .6: hello = SmallTalk.pick(Gab.AGAIN[p.scene], "ag" + str(p.scene)); p.erase("scene")
 	if int(p.get("sour", -99)) > int(G.s.day) - 4 and int(p.get("sour", -99)) < int(G.s.day) and p.rel < 5: hello = Gab.SOUR.pick_random(); p.erase("sour"); o.feel = "angry"
+	if again > 0: hello = SmallTalk.pick(Gab.BACK if p.rel >= 0 else Gab.SOUR, "back"); p.last = maxi(int(p.last), 0) if p.last < 0 and p.rel >= 5 else p.last
 	q.chatted = true; var used := {}; var res := "walk"
 	if p.rel >= (9 if cast else 20) and p.st < kd.story.size() and p.last != int(G.s.day): await chapter(p, o); p.last = int(G.s.day); return "walk"
-	var pat := Gab.patience(p, w); var old: bool = q.look.get("old", false); var fresh_: bool = Gab.stage(p) == 0
-	if fresh_ and not (p.last >= 0):
+	var pat := Gab.patience(p, w); var old: bool = q.look.get("old", false); var fresh_: bool = Gab.stage(p) == 0; pat -= again * 1.5
+	if fresh_ and not (p.last >= 0) and again == 0:
 		var ic := await Gab.ice(q, p, o, nm, w); hello = ic[0]; pat = ic[1]
 		if pat < 0.0: # they've had enough of you, or you've had enough of them
 			var bye_ := [hello] if hello != "" else []; if pat <= -2.0: bye_.append(Gab.HURT.pick_random())
 			elif pat < -1.2: bye_.append(Gab.COLD.pick_random())
-			else: bye_ = ["No bother.", "All right. Bye, then.", "OK. Take care."].slice(randi() % 3).slice(0, 1)
+			else: bye_ = [SmallTalk.pick(Gab.OKBYE, "okbye")]
 			await UI.talk(nm.call(), bye_, o); if hello != "": p.last = int(G.s.day); G.advance(2)
 			return "fight" if pat <= -2.0 and q.nerve > .8 else "walk"
 		var job := SmallTalk.pick(kd.open, "open" + str(p.get("cast", p.kind))); if pat > 1.0: hello += " " + job if hello.length() + job.length() < 150 else "" # and then something of their own, so there's something to ask about

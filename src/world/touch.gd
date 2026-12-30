@@ -23,7 +23,7 @@ static func ctx(w: World, p: Vector3) -> Array:
 		"bin": return [["HAVE A RUMMAGE", "touch:bin", q, UI.PAPER, "Mind your fingers"]] if not _done(q) else []
 		"phone": return [["USE THE PHONE BOX", "touch:phone", q, UI.PAPER, "60p a call"]]
 		"post": return [["POST SOMETHING", "touch:post", q, UI.PAPER]]
-		"wish": return [["MAKE A WISH", "touch:wish", q, UI.TEAL, "It costs a pound"]] if int(G.s.flags.get("wish", -1)) != int(G.s.day) else []
+		"wish": return [["MAKE A WISH", "touch:wish", q, UI.TEAL, "It costs a pound"]] if int(G.s.flags.get("wish", -1)) != int(G.s.day) else [["LOOK IN THE FOUNTAIN", "touch:gaze", q, UI.TEAL]]
 		"deck": return [["SIT DOWN", "touch:deck", q, UI.PAPER, "Somebody has left it out"]]
 		"slide": return [["GO DOWN THE HELTER SKELTER", "touch:slide", q, UI.TEAL, "£2 a go"]] if G.h() > 9.0 and G.h() < 20.0 else []
 		"show": return [["WATCH THE PUPPETS", "touch:show", q, UI.TEAL]] if G.h() > 10.0 and G.h() < 18.0 else []
@@ -41,6 +41,8 @@ static func run(w: World, a: String, q) -> void:
 		"phone": await phone(w, q)
 		"post": await post(w, q)
 		"wish": await wish(w, q)
+		"gaze":
+			await _face(w, q[1].origin); await Settle._hold(w, 1.6); UI.toast(["Your pound's still there. You check.", "Mostly pennies, one euro, and a hair clip.", "Somebody has thrown a whole sausage roll in. That's a serious wish.", "Your face, wobbling. It's had worse days."].pick_random(), UI.TEAL)
 		"box": await container(w, q)
 		"slide", "show", "board", "hoop", "scope": await Larks.run(w, a, q)
 		"watch": await watch(w)

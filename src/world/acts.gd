@@ -19,6 +19,7 @@ func _do(act: String, d) -> void:
 		"lobby": await Lobby.run(w, a)
 		"fish": await Angling.go(w)
 		"exit": await w.go_out(); views.left()
+		"exitwin": await w.go_out(true)
 		"enter": await w.go_in(a, d)
 		"shut": UI.toast("It's shut. Come back in opening hours."); Au.play("no")
 		"flat":
@@ -288,7 +289,10 @@ func _fee(k: String) -> float: return DB.COURSES[k].fee * (.5 if G.s.friends.mag
 func class_() -> void:
 	if G.s.course.id == "": await UI.note("No course", "You're not on a course yet. The enrolment desk is at the front of the room."); return
 	var c: Dictionary = DB.COURSES[G.s.course.id]
-	if G.s.flags.get("class_day", -1) == G.s.day: await UI.note("Done for today", "One class a day. Even Mr Hopkins has limits."); return
+	if G.s.flags.get("class_day", -1) == G.s.day: 
+		var it := [{t = "GO BACK OVER YOUR NOTES", sub = "An hour. Not a class, but some of it sticks"}, {t = "HELP SOMEBODY WHO'S STUCK", sub = "An hour. Good for you both"}]; var j := await UI.menu("Class is over", it, {hue = UI.TEAL, sub = "One class a day. Even Mr Hopkins has limits"}); if j < 0: return
+		if G.s.needs.energy < 8: UI.toast("You've read the same line nine times. Sleep first.", UI.CORAL); return
+		await UI.pass_time("Going back over it" if j == 0 else "\"No, carry the ONE\"", 60, {energy = -3.0, social = 6.0 if j == 1 else -1.0}); G.add_xp(c.subj, 28 if j == 0 else 14); G.add_xp("academics" if j == 0 else "charisma", 14); G.s.study += .8; return
 	if G.h() > 17: await UI.note("Too late", "Last class starts at five."); return
 	var sc := await Mini.play("quiz", {cat = c.subj, n = 5}); await UI.pass_time("Class: " + c.name, 150, {fun = -3.5, energy = -5.0, social = 3.0})
 	G.s.flags.class_day = G.s.day; G.s.course.done += 1; G.s.course.score += sc; G.add_xp(c.subj, 80 + 110 * sc); G.add_xp("academics", 25); var before := G.college_rank(); G.s.study += 6 + sc * 10; var after := G.college_rank()

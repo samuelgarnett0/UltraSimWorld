@@ -735,7 +735,7 @@ func t_raid() -> void:
 		if n >= 12: break
 		var s: Dictionary = D.state(b); if not s.home or s.asleep: continue
 		n += 1; w.place(b.back.win - b.out * .8); await wait(.05); await D.enter(b, "smash" if n % 6 == 5 else "window"); ok(w.inside != null and w.raid != null and w.raid.folk.size() >= 1, "somebody is in"); if w.raid == null: continue
-		var lv := w.inside.pts.filter(func(p): return p.act == "exit"); var via: bool = w.in_place.has("sill"); out += int(via); if via: ok(lv.size() == 1 and lv[0].label == "CLIMB OUT" and lv[0].pos.distance_to(w.player.global_position - World.IN) < .9, "in by the window, out by the window", lv[0].pos)
+		var lv := w.inside.pts.filter(func(p): return p.act == "exit"); var wn := w.inside.pts.filter(func(p): return p.act == "exitwin"); var via: bool = w.in_place.get("via", "") == "window"; out += int(via); if via: ok(lv.size() == 1 and wn.size() == 1 and wn[0].pos.distance_to(w.player.global_position - World.IN) < .9, "in by the window: the window is behind him and the door is there too", [lv.size(), wn.size()])
 		if n <= 6: # nobody watching him: they get on with their lives, and never walk through anything
 			w.raid.folk.map(func(o): o.sus = 0.0); w.player.sneaking = true; var kinds := {}; var t := 0.0; var bad := 0; var far := 0.0; var was: Vector3 = w.raid.folk[0].h.position
 			var at0 := {}
@@ -756,7 +756,7 @@ func t_raid() -> void:
 			var o = w.raid.folk[0]; w.raid.go(o, "day"); o.path.clear(); o.there = true; o.t = 0.0; w.player.sneaking = false; var t := 0.0
 			while not w.burgle.get("rung", false) and t < 24.0 and w.raid: w.player.global_position = World.IN + _room_side(o.h); w.player.velocity = Vector3.ZERO; await wait(.1); t += .1
 			ok(w.burgle.get("rung", false) and G.stars() >= 1 and (t > 4.0 or w.raid.folk.size() > 1), "seen, and the police rung", [t, G.stars(), o.st])
-		await act("exit"); ok(w.inside == null and (not via or w.player.global_position.distance_to(b.back.win) < 2.5), "out where he came in", w.player.global_position.distance_to(b.back.win)); w.clear_heat(); G.s.hp = 100.0; w.player.dead = false; G.s.min = 19.0 * 60
+		var swap := n % 3 == 0; await act("exitwin" if via != swap and wn.size() > 0 else "exit"); var spot: Vector3 = b.back.win if via != swap and wn.size() > 0 else (b.door if via else w.player.global_position); ok(w.inside == null and w.player.global_position.distance_to(spot) < 2.5, "out by the way he chose", [via, swap, w.player.global_position.distance_to(spot)]); w.clear_heat(); G.s.hp = 100.0; w.player.dead = false; G.s.min = 19.0 * 60
 	ok(out >= 9, "nearly always a window to use", [out, n]); var e: Dictionary = hs[40]; G.s.flags["away%d" % e.id] = int(G.s.day); w.place(e.back.win - e.out * .8); await wait(.05); await D.enter(e, "window"); ok(w.raid.folk.is_empty() and w.burgle.t > 200.0, "an empty house gives him ages", w.burgle.t)
 	w.burgle.t = .2; await wait(.6); ok(w.raid.folk.size() == 1, "until somebody comes home"); await act("exit"); ok(G.stars() == 0, "and nobody the wiser", G.stars())
 
