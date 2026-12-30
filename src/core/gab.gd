@@ -100,8 +100,8 @@ static func _indoors(works: bool) -> String:
 	return k if k == "browse" or Setting.PLACE.has(k) else "look"
 static func pool_of(sc: String) -> Array:
 	if Setting.PLACE.has(sc): return Setting.PLACE[sc]
-	if sc == "look": return SCENES.browse.filter(func(e): return not GROCERY.any(func(g): return str(e).contains(g)))
-	if sc == "work": return SCENES.shop.filter(func(e): return not SHELF.any(func(g): return str(e).contains(g)))
+	if sc == "look": return SCENES.browse.filter(func(e): return not GROCERY.any(func(g): return str(e).contains(g))) + Smalls.LOOK
+	if sc == "work": return SCENES.shop.filter(func(e): return not SHELF.any(func(g): return str(e).contains(g))) + Smalls.WORK
 	return SCENES[sc]
 const GROCERY := ["biscuit", "cat food", "packets", "queue", "cook one", "pension", "bulbs", "Batteries"]; const SHELF := ["shelves", "eggs", "offer", "look all you like", "Look all you like", "small wave", "sign", "What's good in here"]
 static func scene(q, w: World) -> String:
