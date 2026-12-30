@@ -158,6 +158,7 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 		var nth := 0; var nr := 0; var pn := 0
 		for it in layout:
 			if COIN.has(it[0]): var xx := Plan.xf(it[1], it[2], it[3]); var at2 := xx * Vector3(0, 0, float(Plan.bb(it[0])[3]) - .62); pts.append({pos = Vector3(at2.x, 0, at2.z), label = COIN[it[0]][0], act = "cab:" + COIN[it[0]][1], r = .85})
+			Fronts.over(self, it, pts.size())
 			if it[0] == "arcade": var rg: String = Retro.ALL[(posmod(hash([k, at]), 6) + nr) % 6]; nr += 1; Fronts.put(self, it, rg, nr); pts[-1].act += ":" + rg; pts[-1].label = Booth.INFO[rg][0]
 			if it[0] == "pinball":
 				if pn % 2 == 1: pts[-1].act = "cab:pin2"

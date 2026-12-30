@@ -1,7 +1,7 @@
 class_name Coins
 extends RefCounted
 ## A shelf that slides, a ledge that doesn't, and more coins than will fit. Coins lie flat, shove each other, ride on what they lie on and go over when their middle does.
-const RAD := .046; const TH := .013; const W := .60; const EDGE := .60; const SIDE := .36; const HI := .11
+const RAD := .046; const TH := .0085; const W := .60; const EDGE := .60; const SIDE := .36; const HI := .11
 var x := PackedFloat32Array(); var z := PackedFloat32Array(); var lv := PackedInt32Array(); var up := PackedInt32Array(); var y := PackedFloat32Array(); var typ := []; var yaw := PackedFloat32Array(); var dx := PackedFloat32Array(); var dz := PackedFloat32Array()
 var clock := 0.0; var face := .2; var falls := [] # gone over the front: [x, z, y, type]; what the sides took is `lost`
 var lost := 0; var R := RandomNumberGenerator.new(); var landed := []

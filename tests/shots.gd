@@ -908,3 +908,15 @@ func s_shut(w: World) -> void: # KEY: name of the shop, day of the week 0..6, ho
 		for i in 4: await get_tree().process_frame
 		im.append(await _still())
 	_strip(im, 2, "shut")
+func s_room(w: World) -> void: # KEY: the shop;camx,camy,camz,lookx,looky,lookz[,fov];... -> strip_room.png
+	w.start(false); var K := OS.get_environment("KEY").split(";"); await w.go_in(K[0], w.town.places[K[0]], 0, -1, false, false); w.busyact = false; UI.hud.visible = false; var im := []; w.player.global_position = World.IN + Vector3(w.inside.size.x * .5 - .6, 0, w.inside.size.y * .5 - .6)
+	RenderingServer.render_loop_enabled = false
+	for i in 60: await get_tree().process_frame
+	for s in K.slice(1):
+		var a := s.split_floats(","); w.cam_hard = func(): return [Transform3D(Basis(), World.IN + Vector3(a[0], a[1], a[2])).looking_at(World.IN + Vector3(a[3], a[4], a[5])), a[6] if a.size() > 6 else 62.0]
+		RenderingServer.render_loop_enabled = false
+		for i in 20: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		for i in 4: await get_tree().process_frame
+		im.append(await _still())
+	_strip(im, 2, "room")

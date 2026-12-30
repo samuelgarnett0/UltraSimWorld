@@ -8,7 +8,7 @@ uniform sampler2D sym : source_color, filter_linear_mipmap;
 uniform sampler2D tube_b : source_color, filter_nearest;
 uniform vec3 hue : source_color = vec3(0.5, 0.2, 0.6);
 uniform int cast[5];
-uniform float seed = 0.0;
+uniform float seed = 0.0; uniform float line = 0.0; uniform float lines = 20.0; uniform vec3 two : source_color = vec3(1.0, 0.85, 0.4);
 uniform vec2 cells = vec2(8.0, 13.0);
 instance uniform float lop = 1000000.0;
 instance uniform float who = 0.0;
@@ -19,9 +19,19 @@ vec4 pic(int i, vec2 u) { vec2 c = vec2(float(i % int(cells.x)), float(i / int(c
 void fragment() {
 	if (wp.y > lop) discard;
 	float t = TIME + seed + who * 3.7; vec2 u = UV; vec3 k; vec3 bright = mix(hue, vec3(1.0), 0.25) * 1.3;
-	if (u.y > 2.0) k = hue * 0.22;
+	if (mode == 3 && u.y > 1.0) { // a name in lights
+		vec2 v = vec2(u.x, u.y - 1.0); vec3 m = texture(logo, vec2(v.x, (line + clamp(v.y, 0.02, 0.98)) / lines)).rgb; k = mix(hue * 0.55, hue * 1.25, smoothstep(0.0, 1.0, v.y)) ; float an = atan((v.y - 0.5) * 0.3, v.x - 0.5); k += hue * 0.45 * step(0.0, sin(an * 18.0 + t * 1.2)); k = mix(k, vec3(0.03, 0.02, 0.08), m.g * 0.9);
+		vec3 ink = mix(vec3(1.0, 0.98, 0.88), two, smoothstep(0.35, 0.75, v.y)); float on = mod(t, 7.0) < 0.7 ? step(0.4, fract(t * 6.0)) * 0.6 + 0.4 : 1.0; k = mix(k, ink * 1.25 * on, m.r); float g = exp(-pow((v.x - fract(t * 0.3) * 1.8 + 0.4 + v.y * 0.06) * 12.0, 2.0)); k += vec3(1.0) * g * (0.12 + 0.35 * m.r);
+	} else if (mode == 3) { // a big modern screen, showing off. line 6 is the driving one
+		vec2 q = vec2(u.x - 0.5, 0.5 - u.y);
+		if (line == 6.0) { float hz = 0.08; if (q.y > hz) { k = mix(vec3(0.95, 0.35, 0.45), vec3(0.12, 0.06, 0.32), (q.y - hz) * 2.6); float s = length((q - vec2(0.0, hz + 0.09)) * vec2(1.3, 1.0)); k = mix(k, vec3(1.0, 0.85, 0.35), step(s, 0.13) * step(0.25, fract(q.y * 26.0))); k = mix(k, vec3(0.05, 0.03, 0.14), step(q.y - hz, 0.05 * h(vec2(floor(q.x * 16.0), 2.0)))); }
+			else { float z = 0.10 / (hz - q.y + 0.004); float x = (q.x + 0.05 * sin(t * 0.7) * z * 0.12) * z * 5.0; float rd = step(abs(x), 0.9); k = mix(vec3(0.05, 0.10, 0.20), vec3(0.10, 0.10, 0.16), rd); k = mix(k, vec3(1.0), step(abs(x), 0.03) * step(0.5, fract(z * 1.2 + t * 4.0))); k = mix(k, fract(z * 1.2 + t * 4.0) < 0.5 ? vec3(0.95, 0.25, 0.3) : vec3(0.95), step(0.9, abs(x)) * step(abs(x), 1.02)); } }
+		else { float bar = floor(u.x * 14.0); float hgt = 0.12 + 0.45 * abs(sin(t * 3.1 + bar * 1.7) * sin(t * 1.9 + bar * 0.6)); float a2 = atan(q.y - 0.08, q.x); float r = length(q - vec2(0.0, 0.08)); k = hue * (0.25 + 0.35 * step(0.0, sin(a2 * 10.0 + t * 0.8 + r * 6.0))); k = mix(k, mix(hue * 1.4, two, u.x), step(1.0 - u.y, hgt) * step(0.18, fract(u.x * 14.0)) * step(0.25, fract(u.y * 18.0)));
+			for (int i = 0; i < 4; i++) { float lane = float(i) * 0.2 + 0.2; float y = fract(t * 0.45 + float(i) * 0.37); vec2 d = vec2(u.x - lane, u.y - y); float ar = step(abs(d.x) + abs(d.y), 0.055); vec3 c = i == 0 ? vec3(1.0, 0.35, 0.6) : (i == 1 ? vec3(0.35, 0.8, 1.0) : (i == 2 ? vec3(1.0, 0.8, 0.25) : vec3(0.4, 0.9, 0.55))); k = mix(k, vec3(1.0), step(abs(d.x) + abs(d.y), 0.070)); k = mix(k, c, ar); }
+			k = mix(k, vec3(1.0), step(abs(u.y - 0.86), 0.006)); }
+	} else if (u.y > 2.0) k = hue * 0.22;
 	else if (mode == 2) {
-		if (u.y > 1.0) { vec3 a = texture(logo, vec2(u.x, 0.05 + (u.y - 1.0) * 0.44)).rgb; float m = smoothstep(0.25, 0.5, max(a.r, max(a.g, a.b))); k = mix(hue * (0.75 + 0.25 * sin(t * 3.0)), a * 1.2, m); }
+		if (u.y > 1.0) { vec3 m = texture(bg, vec2(u.x, (line + clamp(u.y - 1.0, 0.02, 0.98)) / lines)).rgb; k = hue * (0.55 + 0.6 * (u.y - 1.0)); k = mix(k, vec3(0.02, 0.02, 0.06), m.g * 0.9); k = mix(k, mix(vec3(1.0, 0.97, 0.85), two, u.y - 1.0) * (1.1 + 0.15 * sin(t * 3.0)), m.r); }
 		else { vec2 q = u * 2.0 - 1.0; q *= 1.0 + 0.05 * dot(q.yx, q.yx); vec2 v = q * 0.5 + 0.5; float in_ = step(abs(q.x), 1.0) * step(abs(q.y), 1.0); float p = mod(t, 14.0); vec3 a = texture(logo, v).rgb; vec3 b = texture(tube_b, v).rgb; k = (p < 8.0 ? a : b) * in_; if (p < 0.25 || abs(p - 8.0) < 0.12) k = vec3(h(floor(v * 40.0) + floor(t * 20.0))) * hue; if (v.y > 0.76 && v.y < 0.83 && p < 8.0 && fract(t * 1.1) > 0.6) k = vec3(0.02, 0.024, 0.047); k = k * (0.86 + 0.14 * sin(v.y * 800.0)) * 1.25 + 0.02; k += hue * 0.12 * (1.0 - length(q) * 0.6); }
 	} else {
 		vec2 l; float el = 0.0;
