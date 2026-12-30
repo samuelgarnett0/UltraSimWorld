@@ -165,7 +165,9 @@ func t_crime() -> void:
 	ok(l.size() >= 2, "has loot", l.size())
 	for p in l: await act(p.act, p)
 	ok(G.s.stats.burgles == 1, "burglary counted"); await act("exit"); ok(w.inside == null and w.burgle.is_empty(), "gets away"); await act("pawn", null, [0]); G.s.inv.bat = 1; G.s.weapon = "bat"; await w.go_in("offie", w.town.places.offie, 0, -1, false, false); var dd: float = G.s.dirty
-	await act("holdup:offie", null, [0, .9]); ok(G.s.dirty > dd + 100, "till emptied", G.s.dirty - dd); ok(G.stars() >= 1, "police called", G.wanted); await wait(6); ok(w.cops.any(func(c): return c.visible), "police turn up"); G.s.hp = 100.0; w.player.dead = false
+	await act("holdup:offie", null, [0, .9]); ok(G.s.dirty > dd + 100, "till emptied", G.s.dirty - dd); ok(G.stars() >= 1, "police called", G.wanted); var pt := 0.0
+	while pt < 45.0 and not w.cops.any(func(c): return c.visible): await wait(.25); pt += .25; G.s.hp = 100.0; w.hunt.ago = minf(w.hunt.ago, 1.0)
+	ok(pt < 45.0 and pt > 2.0, "police turn up, in their own time", pt); G.s.hp = 100.0; w.player.dead = false
 	UI.auto = [0, 1, 1]; w.arrest(); await wait(1); UI.auto = [G.sentence().names.size(), -1, 0, -1, 1, -1, 2, -1, 0, -1, 1, -1, 2, -1, -1, -1, -1, -1, -1, -1] + range(40).map(func(_i): return -1); var t := 0.0
 	while w.busyact and t < 90: await wait(.2); t += .2
 	ok(t < 90, "court finishes", UI.auto); ok(G.s.stats.arrests == 1, "arrest counted"); ok(G.s.dirty == 0, "dirty money seized"); ok(G.s.record > 0, "has a record", G.s.record); ok(G.wanted == 0, "heat cleared"); ok(not w.player.dead and w.inside == null, "released")
@@ -190,17 +192,58 @@ func t_fight() -> void:
 	ok(not w.player.dead and G.s.hp > 40, "wakes in hospital", [G.s.hp, w.player.global_position]); await wait(.5); ok(w.inside != null and w.in_key == "hospital", "at the hospital"); await act("exit"); await wait(.3)
 	# a chase on foot must be able to end both ways
 	G.commit("Robbery", 5.0); G.s.hp = 100.0; t = 0; UI.auto = []
-	while w.bust < 1 and t < 40 and not w.busyact: await wait(.25); t += .25; G.s.hp = 100.0
-	ok(t < 40, "standing still gets you nicked", [w.bust, G.wanted]); UI.auto = [-1]; print("LOG bust after %.1fs" % t)
+	while w.bust < 1 and t < 60 and not w.busyact:
+		await wait(.25); t += .25; G.s.hp = 100.0; if int(t * 4) % 16 == 0: print("LOG hunt %.0f ago %.1f cars %s cops %s" % [t, w.hunt.ago, w.pcars.map(func(c): return [c.visible, int(c.global_position.distance_to(w.player.global_position)), snappedf(c.speed, .1)]), w.cops.map(func(c): return [c.visible, c.state, int(c.global_position.distance_to(w.player.global_position))])])
+	ok(t < 60, "standing still gets you nicked", [w.bust, G.wanted]); UI.auto = [-1]; print("LOG bust after %.1fs" % t)
+func t_chase() -> void: ## they come by car, get over fences, tire, look about, follow him indoors, and lose him
+	await street(); var pl := w.player; w.place(Vector3(2, 0, 60)); await wait(.3); var H := w.hunt; G.commit("Robbery", 4.0); var t := 0.0; var pop := 0; var seen_ := {}; var first := -1.0
+	while t < 60.0 and first < 0.0:
+		await wait(.1); t += .1; G.s.hp = 100.0; w.bust = 0.0; pl.velocity = Vector3.ZERO; H.ago = minf(H.ago, 1.0)
+		for c in w.cops:
+			if c.visible and not seen_.has(c):
+				seen_[c] = true; if first < 0.0: first = t
+				if not w.pcars.any(func(q): return q.visible and q.global_position.distance_to(c.global_position) < 4.5): pop += 1
+	ok(first > 4.0, "chase: they take a while to get here", first); ok(pop == 0 and not seen_.is_empty(), "chase: out of a car, not out of thin air", [pop, seen_.size()])
+	t = 0.0
+	while t < 25.0 and not w.cops.any(func(c): return c.visible and c.global_position.distance_to(pl.global_position) < 2.2): await wait(.1); t += .1; w.bust = 0.0; H.ago = 0.0
+	ok(t < 25.0, "chase: an officer reaches him on foot", [t, w.cops.map(func(c): return [c.visible, c.state, snappedf(c.global_position.distance_to(pl.global_position), .1)])])
+	# fences: six of them, an officer on one side and him on the other
+	w.clear_heat(); w.clear_pcars(); H.quiet = true; var tried := 0; var over := 0
+	for b in w.town.buildings:
+		if tried >= 6: break
+		if not b.has("back") or b.kind == "flat": continue
+		var out: Vector3 = b.out; var side := Vector3(-out.z, 0, out.x); var g: Vector3 = b.back.gate + side * 1.4 if b.back.has("gate") else Vector3.INF; if g == Vector3.INF: continue
+		var c: Dictionary = {}; for f: Vector3 in [out, -out]: if c.is_empty(): c = w.acts.doors.climb_at(Vector3(g.x, Town.height(g.x, g.z), g.z) - f * .5, f, 1.1)
+		if c.is_empty() or c.top > 2.2: continue
+		var n: Vector3 = c.n; var from: Vector3 = c.wall + n * 2.2; var to: Vector3 = c.wall - n * 3.2; from.y = Town.height(from.x, from.z); to.y = Town.height(to.x, to.z)
+		if w.wall_between(from + Vector3(0, .6, 0), c.wall + n * .3 + Vector3(0, .6, 0)) or w.wall_between(to + Vector3(0, .4, 0), to + Vector3(0, 1.8, 0)): continue
+		tried += 1; G.commit("Robbery", 4.0); w.place(to); var o: Ped = w.cops[0]; o.reset(); o.global_position = from; o.visible = true; o.state = "fight"; H.U.erase(o); t = 0.0; var d0 := 99.0
+		while t < 7.0: await wait(.05); t += .05; w.bust = 0.0; G.s.hp = 100.0; H.ago = 0.0; H.at = pl.global_position; d0 = (o.global_position - c.wall).dot(n); if d0 < -.6 and H.U[o].over.is_empty(): break
+		over += int(t < 7.0); if t >= 7.0: print("LOG stuck ", b.addr, " top ", c.top, " d ", d0, " ", H.U.get(o, {}).get("path", []).size())
+		w.clear_heat()
+	ok(tried >= 5 and over >= tried - 1, "chase: they get over a fence", [over, tried])
+	# into his own flat with one of them watching
+	H.quiet = true; w.place(w.town.places.pub.pos + w.town.places.pub.out * 2.0); await wait(.2); G.commit("Robbery", 4.0); await wait(.1); var k: Ped = w.cops[0]; k.reset(); k.global_position = pl.global_position + w.town.places.pub.out * 9.0; k.visible = true; k.state = "fight"; H.ago = 0.0
+	await w.go_in("pub", w.town.places.pub, 0, -1, false, false); w.busyact = false; ok(H.follow > 0.0, "chase: saw him go in", H.follow); t = 0.0; w.place(World.IN + Vector3(0, 0, 0.5)) if w.inside.plan.can_stand(Vector2(0, .5)) else null
+	while t < 25.0 and H.guest == null: await wait(.1); t += .1
+	ok(H.guest != null, "chase: one comes in after him", t); t = 0.0
+	while t < 14.0 and H.guest and H.guest.position.distance_to(pl.position - World.IN) > 1.4: await wait(.1); t += .1; w.bust = 0.0
+	ok(t < 14.0, "chase: and gets to him", t); w.bust = 0.0; G.s.hp = 100.0; await w.go_out(); ok(w.inside == null and H.guest == null, "chase: he can still get out")
+	# hidden: one star, two stars, three stars
+	for st in [1.0, 3.0, 5.0]:
+		w.clear_heat(); w.clear_pcars(); w.place(Vector3(34, 0, 92.3)); G.commit("Robbery", 1.0); G.set_wanted(st); t = 0.0
+		while G.stars() > 0 and t < 120.0: await wait(.25); t += .25
+		print("LOG %d stars gone in %.0f s" % [int(st), t]); ok(t < 25.0 + st * 9.0, "chase: hiding works, %d stars" % int(st), t)
+	H.quiet = false; w.clear_heat()
 func t_escape() -> void:
-	await street(); G.commit("Robbery", 4.0); ok(G.stars() == 3, "three stars", G.stars()); w.clear_heat(); G.commit("Robbery", 4.0); w.cop_cd = 999; w.place(Vector3(34, 0, 92.3)); var t := 0.0
+	await street(); G.commit("Robbery", 4.0); ok(G.stars() == 3, "three stars", G.stars()); w.clear_heat(); G.commit("Robbery", 4.0); w.hunt.quiet = true; w.place(Vector3(34, 0, 92.3)); var t := 0.0
 	while G.stars() > 0 and t < 120: await wait(.5); t += .5
 	ok(t < 120 and G.charges.is_empty(), "hiding clears the heat", G.wanted); print("LOG hid for %.0fs" % t)
 	G.s.car = {type = "sport", col = "ff4f5e"}; w.refresh_car(); await wait(.2); w.enter(w.my_car)
 	for q in w.cars: q.mode = "off"; q.global_position = Vector3(0, -80, 0)
-	G.commit("Robbery", 5.0); w.cop_cd = 0; var near := 1e9; t = 0
-	while t < 25 and near > 14:
-		await wait(1); t += 1; w.bust = 0; G.s.hp = 100.0
+	G.commit("Robbery", 5.0); w.hunt.quiet = false; w.hunt.eta = 0.0; var near := 1e9; t = 0
+	while t < 45 and near > 14:
+		await wait(1); t += 1; w.bust = 0; w.hunt.ago = minf(w.hunt.ago, 1.0); G.s.hp = 100.0
 		for c in w.pcars:
 			if c.visible: near = minf(near, c.global_position.distance_to(w.player.global_position))
 		if OS.has_environment("V"): print("LOG ", t, w.pcars.map(func(c): return [c.visible, Vector3i(c.global_position), int(c.speed), c.path.size(), snappedf(c.stuck, .1)]))

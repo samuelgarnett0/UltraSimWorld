@@ -26,7 +26,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if mv.length() > .05: sp = lerpf(.95, 2.55, smoothstep(.50, .96, mv.length())) if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length()))) * (.75 if inside else 1.0) # a slow push creeps without a sound, a full one is a quick crawl
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
 	sp *= Harm.speed()
-	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0)) * Feats.with("runner", .85)); step_t += dt
+	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (.6 if G.wanted > 0.0 and w.hunt.ago < 6.0 else 1.0) * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0)) * Feats.with("runner", .85)); step_t += dt
 	else: G.s.stam = minf(100, G.s.stam + dt * 13)
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
 	if busy > 0: sp *= .18

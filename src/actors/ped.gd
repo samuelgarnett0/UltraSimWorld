@@ -242,6 +242,7 @@ func tick(dt: float) -> void:
 			if pl.dead: h.play("idle"); return
 			if not cop and d > 26: state = "walk"; _rejoin(); return
 			if cop and G.wanted <= 0: state = "walk"; _rejoin(); return
+			if cop and w.hunt.run(self, dt): return
 			if cop and armed and d < 18 and d > 4.0 and not w.wall_between(global_position + Vector3(0, 1.4, 0), pp + Vector3(0, 1.3, 0)):
 				h.play("aim"); face(to, 10, dt); h.hold("pistol") if h.held == null else null
 				if cd <= 0:
@@ -252,7 +253,7 @@ func tick(dt: float) -> void:
 			if closing_in: h.go((5.7 if cop else 4.6) * (.9 if d < 4 else 1.0)); step(to, (5.7 if cop else 4.6) * (.9 if d < 4 else 1.0) * (.93 if G.lvl("fitness") >= 40 else 1.0), dt)
 			else:
 				face(to, 12, dt)
-				if cop and pl.car == null: w.bust += dt * .42; h.play("guard")
+				if cop and pl.car == null: w.bust += dt * (.40 if w.bust_by == null or w.bust_by == self else .10); w.bust_by = self if w.bust_by == null or w.bust_by.global_position.distance_to(pp) > d else w.bust_by; h.play("guard")
 				if cd <= 0 and absf(pp.y - global_position.y) < 1.4:
 					cd = randf_range(.9, 1.7) * (1.0 if cop else 1.25 - nerve * .4); h.play(["jab", "cross", "hook"].pick_random(), 1.0, true)
 					await get_tree().create_timer(.16).timeout

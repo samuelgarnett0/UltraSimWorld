@@ -489,7 +489,7 @@ func holdup(k: String) -> void:
 	G.s.flags["h_" + uid] = G.s.day
 	if w.inside.people.size() > 0: for p in w.inside.people: p.play("handsup")
 	await UI.splash("Nobody move", "Till. Bag. Now.", UI.CORAL, 1.0); var sc := await Mini.play("till", {secs = 9.0 + G.lvl("holdups") * .05, zone = .24 + G.lvl("holdups") * .002}); var base: float = hd[1]
-	G.earn(snappedf(base * (.2 + sc * 1.1), 1), true); G.s.stats.holdups += 1; G.add_xp("holdups", 90 + base * .10); G.commit("Armed robbery", hd[2]); await w.go_out(); UI.pad.tip("RUN. Lose them, then lie low.", 5); w.cop_cd = 2.0
+	G.earn(snappedf(base * (.2 + sc * 1.1), 1), true); G.s.stats.holdups += 1; G.add_xp("holdups", 90 + base * .10); G.commit("Armed robbery", hd[2]); await w.go_out(); UI.pad.tip("RUN. Lose them, then lie low.", 5); w.hunt.eta = 2.0
 
 # ---------------------------------------------------------------- court and prison
 func court() -> void:

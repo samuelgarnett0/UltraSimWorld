@@ -277,8 +277,9 @@ func _ease(b: Dictionary, deg: float, secs := .6) -> void: ## the window gives a
 ## A wall or fence straight ahead that a fit adult could get over: {top, over, h}
 func climbable(far := .95) -> Dictionary: ## a wall or fence in front that can be got over, looking this far ahead
 	var p := w.player; if p.busy > 0.05 or w.inside != null: return {}
-	var f := -p.global_basis.z; var o := p.global_position
-	if not p.grounded: o.y = minf(o.y, maxf(Town.height(o.x, o.z), o.y - 1.1)) # already in the air: measured from the ground he left
+	var o := p.global_position; if not p.grounded: o.y = minf(o.y, maxf(Town.height(o.x, o.z), o.y - 1.1)) # already in the air: measured from the ground he left
+	return climb_at(o, -p.global_basis.z, far)
+func climb_at(o: Vector3, f: Vector3, far: float) -> Dictionary: ## the same for anybody, standing at o and facing f
 	var a := w.ray(o + Vector3(0, .62, 0), o + Vector3(0, .62, 0) + f * far); if a.is_empty(): return {}
 	var n: Vector3 = a.normal; n.y = 0; if n.length() < .5 or f.dot(-n.normalized()) < .45: return {}
 	n = n.normalized(); if not w.ray(o + Vector3(0, 2.42, 0), o + Vector3(0, 2.42, 0) - n * 1.5).is_empty(): return {} # too tall

@@ -5,7 +5,7 @@ extends Node3D
 const IN := Vector3(0, 400, 0)
 const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate = [9, 18], bank = [9, 17], jobs = [9, 17], clothes = [9, 18], barber = [9, 19], furniture = [9, 18], law = [8, 18], tech = [8, 19], chippy = [11, 23], cafe = [7, 18], pawn = [9, 18], vape = [9, 21], offie = [9, 24], hardware = [8, 18], kebab = [11, 28], launderette = [6, 24], pub = [11, 25], club = [21, 28], gym = [5, 24], docks = [5, 20], dealer = [9, 18], phones = [9, 19], cycles = [9, 18], news = [6, 21]}
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
-var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var harm: Harm; var row: Row; var cam_hard := Callable(); var dazza: Ped
+var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var harm: Harm; var row: Row; var hunt := Hunt.new(self); var bust_by: Ped; var cam_hard := Callable(); var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var raid: Raid; var rides: Rides; var chained: Chained; var aim := Aim.new()
 var gulls: Gulls
 var life: Life
@@ -13,7 +13,7 @@ var birds: Birds
 var drift: Drift
 var slowest := ["", 0.0] # which job took longest lately, for the hitch test
 var ctx_t := 0.0; var pace: Pace; static var sk := 1.0 # how much of this frame the present step covers
-var cam_yaw := 0.0; var cam_pitch := -.02; var cam_d := 3.4; var shake := 0.0; var live := false; var bust := 0.0; var hurt_flash := 0.0; var ctx_acts := []; var t := 0.0; var slow := 0.0; var cop_cd := 0.0; var mug_cd := 60.0; var fxq := []; var pops3 := []; var busyact := false; var weather_t := 0.0; var my_car: Car; var npc_scan := 0; var drive_xp := 0.0; var cam_over = null; var scan := 0
+var cam_yaw := 0.0; var cam_pitch := -.02; var cam_d := 3.4; var shake := 0.0; var live := false; var bust := 0.0; var hurt_flash := 0.0; var ctx_acts := []; var t := 0.0; var slow := 0.0; var mug_cd := 60.0; var fxq := []; var pops3 := []; var busyact := false; var weather_t := 0.0; var my_car: Car; var npc_scan := 0; var drive_xp := 0.0; var cam_over = null; var scan := 0
 
 func build() -> void:
 	G.world = self; town = Town.new(); add_child(town); town.build(); G.town = town
@@ -106,6 +106,7 @@ func _sim(frame: float) -> void:
 		if not inside: _crowd(dt); _traffic(dt); _police(dt); _hazards(dt)
 		if not reports.is_empty(): _reports(dt)
 		if not burgle.is_empty(): _burgle(dt)
+		if inside: hunt.indoors(dt)
 		if inside and not blocked() and inside.at_door(player.position - IN, player.velocity) and UI.pad.move.length() > .3: acts.run("exit", null)
 		if blocked(): break
 	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07; _context(); Haul.tick(self)
@@ -409,43 +410,18 @@ func on_hit(q: Ped, sharp: bool) -> void:
 func _showtime(q: Ped) -> void:
 	player.hits = 0; busyact = true; await UI.splash("SHOWTIME", "Finish them", UI.ACID, .75); busyact = false; q.hurt(999, player.global_position); smack(q.global_position + Vector3(0, 1.4, 0), true); panic(q.global_position, 16); G.add_xp("brawling", 60); on_hit(q, false)
 
-func police_near() -> bool:
-	## Being near is not enough: they have to have eyes on you, or be close enough to hear you breathe.
-	var o := outside_pos() + Vector3(0, 1.2, 0)
-	for c in cops: if c.visible and c.state == "fight": var d: float = c.global_position.distance_to(o); if d < 9 or (d < 26 and not wall_between(c.global_position + Vector3(0, 1.6, 0), o)): return true
-	for c in pcars: if c.visible: var d: float = c.global_position.distance_to(o); if d < 11 or (d < 34 and not wall_between(c.global_position + Vector3(0, 1.5, 0), o)): return true
-	return false
+func police_near() -> bool: return hunt.ago < 1.3 or hunt.guest != null ## they have eyes on him, or had a moment ago
 func _police(dt: float) -> void:
 	var st := G.stars(); var pp := player.global_position; bust = maxf(0, bust - dt * .16)
-	for c in cops: if c.visible and c.state == "walk" and st > 0 and c.global_position.distance_to(pp) < 45 and eyes(c, pp, 45.0): c.state = "fight"
+	for c in cops: if c.visible and c.state == "walk" and st > 0 and c.global_position.distance_to(pp) < 45 and eyes(c, pp, 45.0) and hunt.ago < 40.0: c.state = "fight"
+	hunt.tick(dt)
+	for c in cops: if c.visible and (c.global_position.distance_to(pp) > 80.0 or st == 0 and c.global_position.distance_to(pp) > 50 or c.state in ["down", "dead"] and c.st > 12) and not on_screen(c.global_position): c.visible = false; c.state = "off"; hunt.U.erase(c)
 	if st == 0:
 		beat_t -= dt; if beat_t <= 0.0: beat_t = randf_range(70, 170) * (.7 if G.is_night() else 1.0); _beat()
-		for c in cops: if c.visible and (c.global_position.distance_to(pp) > 50 or c.state in ["down", "dead"] and c.st > 12): c.visible = false; c.state = "off"
 		for c in pcars:
 			if c.visible: c.flash(false)
-			if c.visible and c.global_position.distance_to(pp) > 70: c.visible = false; c.global_position.y = -160
+			if c.visible and c.global_position.distance_to(pp) > 70: c.visible = false; c.global_position.y = -160; hunt.crew.erase(c)
 		bust = 0; return
-	cop_cd -= dt; var want := mini(st + (0 if player.car else 1), 5); var act := cops.filter(func(c): return c.visible and not (c.state in ["down", "dead"])).size()
-	if act < want and cop_cd <= 0:
-		cop_cd = .4 # nowhere to appear from just now? look again in a moment
-		for c in cops:
-			if c.visible and not (c.state in ["down", "dead"] and c.st > 9): continue
-			for q in 10:
-				var a := randf() * TAU; var p := pp + Vector3(cos(a), 0, sin(a)) * randf_range(26, 42); p.y = Town.height(p.x, p.z)
-				if on_screen(p) or not Town.on_road(p.x, p.z): continue
-				c.reset(); c.armed = st >= 4; c.global_position = p; c.state = "fight"; c.visible = true; c.hp = 95; cop_cd = 5.0 / st + 1.0; break
-			break
-	for c in cops: if c.visible and c.state == "fight" and c.global_position.distance_to(pp) > 75: c.visible = false; c.state = "off"
-	var wantc := clampi(st - (0 if player.car else 1), 0, 3)
-	for i in 3:
-		var c: Car = pcars[i]
-		if i >= wantc and c.visible and c.global_position.distance_to(pp) > 60: c.visible = false; c.global_position.y = -160
-		if i < wantc and (not c.visible or c.global_position.distance_to(pp) > 130):
-			for q in 8:
-				var nd: Vector3 = town.nodes.pick_random(); var d := nd.distance_to(pp)
-				if d < 45 or d > 110 or on_screen(nd): continue
-				c.global_position = nd; c.visible = true; c.mode = "police"; c.hp = 100; c.speed = 0; c.path = []; break
-		if c.visible: _chase(c, dt)
 	if bust >= 1.0 and not busyact: arrest()
 	UI.pad.boss = bust
 func _beat() -> void: ## an officer on foot, out of sight round a corner, going about the day
@@ -456,7 +432,7 @@ func _beat() -> void: ## an officer on foot, out of sight round a corner, going 
 		var c: Ped = cops[0]; c.reset(); c.armed = false; c.global_position = p; c._rejoin(); p = c.lp(c.along); if on_screen(p) or p.distance_to(pp) < 24 or p.distance_to(pp) > 49: c.state = "off"; c.visible = false; continue
 		p.y = Town.height(p.x, p.z); c.global_position = p; c.visible = true; c.state = "walk"; return
 func _chase(c: Car, dt: float) -> void:
-	c.flash(true); var tgt := player.global_position; var d := c.global_position.distance_to(tgt); var goal := tgt
+	c.flash(true); var tgt := player.global_position if hunt.ago < .8 else hunt.at; var d := c.global_position.distance_to(tgt); var goal := tgt
 	if d > (30.0 if player.car else 16.0) and c.rev <= 0: # far away: follow the road graph exactly
 		c.replan -= dt
 		if c.path.is_empty() or c.replan <= 0:
@@ -506,7 +482,7 @@ func on_player_down() -> void:
 	if G.stars() > 0 and police_near(): arrest(); return
 	await harm.out()
 func clear_heat() -> void: reports.clear(); G.charges.clear(); G.set_wanted(0); bust = 0; _hide_cops()
-func _hide_cops() -> void: for c in cops: c.visible = false; c.state = "off"; c.global_position = Vector3(0, -50, 0)
+func _hide_cops() -> void: hunt.clear(); for c in cops: c.visible = false; c.state = "off"; c.global_position = Vector3(0, -50, 0)
 func clear_pcars() -> void: for c in pcars: c.visible = false; c.flash(false); c.global_position = Vector3(0, -160, 0)
 func arrest() -> void:
 	busyact = true; player.dead = false; Au.play("cuffs")
@@ -545,7 +521,7 @@ static func icon_for(act: String) -> String:
 	return "study" if p[0] == "class" else ICON.get(p[0], "enter")
 func _drop_inside() -> void:
 	raid = null; if inside: inside.queue_free(); inside = null
-	town.visible = true; in_home = -1; dn.indoor = false; dazza.visible = true
+	hunt._shed(); town.visible = true; in_home = -1; dn.indoor = false; dazza.visible = true
 func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true, who := -1) -> void:
 	busyact = true; Crumbs.drop("going into " + key)
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
@@ -564,7 +540,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	elif wipe: # in through the door, which closes behind him
 		var to := IN + inside.spawn; player.global_position = to + inside.way; player.rotation.y = atan2(inside.way.x, inside.way.z); if inside.front and inside.way.z > .5: inside.front.rotation.y = -1.45
 		_camera(1.0); UI.open_wipe(.34); await steps(to, .62); inside.swing(false, .30)
-	busyact = false
+	busyact = false; hunt.went_in(in_place.pos if in_place.has("pos") else outside_pos())
 
 ## Walks him to a spot by himself, a few steps, for doors and short scenes.
 var _walk := 0 # only the latest walk goes on; being put somewhere else ends it
@@ -597,7 +573,7 @@ func go_out(win := false) -> void:
 	if sl.is_empty() and (inside.front == null or inside.front.rotation.y > -.01): Au.play("door")
 	if in_key == "home" and in_home == -2 and G.stars() <= 0: Lobby.top = true; await go_in("lobby", town.places.flat); return # out of the flat is the landing, not the street
 	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); if win and burgle.has("id"): var bb: Dictionary = town.buildings[int(burgle.id)]; p = bb.back.win; o = -bb.out
-	_drop_inside(); _away(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
+	_drop_inside(); _away(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2; hunt.came_out(p, in_place.pos, in_place.get("out", o), win)
 	if my_car: my_car.visible = true
 	fill_streets()
 	for c in cars: c.visible = c.mode != "off"
