@@ -149,9 +149,12 @@ static func drop(w: World) -> void: # once a day, on the pavement next to a park
 	lost_day = int(G.s.day); lost_i = -1
 	if lost and is_instance_valid(lost): lost.queue_free(); lost = null
 	var r := RandomNumberGenerator.new(); r.seed = hash([lost_day, "keys"]); if r.randf() > .6 or w.parking.slots.is_empty() or int(G.s.flags.get("keyday", -1)) == lost_day: return
-	var i := r.randi() % w.parking.slots.size(); var s: Array = w.parking.slots[i]; var c := Vector2(s[0].x, s[0].z); var best := Vector2.INF; var bd := 6.5
-	for b in w.town.blocks: var q := c.clamp(b.rect.position, b.rect.end); var d := q.distance_to(c); if d > .2 and d < bd: bd = d; best = q
-	if best == Vector2.INF or has_key("p%d" % i): return
+	var i := -1; var c := Vector2.ZERO; var best := Vector2.INF
+	for go in 12: # some cars stand nowhere near a pavement, so look about for one that does
+		i = r.randi() % w.parking.slots.size(); var s: Array = w.parking.slots[i]; c = Vector2(s[0].x, s[0].z); var bd := 6.5; if has_key("p%d" % i): continue
+		for b in w.town.blocks: var q := c.clamp(b.rect.position, b.rect.end); var d := q.distance_to(c); if d > .2 and d < bd: bd = d; best = q
+		if best != Vector2.INF: break
+	if best == Vector2.INF: return
 	best = best.move_toward(c, .9); lost_i = i; lost = MeshInstance3D.new(); lost.mesh = _keyring(); w.add_child(lost); lost.position = Vector3(best.x, Town.height(best.x, best.y) + .012, best.y); lost.rotation.y = r.randf() * TAU; (lost as MeshInstance3D).visibility_range_end = 40.0
 static func _keyring() -> Mesh:
 	var m := MK.new(); var st := Color("c9d2da"); var bk := Color("20252e")

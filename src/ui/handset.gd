@@ -47,7 +47,8 @@ func _rig() -> void:
 	if rig == null or not is_instance_valid(rig) or rig_key != key:
 		if rig and is_instance_valid(rig): rig.queue_free()
 		rig = UI.Stage.new(G.s.look); rig_key = key; rig.stretch_mode = TextureRect.STRETCH_SCALE; rig.h.play("fp"); rig.h.hold("phone"); var m := rig.h.held as MeshInstance3D; m.mesh = _model(kind); if kind == 0: _print(m)
-		var up_ := .012 if kind > 0 else -.004; var tf := m.transform.orthonormalized(); m.transform = tf * Transform3D(Basis(Vector3.BACK, TILT[kind]), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, up_, 0) if kind > 0 else Vector3(-.0105, up_, -.0085)) # the arm comes up from the lower right
+		if kind == 0: rig.h.fing.grip = "brick"; m.transform = (Fingers.place("brick") as Transform3D).orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0, .018, 0)) # it has a grip of its own: narrower, thicker, held low down
+		else: m.transform = m.transform.orthonormalized() * Transform3D(Basis(Vector3.BACK, TILT[kind]), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, .012, 0)) # the arm comes up from the lower right
 	pic.add_child(rig); rig.show_behind_parent = true; rig.position = Vector2.ZERO
 static func _pill(w: float, h: float, r: float, at := Vector2.ZERO) -> PackedVector2Array: # the same way round as Props' one, with rounder corners
 	var o := PackedVector2Array(); var n := 9 if r > .003 else 4

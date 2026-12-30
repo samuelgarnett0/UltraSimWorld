@@ -124,11 +124,19 @@ func _do(act: String, d) -> void:
 		"dorelax": await feet_up(str(d))
 		"getout": await CarDoor.get_out(w)
 		"washself":
-			if Groom.untidy(G.s.hair) and UI.auto.is_empty():
-				var hi := await UI.menu("At the basin", [{t = "HAVE A WASH", sub = "Head to toe. Hair ends up wet"}, {t = "DO YOUR HAIR", sub = "Dry it, comb it, get it how you like it. 8 minutes"}], {sub = "Your hair is " + Groom.word(G.s.hair) + "."})
+			if UI.auto.is_empty():
+				var o := [{t = "HAVE A WASH", sub = "Head to toe, with soap" if bathroom("wash") > 0 else "Water only. You're out of soap. Fresh & Save has it"}]; var k := ["wash"]
+				if Groom.untidy(G.s.hair): o.append({t = "DO YOUR HAIR", sub = "Dry it, comb it, get it how you like it. 8 minutes"}); k.append("hair")
+				if bathroom("plasters") > 0: o.append({t = "PATCH YOURSELF UP", sub = "Plasters and antiseptic", right = "%d left" % bathroom("plasters"), off = G.s.hp > 98}); k.append("patch")
+				o.append({t = "LOOK IN THE CABINET", sub = "Soap %d   Shampoo %d   Plasters %d" % [bathroom("wash"), bathroom("shampoo"), bathroom("plasters")]}); k.append("look")
+				var hi := await UI.menu("The bathroom", o, {sub = "Your hair is " + Groom.word(G.s.hair) + "."})
 				if hi < 0: return
-				if hi == 1: await UI.pass_time("Doing your hair", 8); Groom.comb(G.s.hair); Au.play("good"); w.player.h.flex.act("dust", .9); return
-			var fine: float = DB.FURN[a][5]; Groom.soak(G.s.hair); G.s.needs.hygiene = 100.0; G.s.needs.fun = minf(100, G.s.needs.fun + fine * .4); Au.play("good"); await UI.pass_time("Having a wash" if fine < 10 else "A long, smug bath", 20 + fine * .6, {hygiene = 0.0})
+				match k[hi]:
+					"hair": await UI.pass_time("Doing your hair", 8); Groom.comb(G.s.hair); Au.play("good"); w.player.h.flex.act("dust", .9); return
+					"patch": use_up("plasters"); G.s.hp = minf(100, G.s.hp + 18); Au.play("good"); await UI.pass_time("Dabbing, wincing", 5); return
+					"look": await UI.note("The cabinet", "Soap and toothpaste: %d washes left.\nShampoo: %d washes left.\nPlasters: %d goes left.\nOne sachet of something, expired 2011." % [bathroom("wash"), bathroom("shampoo"), bathroom("plasters")]); return
+			var fine: float = DB.FURN[a][5]; Groom.soak(G.s.hair); G.s.needs.hygiene = 100.0 if use_up("wash") else maxf(G.s.needs.hygiene, 78.0); if use_up("shampoo"): G.s.needs.fun = minf(100, G.s.needs.fun + 5); UI.toast("Hair like an advert", UI.TEAL)
+			G.s.needs.fun = minf(100, G.s.needs.fun + fine * .4); Au.play("good"); await UI.pass_time("Having a wash" if fine < 10 else "A long, smug bath", 20 + fine * .6, {hygiene = 0.0})
 		"safe": await safe()
 		"decorate": await Deco.open(w)
 		"map": await MapView.open(w)
@@ -141,6 +149,15 @@ func _do(act: String, d) -> void:
 		"phone": await Phone.open(self)
 		"aboutbiz": await biz(a if DB.BIZ.has(a) else str(w.in_place.get("uid", a)))
 		_: await trade.run(p[0], a, d)
+
+## What's left in the bathroom cabinet: each thing you buy is good for so many goes
+const GOES := {wash = 10, shampoo = 8, plasters = 4}
+static func bathroom(k: String) -> int: return int(G.s.get("snacks", {}).get(k, 0)) * int(GOES[k]) - int(G.s.flags.get("used_" + k, 0))
+static func use_up(k: String) -> bool:
+	if bathroom(k) <= 0: return false
+	var u := int(G.s.flags.get("used_" + k, 0)) + 1
+	if u >= int(GOES[k]): u = 0; G.s.snacks[k] = int(G.s.snacks[k]) - 1; if bathroom(k) <= 0: UI.toast("That's the last of the %s" % {wash = "soap", shampoo = "shampoo", plasters = "plasters"}[k], UI.CORAL)
+	G.s.flags["used_" + k] = u; return true
 
 func swap() -> void:
 	var o := [""]

@@ -22,7 +22,8 @@ var label3 := {}          # name tag floating over a place: {pos, name, act}
 var _sm := 0.0
 var running := false; var _rest := 0.0 # one tap on RUN keeps you running until you stop, so the thumb is free to look around
 
-func _ready() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; G.money.connect(func(d, _x): cash_flash = 2.2; cash_d = (cash_d if cash_flash > 1.6 else 0.0) + d)
+var radar: Radar
+func _ready() -> void: radar = Radar.new(); add_child(radar); mouse_filter = Control.MOUSE_FILTER_IGNORE; G.money.connect(func(d, _x): cash_flash = 2.2; cash_d = (cash_d if cash_flash > 1.6 else 0.0) + d)
 
 # ---- nothing stays on the screen that isn't needed this minute. Each piece slides in when it matters and leaves again
 var show := {}; var until := {}; var was := {}; var tap_at := Vector2.INF; var press := {}
@@ -106,14 +107,21 @@ func _who() -> void: ## corners round whoever has been chosen with their name, a
 	if e > .6:
 		_text(UI.F_TITLE, P + Vector2(13, 21), n1, 19)
 		if tt[1] != "": _text(UI.F_BODY, P + Vector2(13, 39), tt[1], 15, Color("9fdde6"))
-func map_rect() -> Rect2: var d := 184.0; return Rect2(UI.margin() - 4, size.y - d - 20, d, d)
+func map_rect() -> Rect2: return Rect2(UI.margin() - 4, Radar.TOP, Radar.W, Radar.H)
+var map_id := -1
+## Money, the day and the time: one thin line, always there. It sits under the map, or at the top when there is no map
+func _line() -> float:
+	var y := lerpf(22.0, map_rect().end.y + 7.0, up("map")); var x := UI.margin(); var c := G.gbp(G.s.cash); var dt: Array = G.date(); var d := "%s %d %s" % [str(dt[2]).left(3).to_upper(), dt[0], str(dt[1]).left(3).to_upper()]; var k := G.clock(); var a := _w(UI.F_TITLE, c, 19); var b := _w(UI.F_BOLD, d, 16); var W := x + a + b + _w(UI.F_TITLE, k, 19) + 58.0
+	UI.bar(self, Rect2(0, y, W, 28), Color(.01, .015, .025, .92), 1); var hot := cash_flash > 0.0; _text(UI.F_TITLE, Vector2(x + 2, y + 21), c, 19, (UI.ACID if cash_d >= 0 else UI.CORAL) if hot else UI.PAPER); draw_line(Vector2(x + a + 14, y + 7), Vector2(x + a + 10, y + 21), Color(UI.ACID, .8), 2.0, true); _text(UI.F_BOLD, Vector2(x + a + 22, y + 20), d, 16, Color("a9c6d4")); _text(UI.F_TITLE, Vector2(x + a + b + 32, y + 21), k, 19)
+	if hot: var f := ("+" if cash_d > 0 else "") + G.gbp(cash_d); _otext(Vector2(W + 12, y + 21), f, UI.F_BOLD, 20, Color(UI.ACID if cash_d > 0 else UI.CORAL, minf(1, cash_flash)))
+	return y + 28.0
 
 func _input(e: InputEvent) -> void:
 	if UI.depth > 0 or not UI.hud.visible: return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			for i in ctx.size(): if ctx_rect(i).grow(4).has_point(e.position): hit["ctx%d" % i] = true; tapped = str(ctx[i].label); tap_t = t; Au.play("tick"); return
-			if show.get("map", 0.0) > .5 and map_rect().get_center().distance_to(e.position) < 92: map_t = t; map_p = e.position
+			if show.get("map", 0.0) > .5 and map_rect().has_point(e.position): map_t = t; map_p = e.position; map_id = e.index; return
 			for b in buttons(): if e.position.distance_to(b[1]) < b[2] * 1.14:
 				btn_ids[e.index] = b[0]; hit[b[0]] = true
 				if b[0] != "run" or mode == "bike": held[b[0]] = true; return
@@ -124,9 +132,11 @@ func _input(e: InputEvent) -> void:
 			elif look_id < 0: look_id = e.index
 		else:
 			if e.index == stick_id: stick_id = -1; move = Vector2.ZERO
-			if map_t >= 0 and t - map_t < .3 and e.position.distance_to(map_p) < 14: hit["map"] = true; Au.play("tick")
-			elif press.has(e.index) and t - float(press[e.index][0]) < .26 and e.position.distance_to(press[e.index][1]) < 15.0: tap_at = e.position
-			map_t = -1.0; press.erase(e.index)
+			if e.index == map_id:
+				if map_t >= 0 and t - map_t < .4 and e.position.distance_to(map_p) < 18: hit["map"] = true; Au.play("tick")
+				map_id = -1; map_t = -1.0; return
+			if press.has(e.index) and t - float(press[e.index][0]) < .26 and e.position.distance_to(press[e.index][1]) < 15.0: tap_at = e.position
+			press.erase(e.index)
 			if e.index == look_id: look_id = -1
 			if btn_ids.has(e.index): var b = btn_ids[e.index]; btn_ids.erase(e.index); if b != "run" or mode == "bike": held.erase(b)
 	elif e is InputEventScreenDrag:
@@ -150,6 +160,8 @@ func _process(d: float) -> void:
 	_rest = _rest + d if move.length() < .1 else 0.0
 	if running and (_rest > .5 or mode != "foot"): running = false; held.erase("run")
 	_needed(d)
+	if map_id >= 0 and map_t >= 0 and t - map_t > .45: map_t = -1.0; radar.zoom()
+	radar.tend(G.world, up("map"), mode, d)
 	if int(t * 2.0) != int((t - d) * 2.0): fit()
 	if UI.hud.visible: queue_redraw()
 
@@ -164,8 +176,7 @@ func _star5(c: Vector2, r: float, on: bool, col: Color) -> void:
 func _draw() -> void:
 	var s := size; var m := UI.margin(); if not G.world or not G.world.live: return
 	var tl := m; var blk := Color(0, 0, 0, .97); _goal(); _tag(); _who()
-	# date and time, then what he is working towards: both slide away once they have been read
-	var dt: Array = G.date(); var tx := "%s %d %s | %s" % [dt[2], dt[0], dt[1], G.clock()]; var w := _w(UI.F_TITLE, tx, 27); var e := up("clock"); var off := (1.0 - e) * (tl + w + 60.0); if e > .01: UI.bar(self, Rect2(-off, 24, tl + w + 22, 40), blk, 1, UI.ACID); _text(UI.F_TITLE, Vector2(tl - off, 54), tx, 27)
+	var base := _line(); var tx := ""; var w := 0.0; var e := 0.0; var off := 0.0; if G.settings.get("compass", false) and not G.world.inside: Radar.line(self, G.world, s)
 	var g: Array = G.goal(G.s.track); e = up("goal")
 	if not g.is_empty() and e > .01:
 		var head := "WORK" if g[0] in ["shift1", "clockout"] or g[1] == "MONEY" else "NEXT"; var nm: String = str(g[2]) + (" (%s/hr)" % G.gbp(DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][1]) if g[0] in ["shift1", "clockout"] and G.s.job.id != "" else "")
@@ -174,15 +185,11 @@ func _draw() -> void:
 			if cur != "" and _w(UI.F_BODY, cur + " " + wd, 17) > room: ln.append(cur); cur = wd
 			else: cur = (cur + " " + wd).strip_edges()
 		ln.append(cur); var lw := 0.0; for l in ln: lw = maxf(lw, _w(UI.F_BODY, l, 17))
-		off = (1.0 - e) * (tl + maxf(w, lw) + 90.0); var dn := lerpf(-52.0, 0.0, up("clock")); var o := Vector2(-off, dn); UI.bar(self, Rect2(o + Vector2(0, 76), Vector2(tl + _w(UI.F_BOLD, head, 16) + 18, 23)), blk, 1); _text(UI.F_BOLD, o + Vector2(tl, 93), head, 16, UI.ACID)
+		off = (1.0 - e) * (tl + maxf(w, lw) + 90.0); var dn := base + 12.0 - 76.0; var o := Vector2(-off, dn); UI.bar(self, Rect2(o + Vector2(0, 76), Vector2(tl + _w(UI.F_BOLD, head, 16) + 18, 23)), blk, 1); _text(UI.F_BOLD, o + Vector2(tl, 93), head, 16, UI.ACID)
 		UI.bar(self, Rect2(o + Vector2(0, 133), Vector2(tl + lw + 50, 14 + ln.size() * 21)), Color(.03, .04, .05, .60), 1, Color(0, 0, 0, 0), .22); UI.bar(self, Rect2(o + Vector2(0, 98), Vector2(tl + w + 22, 34)), blk, 1, UI.ACID); _text(UI.F_BOLD, o + Vector2(tl, 122), nm, 20)
 		draw_rect(Rect2(o + Vector2(tl + 1, 146), Vector2(11, 11)), UI.PAPER, false, 1.4); for i in ln.size(): _text(UI.F_BODY, o + Vector2(tl + 21, 158 + i * 21), ln[i], 17)
 	# right-hand side: money in a shop or as it changes, police interest, and anything that is going wrong
-	var x := s.x - m - 64.0; var ry := 26.0; e = up("cash")
-	if e > .01:
-		var c2 := G.gbp(G.s.cash); w = _w(UI.F_TITLE, c2, 27); off = (1.0 - e) * (w + 90.0); UI.bar(self, Rect2(x - w - 26 + off, ry, w + 34, 40), blk, -1, UI.ACID); _text(UI.F_TITLE, Vector2(x - w - 6 + off, ry + 30), c2, 27, UI.ACID)
-		if cash_flash > 0: var f := ("+" if cash_d > 0 else "") + G.gbp(cash_d); _otext(Vector2(x - w - 40 - _w(UI.F_BOLD, f, 22), ry + 28), f, UI.F_BOLD, 22, Color(UI.ACID if cash_d > 0 else UI.CORAL, minf(1, cash_flash)))
-		ry += 48.0 * e
+	var x := s.x - m - 64.0; var ry := 26.0
 	e = up("stars")
 	if e > .01:
 		var st := G.stars(); off = (1.0 - e) * 220.0; UI.bar(self, Rect2(x - 150 + off, ry, 158, 32), blk, -1)
@@ -194,12 +201,11 @@ func _draw() -> void:
 	for q in LOW:
 		e = up("n" + str(q[0])); if e <= .01: continue
 		var bad: bool = G.s.needs[q[0]] < 15.0; w = _w(UI.F_BOLD, q[1], 16); off = (1.0 - e) * (w + 90.0); UI.bar(self, Rect2(x - w - 24 + off, ry, w + 32, 26), blk, -1); _text(UI.F_BOLD, Vector2(x - w - 6 + off, ry + 19), q[1], 16, UI.CORAL if bad else UI.PAPER); ry += 32.0 * e
-	if show.get("map", 0.0) > .01: _minimap()
 	_place_name()
 	for i in pops.size(): # skill points
 		var p: Dictionary = pops[i]; var a := clampf((2.6 - p.t) * 2, 0, 1); e = minf(1, p.t * 6); tx = "+%d %s" % [p.a, DB.SKILLS[p.k][0].to_upper()]; w = _w(UI.F_BOLD, tx, 18); var y := maxf(ry + 6.0, 96.0) + i * 31; UI.bar(self, Rect2(x - (w + 26) * e, y, w + 34, 26), Color(0, 0, 0, .9 * a), -1); draw_rect(Rect2(x - w * e - 8, y + 6, 3, 14), Color(Color(DB.SKILLS[p.k][2]), a)); _text(UI.F_BOLD, Vector2(x - w * e, y + 19.5), tx, 18, Color(UI.PAPER, a))
 	if target_hp >= 0:
-		var nw := maxf(92.0, _w(UI.F_BOLD, target_name, 18)); w = nw + 208.0; var bx := s.x * .5 - w * .5; UI.bar(self, Rect2(bx, 24, w, 30), blk, 1, UI.ACID); _text(UI.F_BOLD, Vector2(bx + 14, 45), target_name, 18); draw_rect(Rect2(bx + nw + 28, 34, 156, 9), Color(1, 1, 1, .16)); draw_rect(Rect2(bx + nw + 28, 34, 156 * clampf(target_hp, 0, 1), 9), UI.CORAL)
+		var nw := maxf(92.0, _w(UI.F_BOLD, target_name, 18)); w = nw + 208.0; var bx := s.x * .5 - w * .5; var ty := 40.0 if G.settings.get("compass", false) and not G.world.inside else 0.0; UI.bar(self, Rect2(bx, 24 + ty, w, 30), blk, 1, UI.ACID); _text(UI.F_BOLD, Vector2(bx + 14, 45 + ty), target_name, 18); draw_rect(Rect2(bx + nw + 28, 34 + ty, 156, 9), Color(1, 1, 1, .16)); draw_rect(Rect2(bx + nw + 28, 34 + ty, 156 * clampf(target_hp, 0, 1), 9), UI.CORAL)
 	if hint_t > 0: w = _w(UI.F_BOLD, hint, 21); var a := minf(1, hint_t); UI.bar(self, Rect2((s.x - w) * .5 - 26, s.y * .25 - 25, w + 60, 36), Color(0, 0, 0, .88 * a), 1, Color(UI.ACID, a)); _text(UI.F_BOLD, Vector2((s.x - w) * .5, s.y * .25), hint, 21, Color(UI.PAPER, a))
 	# controls
 	if stick_id >= 0: draw_circle(stick_o, 70, Color(0, 0, 0, .22)); draw_arc(stick_o, 70, 0, TAU, 48, Color(UI.PAPER, .55), 2.5, true); draw_circle(stick_o + (stick_p - stick_o).limit_length(62), 29, Color(0, 0, 0, .60)); draw_arc(stick_o + (stick_p - stick_o).limit_length(62), 29, 0, TAU, 36, UI.PAPER, 2.5, true)
@@ -243,37 +249,7 @@ func _tag() -> void: ## name tag over the nearest door
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(.02, .025, .03, .76 * a); sb.set_corner_radius_all(6); draw_style_box(sb, r); var c := r.position + Vector2((W - w1) * .5 + 6, 17); draw_colored_polygon(PackedVector2Array([c + Vector2(0, -7), c + Vector2(7, 0), c + Vector2(0, 7), c + Vector2(-7, 0)]), Color("4fb4e6", a)); _text(UI.F_TITLE, c + Vector2(14, 6.4), nm, 18, Color(UI.PAPER, a))
 	if act != "": var q := r.position + Vector2((W - w2) * .5 + 9, 38); draw_arc(q, 7.5, 0, TAU, 24, Color("9fdde6", a), 1.6, true); draw_line(q, q + Vector2(0, -4.6), Color("9fdde6", a), 1.6, true); draw_line(q, q + Vector2(3.4, 0), Color("9fdde6", a), 1.6, true); _text(UI.F_BODY, q + Vector2(15, 6), act, 17, Color("9fdde6" if w.open_now(best) else "ff9aa0", a))
 
-func _place_name() -> void: ## the street, as you turn into it
+func _place_name() -> void: ## the street, as you turn into it: beside the money line for a moment
 	var e := up("street"); if e <= .01: return
-	var w: Node = G.world; var mr := map_rect(); var c := mr.get_center(); var R := mr.size.x * .5; var nm: String = (w.town.street_at(w.outside_pos()) if not w.inside else str(w.in_place.get("name", "Flat 2B"))).to_upper().replace("STREET", "ST."); var lw := _w(UI.F_TITLE, nm, 19)
-	if w.inside: UI.bar(self, Rect2((e - 1.0) * (lw + 90.0), mr.end.y - 32, UI.margin() + lw + 26, 29), Color(0, 0, 0, .97), 1, UI.ACID); _text(UI.F_TITLE, Vector2(UI.margin() + (e - 1.0) * (lw + 90.0), mr.end.y - 11), nm, 19); return
-	UI.bar(self, Rect2(c.x, mr.end.y - 32, (R + lw + 22) * e, 29), Color(0, 0, 0, .97 * e), 1)
-	if e > .7: _text(UI.F_TITLE, Vector2(c.x + R + 2, mr.end.y - 11), nm, 19)
-func _minimap() -> void:
-	var w: Node = G.world; var mr := map_rect(); mr.position.x -= (1.0 - up("map")) * (mr.size.x + 60.0); var c := mr.get_center(); var R := mr.size.x * .5; var pp: Vector3 = w.outside_pos(); var yaw: float = w.cam_yaw; var k := .66 if mode == "foot" else .46 # screen px per metre
-	if not TownMap.tex: TownMap.make(w.town)
-	draw_circle(c, R + 1, Color.BLACK, true, -1, true); draw_circle(c, R - 2.5, Color.WHITE, true, -1, true); draw_circle(c, R - 8, Color.BLACK, true, -1, true); var r := R - 10.0
-	var pts := PackedVector2Array(); var uvs := PackedVector2Array(); var u0 := TownMap.uv(pp)
-	for i in 48: var a := TAU * i / 48.0; var v := Vector2(cos(a), sin(a)); pts.append(c + v * r); uvs.append(u0 + (v * r / k).rotated(-yaw) / TownMap.R.size)
-	draw_colored_polygon(pts, Color.WHITE, uvs, TownMap.tex)
-	var f := func(p: Vector3) -> Vector2: return c + (Vector2(p.x - pp.x, p.z - pp.z) * k).rotated(yaw)
-	var way: PackedVector3Array = Gps.now(w)
-	if way.size() > 1:
-		var wl := PackedVector2Array(); for q in way: wl.append(f.call(q))
-		Gps.draw(self, wl, pts, Gps.GOAL if w.to_goal() else UI.ACID, 4.4)
-	var near := []; var shown := [c]
-	for id in w.town.places: if TownMap.KIND.has(id): near.append([w.town.places[id].pos.distance_squared_to(pp), id])
-	near.sort_custom(func(x, y): return x[0] < y[0])
-	for e in near: # nearest first, and never on top of each other
-		var q: Vector2 = f.call(w.town.places[e[1]].pos); if (q - c).length() > r - 8: continue
-		if shown.any(func(o): return o.distance_to(q) < 19.0): continue
-		shown.append(q); TownMap.icon(self, TownMap.KIND[e[1]], q, 7.6)
-	for e in w.town.shops: if e.k != "empty": var q: Vector2 = f.call(e.pos); if (q - c).length() < r - 7 and not shown.any(func(o): return o.distance_to(q) < 15.0): shown.append(q); TownMap.shop_icon(self, e.k, q, 5.6)
-	for id in G.s.props: var b: Dictionary = w.town.buildings[int(id)]; var q: Vector2 = f.call(b.door); if (q - c).length() < r - 6: TownMap.icon(self, "home", q, 6.5, Color.WHITE, UI.BLUE)
-	for q in w.pcars + w.cops: if q.visible: var v: Vector2 = f.call(q.global_position); if (v - c).length() < r - 4: draw_circle(v, 5, Color.WHITE); draw_circle(v, 3.8, Color("2f6fe0") if int(t * 4) % 2 else UI.CORAL)
-	for e in Motors.keys(): var q: Vector2 = f.call(Vector3(e.x, 0, e.z)); if (q - c).length() < r - 8: draw_circle(q, 9.4, Color.WHITE, true, -1, true); draw_circle(q, 8.0, Color("20507a"), true, -1, true); Icons.put(self, "key", q, 5.6)
-	var gm: Vector3 = w.goal_mark(); if gm != Vector3.INF: var q: Vector2 = f.call(gm); Gps.diamond(self, c + (q - c).limit_length(r - 6), 6.6)
-	var wp: Vector3 = w.own_mark(); if wp != Vector3.INF: var q: Vector2 = f.call(wp); q = c + (q - c).limit_length(r - 6); TownMap.pin(self, q, 7.0, UI.INK, UI.ACID)
-	var h: float = w.player_yaw() - yaw; var ar := PackedVector2Array(); for v in [Vector2(0, -13), Vector2(9.5, 10), Vector2(0, 5), Vector2(-9.5, 10)]: ar.append(c + v.rotated(-h))
-	draw_colored_polygon(ar, Color.WHITE); ar.append(ar[0]); draw_polyline(ar, Color.BLACK, 2.2, true)
-	var n := c + Vector2(0, -R + 1).rotated(yaw); draw_circle(n, 11.5, Color.BLACK, true, -1, true); _text(UI.F_TITLE, n + Vector2(-5.4, 6), "N", 16)
+	var w: Node = G.world; var nm: String = (w.town.street_at(w.outside_pos()) if not w.inside else str(w.in_place.get("name", "Flat 2B"))).to_upper().replace("STREET", "ST."); var lw := _w(UI.F_TITLE, nm, 21); var y := size.y - 58.0; var x := (e - 1.0) * (lw + UI.margin() + 60.0)
+	UI.bar(self, Rect2(x, y, UI.margin() + lw + 26, 32), Color(.01, .015, .025, .92), 1, UI.ACID); _text(UI.F_TITLE, Vector2(UI.margin() + x + 2, y + 24), nm, 21)

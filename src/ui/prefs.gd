@@ -7,6 +7,7 @@ static func run(w: World, title := false) -> bool:
 		var S: Dictionary = G.settings; var on := func(b: bool) -> String: return "ON" if b else "OFF"
 		var rows := [["music", {t = "MUSIC", right = "%d%%" % int(S.music * 100), bar = S.music}], ["sfx", {t = "SOUND", right = "%d%%" % int(S.sfx * 100), bar = S.sfx}], ["sens", {t = "CAMERA SPEED", right = "%.1f" % S.sens}],
 			["quality", {t = "GRAPHICS", right = ["LOW", "MEDIUM", "HIGH"][int(S.quality)], sub = "LOW runs coolest, MEDIUM is the balance, HIGH is everything. Sets sharpness, shadows, crowds and smoothness"}], ["fps", {t = "SMOOTHNESS", right = "%d FPS" % int(S.fps), sub = "40 is easy on the battery. 120 will warm your phone up"}], ["cool", {t = "KEEP THE PHONE COOL", right = on.call(S.get("cool", true)), sub = "Eases off by itself before it gets hot, and rests when you do"}], ["meter", {t = "SHOW FRAME RATE", right = on.call(S.meter)}], ["shake", {t = "SCREEN SHAKE & BUZZ", right = on.call(S.shake)}]]
+		rows.append(["compass", {t = "COMPASS LINE", right = on.call(S.get("compass", false)), sub = "Which way you are facing, across the top. The map in the corner: tap for the big one, hold to zoom"}])
 		rows.append(["face", {t = "AETHEL'S FACE", right = "NEW" if int(S.get("visage", 1)) == 1 else "FIRST", sub = "The redrawn face, or the one he started with"}])
 		if FileAccess.file_exists("user://lastcrash.txt"): rows.append(["crash", {t = "LAST CRASH", sub = "What it was doing when it last closed itself"}])
 		if title: rows.append(["credits", {t = "CREDITS"}])
@@ -26,6 +27,7 @@ static func run(w: World, title := false) -> bool:
 			"cool": S.cool = not S.get("cool", true); w.quality()
 			"meter": S.meter = not S.meter; w.quality()
 			"shake": S.shake = not S.shake
+			"compass": S.compass = not S.get("compass", false)
 			"face": S.visage = 1 - int(S.get("visage", 1)); if w and w.player and w.player.visible: w.player.dress()
 			"crash": await UI.note("The last crash", FileAccess.get_file_as_string("user://lastcrash.txt"), UI.BLUE)
 			"trial":
