@@ -220,10 +220,11 @@ static func _merge(am: ArrayMesh, parts: Array, steps: Array) -> void:
 const OPEN := ["strappy", "flipflop", "barefoot"] # shoes that show the foot: leg and foot are one skin
 const SHORT := {shorts = .765, mini = .715, pleat = .705} # where hers end
 ## Legs, what is on them and what is on the feet, for the woman in the lead. Either may be empty: then his trousers or trainers are still there.
-static func lower(legs: String, shoes: String) -> ArrayMesh:
+static func lower(legs: String, shoes: String, sex := 1) -> ArrayMesh:
 	if man.is_empty(): _open()
-	var am := ArrayMesh.new(); var parts := []; var bare := []
-	if legs != "":
+	var am := ArrayMesh.new(); var parts := []; var bare := []; var sf := "_f0" if sex == 1 else "_m0"
+	if legs != "" and sex == 0: var g := part(legs + sf); parts.append([g, _under(g, g.V, .94), g.I, far(legs + sf, PackedInt32Array(), 0)])
+	if legs != "" and sex == 1:
 		var p := part("feet_%s_f0" % shoes if shoes in OPEN else "barelegs_f0"); var lo: float = INF; var g0 := part(legs + "_f0"); for v: Vector3 in g0.V: lo = minf(lo, v.y)
 		var was := lo; lo = SHORT.get(legs, lo)
 		var o := PackedInt32Array(); var u := PackedInt32Array(); var foot := .125 if shoes in ["boots", "heelboots", "hightops"] else (-1.0 if shoes in OPEN else 0.0); var cut := lo + .03; var under := p.V.duplicate() as PackedVector3Array
@@ -248,7 +249,7 @@ static func lower(legs: String, shoes: String) -> ArrayMesh:
 			g = g.duplicate(); g.B = B; g.W = W
 		parts.append([g, _under(g, GV, .972 if legs in ["shorts", "leggings", "wide"] else .94), g.I, far(legs + "_f0", PackedInt32Array(), 0)])
 	if shoes != "":
-		var s := part(shoes + "_f0"); var I: PackedInt32Array = s.I
+		var s := part(shoes + sf); var I: PackedInt32Array = s.I
 		if legs != "" and shoes in OPEN: # the foot itself came with the leg
 			var J := PackedInt32Array(); var K := PackedInt32Array() # nails lie on the skin, and take its softer pen
 			for i in range(0, I.size(), 3):
@@ -258,6 +259,21 @@ static func lower(legs: String, shoes: String) -> ArrayMesh:
 		parts.append([s, _boot(s.V, .10) if legs == "" and shoes in ["boots", "heelboots"] else s.V, I, {}])
 	_merge(am, parts, STEPS[0])
 	if not bare.is_empty(): _merge(am, bare, STEPS[0])
+	return am
+
+## A top from the townspeople's rail for the lead, with the bare arms that go in it. His own jacket and T-shirt are then not drawn.
+static func upper(top: int, sex: int) -> ArrayMesh:
+	if man.is_empty(): _open()
+	var am := ArrayMesh.new(); var l := Look.default(); l.sex = sex; l.top = top; var n := names(l); var g := part(n.top + "0"); var p := part("skin" + n.s + "0"); var I := _bare(l, "0", n); var K := PackedInt32Array(); var B: PackedInt32Array = p.B; var W: PackedFloat32Array = p.W
+	var arm := func(i: int) -> bool: # between the shoulder and the wrist: the neck and the hands are the lead's own
+		var t := 0.0; for j in 4: if B[i * 4 + j] in [5, 6, 8, 9]: t += W[i * 4 + j]
+		return t > .45
+	for i in range(0, I.size(), 3): if arm.call(I[i]) and arm.call(I[i + 1]) and arm.call(I[i + 2]): K.append_array([I[i], I[i + 1], I[i + 2]])
+	var GV: PackedVector3Array = (g.V as PackedVector3Array).duplicate() # hangs clear of whatever the lead has on below
+	for i in GV.size():
+		var v := GV[i]; if v.y > 1.10 or absf(v.x) > .26: continue
+		var q: Vector3 = g.N[i]; q.y = 0.0; GV[i] = v + q.normalized() * smoothstep(1.10, .97, v.y) * ((.030 if v.z > 0.0 else .012) if sex == 0 else (.017 if v.z > 0.0 else .009))
+	_merge(am, [[g, GV, g.I, far(n.top + "0", PackedInt32Array(), 0)]], STEPS[0]); if not K.is_empty(): _merge(am, [[p, p.V, K, {}]], STEPS[0])
 	return am
 
 static var _skinpen: Shader

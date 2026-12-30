@@ -67,7 +67,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 	while left > 0.0:
 		var st := minf(left, 30.0); left -= st; s.min += st
 		var hr := st / 60.0; if s.has("units"): s.units = maxf(0.0, float(s.units) - hr) # a unit an hour
-		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, social = -2.2}
+		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, social = -2.2}; Outfit.worn(hr); rate.hygiene *= 1.0 + Outfit.dirt() * .008
 		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
 		rate.hunger *= Feats.with("chef", .85); Groom.pass_(s.hair, st); Bills.passed(hr)
 		for k in rate: s.needs[k] = clampf(s.needs[k] + float(rest.get(k, rate[k])) * hr, 0, 100)
@@ -336,6 +336,7 @@ func load_save() -> bool:
 	if int(b.get("phonev", 0)) < 1: b.phone = int(Bills.OLD.get(int(b.phone), int(b.phone))) # three more phones went on sale
 	b.phonev = 1
 	for k in ["day", "home", "food"]: b[k] = int(b[k])
+	if b.has("kit"): for k in b.kit.own: b.kit.own[k] = int(b.kit.own[k])
 	for k in b.stash: b.stash[k] = int(b.stash[k])
 	for k in b.friends: b.friends[k][0] = int(b.friends[k][0]); b.friends[k][2] = int(b.friends[k][2])
 	for k in ["rank", "worked", "missed"]: b.job[k] = int(b.job[k])

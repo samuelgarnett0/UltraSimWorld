@@ -33,6 +33,7 @@ static func tags(e: Dictionary) -> Array:
 	return o
 static func ftags(k: String) -> Array:
 	var f: Array = DB.FURN[k]; var o := []; var w: String = {energy = "better sleep", study = "better study", cook = "for cooking", hygiene = "washing", gym = "training", safe = "hides cash", wash = "clean clothes at home"}.get(f[4], "")
+	if k == "td_new": w = "dries it in an hour"
 	if w != "": o.append(w)
 	if Haul.big(k): o.append("needs delivering or carrying")
 	return o

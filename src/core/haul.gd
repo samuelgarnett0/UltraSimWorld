@@ -4,9 +4,9 @@ extends RefCounted
 ## G.s.boxed = things at home waiting to be put somewhere {key: how many}; G.s.due = [{k, day, from, to, at, what, tries}]; G.s.mend = [[key, hours of work, skill it wants]]
 const SLOTS := [["MORNING", 8, 12], ["AFTERNOON", 12, 17], ["EVENING", 17, 21]]
 static func area(k: String) -> float: return DB.FURN[k][2] * DB.FURN[k][3] if DB.FURN.has(k) else .2
-static func big(k: String) -> bool: return area(k) > .5 or k in ["wm_new", "dw_new", "ck_new", "ff_new", "ff_us", "gclock", "safe", "tv_unit", "bust", "armour", "bed_mat", "wardrobe", "hifi", "guitar_amp"]
+static func big(k: String) -> bool: return area(k) > .5 or k in ["wm_new", "td_new", "dw_new", "ck_new", "ff_new", "ff_us", "gclock", "safe", "tv_unit", "bust", "armour", "bed_mat", "wardrobe", "hifi", "guitar_amp"]
 static func heavy(k: String) -> float: ## how strong you need to be to carry it on your own
-	return {bed_mat = 1.0, arm = 4.0, bean = 1.0, table_s = 6.0, coffee_w = 2.0, rug = 1.0, rug_r = 1.0, shelf_cu = 5.0, tv_unit = 8.0, bed1 = 8.0, sofa_tat = 14.0, sofa = 18.0, drawers = 14.0, wm_new = 34.0, dw_new = 26.0, ck_new = 28.0, ff_new = 40.0, ff_us = 65.0, wardrobe = 30.0, hifi = 6.0, bust = 24.0, piano = 90.0, pool = 99.0}.get(k, clampf(area(k) * 14.0, 3.0, 95.0))
+	return {bed_mat = 1.0, arm = 4.0, bean = 1.0, table_s = 6.0, coffee_w = 2.0, rug = 1.0, rug_r = 1.0, shelf_cu = 5.0, tv_unit = 8.0, bed1 = 8.0, sofa_tat = 14.0, sofa = 18.0, drawers = 14.0, wm_new = 34.0, td_new = 20.0, dw_new = 26.0, ck_new = 28.0, ff_new = 40.0, ff_us = 65.0, wardrobe = 30.0, hifi = 6.0, bust = 24.0, piano = 90.0, pool = 99.0}.get(k, clampf(area(k) * 14.0, 3.0, 95.0))
 static func home(k: String, n := 1) -> void: var o: Dictionary = G.s.get("boxed", {}); o[k] = int(o.get(k, 0)) + n; G.s.boxed = o
 static func where() -> String: return "Flat 2B, two floors up" if int(G.s.home) < 0 else str(G.s.props.get(str(G.s.home), {}).get("addr", "home"))
 static func due() -> Array:

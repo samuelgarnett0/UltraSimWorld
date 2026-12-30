@@ -119,7 +119,7 @@ func fit() -> void:
 			if o[i] == "": pt[i] = Vector4(-1, 0, 0, 0)
 			else: cs[i] = Color(o[i])
 		if e.size() > 3 and not e[3].is_empty(): var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
-	_lower(ft, pt, cs); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
+	_upper(ft, pt); _lower(ft, pt, cs); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
 	cloth.set_shader_parameter("recolour", Vector3(1.0 if int(ft.get("trim", 0)) > 0 else 0.0, 1.0 if int(ft.get("trainers", 0)) > 0 else 0.0, 0.0 if int(ft.get("trim", 0)) == 7 else 1.0))
 	visage(int(look.get("visage", int(G.settings.get("visage", 1))))); trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
 	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
@@ -154,19 +154,34 @@ func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
 	if L.is_empty() and S.is_empty():
 		if low: low.visible = false
 		return
-	var legs: String = People.LEGS[int(L.legs)] if not L.is_empty() else ""; var shoes: String = S.get("shoes", ""); var key := legs + "|" + shoes
+	var legs: String = People.LEGS[int(L.legs)] if not L.is_empty() else ""; var shoes: String = S.get("shoes", ""); var sex := int(look.get("sex", 0)); var key := "%s|%s|%d" % [legs, shoes, sex]
 	if legs != "": pt[4] = Vector4(-1, 0, 0, 0)
 	if shoes != "": for i in [5, 6, 7, 8]: pt[i] = Vector4(-1, 0, 0, 0)
 	if low == null: low = MeshInstance3D.new(); low.name = "W"; skel.add_child(low); low.skeleton = NodePath(".."); low.extra_cull_margin = 1.0; low.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lows.assign([Mats.shader("person"), People.bare_shader()].map(func(sd): var m := ShaderMaterial.new(); m.shader = sd; m.set_shader_parameter("cloth", People.cloth()); m.set_shader_parameter("wear", People.wear_art()); return m))
-	if not _lows.has(key): _lows[key] = People.lower(legs, shoes)
+	if not _lows.has(key): _lows[key] = People.lower(legs, shoes, sex)
 	low.mesh = _lows[key]; for i in low.mesh.get_surface_count(): low.set_surface_override_material(i, lows[i])
 	_swish = legs in ["mini", "pleat"]
-	if _low_skin == null:
+	if sex == 1 and _low_skin == null:
 		_low_skin = People.skin(1, Vector4(1, .96, 1.02, .98)).duplicate()
 		for q in SKIRT: _low_skin.add_bind(_ix[q[0]], Transform3D(Basis(), q[1]).affine_inverse())
-	low.skin = _low_skin; low.visible = true
+	low.skin = _low_skin if sex == 1 else People.skin(0, Vector4.ONE); low.visible = true
 	var skin := Color(SKIN_LEG) if not L.has("tights") else Color(L.tights); var sh := Color(cs[5]) if shoes != "" else Color.WHITE; var leg := Color(cs[4]); var pr: Array = L.get("print", [0, 1.0, "ffffff"])
 	for bd: ShaderMaterial in lows: bd.set_shader_parameter("pal", PackedColorArray([leg, leg.lightened(.25), Color("f1ece0"), Color("20202e"), Color("a9afbd"), leg, sh, sh.lightened(.12), leg, skin, skin, Color("cfe6f2")])); bd.set_shader_parameter("leg_pat", Vector2(pr[0], pr[1])); bd.set_shader_parameter("leg_print", Color(pr[2]))
+## The same for a work tabard or a pyjama top, over his own two hands and neck.
+var ups: Array[ShaderMaterial] = []; var up: MeshInstance3D; static var _upm := {}
+func _upper(ft: Dictionary, pt: Array) -> void:
+	var a: Array = Look.FIT.jacket[int(ft.get("jacket", 0)) % Look.FIT.jacket.size()]; var T: Dictionary = a[4] if a.size() > 4 else {}
+	if T.is_empty():
+		if up: up.visible = false
+		return
+	for i in [0, 1, 2, 3]: pt[i] = Vector4(-1, 0, 0, 0)
+	var sex := int(look.get("sex", 0)); var key := "%d|%d" % [T.top, sex]
+	if up == null: up = MeshInstance3D.new(); up.name = "U"; skel.add_child(up); up.skeleton = NodePath(".."); up.extra_cull_margin = 1.0; up.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ups.assign([Mats.shader("person"), People.bare_shader()].map(func(sd): var m := ShaderMaterial.new(); m.shader = sd; m.set_shader_parameter("cloth", People.cloth()); m.set_shader_parameter("wear", People.wear_art()); return m))
+	if not _upm.has(key): _upm[key] = People.upper(T.top, sex)
+	up.mesh = _upm[key]; for i in up.mesh.get_surface_count(): up.set_surface_override_material(i, ups[i])
+	up.skin = People.skin(sex, Vector4(1, .96, 1.02, .98) if sex == 1 else Vector4.ONE); up.visible = true
+	var c := Color(T.a); var d := Color(T.b); var skin := Color(SKIN_LEG); var pr: Array = T.get("print", [0, 1.0, "ffffff"])
+	for m: ShaderMaterial in ups: m.set_shader_parameter("pal", PackedColorArray([c, d, Color("f1ece0"), Color("20202e"), Color("a9afbd"), c, c, d, c, skin, skin, Color("cfe6f2")])); m.set_shader_parameter("top_pat", Vector2(pr[0], pr[1])); m.set_shader_parameter("top_print", Color(pr[2]))
 const SKIN_LEG := "f3cfae"
 
 ## Which drawing of his face: 0 the first, 1 the one from the four-view polish picture (tools/art/hero/face_b.py).

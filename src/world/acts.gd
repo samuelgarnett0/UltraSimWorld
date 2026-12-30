@@ -19,18 +19,20 @@ func _do(act: String, d) -> void:
 		"lobby": await Lobby.run(w, a)
 		"turf": await w.turf.run(a)
 		"fish": await Angling.go(w)
-		"exit": await w.go_out(); views.left()
+		"exit":
+			if w.in_key == "home" and w.in_home != -1 and w.burgle.is_empty() and not await Outfit.leaving(w): return
+			await w.go_out(); views.left()
 		"exitwin": await w.go_out(true)
 		"enter": await w.go_in(a, d)
 		"shut": UI.toast("It's shut. Come back in opening hours."); Au.play("no")
 		"flat":
 			if Bills.homeless():
-				if await Bills.locked_out(): await w.go_home()
-			elif G.s.home < 0: await w.go_home()
+				if await Bills.locked_out(): await w.go_home(); await Outfit.came_home(w)
+			elif G.s.home < 0: await w.go_home(); await Outfit.came_home(w)
 			else: await UI.note("Not yours any more", "Somebody else is crying in Flat 2B now. The circle of life.")
 		"myhouse":
 			if G.s.props[str(d.id)].let: await UI.note("Tenants in", "You're letting this one out. Evict them from the phone under Property if you want it back.")
-			else: await w.go_in("home", {pos = d.door, out = d.out, name = d.addr}, d.tier, d.id)
+			else: await w.go_in("home", {pos = d.door, out = d.out, name = d.addr}, d.tier, d.id); await Outfit.came_home(w)
 		"knock": await doors.knock(d)
 		"viewing": await views.enter(d)
 		"viewtalk": await views.talk()
@@ -109,8 +111,8 @@ func _do(act: String, d) -> void:
 		"biz": await biz(a)
 		"bizlist": await bizlist()
 		"pawn": await pawn()
-		"wash":
-			if G.pay(4): G.s.needs.hygiene = minf(100, G.s.needs.hygiene + 25); await UI.pass_time("Watching your pants go round", 45)
+		"wash": await Outfit.launderette(w)
+		"laundry": await Outfit.machine()
 		"style": await style(a)
 		"estate": await estate()
 		"portfolio": await portfolio()
@@ -146,6 +148,7 @@ func _do(act: String, d) -> void:
 			else: Bills.use("gas", .22)
 			var fine: float = DB.FURN[a][5]; Groom.soak(G.s.hair); G.s.needs.hygiene = 100.0 if use_up("wash") else maxf(G.s.needs.hygiene, 78.0); if use_up("shampoo"): G.s.needs.fun = minf(100, G.s.needs.fun + 5); UI.toast("Hair like an advert", UI.TEAL)
 			G.s.needs.fun = minf(100, G.s.needs.fun + fine * .4); Au.play("good"); await UI.pass_time("Having a wash" if fine < 10 else "A long, smug bath", 20 + fine * .6, {hygiene = 0.0})
+			if Outfit.asks(): await Outfit.change(w, "Clean", "Dry, more or less. What are you putting on?")
 		"safe": await safe()
 		"camp": await w.camp.run(a)
 		"meter": await Bills.open(true)
@@ -183,7 +186,7 @@ func shiftend() -> void: ## the last hour of the first shift, three ways to play
 	var i := await UI.menu("Fresh & Save", [{t = "STOCK THE PRODUCE AISLE", sub = "The last job of the day. Full pay, and somebody might even notice."}, {t = "CLOCK OUT AT THE TILL", sub = "Badge, beep, gone. Paid up to now."}, {t = "FILL YOUR POCKETS ON THE WAY", sub = "That camera's been broken since March."}], {sub = "17:15. Forty-five minutes left on the clock.", hue = UI.TEAL})
 	if i < 0: return
 	var c: Dictionary = DB.CAREERS.retail; var j: Dictionary = G.s.job; var rate: float = c.ranks[j.rank][1]; var pay := rate * 8.0; var log := []
-	await w.go_in("costless", w.town.places.costless)
+	Outfit.put("work"); await w.go_in("costless", w.town.places.costless)
 	match i:
 		0: var sc := await Mini.play("scan", {n = 5, title = "Produce"}); pay = rate * 9.0 + 4.0 * sc; j.perf = clampf(j.perf + 8.0 + sc * 12.0, 0, 100); G.add_xp("retail", 40 + 60 * sc); await UI.pass_time("Stacking the last of the apples", 45, {energy = -4.0}); log.append(["Produce aisle", "%d%% tidy" % int(sc * 100)])
 		1: await UI.pass_time("Clocking out", 5)
@@ -192,7 +195,7 @@ func shiftend() -> void: ## the last hour of the first shift, three ways to play
 			if sc > .45: Pantry.give({bread = 8, cheese = 5, eggs = 6}); G.earn(14.0, true); log.append(["In your coat", "Bread, cheese, eggs and £14"]); log.append(["Anyone notice?", "No"])
 			else: j.perf = maxf(0, j.perf - 20); log.append(["In your coat", "One bruised pear"]); log.append(["Anyone notice?", "Your manager"])
 	G.earn(snappedf(pay, .01), false, true); j.worked = G.s.day; G.s.flags.clocked = true; log.push_front(["Pay (into bank)", snappedf(pay, .01)]); log.append(["Boss's opinion", "%d%%" % int(j.perf)])
-	await UI.report("Shift done", log, UI.TEAL, "Monday, done. The next one starts at nine tomorrow."); G.check_goals(); await w.go_out()
+	await UI.report("Shift done", log, UI.TEAL, "Monday, done. The next one starts at nine tomorrow."); await Outfit.swap(w, "own"); G.check_goals(); await w.go_out()
 	UI.pad.tip("The evening's yours. The marker shows the next step of the optional tutorial. Change or hide it under GOALS on your phone.", 6)
 func shiftlog() -> void:
 	var j: Dictionary = G.s.job; var c: Dictionary = DB.CAREERS.retail; var rt: float = c.ranks[j.rank][1]
@@ -212,16 +215,19 @@ func work(id: String) -> void:
 	if G.h() > c.start + c.hours - 1.5: await UI.note("Missed it", "Your shift was %d:00 to %d:00. The manager is pretending not to see you." % [c.start, c.start + c.hours]); return
 	if G.s.needs.energy < 10: await UI.note("Dead on your feet", "You'd fall asleep in the machinery. Get some kip first."); return
 	var j: Dictionary = G.s.job; var rank: Array = c.ranks[j.rank]; var late: float = maxf(0, G.h() - c.start)
-	await UI.splash(rank[0], c.name, Color(DB.SKILLS[c.skill][2]), 1.2)
+	Outfit.put("work"); var stale := Outfit.smelly(); var wet := Outfit.damp("work") and Outfit.on() == "work"; await UI.splash(rank[0], c.name, Color(DB.SKILLS[c.skill][2]), 1.2)
 	var sc := await Mini.play(c.game, {cat = "law", n = 5, title = rank[0]})
 	var ev := await _work_event(id)
 	var hrs: float = maxf(1.5, c.hours - late); var pay := snappedf(hrs * rank[1] * (.85 + sc * .35) * Feats.with("shift", 1.1), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
 	var hd := Groom.scruff(G.s.hair) # turning up looking like that
 	if hd > .45: perf -= 5.0; UI.toast("Your boss has a look at your hair and writes something down.", UI.CORAL)
 	elif Groom.neat(G.s.hair): perf += 2.0
+	if stale: perf -= 5.0; UI.toast("Somebody opens a window near you. It's your clothes.", UI.CORAL)
+	elif wet: perf -= 2.0; UI.toast("Your uniform is still wet. You squeak when you move.", UI.CORAL)
 	await UI.pass_time("%s: the shift" % c.name, hrs * 60, {energy = -7.0, fun = -4.5, social = 1.5})
 	G.earn(pay, false, true); j.worked = G.s.day; j.missed = 0; j.perf = clampf(j.perf + perf, 0, 100); G.s.stats.shifts += 1; G.add_xp(c.skill, 45 + sc * 75 + j.rank * 25); G.add_xp("charisma", 8)
 	await UI.report("Shift done", [["Hours worked", "%.1f" % hrs], ["Pay (into bank)", pay], ["Quality", "%d%%" % int(sc * 100)], ["Boss's opinion", "%d%%" % int(j.perf)]], Color(DB.SKILLS[c.skill][2]), rank[0])
+	Outfit.soil(10.0); await Outfit.swap(w, "own")
 	await _promote(id)
 func _promote(id: String) -> void:
 	var c: Dictionary = DB.CAREERS[id]; var j: Dictionary = G.s.job

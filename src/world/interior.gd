@@ -290,7 +290,7 @@ static func bits(k: String, x: Transform3D) -> Array: # a piece, or all the unit
 	return Plan.KITS[m.substr(1)].map(func(q): return [Street.raw("rooms", q[0]), x * Transform3D(Basis.IDENTITY, Vector3(q[1], 0, 0))])
 func _mesh(l: Array) -> MeshInstance3D:
 	var j := Backs._join(l, Vector3.ZERO); var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, j[0], [], j[1], (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) | (Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT)); m.surface_set_material(0, mat); var mi := MeshInstance3D.new(); mi.mesh = m; add_child(mi); return mi
-const USE := {energy = ["SLEEP", "sleep"], fun = ["RELAX", "relax"], hygiene = ["WASH", "washself"], cook = ["COOK", "cook"], study = ["STUDY", "homestudy"], gym = ["WORK OUT", "homegym"], safe = ["SAFE", "safe"]}
+const USE := {energy = ["SLEEP", "sleep"], fun = ["RELAX", "relax"], hygiene = ["WASH", "washself"], cook = ["COOK", "cook"], study = ["STUDY", "homestudy"], gym = ["WORK OUT", "homegym"], safe = ["SAFE", "safe"], wash = ["DO THE WASHING", "laundry"]}
 const ONWALL := ["fairy", "gall", "trophy", "bunt", "shelfw", "hplant", "noticeb", "board", "clock", "pic_abs", "pic_por", "pic_sea", "pic_3", "poster_a", "poster_b", "poster", "toolwall", "hooks", "hangrail", "eyechart", "flash", "shipwheel", "depboard", "gtrs", "neonfish"]
 const SOFT := ["pic_abs", "pic_3", "clock", "poster_a", "poster_b", "hooks", "rug", "poster", "board", "noticeb", "chand", "heap", "l_art", "pic_sea", "pic_por", "toolwall"]
 func room_at(p: Vector3): # the room a point is in

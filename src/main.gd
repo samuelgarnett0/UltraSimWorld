@@ -76,7 +76,7 @@ func new_life() -> void:
 
 # ------------------------------------------------------------ opening
 func intro() -> void:
-	await Opening.run(world); var pl: Player = world.player; var nm: String = G.s.name
+	Outfit.put("work"); await Opening.run(world); var pl: Player = world.player; var nm: String = G.s.name
 	var r: int = await UI.talk(nm.to_upper(), ["So what's it going to be, %s?" % nm], {look = G.s.look, mood = -1.0, anim = "sad", choices = ["Books. I'm getting out of here clean.", "Dazza. I'm done being skint.", "Money. A business, a house, the lot.", "Fuck knows. Let's see what happens."]}); r = clampi(r, 0, 3)
 	G.s.path = ["MIND", "STREET", "MONEY", "STORY"][r]; await UI.splash("Skint in Weymouth", ["Knowledge is power. Power is money.", "Crime pays. Until it doesn't.", "Somebody's got to own this town.", "One day at a time."][r], [UI.TEAL, UI.CORAL, UI.ACID, UI.BLUE][r], 2.6)
 	await UI.close_wipe(); world.cam_over = null; G.s.day = 0; G.s.min = 17.25 * 60; G.s.cash = 8.45 + float(G.s.flags.get("nan", 0)); G.s.flags.onshift = 0; G.s.bag = G.s.get("bag", {}); G.s.track = "clockout"; world._drop_inside(); world.busyact = false; Rides.give("wreck", Vector3(-5.6, 0, 80.6)); G.s.ride.y = PI * .5; world.rides.refresh(); world.start(false); world.place(Vector3(-2.5, 0, 79.8)); world.cam_yaw = PI; world.cam_pitch = 0.0; pl.rotation.y = PI; pl.h.emote(0); UI.hud.visible = UI.depth == 0; G.save(); await UI.open_wipe()

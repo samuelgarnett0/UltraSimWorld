@@ -261,8 +261,9 @@ func s_look(w: World) -> void:
 func s_hero(w: World) -> void:
 	if OS.get_environment("SEX") == "1":
 		G.s.look = Look.lead(1); G.s.hair = Groom.fresh(1)
-		for q in OS.get_environment("WEAR").split(",", false): G.s.look.fit[q.split(":")[0]] = int(q.split(":")[1])
-		w.player.dress()
+	if OS.get_environment("SEX") == "1" or OS.get_environment("WEAR") != "":
+		var ft: Dictionary = G.s.look.get("fit", {}); for q in OS.get_environment("WEAR").split(",", false): ft[q.split(":")[0]] = int(q.split(":")[1])
+		G.s.look.fit = ft; w.player.dress()
 	await street(w, "chippy", 6); var q := OS.get_environment("KEY").split(","); var p := w.player; var yaw := deg_to_rad(float(q[0])); var ty := float(q[1]); var sp := float(q[2])
 	if q.size() > 3 and p.h is Hero: p.h.express(q[3])
 	if q.size() > 4: p.h.play(q[4])

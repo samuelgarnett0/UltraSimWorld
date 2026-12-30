@@ -1799,3 +1799,18 @@ func t_shops() -> void: ## how many of each kind, and what they are called
 	var kinds := {}; for s in w.town.shops: kinds[s.k] = kinds.get(s.k, 0) + 1
 	print("LOG ", w.town.shops.size(), " shops, ", by.size(), " names"); print("LOG kinds ", kinds)
 	for n in by: ok(by[n].size() == 1 or n in ["Corner Stores", "Empty shop"], "only chains share a name: " + n, by[n])
+
+func t_kit() -> void: ## uniforms, pyjamas and washing
+	w.start(false); await wait(.3); var idx := func(p: String, n: String) -> int: return Outfit.find(p, n)
+	for sex in 2:
+		G.become(sex); G.s.erase("kit"); G.s.day = 0; G.s.min = 600.0; G.s.job.id = "retail"; var f0: Dictionary = G.s.look.get("fit", {}).duplicate(); Outfit.put("work"); await wait(.1)
+		ok(Outfit.on() == "work" and int(G.s.look.fit.jacket) == idx.call("jacket", "Work tabard") and (w.player.h as Hero).up.visible, "uniform on %d" % sex, G.s.look.fit); ok(int(G.s.look.fit.get("nails", 0)) == int(f0.get("nails", 0)), "nails stay")
+		Outfit.put("pjs"); await wait(.1); ok(int(G.s.look.fit.trousers) == idx.call("trousers", "Pyjama bottoms"), "pyjamas"); Outfit.put("own"); await wait(.1); ok(f0.keys().all(func(k): return int(G.s.look.fit.get(k, 0)) == int(f0[k])) and not (w.player.h as Hero).up.visible, "own clothes back just as they were", [f0, G.s.look.fit])
+		for j in DB.CAREERS: G.s.job.id = j; Outfit.put("work"); await wait(.05); ok(Outfit.on() == ("work" if Outfit.has_uniform() else "own"), "dressed for " + j); ok(Outfit.on() == "own" or int(G.s.look.fit.jacket) > 0, "a real top for " + j); Outfit.put("own")
+	G.s.job.id = "retail"; G.s.kit.dirt.own = 0.0; for i in 50: Outfit.worn(1.0)
+	ok(Outfit.smelly(), "smells after a few days", Outfit.dirt()); Outfit.put("pjs"); G.save(); G.s = G.fresh(); ok(G.load_save() and Outfit.on() == "pjs" and Outfit.smelly() == false and Outfit.dirt("own") >= 60.0, "kept when saved"); w.player.dress()
+	G.s.cash = 50.0; var u := Bills.util(); u.e = 9.0; u.dd = false; G.s.furn["-2"] = Plan.bare() + [["wm_new", 0, 0, 0]]; UI.auto = [0]; await Outfit.machine(); UI.auto = []; ok(Outfit.dirt("own") == 0.0 and Outfit.damp("own") and float(u.e) < 9.0, "washed at home, still wet", [G.s.kit, u.e])
+	G.advance(600.0); ok(not Outfit.damp("own"), "dry by the evening"); G.s.furn["-2"].append(["td_new", 1, 0, 0]); G.s.kit.dirt.own = 50.0; UI.auto = [0]; await Outfit.machine(); UI.auto = []; G.advance(130.0); ok(not Outfit.damp("own") and Outfit.dirt("own") == 0.0, "the dryer is quicker")
+	Outfit.put("own"); G.s.kit.dirt.own = 80.0; G.s.kit.dirt.work = 70.0; await w.go_in("launderette", w.town.places.launderette, 0, -1, false, false); var c0: float = G.s.cash; UI.auto = [1]; await w.acts.run("wash", null); UI.auto = []; ok(Outfit.dirt("own") < 5.0 and Outfit.dirt("work") == 0.0 and G.s.cash < c0, "launderette does the lot", [G.s.kit.dirt, G.s.cash])
+	ok(w.inside.pts.any(func(p): return str(p.act).begins_with("wash")), "a machine to walk up to"); await w.go_out(); ok(DB.FURN.has("td_new") and Street.raw("rooms", "td_new") != null, "a dryer to buy")
+	G.s.day = 1; G.s.min = 540.0; G.s.job.worked = -1; G.s.needs.energy = 80.0; UI.auto = [.8, 0, 0, 0, 0]; await w.acts.work("retail"); UI.auto = []; ok(Outfit.on() == "own" and Outfit.dirt("work") > 5.0, "changed after the shift", G.s.kit)

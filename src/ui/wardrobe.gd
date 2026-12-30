@@ -12,6 +12,7 @@ var w: World; var shop := true; var hairdo := false; var was := {}; var fit := {
 
 static func open(ww: World, in_shop := true, hair := false, kd := "") -> void:
 	if not UI.auto.is_empty(): return
+	if not hair: Outfit.put("own")
 	deal = Trades.salon(ww) if hair and in_shop else [1.0, "", ""]; var m := Wardrobe.new(); m.w = ww; m.kind = kd; m.shop = in_shop; m.hairdo = hair; UI._open(m); Au.play("open"); await m.done; deal = [1.0, "", ""]; ww.cam_over = null; UI._close(m)
 static func owned(k: String, i: int) -> bool: return i == 0 or k in VARNISH and int(G.s.look.get("fit", {}).get(k, 0)) == i or not k in VARNISH and had(k, i)
 static func had(k: String, i: int) -> bool: return int(G.s.look.get("fit", {}).get(k, 0)) == i or (G.s.get("own", []) as Array).has("%s%d" % [k, i]) or Look.FIT[k][i][2] == 0
@@ -70,7 +71,7 @@ func _fill() -> void:
 	elif tab == 1:
 		var S: Array = G.s.get("outfits", [])
 		for i in S.size(): _tile("+", i)
-	else: for i in Look.FIT[pk].size(): if (int(G.s.look.get("sex", 0)) == 1 or not Look.hers(pk, i)) and (owned(pk, i) or (shop and Look.FIT[pk][i][2] > 0)): _tile(pk, i)
+	else: for i in Look.FIT[pk].size(): if not (Look.FIT[pk][i].size() > 4 and Look.FIT[pk][i][4].has("both") and Look.FIT[pk][i][2] == 0) and (int(G.s.look.get("sex", 0)) == 1 or not Look.hers(pk, i)) and (owned(pk, i) or (shop and Look.FIT[pk][i][2] > 0)): _tile(pk, i)
 	for i in lens.size(): lens[i].visible = pk == "cut"; lens[i].col = UI.ACID if i == len_ else UI.PAPER; lens[i].queue_redraw()
 	for i in tabs.size(): tabs[i].col = UI.ACID if i == tab else UI.PAPER; tabs[i].queue_redraw()
 func _tile(k: String, i: int) -> void:
@@ -104,6 +105,7 @@ func _buy() -> void:
 	if not G.s.has("own"): G.s.own = []
 	for k in fit: var id := "%s%d" % [k, int(fit[k])]; if not k in VARNISH and not G.s.own.has(id): G.s.own.append(id) # varnish is paid for each time
 	was = fit.duplicate()
+	if c > 0 and shop and not hairdo: Outfit.kit().dirt.own = minf(Outfit.dirt("own"), 20.0) # some of it is new
 	if picked or shaved or hairdo and shop and c > 0: # a cape, a pair of clippers and half an hour
 		buy.off = true; mouse_filter = Control.MOUSE_FILTER_STOP; await UI.close_wipe(); var h := G.s.hair as Dictionary
 		if picked: Groom.cut(h, int(g.c), len_, int(G.s.day))

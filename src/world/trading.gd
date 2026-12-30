@@ -263,8 +263,8 @@ func at_door() -> bool:
 	return false
 
 # ---------------------------------------------------------------- big things for the house
-const STOCK := {white = [["ck_new", "wm_new", "dw_new", "ff_new", "ff_us"], "Cookers, washers, fridges, and small things with plugs"], brown = [["tv_unit", "tvstage", "tv2", "hifi", "record", "console"], "Tellies, sound, and leads for all of it"], diy = [["shelf_cu", "ladders", "airer", "ironb", "coffee_c", "table_s", "lamp", "lamp_c", "shelf", "hoover"], "Flat-packed. The missing screw is extra"]}
-const USED := ["sofa", "sofa_3", "arm", "arm_w", "bean", "bed1", "bed2", "bed_iron", "coffee_w", "table", "table_s", "drawers", "wardrobe", "shelf", "tv1", "tv_unit", "record", "guitar", "desk", "rug", "rug_r", "lamp", "hallt", "trunk", "ck_new", "wm_new", "ff_new", "sidet", "pouffe", "hoover"]
+const STOCK := {white = [["ck_new", "wm_new", "td_new", "dw_new", "ff_new", "ff_us"], "Cookers, washers, fridges, and small things with plugs"], brown = [["tv_unit", "tvstage", "tv2", "hifi", "record", "console"], "Tellies, sound, and leads for all of it"], diy = [["shelf_cu", "ladders", "airer", "ironb", "coffee_c", "table_s", "lamp", "lamp_c", "shelf", "hoover"], "Flat-packed. The missing screw is extra"]}
+const USED := ["sofa", "sofa_3", "arm", "arm_w", "bean", "bed1", "bed2", "bed_iron", "coffee_w", "table", "table_s", "drawers", "wardrobe", "shelf", "tv1", "tv_unit", "record", "guitar", "desk", "rug", "rug_r", "lamp", "hallt", "trunk", "ck_new", "wm_new", "td_new", "ff_new", "sidet", "pouffe", "hoover"]
 const WORN := ["One owner, no pets", "Bit of a wobble", "Smells faintly of toast", "Scratch on the back, nobody will see", "Works, we plugged it in", "Barely used", "Older than you are", "Somebody loved this"]
 func goods(k: String) -> void:
 	if k == "furniture": await showroom(); return

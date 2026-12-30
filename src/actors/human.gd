@@ -88,7 +88,7 @@ func _caster(m: Mesh, sk: Skin) -> void:
 	if ms == null: ms = MeshInstance3D.new(); ms.name = "C"; ms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; ms.visibility_range_end = 42.0; ms.extra_cull_margin = 1.0; skel.add_child(ms); ms.skeleton = NodePath("..")
 	ms.mesh = m; ms.skin = sk
 func studio(k: Vector3) -> void: ## portraits: light from a fixed side
-	for m in ([face, body] if not self is Hero else [face, body, self.hair] + self.lows): m.set_shader_parameter("own_key", k.normalized())
+	for m in ([face, body] if not self is Hero else [face, body, self.hair] + self.lows + self.ups): m.set_shader_parameter("own_key", k.normalized())
 func _scale() -> void:
 	scale = Vector3.ONE * (lerpf(0.93, 1.07, look.height) if look.get("hero", false) else lerpf(.96, 1.085, look.height))
 

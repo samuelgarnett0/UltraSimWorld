@@ -76,7 +76,7 @@ static func birds(w: World) -> void:
 static func rummage(w: World, q: Array) -> void:
 	if not G.s.has("bins"): G.s.bins = {}
 	var p := w.player; await _face(w, q[1].origin); G.s.bins[_id(q)] = int(G.s.day); p.h.play("pick", .7, true); Au.play("wood", 1.4, -10); await Settle._hold(w, .7); p.h.play("pick", .8, true); Au.play("glass", 1.1, -16); await Settle._hold(w, .7); p.h.play("idle")
-	G.s.needs.hygiene = maxf(0, G.s.needs.hygiene - 4); G.advance(3); var r := randf()
+	Outfit.soil(6.0); G.s.needs.hygiene = maxf(0, G.s.needs.hygiene - 4); G.advance(3); var r := randf()
 	for h in w.peds: if h.visible and h.state == "walk" and h.global_position.distance_to(p.global_position) < 6.0 and randf() < .5: w.bark(h, ["You all right, love?", "There's a café, you know.", "Lost something?", "Don't eat that."].pick_random(), 2.4); break
 	if r < .34: UI.toast(["Chip paper. Older chip paper.", "A single glove, left hand.", "Half a kebab. You have standards.", "Wet newspaper. The crossword's been done, badly."].pick_random(), UI.MUTE)
 	elif r < .62: var n := randi_range(2, 7); G.earn(n * .20); Au.play("till", 1.3, -8); UI.toast("%d bottles with the deposit still on. %s" % [n, G.gbp(n * .20)], UI.TEAL)
