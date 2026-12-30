@@ -40,7 +40,7 @@ func _start() -> void:
 ## The end of a go: points into tickets, and on to the board if it's good enough
 func _done() -> void:
 	if not on: return
-	on = false; var n := clampi(score / 25, 0, 60) if not free else 0; got += n; G.s.tix = int(G.s.get("tix", 0)) + n; var hs: Dictionary = G.s.get("hiscore", {}); var best := int(hs.get(k, 0)); if score > best: hs[k] = score; G.s.hiscore = hs
+	on = false; var n := 0; got += n; G.s.tix = int(G.s.get("tix", 0)) + n; var hs: Dictionary = G.s.get("hiscore", {}); var best := int(hs.get(k, 0)); if score > best: hs[k] = score; G.s.hiscore = hs
 	msg = ("New best: %d" % score if score > best and best > 0 else "%d points" % score) + ("   %d tickets" % n if n > 0 else ""); mc = UI.TEAL; Au.play("good" if score > best else "blip"); G.s.needs.fun = clampf(G.s.needs.fun + 5, 0, 100); G.advance(4); _ui()
 func _gui_input(e: InputEvent) -> void:
 	var id := -2
@@ -236,7 +236,7 @@ func _draw() -> void:
 	draw_colored_polygon(PackedVector2Array([Vector2(0, s.y * .30), Vector2(s.x, s.y * .10), Vector2(s.x, s.y * .82), Vector2(0, s.y)]), NV); UI.dots(self, Rect2(0, s.y * .5, s.x, s.y * .5), Color(CY, .10), 22)
 	call("_d_" + k, s, c); _txt(Vector2(c.x, 64), (NAME[k] as String).to_upper(), 46, CREAM, UI.F_TITLE, true)
 	for i in 17: var x := c.x - 240 + i * 30; draw_circle(Vector2(x, 84), 5, GOLD if int(t * 4 + i) % 3 != 0 else Color(GOLD, .25))
-	_txt(Vector2(m, s.y - 34), "CASH  %s" % G.gbp(G.s.cash), 24, CREAM); _txt(Vector2(m, s.y - 64), "TICKETS  %d" % int(G.s.get("tix", 0)), 20, CY)
+	_txt(Vector2(m, s.y - 34), "CASH  %s" % G.gbp(G.s.cash), 24, CREAM)
 	if k in ["fruit", "pusher", "claw"]: _txt(Vector2(c.x, 124), msg, 26, mc, null, true)
 	elif on: _txt(Vector2(c.x, 124), str(score) + ("     %d" % ceili(clock) if k == "whack" else ""), 34, CREAM, UI.F_TITLE, true)
 	else: _board(c)

@@ -9,7 +9,8 @@ func _ready() -> void:
 	get_tree().quit()
 ## KEY=@blackjack:play  : the tables. States: bet, play, spin, end
 func table(k: String) -> Felt:
-	var q := k.substr(1).split(":"); var f := Felt.new(); f.kind = q[0]; f.R.seed = 3; UI._open(f); f._setup(); f.R.seed = int(q[2]) if q.size() > 2 else 3
+	var q := k.substr(1).split(":"); var f := Felt.new(); f.kind = q[0]; f.R.seed = 3; if q.size() > 3: f.vip = 2; f.chips = [500, 1000, 5000, 25000]; G.s.cash = 400000.0
+	UI._open(f); f._setup(); f.R.seed = int(q[2]) if q.size() > 2 else 3
 	for i in 20: await get_tree().process_frame
 	var st: String = q[1] if q.size() > 1 else "bet"; var put: Array = {blackjack = [Vector3(0, 0, .4)], baccarat = [Vector3(.7, 0, .4), Vector3(0, 0, .4)], roulette = [Vector3(.2, 0, -.2), Vector3(.44, 0, -.25), Vector3(.1, 0, .24), Vector3(.5, 0, .1)], craps = [Vector3(-.5, 0, .48), Vector3(-.5, 0, .05)], poker = []}[f.kind]
 	for v in put: for z in 3: f.tapped(v)
@@ -19,9 +20,11 @@ func table(k: String) -> Felt:
 	var n: int = {play = 190, spin = 90, end = 330}.get(st, 20); for i in n: await get_tree().process_frame
 	return f
 func one(key: String) -> Fruity: # stood at a fruit machine. KEY=game[+game]|state : idle, spin, win, held, ladder, board, hilo, wheel, tins, offer, lobby, info, free
-	var q := key.split(":"); var l := Array(q[0].split("+")); var f: Fruity = Digi.new() if Digi.GAME.has(l[0]) else Fruity.new(); f.list = l; UI._open(f); f._setup(); for i in 4: await get_tree().process_frame
+	var q := key.split(":"); var l := Array(q[0].split("+")); var f: Fruity = Digi.new() if Digi.GAME.has(l[0]) else Reels.new(); f.list = l; f.place = q[2] if q.size() > 2 else ""; f.high = f.place in ["casino", "vip"]; if f.high: G.s.pots = Slot.pots(30.0, {})
+	UI._open(f); f._setup(); for i in 4: await get_tree().process_frame
 	f.lobby = q.size() > 1 and q[1] == "lobby"; f.s.R.seed = 5; f.credit = 12.4; f._lights(); var st: String = q[1] if q.size() > 1 else "idle"
 	if f is Digi: await digi(f, st); return f
+	if f.has_method("_" + st) or st in ["duel", "shot", "stick", "choose", "boxes", "crawl", "hold", "patch", "creel", "fill", "pots"]: await _new(f, st); return f
 	match st:
 		"spin": f.go(); for i in 26: await get_tree().process_frame
 		"win":
@@ -57,9 +60,31 @@ func digi(f: Digi, st: String) -> void:
 
 ## KEY=+pusher:play:200  : stood at a machine in the amusements, that many frames into a go
 func booth(k: String) -> Booth:
-	var q := k.substr(1).split(":"); var f := Booth.make(q[0]); G.s.tix = 120; UI._open(f); f.setup(); f.R.seed = 4; var n := int(q[2]) if q.size() > 2 else 120
+	var q := k.substr(1).split(":"); var f := Booth.make(q[0]); G.s.tix = 120
+	if q.size() > 3: Booth.mate = {id = "tt", name = "Maya", look = CastLooks.of(Cast.P.keys()[int(q[3])]), tally = [0, 0], goes = 0, toys = 0}
+	UI._open(f); f.setup(); f._pal(); f.R.seed = 4; var n := int(q[2]) if q.size() > 2 else 120
 	if q.size() > 1 and q[1] != "idle": f._go()
 	for i in n:
 		if f.has_method("demo") and q.size() > 1 and q[1] != "idle": f.call("demo", i)
 		await get_tree().process_frame
+	if q.size() > 4: f.score = 700; f.on = false; f._their_go(); for i in int(q[4]): await get_tree().process_frame
 	return f
+
+## the second lot: caught in the middle of what they do
+func _new(f: Reels, st: String) -> void:
+	var s := f.s; match st:
+		"duel": f._duel({c = 2, a = 8, b = 25, w = 1}); while f.du.t < 1.5: await get_tree().process_frame
+		"shot": f._duel({c = 2, a = 8, b = 25, w = 1}); while f.du.t < 2.5: await get_tree().process_frame
+		"choose": f.pick = "coffin"; f.mode = "choose"; f.anim = {t = 2.8, k = "coffin"}
+		"boxes": f.mode = "boxes"; f.trip_ = {mods = ["fish", "big"]}; f.anim = {open = 1}
+		"crawl": f.mode = "crawl"; f.walk = {i = 4, k = 1.0, bad = -1, ask = true}
+		"hold":
+			f.hv = {at = {Vector2i(0, 0): [2.0, ""], Vector2i(1, 2): [1.0, ""], Vector2i(2, 1): [10.0, "MINI"], Vector2i(3, 0): [5.0, ""], Vector2i(4, 1): [1.5, ""], Vector2i(4, 2): [25.0, "MINOR"]}}; for v in f.hv.at: f.grid[v.x][v.y] = "coin"; f.vals[v] = f.hv.at[v][0]
+			f.fs = {left = 3, lock = true, mult = 1}; f.msg = "3 GOES LEFT"; f.mode = "respin"; f.fat = {coinr = 0, coinb = 14, coing = 6}
+		"patch": f.fs = {left = 6, all = 8, mult = 1, on = true}; for i in 26: f.spots[Vector2i((i * 5) % 7, (i * 3 + i / 7) % 7)] = 1 + i % 6
+		"creel": f.trip_ = {sk = 6, left = 7}; f.fs = {left = 7, all = 10, mult = 1, on = true}; f.grid[2][1] = "marge"; f.grid[0][0] = "whopper"; f.grid[4][2] = "fish"; f.vals = {Vector2i(0, 0): 12.0, Vector2i(4, 2): 1.6}
+		"stick": f.fs = {left = 5, all = 8, mult = 1, on = true, stuck = {Vector2i(1, 0): 3, Vector2i(3, 2): 5, Vector2i(2, 1): 2}}; for v in f.fs.stuck: f.grid[v.x][v.y] = "lawstar"; f.vals[v] = f.fs.stuck[v]
+		"fill": f.pick = "coffin"; for c in [0, 2, 3]: for r in 3: f.grid[c][r] = "coffin"
+		"pots": f.mode = "pots"; f.pk = {open = {0: 0, 3: 1, 5: 3, 6: 3, 10: 0}, i = 3, seq = range(8), tap = -1}
+	if f.id == "barry" and st == "fill": f.fs = {left = 5, all = 10, mult = 1, on = true}; f._show([{s = "coffin", n = 3, x = 8.0, at = [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2], [3, 0], [3, 1], [3, 2]], line = -1}], 1.0, 90.0)
+	for i in 14: await get_tree().process_frame

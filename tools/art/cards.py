@@ -52,9 +52,9 @@ if __name__ == '__main__':
     for i, (a, b) in enumerate((('a81f34', 'd8485a'), ('1c4a8a', '3f7ac0'))): card(d, 13 * W, i * H); back(d, a, b); d.c.restore()
     for i in (2, 3): card(d, 13 * W, i * H, PAP if i == 2 else 'f2d23c'); d.c.restore()
     from PIL import Image; d.S.makeImageSnapshot().save('/tmp/cards.png', skia.kPNG); im = Image.open('/tmp/cards.png'); im.load(); im.save('assets/slots/cards.webp', quality=88, method=6)
-    d = D(7 * 160, 160)
-    for i, (v, c, e) in enumerate(((1, 'eef2f6', '2f6fc4'), (5, 'd8323c', 'fff6e4'), (10, '2f6fc4', 'fff6e4'), (25, '2f9c5a', 'fff6e4'), (100, '242838', 'ffd23c'), (500, '7a3fb0', 'fff6e4'), (1000, 'f0b020', '3a1a10'))):
-        X = i * 160 + 80; d.f(E(X, 80, 78), INK); d.g(E(X, 80, 75), lt(c, .1), dk(c, .16)); d.c.save(); d.c.clipPath(E(X, 80, 75), True); [d.f(rot(B(X - 11, 0, 22, 24), a, X, 80), e) for a in range(0, 360, 45)]; d.c.restore(); d.l(E(X, 80, 51), INK, 6); d.f(E(X, 80, 49), 'fff6e4' if v != 1 else 'dfe8f2'); d.l(E(X, 80, 42), c if v != 1 else e, 3); d.t(str(v) if v < 1000 else '1K', X, 97 if v < 100 else 94, 46 if v < 100 else 36, INK, w=0, c2=INK)
+    d = D(9 * 160, 160)
+    for i, (v, c, e) in enumerate(((1, 'eef2f6', '2f6fc4'), (5, 'd8323c', 'fff6e4'), (10, '2f6fc4', 'fff6e4'), (25, '2f9c5a', 'fff6e4'), (100, '242838', 'ffd23c'), (500, '7a3fb0', 'fff6e4'), (1000, 'f0b020', '3a1a10'), (5000, 'e8f4f0', 'c8203c'), (25000, '101420', '4fd6c6'))):
+        X = i * 160 + 80; d.f(E(X, 80, 78), INK); d.g(E(X, 80, 75), lt(c, .1), dk(c, .16)); d.c.save(); d.c.clipPath(E(X, 80, 75), True); [d.f(rot(B(X - 11, 0, 22, 24), a, X, 80), e) for a in range(0, 360, 45)]; d.c.restore(); d.l(E(X, 80, 51), INK, 6); d.f(E(X, 80, 49), 'fff6e4' if v != 1 else 'dfe8f2'); d.l(E(X, 80, 42), c if v != 1 else e, 3); d.t(str(v) if v < 1000 else '%dK' % (v // 1000), X, 97 if v < 100 else 94, 46 if v < 100 else 36, INK, w=0, c2=INK)
     d.S.makeImageSnapshot().save('/tmp/chips.png', skia.kPNG); im2 = Image.open('/tmp/chips.png'); im2.load(); im2.save('assets/slots/chips.webp', quality=88, method=6)
     if len(sys.argv) > 1: m = Image.new('RGB', (1820, 860), '#1f6a4a'); a = im.crop((0, 0, 2800, 1120)).resize((1820, 728)); m.paste(a, (0, 0), a); b = im2.resize((910, 130)); m.paste(b, (0, 730), b); m.save(sys.argv[1], quality=90)
     print([os.path.getsize('assets/slots/%s.webp' % n) // 1024 for n in ('cards', 'chips')], 'KB')

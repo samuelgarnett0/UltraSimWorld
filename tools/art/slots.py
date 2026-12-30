@@ -195,6 +195,108 @@ def bonus(c): c.f(star(50, 50, 49, 16, .78), 'ff5a9a', 1); c.f(star(50, 50, 49, 
 def tin(c): c.b(sv('M 12 30 Q 50 20 88 30 L 88 78 Q 50 92 12 78 Z'), 'd9483f', '8a1c28'); c.b(E(50, 28, 38, 12), 'e8e2d0', 'a8a08c', w=3); c.l(E(50, 28, 30, 8), '8a8270', 1.8); c.f(sv('M 12 44 Q 50 58 88 44 L 88 66 Q 50 80 12 66 Z'), 'fff3d4', .95)
 @sym
 def blackhat(c): c.b(E(50, 78, 44, 12), '2a2c3a', '14151e'); c.b(sv('M 24 76 L 20 20 Q 50 10 80 20 L 76 76 Q 50 86 24 76 Z'), '343748', '191a26'); c.f(sv('M 23.4 62 Q 50 72 76.8 62 L 76 76 Q 50 86 24 76 Z'), 'e2342e'); c.b(E(50, 19, 30, 7), '3f4256', w=2.4, sh=None); c.gloss(32, 42, 2.6, 13, 3, .35)
+# ------------------------------------------------------------------ High Noon at Wyke
+def face(c, skin='f0b890', dks='c97a58', y=52, rx=24, ry=26): c.b(E(50, y, rx, ry), skin, dks)
+def eyes(c, y, d=10, r=3.2, brow='3a2a2c', mean=2):
+    for q in (-1, 1): c.f(E(50 + q * d, y, r * 1.5, r * 1.3), 'ffffff'); c.f(E(50 + q * d + .6, y + .3, r * .8), INK); c.l(P((50 + q * (d - 6), y - 4.4 + mean), (50 + q * (d + 6), y - 6)), brow, 3)
+@sym
+def lawstar(c):
+    c.f(star(50, 47, 49, 16, .8), 'ffd23c', .35); p = star(50, 47, 43, 6, .58, -90); c.f(p, INK, 1, 10); c.b(p, 'ffd968', 'b8701a', w=0); [c.b(E(50 + 41 * math.cos(math.radians(-90 + i * 60)), 47 + 41 * math.sin(math.radians(-90 + i * 60)), 5.4), 'ffe48a', 'c98018', w=2.4, sh=(1, 2)) for i in range(6)]
+    c.b(E(50, 47, 19), 'f6b43a', 'a8620e', w=1.8, sh=(-2, -2)); c.b(star(50, 47, 12, 5, .45), 'fff0b0', 'e0901a', w=1.6, sh=None); c.gloss(34, 30, 7, 3, -40); c.t('WILD', 50, 97, 25, 'ffe04a', w=3.6, c2='f08a1a')
+@sym
+def gunman(c):
+    c.b(sv('M 12 98 Q 14 76 50 74 Q 86 76 88 98 Z'), '4a3a34', '241a1a'); c.b(sv('M 28 72 Q 50 92 72 72 L 66 90 L 50 98 L 34 90 Z'), 'd8303c', '7a1024', w=2.6); face(c, 'dba07a', 'a8643f', 52, 23, 25); c.b(sv('M 28 58 Q 32 82 50 82 Q 68 82 72 58 Q 62 66 50 62 Q 38 66 28 58 Z'), '4a3428', '241612', w=2.2, sh=None); c.l(sv('M 43 71 Q 50 69 57 71'), 'e0a080', 2.4); eyes(c, 49, 10, 2.8)
+    c.b(sv('M 30 34 Q 30 6 44 8 Q 50 13 56 8 Q 70 6 70 34 Z'), '3a3038', '1a141c'); c.b(sv('M 2 30 Q 14 42 50 38 Q 86 42 98 30 Q 92 48 50 46 Q 8 48 2 30 Z'), '4a3e46', '221a24'); c.f(sv('M 30 31 Q 50 37 70 31 L 70 36 Q 50 41 30 36 Z'), 'd8303c'); c.gloss(38, 17, 3, 6, 20, .5)
+@sym
+def cowgirl(c):
+    c.b(sv('M 20 40 Q 8 70 20 94 Q 34 90 34 60 Z'), 'e0763a', '9c3f1c'); c.b(sv('M 80 40 Q 92 70 80 94 Q 66 90 66 60 Z'), 'e0763a', '9c3f1c'); c.b(sv('M 16 98 Q 20 78 50 76 Q 80 78 84 98 Z'), '3f7fc0', '1c4076'); face(c, 'fad0ac', 'dd9672', 53, 22, 25); c.b(sv('M 28 50 Q 34 34 58 38 Q 72 40 72 52 Q 74 34 50 32 Q 26 34 28 50 Z'), 'e0763a', '9c3f1c', w=2, sh=None)
+    eyes(c, 54, 9.6, 3.4, '7a3418', -1); c.l(sv('M 42 68 Q 50 74 58 67'), 'c8303c', 3); [c.f(E(50 + q * 14, 63, 4, 2.6), 'ff8a7a', .5) for q in (-1, 1)]; c.b(sv('M 32 32 Q 32 6 45 8 Q 50 12 55 8 Q 68 6 68 32 Z'), 'fff3df', 'd0b894'); c.b(sv('M 4 26 Q 16 40 50 36 Q 84 40 96 26 Q 90 46 50 43 Q 10 46 4 26 Z'), 'fff3df', 'cdb088'); c.f(sv('M 32 29 Q 50 35 68 29 L 68 34 Q 50 39 32 34 Z'), '2f9ad6'); c.b(star(50, 24, 6, 5, .45), 'ffd23c', w=1.6, sh=None)
+@sym
+def boot(c): c.b(sv('M 30 6 L 66 6 Q 64 34 68 52 Q 92 58 94 76 L 94 82 L 34 82 L 34 92 L 22 92 L 24 58 Q 32 36 30 6 Z'), 'c0703a', '6f3418'); c.b(sv('M 22 82 L 94 82 Q 94 90 84 90 L 40 90 L 38 96 L 20 96 Z'), '4a2a1c', '24120c', w=2.6, sh=None); c.l(sv('M 34 14 Q 48 26 62 14'), 'ffd76a', 2.6); c.l(sv('M 36 26 Q 48 40 60 26'), 'ffd76a', 2.2); c.b(E(24, 66, 7), 'ffe08a', 'b87418', w=2.4, sh=(1, 1)); c.b(star(12, 66, 9, 6, .5), 'e8eef4', '8a96a8', w=2.2, sh=None); c.gloss(38, 44, 2.8, 9, 6, .6)
+@sym
+def moneybag(c): c.b(sv('M 38 28 Q 28 12 34 8 Q 50 16 66 8 Q 72 12 62 28 Z'), 'e8c88a', 'b08a4a'); c.b(sv('M 38 28 Q 6 46 10 72 Q 14 94 50 94 Q 86 94 90 72 Q 94 46 62 28 Z'), 'f0d49a', 'b0843f'); c.b(B(34, 24, 32, 9, 4), 'c8303c', '7a1024', w=2.4, sh=(1, 2)); c.t('£', 50, 80, 50, '3fae5a', w=3, c2='1c6a3a'); c.gloss(24, 54, 4, 10, 28, .7)
+@sym
+def whisky(c): c.b(B(42, 4, 16, 14, 3), '8a5a34', '4a2c18', w=2.8, sh=(2, 1)); c.b(sv('M 42 16 L 58 16 L 58 32 Q 76 38 76 52 L 76 90 Q 76 96 70 96 L 30 96 Q 24 96 24 90 L 24 52 Q 24 38 42 32 Z'), 'f0a03c', '9c4a14'); c.b(B(27, 54, 46, 28, 3), 'fff3df', 'd8c29a', w=2, sh=None); c.t('XXX', 50, 76, 21, 'c8303c', w=1.2); c.gloss(33, 45, 3, 7, 14, .8)
+@sym
+def highnoon(c): c.f(star(50, 48, 50, 14, .82), 'ff8a3c', .55); c.b(E(50, 48, 40), 'ffb03c', 'd8402c'); c.c.save(); c.c.clipPath(E(50, 48, 39), True); c.f(sv('M 0 60 Q 30 54 100 60 L 100 100 L 0 100 Z'), '6a1f3a'); c.f(E(50, 58, 15), 'fff3b0'); c.f(sv('M 0 62 Q 50 58 100 62 L 100 100 L 0 100 Z'), '4a1430'); [c.f(sv('M %f 66 L %f 34 Q %f 29 %f 34 L %f 66 Z' % (x, x, x + 3.5, x + 7, x + 7)), '2a0c20') for x in (24,)]; c.l(sv('M 27 56 L 18 56 L 18 46'), '2a0c20', 5); c.l(sv('M 28 52 L 37 52 L 37 42'), '2a0c20', 5); c.c.restore(); c.t('BONUS', 50, 95, 27, 'ffe04a', w=3.6, c2='f0701a')
+# ------------------------------------------------------------------ The Book of Barry
+@sym
+def book(c):
+    c.f(star(50, 48, 49, 18, .84), '8af0ff', .45); c.b(sv('M 4 20 Q 28 8 50 20 Q 72 8 96 20 L 96 84 Q 72 74 50 86 Q 28 74 4 84 Z'), 'b8382c', '6a1420'); c.b(sv('M 10 16 Q 30 6 50 18 L 50 80 Q 30 70 10 78 Z'), 'fff3d0', 'dcc290', w=2, sh=None); c.b(sv('M 90 16 Q 70 6 50 18 L 50 80 Q 70 70 90 78 Z'), 'f4e2b4', 'cfae74', w=2, sh=None); c.f(E(30, 36, 9), '2fb4c6'); c.f(E(30, 36, 4), INK); c.l(sv('M 18 36 Q 30 22 42 36 Q 30 48 18 36 Z'), INK, 2)
+    [c.l(P((60, 26 + i * 8), (82, 23 + i * 8)), '8a5a28', 2.4, .8) for i in range(5)]; [c.l(P((18, 54 + i * 7), (42, 56 + i * 7)), '8a5a28', 2.2, .8) for i in range(2)]; c.t('WILD', 50, 96, 25, 'ffe04a', w=3.6, c2='f08a1a')
+@sym
+def barry(c):
+    c.b(sv('M 14 98 Q 16 78 50 76 Q 84 78 86 98 Z'), 'c8a86a', '7f6434'); c.b(P((36, 78), (64, 78), (50, 96)), 'fffaf0', 'd0c4a4', w=2, sh=None); face(c, 'ffc6a0', 'd88860', 54, 25, 26); c.f(E(50, 62, 6.4, 5), 'f08a70'); c.b(sv('M 32 68 Q 40 62 50 67 Q 60 62 68 68 Q 60 76 50 71 Q 40 76 32 68 Z'), 'e8a04a', 'a8601c', w=2, sh=None); eyes(c, 52, 10, 3.6, 'a8601c', -1)
+    for q in (-1, 1): c.l(E(50 + q * 10, 52, 9), INK, 2.6)
+    c.l(P((41, 52), (59, 52)), INK, 0.1); c.b(sv('M 24 38 Q 24 8 50 8 Q 76 8 76 38 Z'), 'e8d2a0', 'a8884a'); c.b(sv('M 6 40 Q 50 22 94 40 Q 90 46 50 40 Q 10 46 6 40 Z'), 'f0dcb0', 'a8884a'); c.f(sv('M 24 33 Q 50 25 76 33 L 76 37 Q 50 29 24 37 Z'), '8a5a34'); c.b(E(50, 17, 5), 'fff6c8', 'e0b050', w=2, sh=None)
+@sym
+def coffin(c):
+    c.b(sv('M 34 6 L 66 6 L 82 34 L 68 96 L 32 96 L 18 34 Z'), 'ffcf4a', 'b86a14'); c.b(sv('M 32 14 Q 50 4 68 14 L 74 44 Q 50 54 26 44 Z'), '2f7fc0', '16406f', w=2, sh=None); [c.l(sv('M %f 14 L %f 44' % (50 + i * 6, 50 + i * 8)), 'ffd23c', 2.4) for i in (-3, -2, -1, 1, 2, 3)]; c.b(sv('M 38 18 Q 50 10 62 18 Q 64 36 50 42 Q 36 36 38 18 Z'), 'ffd23c', 'c8801c', w=1.8, sh=(1, 2)); [c.f(E(50 + q * 6, 26, 3.4, 1.9), INK) for q in (-1, 1)]; c.l(sv('M 46 35 Q 50 37 54 35'), '8a4a10', 2)
+    [c.l(sv('M %f %f Q 50 %f %f %f' % (28 + i * 1.6, 56 + i * 9, 62 + i * 9, 72 - i * 1.6, 56 + i * 9)), ['2f7fc0', 'c8303c'][i % 2], 4) for i in range(4)]
+@sym
+def scarab(c):
+    for q in (-1, 1): [c.l(sv('M %f %f Q %f %f %f %f' % (50 + q * 20, y, 50 + q * 38, y - 8, 50 + q * 42, y + d)), INK, 5) for y, d in ((44, -14), (58, 6), (72, 18))]
+    c.b(E(50, 58, 28, 34), '2fc6b0', '0f5a70'); c.l(P((50, 32), (50, 92)), INK, 2.8); c.b(sv('M 26 42 Q 28 20 50 20 Q 72 20 74 42 Q 50 50 26 42 Z'), 'ffd23c', 'b87418', w=3); c.b(E(50, 15, 12, 9), '2fc6b0', '0f5a70', w=2.8, sh=(1, 2)); c.b(E(50, 33, 6), 'ff4a62', '9c0f38', w=2, sh=None); [c.l(sv('M %f 54 Q %f 70 %f 84' % (50 + q * 8, 50 + q * 14, 50 + q * 9)), 'a8fff0', 2, .7) for q in (-1, 1)]; c.gloss(36, 58, 3.4, 8, 14, .8)
+@sym
+def idol(c): c.b(sv('M 30 96 Q 22 70 34 52 Q 26 42 28 26 L 26 6 L 42 18 L 58 18 L 74 6 L 72 26 Q 74 42 66 52 Q 78 70 70 96 Z'), '3a3f5a', '14162a'); c.b(sv('M 32 50 Q 50 62 68 50 L 70 60 Q 50 72 30 60 Z'), 'ffd23c', 'b87418', w=2.2, sh=None); [c.f(sv('M %f 32 Q %f 24 %f 34 Q %f 38 %f 32 Z' % (50 + q * 4, 50 + q * 12, 50 + q * 19, 50 + q * 10, 50 + q * 4)), '5af0c0') for q in (-1, 1)]; [c.f(E(50 + q * 11, 32, 1.4, 3.4), INK) for q in (-1, 1)]; c.f(P((46, 40), (54, 40), (50, 44)), 'ffd23c'); c.l(sv('M 29 10 L 36 18'), 'ffd23c', 3); c.l(sv('M 71 10 L 64 18'), 'ffd23c', 3); c.b(E(50, 57, 4), 'ff4a62', w=1.6, sh=None)
+# ------------------------------------------------------------------ Bank Holiday
+def pig(a, b): # stood sideways, slot in his back
+    def f(c):
+        for x in (30, 44, 62, 74): c.b(B(x - 5, 74, 11, 20, 3), dk(a, .1), dk(b, .2), w=2.6, sh=(2, 1))
+        c.l(sv('M 90 52 Q 98 44 92 40 Q 86 42 92 48'), INK, 6); c.l(sv('M 90 52 Q 98 44 92 40 Q 86 42 92 48'), a, 2.6); c.b(E(54, 54, 38, 29), a, b); c.b(P((26, 40), (24, 18), (42, 30)), a, b, w=2.8, sh=(2, 1)); c.b(E(18, 58, 10, 12), lt(a, .3), b, w=2.8, sh=(1, 2)); [c.f(E(15 + i * 6, 58, 1.7, 3.2), INK) for i in (0, 1)]; c.f(E(33, 48, 4.6, 5.4), INK); c.gloss(31.6, 46, 1.7, 1.9); c.b(B(50, 24, 22, 5, 2), INK, w=0, sh=None, rim=False); c.gloss(52, 38, 12, 4, -8, .8); c.f(E(36, 60, 5, 3.4), 'ff6a8a', .5)
+    return f
+K['pigr'] = pig('ff7a8a', 'b8304a'); K['pigb'] = pig('6ab4ff', '2350a8'); K['pigg'] = pig('7ade7a', '2a8a4a')
+def coiny(a, b, tx=''):
+    def f(c): c.f(E(50, 50, 47), a, .3, 0, 3); c.b(E(50, 50, 41), a, b); c.f(E(50, 50, 32), dk(b, .1), .8, 3); c.f(E(50, 50, 30.6), lt(a, .4), .9, 1.6); [c.f(E(50 + 36.6 * math.cos(i * math.pi / 10), 50 + 36.6 * math.sin(i * math.pi / 10), 1.6), lt(a, .7), .8) for i in range(20)]; tx and c.t(tx, 50, 63, 36, lt(a, .5), w=2.4); c.gloss(32, 28, 8, 3.4, -42, .85)
+    return f
+K['coin'] = coiny('ffd23c', 'c8781a'); K['coinr'] = coiny('ff6a7a', 'a01c38'); K['coinb'] = coiny('5aa8ff', '1c4498'); K['coing'] = coiny('62d672', '1f7a40')
+@sym
+def vault(c): c.b(B(8, 8, 84, 84, 12), 'b8c4d6', '5a6a84'); c.b(E(50, 48, 33), 'd8e0ec', '7a8aa6', w=3); c.b(E(50, 48, 22), '8a9ab4', '46546e', w=2, sh=(-2, -2)); [c.l(P((50, 48), (50 + 27 * math.cos(math.radians(a)), 48 + 27 * math.sin(math.radians(a)))), INK, 8) for a in range(-90, 270, 72)]; [c.l(P((50, 48), (50 + 27 * math.cos(math.radians(a)), 48 + 27 * math.sin(math.radians(a)))), 'ffd76a', 4) for a in range(-90, 270, 72)]; c.b(E(50, 48, 7), 'ffe48a', 'c98018', w=2.4, sh=None); [c.b(E(x, y, 3), 'e8eef4', w=1.4, sh=None) for x in (17, 83) for y in (17, 80)]; c.t('WILD', 50, 97, 25, 'ffe04a', w=3.6, c2='f08a1a')
+@sym
+def goldbar(c):
+    for x, y in ((4, 60), (48, 60), (26, 30)): c.b(P((x + 9, y), (x + 39, y), (x + 48, y + 30), (x, y + 30)), 'ffcf3c', 'c47c14', w=3); c.f(P((x + 9, y), (x + 39, y), (x + 41, y + 8), (x + 7, y + 8)), 'fff2b0', .95)
+@sym
+def notes(c): [c.b(B(10, 26 + i * 8, 80, 40, 4, -6 + i * 3), '7ec88a', '3a8a56', w=3) for i in range(3)]; c.f(B(17, 48, 66, 28, 3), 'd8f4d8', .7, 2); c.b(E(50, 62, 12), 'e8fae4', 'a8d8a8', w=2, sh=None); c.t('£', 50, 70, 22, '2f8a4c', w=1.2); c.b(B(40, 24, 16, 60, 2), 'fff3df', 'd8c29a', w=2.2, sh=None) if 0 else None
+# ------------------------------------------------------------------ Rock Shop
+def sweet(a, b, sh_):
+    def f(c): p = sh_(); c.b(p, a, b); c.c.save(); c.c.clipPath(p, True); c.f(E(38, 26, 34, 18, -20), 'ffffff', .28); c.c.restore(); c.gloss(33, 28, 9, 4.4, -32); c.gloss(47, 22, 2.6, 1.8)
+    return f
+K['sw_heart'] = sweet('ff5a8a', 'b81c58', lambda: sv('M 50 92 Q 2 56 10 30 Q 18 8 38 14 Q 48 18 50 28 Q 52 18 62 14 Q 82 8 90 30 Q 98 56 50 92 Z'))
+K['sw_bean'] = sweet('6ade5a', '23863a', lambda: sv('M 20 40 Q 22 14 48 16 Q 60 18 64 30 Q 68 42 80 46 Q 94 54 86 74 Q 76 94 50 86 Q 16 74 20 40 Z'))
+K['sw_star'] = sweet('ffd83c', 'e0821a', lambda: U(star(50, 53, 44, 5, .62), E(50, 53, 28)))
+K['sw_gem'] = sweet('5ac0ff', '1c5cb8', lambda: P((30, 12), (70, 12), (92, 50), (70, 88), (30, 88), (8, 50)))
+K['sw_drop'] = sweet('ff9a3c', 'c84a14', lambda: sv('M 50 6 Q 58 30 78 50 Q 92 72 72 88 Q 50 98 28 88 Q 8 72 22 50 Q 42 30 50 6 Z'))
+@sym
+def sw_humbug(c): c.b(P((4, 32), (24, 44), (24, 58), (4, 70)), 'e8d8ff', '9a7ad0', w=2.8, sh=None); c.b(P((96, 32), (76, 44), (76, 58), (96, 70)), 'e8d8ff', '9a7ad0', w=2.8, sh=None); p = E(50, 51, 32, 29); c.b(p, 'fbf6ff', 'c8b0ea'); c.c.save(); c.c.clipPath(p, True); [c.f(sv('M %f 10 Q %f 50 %f 94 L %f 94 Q %f 50 %f 10 Z' % (x, x + 18, x - 4, x + 8, x + 30, x + 12)), '8a4ae0') for x in (12, 36, 60)]; c.c.restore(); c.l(p, INK, 3); c.gloss(38, 34, 9, 4, -26)
+@sym
+def sw_rock(c): p = B(34, 2, 32, 96, 16, 38); c.b(p, 'ff6aa0', 'c02060'); c.b(E(73, 21, 17, 14, 38), 'fffaf4', 'e8d0d8', w=3, sh=None); c.f(E(73, 21, 13, 10, 38), 'ff5a94', 1, 2.4); c.f(star(73, 21, 6.5, 5, .5), 'd8304a'); c.l(sv('M 28 80 L 60 40'), 'ffffff', 4.4, .75); c.l(sv('M 41 88 L 73 48'), 'a81850', 3, .6)
+@sym
+def floss(c): c.f(star(50, 44, 49, 14, .84), 'ffd0f0', .6); c.b(P((44, 60), (56, 60), (51, 98), (49, 98)), 'fff3df', 'd8b890', w=2.8, sh=None); c.b(U(E(50, 34, 26, 24), E(30, 42, 18, 17), E(70, 42, 18, 17), E(42, 56, 18, 14), E(60, 56, 18, 14)), 'ffb0e4', 'd860b0'); c.l(sv('M 26 40 Q 40 26 52 38 Q 62 48 74 36'), 'fff0fa', 3, .8); c.l(sv('M 34 56 Q 46 46 60 56'), 'fff0fa', 2.4, .7); c.t('BONUS', 50, 88, 24, 'ffffff', w=3.6, c2='ffc0ec')
+# ------------------------------------------------------------------ Catch of the Day
+@sym
+def marge(c):
+    c.b(sv('M 12 98 Q 14 76 50 74 Q 86 76 88 98 Z'), 'e2463a', '8a1a24'); c.b(sv('M 24 34 Q 18 60 28 72 L 72 72 Q 82 60 76 34 Z'), 'f0e4d4', 'b8a48e', w=2.8); face(c, 'fcc8a4', 'd88c68', 53, 21, 24); eyes(c, 52, 9, 3.2, '8a7a6a', -1); c.l(sv('M 40 65 Q 50 74 60 65'), '9c2a3a', 3); [c.f(E(50 + q * 13, 62, 4.4, 3), 'ff7a70', .55) for q in (-1, 1)]
+    c.b(sv('M 26 36 Q 26 8 50 8 Q 74 8 74 36 Q 50 28 26 36 Z'), '2f9a8a', '14584f'); c.b(sv('M 14 38 Q 50 22 86 38 Q 84 46 50 38 Q 16 46 14 38 Z'), '3ab0a0', '1a6a60', w=2.8); c.l(sv('M 60 14 Q 74 6 70 24'), 'ffd23c', 3); c.t('WILD', 50, 97, 25, 'ffe04a', w=3.6, c2='f08a1a')
+@sym
+def rod(c): c.l(sv('M 12 92 Q 40 50 88 8'), INK, 9.6); c.l(sv('M 12 92 Q 40 50 88 8'), 'c98a4a', 4.4); c.l(sv('M 8 98 L 26 70'), INK, 14); c.l(sv('M 8 98 L 26 70'), '3a4a78', 7.6); c.b(E(38, 68, 12), 'e8eef4', '8a96a8', w=3); c.b(E(38, 68, 4.6), 'e2342e', w=1.8, sh=None); c.l(sv('M 88 8 Q 92 40 80 62'), INK, 2.2); c.l(sv('M 80 62 L 80 76 Q 80 86 70 84 Q 64 80 68 74'), INK, 6.4); c.l(sv('M 80 62 L 80 76 Q 80 86 70 84 Q 64 80 68 74'), 'd8e0ea', 2.8)
+@sym
+def tackle(c): c.l(sv('M 34 34 Q 34 16 50 16 Q 66 16 66 34'), INK, 9); c.l(sv('M 34 34 Q 34 16 50 16 Q 66 16 66 34'), 'e8eef4', 4); c.b(B(6, 32, 88, 26, 6), '3ab06a', '1a6a3f'); c.b(B(8, 54, 84, 38, 6), '2f9a5a', '14583a'); c.b(B(42, 48, 16, 16, 3), 'ffd76a', 'c98018', w=2.4, sh=(1, 1)); c.l(P((14, 74), (86, 74)), 'a8f0c0', 2, .6); c.gloss(22, 40, 8, 3, 0, .7)
+@sym
+def pelican(c):
+    c.f(star(50, 48, 49, 14, .84), '9ae8ff', .5); c.b(sv('M 26 90 Q 14 62 34 48 Q 40 40 38 28 Q 38 10 54 10 Q 68 12 66 28 Q 66 40 74 52 Q 84 74 70 90 Z'), 'fbfaf4', 'b8c8da'); c.b(sv('M 60 22 L 99 30 Q 94 62 74 58 Q 60 50 60 22 Z'), 'ffb03c', 'e0641a', w=3); c.l(sv('M 61 27 L 97 32'), '8a3a0c', 2.4); c.f(E(55, 22, 4.6), INK); c.gloss(53.6, 20.4, 1.6, 1.6); c.b(sv('M 22 86 Q 20 62 40 58 Q 50 72 40 90 Z'), 'a8bcd2', '5f7896', w=2.4, sh=None); c.t('BONUS', 50, 97, 25, 'ff5a66', w=3.6, c2='b01c38')
+# ------------------------------------------------------------------ Last Orders
+@sym
+def pint(c): p = sv('M 22 22 L 78 22 L 70 94 L 30 94 Z'); c.b(p, 'd87a24', '6f2c10'); c.b(U(B(18, 12, 64, 18, 9), E(32, 14, 10), E(50, 11, 12), E(68, 14, 10)), 'fffaf0', 'e0d4bc', w=3, sh=(1, 3)); c.l(sv('M 32 36 L 37 86'), 'ffd08a', 4, .7); [c.f(E(x, y, 1.8), 'ffe0a8', .8) for x, y in ((50, 46), (58, 60), (46, 72), (60, 80), (54, 36))]
+@sym
+def dart_(c): c.b(P((66, 34), (92, 4), (96, 26), (76, 44)), 'e2342e', '8a1028', w=2.8); c.b(P((58, 26), (74, 4), (92, 4), (66, 34)), 'ff6a5a', 'b8283f', w=2.8, sh=None); c.l(P((70, 32), (50, 52)), INK, 8); c.l(P((70, 32), (50, 52)), '3a4a78', 4); c.l(P((52, 50), (24, 78)), INK, 14); c.l(P((52, 50), (24, 78)), 'f0b83c', 8.4); [c.l(P((46 - i * 6, 52 + i * 6), (50 - i * 6, 56 + i * 6)), '8a5210', 1.8) for i in range(4)]; c.l(P((24, 78), (6, 96)), INK, 6); c.l(P((24, 78), (6, 96)), 'e8eef4', 2.6)
+@sym
+def pie(c): c.b(sv('M 8 50 L 92 50 L 80 84 Q 50 92 20 84 Z'), 'd8dfe8', '8a96a8'); c.b(sv('M 4 52 Q 6 20 50 18 Q 94 20 96 52 Q 90 58 84 52 Q 78 60 70 53 Q 64 60 57 53 Q 50 60 43 53 Q 36 60 30 53 Q 22 60 16 52 Q 10 58 4 52 Z'), 'f0b45a', 'b06a24'); [c.l(P((x, 32), (x + 3, 42)), '7a3f10', 3) for x in (36, 49, 62)]; c.l(sv('M 40 12 Q 36 6 42 2'), 'ffffff', 3, .8); c.l(sv('M 56 12 Q 52 6 58 0'), 'ffffff', 3, .8); c.gloss(26, 34, 8, 3.4, -30, .6)
+@sym
+def crisps(c): c.b(sv('M 18 10 L 82 10 L 84 92 L 16 92 Z'), '3f8fe0', '1c3f8c'); [c.l(P((20 + i * 6, 10), (20 + i * 6, 17)), lt('3f8fe0', .5), 1.6) for i in range(11)]; c.b(E(50, 64, 24, 18, -10), 'ffd75a', 'd8901c', w=2.4, sh=(2, 2)); c.t('CRISPS', 50, 40, 21, 'ffffff', w=2.4, c2='ffe48a'); c.gloss(26, 30, 3, 9, 4, .6)
+@sym
+def dog(c): c.b(sv('M 16 34 Q 2 40 8 66 Q 18 70 26 52 Z'), '8a5230', '4a2614'); c.b(sv('M 84 34 Q 98 40 92 66 Q 82 70 74 52 Z'), '8a5230', '4a2614'); c.b(E(50, 48, 34, 34), 'e8b478', 'a86a34'); c.b(sv('M 40 16 Q 50 10 60 16 L 56 50 L 44 50 Z'), 'fff3df', 'd8c09a', w=0, sh=None, rim=False); c.b(E(50, 66, 22, 18), 'fff3df', 'd0b48a', w=2.4); c.b(E(50, 57, 8, 6), '2a2030', '120c18', w=1.4, sh=None); [c.f(E(50 + q * 15, 43, 5.4), INK) for q in (-1, 1)]; [c.gloss(48.4 + q * 15, 41, 1.9, 1.9) for q in (-1, 1)]; c.b(sv('M 44 74 Q 50 70 56 74 Q 58 90 50 91 Q 42 90 44 74 Z'), 'ff7a8a', 'c8405a', w=2, sh=None)
+@sym
+def lastbell(c): c.b(B(30, 2, 40, 9, 3), '8a5a34', '4a2c18', w=2.8, sh=None); K['bell'](c); c.t('LAST', 50, 56, 24, 'ffffff', w=3, c2='ffe48a'); c.t('ORDERS', 50, 76, 22, 'ff5a66', w=3, c2='b01c38')
 # ------------------------------------------------------------------ the little screen: its own chunky pixels
 PX = dict(rat=("....pp....pp....", "...pPPp..pPPp...", "...pPPpggpPPp...", "....pggggggp....", "...ggggggggggg..", "..ggkwggggkwggg.", "..ggkkggggkkggg.", ".gggggggggggggg.", ".GggggpkkpggggG.", "..GggggkkggggG..", "...GgwwwwwwgG...", "....GgwggwgG....", ".....GGGGGG...p.", "....gggggggg..p.", "...gg.gggg.ggp..", "................"),
  cheese=("................", "..........yyy...", ".......yyyyyyy..", "....yyyyyyyYYYY.", "..yyyyyyYYYYYYY.", ".yyyYYYYYYYYYYYo", ".YYYYYYYYYYYYYoo", ".yyyyyyyyyyyyyoo", ".yyyooyyyyyyyyoo", ".yyoOOoyyyyooyoo", ".yyoOOoyyyoOOooo", ".yyyooyyyyoOOooo", ".yyyyyyyooyooyoo", ".yyyyyyoOOoyyyo.", ".oooooooooooooo.", "................"),

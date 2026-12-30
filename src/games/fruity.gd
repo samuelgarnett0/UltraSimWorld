@@ -4,38 +4,56 @@ extends Control
 signal left
 const FW := 1280.0; const FH := 800.0; const GOLD := Color("ffd23c"); const DKB := Color("0b1226"); const CREAM := Color("fff6e4"); const COR := Color("ff5a4c"); const TEALY := Color("4fd6c6")
 var list := []; var id := ""; var s: Slot; var cab: Cab; var w: World; var shown: TextureRect; var bg := {}; var logo := {}
-var credit := 0.0; var si := 0; var win := 0.0; var tally := 0.0; var msg := ""; var clock := 0.0; var busy := false; var skip := false; var auto_ := 0; var gone := false; var lobby := false; var info := false; var high := false
+var place := "":
+	set(v): place = v; ven = Slot.venue(v)
+var ven: Dictionary = Slot.venue(""); var pk := {} ## the pots, when he has got at them
+var win := 0.0:
+	set(v): win = minf(v, ven.jack) if ven.jack > 0.0 and s and s.m.kind == "vid" else v
+var credit := 0.0; var si := 0; var tally := 0.0; var msg := ""; var clock := 0.0; var busy := false; var skip := false; var auto_ := 0; var gone := false; var lobby := false; var info := false; var high := false
 var dirty_in := 0.0; var notes := 0; var staked := 0.0
 var grid := []; var old := []; var cs := []; var won := []; var won_t := 0.0; var fly := []; var sparks := []; var banner := []; var fall := []; var fall_t := 1.0; var vals := {}; var fs := {}; var glow := {}
-var dpos := [0.0, 5.0, 9.0]; var held := [false, false, false]; var can_hold := false; var nudges := 0; var mode := ""; var pot := 0.0; var hl := 6; var hl_roll := 0.0; var rung := 0; var spot := 0; var chase := 0.0; var trail := 0; var safe := false
+var dpos := [0.0, 5.0, 9.0]; var held := [false, false, false]; var can_hold := false; var nudges := 0; var mode := "";
+var pot := 0.0:
+	set(v): pot = minf(v, _jack())
+var hl := 6; var hl_roll := 0.0; var rung := 0; var spot := 0; var chase := 0.0; var trail := 0; var safe := false
 var tins := []; var mine := -1; var open_ := []; var opening := {}; var offer := -1.0; var pickn := 0; var answer := ""; var wheel_a := 0.0; var press_id := ""
 
-static func play(games: Array, world: World = null) -> void:
+static func play(games: Array, world: World = null, where := "") -> void:
 	if not UI.auto.is_empty(): UI.auto.pop_front(); await UI.get_tree().process_frame; return
-	var f: Fruity = Digi.new() if Digi.GAME.has(games[0]) else Fruity.new(); f.list = games; f.w = world; f.high = world != null and world.in_key == "casino"; var im: Image
+	var f: Fruity = Digi.new() if Digi.GAME.has(games[0]) else Reels.new(); f.list = games; f.w = world; f.place = where if where != "" else (world.in_key if world else ""); f.high = f.place in ["casino", "vip"]; var im: Image
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; im = UI.get_viewport().get_texture().get_image()
 	if im and im.get_width() > 8: Store.last = Store.soft(im)
 	UI._open(f); f._setup(); await f.left; f.gone = true; f._out(); UI._close(f)
 ## what stands against which wall. Every place has its own, and it stays the same every time he goes in
 static func fit(place: String, seed_: int, nth: int) -> Array:
-	var one := ["mackerel", "handbag", "rat", "geezer", "tins"]; var many := [Slot.BRAND["TIDEWATER GAMING"], ["temple", "smuggler"], ["geezer", "tins", "gull"]]; var o := absi(seed_) % 7 + nth
+	var one := ["mackerel", "handbag", "orders", "rat", "geezer", "pigs", "tins", "marge"]; var o := absi(seed_) % 11 + nth; var B := Slot.BRAND; var tide: Array = B["TIDEWATER GAMING"]; var salt: Array = B["SALT & SIX"]
 	match place:
-		"casino": return [many[0], ["tins"], many[1], ["geezer"], many[2], ["gull"], ["locker"], ["smuggler"], ["temple"], ["vpoker"], ["vroul", "vbj"], ["keno", "bingo"], ["vbj", "vpoker", "vroul"]][o % 13]
-		"bookies": return [["vroul", "vbj"], many[0], ["vroul", "vbj", "vpoker"], many[1]][o % 4]
-		"arcade": return [["mackerel"], ["rat"], many[0], ["handbag"], ["bingo", "keno"], ["tins"], ["geezer"], many[1]][o % 8]
-		"pub", "club", "bar": return [["handbag"], ["quiz"], many[2], ["mackerel"], ["quiz"], many[0]][o % 6]
-	return [one[o % 5]]
-func stakes() -> Array: return s.m.stakes + ([10.0, 25.0] if high and s.m.kind == "vid" else [])
+		"casino": return [["pigs"], tide, ["noon"], ["marge"], ["rock", "temple", "smuggler"], ["barry"], ["gull"], ["locker"], ["orders", "geezer"], ["rock"], ["trawl"], salt, ["smuggler"], ["temple"], ["vpoker"], ["vroul", "vbj"], ["keno", "bingo"], ["vbj", "vpoker", "vroul"]][o % 18]
+		"vip": return ["noon", "barry", "pigs", "marge", "rock", "gull", "trawl", "temple", "smuggler", "locker"]
+		"bookies": return [["vroul", "vbj"], salt, ["marge", "pigs", "trawl"], ["vroul", "vbj", "vpoker"], ["rock", "temple"]][o % 5]
+		"arcade": return [["mackerel"], ["pigs"], ["rat"], ["orders"], ["marge", "gull", "trawl"], ["handbag"], ["noon"], ["bingo", "keno"], ["rock"], ["tins"], ["geezer"], ["barry"], ["locker"]][o % 13]
+		"pub", "club", "bar": return [["orders"], ["quiz"], ["handbag"], ["marge", "pigs"], ["mackerel"], ["quiz"], ["noon", "barry"], ["geezer", "tins"]][o % 8]
+	return [one[o % 8]]
+func _jack() -> float: return ven.jack if ven.jack > 0.0 else 500.0 ## what three of the best pays on real reels
+func stakes() -> Array: ## what this place lets one go cost
+	if place == "vip" and s.m.kind == "vid": return ven.more
+	var o: Array = s.m.stakes.filter(func(v): return v <= ven.most); if o.is_empty(): o = [s.m.stakes[0]]
+	return o + (ven.more.filter(func(v): return v > o[-1]) if s.m.kind == "vid" else [])
+func _lid() -> void: ## the machine is told what it may pay
+	if ven.jack > 0.0: s.capx = ven.jack / stake()
+	else: s.capx = 0.0
+	if s.m.kind == "awp": s.top = _jack() / stake()
+func full() -> bool: return ven.jack > 0.0 and win >= ven.jack - .001
 func stake() -> float: return stakes()[mini(si, stakes().size() - 1)]
 func _setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP; set_meta("covers", true); Cab.art(); var bk := TextureRect.new(); bk.texture = Store.last; bk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bk.modulate = Color(.42, .44, .62); bk.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bk); bk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	UI._back(self, func(): if not busy or auto_ > 0: left.emit()); Au.play("open"); lobby = list.size() > 1; _load(list[0])
 func _load(k: String) -> void:
-	id = k; s = Slot.new(k); var mem: Dictionary = G.s.get("slots", {}).get(k, {}); s.bank = {i = float(mem.get("i", 0.0)), o = float(mem.get("o", 0.0)), s = float(mem.get("s", .2))}; trail = int(mem.get("t", 0)); si = clampi(1, 0, s.m.stakes.size() - 1); bg[k] = load("res://assets/slots/bg_%s.webp" % k)
+	id = k; s = Slot.new(k); var mem: Dictionary = G.s.get("slots", {}).get(k, {}); s.bank = {i = float(mem.get("i", 0.0)), o = float(mem.get("o", 0.0)), s = float(mem.get("s", .2))}; trail = int(mem.get("t", 0)); si = clampi(1, 0, stakes().size() - 1); _lid(); bg[k] = load("res://assets/slots/bg_%s.webp" % k)
 	for q in list: logo[q] = load("res://assets/slots/logo_%s.webp" % q)
 	if cab: cab.queue_free()
 	if shown: shown.queue_free()
-	cab = Cab.new(s.m.get("skin", "video"), Color(s.m.hue), _face, _sign); if s.m.kind == "vid": cab.face.over(_d_vid, _well().grow(-5))
+	Cab.made = s.m.maker; cab = Cab.new(s.m.get("skin", "video"), Color(s.m.hue), _face, _sign); if s.m.kind == "vid": cab.face.over(_d_vid, _well().grow(-5))
 	cab.face.over(_front); cab.size = Vector2i(size * _sharp()); add_child(cab); shown = TextureRect.new(); shown.texture = cab.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(shown); shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); move_child(shown, 1)
 	msg = s.m.blurb; won = []; fs = {}; mode = ""; vals = {}; banner = []; _deck()
 	if s.m.kind == "vid": grid = s.fresh(); while not s.wins(grid).is_empty(): grid = s.fresh()
@@ -114,7 +132,7 @@ func push(k: String) -> void:
 		"collect": _collect()
 		"note": if not busy: _note()
 		"info": info = true
-		"stake": if not busy and mode == "": si = (si + 1) % stakes().size(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
+		"stake": if not busy and mode == "": si = (si + 1) % stakes().size(); _lid(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
 		"auto": auto_ = 0 if auto_ > 0 else 25; if auto_ > 0 and not busy: go()
 		"games": if not busy: lobby = true; auto_ = 0; Au.play("open")
 		"go": go()
@@ -132,13 +150,38 @@ func go() -> void:
 	if not _pay(): _lights(); return
 	busy = true; skip = false; won = []; win = 0.0; tally = 0.0; banner = []; vals = {}; _lights()
 	if s.m.kind == "awp": await _awp_spin()
-	else: await _vid_spin()
+	else:
+		await _vid_spin(); if ven.pots and not gone: await _pots()
 	if gone: return
 	busy = false; _save(); _lights()
-	if auto_ > 0: auto_ -= 1; if win >= stake() * 15.0 or credit + G.s.cash < stake(): auto_ = 0
+	if auto_ > 0: auto_ -= 1; if win >= stake() * 15.0 or credit + G.s.cash < stake() or full(): auto_ = 0
 	if auto_ > 0 and await W(.35): if auto_ > 0 and not busy and not lobby: go()
 	_lights()
 func _save() -> void: G.advance(.35)
+## A casino's four pots. Any go can open the door to them, and a dearer go is likelier to
+func _pots() -> void:
+	G.s.pots = Slot.pots(G.s.day * 24.0 + G.h(), G.s.get("pots", {})); var v: Array = G.s.pots.v; for i in 4: v[i] = snappedf(v[i] + stake() * float(Slot.POTS[i].c) * .5, .01)
+	var i := s.pot_drop(stake(), v); if i >= 0: await _pot_win(i)
+func _pot_win(i: int) -> void:
+	won = []; await _shout("THE POTS", "THREE OF A KIND TAKES IT", GOLD, 2.2); if gone: return
+	var l := [i, i]; for k in 4: if k != i: for q in s.R.randi_range(0, 2): l.append(k)
+	for a in range(l.size() - 1, 0, -1): var b := s.R.randi() % (a + 1); var t: int = l[a]; l[a] = l[b]; l[b] = t
+	l.append(i); pk = {seq = l, open = {}, i = i, tap = -1}; mode = "pots"
+	while l.size() > pk.open.size() and not gone:
+		var e := clock + (.5 if auto_ > 0 or skip else 6.0); pk.tap = -1; while pk.tap < 0 and clock < e and not skip and not gone: await get_tree().process_frame
+		if pk.tap < 0: var free := range(12).filter(func(q): return not pk.open.has(q)); pk.tap = free[s.R.randi() % free.size()]
+		pk.open[pk.tap] = l[pk.open.size()]; Au.play("chime", 1.0 + .15 * pk.open.values().count(pk.open[pk.tap]), -4); cab.shake = .3; if not await W(.12 if skip else .35): return
+	var v: float = G.s.pots.v[i]; if not await W(.5): return
+	mode = ""; pk = {}; G.s.pots.v[i] = Slot.POTS[i].from; _credit(v); win += v; G.s.flags.jackpot = 1; if i == 3: G.s.flags.highwater = v
+	Feats.check(); _coins([14, 30, 60, 90][i]); cab.win_lit = 4.0; await _shout(Slot.POTS[i].k + " POT", G.gbp(v), Color(Slot.POTS[i].col), [2.2, 2.8, 4.0, 7.0][i])
+func _pot_rect(i: int) -> Rect2: return Rect2(260 + (i % 4) * 196, 130 + (i / 4) * 184, 172, 172)
+func _d_pots(c: Control) -> void:
+	c.draw_rect(Rect2(0, 0, FW, FH), Color(DKB, .88)); T(c, "TURN THEM OVER", Vector2(640, 84), 56, GOLD); var n := [0, 0, 0, 0]; for q in pk.open.values(): n[q] += 1
+	for i in 12:
+		var r := _pot_rect(i); var o := r.get_center() + Vector2(0, sin(clock * 3.0 + i) * 4.0)
+		if not pk.open.has(i): c.draw_circle(o, 82, DKB, true, -1, true); c.draw_circle(o, 76, Color("2a4a8a"), true, -1, true); c.draw_circle(o, 64, Color("1c3468"), true, -1, true); T(c, "?", o + Vector2(0, 34), 96, Color("7fb0ff")); continue
+		var p: Dictionary = Slot.POTS[pk.open[i]]; var col := Color(p.col); c.draw_circle(o, 84, CREAM if n[pk.open[i]] == 3 and fmod(clock, .3) < .15 else DKB, true, -1, true); c.draw_circle(o, 76, col.darkened(.25), true, -1, true); c.draw_circle(o, 66, col, true, -1, true); T(c, p.k, o + Vector2(0, 12), 38, CREAM, true, 9, null, 126.0)
+	for i in 4: var p: Dictionary = Slot.POTS[i]; var x := 200.0 + i * 294.0; T(c, "%s %s" % [p.k, G.gbp(G.s.pots.v[i])], Vector2(x, 734), 30, Color(p.col), true, 8, null, 270.0); for q in 3: c.draw_circle(Vector2(x - 40 + q * 40, 764), 14, Color(p.col) if q < n[i] else Color(1, 1, 1, .16), true, -1, true)
 func _collect() -> void:
 	if mode in ["win", "hilo", "ladder", "board"]:
 		if mode == "board" and busy: return
@@ -147,15 +190,20 @@ func _collect() -> void:
 	if busy or credit <= 0.0: return
 	left.emit()
 func _touch(q: Vector2) -> void:
+	if mode == "pots":
+		for i in 12: if _pot_rect(i).has_point(q) and not pk.open.has(i): pk.tap = i
+		return
 	if q.x > 850 and q.x < 1180 and q.y > 700 and q.y < 800:
 		if not busy and mode == "": push("stake") if cab.btn.has("stake") else _restake()
 	elif s.m.kind == "box": _tin_tap(q)
 	elif s.m.kind == "awp" and q.y > 150 and q.y < 640: for i in 3: if absf(q.x - (395.0 + 245.0 * i)) < 115.0: var k := "h%d" % i; if cab.btn[k].on: cab.press(k); push(k)
-func _restake() -> void: si = (si + 1) % stakes().size(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
+func _restake() -> void: si = (si + 1) % stakes().size(); _lid(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
 func _pick_game(q: Vector2) -> void:
 	for i in list.size(): if _tile(i).has_point(q): lobby = false; Au.play("ok"); if list[i] != id: var c := credit; _keep(); credit = 0.0; _load(list[i]); credit = c; _lights()
 func _keep() -> void: var all: Dictionary = G.s.get("slots", {}); all[id] = {i = s.bank.i, o = s.bank.o, s = s.bank.get("s", .2), t = trail}; G.s.slots = all
-func _tile(i: int) -> Rect2: var h := minf(170.0, 560.0 / list.size()); return Rect2(190, 150 + i * (h + 14), 900, h)
+func _tile(i: int) -> Rect2:
+	if list.size() > 5: var hh := minf(108.0, 580.0 / ceilf(list.size() / 2.0) - 12.0); return Rect2(60 + (i % 2) * 590, 156 + (i / 2) * (hh + 12), 570, hh)
+	var h := minf(170.0, 560.0 / list.size()); return Rect2(190, 150 + i * (h + 14), 900, h)
 
 # ------------------------------------------------------------ the video reels
 func _well() -> Rect2: return Rect2(330, 62, 620, 632) if id == "geezer" else Rect2(100, 62, 1080, 632)
@@ -204,8 +252,10 @@ func _vid_spin() -> void:
 		if s.count(grid, "chest") >= 6: await _hold_spin()
 	elif s.m.has("frees") and n >= s.m.frees.keys().min(): await _free(s.m.frees[mini(n, s.m.frees.keys().max())])
 	if gone: return
+	await _cheer()
+func _cheer() -> void:
 	if win > 0.0:
-		_credit(win); var k := win / stake()
+		_credit(win); var k := win / stake(); if full(): G.s.flags.jackpot = 1; Feats.check(); _coins(60); await _shout("JACKPOT", G.gbp(win), GOLD, 3.4); return
 		if k >= 100.0: await _shout("ABSOLUTE SCENES", G.gbp(win), COR, 3.2)
 		elif k >= 40.0: await _shout("MASSIVE", G.gbp(win), GOLD, 2.6)
 		elif k >= 15.0: await _shout("GET IN", G.gbp(win), TEALY, 2.0)
@@ -213,7 +263,7 @@ func _vid_spin() -> void:
 	else: msg = ["NOT THAT TIME", "NEARLY", "GO ON THEN", "ONE MORE", ""].pick_random()
 func _free(n: int) -> void:
 	var nm: String = {gull = "THE INVASION", trawl = "GONE FISHING", temple = "HIGH TIDE", smuggler = "UNDER THE MOON"}[id]; won = []; await _shout(nm, "%d FREE SPINS" % n, GOLD, 2.2); fs = {left = n, all = n, mult = 1, sk = 0, stuck = s.two_nests() if id == "gull" else {}, on = true, carry = 0}
-	while fs.left > 0 and not gone:
+	while fs.left > 0 and not gone and not full():
 		fs.left -= 1; var g := s.fresh(true); for q: Vector2i in fs.stuck: g[q.x][q.y] = "gullboss"
 		msg = "%d LEFT" % fs.left; await _roll(g, .8); if gone: return
 		match id:
@@ -248,7 +298,7 @@ func _tumbles(carry: int) -> void:
 			var below := 0; for e in ws: for q in e.at: if q[0] == v.x and q[1] > v.y: below += 1
 			keep[Vector2i(v.x, v.y + below)] = vals[v]
 		var nold := s.count(grid, "relic"); grid = t[0]; vals = keep; for q in s.orbs(grid): var v := Vector2i(q[0], q[1]); if not vals.has(v): vals[v] = q[2]
-		won = []; fall = fl; fall_t = 0.0; Au.play("drop", 1.0, -8); if not await W(.42): return
+		won = []; fall = fl; fall_t = 0.0; Au.play("blip", .7, -8); if not await W(.42): return
 	if sum > 0.0 and not vals.is_empty():
 		for v in vals: add += int(vals[v])
 		for v: Vector2i in vals: fly.append({a = cell(v.x, v.y, 5).get_center(), b = Vector2(640, 752), t = 0.0, tx = "x%d" % vals[v], k = "relic"}); Au.play("chime", 2.0, -8); if not await W(.16): return
@@ -305,7 +355,7 @@ func _after(o: Dictionary) -> void:
 	else: msg = ["", "GO AGAIN", "NOT TODAY", "NEARLY"].pick_random()
 func _won_awp(p: int) -> void:
 	pot = snappedf(p * stake(), .01); win = pot; won_t = 0.0; won = [1]; mode = "win"; nudges = 0; can_hold = false; cab.win_lit = 1.6; msg = "%s   COLLECT OR GAMBLE" % G.gbp(pot); for i in 4: _later(i * .09, func(): Au.play("chime", [1.0, 1.26, 1.5, 2.0][i], -7))
-	if p >= 100: G.s.flags.jackpot = 1; Feats.check(); _coins(50); _shout("JACKPOT", G.gbp(pot), GOLD, 2.4)
+	if p >= s.top - .5: G.s.flags.jackpot = 1; Feats.check(); _coins(50); _shout("JACKPOT", G.gbp(pot), GOLD, 2.4)
 func _nudge(i: int) -> void:
 	busy = true; nudges -= 1; var n: int = s.m.strip[i].size(); s.stop[i] = posmod(s.stop[i] - 1, n); var a: float = dpos[i]; var t := 0.0; Au.play("till", 1.3, -8)
 	while t < 1.0 and not gone: await get_tree().process_frame; t = minf(1.0, t + get_process_delta_time() / .13); dpos[i] = a - smoothstep(0, 1, t)
@@ -327,7 +377,7 @@ func _hilo(up: bool) -> void:
 	if o.is_empty(): good = not good; for q in range(1, 13): if q != was: o.append(q)
 	hl = o.pick_random(); hl_roll = 0.0; busy = false
 	if good:
-		pot = snappedf(pot * 2.0, .01); win = pot; msg = "%s   AGAIN?" % G.gbp(pot); Au.play("good"); cab.win_lit = 1.0; if pot >= 250.0 * stake(): _collect()
+		pot = snappedf(pot * 2.0, .01); win = pot; msg = "%s   AGAIN?" % G.gbp(pot); Au.play("good"); cab.win_lit = 1.0; if pot >= _jack() - .001: _collect()
 	else: pot = 0.0; win = 0.0; mode = ""; msg = "GONE. THE %s ONE" % ("LOWER" if up else "HIGHER"); Au.play("no"); cab.shake = .5
 	_lights()
 func _climb() -> void:
@@ -351,7 +401,7 @@ func _roll_board() -> void:
 		"lose":
 			if safe: safe = false; msg = "SHE LOOKED UP. THE MINT SAVED YOU"; Au.play("beep", .7)
 			else: pot = 0.0; mode = ""; msg = "\"WHAT ARE YOU DOING IN MY BAG?\""; Au.play("no"); cab.shake = .8
-	if pot >= 150.0 * stake(): _collect()
+	if pot >= _jack() - .001: _collect()
 	win = pot; _lights()
 
 # ------------------------------------------------------------ Take the Tin
@@ -408,7 +458,20 @@ func T(c: Control, tx: String, p: Vector2, z: int, col := CREAM, mid := true, ou
 	if mid: p.x -= l * .5
 	if out > 0: c.draw_string_outline(f, p, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, z, out, Color(DKB, col.a))
 	c.draw_string(f, p, tx, HORIZONTAL_ALIGNMENT_LEFT, -1, z, col)
-func _sign(c: Control) -> void: c.draw_texture_rect(logo[id], Rect2(0, 0, 1280, 200), false); var x := fposmod(clock * 420.0, 4200.0) - 200.0; c.draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 90, 0), Vector2(x + 10, 200), Vector2(x - 80, 200)]), Color(1, 1, 1, .20))
+func _sign(c: Control) -> void:
+	if ven.pots and s.m.kind == "vid": # the name one side, the four pots the other
+		c.draw_texture_rect_region(logo[id], Rect2(0, 0, 620, 200), Rect2(190, 0, 900, 200)); c.draw_rect(Rect2(620, 0, 660, 200), DKB); var v: Array = G.s.get("pots", {}).get("v", [0, 0, 0, 0])
+		for i in 4:
+			var p: Dictionary = Slot.POTS[i]; var r := Rect2(630 + (i % 2) * 324, 104 - (i / 2) * 98, 316, 90) if i < 2 else Rect2(630 + (i % 2) * 324, 6, 316, 90); var col := Color(p.col); c.draw_rect(r, col.darkened(.72)); c.draw_rect(r, col.lerp(Color.WHITE, maxf(0.0, sin(clock * 3.0 - i)) * .5), false, 5.0)
+			T(c, p.k, Vector2(r.get_center().x, r.position.y + 30), 25, col, true, 0); T(c, G.gbp(snappedf(v[i] + fposmod(clock, 60.0) * p.hour * .004, .01)), Vector2(r.get_center().x, r.position.y + 78), 48, CREAM, true, 8, null, 296.0)
+	else:
+		c.draw_texture_rect(logo[id], Rect2(0, 0, 1280, 200), false); if ven.jack > 0.0 and s.m.kind != "box" and not Digi.GAME.has(id): _burst(c, Vector2(1172, 100), G.gbp(ven.jack))
+	var x := fposmod(clock * 420.0, 4200.0) - 200.0; c.draw_colored_polygon(PackedVector2Array([Vector2(x, 0), Vector2(x + 90, 0), Vector2(x + 10, 200), Vector2(x - 80, 200)]), Color(1, 1, 1, .20))
+func _burst(c: Control, o: Vector2, tx: String) -> void: ## the sticker with the jackpot on it
+	var z := 1.0 + .03 * sin(clock * 4.0); for q: Array in [[104.0, DKB], [96.0, Color("e2342e")], [84.0, Color("ff5a3c")]]:
+		var p := PackedVector2Array(); for i in 32: p.append(o + Vector2.from_angle(TAU * i / 32.0 + clock * .12) * (q[0] if i % 2 == 0 else q[0] * .86) * z * Vector2(1.08, .94))
+		c.draw_colored_polygon(p, q[1])
+	T(c, tx, o + Vector2(0, 14), 70, GOLD, true, 12, null, 150.0); T(c, "JACKPOT", o + Vector2(0, 50), 32, CREAM, true, 8)
 func _face(c: Control) -> void:
 	if s == null: return
 	c.draw_texture_rect(bg[id], Rect2(0, 0, FW, FH), false)
@@ -422,6 +485,7 @@ func _front(c: Control) -> void:
 	_meters(c)
 	for f in fly: var k := smoothstep(0.0, 1.0, f.t); var p: Vector2 = (f.a as Vector2).lerp(f.b, k) - Vector2(0, sin(k * PI) * 90.0); Cab.sym(c, f.k, Rect2(p - Vector2.ONE * 40.0, Vector2.ONE * 80.0)); T(c, f.tx, p + Vector2(0, 50), 34, GOLD)
 	for p in sparks: var r: float = p[3]; var k := absf(cos(p[2])); c.draw_set_transform(p[0], 0.0, Vector2(maxf(.12, k), 1)); c.draw_circle(Vector2.ZERO, r, DKB, true, -1, true); c.draw_circle(Vector2.ZERO, r - 4, Color("f0a01c"), true, -1, true); c.draw_circle(Vector2(-2, -2), r - 8, GOLD, true, -1, true); c.draw_set_transform(Vector2.ZERO)
+	if mode == "pots": _d_pots(c)
 	if not banner.is_empty(): _d_banner(c)
 	if info: _d_info(c)
 	if lobby: _d_lobby(c)
@@ -432,8 +496,8 @@ func _msg(c: Control, y: float, z := 40) -> void:
 	if t != "": T(c, t, Vector2(640, y), z, GOLD if win > 0.0 or fs.has("on") else CREAM, true, 10, null, 1040.0)
 func _fill(c: int, k: int) -> String: var b: Array = s.bag[c]; return b[posmod(hash(Vector3i(c, k, int(cs[c].D))), b.size())] ## whatever goes by
 func _d_vid(c: Control) -> void:
-	var q := _well(); if fs.has("on"): c.draw_rect(q.grow(-6), Color({gull = Color("b8202c"), trawl = Color("0f5a86"), temple = Color("0a3f58"), smuggler = Color("5a2a86")}[id], .42)); 
-	c.draw_set_transform(Vector2.ZERO); var lit_ := {}; for e in won: for a in e.at: lit_[Vector2i(a[0], a[1])] = true
+	var q := _well(); if fs.has("on"): c.draw_rect(q.grow(-6), Color({gull = Color("b8202c"), trawl = Color("0f5a86"), temple = Color("0a3f58"), smuggler = Color("5a2a86")}.get(id, Color(s.m.hue)), .42)); 
+	_under(c); var lit_ := {}; for e in won: for a in e.at: lit_[Vector2i(a[0], a[1])] = true
 	for i in range(1, grid.size()): c.draw_line(Vector2(cell(i, 0, 1).position.x, q.position.y + 10), Vector2(cell(i, 0, 1).position.x, q.end.y - 10), Color(1, 1, 1, .12), 3.0)
 	for i in glow: if not cs.is_empty() and not cs[i].done: c.draw_rect(cell(i, 0, 1), Color(1.0, .82, .3, .16 + .12 * sin(clock * 14.0)))
 	for i in grid.size():
@@ -455,10 +519,14 @@ func _d_vid(c: Control) -> void:
 				if on: c.draw_rect(R.grow(-3), Color(1.0, .85, .35, .22 + .12 * sin(won_t * 9.0)))
 				if fs.has("stuck") and (fs.stuck as Dictionary).has(v): c.draw_rect(R.grow(-4), Color("ffd23c", .28)); c.draw_rect(R.grow(-4), GOLD, false, 4.0)
 				_sym(c, grid[i][r], R, m, z)
-				if vals.has(v): var tx: String = "x%d" % int(vals[v]) if id == "temple" else G.gbp(vals[v] * stake()); T(c, tx, Vector2(R.get_center().x, R.end.y - R.size.y * .10), int(minf(R.size.y * .30, 46.0)), GOLD, true, 10, null, R.size.x * .92)
+				if vals.has(v): var tx := _vt(v); var mid_: bool = grid[i][r] in ["coin", "lawstar"]; T(c, tx, Vector2(R.get_center().x, R.get_center().y + (R.size.y * .13 if grid[i][r] == "coin" else R.size.y * .02) if mid_ else R.end.y - R.size.y * .10), int(minf(R.size.y * .30, 58.0 if mid_ else 46.0)), GOLD if not mid_ else CREAM, true, 12, null, R.size.x * (.62 if grid[i][r] == "coin" else .92))
 	if not s.m.has("any") and not s.m.has("ways") and not won.is_empty(): # the line itself, one at a time
 		var e: Dictionary = won[int(won_t / .55) % won.size()]; var pts := PackedVector2Array(); for i in grid.size(): pts.append(cell(i, Slot.LINES[e.line][i], 3).get_center())
+		if int(e.line) < 0: return # it paid without a line
 		c.draw_polyline(pts, Color(DKB, .8), 15.0, true); c.draw_polyline(pts, [COR, GOLD, TEALY, Color("b78aff"), Color("7fd0ff")][int(e.line) % 5], 7.0, true); T(c, G.gbp(e.x * stake()), Vector2(maxf(pts[0].x, _well().position.x + 70), pts[0].y + 14), 38, CREAM)
+func _vt(v: Vector2i) -> String: return "x%d" % int(vals[v]) if id == "temple" else G.gbp(vals[v] * stake())
+func _under(_c: Control) -> void: pass
+func _rules() -> Array: return ["", ""]
 func _d_side(c: Control) -> void:
 	if id == "geezer":
 		if mode == "wheel": _d_wheel(c)
@@ -485,7 +553,7 @@ func _d_awp(c: Control) -> void:
 			if mode == "win" and fmod(won_t, .4) < .24: c.draw_rect(Rect2(x + 4, 328, 218, 144), GOLD, false, 7.0)
 		for q in [[[268, 380], [288, 400], [268, 420]], [[1012, 380], [992, 400], [1012, 420]]]: c.draw_colored_polygon(PackedVector2Array(q.map(func(v): return Vector2(v[0], v[1]))), COR)
 		for i in ks.size():
-			var y := 184.0 + i * 444.0 / ks.size(); var h := 444.0 / ks.size(); Cab.sym(c, ks[i], Rect2(38, y, h, h)); T(c, G.gbp(s.m.pays[ks[i]] * stake()), Vector2(48 + h, y + h * .74), int(h * .66), GOLD if i == 0 else CREAM, false, 6, null, 180.0 - h)
+			var y := 184.0 + i * 444.0 / ks.size(); var h := 444.0 / ks.size(); Cab.sym(c, ks[i], Rect2(38, y, h, h)); T(c, G.gbp(s.worth_of(ks[i]) * stake()), Vector2(48 + h, y + h * .74), int(h * .66), GOLD if i == 0 else CREAM, false, 6, null, 180.0 - h)
 		if s.m.feat == "board": _d_trail(c)
 		else: _d_hilo(c)
 		if mode == "board": _d_board(c)
@@ -508,7 +576,7 @@ func _d_dot(c: Control) -> void: # sixteen colours and a tube
 		var r := Rect2(420 + i * 156, 150, 146, 420); c.draw_rect(r, Color("06120e")); c.draw_rect(r, Color("3fc06a") if not held[i] else Color("ffd93c"), false, 6.0); var n: int = s.m.strip[i].size(); var o: float = dpos[i]; var f := o - floorf(o)
 		for q in range(-2, 3): var y := 360.0 + (q - f) * 136.0; var k: String = s.m.strip[i][posmod(int(floorf(o)) + q, n)]; if y > 128.0 and y < 592.0: var z := Rect2(r.position.x + 9, snappedf(y - 64.0, 8.0), 128, 128); var cl := z.intersection(r.grow(-6)); if cl.size.y > 4.0: var rg := Cab.reg(k); c.draw_texture_rect_region(Cab.sheet, cl, Rect2(rg.position + (cl.position - z.position) * 1.5, cl.size * 1.5), Color.WHITE if q == 0 or f > .01 else Color(.55, .6, .6))
 	c.draw_rect(Rect2(412, 290, 474, 140), Color("ff4456"), false, 6.0 if mode != "win" or fmod(won_t, .3) < .18 else 14.0)
-	var g := Color("9dff8a"); var ks: Array = s.m.pays.keys(); ks.reverse(); for i in ks.size(): Cab.sym(c, ks[i], Rect2(172, 146 + i * 68, 58, 58)); T(c, G.gbp(s.m.pays[ks[i]] * stake()), Vector2(240, 190 + i * 68), 34, g, false, 0)
+	var g := Color("9dff8a"); var ks: Array = s.m.pays.keys(); ks.reverse(); for i in ks.size(): Cab.sym(c, ks[i], Rect2(172, 146 + i * 68, 58, 58)); T(c, G.gbp(s.worth_of(ks[i]) * stake()), Vector2(240, 190 + i * 68), 34, g, false, 0)
 	for i in Slot.LADDER.size(): var y := 546.0 - i * 52.0; var on: bool = mode in ["ladder", "win"] and Slot.LADDER[i] * stake() <= pot + .001; var next := mode == "ladder" and i == rung + 1; var lit_: bool = on or (next and fmod(clock, .24) < .12); c.draw_rect(Rect2(930, y, 180, 44), Color("3fc06a") if lit_ else Color("0c2c22")); c.draw_rect(Rect2(930, y, 180, 44), Color("3fc06a"), false, 3.0); T(c, G.gbp(Slot.LADDER[i] * stake()), Vector2(1020, y + 34), 32, DKB if lit_ else g, true, 0)
 	if mode == "ladder" and fmod(clock, .24) >= .12: T(c, "CAT!", Vector2(1020, 168), 34, Color("ff4456"), true, 0)
 	for y in range(66, 660, 6): c.draw_rect(Rect2(140, y, 1000, 2), Color(0, 0, 0, .22)) # lines on the tube
@@ -534,13 +602,13 @@ func _d_banner(c: Control) -> void:
 	c.draw_set_transform(o, -.05, Vector2.ONE * z); var wd := 1000.0; T(c, banner[0], Vector2(0, 0), 150, banner[2], true, 34, null, wd); T(c, banner[1], Vector2(0, 118), 84, CREAM, true, 24, null, wd); c.draw_set_transform(Vector2.ZERO)
 func _d_info(c: Control) -> void:
 	c.draw_rect(Rect2(0, 0, FW, FH), Color(DKB, .95)); T(c, s.m.name, Vector2(640, 70), 56, GOLD); var tx: Array = {geezer = ["Five lines. Diamonds stand in for anything and double the line, each.", "Three BONUS anywhere spins the wheel, up to 100 times your stake."], gull = ["Twenty lines, left to right. The gull is wild.", "Three eggs start free spins. Every gull that lands then stays put to the end."], trawl = ["Twenty lines, left to right. The skipper is wild.", "Three boats start free spins, when the fish have prices on. Each skipper nets every price on the screen. Four skippers: ten more spins, and bigger prices."], temple = ["Eight or more of anything, anywhere on the screen. Winners vanish and more fall in.", "Discs carry a number. When the falling stops they add up and multiply the lot. Four shells start free spins, where the number never goes back down."],
-		smuggler = ["Three or more side by side from the left. Every reel is two to six deep, so the ways change every spin. The lantern is wild.", "Three moons start free spins. Every win adds one to the multiplier, and it never comes down."], locker = ["Twenty lines, left to right. The disc is wild.", "Six chests lock the lid: three goes to land more, and each new one sets it back to three. Fill all fifteen for 500 times your stake."], tins = ["Sixteen tins, sixteen prizes. One's yours. Open the others and watch what's gone.", "The man in the hat makes offers. Take one, or keep opening."]}.get(id, ["", ""])
+		smuggler = ["Three or more side by side from the left. Every reel is two to six deep, so the ways change every spin. The lantern is wild.", "Three moons start free spins. Every win adds one to the multiplier, and it never comes down."], locker = ["Twenty lines, left to right. The disc is wild.", "Six chests lock the lid: three goes to land more, and each new one sets it back to three. Fill all fifteen for 500 times your stake."], tins = ["Sixteen tins, sixteen prizes. One's yours. Open the others and watch what's gone.", "The man in the hat makes offers. Take one, or keep opening."]}.get(id, _rules())
 	for i in 2: c.draw_multiline_string(UI.F_BOLD, Vector2(120, 118 + i * 74), tx[i], HORIZONTAL_ALIGNMENT_CENTER, 1040, 28, 3, CREAM)
 	if s.m.kind == "vid":
-		var ks: Array = s.m.pays.keys(); var cols := 3
-		for i in ks.size(): var p := Vector2(110 + (i % cols) * 370, 292 + (i / cols) * 112); Cab.sym(c, ks[i], Rect2(p, Vector2(98, 98))); var l: Array = s.m.pays[ks[i]]; for q in l.size(): var n: String = str(q + 3) if not s.m.has("any") else ["8+", "10+", "12+"][q]; T(c, "%s   %s" % [n, G.gbp(l[l.size() - 1 - q] * s.scale() * stake())] if false else "%s  %s" % [n if not s.m.has("any") else n, G.gbp(l[q] * s.scale() * stake())], Vector2(p.x + 108 + (q / 2) * 128, p.y + 42 + (q % 2) * 38), 25, CREAM, false, 0, UI.F_BOLD)
+		var ks: Array = s.m.pays.keys(); var gr: bool = s.m.has("group"); var cols := 2 if gr else 3; var rh := minf(112.0, 470.0 / ceilf(ks.size() / float(cols)))
+		for i in ks.size(): var p := Vector2(110 + (i % cols) * (560 if gr else 370), 292 + (i / cols) * rh); Cab.sym(c, ks[i], Rect2(p, Vector2(rh - 14, rh - 14))); var l: Array = s.m.pays[ks[i]]; for q in l.size(): var n: String = str(q + 3) if not s.m.has("any") else (["5+", "7+", "9+", "12+", "15+"] if gr else ["8+", "10+", "12+"])[q]; T(c, "%s   %s" % [n, G.gbp(l[l.size() - 1 - q] * s.scale() * stake())] if false else "%s  %s" % [n if not s.m.has("any") else n, G.gbp(l[q] * s.scale() * stake())], Vector2(p.x + 108 + (q / 2) * 128, p.y + rh * .37 + (q % 2) * rh * .34), 25, CREAM, false, 0, UI.F_BOLD)
 	T(c, "GIVES BACK %d%% OVER TIME   TAP TO CLOSE" % roundi(s.m.back * 100.0), Vector2(640, 780), 26, Color("8fb0d6"), true, 0, UI.F_BOLD)
 func _d_lobby(c: Control) -> void:
 	c.draw_rect(Rect2(0, 0, FW, FH), Color(DKB, .90)); for i in 14: var y := fposmod(i * 70.0 + clock * 26.0, 980.0) - 90.0; c.draw_colored_polygon(PackedVector2Array([Vector2(0, y + 90), Vector2(FW, y - 60), Vector2(FW, y - 30), Vector2(0, y + 120)]), Color(Color(s.m.hue), .10))
-	T(c, s.m.maker, Vector2(640, 92), 58, CREAM); T(c, "PICK A GAME", Vector2(640, 132), 26, GOLD, true, 0, UI.F_BOLD)
+	T(c, s.m.maker if list.size() < 6 else "HIGH LIMIT", Vector2(640, 92), 58, CREAM); T(c, "PICK A GAME", Vector2(640, 132), 26, GOLD, true, 0, UI.F_BOLD)
 	for i in list.size(): var r := _tile(i); c.draw_rect(r.grow(6), GOLD if fmod(clock * .8, float(list.size())) >= i and fmod(clock * .8, float(list.size())) < i + 1 else Color(1, 1, 1, .25)); c.draw_texture_rect(logo[list[i]], Rect2(r.position, Vector2(r.size.x, r.size.y)), false)

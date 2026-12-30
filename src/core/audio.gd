@@ -19,8 +19,12 @@ func vol() -> void:
 	if not g: return
 	for q in [["Music", g.settings.music * .75], ["Sfx", g.settings.sfx]]: var i := AudioServer.get_bus_index(q[0]); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(.0001, q[1]))); AudioServer.set_bus_mute(i, q[1] < .01)
 
+var last_ := {}
 func play(n: String, pitch := 1.0, v := 0.0) -> void:
 	if not fx.has(n): return
+	var now := Time.get_ticks_msec()
+	if now - int(last_.get(n, -99)) < 28: return # the same noise twice in a blink is one noise
+	last_[n] = now
 	var p: AudioStreamPlayer = pool[pi]; pi = (pi + 1) % pool.size(); p.stream = fx[n]; p.pitch_scale = maxf(.1, pitch * (randf_range(.93, 1.07) if n in ["hit", "whoosh", "step", "shot", "hurt", "jump", "fall", "crash"] else 1.0)); p.volume_db = v; p.play()
 
 func music(n: String) -> void:

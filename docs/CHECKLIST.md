@@ -33,7 +33,11 @@
 - [ ] Rent, gas, electric · [ ] cut-offs, public charging · [ ] eviction, sleeping rough · [ ] camping shop, camper vans, holiday parks with clubhouse and stage
 
 ## Fruit machines and tables, second round (user, 30 Dec)
-- [ ] High roller tables
-- [ ] Jackpots by place: £100 most places, £500 in arcades, rolling with no ceiling in casinos
-- [ ] A lot more machines, and better looking ones
-- [ ] Bonuses that play like the well-known online ones: fisherman collecting cash fish, duel spins with sticky wild multipliers, hold and respin, expanding symbol books, tumbling wins with multipliers, growing reels
+- [x] High roller tables
+- [x] Jackpots by place: £100 most places, £500 in arcades, rolling with no ceiling in casinos
+- [x] A lot more machines, and better looking ones
+- [x] Bonuses that play like the well-known online ones: fisherman collecting cash fish, duel spins with sticky wild multipliers, hold and respin, expanding symbol books, tumbling wins with multipliers, growing reels
+
+## Arcades, more from the user (30 Dec)
+- [x] Tickets are only shown and only paid on machines that deal in tickets (coin pushers, whack-a-crab, hoops, lane roller). Never on darts, pool or anything in a pub
+- [x] Dates can be taken to an arcade, and you play the machines together

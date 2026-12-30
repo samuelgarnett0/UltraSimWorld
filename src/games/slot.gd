@@ -4,13 +4,13 @@ extends RefCounted
 ## pays: for 3, 4, 5 (6) in a row, in whole stakes. Every machine says what it gives back over time, and tests hold it to that.
 const LINES := [[1, 1, 1, 1, 1], [0, 0, 0, 0, 0], [2, 2, 2, 2, 2], [0, 1, 2, 1, 0], [2, 1, 0, 1, 2], [0, 0, 1, 2, 2], [2, 2, 1, 0, 0], [1, 0, 0, 0, 1], [1, 2, 2, 2, 1], [0, 1, 1, 1, 0], [2, 1, 1, 1, 2], [1, 0, 1, 0, 1], [1, 2, 1, 2, 1], [0, 1, 0, 1, 0], [2, 1, 2, 1, 2], [1, 1, 0, 1, 1], [1, 1, 2, 1, 1], [0, 2, 0, 2, 0], [2, 0, 2, 0, 2], [0, 2, 2, 2, 0]]
 const M := {
-	mackerel = {name = "REEL MACKEREL", maker = "PIKE & SON", kind = "awp", skin = "mech", stakes = [.1, .2, .5], back = .86, feat = "hilo", blurb = "Built in Portland in 1986. Never been serviced, never been wrong.", hue = "b8242f",
+	mackerel = {name = "REEL MACKEREL", maker = "PIKE & SON", kind = "awp", skin = "mech", stakes = [.1, .2, .5, 1.0], back = .86, feat = "hilo", blurb = "Built in Portland in 1986. Never been serviced, never been wrong.", hue = "b8242f",
 		strip = [["cherry", "lemon", "plum", "cherry", "bell", "orange", "cherry", "fish", "lemon", "grape", "plum", "bar", "orange", "seven", "cherry", "melon"], ["lemon", "cherry", "orange", "plum", "cherry", "bar", "lemon", "grape", "bell", "cherry", "fish", "orange", "melon", "plum", "seven", "lemon"], ["orange", "cherry", "plum", "lemon", "grape", "cherry", "bell", "orange", "melon", "lemon", "seven", "plum", "cherry", "fish", "bar", "lemon"]],
 		pays = {cherry = 4, lemon = 6, orange = 8, plum = 10, grape = 14, melon = 20, bell = 30, bar = 50, seven = 100, fish = 250}},
 	handbag = {name = "NAN'S HANDBAG", maker = "BALDWIN", kind = "awp", skin = "glass", stakes = [.2, .5, 1.0], back = .88, feat = "board", blurb = "Get to the end of the trail and have a rummage.", hue = "a82a6a",
 		strip = [["plum", "teacup", "cherry", "slipper", "ball", "lemon", "teeth", "cherry", "moggy", "plum", "teacup", "handbag", "lemon", "slipper", "cherry", "ball"], ["cherry", "ball", "lemon", "teacup", "plum", "moggy", "slipper", "cherry", "teeth", "lemon", "ball", "plum", "handbag", "teacup", "cherry", "slipper"], ["lemon", "slipper", "cherry", "plum", "teeth", "teacup", "ball", "cherry", "handbag", "slipper", "lemon", "moggy", "plum", "teacup", "ball", "cherry"]],
 		pays = {cherry = 2, lemon = 4, plum = 6, ball = 10, slipper = 14, teacup = 20, teeth = 30, moggy = 60, handbag = 150}},
-	rat = {name = "RAT RUN", maker = "KOBO ELECTRONICS", kind = "awp", skin = "dot", stakes = [.1, .2, .5], back = .87, feat = "ladder", blurb = "Sixteen colours. All of them loud.", hue = "1f7a5a",
+	rat = {name = "RAT RUN", maker = "KOBO ELECTRONICS", kind = "awp", skin = "dot", stakes = [.1, .2, .5, 1.0], back = .87, feat = "ladder", blurb = "Sixteen colours. All of them loud.", hue = "1f7a5a",
 		strip = [["px_dice", "px_bin", "px_cheese", "px_heart", "px_dice", "px_bolt", "px_bin", "px_rat", "px_heart", "px_dice", "px_cheese", "px_bin"], ["px_bin", "px_dice", "px_heart", "px_cheese", "px_bin", "px_rat", "px_dice", "px_bolt", "px_heart", "px_bin", "px_dice", "px_cheese"], ["px_heart", "px_dice", "px_bin", "px_bolt", "px_cheese", "px_dice", "px_heart", "px_bin", "px_rat", "px_cheese", "px_bin", "px_dice"]],
 		pays = {px_dice = 4, px_bin = 6, px_heart = 10, px_cheese = 20, px_bolt = 50, px_rat = 120}},
 	geezer = {name = "DIAMOND GEEZER", maker = "BALDWIN", kind = "vid", cols = 3, rows = 3, lines = 5, stakes = [.2, .5, 1.0, 2.0, 5.0], back = .94, k = 1.0, hue = "1d4f9c", blurb = "Three reels, five lines, one very big wheel.", wild = "diamond", scat = "bonus", wildx = 2,
@@ -25,23 +25,40 @@ const M := {
 		w = {lantern = 2, moon = 4, captain = 5, chest = 6, pistol = 7, barrel = 8, map = 8, la = 11, lk = 11, lq = 12, lj = 12, lt = 12}, pays = {captain = [.5, 1, 2.5, 10], chest = [.3, .6, 1.2, 4], pistol = [.2, .4, .8, 2], barrel = [.15, .3, .6, 1.5], map = [.15, .3, .6, 1.5], la = [.1, .2, .3, .8], lk = [.1, .2, .3, .8], lq = [.08, .15, .25, .6], lj = [.08, .15, .25, .6], lt = [.08, .15, .25, .6]}, frees = {3: 8, 4: 12, 5: 16, 6: 20}},
 	locker = {name = "DAVY'S LOCKER", maker = "TIDEWATER GAMING", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.2, .4, 1.0, 2.0, 5.0], back = .95, k = 1.0, hue = "16405c", blurb = "Six chests lock the lid. Fill it for the lot.", wild = "relic", coin = "chest",
 		w = {relic = 3, chest = 13, trident = 4, mask = 5, ring = 6, barrel = 7, la = 13, lk = 14, lq = 17, lj = 19, lt = 21}, pays = {relic = [2, 10, 50], trident = [1.2, 5, 20], mask = [1.2, 5, 20], ring = [.8, 3, 12], barrel = [.6, 2.5, 10], la = [.4, 1.5, 5], lk = [.4, 1.5, 5], lq = [.3, 1, 4], lj = [.3, 1, 4], lt = [.25, .8, 3]}, worth = {chest = [1, 1, 1, 2, 2, 3, 4, 5, 8, 10, 15, 25]}, grand = 500},
-	tins = {name = "TAKE THE TIN", maker = "BALDWIN", kind = "box", stakes = [1.0, 2.0, 5.0], back = .92, k = 1.0, hue = "8a1c28", blurb = "As seen on Channel Six. Sixteen tins and a man in a hat.", tins = [.01, .02, .05, .05, .1, .1, .1, .2, .2, .25, .3, .4, .5, .75, 1.7, 10.0]}}
+	noon = {name = "HIGH NOON AT WYKE", maker = "SALT & SIX", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.1, .2, .5, 1.0, 2.0, 5.0], back = .95, hue = "a8421e", blurb = "Every badge carries a number. Two of them don't get on.", wild = "lawstar", scat = "highnoon",
+		w = {lawstar = 3, highnoon = 4.7, gunman = 4, cowgirl = 5, moneybag = 6, boot = 7, whisky = 7, la = 13, lk = 14, lq = 16, lj = 18, lt = 20}, pays = {gunman = [1.5, 6, 25], cowgirl = [1.2, 4, 15], moneybag = [1, 3, 10], boot = [.8, 2.5, 8], whisky = [.8, 2.5, 8], la = [.4, 1.2, 4], lk = [.4, 1.2, 4], lq = [.3, .8, 3], lj = [.3, .8, 3], lt = [.2, .6, 2]}, frees = {3: 8, 4: 12, 5: 16}},
+	barry = {name = "THE BOOK OF BARRY", maker = "SALT & SIX", kind = "vid", cols = 5, rows = 3, lines = 10, stakes = [.1, .2, .5, 1.0, 2.0, 5.0], back = .95, hue = "8a5a1c", blurb = "Barry found a tomb behind the bowls club. Three books open it.", wild = "book", scat = "book",
+		w = {book = 3.8, barry = 4, coffin = 5, idol = 6, scarab = 6, la = 12, lk = 12, lq = 14, lj = 15, lt = 16}, pays = {barry = [6, 40, 200], coffin = [4, 20, 80], idol = [3, 10, 40], scarab = [3, 10, 40], la = [.6, 3, 12], lk = [.6, 3, 12], lq = [.5, 2, 8], lj = [.5, 2, 8], lt = [.5, 2, 8]}, frees = {3: 10, 4: 12, 5: 15}},
+	pigs = {name = "BANK HOLIDAY", maker = "TIDEWATER GAMING", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.2, .5, 1.0, 2.0, 5.0], back = .95, hue = "2a6a5a", blurb = "Three pigs. Feed them until one goes bang.", wild = "vault", coin = "coin",
+		w = {vault = 3, coin = 4, coinr = 1.2, coinb = 1.2, coing = 1.2, goldbar = 5, notes = 6, moneybag = 7, bell = 8, la = 13, lk = 14, lq = 16, lj = 17, lt = 18}, pays = {vault = [2, 10, 50], goldbar = [1.5, 6, 25], notes = [1, 4, 15], moneybag = [.8, 3, 10], bell = [.8, 3, 10], la = [.4, 1.2, 4], lk = [.4, 1.2, 4], lq = [.3, 1, 3], lj = [.3, 1, 3], lt = [.2, .8, 2.5]}, grand = 1000},
+	rock = {name = "ROCK SHOP", maker = "KOBO ELECTRONICS", kind = "vid", cols = 7, rows = 7, any = true, group = true, stakes = [.2, .5, 1.0, 2.0, 5.0], back = .95, hue = "b0307a", blurb = "Five or more touching. The sticky patches multiply.", scat = "floss",
+		w = {floss = .85, sw_rock = 9, sw_heart = 10, sw_humbug = 11, sw_star = 12, sw_gem = 13, sw_drop = 14, sw_bean = 15}, pays = {sw_rock = [1, 2, 5, 20, 100], sw_heart = [.8, 1.6, 4, 14, 70], sw_humbug = [.6, 1.2, 3, 10, 50], sw_star = [.5, 1, 2.4, 8, 35], sw_gem = [.4, .8, 2, 6, 25], sw_drop = [.3, .7, 1.6, 5, 18], sw_bean = [.25, .6, 1.4, 4, 15]}, frees = {3: 8, 4: 11, 5: 14, 6: 17, 7: 20}},
+	marge = {name = "CATCH OF THE DAY", maker = "TIDEWATER GAMING", kind = "vid", cols = 5, rows = 3, lines = 10, stakes = [.1, .2, .5, 1.0, 2.0, 5.0], back = .95, hue = "1f8a9a", blurb = "Marge holds the record. Three pelicans and she'll show you how.", wild = "marge", scat = "pelican",
+		w = {marge = 0, pelican = 4.7, whopper = .7, fish = 4, cod = 6, tiddler = 9, rod = 5, tackle = 6, bucket = 7, la = 12, lk = 13, lq = 15, lj = 16, lt = 17}, pays = {marge = [5, 25, 200], rod = [3, 15, 80], tackle = [2, 10, 50], bucket = [1.5, 8, 40], whopper = [2, 10, 60], fish = [1, 5, 20], cod = [1, 5, 20], tiddler = [.8, 3, 12], la = [.5, 2, 8], lk = [.5, 2, 8], lq = [.4, 1.5, 6], lj = [.4, 1.5, 6], lt = [.4, 1.5, 6]}, frees = {3: 10, 4: 13, 5: 18}, worth = {tiddler = [1, 2, 2, 3], cod = [3, 4, 5, 5], fish = [8, 10, 15, 20], whopper = [50, 100, 200, 1000]}},
+	orders = {name = "LAST ORDERS", maker = "BALDWIN", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.2, .4, 1.0, 2.0, 5.0], back = .94, hue = "7a3a16", blurb = "Three bells and it's a pub crawl. Mind the dog.", wild = "pint", scat = "lastbell",
+		w = {pint = 3, lastbell = 4.8, dog = 4, dart = 5, pie = 6, crisps = 7, ball = 7, la = 13, lk = 14, lq = 16, lj = 18, lt = 20}, pays = {pint = [2, 10, 50], dog = [1.5, 6, 25], dart = [1.2, 4, 15], pie = [.8, 3, 10], crisps = [.8, 3, 10], ball = [.8, 3, 10], la = [.4, 1.2, 4], lk = [.4, 1.2, 4], lq = [.3, 1, 3], lj = [.3, 1, 3], lt = [.2, .8, 2.5]}},
+	tins = {name = "TAKE THE TIN", maker = "BALDWIN", kind = "box", stakes = [.5, 1.0, 2.0, 5.0], back = .92, k = 1.0, hue = "8a1c28", blurb = "As seen on Channel Six. Sixteen tins and a man in a hat.", tins = [.01, .02, .05, .05, .1, .1, .1, .2, .2, .25, .3, .4, .5, .75, 1.7, 10.0]}}
 ## Whose cabinets carry which games
-const BRAND := {"TIDEWATER GAMING": ["gull", "trawl", "locker"], "KOBO ELECTRONICS": ["temple", "smuggler", "rat"], "BALDWIN": ["geezer", "handbag", "tins"], "PIKE & SON": ["mackerel"]}
+const BRAND := {"TIDEWATER GAMING": ["marge", "pigs", "gull", "trawl", "locker"], "KOBO ELECTRONICS": ["rock", "temple", "smuggler", "rat"], "SALT & SIX": ["noon", "barry"], "BALDWIN": ["orders", "geezer", "handbag", "tins"], "PIKE & SON": ["mackerel"]}
 static var tuned := {}
-var id := ""; var m := {}; var R := RandomNumberGenerator.new(); var bag := []; var bank := {i = 0.0, o = 0.0}; var stop := [0, 5, 9]; var trail := 0; var base := 0.0
+var id := ""; var m := {}; var R := RandomNumberGenerator.new(); var bag := []; var bank := {i = 0.0, o = 0.0}; var stop := [0, 5, 9]; var trail := 0; var base := 0.0; var top := 0.0
 func _init(k: String) -> void:
-	id = k; m = M[k]; R.randomize()
+	id = k; m = M[k]; R.randomize(); top = float(m.pays[m.pays.keys()[-1]]) if m.kind == "awp" else 0.0
 	if m.kind == "vid":
 		for c in m.cols:
 			var l := []
 			for s in m.w:
-				if s == m.get("wild", "") and c == 0 and id != "geezer": continue # nothing wild on the first reel
-				for i in m.w[s]: l.append(s)
+				if s == m.get("wild", "") and c == 0 and not id in ["geezer", "barry"]: continue # nothing wild on the first reel
+				for i in roundi(m.w[s] * (10 if m.w.values().any(func(v): return v is float) else 1)): l.append(s)
 			bag.append(l)
-func scale() -> float: return tuned.get(id, TUNE.get(id, 1.0))
+var capx := 0.0 ## the most one go can pay, in stakes. Nought: no limit
+func scale() -> float: return tuned.get(id, TUNE.get(id, 1.0) * boost())
+## a machine that stops at a hundred pounds pays a bit more on the way there, so it still gives back what the plate says
+func boost() -> float:
+	var b: Array = BOOST.get(id, []); if capx <= 0.0 or b.is_empty(): return 1.0
+	var l := log(clampf(capx, 50.0, 1000.0) / 50.0) / log(20.0) * 4.0; var i := mini(int(l), 3); return lerpf(b[i], b[i + 1], l - i) # at 50, 106, 224, 473 and 1000 stakes
 ## found by running each one two hundred thousand times (tests: slots)
-const TUNE := {geezer = .895, gull = 2.52, trawl = 2.25, locker = 2.98, temple = .775, smuggler = 2.2}
+const TUNE := {geezer = .895, gull = 2.52, trawl = 2.25, locker = 2.98, temple = .775, smuggler = 2.2, noon = 1.31, barry = 1.52, pigs = 3.0, marge = 4.4, rock = .98, orders = 1.16}
 
 # ------------------------------------------------------------------ video
 func draw(c: int, seen := {}) -> String:
@@ -55,13 +72,15 @@ func fresh(free := false) -> Array:
 	var g := []; var seen := {}
 	for c in m.cols:
 		var col := []; var n: int = m.rows if not m.has("ways") else R.randi_range(2, 6); var last := ""
-		for r in n: var s: String = last if last != "" and last != m.get("scat", "") and last != m.get("wild", "") and last != m.get("coin", "") and not m.has("any") and R.randf() < .30 else draw(c, seen); col.append(s); last = s
+		for r in n:
+			var s: String = last if last != "" and last != m.get("scat", "") and last != m.get("wild", "") and last != m.get("coin", "") and (not m.has("any") and R.randf() < .30 or m.has("group") and R.randf() < .07) else draw(c, seen); if m.has("group") and c > 0 and s != "floss" and R.randf() < .07 and g[c - 1][r] != "floss": s = g[c - 1][r]
+			col.append(s); last = s
 		if free and id == "trawl" and c > 0 and R.randf() < .075: col[R.randi() % n] = "skipper"
 		g.append(col)
 	return g
 ## Everything that pays on this screen: [{s, n, x: stakes, at: [[c, r]…], line}]
-func wins(g: Array) -> Array:
-	var o := []; var wild: String = m.get("wild", "~"); var k := scale()
+func wins(g: Array, wm := {}) -> Array: ## wm: what each wild multiplies by
+	var o := []; var wild: String = m.get("wild", "~"); var k := scale(); if m.has("group"): return groups(g, wm)
 	if m.has("any"):
 		var at := {}
 		for c in g.size(): for r in g[c].size(): var s: String = g[c][r]; if m.pays.has(s): (at.get_or_add(s, []) as Array).append([c, r])
@@ -78,13 +97,15 @@ func wins(g: Array) -> Array:
 			if n >= 3: o.append({s = s, n = n, x = float(m.pays[s][n - 3]) * ways * k, at = at, line = -1})
 	else:
 		for i in m.lines:
-			var L: Array = LINES[i]; var s := ""; var n := 0; var at := []; var mult := 1.0
+			var L: Array = LINES[i]; var s := ""; var n := 0; var at := []; var mult := 1.0; var add := 0
 			for c in g.size():
 				var q: String = g[c][L[c]]; if q != wild and s == "" and m.pays.has(q): s = q
 				if q != wild and q != s: break
 				if q == wild and m.has("wildx"): mult *= float(m.wildx)
+				if q == wild and not wm.is_empty(): add += int(wm.get(Vector2i(c, L[c]), 0))
 				n += 1; at.append([c, L[c]])
 			if s == "": s = wild; mult = 1.0
+			if add > 1: mult *= add
 			if n >= 3 and m.pays.has(s): o.append({s = s, n = n, x = float(m.pays[s][n - 3]) * mult * k, at = at, line = i})
 	return o
 func count(g: Array, s: String) -> int:
@@ -111,6 +132,7 @@ func wheel() -> int:
 ## One whole paid go with nobody watching, bonus and all, in stakes
 func auto() -> float:
 	var x := 0.0; var g := fresh()
+	if NEW.has(id): return _auto2(g)
 	if m.has("any"): x += _falls(g, 0)[0]
 	else: for e in wins(g): x += e.x
 	base += x
@@ -156,21 +178,202 @@ func hold_auto(n: int) -> float:
 	return x + (float(m.grand) if n >= 15 else 0.0)
 func chest_k() -> float: return 3.0
 func retune(target: float, spins := 60000) -> float: ## try it out and say what the pays should be multiplied by
-	tuned[id] = 1.0; var x := 0.0; for i in spins: x += auto()
+	tuned[id] = 1.0; var x := 0.0; for i in spins: x += auto() if capx <= 0.0 else minf(capx, auto())
 	return x / spins
+
+# ------------------------------------------------------------------ the second lot
+const NEW := {noon = 1, barry = 1, pigs = 1, rock = 1, marge = 1, orders = 1}
+const BOOST := {rock = [1.17, 1.08, 1.04, 1.0, 1.0], geezer = [1.06, 1.0, 1.0, 1.0, 1.0], gull = [1.12, 1.03, 1.0, 1.0, 1.0], trawl = [1.47, 1.32, 1.15, 1.0, 1.0], locker = [1.33, 1.18, 1.04, 1.0, 1.0], temple = [1.12, 1.03, 1.0, 1.0, 1.0], smuggler = [1.21, 1.08, 1.01, 1.0, 1.0], noon = [1.47, 1.22, 1.08, 1.02, 1.0], barry = [1.15, 1.04, 1.0, 1.0, 1.0], pigs = [1.24, 1.18, 1.13, 1.08, 1.0], marge = [1.73, 1.28, 1.04, 1.0, 1.0], orders = [1.29, 1.13, 1.06, 1.01, 1.0]}
+func _auto2(g: Array) -> float:
+	var x := 0.0; var n := count(g, m.get("scat", "~")); var tot := 0
+	match id:
+		"noon":
+			var wm := stars(g); var d := duel(g, wm); if not d.is_empty(): _draw_guns(g, wm, d)
+			for e in wins(g, wm): x += e.x
+			base += x; if n < 3: return x
+			var left: int = m.frees[mini(n, 5)]; var stuck := {}
+			while left > 0 and tot < 200:
+				left -= 1; tot += 1; g = fresh(true); posse(g, stuck); for e in wins(g, stuck): x += e.x
+				if count(g, "highnoon") >= 3: left += 4
+		"barry":
+			for e in wins(g): x += e.x
+			x += books(n); base += x; if n < 3: return x
+			var left: int = m.frees[mini(n, 5)]; var sp := chosen()
+			while left > 0 and tot < 200:
+				left -= 1; tot += 1; g = fresh(true); for e in wins(g): x += e.x
+				x += spread(g, sp).get("x", 0.0); n = count(g, "book"); x += books(n); if n >= 3: left += 10
+		"pigs":
+			for e in wins(g): x += e.x
+			base += x; var b := bang(g); if b.is_empty(): return x
+			var h := vault_open(g, b); while h.left > 0 and h.at.size() < 15: vault_go(h)
+			x += vault_sum(h)
+		"rock":
+			var sp := {}; x += _melt(g, sp); base += x; if n < 3: return x
+			var left: int = m.frees[mini(n, 7)]; sp = sticky()
+			while left > 0 and tot < 200:
+				left -= 1; tot += 1; g = fresh(true); if count(g, "floss") >= 3: left += 5
+				x += _melt(g, sp)
+		"marge":
+			for e in wins(g): x += e.x
+			base += x; if n < 3: return x
+			var f := trip(mini(n, 5))
+			while f.left > 0 and tot < 200:
+				tot += 1; var o := cast_(f); for e in wins(o.g): x += e.x
+				x += land(f, o)[0]
+		"orders":
+			var q := lark(g); if not q.is_empty(): g = q.g
+			for e in wins(g): x += e.x
+			base += x; if n < 3: return x
+			var i := 0; while i < CRAWL.size() - 1 and R.randf() < crawl_p(i): i += 1
+			x += CRAWL[i] * crawl_k() * (n - 2)
+	return x
+# High Noon: badges with numbers on, and now and then two of the regulars settle it in the street
+func stars(g: Array) -> Dictionary:
+	var o := {}; for c in g.size(): for r in g[c].size(): if g[c][r] == "lawstar": o[Vector2i(c, r)] = [2, 2, 2, 3, 3, 5][R.randi() % 6]
+	return o
+func duel(_g: Array, wm: Dictionary) -> Dictionary: ## {c: which reel, a, b: what they each bring, w: who's left}
+	if wm.is_empty() or R.randf() > .13: return {}
+	var l := [2, 3, 5, 5, 8, 10, 15, 25]; var a: int = l[R.randi() % 8]; var b: int = l[R.randi() % 8]; if a == b: b = 50 if R.randf() < .1 else (2 if a > 5 else 10)
+	return {c = (wm.keys()[R.randi() % wm.size()] as Vector2i).x, a = a, b = b, w = 0 if R.randf() < .5 else 1}
+func _draw_guns(g: Array, wm: Dictionary, d: Dictionary) -> void: # the winner's number goes on the whole reel
+	for r in 3: g[d.c][r] = "lawstar"; wm[Vector2i(d.c, r)] = d.b if d.w else d.a
+func posse(g: Array, stuck: Dictionary) -> Array: ## badges that land in free spins stay, with their numbers
+	var fresh_ := stars(g); var o := []; for v in fresh_: if not stuck.has(v): stuck[v] = fresh_[v]; o.append(v)
+	for v in stuck: g[v.x][v.y] = "lawstar"
+	return o
+# The Book of Barry: one thing is chosen, and it fills any reel it turns up on
+func books(n: int) -> float: return [0.0, 0.0, 0.0, 2.0, 20.0, 200.0][mini(n, 5)]
+func chosen() -> String: var l := ["barry", "coffin", "idol", "idol", "scarab", "scarab", "la", "la", "lk", "lk", "lq", "lq", "lq", "lj", "lj", "lj", "lt", "lt", "lt"]; return l[R.randi() % l.size()]
+func spread(g: Array, sp: String) -> Dictionary: ## {reels, x, at}, or nothing
+	var cs := []; for c in g.size(): if g[c].has(sp): cs.append(c)
+	if cs.size() < 3: return {}
+	var at := []; for c in cs: for r in 3: at.append([c, r])
+	return {reels = cs, at = at, x = float(m.pays[sp][cs.size() - 3]) * 10.0 * scale()}
+# Bank Holiday: a coloured coin goes in the pig that matches. Sooner or later he can't hold any more
+const PIGS := ["coinr", "coinb", "coing"]; const MINIS := {MINI = 10.0, MINOR = 25.0, MAJOR = 100.0}
+func bang(g: Array) -> Array: ## which pigs go off
+	var o := []; for k: String in PIGS: if R.randf() < count(g, k) * .0165: o.append(k)
+	if not o.is_empty(): for k: String in PIGS: if not k in o and R.randf() < .16: o.append(k)
+	return o
+func coin_worth() -> Array: ## [stakes, what it says on it]
+	var q := R.randf(); if q < .0020: return [MINIS.MAJOR, "MAJOR"]
+	if q < .014: return [MINIS.MINOR, "MINOR"]
+	if q < .050: return [MINIS.MINI, "MINI"]
+	return [[.5, .5, 1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 3.0, 5.0][R.randi() % 10], ""]
+func vault_open(g: Array, b: Array) -> Dictionary:
+	var at := {}; for c in 5: for r in 3: if (g[c][r] as String).begins_with("coin"): at[Vector2i(c, r)] = coin_worth()
+	while at.size() < 5: var v := Vector2i(R.randi() % 5, R.randi() % 3); if not at.has(v): at[v] = coin_worth()
+	var life := 4 if "coinb" in b else 3; return {at = at, left = life, life = life, red = "coinr" in b, green = "coing" in b, blue = "coinb" in b}
+func vault_go(h: Dictionary) -> Dictionary: ## one respin: {got: where new ones landed, up: which one doubled, all: which one gathered the lot}
+	h.left -= 1; var o := {got = [], up = null, all = null}
+	for i in 15: var v := Vector2i(i / 3, i % 3); if not h.at.has(v) and R.randf() < .062: o.got.append(v)
+	for v in o.got: h.at[v] = coin_worth()
+	if o.got.is_empty(): return o
+	h.left = h.life; if h.red: var l: Array = h.at.keys().filter(func(q): return h.at[q][1] == "" and float(h.at[q][0]) < 40.0); if not l.is_empty(): o.up = l[R.randi() % l.size()]; h.at[o.up] = [h.at[o.up][0] * 2.0, ""]
+	if h.green and R.randf() < .20:
+		var v: Vector2i = o.got[0]; var t := 0.0; for q in h.at: if q != v: t += h.at[q][0]
+		h.at[v] = [t, "ALL"]; o.all = v
+	return o
+func vault_sum(h: Dictionary) -> float:
+	var t := float(m.grand) if h.at.size() >= 15 else 0.0
+	for v in h.at: t += h.at[v][0]
+	return t
+# Rock Shop: things that touch. Every burst leaves a sticky patch, and patches double each time they go again
+func groups(g: Array, spots := {}) -> Array:
+	var o := []; var seen := {}; var k := scale(); var n0 := g.size()
+	for c in n0: for r in n0:
+		var v := Vector2i(c, r); var s: String = g[c][r]; if seen.has(v) or not m.pays.has(s): continue
+		var q: Array[Vector2i] = [v]; seen[v] = true; var i := 0
+		while i < q.size():
+			for d: Vector2i in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: var u := q[i] + d; if u.x >= 0 and u.y >= 0 and u.x < n0 and u.y < n0 and not seen.has(u) and g[u.x][u.y] == s: seen[u] = true; q.append(u)
+			i += 1
+		if q.size() < 5: continue
+		var mult := 0; var at := []; for u in q: at.append([u.x, u.y]); mult += patch(spots, u)
+		var n := q.size(); o.append({s = s, n = n, x = float(m.pays[s][0 if n < 7 else (1 if n < 9 else (2 if n < 12 else (3 if n < 15 else 4)))]) * maxi(1, mult) * k, mult = maxi(1, mult), at = at, line = -1})
+	return o
+func sticky() -> Dictionary: ## the shop floor was never clean
+	var o := {}
+	while o.size() < 9: o[Vector2i(R.randi() % 7, R.randi() % 7)] = 2
+	return o
+static func patch(spots: Dictionary, v: Vector2i) -> int: var n: int = spots.get(v, 0); return 0 if n < 2 else int(pow(2, mini(n - 1, 7)))
+static func stick(spots: Dictionary, ws: Array) -> void: for e in ws: for q in e.at: var v := Vector2i(q[0], q[1]); spots[v] = spots.get(v, 0) + 1
+func _melt(g: Array, sp: Dictionary) -> float:
+	var x := 0.0
+	while true:
+		var w := groups(g, sp); if w.is_empty(): return x
+		for e in w: x += e.x
+		stick(sp, w); g = tumble(g, w)[0]
+	return x
+# Catch of the Day: what she packs before she goes, then every one she lands takes the lot
+const TACKLE := ["fish", "marge", "spins", "start", "big"]
+const TACKLE_T := {fish = "MORE FISH", marge = "MORE MARGE", spins = "+3 CASTS", start = "2 IN THE BAG", big = "BIGGER FISH"}
+func trip(n: int) -> Dictionary:
+	var l := TACKLE.duplicate(); var mods := []; for i in 1 + (1 if R.randf() < .4 else 0): mods.append(l.pop_at(R.randi() % l.size()))
+	return {left = int(m.frees[n]) + (3 if "spins" in mods else 0), sk = 2 if "start" in mods else 0, up = 1 if "big" in mods else 0, mods = mods}
+func cast_(f: Dictionary) -> Dictionary: ## one free spin, and whatever Marge does about it
+	f.left -= 1; var g := fresh(true); var ks := ["tiddler", "cod", "fish", "whopper"]; var o := {hook = -1, chum = []}
+	for c in 5:
+		if R.randf() < (.110 if "marge" in f.mods else .075): g[c][R.randi() % 3] = "marge"
+		if "fish" in f.mods and R.randf() < .22: var r := R.randi() % 3; if g[c][r] != "marge": g[c][r] = "tiddler" if R.randf() < .6 else "cod"
+		for r in 3: var i := ks.find(g[c][r]); if i >= 0: g[c][r] = ks[mini(3 if i == 3 else 2, i + int(f.up))]
+	var nf := 0; for k: String in ks: nf += count(g, k)
+	var nm := count(g, "marge")
+	if nm == 0 and nf >= 3 and R.randf() < .10: o.hook = R.randi() % 5; o.was = g[o.hook].duplicate(); g[o.hook][R.randi() % 3] = "marge" # she reaches in anyway
+	elif nm > 0 and nf == 0 and R.randf() < .5:
+		for i in R.randi_range(3, 5): var v := Vector2i(R.randi() % 5, R.randi() % 3); if not g[v.x][v.y] in ["marge", "pelican"]: g[v.x][v.y] = ks[mini(2, int(f.up) + (1 if R.randf() < .3 else 0))]; o.chum.append(v)
+	o.g = g; o.vals = {}; for c in 5: for r in 3: if m.worth.has(g[c][r]): o.vals[Vector2i(c, r)] = worth(g[c][r]) * net_k()
+	return o
+func land(f: Dictionary, o: Dictionary) -> Array: ## [stakes, whether the fish just got bigger]
+	var n := count(o.g, "marge"); var x := 0.0; for v in o.vals: x += o.vals[v] * n
+	var b: int = f.sk / 4; f.sk += n; var up: bool = f.sk / 4 > b and f.sk / 4 <= 3; if up: f.left += 5; f.up += 1
+	return [x, up]
+func net_k() -> float: return .108
+# Last Orders: things happen in a pub
+const CRAWL := [3, 5, 8, 12, 20, 35, 60, 120, 250, 500]
+func crawl_p(i: int) -> float: return [.86, .80, .74, .68, .62, .56, .50, .42, .34][i]
+func crawl_k() -> float: return 1.0
+func lark(g: Array) -> Dictionary: ## {k: dog, pour or dart, g: what's left behind, at}
+	if R.randf() > .075: return {}
+	var o := {k = ["dog", "pour", "dart"][R.randi() % 3], g = g.duplicate(true), at = []}
+	match o.k:
+		"dog": for i in R.randi_range(4, 7): var v := Vector2i(R.randi_range(1, 4), R.randi() % 3); if g[v.x][v.y] != "lastbell": o.g[v.x][v.y] = "pint"; o.at.append(v)
+		"pour": var c := R.randi_range(1, 2); for q in [c, c + 1] if R.randf() < .35 else [c]: for r in 3: if g[q][r] != "lastbell": o.g[q][r] = "pint"; o.at.append(Vector2i(q, r))
+		"dart": var to: String = ["dog", "dart", "pie", "crisps"][R.randi() % 4]; o.to = to; for c in 5: for r in 3: if g[c][r] in ["la", "lk", "lq"]: o.g[c][r] = to; o.at.append(Vector2i(c, r))
+	return o
+
+# ------------------------------------------------------------------ what the place is allowed to pay
+## A hundred pounds in most places, five hundred in an arcade. A casino has no lid, and four pots that never stop growing
+static func venue(place: String) -> Dictionary:
+	match place:
+		"casino": return {jack = 0.0, most = 50.0, more = [10.0, 25.0, 50.0], pots = true}
+		"vip": return {jack = 0.0, most = 1000.0, more = [10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0], pots = true}
+		"arcade": return {jack = 500.0, most = 2.0, more = [], pots = false}
+	return {jack = 100.0, most = 1.0, more = [], pots = false}
+const POTS := [{k = "BRASS", col = "d98a4a", from = 10.0, hour = 3.0, lid = 60.0, c = .012}, {k = "SILVER", col = "c8d6e8", from = 100.0, hour = 12.0, lid = 500.0, c = .010}, {k = "GOLD", col = "ffd23c", from = 2500.0, hour = 60.0, lid = 12000.0, c = .008}, {k = "HIGH WATER", col = "4fd6c6", from = 50000.0, hour = 340.0, lid = 0.0, c = .008}]
+## what's in the four pots now. Other people are playing too: they feed them, and sometimes they win them. Nobody but him ever wins the big one
+static func pots(now: float, old: Dictionary) -> Dictionary: ## now: hours since the start
+	var v: Array = old.get("v", [23.0, 260.0, 6400.0, 184000.0]); var t: float = old.get("t", now); var d := maxf(0.0, now - t); var o := []
+	for i in 4:
+		var p: Dictionary = POTS[i]; var x: float = v[i] + p.hour * d; if p.lid > 0.0 and x > p.lid: x = p.from + fmod(x - p.from, p.lid - p.from)
+		o.append(snappedf(x, .01))
+	return {v = o, t = now}
+func pot_drop(stake: float, v: Array) -> int: ## which pot this go wins, or -1. The dearer the go, the better the chance
+	var q := R.randf(); for i in 4: q -= stake * float(POTS[i].c) / float(v[i]); if q < 0.0: return i
+	return -1
 
 # ------------------------------------------------------------------ three real reels. These know what they have taken, and lean towards what the plate on the back says
 func line() -> Array: return [m.strip[0][stop[0]], m.strip[1][stop[1]], m.strip[2][stop[2]]]
 func at(reel: int, off: int) -> String: var s: Array = m.strip[reel]; return s[posmod(stop[reel] + off, s.size())]
+func worth_of(k: String) -> int: return roundi(top) if k == m.pays.keys()[-1] else int(m.pays[k]) ## the best one pays the jackpot on the glass, whatever the stake
 func pays(l: Array) -> int:
-	if l[0] == l[1] and l[1] == l[2]: return m.pays[l[0]]
+	if l[0] == l[1] and l[1] == l[2]: return worth_of(l[0])
 	var f: String = m.pays.keys()[0]; return 1 if l[0] == f and l[1] == f else 0
 func mood() -> float: return clampf(1.0 + (m.back * bank.i - bank.o) / maxf(1.0, 60.0 * bank.get("s", .2)), .30, 2.4) ## over one, and it owes somebody
 func pull(held: Array, stake: float) -> Dictionary: ## {to: stops, x: stakes won, holds, nudges, trail}
 	bank.i += stake; bank.s = stake; var k := mood(); var free := []; for i in 3: if not held[i]: free.append(i)
 	var o := {nudges = 0, holds = false, trail = 0}; var want := ""
 	if free.size() == 3 and R.randf() < .115 * k:
-		var ks: Array = m.pays.keys(); var w := []; for s in ks: w.append(k * (1.0 if m.pays[s] < 40 else k) / pow(m.pays[s], 1.12))
+		var ks: Array = m.pays.keys(); var w := []; for s in ks: w.append(k * (1.0 if m.pays[s] < 40 else k) / pow(worth_of(s), 1.12))
 		want = ks[_pick(w)]
 	for i in free: var s: Array = m.strip[i]; stop[i] = s.find(want, R.randi() % s.size()) if want != "" else R.randi() % s.size(); if stop[i] < 0: stop[i] = s.find(want)
 	if want == "" and free.size() == 3: # not this time, so don't land one by accident either

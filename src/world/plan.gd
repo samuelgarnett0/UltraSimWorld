@@ -2,7 +2,7 @@ class_name Plan
 extends RefCounted
 ## Draws up a home from its number: how many rooms, who has money, which wall the telly goes on. Same number, same home, every time.
 ## Furniture is chosen by wealth (0 tat, 1 plain, 2 cosy, 3 smart, 4 rich) so a palace never turns up in a bedsit.
-const MESH := {bed1 = "bed_s", bed2 = "bed_d", bed3 = "bed_k", sofa = "sofa_2", sofa2 = "sofa_l", tv1 = "tv_crt", tv2 = "tv_big", console = "arcade", shelf = "shelf_bk", bath = "bath_c", plant = "plant_l", lamp = "lamp_f", rug = "rug_f", table = "table_m", kitchen = "*kitchen", kitchen_s = "*kitchen_s", kitchen_f = "*kitchen_f", kitchen_m = "*kitchen_m", kitchen2 = "*kitchen2"}
+const MESH := {pusher10 = "pusher", bed1 = "bed_s", bed2 = "bed_d", bed3 = "bed_k", sofa = "sofa_2", sofa2 = "sofa_l", tv1 = "tv_crt", tv2 = "tv_big", console = "arcade", shelf = "shelf_bk", bath = "bath_c", plant = "plant_l", lamp = "lamp_f", rug = "rug_f", table = "table_m", kitchen = "*kitchen", kitchen_s = "*kitchen_s", kitchen_f = "*kitchen_f", kitchen_m = "*kitchen_m", kitchen2 = "*kitchen2"}
 const KITS := {kitchen_f = [["fridge_o", -.81], ["k_micro", -.19], ["k_sink", .62]], kitchen_s = [["fridge_o", -.81], ["k_hob", -.19], ["k_sink", .62]], kitchen = [["fridge_o", -1.12], ["k_hob", -.49], ["k_sink", .32], ["k_unit", 1.13]], kitchen_m = [["fridge_t", -1.71], ["k_unit2", -1.07], ["k_sink", -.26], ["k_hob", .55], ["k_unit", 1.16], ["k_wash", 1.77]], kitchen2 = [["fridge_us", -1.72], ["k_unit", -.90], ["k_hob", -.29], ["k_sink", .52], ["k_unit2", 1.33], ["k_open", 1.94]]}
 const SIZE := [[6.8, 6.4], [8.2, 7.0], [9.2, 7.8], [10.6, 8.6], [12.6, 9.8], [16.6, 12.4], [11.6, 10.2]]
 const N := 0; const E := 1; const S := 2; const W := 3

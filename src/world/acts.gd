@@ -57,6 +57,7 @@ func _do(act: String, d) -> void:
 		"cabin": await w.cabs.board()
 		"fixer": await w.fixer.talk()
 		"date": await w.dates.meet()
+		"datebye": await w.dates.bye_line(d)
 		"statement": await w.row.statement()
 		"payoff": await w.row.payoff(d)
 		"hearing": await w.row.hearing(d)
@@ -348,7 +349,9 @@ func feet_up(what: String) -> void:
 	G.s.needs.fun = minf(100, G.s.needs.fun + 14 + f[5] * .7); await UI.pass_time("Whatever's on" if what == "telly" else "Doing nothing, beautifully", 60, {fun = 9.0 if what == "telly" else 6.0, energy = 1.5})
 func vip() -> void: ## behind the rope
 	if G.lvl("gambling") < 25 and G.s.friends.vinny[0] < 3: UI.toast("\"Members, sir.\" Get Gambling to 25, or get in with Vinny.", UI.CORAL); return
-	var k := ["blackjack", "baccarat", "roulette", "poker"]; var i := await UI.menu("The members' table", [{t = "BLACKJACK", sub = "Chips from £25 to £1,000"}, {t = "BACCARAT", sub = "Chips from £25 to £1,000"}, {t = "ROULETTE", sub = "A private wheel"}, {t = "HOLD'EM", sub = "£2,000 to sit down"}]); if i >= 0: G.save(); await Felt.play(k[i], w, true)
+	var i := await UI.menu("Behind the rope", [{t = "THE MEMBERS' TABLES", sub = "Chips from £25 to £1,000. Limit £10,000 a bet"}, {t = "THE HIGH-ROLLER ROOM", sub = "Black cloth. Chips from £500 to £25,000. Limit £250,000 a bet", col = UI.CORAL, off = G.s.cash < 5000.0}, {t = "HIGH-LIMIT MACHINES", sub = "£10 to £1,000 a go, and every go could open the pots"}], {sub = "Vinny wants to see £5,000 before he opens the back room" if G.s.cash < 5000.0 else "\"Evening, sir. The usual?\""}); if i < 0: return
+	G.save(); if i == 2: await Fruity.play(Fruity.fit("vip", 0, 0), w, "vip"); return
+	var k := ["blackjack", "baccarat", "roulette", "craps", "poker"]; var j := await UI.menu("The members' tables" if i == 0 else "The high-roller room", [{t = "BLACKJACK", sub = "Pays three to two"}, {t = "BACCARAT", sub = "Player, banker or tie"}, {t = "ROULETTE", sub = "A private wheel. One zero"}, {t = "CRAPS", sub = "Your dice, your throw"}, {t = "HOLD'EM", sub = "%s to sit down" % ["£2,000", "£40,000"][i]}]); if j >= 0: await Felt.play(k[j], w, i + 1)
 func change() -> void: ## notes in, coins out. It does not ask, but it does count
 	var left_ := 60.0 - (float(G.s.flags.changed[1]) if G.s.flags.get("changed", [-1, 0])[0] == G.s.day else 0.0); var o := []; for v: float in [10.0, 20.0]: o.append({t = "%s OF DIRTY MONEY" % G.gbp(v), sub = "Comes back as clean coins, less a tenth for the machine", col = UI.CORAL, off = G.s.dirty < v or left_ < v})
 	o.append({t = "HAVE A FEEL IN THE TRAY", sub = "Somebody always leaves one"}); var i := await UI.menu("Change machine", o, {sub = "It'll take %s more off you today" % G.gbp(left_)}); if i < 0: return
@@ -363,12 +366,15 @@ func coin(k: String, games := "") -> void: ## stands at it properly, then the sc
 	if k == "change": await change()
 	elif k == "quiz": await Fruity.play(["quiz"], w)
 	elif k == "fruit": await Fruity.play(Array(games.split("+")) if games != "" else ["mackerel"], w)
+	elif k == "vr":
+		var i := await UI.menu("The VR pod", [{t = "BLADE ROOM", sub = "Shapes come at you. Cut them", right = "£2"}, {t = "MOON DARTS", sub = "Like darts, with less gravity and less pub", right = "£2"}], {hue = UI.TEAL}); if i >= 0: await Booth.play(["vrsword", "vrdarts"][i], w)
+	elif k in Booth.HAVE: await Booth.play(k, w, w.in_home != -1)
 	else: await Cabinet.play(k, w.in_home != -1)
 	p.h.play("idle")
 func relax(item: String) -> void:
 	var f: Array = DB.FURN[item]; if Folk.perk("artist"): G.s.needs.fun = minf(100, G.s.needs.fun + 6)
 	if item in ["console", "pinball"]: await coin("pin" if item == "pinball" else "video"); return
-	if item == "pool": var sc := await Mini.play("pick", {rounds = 4, title = f[0], sub = "Tap in the zone"}); G.s.needs.fun = minf(100, G.s.needs.fun + sc * 15)
+	if item == "pool": await coin("pool"); return
 	G.s.needs.fun = minf(100, G.s.needs.fun + 14 + f[5] * .7); await UI.pass_time("Doing nothing, beautifully", 60, {fun = 6.0, energy = 1.0})
 func safe() -> void:
 	var st: float = G.s.flags.get("safe", 0.0); var i := await UI.menu("Floor safe", [{t = "STASH ALL DIRTY CASH", right = G.gbp(G.s.dirty), off = G.s.dirty <= 0}, {t = "TAKE IT ALL OUT", right = G.gbp(st), off = st <= 0}], {info = "The police take every penny you're carrying. They can't take what they don't find."})
@@ -379,14 +385,7 @@ func train(k: String, gym: bool) -> void:
 	if gym and not G.s.get("biz", {}).has("gym") and not G.pay(3.5): return
 	w.player.h.play({strength = "lift", fitness = "run", brawling = "guard"}[k]); var sc := await Mini.play("lift", {rounds = 5, title = DB.SKILLS[k][0], sub = "Tap in the zone"}); await UI.pass_time("Training: " + DB.SKILLS[k][0], 60, {energy = -11.0, hunger = -8.0, hygiene = -14.0, fun = 1.0}); G.add_xp(k, 60 + 85 * sc)
 func dance() -> void: var sc := await Mini.play("memory", {title = "Dance floor", sub = "Copy the steps"}); G.s.needs.fun = minf(100, G.s.needs.fun + 20 + sc * 30); G.s.needs.social = minf(100, G.s.needs.social + 22); await UI.pass_time("Losing it to a remix", 90, {energy = -9.0, fun = 6.0, social = 8.0}); G.add_xp("charisma", 20 + sc * 40)
-func poolbet() -> void:
-	var st := [5.0, 20.0, 100.0]; var it := []
-	for s in st: it.append({t = "PLAY FOR " + G.gbp(s), off = not G.can_pay(s)})
-	var i := await UI.menu("Pool", it, {info = "Big Kev racks up. He's had six pints. He's better after six pints."})
-	if i < 0: return
-	var sc := await Mini.play("pick", {rounds = 5, title = "Pool", sub = "Stop the cue in the zone", zone = .15}); G.advance(40); G.add_xp("gambling", 25)
-	if sc >= .6: G.earn(st[i]); G.s.needs.fun = minf(100, G.s.needs.fun + 15); UI.toast("You win. Kev is gutted.", UI.TEAL)
-	else: G.pay(st[i]); UI.toast("Kev clears up. Twat.", UI.CORAL)
+func poolbet() -> void: await coin("pool") ## the bet is made at the table
 func barfight() -> void:
 	if not await UI.yes("Pick a fight?", "The big one by the bar has been staring. Loser buys a round. Winner gets barred till tomorrow.", "\"WHAT YOU LOOKING AT?\"", "DRINK UP", UI.CORAL): return
 	await UI.splash("Oi", "What you looking at?", UI.CORAL, 1.0); var sc := await Mini.play("lift", {rounds = 6, title = "Brawl", sub = "Hit the zone, hit his face", zone = .13 + G.lvl("brawling") * .003}); G.advance(15); G.add_xp("brawling", 70 + sc * 120)

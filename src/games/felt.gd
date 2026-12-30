@@ -5,7 +5,7 @@ signal left
 signal chose(what)
 const REDS := [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]
 const WHEEL := [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
-const CHIP := [1, 5, 10, 25, 100, 500, 1000]; const CC := ["dfe6ee", "d8323c", "2f6fc4", "2f9c5a", "2a2f44", "7a3fb0", "f0b020"]
+const CHIP := [1, 5, 10, 25, 100, 500, 1000, 5000, 25000]; const CC := ["dfe6ee", "d8323c", "2f6fc4", "2f9c5a", "2a2f44", "7a3fb0", "f0b020", "e8f4f0", "101420"]
 const FW := 2.9; const FD := 1.5; const PX := 640.0; const GOLD := Color("ffd23c"); const CREAM := Color("fff6e4")
 const NAME := {blackjack = "BLACKJACK", roulette = "ROULETTE", baccarat = "BACCARAT", craps = "CRAPS", poker = "HOLD'EM"}
 const CLOTH := {blackjack = "1c7a5a", roulette = "17705a", baccarat = "7a1f3c", craps = "1f4f8a", poker = "4a2468"}
@@ -21,11 +21,13 @@ var R := RandomNumberGenerator.new(); var deck := []; var stage := "bet"; var bu
 var bets := {}; var last := {}; var piles := {}; var cards := []; var hits := []; var hot := ""; var win := 0.0; var night := 0.0; var quick := false; var banner := []; var past := []
 static var cardart: Texture2D; static var chipart: Texture2D; static var wheelart: Texture2D; static var _cm := {}
 
-static func play(k: String, world: World = null, vip := false) -> void:
+## vip: 0 out on the floor, 1 the members' table, 2 the back room, where the cloth is black and nobody talks
+var vip := 0; const LIMIT := [1000.0, 10000.0, 250000.0]
+static func play(k: String, world: World = null, vip := 0) -> void:
 	if not UI.auto.is_empty(): UI.auto.pop_front(); await UI.get_tree().process_frame; return
 	var f := Felt.new(); f.kind = k; f.w = world
 	if G.lvl("gambling") >= 25 or G.s.friends.vinny[0] >= 3: f.chips = [5, 25, 100, 500]
-	if vip: f.chips = [25, 100, 500, 1000]
+	f.vip = vip; if vip > 0: f.chips = [[25, 100, 500, 1000], [500, 1000, 5000, 25000]][vip - 1]
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw; var im := UI.get_viewport().get_texture().get_image(); if im and im.get_width() > 8: Store.last = Store.soft(im)
 	UI._open(f); f._setup(); await f.left; f.gone = true; f._out(); UI._close(f)
@@ -109,7 +111,7 @@ func pile(k: String, v: float, at: Vector3, r := .058) -> void: ## a stack of ch
 	if v <= 0.0: return
 	var n := Node3D.new(); vp.add_child(n); n.position = Vector3(at.x, .003, at.z); piles[k] = n; var l := split(v); var m := MK.new(); var h := .015
 	for i in l.size(): var o := Vector3(sin(i * 2.7) * .003, i * h, cos(i * 1.9) * .003); var c := Color(CC[l[i]]).darkened(.18); m.cyl(o, o + Vector3(0, h * .92, 0), r, r, 20, c); for q in 6: var a := TAU * q / 6.0 + i; m.box(o + Vector3(cos(a) * r * .97, h * .46, sin(a) * r * .97), Vector3(.014, h * .9, .014), CREAM)
-	var b := MeshInstance3D.new(); b.mesh = m.commit(Mats.toon()); n.add_child(b); var t := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * r * 2.02; t.mesh = q; t.rotation.x = -PI * .5; t.position.y = l.size() * h + .001; var mt := Cab.flat(Color.WHITE, chipart); mt.uv1_scale = Vector3(1.0 / 7.0, 1, 1); mt.uv1_offset.x = l[-1] / 7.0; mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; t.material_override = mt; n.add_child(t)
+	var b := MeshInstance3D.new(); b.mesh = m.commit(Mats.toon()); n.add_child(b); var t := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * r * 2.02; t.mesh = q; t.rotation.x = -PI * .5; t.position.y = l.size() * h + .001; var mt := Cab.flat(Color.WHITE, chipart); mt.uv1_scale = Vector3(1.0 / CHIP.size(), 1, 1); mt.uv1_offset.x = l[-1] / float(CHIP.size()); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; t.material_override = mt; n.add_child(t)
 	n.scale = Vector3(1, .3, 1); create_tween().tween_property(n, "scale", Vector3.ONE, .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 func sweep(k: String, to: Vector3) -> void:
 	if not piles.has(k): return
@@ -124,7 +126,9 @@ func _give(h: Array) -> void: # a chip back in the hand; Vinny's go back as Vinn
 	else: paid(h[1])
 func paid(v: float) -> void: if v > 0.0: G.s.cash += v; night += v; G.s.stats.casino += v
 func bet(k: String, at: Vector3) -> void: ## put the chosen chip there
-	var own: float = G.s.cash; if busy or stage != "bet" or not spend(chip): return
+	var own: float = G.s.cash; if busy or stage != "bet": return
+	if bets.get(k, 0.0) + chip > LIMIT[vip]: msg = "THE LIMIT'S %s ON THIS TABLE" % G.gbp(LIMIT[vip]); Au.play("no"); return
+	if not spend(chip): return
 	bets[k] = bets.get(k, 0.0) + chip; hits.append([k, float(chip), at, G.s.cash == own]); pile(k, bets[k], at); Au.play("till", 1.5, -8); msg = "%s ON THE TABLE" % G.gbp(_all()); _buttons()
 func _all() -> float:
 	var t := 0.0; for k in bets: t += bets[k]
@@ -161,7 +165,7 @@ func _arc(c: Control, o: Vector2, r: float, a: float, b: float, tx: String, z: i
 func zone(c: Control, k: String, r: Rect2, col := Color(1, 1, 1, .85), fill := Color(0, 0, 0, 0)) -> void:
 	c.draw_rect(r, fill); c.draw_rect(r, col, false, 5.0); if hot == k: c.draw_rect(r.grow(-3), Color(1, .9, .4, .28))
 func _cloth(c: Control) -> void:
-	var b := Color(CLOTH[kind]); var sz := Vector2(FW, FD) * PX; c.draw_rect(Rect2(Vector2.ZERO, sz), b.darkened(.12))
+	var b := Color(CLOTH[kind]) if vip == 0 else (Color(CLOTH[kind]).darkened(.35) if vip == 1 else Color("15161f")); var sz := Vector2(FW, FD) * PX; c.draw_rect(Rect2(Vector2.ZERO, sz), b.darkened(.12))
 	for i in 7: var k := 1.0 - i / 7.0; c.draw_set_transform(sz * Vector2(.5, .56), 0.0, Vector2(1.0, .62)); c.draw_circle(Vector2.ZERO, 1150.0 * k, b.darkened(.12).lerp(b.lightened(.10), (i + 1) / 7.0), true, -1, true); c.draw_set_transform(Vector2.ZERO)
 	for y in 26: for x in 48: c.draw_circle(Vector2(x * 40.0 + (y % 2) * 20.0, y * 40.0), 2.0, Color(0, 0, 0, .10))
 	c.draw_rect(Rect2(Vector2(16, 16), sz - Vector2(32, 32)), Color(GOLD, .75), false, 5.0); c.draw_rect(Rect2(Vector2(27, 27), sz - Vector2(54, 54)), Color(GOLD, .35), false, 2.0)
@@ -440,7 +444,7 @@ func _craps() -> void:
 # ------------------------------------------------------------ hold'em, against whoever is in tonight
 var seat := []; var board := []; var pot := 0.0; var bb := 2.0; var me := {}; var turn := -1; var toact := 0.0; var btn_ := 0; var buy := 0.0; var bn_ := []
 func _seats() -> void:
-	bb = [2.0, 10.0, 50.0][0 if chips[0] == 1 else (1 if chips[0] == 5 else 2)]; stage = "sit"; msg = "%s TO SIT DOWN. BLINDS %s AND %s" % [G.gbp(bb * 40), G.gbp(bb * .5), G.gbp(bb)]; _b("go", "SIT DOWN", 0, _sit, UI.CORAL, 230.0)
+	bb = [2.0, 10.0, 50.0, 1000.0][0 if chips[0] == 1 else (1 if chips[0] == 5 else (2 if vip < 2 else 3))]; stage = "sit"; msg = "%s TO SIT DOWN. BLINDS %s AND %s" % [G.gbp(bb * 40), G.gbp(bb * .5), G.gbp(bb)]; _b("go", "SIT DOWN", 0, _sit, UI.CORAL, 230.0)
 	for f in folk: tags.append([f.name.to_upper(), f.h.position + Vector3(0, 1.02, .30), 26, CREAM])
 func _sit() -> void:
 	var b := minf(bb * 40, floorf(G.s.cash)); if b < bb * 10: msg = "YOU NEED AT LEAST %s" % G.gbp(bb * 10); Au.play("no"); return

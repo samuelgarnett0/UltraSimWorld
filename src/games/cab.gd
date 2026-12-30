@@ -3,6 +3,7 @@ extends SubViewport
 ## A fruit machine you could kick: the cabinet, the glass, the buttons that go down when they are pressed, and three real drums behind the window on the old ones.
 ## The glass and the sign over it are drawn by whoever owns it, through `face` and `sign_`.
 const PW := 1.6; const PH := 1.0
+static var made := "" ## who built it. They all have their own idea of tasteful
 static var sheet: Texture2D; static var ix := {}; static var across := 8
 var skin := "video"; var hue := Color("2f7fb8"); var cam: Camera3D; var face: Glass; var sign_: Glass; var btn := {}; var drums := []; var lamps := []; var lever: Node3D; var led: Array = []; var t := 0.0; var root: Node3D; var pull_ := 0.0; var shake := 0.0; var note: MeshInstance3D; var win_lit := 0.0
 class Glass extends SubViewport: ## a pane, drawn on by hand
@@ -42,18 +43,23 @@ func _aim() -> void: ## the whole machine in view, whatever shape the phone is f
 	var a := float(size.x) / maxf(1.0, size.y); cam.fov = maxf(31.0, rad_to_deg(2.0 * atan(1.04 / (2.92 * a)))); cam.look_at_from_position(Vector3(0, .36, 3.10), Vector3(0, .005, 0))
 func _shine() -> StandardMaterial3D: var g := Gradient.new(); g.colors = PackedColorArray([Color(1, 1, 1, .11), Color(1, 1, 1, .05), Color(1, 1, 1, 0), Color(1, 1, 1, 0), Color(1, 1, 1, .05), Color(1, 1, 1, 0)]); g.offsets = PackedFloat32Array([0, .16, .165, .60, .605, .72]); var x := GradientTexture2D.new(); x.gradient = g; x.fill_from = Vector2(0, .1); x.fill_to = Vector2(1, .72); x.width = 128; x.height = 128; var m := flat(Color.WHITE, x, true); return m
 func _shell() -> void:
-	var m := MK.new(); var body: Color = {mech = Color("6a3b22"), glass = Color("20242f"), dot = Color("b9ac92"), video = Color("151a28")}[skin]; var trim: Color = {mech = Color("d8b45a"), glass = Color("c4ccd6"), dot = Color("5b554c"), video = Color("3a4666")}[skin]; var x := PW * .5
+	var m := MK.new(); var body: Color = {mech = Color("6a3b22"), glass = Color("20242f"), dot = Color("b9ac92"), video = {"SALT & SIX": Color("6b3a20"), "KOBO ELECTRONICS": Color("e4e9f2"), "BALDWIN": Color("7a1626")}.get(made, Color("16233f"))}[skin]; var trim: Color = {mech = Color("d8b45a"), glass = Color("c4ccd6"), dot = Color("5b554c"), video = {"SALT & SIX": Color("e0b04a"), "KOBO ELECTRONICS": hue.lightened(.1), "BALDWIN": Color("e8c060")}.get(made, Color("c2cddc"))}[skin]; var x := PW * .5
 	for s: float in [-1.0, 1.0]:
 		m.box(Vector3(s * (x + .075), -.10, -.10), Vector3(.11, 1.95, .50), body); m.box(Vector3(s * (x + .018), 0, .035), Vector3(.036, PH + .04, .09), trim) # cheeks, and the bright edge of the glass
 		m.box(Vector3(s * (x + .075), -.70, .20), Vector3(.11, .30, .42), body.darkened(.12))
 	m.box(Vector3(0, PH * .5 + .022, .035), Vector3(PW + .07, .044, .09), trim); m.box(Vector3(0, -PH * .5 - .022, .035), Vector3(PW + .07, .044, .09), trim)
 	m.box(Vector3(0, .66, -.09), Vector3(PW + .04, .30, .24), body.darkened(.1)); m.box(Vector3(0, .815, .01), Vector3(PW + .26, .05, .40), trim if skin != "video" else body.lightened(.1)); m.box(Vector3(0, 0, -.62), Vector3(PW, PH, .04), Color("10131d"))
 	# the shelf the buttons live on, sloping towards him, and the belly under it
-	var d0 := Vector3(-x, -.555, .06); var d1 := Vector3(x, -.555, .06); var d2 := Vector3(x, -.785, .39); var d3 := Vector3(-x, -.785, .39); var dc: Color = {mech = Color("8a1f2a"), glass = Color("2c3346"), dot = Color("cfc3a8"), video = Color("1d2438")}[skin]; m.quad(d3, d2, d1, d0, dc); m.box(Vector3(0, -.82, .39), Vector3(PW + .26, .07, .05), trim); m.box(Vector3(0, -1.14, .27), Vector3(PW, .60, .22), body.darkened(.18))
+	var d0 := Vector3(-x, -.555, .06); var d1 := Vector3(x, -.555, .06); var d2 := Vector3(x, -.785, .39); var d3 := Vector3(-x, -.785, .39); var dc: Color = {mech = Color("8a1f2a"), glass = Color("2c3346"), dot = Color("cfc3a8"), video = {"SALT & SIX": Color("4a2614"), "KOBO ELECTRONICS": Color("c4ccda"), "BALDWIN": Color("4c0e18")}.get(made, Color("1d2c4c"))}[skin]; m.quad(d3, d2, d1, d0, dc); m.box(Vector3(0, -.82, .39), Vector3(PW + .26, .07, .05), trim); m.box(Vector3(0, -1.14, .27), Vector3(PW, .60, .22), body.darkened(.18))
 	if skin == "mech": for i in 9: m.ball(Vector3(-x + .1 + i * (PW - .2) / 8.0, .848, .20), Vector3(.022, .022, .022), Color("ffe6a0"), 8, 6)
+	if skin == "video":
+		for s: float in [-1.0, 1.0]: # a bright edge up each cheek, a stripe of its own colour, and somewhere for the noise to come out
+			m.box(Vector3(s * (x + .134), .02, .155), Vector3(.020, 1.66, .016), trim); m.box(Vector3(s * (x + .018), .66, .05), Vector3(.03, .30, .10), trim)
+			for q in 5: m.box(Vector3(s * (x - .10), -.868 - q * .020, .385), Vector3(.17, .008, .02), Color("0c1020"))
+		m.box(Vector3(0, .533, .06), Vector3(PW, .020, .05), hue.lightened(.15)); m.box(Vector3(0, -.533, .075), Vector3(PW, .018, .05), hue.lightened(.15)); m.box(Vector3(0, -.868, .385), Vector3(.66, .06, .03), hue); m.box(Vector3(0, -.868, .404), Vector3(.60, .036, .01), trim)
 	var b := MeshInstance3D.new(); b.mesh = m.commit(Mats.toon(.0045)); root.add_child(b)
 	if skin == "video" or skin == "glass": # strips of light down both sides and over the top
-		for s: float in [-1.0, 1.0]: for i in 12: var q := _pane(Vector2(.024, .118), Vector3(s * (x + .132), -.62 + i * .125, .155), flat(hue)); led.append(q)
+		for s: float in [-1.0, 1.0]: for i in 12: var q := _pane(Vector2(.030, .100), Vector3(s * (x + .098), -.62 + i * .125, .155), flat(hue)); led.append(q)
 	elif skin == "mech":
 		for i in 9: var q := _pane(Vector2(.10, .10), Vector3(-x + .1 + i * (PW - .2) / 8.0, .85, .225), flat(Color("ffd98a"), _soft(), true)); led.append(q)
 		lever = Node3D.new(); lever.position = Vector3(x + .20, -.10, .02); root.add_child(lever); var l := MK.new(); l.cyl(Vector3.ZERO, Vector3(.02, .52, .06), .020, .015, 14, Color("d5dbe2")); l.ball(Vector3(.02, .56, .065), Vector3(.058, .058, .058), Color("d8323c"), 18, 12); l.cyl(Vector3(-.07, 0, 0), Vector3(.035, 0, 0), .055, .050, 18, Color("b9c2cc")); var li := MeshInstance3D.new(); li.mesh = l.commit(Mats.toon(.0045)); lever.add_child(li)

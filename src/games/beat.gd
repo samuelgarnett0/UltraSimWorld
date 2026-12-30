@@ -56,7 +56,7 @@ func meter(c: Control) -> void:
 const HUE := [Color("ff5a5a"), Color("ffc93c"), Color("4ad07a"), Color("4aa8ff")]
 ## -------------------------------------------------------------- the guitar one
 class Guitar extends Beat:
-	var pads := []; var keys := {}; var hold_ := [null, null, null, null]; var hero: Human; var mate: Human; var bar_ := []; var spark := []; var amps := []; const LW := .34; const Z0 := .62; const SP := 3.0
+	var pads := []; var keys := {}; var hold_ := [null, null, null, null]; var hero: Human; var buddy: Human; var bar_ := []; var spark := []; var amps := []; const LW := .34; const Z0 := .62; const SP := 3.0
 	func lx(k: int) -> float: return (k - 1.5) * LW
 	func view() -> void: var a := size.x / maxf(1.0, size.y); cam.fov = clampf(rad_to_deg(2.0 * atan(.78 / a)), 44.0, 62.0); cam.look_at_from_position(Vector3(0, 1.42, 1.95), Vector3(0, .12, -1.25))
 	func build() -> void:
@@ -71,7 +71,7 @@ class Guitar extends Beat:
 		for i in 4: var q := MK.new(); q.cyl(Vector3.ZERO, Vector3(0, .02, 0), .135, .135, 28, Color("e8e4f0")); q.cyl(Vector3(0, .02, 0), Vector3(0, .045, 0), .118, .100, 28, HUE[i].darkened(.25)); pads.append(put(q, Vector3(lx(i), -.008, Z0)))
 		for i in 10: bar_.append(glow(Vector3(LW * 4, .003, .012), Vector3(0, -.006, 0), Color("5a6494")))
 		hero = Human.make(G.s.look); vp.add_child(hero); if hero is Hero: hero.live = false
-		hero.position = Vector3(-1.75, -.70, -2.5); hero.rotation.y = PI - .35; hero.studio(Vector3(-.5, .7, .52)); hero.hold("guitar"); hero.play("guitar", 1.2); var ids: Array = Cast.P.keys().filter(func(i): return Cast.P[i][2] >= 19 and Cast.P[i][2] < 50); mate = Stalls.person(self, ids[R.randi() % ids.size()], Vector3(1.75, -.70, -2.7), "guitar"); mate.rotation.y = PI + .35; mate.hold("guitar"); tunes()
+		hero.position = Vector3(-1.75, -.70, -2.5); hero.rotation.y = PI - .35; hero.studio(Vector3(-.5, .7, .52)); hero.hold("guitar"); hero.play("guitar", 1.2); var ids: Array = Cast.P.keys().filter(func(i): return Cast.P[i][2] >= 19 and Cast.P[i][2] < 50); buddy = Stalls.person(self, ids[R.randi() % ids.size()] if mate.is_empty() else str(mate.id), Vector3(1.75, -.70, -2.7), "guitar"); buddy.rotation.y = PI + .35; buddy.hold("guitar"); tunes()
 	func chart() -> void:
 		for c in vp.get_children(): if c.has_meta("note"): c.queue_free()
 		hold_ = [null, null, null, null]; for n in notes: n.n = null
@@ -109,7 +109,7 @@ class Guitar extends Beat:
 			var held_: bool = n.s == 1; n.n.position = Vector3(lx(n.k), .0, Z0 if held_ else z); if held_: var lf: float = maxf(.01, (n.t + n.l - pos) * SP); var g: Node3D = n.n.get_meta("tail"); g.scale.z = lf / (n.l * SP); g.position.z = -lf * .5
 			if n.s == -1 and z > 1.5: n.n.queue_free(); n.n = null; n.s = -2
 		for s in spark: s[1] += d
-		spark = spark.filter(func(s): return s[1] < .28); if on: for h in [hero, mate]: h.position.y = -.70 + absf(sin(bt * PI)) * .035
+		spark = spark.filter(func(s): return s[1] < .28); if on: for h in [hero, buddy]: h.position.y = -.70 + absf(sin(bt * PI)) * .035
 	func draw_(c: Control) -> void:
 		if not on: return
 		meter(c); for s in spark: var k: float = s[1] / .28; var p := at(Vector3(lx(s[0]), .02, Z0)); c.draw_arc(p, 40 + k * 60, 0, TAU, 28, Color(HUE[s[0]].lightened(.4), 1.0 - k), 9 * (1.0 - k) + 1); for j in 7: var a: float = j * TAU / 7.0 + s[0]; c.draw_line(p + Vector2.from_angle(a) * (30 + k * 60), p + Vector2.from_angle(a) * (44 + k * 90), Color(1, .95, .7, 1.0 - k), 4)

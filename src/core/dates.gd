@@ -4,11 +4,12 @@ extends Node3D
 const PLAN := { # what, place, needs opening hours, cost, minutes, needs, what he gets better at
 	coffee = ["Coffee", "cafe", 6.4, 45, {social = 16.0, hunger = 8.0, energy = 6.0}, {charisma = 20}], chips = ["Fish and chips", "chippy", 17.0, 60, {social = 16.0, hunger = 50.0}, {charisma = 18}], pint = ["A pint", "pub", 9.6, 90, {social = 22.0, energy = -6.0}, {charisma = 24}],
 	club = ["A night out", "club", 24.0, 150, {social = 30.0, energy = -24.0, hygiene = -12.0}, {charisma = 40, fitness = 15}], shop = ["Clothes shopping", "clothes", 0.0, 70, {social = 16.0, energy = -5.0}, {charisma = 26}], gym = ["The gym", "gym", 5.0, 70, {social = 12.0, energy = -16.0, hygiene = -18.0}, {fitness = 60, strength = 60}],
-	books = ["Studying together", "library", 0.0, 90, {social = 12.0, energy = -8.0}, {academics = 80}], walk = ["A walk in the park", "park", 0.0, 50, {social = 15.0, energy = -3.0}, {fitness = 14}]}
-const ASKS := {coffee = "Coffee? My treat if you can prove you've had a worse week.", chips = "I need chips. I need somebody to stop me having two portions.", pint = "Pub. I've got a story and it needs an audience.", club = "We're going out. No arguing. Wear something that isn't that.", shop = "I've got a thing on Saturday and nothing to wear. Come and be honest with me.", gym = "I've signed up for the gym and I'm frightened. Come with me?", books = "I've got an exam and no willpower. Library?", walk = "It's not raining. Quick, before it notices."}
+	games = ["The arcade", "arcade", 0.0, 100, {social = 20.0, energy = -6.0}, {charisma = 26}], books = ["Studying together", "library", 0.0, 90, {social = 12.0, energy = -8.0}, {academics = 80}], walk = ["A walk in the park", "park", 0.0, 50, {social = 15.0, energy = -3.0}, {fitness = 14}]}
+const ASKS := {games = "Arcade. I've got a pocket full of change and a score to settle.", coffee = "Coffee? My treat if you can prove you've had a worse week.", chips = "I need chips. I need somebody to stop me having two portions.", pint = "Pub. I've got a story and it needs an audience.", club = "We're going out. No arguing. Wear something that isn't that.", shop = "I've got a thing on Saturday and nothing to wear. Come and be honest with me.", gym = "I've signed up for the gym and I'm frightened. Come with me?", books = "I've got an exam and no willpower. Library?", walk = "It's not raining. Quick, before it notices."}
 const PARCEL := [["a cake box", "Whatever you do, don't tilt it."], ["my nan's glasses", "She's been watching the radio."], ["a set of keys", "I've been sat on the step since dinner."], ["a birthday present", "Don't shake it. It's fragile. It might be alive."], ["some paperwork", "It's dull and it's urgent. The worst kind."]]
 var w: World; var man: Human; var man_of := ""; var _t := 0.0; var next_call := -1.0
-func setup(world: World) -> void: w = world
+func setup(world: World) -> void:
+	w = world; var a: Array = w.town.shops.filter(func(x): return x.k == "arcade"); if not a.is_empty(): w.town.places["arcade"] = {name = a[0].name, pos = a[0].pos, out = a[0].out, kind = "arcade", b = int(a[0].b)}
 static func all() -> Array:
 	if not G.s.has("dates"): G.s.dates = []
 	return G.s.dates
@@ -107,12 +108,47 @@ func meet() -> void:
 			else: await UI.talk(f.to_upper(), ["You haven't got any money.", "Right. We'll have a walk, then."], o); pts -= 6.0
 		else:
 			var c := await UI.talk(f.to_upper(), ["Shall we go in?"], o.merged({choices = ["I'll get these (%s)" % G.gbp(cost * 1.6), "Go halves (%s)" % G.gbp(cost)]})); if G.pay(cost * 1.6 if c == 0 else cost) and c == 0: pts += 3.0
+	if q.plan == "games": await _arcade(q, m, f, pts); return
 	var K: Dictionary = PLAN.walk[4] if skint else P[4]
 	if not str(q.who).begins_with("f:"): var p: Dictionary = G.s.known[q.who]; if int(p.st) < Folk.kd_of(p).story.size() and p.rel >= 20: await Folk.chapter(p, o)
 	await UI.pass_time("With %s" % f, 40 if skint else P[3], K); for s in (P[5] if not skint else {}): G.add_xp(s, P[5][s])
 	await UI.talk(f.to_upper(), [["I needed this. It's been a week.", "You're easy company, you know that?", "Same again soon?", "I haven't laughed like that since the regatta.", "Right. I've got to go and be sensible."].pick_random()], o); like(q.who, pts)
 	if not str(q.who).begins_with("f:"): var p: Dictionary = G.s.known[q.who]; p.last = int(G.s.day); if q.app and p.ro == 0: p.ro = 1
 	if man: man.queue_free(); man = null; man_of = ""
+
+# ------------------------------------------------------------ the arcade, properly: they come in with him and play whatever he plays
+var with := {}; var trail := []; var talk_at := 0.0
+func _arcade(q: Dictionary, m: Dictionary, f: String, pts: float) -> void:
+	await UI.talk(f.to_upper(), ["Loser buys the chips. That's the law."], {look = m.look, col = UI.BLUE})
+	if man: man.queue_free(); man = null; man_of = ""
+	var P: Dictionary = w.town.places[q.place]; var sh: Array = w.town.shops.filter(func(x): return x.k == "arcade" and x.pos.distance_to(P.pos) < 3.0)
+	Booth.mate = {id = q.who, name = f, look = m.look, tally = [0, 0], goes = 0, toys = 0}; with = {q = q, m = m, f = f, pts = pts, t0 = now(), app = q.app}
+	await w.go_in("arcade", sh[0] if not sh.is_empty() else P); _join(); UI.toast("Pick a machine. %s plays too." % f, UI.TEAL)
+func _join() -> void:
+	if w.inside == null or with.is_empty(): return
+	var h := Human.make(with.m.look, 1); w.inside.add_child(h); h.global_position = w.player.global_position + Vector3(.75, 0, .1); h.rotation.y = w.player.rotation.y; h.play("idle"); with.h = h; trail = [h.global_position]; talk_at = 9.0
+func beside(dt: float) -> void: ## walks where he walked, so never through anything
+	if not with.has("h"): return
+	if w.inside == null or w.in_key != "arcade": _bye(); return
+	var h: Human = with.get("h"); if h == null or not is_instance_valid(h): return
+	var me := w.player.global_position; if trail.is_empty() or me.distance_to(trail[-1]) > .22: trail.append(me)
+	var far := h.global_position.distance_to(me); var go := far > (1.25 if with.get("on", false) else 1.7); with.on = go
+	if go and not trail.is_empty():
+		var to: Vector3 = trail[0]; to.y = h.global_position.y; var v := clampf(maxf(w.player.velocity.length() + .6, far * .95), 1.6, 4.8); h.global_position = h.global_position.move_toward(to, v * dt); var d := to - h.global_position
+		if d.length() < .12: trail.pop_front()
+		else: h.rotation.y = lerp_angle(h.rotation.y, atan2(-d.x, -d.z), minf(1.0, dt * 9.0))
+		h.play("run" if v > 3.0 else "walk")
+	else:
+		var d := me - h.global_position; if d.length() > .1: h.rotation.y = lerp_angle(h.rotation.y, atan2(-d.x, -d.z), minf(1.0, dt * 4.0))
+		h.play("idle"); talk_at -= dt
+		if talk_at < 0.0 and UI.depth == 0: talk_at = randf_range(22.0, 40.0); h.talk(2.0); UI.toast("%s: \"%s\"" % [with.f, ["That one. The one with the crabs.", "I was the best in my year at this. It was a small year.", "Have you got any two pees?", "I'm not leaving until I win something hideous.", "Dance machine. Don't look at me like that.", "My dad lost a wedding ring in that pusher."].pick_random()], UI.BLUE)
+func _bye() -> void: ## out of the door and that's the date
+	var a: Dictionary = with; var B: Dictionary = Booth.mate; with = {}; Booth.mate = {}; trail = []; var goes: int = B.get("goes", 0); var toys: int = B.get("toys", 0); var q: Dictionary = a.q; var P: Array = PLAN.games
+	var pts: float = a.pts + minf(goes, 6) * 1.5 + toys * 4.0 - (6.0 if goes + toys == 0 and now() - a.t0 < 15.0 else 0.0); for k in P[4]: G.s.needs[k] = clampf(float(G.s.needs.get(k, 50.0)) + P[4][k], 0, 100)
+	G.add_xp("charisma", 10 + mini(goes, 8) * 4); like(q.who, pts); if G.s.known.has(q.who): var p: Dictionary = G.s.known[q.who]; p.last = int(G.s.day); if q.app and p.ro == 0: p.ro = 1
+	var l := "We came in, we looked at it, we left. Alright." if goes + toys == 0 else ("%d to %d. I'm telling everybody." % [B.tally[1], B.tally[0]] if B.tally[1] > B.tally[0] else ("%d to %d. You're buying the chips anyway." % [B.tally[0], B.tally[1]] if B.tally[0] > B.tally[1] else "All square. We'll have to come back."))
+	w.acts.run("datebye", [a.m.look, a.f, l])
+func bye_line(d: Array) -> void: await UI.talk(str(d[1]).to_upper(), [d[2]], {look = d[0], col = UI.BLUE})
 
 # ------------------------------------------------------------ the phone rings
 func _rings(t: float) -> void:

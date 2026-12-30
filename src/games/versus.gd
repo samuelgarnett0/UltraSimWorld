@@ -4,6 +4,7 @@ extends Booth
 var foe: Human; var foe_id := ""; var fname := "THEM"; var skill := .6; var stake := 0.0; var bet := 0.0; var mine := true
 func person_(at: Vector3, turn := 0.0) -> void:
 	var ids: Array = Cast.P.keys().filter(func(i): return Cast.P[i][2] >= 21 and Cast.P[i][2] < 72); foe_id = ids[R.randi() % ids.size()]; fname = Cast.first(foe_id).to_upper()
+	if not mate.is_empty(): foe_id = mate.id; fname = str(mate.name).to_upper()
 	foe = Stalls.person(self, foe_id, at); foe.rotation.y += turn; var r := RandomNumberGenerator.new(); r.seed = hash([foe_id, kind]); skill = r.randf_range(.30, .92) # Keith is always this good at darts
 func played() -> int: return int(G.s.get("played", {}).get(kind.trim_prefix("vr"), 0))
 func hand() -> float: return minf(1.0, sqrt(played() / 40.0)) ## 0 the first time, 1 when he has played forty
@@ -20,7 +21,7 @@ func over(w_: bool, why := "") -> void:
 		if w_: G.s.cash += bet * 2.0; msg += ". %s IS YOURS" % G.gbp(bet)
 		else: msg += ". THERE GOES %s" % G.gbp(bet)
 		G.add_xp("gambling", 8 + bet * .5)
-	bet = 0.0; G.advance(8); foe.emote(-.5 if w_ else .8); Au.play("level" if w_ else "no")
+	bet = 0.0; mated(w_); G.advance(8); foe.emote(-.5 if w_ else .8); Au.play("level" if w_ else "no")
 
 ## -------------------------------------------------------------- arrows
 class Darts extends Versus:

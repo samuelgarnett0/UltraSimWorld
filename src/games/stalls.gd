@@ -26,7 +26,7 @@ static func plush(k: String, c: Color, m: MK, at := Vector3.ZERO, s := 1.0) -> v
 			for i in 5: var a := i * TAU / 5.0 + PI * .5; m.cyl(at + Vector3(0, .078, 0) * s, at + Vector3(cos(a) * .082, .078 + sin(a) * .082, 0) * s, .040 * s, .015 * s, 12, c)
 			B.call(Vector3(0, .078, .004), Vector3(.044, .044, .034), c.lightened(.08)); eyes.call(.086, .034, .016); B.call(Vector3(0, .068, .036), Vector3(.010, .005, .004), K)
 const NAMES := {gull = ["GERALD", "a gull with no regrets"], crab = ["SIDNEY", "a crab who walks out of arguments"], bear = ["BIG KEITH", "a bear, retired"], octo = ["PAMELA", "an octopus, very organised"], whale = ["DEREK", "a whale who hums"], star = ["TWINK", "a starfish with one good side"]}
-static func person(b: Booth, id: String, at: Vector3, act := "idle") -> Human: var h := Human.make(CastLooks.of(id)); b.vp.add_child(h); h.position = at; h.rotation.y = PI; h.play(act); h.studio(Vector3(-.5, .7, .52)); return h
+static func person(b: Booth, id: String, at: Vector3, act := "idle") -> Human: var h := Human.make(CastLooks.of(id) if Booth.mate.is_empty() or id != Booth.mate.id else Booth.mate.look); b.vp.add_child(h); h.position = at; h.rotation.y = PI; h.play(act); h.studio(Vector3(-.5, .7, .52)); return h
 
 ## -------------------------------------------------------------- the claw
 class Claw extends Booth:
@@ -94,6 +94,7 @@ class Claw extends Booth:
 	func _let(home := false) -> void:
 		var q: Dictionary = toys[grip]; grip = -1; q.v = 0.0; q.fall = true; q.out = home or (q.n.position.x < -.13 and q.n.position.z > Z - .23); if not q.out: _rest(q); msg = "SO CLOSE"
 	func _over(won_: bool, q := {}) -> void:
+		if won_ and not mate.is_empty(): mate.toys += 1; if pal: pal.play("cheer"); pal.emote(1.0)
 		if won_: toys.erase(q); q.n.queue_free(); var g: Dictionary = G.s.get("gifts", {}); g[q.k + "_toy"] = int(g.get(q.k + "_toy", 0)) + 1; G.s.gifts = g; prize.append("%s, %s. Somebody would like that." % NAMES[q.k]); msg = NAMES[q.k][0] + " IS YOURS"; Au.play("level"); G.add_xp("gambling", 12)
 		elif msg != "SO CLOSE": msg = "NOTHING. IT WAS RIGHT THERE"
 		var m := msg; score = 1 if won_ else 0; on = false; ph = 0; banner = [m, t, won_]; G.advance(3); G.s.needs.fun = clampf(G.s.needs.fun + (12 if won_ else 3), 0, 100); buttons()
@@ -260,7 +261,7 @@ class Punch extends Booth:
 
 ## -------------------------------------------------------------- air hockey
 class AirH extends Booth:
-	var p := Vector2.ZERO; var v := Vector2.ZERO; var me := Vector2(.0, .62); var mv := Vector2.ZERO; var it := Vector2(0, -.62); var iv := Vector2.ZERO; var goals := [0, 0]; var n := {}; var foe: Human; var wait_ := 0.0; var skill := .6; var want := Vector2(0, .62); var serve := 1; const W := .46; const L := .86; const PR := .042; const MR := .062; const GW := .16
+	var p := Vector2.ZERO; var v := Vector2.ZERO; var me := Vector2(.0, .62); var mv := Vector2.ZERO; var it := Vector2(0, -.62); var iv := Vector2.ZERO; var goals := [0, 0]; var n := {}; var foe: Human; var wait_ := 0.0; var skill := .6; var want := Vector2(0, .62); var serve := 1; var jam := 0.0; var spot := Vector2.ZERO; var free_ := 0.0; const W := .46; const L := .86; const PR := .042; const MR := .062; const GW := .16
 	func view() -> void: var a := size.x / maxf(1.0, size.y); cam.fov = clampf(rad_to_deg(2.0 * atan(.80 / a)), 48.0, 64.0); cam.look_at_from_position(Vector3(0, .98, 1.66), Vector3(0, .14, -.02))
 	func build() -> void:
 		var m := MK.new(); m.box(Vector3(0, -.17, 0), Vector3(W * 2 + .20, .30, L * 2 + .20), Color("2a3f8a")); m.box(Vector3(0, -.008, 0), Vector3(W * 2, .016, L * 2), Color("eef6fc")); for s: float in [-1.0, 1.0]:
@@ -269,7 +270,7 @@ class AirH extends Booth:
 		m.box(Vector3(0, .0005, 0), Vector3(W * 2, .002, .012), Color("e0404a")); for i in 28: var a := i * TAU / 28.0; var c := (i + 1) * TAU / 28.0; m.cyl(Vector3(cos(a) * .16, 0, sin(a) * .16), Vector3(cos(c) * .16, 0, sin(c) * .16), .004, .004, 4, Color("e0404a"))
 		for x in 9: for z in 17: m.cyl(Vector3(-.40 + x * .10, .0, -.80 + z * .10), Vector3(-.40 + x * .10, .0008, -.80 + z * .10), .004, .004, 6, Color("b4c6d8"))
 		put(m); for k in ["me", "it"]: var q := MK.new(); var c := Color("e0404a") if k == "me" else Color("2f9c78"); q.cyl(Vector3.ZERO, Vector3(0, .018, 0), MR, MR, 28, c); q.cyl(Vector3(0, .018, 0), Vector3(0, .024, 0), MR, MR * .80, 28, c.lightened(.15)); q.cyl(Vector3(0, .02, 0), Vector3(0, .06, 0), .022, .018, 16, c); q.ball(Vector3(0, .064, 0), Vector3(.024, .018, .024), c.lightened(.2), 14, 10); n[k] = put(q)
-		var u := MK.new(); u.cyl(Vector3.ZERO, Vector3(0, .012, 0), PR, PR, 28, Color("ffd23c")); u.cyl(Vector3(0, .012, 0), Vector3(0, .013, 0), PR * .7, PR * .7, 24, Color("fff0a0")); n.p = put(u); var ids: Array = Cast.P.keys().filter(func(i): return Cast.P[i][2] < 60 and Cast.P[i][2] >= 21); var id: String = ids[R.randi() % ids.size()]; foe = Stalls.person(self, id, Vector3(0, -1.02, -L - .42)); n.name = Cast.first(id).to_upper(); skill = R.randf_range(.45, .95); msg = "%s WANTS A GAME" % n.name; _serve()
+		var u := MK.new(); u.cyl(Vector3.ZERO, Vector3(0, .012, 0), PR, PR, 28, Color("ffd23c")); u.cyl(Vector3(0, .012, 0), Vector3(0, .013, 0), PR * .7, PR * .7, 24, Color("fff0a0")); n.p = put(u); var ids: Array = Cast.P.keys().filter(func(i): return Cast.P[i][2] < 60 and Cast.P[i][2] >= 21); var id: String = ids[R.randi() % ids.size()] if mate.is_empty() else str(mate.id); foe = Stalls.person(self, id, Vector3(0, -1.02, -L - .42)); n.name = Cast.first(id).to_upper() if mate.is_empty() else str(mate.name).to_upper(); skill = R.randf_range(.45, .95); msg = "%s WANTS A GAME" % n.name; _serve()
 	func start() -> void: goals = [0, 0]; serve = 1; _serve(); msg = "FIRST TO SEVEN"
 	func _serve() -> void: p = Vector2(0, .30 * serve); v = Vector2.ZERO; wait_ = .5
 	func tap(q: Vector2, i: int) -> void: drag(q, Vector2.ZERO, i)
@@ -280,6 +281,7 @@ class AirH extends Booth:
 			var to := Vector2(clampf(p.x * .8, -.3, .3), -L + .18); var sp := .55 + skill * .75 # sits back, then comes out for it
 			if p.y < .05 and v.y > -1.4 and p.y > it.y - .02: to = p + Vector2(p.x * -.06, -.05); sp = 1.0 + skill * 1.5
 			elif p.y < it.y: to = Vector2(p.x + (.16 if p.x < 0 else -.16), -L + MR); sp = 1.6
+			if free_ > 0.0 and p.y < 0.0: to = Vector2(0, -L * .5); sp = 2.4
 			to.x += sin(t * 2.3) * .05 * (1.0 - skill); to = Vector2(clampf(to.x, -W + MR, W - MR), clampf(to.y, -L + MR, -MR - .01)); var w0 := it; it = it.move_toward(to, d * sp); iv = iv.lerp((it - w0) / maxf(d, .001), .5); wait_ -= d
 			for s in 4:
 				p += v * d / 4.0; v *= 1.0 - d * .045; if absf(p.x) > W - PR: p.x = signf(p.x) * (W - PR); v.x *= -.88; if absf(v.x) > .1: Au.play("knock", 1.8, -12)
@@ -287,11 +289,16 @@ class AirH extends Booth:
 					if absf(p.x) < GW - PR * .4:
 						if absf(p.y) > L + .03: _goal(0 if p.y < 0.0 else 1); break
 					else: p.y = signf(p.y) * (L - PR); v.y *= -.88; if absf(v.y) > .1: Au.play("knock", 1.7, -12)
-				for z in 2: var c := me if z == 0 else it; var cv := mv if z == 0 else iv; var g := p - c; var l := g.length(); if l < PR + MR and l > .0001: var nn := g / l; p = c + nn * (PR + MR + .001); var rv := (v - cv).dot(nn); if rv < 0.0: v -= nn * rv * 1.75; v = v.limit_length(3.4); Au.play("tick", 1.3, -3)
+				for z in 2: var c := me if z == 0 else it; var cv := mv if z == 0 else iv; var g := p - c; var l := g.length(); if l < PR + MR and l > .0001 and (free_ <= 0.0 or z == 0 and p.y < 0.0 or z == 1 and p.y > 0.0): var nn := g / l; p = c + nn * (PR + MR + .001); var rv := (v - cv).dot(nn); if rv < 0.0: v -= nn * rv * 1.75; v = v.limit_length(3.4); Au.play("tick", 1.3, -3)
 			p.x = clampf(p.x, -W + PR, W - PR); if v.length() < .02 and absf(p.y) < .05 and wait_ < -3.0: v.y = .2
+		if on: # wedged in a corner: whoever has it there lets go, and it slides out
+			jam = jam + d if p.distance_to(spot) < .09 else 0.0
+			if jam == 0.0: spot = p
+			if jam > 1.1 and absf(p.y) > .12: jam = 0.0; free_ = .7; v = Vector2(-signf(p.x) * .7, -signf(p.y) * 1.1)
+			free_ -= d
 		n.me.position = Vector3(me.x, 0, me.y); n.it.position = Vector3(it.x, 0, it.y); n.p.position = Vector3(p.x, .001, p.y)
 	func _goal(who: int) -> void:
 		goals[who] += 1; score = goals[0]; serve = -1 if who == 0 else 1; Au.play("goal" if who == 0 else "no"); pop("GOAL" if who == 0 else n.name + " SCORES", size * .5, GOLD if who == 0 else Color("ff5a4c"), 80); foe.emote(-.6 if who == 0 else .8); _serve(); it = Vector2(0, -.62)
-		if goals.max() >= 7: G.advance(4); var w_: bool = goals[0] >= 7; done(12 + int(skill * 14) if w_ else goals[0]); banner = ["YOU WIN" if w_ else n.name + " WINS", t, w_]; foe.play("cheer" if not w_ else "idle")
-	func draw_(_c: Control) -> void: if on: tx("YOU %d   %s %d" % [goals[0], n.name, goals[1]], Vector2(size.x * .5, 138), 36, CREAM, true)
+		if goals.max() >= 7: G.advance(4); var w_: bool = goals[0] >= 7; mated(w_); done(12 + int(skill * 14) if w_ else goals[0]); banner = ["YOU WIN" if w_ else n.name + " WINS", t, w_]; foe.play("cheer" if not w_ else "idle")
+	func draw_(_c: Control) -> void: if on: tx("YOU  %d" % goals[0], Vector2(UI.margin(), 62), 44, GOLD); tx("%s  %d" % [n.name, goals[1]], Vector2(UI.margin(), 110), 44, CREAM)
 	func demo(_i: int) -> void: want = Vector2(clampf(p.x, -.38, .38), clampf(p.y + .05 if p.y > 0.0 and v.y > -.5 else .66, .1, .78))

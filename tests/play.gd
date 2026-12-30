@@ -1015,7 +1015,7 @@ func t_slots() -> void: ## every fruit machine: the odds, the features, the mone
 	ok(y / 20000.0 > .35 and y / 20000.0 < .8, "the hat is tight at first", y / 20000.0)
 	ok(Fruity.alarm(200, 10, 0, 0) > .6 and Fruity.alarm(20, 1, 30, 0) < .1, "feeding it and walking off gets noticed", [Fruity.alarm(200, 10, 0, 0), Fruity.alarm(20, 1, 30, 0)])
 	for k in Slot.M:
-		G.s.cash = 300.0; G.s.dirty = 0.0; var f := Fruity.new(); f.list = [k]; UI._open(f); f._setup(); f.s.R.seed = 11; var tot: float = G.s.cash; var n := 0
+		G.s.cash = 300.0; G.s.dirty = 0.0; var f := Reels.new(); f.list = [k]; UI._open(f); f._setup(); f.s.R.seed = 11; var tot: float = G.s.cash; var n := 0
 		if f.s.m.kind == "box":
 			f.go()
 			for i in 16:
@@ -1045,6 +1045,33 @@ func t_slots() -> void: ## every fruit machine: the odds, the features, the mone
 			if k == "geezer": await f._wheel(); ok(f.win >= f.stake() * 5.0, "the wheel pays", f.win)
 		f.info = true; await wait(.05); f.info = false; f.lobby = true; await wait(.05); f.gone = true; f._out(); ok(f.credit == 0.0 and G.s.cash > 0.0, k + ": the money comes back out", G.s.cash); UI._close(f); await wait(.05)
 	w.start(false); w.clear_heat(); G.s.dirty = 400.0; var f := Fruity.new(); f.w = w; f.list = ["gull"]; UI._open(f); f._setup(); UI.auto = [4]; await f._note(); ok(f.dirty_in > 0.0 or f.credit > 0.0, "takes a note", [f.credit, f.dirty_in]); f._out(); UI._close(f); w.clear_heat()
+	# what the place is allowed to pay
+	for k in Slot.M: if Slot.M[k].kind == "vid":
+		var s2 := Slot.new(k); s2.capx = 100.0; var a := 0.0; var m2 := 0.0; for i in 25000: var v := minf(100.0, s2.auto()); a += v; m2 = maxf(m2, v)
+		ok(a / 25000.0 > .76 and a / 25000.0 < 1.14, "still fair with a hundred-pound lid: " + k, a / 25000.0)
+	for q: Array in [["pub", 100.0, 1.0], ["arcade", 500.0, 2.0], ["casino", 0.0, 50.0], ["vip", 0.0, 1000.0]]:
+		var fz := Reels.new(); fz.list = ["pigs"]; fz.place = q[0]; UI._open(fz); fz._setup(); ok(fz.ven.jack == q[1] and is_equal_approx(fz.stakes()[-1], q[2]), "jackpot and top stake: " + q[0], [fz.ven.jack, fz.stakes()]); fz.win = 9999.0; ok(fz.win == (q[1] if q[1] > 0.0 else 9999.0), "the lid holds: " + q[0], fz.win); UI._close(fz)
+	var aw := Reels.new(); aw.list = ["mackerel"]; aw.place = "arcade"; UI._open(aw); aw._setup(); ok(is_equal_approx(aw.s.worth_of("fish") * aw.stake(), 500.0), "three of the best pays the jackpot whatever the stake", aw.s.worth_of("fish") * aw.stake()); UI._close(aw)
+	# every bonus, start to finish, with somebody leaning on the button
+	for e: Array in [["noon", "highnoon"], ["barry", "book"], ["pigs", "coin"], ["rock", "floss"], ["marge", "pelican"], ["orders", "lastbell"], ["gull", "egg"], ["trawl", "boat"], ["temple", "shell"], ["smuggler", "moon"]]:
+		G.s.cash = 500.0; var fz := Reels.new(); fz.list = [e[0]]; fz.place = "casino"; UI._open(fz); fz._setup(); fz.s.R.seed = 21; fz.auto_ = 1; fz.busy = true; var c0 := fz.credit
+		if e[0] == "pigs": fz.fat.coinr = 9; fz.grid = fz.s.fresh(); var h := fz.s.vault_open(fz.grid, ["coinr", "coing"]); var g0 := 0; while h.left > 0 and h.at.size() < 15 and g0 < 200: fz.s.vault_go(h); g0 += 1
+		var did := [false]; var run := func() -> void:
+			match e[0]:
+				"noon", "barry", "rock", "marge", "orders": for c in 3: fz.grid[c * 2 % fz.grid.size()][1] = e[1]
+				"pigs": for z in 400: if fz.s.bang(fz.grid).is_empty(): for c in 5: fz.grid[c][0] = Slot.PIGS[c % 3]
+			if Slot.NEW.has(e[0]): await fz.call("_" + e[0])
+			else: await fz._free(8)
+			did[0] = true
+		run.call(); var g := 0.0; while not did[0] and g < 90.0: g += get_process_delta_time(); fz.skip = true; await get_tree().process_frame
+		ok(did[0], e[0] + ": the bonus runs and ends", [fz.win, fz.mode, fz.fs]); ok(fz.mode == "" and fz.ask_.is_empty(), e[0] + ": and leaves nothing open", fz.mode); fz.auto_ = 0; UI._close(fz)
+	# the pots
+	var p0 := Slot.pots(100.0, {}); var p1 := Slot.pots(340.0, p0); ok(p1.v[3] > p0.v[3] + 70000.0 and p1.v[0] <= 60.0, "the big pot only goes up, the little ones come and go", [p0.v, p1.v])
+	var sp := Slot.new("noon"); var hit := [0, 0, 0, 0]; for i in 200000: var h := sp.pot_drop(100.0, p0.v); if h >= 0: hit[h] += 1
+	ok(hit[0] > hit[1] and hit[1] > hit[2] and hit[2] >= hit[3] and hit[2] > 0, "a dear go opens them now and then", hit)
+	G.s.cash = 500.0; var pf := Reels.new(); pf.list = ["noon"]; pf.place = "casino"; UI._open(pf); pf._setup(); pf.auto_ = 1; G.s.pots = Slot.pots(100.0, {}); var pd := [false]; var prun := func() -> void: await pf._pot_win(3); pd[0] = true
+	prun.call(); var pg := 0.0; while not pd[0] and pg < 60.0: pg += get_process_delta_time(); pf.skip = true; await get_tree().process_frame
+	ok(pd[0] and pf.credit > 180000.0 and G.s.pots.v[3] == 50000.0, "HIGH WATER is paid in full and starts again", [pf.credit, G.s.pots.v]); pf.auto_ = 0; UI._close(pf)
 func t_tables() -> void: ## the casino tables: the hands, the odds, every table played, the money, walking out
 	var H := func(q: String) -> Array: return Array(q.split(" ")).map(func(x): return [{"A": 1, "J": 11, "Q": 12, "K": 13}.get(x.left(-1), int(x.left(-1))), "shdc".find(x.right(1))])
 	var up := ["2s 5h 9d Jc Kd", "2s 2h 9d Jc Kd", "2s 2h 9d 9c Kd", "2s 2h 2d Jc Kd", "As 2h 3d 4c 5d", "10s Jh Qd Kc Ad", "2s 5s 9s Js Ks", "2s 2h 2d Kc Kd", "2s 2h 2d 2c Kd", "5s 6s 7s 8s 9s"]
@@ -1145,7 +1172,7 @@ func t_arcade() -> void: ## every machine plays, pays about what it should, and 
 	for q in a: await w.go_in("arcade", q, 0, -1, false, false); await wait(.1); var l: Array = w.inside.pts.filter(func(p): return (p.act as String).begins_with("cab:")); ok(l.size() >= 12, "machines in " + q.name, l.size()); ok(l.all(near), "can get to each machine", l.filter(func(p): return not near.call(p)).map(func(p): return [p.act, p.pos])); ok(w.inside.pts.any(func(p): return p.act == "prizes"), "prize desk"); await w.go_out(); await wait(.2)
 	for c in w.town.shops.filter(func(q): return q.k in ["chippy", "kebab", "curry", "pub"]): await w.go_in(c.k, c, 0, -1, false, false); ok(w.inside.pts.any(func(p): return p.act.begins_with("cab:fruit:")), "fruit machine in " + c.name); await w.go_out(); await wait(.2)
 	UI.auto = []
-	for k in Cabinet.NAME.keys().filter(func(q): return q != "fruit"):
+	for k in Cabinet.NAME.keys().filter(func(q): return not q in ["fruit", "pusher", "claw", "whack"]):
 		var m := Cabinet.new(); m.k = k; UI._open(m); m._setup(); m.R.seed = 7; await wait(.1); var had: float = G.s.cash
 		match k:
 			"fruit": for i in 40: if not m.on: m._spin()
@@ -1167,6 +1194,37 @@ func t_arcade() -> void: ## every machine plays, pays about what it should, and 
 			ok(not m.on, k + " finishes", [z, m.score])
 		await wait(.1); m.left.emit(); UI._close(m); await wait(.1)
 	ok(UI.depth == 0, "nothing left open", UI.depth); ok(G.s.cash >= 0.0, "cash", G.s.cash)
+
+func t_booth() -> void: ## each machine played through. Tickets only from the ones that deal in them
+	w.start(false); await wait(.1)
+	for k in Booth.HAVE:
+		G.s.cash = 500.0; G.s.tix = 0; Booth.mate = {}; var b := Booth.make(k); UI._open(b); b.setup(); b.R.seed = 3; b.set_process(false); b._go(); ok(b.on, k + ": starts"); var i := 0; var cap := 2400 if k.begins_with("pusher") else 40000
+		while b.on and i < cap:
+			b.call("demo", i); b._process(1.0 / 60.0); i += 1
+			if i % 1500 == 0: await get_tree().process_frame
+		if k.begins_with("pusher"): ok(b.paid > 0.0 and b.won > b.paid * .3 and b.won < b.paid * 2.0, k + ": pays about right", [b.paid, b.won])
+		else: ok(not b.on, k + ": finishes", [i, b.score])
+		if not k in Booth.TIX: b.give(9); ok(G.s.tix == 0 and b.got == 0 and not "TICKET" in b.msg, k + ": no tickets", [G.s.tix, b.msg])
+		elif not k.begins_with("pusher"): ok(G.s.tix > 0, k + ": tickets", G.s.tix)
+		b.gone = true; b.leave(); UI._close(b); await wait(.05)
+	ok(UI.depth == 0, "nothing left open", UI.depth)
+	# with somebody
+	Booth.mate = {id = "tt", name = "Maya", look = Look.random(RandomNumberGenerator.new()), tally = [0, 0], goes = 0, toys = 0}
+	for k in ["whack", "punch", "dance", "darts", "airh", "guitar"]:
+		G.s.cash = 500.0; var b := Booth.make(k); UI._open(b); b.setup(); b._pal(); b.R.seed = 3; b.set_process(false); b._go(); var i := 0; var g0: int = Booth.mate.goes
+		while b.on and i < 40000: b.call("demo", i); b._process(1.0 / 60.0); i += 1
+		b.set_process(true); var g := 0.0; while Booth.mate.goes == g0 and g < 12.0: g += get_process_delta_time(); await get_tree().process_frame
+		ok(Booth.mate.goes == g0 + 1, k + ": they had their go", [b.msg, Booth.mate.tally]); if k in ["darts", "airh"]: ok("MAYA" in str(b.get("fname") if k == "darts" else b.n.name), k + ": it's them you're playing")
+		b.gone = true; b.leave(); UI._close(b); await wait(.05)
+	Booth.mate = {}
+	# the whole evening
+	await street(); var T := w.town; ok(T.places.has("arcade"), "an arcade to go to"); G.s.min = 15 * 60.0; G.s.day = 2; G.s.dates = []; w.dates.next_call = 1e12; var p := Folk.fresh(1, "office"); p.look = var_to_str(Look.random(RandomNumberGenerator.new())); p.id = "tt"; p.num = true; p.rel = 24.0; G.s.known["tt"] = p
+	Dates.add("tt", "games", Dates.now() + 2.0, true); w.place(T.places.arcade.pos + T.places.arcade.out * 3.0); await wait(1.0); ok(w.dates.man != null, "they're outside"); await act("date", null, [0, 0, 0, 0]); await wait(.4)
+	ok(w.inside != null and w.in_key == "arcade" and not w.dates.with.is_empty() and Booth.mate.get("id", "") == "tt", "in you go, both of you", w.in_key); var h: Human = w.dates.with.get("h"); ok(h != null, "stood next to him"); if h == null: return
+	var from := w.player.position; var to := World.IN + Vector3(from.x - World.IN.x, 0, 1.6)
+	for i in 40: w.player.position = from.lerp(to, i / 39.0); w.player.velocity = Vector3(0, 0, -2.4); await wait(.05)
+	w.player.velocity = Vector3.ZERO; await wait(2.5); ok(h.global_position.distance_to(w.player.global_position) < 2.2, "they follow", h.global_position.distance_to(w.player.global_position))
+	Booth.mate.goes = 4; Booth.mate.tally = [3, 1]; var r0: float = p.rel; UI.auto = [0, 0, 0, 0]; await w.go_out(); await wait(1.0); UI.auto = []; await idle(); ok(w.inside == null and w.dates.with.is_empty() and Booth.mate.is_empty() and p.rel > r0 + 4.0, "a good night", [r0, p.rel]); G.s.known.erase("tt"); ok(UI.depth == 0, "nothing left open", UI.depth)
 
 func t_feats() -> void: ## outfits that are earned, and hair that shows what sort of day it has been
 	w.start(false); await wait(.5); ok(not Feats.on("gold"), "nothing earned yet"); var p0 := w.cabs.price(1000.0)

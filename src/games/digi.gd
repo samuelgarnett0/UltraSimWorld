@@ -18,7 +18,10 @@ var foe_up := false; var dbl := false; var answer_ := ""
 var picks := []; var out_ := []; var boards := []; var got := []
 var q := []; var opts := []; var qn := 0; var clock_q := 0.0; var gone_ := []; var skip_ := true; var half_ := true; var right_ := -1; var guess := -1; var asked := []
 static var tex: Texture2D; static var wtex: Texture2D
-func stakes() -> Array: return s.m.stakes + ([10.0, 25.0] if high and id != "quiz" and not 10.0 in s.m.stakes else [])
+func stakes() -> Array:
+	if id == "quiz": return s.m.stakes
+	var o: Array = s.m.stakes.filter(func(v): return v <= ven.most); if o.is_empty(): o = [s.m.stakes[0]]
+	return o + ven.more.filter(func(v): return v > o[-1])
 
 func _load(k: String) -> void:
 	id = k; s = Slot.new("geezer"); s.m = (GAME[k] as Dictionary).duplicate(); s.m.kind = "digi"; s.m.skin = "video"; trail = 0; si = 1 if k != "quiz" else 0
@@ -27,7 +30,7 @@ func _load(k: String) -> void:
 	if not bg.has(k): bg[k] = load("res://assets/slots/bg_%s.webp" % k)
 	if cab: cab.queue_free()
 	if shown: shown.queue_free()
-	cab = Cab.new("video", Color(s.m.hue).lightened(.25), _face, _sign); cab.face.over(_front); cab.size = Vector2i(size * _sharp()); add_child(cab); shown = TextureRect.new(); shown.texture = cab.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; shown.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shown); move_child(shown, 1)
+	Cab.made = s.m.maker; cab = Cab.new("video", Color(s.m.hue).lightened(.25), _face, _sign); cab.face.over(_front); cab.size = Vector2i(size * _sharp()); add_child(cab); shown = TextureRect.new(); shown.texture = cab.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; shown.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shown); move_child(shown, 1)
 	msg = s.m.blurb; won = []; fs = {}; mode = ""; banner = []; picks = []; out_ = []; bets = {}; hand = []; foe = []; q = []; grid = []; if k == "bingo": _cards()
 	if k == "vpoker": deck = Pack.shoe(1, s.R)
 	_deck()
