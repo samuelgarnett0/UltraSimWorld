@@ -1100,12 +1100,13 @@ func t_slots() -> void: ## every fruit machine: the odds, the features, the mone
 		var fz := Reels.new(); fz.list = ["pigs"]; fz.place = q[0]; UI._open(fz); fz._setup(); ok(fz.ven.jack == q[1] and is_equal_approx(fz.stakes()[-1], q[2]), "jackpot and top stake: " + q[0], [fz.ven.jack, fz.stakes()]); fz.win = 9999.0; ok(fz.win == (q[1] if q[1] > 0.0 else 9999.0), "the lid holds: " + q[0], fz.win); UI._close(fz)
 	var aw := Reels.new(); aw.list = ["mackerel"]; aw.place = "arcade"; UI._open(aw); aw._setup(); ok(is_equal_approx(aw.s.worth_of("fish") * aw.stake(), 500.0), "three of the best pays the jackpot whatever the stake", aw.s.worth_of("fish") * aw.stake()); UI._close(aw)
 	# every bonus, start to finish, with somebody leaning on the button
-	for e: Array in [["noon", "highnoon"], ["barry", "book"], ["pigs", "coin"], ["rock", "floss"], ["marge", "pelican"], ["orders", "lastbell"], ["gull", "egg"], ["trawl", "boat"], ["temple", "shell"], ["smuggler", "moon"]]:
+	for e: Array in [["fryup", "ding"], ["binday", "lorry"], ["noon", "highnoon"], ["barry", "book"], ["pigs", "coin"], ["rock", "floss"], ["marge", "pelican"], ["orders", "lastbell"], ["gull", "egg"], ["trawl", "boat"], ["temple", "shell"], ["smuggler", "moon"]]:
 		G.s.cash = 500.0; var fz := Reels.new(); fz.list = [e[0]]; fz.place = "casino"; UI._open(fz); fz._setup(); fz.s.R.seed = 21; fz.auto_ = 1; fz.busy = true; var c0 := fz.credit
 		if e[0] == "pigs": fz.fat.coinr = 9; fz.grid = fz.s.fresh(); var h := fz.s.vault_open(fz.grid, ["coinr", "coing"]); var g0 := 0; while h.left > 0 and h.at.size() < 15 and g0 < 200: fz.s.vault_go(h); g0 += 1
 		var did := [false]; var run := func() -> void:
 			match e[0]:
-				"noon", "barry", "rock", "marge", "orders": for c in 3: fz.grid[c * 2 % fz.grid.size()][1] = e[1]
+				"fryup": for c in 5: fz.grid[c][1] = "ding"
+				"noon", "barry", "rock", "marge", "orders", "binday": for c in 3: fz.grid[c * 2 % fz.grid.size()][1] = e[1]
 				"pigs": for z in 400: if fz.s.bang(fz.grid).is_empty(): for c in 5: fz.grid[c][0] = Slot.PIGS[c % 3]
 			if Slot.NEW.has(e[0]): await fz.call("_" + e[0])
 			else: await fz._free(8)

@@ -522,6 +522,8 @@ func _closing() -> void:
 	if inside == null or busyact or in_home != -1 or not burgle.is_empty() or raid != null or not Hours.keeps(in_key) or Hours.always(in_key, in_place): return
 	var key: String = in_key if DB.BIZ.has(in_key) else str(in_place.get("uid", in_key)); if G.s.biz.has(key) or on_shift(): return # nobody throws the owner out
 	var m := Hours.left(in_key, in_place); var tag := "%s:%d" % [in_key, G.s.day]
+	if m > 0.0: in_place.opened = true
+	elif not in_place.get("opened", false): return # it was shut when he came in: a scene, or he has no business being here anyway
 	if m <= 0.0: UI.toast("They're shutting. Out you go", UI.MUTE); if in_key == "costless": acts.trade.basket = {}
 	if m <= 0.0: await go_out()
 	elif m <= 10.0 and warned != tag: warned = tag; Au.play("tick"); UI.toast("Last orders. They shut in %d minutes" % maxi(1, int(m)) if in_key in ["pub", "club", "kipper"] else "\"We're shutting in %d minutes, everybody\"" % maxi(1, int(m)), UI.CORAL)

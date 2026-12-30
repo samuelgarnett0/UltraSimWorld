@@ -47,7 +47,7 @@ func _haul(dx: float, at: float) -> void:
 	if hauls >= 4 + hard: mode = "wires"; held = false; pull = 0.0; Au.play("crash", 1.6, -12); _say("THE LOCK'S GONE")
 func _let_go() -> void:
 	var d := absf(rev - band)
-	if d < zone * .5: got += 1; glow = 1.0; Au.play("train" if false else "purr", 1.6); _spark(14); _say("SO CLOSE" if got < NEED else ""); if got >= NEED: _finish(true)
+	if d < zone * .5: got += 1; glow = 1.0; Au.play("purr", 1.6); _spark(14); _say("SO CLOSE" if got < NEED else ""); if got >= NEED: _finish(true)
 	elif rev > .22: _miss()
 	if not over: _band()
 func _miss() -> void:

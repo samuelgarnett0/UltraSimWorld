@@ -42,6 +42,13 @@ func one(key: String) -> Fruity: # stood at a fruit machine. KEY=game[+game]|sta
 		"tins", "offer":
 			f._tin_go(); f.mine = 6; f.open_ = [0, 3, 9, 12, 14]; f.pickn = 4; f.msg = "NOW OPEN 4"; if st == "offer": f.offer = 1.35; f.msg = "THE HAT OFFERS"; f._lights()
 		"info": f.info = true
+		"tall", "dome", "reelbin":
+			f.fs = {left = 6, all = 10, mult = 7, on = true}; f.s.grow = 3; if st == "reelbin": f.fs = {}; f.s.grow = 0
+			var g := f.s.fresh(true); while f.s.count(g, {tall = "sauce", dome = "cloche", reelbin = "wheelie"}[st] if f.id == "fryup" or st == "reelbin" else "wheelie") < 1 or st != "dome" and f.s.wins(g).is_empty(): g = f.s.fresh(true)
+			f.grid = g; for i in 30: await get_tree().process_frame
+			if st == "tall": f._show(f.s.wins(g), 1.0, 90.0); for i in 24: await get_tree().process_frame
+			if st == "reelbin": f._wheel_out(); for i in 18: await get_tree().process_frame
+			return f
 		"free": f.fs = {left = 6, all = 10, mult = 2, sk = 0, stuck = {Vector2i(1, 0): true, Vector2i(3, 2): true}, on = true, carry = 0}; for v in f.fs.stuck: f.grid[v.x][v.y] = "gullboss" if f.id == "gull" else f.grid[v.x][v.y]
 	for i in 12: await get_tree().process_frame
 	return f

@@ -26,13 +26,13 @@ static func play(games: Array, world: World = null, where := "") -> void:
 	UI._open(f); f._setup(); await f.left; f.gone = true; f._out(); UI._close(f)
 ## what stands against which wall. Every place has its own, and it stays the same every time he goes in
 static func fit(place: String, seed_: int, nth: int) -> Array:
-	var one := ["mackerel", "handbag", "orders", "rat", "geezer", "pigs", "tins", "marge"]; var o := absi(seed_) % 11 + nth; var B := Slot.BRAND; var tide: Array = B["TIDEWATER GAMING"]; var salt: Array = B["SALT & SIX"]
+	var one := ["mackerel", "binday", "orders", "rat", "geezer", "pigs", "tins", "fryup"]; var o := absi(seed_) % 11 + nth; var B := Slot.BRAND; var tide: Array = B["TIDEWATER GAMING"]; var salt: Array = B["SALT & SIX"]
 	match place:
-		"casino": return [["pigs"], tide, ["noon"], ["marge"], ["rock", "temple", "smuggler"], ["barry"], ["gull"], ["locker"], ["orders", "geezer"], ["rock"], ["trawl"], salt, ["smuggler"], ["temple"], ["vpoker"], ["vroul", "vbj"], ["keno", "bingo"], ["vbj", "vpoker", "vroul"]][o % 18]
-		"vip": return ["noon", "barry", "pigs", "marge", "rock", "gull", "trawl", "temple", "smuggler", "locker"]
-		"bookies": return [["vroul", "vbj"], salt, ["marge", "pigs", "trawl"], ["vroul", "vbj", "vpoker"], ["rock", "temple"]][o % 5]
-		"arcade": return [["mackerel"], ["pigs"], ["rat"], ["orders"], ["marge", "gull", "trawl"], ["handbag"], ["noon"], ["bingo", "keno"], ["rock"], ["tins"], ["geezer"], ["barry"], ["locker"]][o % 13]
-		"pub", "club", "bar": return [["orders"], ["quiz"], ["handbag"], ["marge", "pigs"], ["mackerel"], ["quiz"], ["noon", "barry"], ["geezer", "tins"]][o % 8]
+		"casino": return [["pigs"], tide, ["noon"], ["fryup"], ["rock", "temple", "smuggler"], ["marge"], ["barry"], ["gull"], ["fryup", "locker"], ["binday", "orders", "geezer"], ["rock"], ["trawl"], salt, ["smuggler"], ["temple"], ["vpoker"], ["vroul", "vbj"], ["keno", "bingo"], ["vbj", "vpoker", "vroul"]][o % 19]
+		"vip": return ["fryup", "noon", "barry", "pigs", "marge", "rock", "gull", "trawl", "temple", "smuggler", "locker"]
+		"bookies": return [["vroul", "vbj"], salt, ["fryup", "marge", "pigs", "trawl"], ["vroul", "vbj", "vpoker"], ["rock", "temple"]][o % 5]
+		"arcade": return [["mackerel"], ["pigs"], ["fryup"], ["binday"], ["rat"], ["orders"], ["marge", "gull", "trawl"], ["handbag"], ["noon"], ["bingo", "keno"], ["rock"], ["tins"], ["geezer"], ["barry"], ["locker"]][o % 15]
+		"pub", "club", "bar": return [["orders"], ["quiz"], ["handbag"], ["marge", "pigs"], ["mackerel"], ["quiz"], ["fryup", "noon", "barry"], ["binday", "geezer", "tins"]][o % 8]
 	return [one[o % 8]]
 func _jack() -> float: return ven.jack if ven.jack > 0.0 else 500.0 ## what three of the best pays on real reels
 func stakes() -> Array: ## what this place lets one go cost
@@ -225,7 +225,7 @@ func _well() -> Rect2: return Rect2(330, 62, 620, 632) if id == "geezer" else Re
 func cell(c: int, r: float, n: int) -> Rect2: var q := _well().grow(-10); var cw := q.size.x / grid.size(); var ch := q.size.y / n; return Rect2(q.position.x + cw * c, q.position.y + ch * r, cw, ch)
 func _spinning() -> bool: return cs.any(func(q): return not q.done)
 func _roll(g: Array, quick := 1.0) -> void:
-	old = grid; grid = g; cs = []; won = []; vals = {}; glow = {}; var sc := 0; var scat: String = s.m.get("scat", s.m.get("coin", "")); var need := 3 if id != "temple" else 4; if id == "locker": need = 6
+	old = grid; grid = g; cs = []; won = []; vals = {}; glow = {}; var sc := 0; var scat: String = s.m.get("scat", s.m.get("coin", "")); var need := 4 if id in ["temple", "fryup"] else 3; if id == "locker": need = 6
 	var late := 0.0
 	for c in g.size():
 		var tease: bool = sc >= need - 1 and scat != "" and c > 0 and id != "geezer" or (id == "geezer" and sc >= 2); if tease: late += 1.15; glow[c] = true

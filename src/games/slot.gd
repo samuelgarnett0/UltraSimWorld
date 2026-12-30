@@ -37,9 +37,13 @@ const M := {
 		w = {marge = 0, pelican = 4.7, whopper = .7, fish = 4, cod = 6, tiddler = 9, rod = 5, tackle = 6, bucket = 7, la = 12, lk = 13, lq = 15, lj = 16, lt = 17}, pays = {marge = [5, 25, 200], rod = [3, 15, 80], tackle = [2, 10, 50], bucket = [1.5, 8, 40], whopper = [2, 10, 60], fish = [1, 5, 20], cod = [1, 5, 20], tiddler = [.8, 3, 12], la = [.5, 2, 8], lk = [.5, 2, 8], lq = [.4, 1.5, 6], lj = [.4, 1.5, 6], lt = [.4, 1.5, 6]}, frees = {3: 10, 4: 13, 5: 18}, worth = {tiddler = [1, 2, 2, 3], cod = [3, 4, 5, 5], fish = [8, 10, 15, 20], whopper = [50, 100, 200, 1000]}},
 	orders = {name = "LAST ORDERS", maker = "BALDWIN", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.2, .4, 1.0, 2.0, 5.0], back = .94, hue = "7a3a16", blurb = "Three bells and it's a pub crawl. Mind the dog.", wild = "pint", scat = "lastbell",
 		w = {pint = 3, lastbell = 4.8, dog = 4, dart = 5, pie = 6, crisps = 7, ball = 7, la = 13, lk = 14, lq = 16, lj = 18, lt = 20}, pays = {pint = [2, 10, 50], dog = [1.5, 6, 25], dart = [1.2, 4, 15], pie = [.8, 3, 10], crisps = [.8, 3, 10], ball = [.8, 3, 10], la = [.4, 1.2, 4], lk = [.4, 1.2, 4], lq = [.3, 1, 3], lj = [.3, 1, 3], lt = [.2, .8, 2.5]}},
+	fryup = {name = "THE FULL ENGLISH", maker = "KOBO ELECTRONICS", kind = "vid", cols = 6, rows = 7, ways = true, tray = true, stakes = [.2, .4, 1.0, 2.0, 5.0], back = .95, hue = "c8402c", blurb = "Two to seven deep, and a toast rack on top. Up to 117,649 ways to win.", wild = "sauce", scat = "ding",
+		w = {sauce = 0, ding = 5.5, bacon = 7, sausage = 8, friedegg = 9, beans = 10, toast = 11, mushroom = 12, tomato = 12, la = 13, lk = 13, lq = 14, lj = 14}, pays = {bacon = [1, 2, 5, 25], sausage = [.5, 1.2, 2.5, 8], friedegg = [.4, .8, 1.6, 5], beans = [.3, .6, 1.2, 3], toast = [.2, .4, .9, 2], mushroom = [.2, .4, .8, 1.8], tomato = [.15, .3, .7, 1.5], la = [.12, .25, .5, 1.1], lk = [.12, .25, .5, 1.1], lq = [.1, .2, .4, .9], lj = [.1, .2, .4, .9]}, frees = {4: 10, 5: 14, 6: 20}},
+	binday = {name = "BIN DAY", maker = "BALDWIN", kind = "vid", cols = 5, rows = 5, ways = true, shape = [3, 4, 5, 4, 3], stakes = [.1, .2, .5, 1.0, 2.0, 5.0], back = .95, hue = "2f8a4a", blurb = "720 ways, till the lorry comes. Then every win makes it taller.", wild = "wheelie", scat = "lorry",
+		w = {wheelie = 1.6, lorry = 4, fox = 6, binbag = 7, recyc = 8, fishbone = 9, milk = 10, la = 13, lk = 14, lq = 15, lj = 16, lt = 17}, pays = {fox = [1, 4, 15], binbag = [.7, 2, 7], recyc = [.5, 1.5, 5], fishbone = [.4, 1.2, 4], milk = [.4, 1, 3], la = [.2, .6, 1.8], lk = [.2, .6, 1.8], lq = [.15, .4, 1.2], lj = [.15, .4, 1.2], lt = [.1, .3, 1]}, frees = {3: 8, 4: 12, 5: 18}},
 	tins = {name = "TAKE THE TIN", maker = "BALDWIN", kind = "box", stakes = [.5, 1.0, 2.0, 5.0], back = .92, k = 1.0, hue = "8a1c28", blurb = "As seen on Channel Six. Sixteen tins and a man in a hat.", tins = [.01, .02, .05, .05, .1, .1, .1, .2, .2, .25, .3, .4, .5, .75, 1.7, 10.0]}}
 ## Whose cabinets carry which games
-const BRAND := {"TIDEWATER GAMING": ["marge", "pigs", "gull", "trawl", "locker"], "KOBO ELECTRONICS": ["rock", "temple", "smuggler", "rat"], "SALT & SIX": ["noon", "barry"], "BALDWIN": ["orders", "geezer", "handbag", "tins"], "PIKE & SON": ["mackerel"]}
+const BRAND := {"TIDEWATER GAMING": ["marge", "pigs", "gull", "trawl", "locker"], "KOBO ELECTRONICS": ["fryup", "rock", "temple", "smuggler", "rat"], "SALT & SIX": ["noon", "barry"], "BALDWIN": ["binday", "orders", "geezer", "handbag", "tins"], "PIKE & SON": ["mackerel"]}
 static var tuned := {}
 var id := ""; var m := {}; var R := RandomNumberGenerator.new(); var bag := []; var bank := {i = 0.0, o = 0.0}; var stop := [0, 5, 9]; var trail := 0; var base := 0.0; var top := 0.0
 func _init(k: String) -> void:
@@ -58,7 +62,7 @@ func boost() -> float:
 	var b: Array = BOOST.get(id, []); if capx <= 0.0 or b.is_empty(): return 1.0
 	var l := log(clampf(capx, 50.0, 1000.0) / 50.0) / log(20.0) * 4.0; var i := mini(int(l), 3); return lerpf(b[i], b[i + 1], l - i) # at 50, 106, 224, 473 and 1000 stakes
 ## found by running each one two hundred thousand times (tests: slots)
-const TUNE := {geezer = .895, gull = 2.52, trawl = 2.25, locker = 2.98, temple = .775, smuggler = 2.2, noon = 1.31, barry = 1.52, pigs = 3.0, marge = 4.4, rock = .98, orders = 1.16}
+const TUNE := {fryup = .338, binday = .546, geezer = .895, gull = 2.52, trawl = 2.25, locker = 2.98, temple = .775, smuggler = 2.2, noon = 1.31, barry = 1.52, pigs = 3.0, marge = 4.4, rock = .98, orders = 1.16}
 
 # ------------------------------------------------------------------ video
 func draw(c: int, seen := {}) -> String:
@@ -71,13 +75,22 @@ func draw(c: int, seen := {}) -> String:
 func fresh(free := false) -> Array:
 	var g := []; var seen := {}
 	for c in m.cols:
-		var col := []; var n: int = m.rows if not m.has("ways") else R.randi_range(2, 6); var last := ""
+		var col := []; var n := deep(c); var last := ""
 		for r in n:
 			var s: String = last if last != "" and last != m.get("scat", "") and last != m.get("wild", "") and last != m.get("coin", "") and (not m.has("any") and R.randf() < .30 or m.has("group") and R.randf() < .07) else draw(c, seen); if m.has("group") and c > 0 and s != "floss" and R.randf() < .07 and g[c - 1][r] != "floss": s = g[c - 1][r]
 			col.append(s); last = s
 		if free and id == "trawl" and c > 0 and R.randf() < .075: col[R.randi() % n] = "skipper"
 		g.append(col)
+	if m.has("tray"): rack(g)
 	return g
+var grow := 0 ## Bin Day: how much taller the free spins have made it
+func deep(c: int) -> int: ## how many symbols this reel shows this time
+	if m.has("shape"): return mini(int(m.shape[c]) + grow, 7)
+	if m.has("tray"): return R.randi_range(2, 7) if c in [0, 5] else 1 + R.randi_range(2, 6) # the first of the middle four sits in the toast rack
+	return R.randi_range(2, 6) if m.has("ways") else int(m.rows)
+func ways(g: Array) -> int:
+	var n := 1; for c in g: n *= c.size()
+	return n
 ## Everything that pays on this screen: [{s, n, x: stakes, at: [[c, r]…], line}]
 func wins(g: Array, wm := {}) -> Array: ## wm: what each wild multiplies by
 	var o := []; var wild: String = m.get("wild", "~"); var k := scale(); if m.has("group"): return groups(g, wm)
@@ -182,11 +195,60 @@ func retune(target: float, spins := 60000) -> float: ## try it out and say what 
 	return x / spins
 
 # ------------------------------------------------------------------ the second lot
-const NEW := {noon = 1, barry = 1, pigs = 1, rock = 1, marge = 1, orders = 1}
-const BOOST := {rock = [1.17, 1.08, 1.04, 1.0, 1.0], geezer = [1.06, 1.0, 1.0, 1.0, 1.0], gull = [1.12, 1.03, 1.0, 1.0, 1.0], trawl = [1.47, 1.32, 1.15, 1.0, 1.0], locker = [1.33, 1.18, 1.04, 1.0, 1.0], temple = [1.12, 1.03, 1.0, 1.0, 1.0], smuggler = [1.21, 1.08, 1.01, 1.0, 1.0], noon = [1.47, 1.22, 1.08, 1.02, 1.0], barry = [1.15, 1.04, 1.0, 1.0, 1.0], pigs = [1.24, 1.18, 1.13, 1.08, 1.0], marge = [1.73, 1.28, 1.04, 1.0, 1.0], orders = [1.29, 1.13, 1.06, 1.01, 1.0]}
+const NEW := {fryup = 1, binday = 1, noon = 1, barry = 1, pigs = 1, rock = 1, marge = 1, orders = 1}
+const BOOST := {fryup = [1.39, 1.2, 1.09, 1.03, 1.01], binday = [1.53, 1.28, 1.15, 1.07, 1.03], rock = [1.17, 1.08, 1.04, 1.0, 1.0], geezer = [1.06, 1.0, 1.0, 1.0, 1.0], gull = [1.12, 1.03, 1.0, 1.0, 1.0], trawl = [1.47, 1.32, 1.15, 1.0, 1.0], locker = [1.33, 1.18, 1.04, 1.0, 1.0], temple = [1.12, 1.03, 1.0, 1.0, 1.0], smuggler = [1.21, 1.08, 1.01, 1.0, 1.0], noon = [1.47, 1.22, 1.08, 1.02, 1.0], barry = [1.15, 1.04, 1.0, 1.0, 1.0], pigs = [1.24, 1.18, 1.13, 1.08, 1.0], marge = [1.73, 1.28, 1.04, 1.0, 1.0], orders = [1.29, 1.13, 1.06, 1.01, 1.0]}
+# The Full English: a rack across the top that slides, domes that all lift on the same thing, and a multiplier that never goes cold
+func slice(c: int) -> String: return "sauce" if R.randf() < .07 else draw(c, {c: true})
+func rack(g: Array) -> void:
+	for c in range(1, 5): g[c][0] = slice(c)
+	if R.randf() < .16: for c in 6: for r in range(0 if c in [0, 5] else 1, g[c].size()): if g[c][r] != "ding" and R.randf() < .20: g[c][r] = "cloche"
+func lift(g: Array) -> String: ## every dome comes off, and it's the same breakfast under all of them
+	if count(g, "cloche") == 0: return ""
+	var s := draw(0, {0: true}); for c in g: for r in c.size(): if c[r] == "cloche": c[r] = s
+	return s
+func clear_plates(g: Array, w: Array) -> Array: ## the winners go. The reels drop; the rack slides along from the right
+	var gone := {}; for e in w: for q in e.at: gone[Vector2i(q[0], q[1])] = true
+	var o := []; var fall := []; var row := []; var from := []
+	for c in range(1, 5):
+		if not gone.has(Vector2i(c, 0)): row.append(g[c][0]); from.append(c)
+	for i in 4 - row.size(): row.append(slice(1 + row.size())); from.append(5 + i)
+	for c in g.size():
+		var top_ := 0 if c in [0, 5] else 1; var keep := []; var f := []; for r in range(top_, g[c].size()): if not gone.has(Vector2i(c, r)): keep.append(g[c][r]); f.append(r - top_)
+		var n: int = g[c].size() - top_ - keep.size(); var col := [] if top_ == 0 else [row[c - 1]]; var fl := [] if top_ == 0 else [from[c - 1] - c]
+		for i in n: col.append(draw(c, {c: true})); fl.append(n)
+		for i in keep.size(): col.append(keep[i]); fl.append(n + i - int(f[i]))
+		o.append(col); fall.append(fl)
+	return [o, fall]
+func _plates(g: Array, mult: int, hot: bool) -> Array: # plate after plate until nothing pays: [stakes, what the multiplier got to]
+	var x := 0.0; lift(g)
+	while true:
+		var ws := wins(g); if ws.is_empty(): return [x, mult]
+		for e in ws: x += e.x * mult
+		if hot: mult += 1
+		g = clear_plates(g, ws)[0]
+	return [x, mult]
+# Bin Day: a wheelie bin fills whatever reel it lands on
+func bins(g: Array) -> Array: ## which reels
+	var o := []; for c in g.size(): if g[c].has("wheelie"): o.append(c); g[c].fill("wheelie")
+	return o
 func _auto2(g: Array) -> float:
 	var x := 0.0; var n := count(g, m.get("scat", "~")); var tot := 0
 	match id:
+		"fryup":
+			x += _plates(g, 1, false)[0]; base += x; if n < 4: return x
+			var left: int = m.frees[mini(n, 6)]; var mu := 1
+			while left > 0 and tot < 200:
+				left -= 1; tot += 1; g = fresh(true); n = count(g, "ding"); if n >= 3: left += 5 if n == 3 else 10
+				var q := _plates(g, mu, true); x += q[0]; mu = q[1]
+		"binday":
+			bins(g); for e in wins(g): x += e.x
+			base += x; if n < 3: return x
+			var left: int = m.frees[mini(n, 5)]; grow = 0
+			while left > 0 and tot < 200:
+				left -= 1; tot += 1; g = fresh(true); if count(g, "lorry") >= 3: left += 4
+				bins(g); var y := 0.0; for e in wins(g): y += e.x
+				x += y; if y > 0.0: grow = mini(grow + 1, 4)
+			grow = 0
 		"noon":
 			var wm := stars(g); var d := duel(g, wm); if not d.is_empty(): _draw_guns(g, wm, d)
 			for e in wins(g, wm): x += e.x

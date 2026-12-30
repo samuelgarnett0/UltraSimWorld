@@ -99,6 +99,7 @@ func s_shop(w: World) -> void: # KEY: the shop, seconds to let it run, how many 
 	_strip(im, 2, "shop")
 func s_wire(w: World) -> void: # KEY: the car, then ":lock" to break the column first
 	await street(w); w.live = true; var K := OS.get_environment("KEY").split(":"); var c := Car.make(K[0] if K[0] != "" else "hatch"); w.add_child(c); c.town = w.town; c.mode = "parked"; c.global_position = Vector3(92, Town.height(92, 20), 20); w.place(c.global_transform * Vector3(2.0, 0, 1.6))
+	RenderingServer.render_loop_enabled = false
 	for i in 20: await get_tree().process_frame
 	var go := func(): await CarDoor.get_in(w, c, {zone = .2, lock = K.size() > 1})
 	go.call(); var im := []; var hw: HotWire = null
@@ -106,12 +107,16 @@ func s_wire(w: World) -> void: # KEY: the car, then ":lock" to break the column 
 		await get_tree().process_frame; if Engine.get_process_frames() % 120 == 0: print("LOG ", w.player.h.cur, " ", w.player.car, " ", UI.menus.get_children())
 		for q in UI.menus.get_children(): if q is HotWire: hw = q
 	for i in 70: await get_tree().process_frame
-	im.append(await _still()); hw.held = true
+	RenderingServer.render_loop_enabled = true; for q in 3: await get_tree().process_frame
+	im.append(await _still()); hw.held = true; RenderingServer.render_loop_enabled = false
 	for i in 46: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true; for q in 3: await get_tree().process_frame
 	im.append(await _still())
 	for i in 40: await get_tree().process_frame
-	im.append(await _still()); hw.rev = hw.band; hw.held = false; hw._let_go(); hw.rev = hw.band; hw._let_go()
+	RenderingServer.render_loop_enabled = true; for q in 3: await get_tree().process_frame
+	im.append(await _still()); RenderingServer.render_loop_enabled = false; hw.rev = hw.band; hw.held = false; hw._let_go(); hw.rev = hw.band; hw._let_go()
 	for i in 85: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true; for q in 3: await get_tree().process_frame
 	im.append(await _still()); _strip(im, 2, "wire")
 func s_bikes(w: World) -> void: # KEY: which one of today's locked bikes
 	await street(w); var n := int(OS.get_environment("KEY")); var C := w.chained; var S := range(C.slots.size()).filter(func(i): return not C.at(i).is_empty()); var q: Array = C.slots[S[n]]; w.place(q[0] + q[2] * 1.5 + Vector3(-q[2].z, 0, q[2].x) * .9); w.cam_yaw = atan2(q[2].x, q[2].z) + .3; w.player.rotation.y = w.cam_yaw; w.cam_pitch = -.12; for i in 40: await get_tree().process_frame
