@@ -850,3 +850,13 @@ func s_bags(w: World) -> void: # KEY: basket:7 or bags:costless,bakery,... then 
 	var q := OS.get_environment("KEY").split("+"); await street(w); UI.hud.visible = false; w.player.h.hold(""); G.s.weapon = ""; w.live = false; var h: Human = w.player.h; var c := Carry.on(h); c.show_(q[0]); var y := deg_to_rad(float(q[1]) if q.size() > 1 else 30.0)
 	h.play(q[2] if q.size() > 2 else "idle"); for i in 70: c.show_(q[0]); await get_tree().process_frame
 	var p := w.player.global_position + Vector3(0, .86, 0); w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .18, -cos(y)) * 2.5).looking_at(p), 40.0]; w.cam.global_transform = w.cam_over[0]; for i in 6: await get_tree().process_frame
+func s_sat(w: World) -> void: # sat down, from the side. KEY: sofas and so on, then the bed's edge, then a bench outside
+	await street(w); w.live = false; G.s.min = 13 * 60.0; UI.hud.visible = false; var P := w.player; var im := []; var B := Plan.bare(); B.append(["sofa_3", 1.4, .7, 0]); B.append(["bed2", -1.4, .2, 0]); G.s.furn["-2"] = B; await w.go_home(true); w.player.dead = false; w.busyact = true
+	var so := ""; for e in w.inside.layout: if e[0] in Settle.SOFAS: so = e[0]
+	var eye := func(d: Vector3) -> void: var c := Transform3D(Basis(), P.global_transform * d).looking_at(P.global_transform * Vector3(0, .62, -.1), Vector3.UP); w.cam_hard = func(): return [c, 44.0]
+	await w.acts._do("relax:" + so, null); eye.call(Vector3(-1.7, 1.15, -1.5)); for i in 40: await get_tree().process_frame; w._camera(.02)
+	im.append(await _snap()); await Settle._go(w, Settle.on.seat, Settle.on.yaw, "sit", .5); eye.call(Vector3(-2.2, .75, -.2)); for i in 40: await get_tree().process_frame; w._camera(.02)
+	im.append(await _snap()); await Settle.up(w); w.acts._do("sleep:bed2", null)
+	for i in 400: await get_tree().process_frame; if P.h.cur == "sit": break
+	for i in 36: await get_tree().process_frame
+	eye.call(Vector3(-1.5, 1.0, -1.7)); w._camera(.02); im.append(await _snap()); _strip(im, 3, "sat")

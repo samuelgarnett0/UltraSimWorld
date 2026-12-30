@@ -162,6 +162,8 @@ func _one(o: One, dt: float, p: Vector3, low: bool) -> void:
 				if o.jobs.is_empty(): return
 				o.there = true; o.t = 0.0; var j: Dictionary = o.jobs[o.job]
 				if j.k == "sit":
+					if not j.has("q"): j.q = Seat.find(Seat.near(w.inside, Transform3D(Basis(Vector3.UP, j.rot), j.at), 1.3), Seat.joint(o.h, "sofa" if j.a == "sofa" else "sit").z); if not j.q.is_empty(): j.at += Basis(Vector3.UP, j.rot) * (Seat.solve(o.h, "sofa" if j.a == "sofa" else "sit", j.q).by as Vector3)
+					Seat.perch(o.h, j.q)
 					o.h.play("idle"); var tw := o.h.create_tween().set_parallel(); o.h.rotation.y = wrapf(o.h.rotation.y, j.rot - PI, j.rot + PI); tw.tween_property(o.h, "rotation:y", j.rot, .3); o.sit = tw; tw.tween_property(o.h, "position", j.at, .5).set_delay(.2); tw.chain().tween_callback(func(): if o.there and o.st == "day": _pose(o))
 				else: _pose(o)
 		"hear":

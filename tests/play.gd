@@ -642,7 +642,9 @@ func t_hands() -> void: ## choosing by tapping, one button for jumping and climb
 	var q: Ped = w.peds[0]; q.reset(); q.state = "static"; q.visible = true; q.global_position = at0 + Vector3(.6, 0, -7.0); await wait(.2)
 	ok(not w.ctx_acts.any(func(c): return c[1] == "chat"), "no TALK until somebody is chosen"); await _tap3(q.global_position + Vector3(0, 1.1, 0)); ok(w.aim.on == q, "a tap chooses them", w.aim.on); await wait(.15)
 	ok(w.ctx_acts.any(func(c): return c[1] == "chat"), "TALK appears", w.ctx_acts.map(func(c): return c[0])); ok(UI.pad.buttons().any(func(b): return b[0] == "attack"), "HIT appears")
-	UI.auto = range(40).map(func(_i): return 0); UI.pad.hit.ctx0 = true; await wait(3.4); await idle(); UI.auto = []; ok(pl.global_position.distance_to(q.global_position) < 3.2 and Folk.K().size() > 0, "walks over and talks", pl.global_position.distance_to(q.global_position))
+	UI.auto = range(40).map(func(_i): return 0); UI.pad.hit.ctx0 = true; var close := 99.0
+	for i in 34: await wait(.1); close = minf(close, pl.global_position.distance_to(q.global_position)) # they go their own way afterwards
+	await idle(); UI.auto = []; ok(close < 3.2 and Folk.K().size() > 0, "walks over and talks", close)
 	_touch(Vector2(UI.pad.size.x * .5, 60), true); await get_tree().process_frame; _touch(Vector2(UI.pad.size.x * .5, 60), false); await wait(.2); ok(w.aim.on == null, "a tap on nothing lets go", w.aim.on); q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
 	# jumping
 	w.place(Vector3(-2, 0, 62)); pl.rotation.y = 0.0; await wait(.3); var y0 := pl.global_position.y; UI.pad.hit.jump = true; var hi := 0.0; for i in 60: await get_tree().process_frame; hi = maxf(hi, pl.global_position.y - y0)
@@ -1443,3 +1445,26 @@ func t_carry() -> void: ## the shopping is in his hands until it is put away, an
 	await w.go_home(true); await wait(.8); ok(Carry.haul().is_empty() and c.kind == "", "put away at home", [Carry.haul(), c.kind]); ok(int(Pantry.box().get(ks[0].get_slice(":", 1), 0)) > int(had.get(ks[0].get_slice(":", 1), 0)), "and in the cupboard")
 	var b0 := Pantry.box().duplicate(); for k in ks: tr.basket[k] = 1
 	await tr.pay_up(); var said := Carry.take_back(); ok(said != "" and Carry.haul().is_empty(), "robbed of it", said); for k in b0: if int(Pantry.box().get(k, 0)) != int(b0[k]): ok(false, "nothing else gone", [k, b0[k], Pantry.box().get(k, 0)])
+
+func t_seats() -> void: # everybody sat down is sat on something, not in it
+	await street(); w.live = false; var n := 0; var bad := []; var seen := {}
+	var pd: Ped = w.peds[0]; var ok_ := 0; var sp: Array = w.town.backs.spots; var lost := []
+	for i in sp.size():
+		if sp[i][2] != "sit": continue
+		pd.take_spot(i, sp[i][0], sp[i][1], "sit"); if Ped._seats.get(i, {}).is_empty(): lost.append(sp[i][0])
+		else: ok_ += 1
+	print("LOG outdoor seats fitted %d, not %d %s" % [ok_, lost.size(), lost.slice(0, 12)]); ok(ok_ > lost.size() * 4, "benches: sat on them", [ok_, lost.size()])
+	for k in w.town.places:
+		if not Interior.has(k) or seen.has(k): continue
+		seen[k] = 1; await w.go_in(k, w.town.places[k]); if w.inside == null: continue
+		for hm: Human in w.inside.people:
+			if not hm.cur in Seat.SAT: continue
+			await get_tree().process_frame; await get_tree().process_frame; var j := [Seat.joint(hm, hm.cur)]; if hm.has_meta("perch"): j[0].y += hm.get_meta("perch").lift
+			var q := Seat.find(Seat.near(w.inside, hm.transform, 1.3), j[0].z); n += 1
+			if q.is_empty(): bad.append([k, hm.cur, "no seat", hm.position]); var tt := Seat.near(w.inside, hm.transform, 1.3); print("LOG none ", k, " hip ", j[0], " ", range(-10, 11).map(func(z): return snappedf(Seat.top(tt, 0.0, z * .1, .68), .01))); continue
+			var p: Seat.Perch = hm.get_meta("perch") if hm.has_meta("perch") else null; if p == null: bad.append([k, hm.cur, "not fitted"]); continue
+			var up: float = j[0].y - Seat.BUM - q.y; var calf: float = q.front - (j[0].z + p.foot[0].z) - Seat.CALF; var bk: float = q.back - j[0].z - Seat.SPINE
+			print("LOG %-10s %-8s seat %.2f front %.2f back %.2f x %.2f | bum %.3f, calf %.3f, back %.3f" % [k, hm.cur, q.y, q.front, q.back, q.x, up, calf, bk])
+			if absf(up) > .035 or calf < -.02 or bk < -.03 or absf(q.x) > .06: bad.append([k, hm.cur, hm.position])
+		w._drop_inside()
+	print("LOG %d people sat down" % n); ok(n > 20 and bad.is_empty(), "nobody is inside their chair", bad)

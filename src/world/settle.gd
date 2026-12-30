@@ -26,10 +26,11 @@ static func to(w: World, item: String, d, how: String) -> bool:
 	on = o; p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false
 	if item == "guitar": await _turn(w, yaw + PI, .3); p.h.play("pick", 1.3, true); await _hold(w, .5); o.kind = "guitar"; _strum(w); await _face(w, yaw); return true
 	if bed(item):
+		var ed := Vector3(o.edge.x, World.IN.y, o.edge.z); chair(w, Seat.near(w.inside, Transform3D(Basis(Vector3.UP, o.edge_yaw), ed - World.IN), 1.3), "sit"); if not o.chair.is_empty(): o.edge = ed # on the side of the mattress, not in it
 		_bag(p, false); await _turn(w, o.edge_yaw, .3); await _go(w, o.edge, o.edge_yaw, "sit", .55); await _hold(w, .30); Au.play("whoosh", .7, -14)
 		var md: Vector3 = (o.edge as Vector3).lerp(o.seat, .55); md.y = o.seat.y; await _go(w, md, lerp_angle(o.edge_yaw, o.yaw, .62), "bedin", .75); await _go(w, o.seat, o.yaw, "sleep", .80); _covers(w, true)
 	else:
-		await _turn(w, o.yaw, .34); await _go(w, o.seat, o.yaw, "sofa" if how == "" and dx > 0.0 else "sit", .55); if how == "lie": await lie(w)
+		_bag(p, false); chair(w, Seat.near(w.inside, Transform3D(Basis(Vector3.UP, o.yaw), o.seat - World.IN), 1.3), "sofa"); await _turn(w, o.yaw, .34); await _go(w, o.seat, o.yaw, "sofa" if how == "" and dx > 0.0 else "sit", .55); if how == "lie": await lie(w)
 	return true
 ## Round the furniture, never through it.
 static func walk(w: World, to: Vector3) -> void:
@@ -66,7 +67,11 @@ static func _face(w: World, yaw: float) -> void: var p := w.player; var y0 := p.
 static func _hold(w: World, s: float) -> void: await CarDoor.over(w, s, func(_k): pass)
 static func _turn(w: World, yaw: float, s: float) -> void: var p := w.player; var y0 := p.rotation.y; p.h.play("idle"); await CarDoor.over(w, s, func(k): p.rotation.y = lerp_angle(y0, yaw, smoothstep(0, 1, k)))
 static func _go(w: World, at: Vector3, yaw: float, a: String, s: float) -> void: ## from one pose to the next, all in one movement
+	if on.get("chair", {}).size() > 0 and a in Seat.SAT: at += Basis(Vector3.UP, yaw) * (Seat.solve(w.player.h, a, on.chair).by as Vector3)
 	var p := w.player; var f := p.global_position; var y0 := p.rotation.y; p.h.cur = a; p.h.ap.speed_scale = 1.0; p.h.ap.play(p.h._clip(a), s * .9); await CarDoor.over(w, s, func(k): var g := smoothstep(0, 1, k); p.global_position = f.lerp(at, g); p.rotation.y = lerp_angle(y0, yaw, g))
+## What this seat is really like, so that he sits on it and not in it
+static func chair(w: World, t: PackedVector3Array, a: String) -> void:
+	var h := w.player.h; Seat.off(h); on.chair = Seat.find(t, Seat.joint(h, a).z); if not on.chair.is_empty(): Seat.perch(h, on.chair)
 static func rest() -> String: return {bed = "sleep", lie = "lie", guitar = "guitar"}.get(on.kind, "sofa" if on.item in SOFAS else "sit")
 static func phone() -> String: return {bed = "bedphone", lie = "bedphone", guitar = "phone"}.get(on.kind, "sofaphone" if on.item in SOFAS else "sitphone")
 ## The covers come up over him, or go back. A quilted sheet with his shape under it.
@@ -107,7 +112,7 @@ static func up(w: World) -> void: ## on his feet again
 	drop(w)
 static func drop(w: World) -> void: ## and straight away, if something else has moved him
 	if on.is_empty(): return
-	if on.kind == "bed": _bag(w.player, true)
+	if on.kind != "guitar" and not on.get("out", false): _bag(w.player, true)
 	if on.has("cover") and is_instance_valid(on.cover): on.cover.queue_free()
 	on = {}; if w.inside and is_instance_valid(w.inside.guitar): w.inside.guitar.visible = true
 	var p := w.player; p.collision_layer = 2; p.collision_mask = 3; p.h.hold(""); p.h.wear(""); p.h.play("idle"); p.h.flex.feet = true

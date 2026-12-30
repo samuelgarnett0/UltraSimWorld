@@ -15,6 +15,7 @@ var resident := false; var spot := -1; var at := Vector3.ZERO; var facing := Vec
 const DOING := {phone = ["phone", "phone"], call = ["call", "handset"], smoke = ["smoke", "cig"], dig = ["dig", "spade"], water = ["water", "can"], harvest = ["harvest", ""], chop = ["chop", "axe"], use = ["kneel", ""], idle = ["foldarms", ""], sit = ["sit", ""], lounge = ["lounge", ""], swing = ["sit", ""], walk_carry = ["walk_carry", "crate"], yoga = ["yoga", ""], detect = ["walk_detect", "detector"], serve = ["foldarms", ""], read = ["read", "book"], sing = ["talk", ""], paint = ["paint", "brush"], fish = ["fish", "rod"], push = ["walk_push", ""], listen = ["listen", ""], guitar = ["guitar", ""], preach = ["preach", ""], waltz = ["waltz", ""]}
 func take_spot(i: int, p: Vector3, f: Vector3, act: String) -> void:
 	guard = 0; rest_t = 0.0; _home = 0.0; break_t = randf_range(3.0, 16.0); tempo = randf_range(.84, 1.14); reset(); act = "call" if act == "phone" and i % 3 == 0 else act; spot = i; at = Vector3(p.x, maxf(p.y, Town.height(p.x, p.z)), p.z); facing = f; doing = act; mate = null; state = "spot"; visible = true; st = randf() * 4.0; turn_t = randf_range(1, 5); global_position = at; rotation.y = atan2(-f.x, -f.z); h.position = Vector3.ZERO; along = 0.0; sgn = 1.0; var d: Array = DOING.get(act, ["idle", ""]); h.hold(d[1]); h.wear("guitar" if act == "guitar" else "")
+	Seat.off(h); if act == "sit" and w and w.town and w.town.backs: _bench(i)
 	if act in ["dig", "water", "harvest", "yoga"]: nerve = minf(nerve, .7)
 # out with somebody: the second of the pair keeps step with the first
 var lead: Ped; var together := false; var slow := false; var owed := 0.0
@@ -44,6 +45,12 @@ func _natter() -> void:
 	await get_tree().create_timer(2.9).timeout
 	if is_instance_valid(self) and together and state == "walk": said = 0.0; bark([n[1]], 2.6); if h.flex and h.flex.active: h.flex.act(["nod", "shrug", "shake"].pick_random())
 ## Getting on with it, with a glance at anyone who comes near and a chat with whoever they are with.
+static var _seats := {} # what each seat in town is like, looked at once
+func _bench(i: int) -> void:
+	at.y = Town.height(at.x, at.z); var x := Transform3D(Basis(Vector3.UP, atan2(-facing.x, -facing.z)), at)
+	if not _seats.has(i): _seats[i] = Seat.find(Seat.street(w.town.backs, x), Seat.joint(h, "sit").z)
+	if (_seats[i] as Dictionary).is_empty(): return
+	at += x.basis * (Seat.solve(h, "sit", _seats[i]).by as Vector3); global_position = at; Seat.perch(h, _seats[i], 1.0)
 func _busy(dt: float, pl: Player, to: Vector3, d: float) -> void:
 	var gap := at - global_position; gap.y = 0
 	if stun > 0.0:

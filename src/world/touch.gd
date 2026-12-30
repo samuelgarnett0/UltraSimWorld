@@ -55,7 +55,7 @@ static func sit(w: World, q: Array) -> void:
 	for h in w.peds: if h.visible and h.global_position.distance_to(x * Vector3(dx, 0, 0)) < .55: dx = -dx; break # somebody is already on that end
 	var stand: Vector3 = x * Vector3(dx, 0, -.58 if not deck else -.78); stand.y = p.global_position.y; await w.steps(stand, clampf(p.global_position.distance_to(stand) / 1.8, .1, 1.4)); if p.dead: return
 	var yaw := x.basis.get_euler().y; Settle.on = {item = "street", out = true, x = x, kind = "sit", stand = stand, seat = Vector3((x * Vector3(dx, 0, .04)).x, x.origin.y - (.16 if deck else 0.0), (x * Vector3(dx, 0, .04)).z), yaw = yaw}
-	p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false; await Settle._turn(w, yaw, .34); await Settle._go(w, Settle.on.seat, yaw, "sit", .6)
+	p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false; Settle.chair(w, Seat.street(w.town.backs, Transform3D(Basis(Vector3.UP, yaw), Settle.on.seat)), "sit"); await Settle._turn(w, yaw, .34); await Settle._go(w, Settle.on.seat, yaw, "sit", .6)
 static func seated() -> Array:
 	var o := [["WATCH THE WORLD GO BY", "touch:watch", null, UI.ACID, "Twenty minutes"]]
 	if int(Pantry.box().get("bread", 0)) > 0 or int(G.s.flags.get("crumbs", -1)) == int(G.s.day): o.append(["FEED THE PIGEONS", "touch:birds", null, UI.PAPER])
