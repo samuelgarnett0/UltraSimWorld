@@ -22,10 +22,10 @@ func show_it(m: String) -> void:
 	if m == what: return
 	what = m; if body: body.queue_free(); body = null
 	if m == "": return
-	body = build(m); spin.add_child(body); t = 0.0; push = 0.0; yaw = .55
+	body = build(m); spin.add_child(body); t = 0.0; push = 0.0; yaw = -.9 # comes round to face you, and lingers there
 	var bb := box(body); if m.begins_with("car:"): var L: Dictionary = Car.info[m.get_slice(":", 1)]; bb = AABB(Vector3(-L.W * .5, 0, -L.L * .5), Vector3(L.W, L.H, L.L)) # not the beams of its headlights
 	var c := bb.get_center(); var r := maxf(Vector2(bb.size.x, bb.size.z).length() * .5, .001); var k := minf(1.20 / r, 1.62 / maxf(bb.size.y, .001)); low = .5 + minf(.47, bb.size.y * k * .5 * .98 + .06); body.scale = Vector3.ONE * k; body.position = -c * k
-	if m.begins_with("f:") and bb.size.y < bb.size.x * .3: yaw = .3
+	if m.begins_with("f:") and bb.size.y < bb.size.x * .3: yaw = -.6
 var flat := false # a card shows its face and only rocks
 static func build(m: String) -> Node3D:
 	var n := Node3D.new(); var k := m.get_slice(":", 1); var l := []
@@ -93,7 +93,7 @@ func _at(p: Vector2) -> int: ## which thing is under a finger
 	return best
 func _process(d: float) -> void:
 	if racking: _rack(d); return
-	t += d; push = lerpf(push, 0.0, 1.0 - exp(-d * 2.2)); yaw += d * (.55 + push); var k := 1.0 - pow(1.0 - clampf(t * 3.4, 0, 1), 3); spin.rotation = Vector3(0, (sin(yaw * .9) * .62 if flat else yaw), 0); spin.scale = Vector3.ONE * (.72 + .28 * k); spin.position.y = -.10 * (1.0 - k)
+	t += d; push = lerpf(push, 0.0, 1.0 - exp(-d * 2.2)); yaw += d * (.55 + push); var k := 1.0 - pow(1.0 - clampf(t * 3.4, 0, 1), 3); spin.rotation = Vector3(0, (sin(yaw * .9) * .62 if flat else yaw - .72 * sin(yaw)), 0); spin.scale = Vector3.ONE * (.72 + .28 * k); spin.position.y = -.10 * (1.0 - k)
 func _gui_input(e: InputEvent) -> void:
 	if racking:
 		if e is InputEventMouseMotion and e.button_mask & 1:

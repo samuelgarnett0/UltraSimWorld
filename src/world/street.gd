@@ -18,7 +18,17 @@ static func mesh(file: String, nm: String, lod := 0) -> ArrayMesh:
 	if id != nm: swap = names()[id][int(nm.get_slice("~", 1)) - 1].m
 	var ix := _index(file); var e: Dictionary = ix.man[id]; var f := FileAccess.open("res://assets/street/%s.bin" % file, FileAccess.READ); f.seek(ix.base + int(e.o)); var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
 	for l in 1 if file == "inside" else 2: _m["%s/%s/%d" % [file, nm, l]] = _build(raw, e.a, str(l), file == "shops", file == "inside", swap)
+	if file == "goods": for l in 2: _print(_m["%s/%s/%d" % [file, nm, l]], nm)
 	return _m[key]
+## Printed labels: every packet, tin, bottle and book has its own, laid on the shape it is really on (tools/art/street/labels.py)
+static var _lab := {}; static var _labm: ShaderMaterial
+static func _print(m: ArrayMesh, nm: String) -> void:
+	if _lab.is_empty(): _lab = JSON.parse_string(FileAccess.get_file_as_string("res://assets/street/labels.json")); _labm = ShaderMaterial.new(); _labm.shader = Mats.shader("label"); _labm.set_shader_parameter("pic", load("res://assets/street/labels.webp"))
+	if not _lab.has(nm): return
+	var q: Array = _lab[nm]; var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array()
+	for i in range(0, q[0].size(), 3): V.append(Vector3(q[0][i], q[0][i + 1], q[0][i + 2])); N.append(Vector3(q[1][i], q[1][i + 1], q[1][i + 2]))
+	for i in range(0, q[2].size(), 2): U.append(Vector2(q[2][i], q[2][i + 1]))
+	var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = V; r[Mesh.ARRAY_NORMAL] = N; r[Mesh.ARRAY_TEX_UV] = U; r[Mesh.ARRAY_INDEX] = PackedInt32Array(q[3]); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, r); m.surface_set_material(m.get_surface_count() - 1, _labm)
 
 ## The same shop under another name: the second and third of a kind in town have their own boards (tools/art/street/signs.py, ALT)
 static var _n := {}

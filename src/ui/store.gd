@@ -41,8 +41,12 @@ func _place() -> void:
 	var sy := minf((half - 30.0) / 1.302, s.y * .64); turn.size = Vector2(sy * 1.302, sy); turn.position = Vector2(half + (half - turn.size.x) * .5 + 8, maxf(4.0, s.y * .33 - sy * .5)); var y := _namey(); shelf.size = Vector2(176, 50); shelf.position = Vector2(s.x - m - 176, 22)
 	if racked: turn.size = Vector2(half - 16, s.y - 190); turn.position = Vector2(half + 12, 88)
 	blurb.position = Vector2(half + 40, y + 74); blurb.size = Vector2(half - 80, 60); buy.size = Vector2(minf(330, half - 60), 70); buy.position = Vector2(s.x - UI.margin() - buy.size.x, s.y - 84)
-	var room := buy.position.x - half - 24.0; var up := room < more.size() * 176.0; var bw := minf(230.0, (half - 60.0) / maxf(1, more.size()) - 8.0) if up else 170.0 # no room beside the main button: a row above it
-	for i in more.size(): var b: UI.Btn = more[i]; b.size = Vector2(bw, 56); b.position = Vector2(s.x - UI.margin() - (more.size() - i) * (bw + 8.0) + 8.0, s.y - 152) if up else Vector2(half + 24 + i * 176, s.y - 78)
+	_line_up()
+func _line_up() -> void: ## the extra buttons that are showing: beside the main one if they fit, or on a row above it
+	if buy == null: return
+	var s := size if size.x > 8 else UI.size(); var half := s.x * .5; var on := more.filter(func(b): return b.visible); var n := on.size(); if n == 0: return
+	var room := buy.position.x - half - 24.0; var up := room < n * 176.0; var bw := minf(230.0, (half - 60.0) / n - 8.0) if up else 170.0
+	for i in n: var b: UI.Btn = on[i]; b.size = Vector2(bw, 56); b.position = Vector2(s.x - UI.margin() - (n - i) * (bw + 8.0) + 8.0, s.y - 152) if up else Vector2(half + 24 + i * 176, s.y - 78)
 func _namey() -> float: return turn.position.y + turn.size.y + 6.0
 func _notification(w: int) -> void: if w == NOTIFICATION_RESIZED: _place()
 ## Shows these items and waits: the number of the one bought, -1 to leave, or -2, -3 ... for the extra buttons
@@ -79,20 +83,26 @@ func _fill() -> void:
 	for i in items.size():
 		var it: Dictionary = items[i]; var b: UI.Btn = btns[i]; b.t = (it.t as String).to_upper(); b.right = it.get("right", ""); b.sub = it.get("sub", ""); b.off = it.get("off", false); b.tick = it.get("tick", false) or int(it.get("n", 0)) > 0
 		if int(it.get("n", 0)) > 0: b.right = "x%d   %s" % [it.n, b.right]
-		b.col = UI.ACID if i == at and not racked else it.get("col", UI.PAPER); b.poor = _poor(it); b.queue_redraw()
+		b.lit = i == at and not racked; b.col = it.get("col", UI.PAPER); b.poor = _poor(it); b.queue_redraw()
 	_look()
 static func _poor(it: Dictionary) -> bool: return float(it.get("cost", 0.0)) > 0.0 and not G.can_pay(it.cost) ## he can look, but he can't have it
 func _tap(i: int) -> void:
 	if racked: _from_shelf(i); return
 	if at == i and not items[i].get("off", false) and not _poor(items[i]) and t > .3: got.emit(i); return # a second tap on the same thing buys it
-	at = i; t = maxf(t, 1.0); for j in btns.size(): btns[j].col = UI.ACID if j == at else items[j].get("col", UI.PAPER); btns[j].queue_redraw()
+	at = i; t = maxf(t, 1.0); for j in btns.size(): btns[j].lit = j == at; btns[j].queue_redraw()
 	_look()
 func _look() -> void:
 	if items.is_empty(): turn.show_it(""); buy.visible = false; blurb.text = ""; shelf.visible = false; return
-	for i in more.size(): more[i].visible = not racked or not str(extra[i]).get_slice(" ", 0) in ["SLIP", "PUT", "UP"]
+	for i in more.size(): more[i].visible = _fits(str(extra[i]).get_slice(" ", 0))
+	_line_up()
 	shelf.visible = turn.rack != null and not racked and Turn.rackable(items)
 	if racked: buy.visible = false; blurb.text = ""; queue_redraw(); return
-	var it: Dictionary = items[at]; turn.show_it(it.get("m", "")); buy.visible = true; buy.off = it.get("off", false) or _poor(it); buy.t = "CAN'T AFFORD IT" if _poor(it) else it.get("verb", verb); buy.right = it.get("right", ""); buy.queue_redraw(); blurb.text = it.get("info", it.get("sub", "")); queue_redraw()
+	var it: Dictionary = items[at]; turn.show_it(it.get("m", "")); buy.visible = true; buy.off = it.get("off", false) or _poor(it); buy.t = "CAN'T AFFORD IT" if _poor(it) else it.get("verb", verb); buy.right = it.get("right", ""); buy.queue_redraw(); var inf: String = it.get("info", ""); blurb.text = inf if inf != it.get("sub", "") else "" # never the same words twice
+	queue_redraw()
+func _fits(w: String) -> bool: ## is this extra button any use for what he's looking at?
+	if not w in ["SLIP", "PUT", "UP"]: return true
+	if racked: return false
+	var it: Dictionary = items[at]; return int(it.get("n", 0)) > 0 if w == "PUT" else not it.get("off", false) and it.get("right", "") != "FREE"
 static var _sh: GradientTexture2D
 static func _shade() -> Texture2D: # the soft shadow under whatever is turning
 	if _sh == null: _sh = GradientTexture2D.new(); _sh.fill = GradientTexture2D.FILL_RADIAL; _sh.fill_from = Vector2(.5, .5); _sh.fill_to = Vector2(1.0, .5); _sh.width = 128; _sh.height = 128; var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, .45, 1.0]); g.colors = PackedColorArray([Color(0, 0, .03, .46), Color(0, 0, .03, .26), Color(0, 0, .03, 0)]); _sh.gradient = g

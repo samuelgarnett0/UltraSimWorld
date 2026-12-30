@@ -147,7 +147,8 @@ func s_buy(w: World) -> void: # any real counter. KEY="place|act|item index|taps
 			for i in 3: Cards.mine().append_array(Cards.pack())
 			Album.duel()
 		_: w.acts.run(K[1], null)
-	for i in 50: await get_tree().process_frame
+	for i in 8: await get_tree().process_frame
+	draw(false); for i in 50: await get_tree().process_frame
 	if K.size() > 2 and K[2] != "":
 		for c in UI.menus.get_children():
 			if c is Store: c._tap(int(K[2]))

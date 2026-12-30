@@ -87,6 +87,7 @@ static func label(t: String, f: Font, sz: int, col: Color, wrap := false) -> Lab
 class Btn extends Button:
 	var t := ""; var sub := ""; var right := ""; var col := UI.PAPER; var fg := UI.NAVY; var off := false; var big := 30; var hot := UI.ACID; var k := 0.0; var idx := 0; var bar := -1.0; var face := {}; var tick := false
 	var poor := false # the price in red: he hasn't got it
+	var lit := false # the one being looked at
 	var two := false # a long line may run onto a second
 	func _init(tt := "", s := "", r := "") -> void:
 		t = tt; sub = s; right = r; flat = true; focus_mode = Control.FOCUS_NONE
@@ -97,9 +98,11 @@ class Btn extends Button:
 		var w := 1.0 if button_pressed or (is_hovered() and not DisplayServer.is_touchscreen_available()) else 0.0
 		if absf(k - w) > .01: k = lerpf(k, w, 1.0 - exp(-d * 22)); queue_redraw()
 	func _draw() -> void:
-		var r := Rect2(Vector2(2 + k * 10, 3), size - Vector2(18, 10)); var ac := UI.ACID if col == UI.PAPER else col; var strong := col != UI.PAPER and sub == "" and right == ""; var bg := Color(0, 0, 0, .90).lerp(ac, k); var f := UI.PAPER.lerp(UI.INK, k if ac.get_luminance() > .2 else 0.0)
+		var r := Rect2(Vector2(2 + k * 10, 3), size - Vector2(18, 10)); var ac := UI.ACID if col == UI.PAPER else col; var strong := col != UI.PAPER and sub == "" and right == ""; var bg := Color(0, 0, 0, .90).lerp(ac, k)
+		if lit and not off: bg = Color(UI.BLUE.darkened(.18), .98).lerp(ac, k)
+		var f := UI.PAPER.lerp(UI.INK, k if ac.get_luminance() > .2 else 0.0)
 		if off: bg = Color(.07, .09, .12, .80); f = UI.MUTE; ac = Color(UI.MUTE, .5)
-		UI.bar(self, r, bg, 1, Color(ac, 1.0 if strong or k > .05 else .0), .26); draw_rect(Rect2(r.position, Vector2(5, r.size.y)), ac if k < .5 else UI.INK)
+		UI.bar(self, r, bg, 1, Color(ac, 1.0 if strong or lit or k > .05 else .0), .26); draw_rect(Rect2(r.position, Vector2(5, r.size.y)), ac if k < .5 else UI.INK)
 		var ix := 22.0
 		if not face.is_empty(): ix = 84.0; Faces.disc(self, Vector2(r.position.x + 44, r.get_center().y), 27.0, face, t, hot if hot is Color else UI.ACID, 1.0 if not off else .5); if Faces.of(face) == null: queue_redraw()
 		if bar >= 0.0: draw_rect(Rect2(r.position + Vector2(5, r.size.y - 5), Vector2((r.size.x - 20) * clampf(bar, .02, 1), 5)), ac if k < .5 else UI.INK)
