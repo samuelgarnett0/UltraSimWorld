@@ -231,7 +231,14 @@ static func lower(legs: String, shoes: String) -> ArrayMesh:
 			var y3 := [p.I[i], p.I[i + 1], p.I[i + 2]]; var ys := y3.map(func(q): return (p.V[q] as Vector3).y); var bot: float = ys.min()
 			if bot >= foot and bot < lo + (.012 if legs == "shorts" else .04): o.append_array(y3)
 			if ys.max() > cut and legs != "shorts": u.append_array(y3)
-		parts.append([p, p.V, o, {}])
+		var PV: PackedVector3Array = p.V
+		if shoes in ["strappy", "flipflop", "barefoot"]: # the leg stops at the ankle, where the modelled foot takes over
+			PV = PV.duplicate(); var mid := [Vector3.ZERO, Vector3.ZERO]; var cnt := [0, 0]
+			for v: Vector3 in PV: if v.y < .115: mid[int(v.x > 0.0)] += v; cnt[int(v.x > 0.0)] += 1
+			for i in PV.size():
+				var v := PV[i]; if v.y >= .115: continue
+				var c: Vector3 = mid[int(v.x > 0.0)] / maxi(1, cnt[int(v.x > 0.0)]); var g := lerpf(1.0, .88, smoothstep(.110, .088, v.y)); PV[i] = Vector3(c.x + (v.x - c.x) * g, maxf(v.y, .086), c.z + (v.z - c.z) * g) # drawn in under the skin of the foot
+		parts.append([p, PV, o, {}])
 		if not u.is_empty(): var q := p.duplicate(); var C: PackedColorArray = p.C.duplicate(); C.fill(Color(3 / 255.0, 3 / 255.0, 1, 3 / 255.0)); q.C = C; var U2: PackedVector2Array = p.UV2.duplicate(); U2.fill(Vector2(24, 0)); q.UV2 = U2; parts.append([q, under, u, {}]) # plain black shorts under any skirt
 		var g := part(legs + "_f0"); var GV: PackedVector3Array = g.V
 		if SHORT.has(legs): # taken up well above the knee

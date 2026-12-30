@@ -41,3 +41,9 @@
 ## Arcades, more from the user (30 Dec)
 - [x] Tickets are only shown and only paid on machines that deal in tickets (coin pushers, whack-a-crab, hoops, lane roller). Never on darts, pool or anything in a pub
 - [x] Dates can be taken to an arcade, and you play the machines together
+
+## For the update AFTER 0.0.23 (asked for 30 Dec)
+- [ ] The game starts with the player in their work uniform; uniform on at work, changed out of after the shift
+- [ ] Walking in through your own front door: a prompt to get changed (pyjamas, normal clothes); the same prompt on getting out of the shower
+- [ ] Pyjamas for both leads
+- [ ] Clothes get dirty and need washing: at a launderette, or at home with a washing machine and a dryer (white goods or second-hand shops)

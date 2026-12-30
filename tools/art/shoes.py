@@ -2,7 +2,7 @@
 Colours: 6 the shoe, 7 its accent, 2 white, 3 near black, 4 metal.  Used by wearpack.py"""
 from tailor import *; from skimage.measure import marching_cubes; from scipy.sparse import coo_matrix; import trimesh
 SHOE, ACC, BLK = 6, 7, 3; CW, CH = 508, 318; PX = CW / .32; NAMES_ = ['trainers', 'hightops', 'boots', 'smart', 'sliders']
-HERS = {'court': ('smart', .056), 'heelboots': ('boots', .046), 'strappy': ('smart', .050), 'flipflop': ('smart', 0.)} # her heels: which drawing they borrow, how high they stand; the foot tips forward inside them, and the game lifts her by the same amount
+HERS = {'court': ('smart', .056), 'heelboots': ('boots', .046), 'strappy': ('smart', .050), 'flipflop': ('smart', 0.), 'barefoot': ('smart', 0.)} # her heels: which drawing they borrow, how high they stand; the foot tips forward inside them, and the game lifts her by the same amount
 CELL = {n: (2 + (i % 2) * 512, 2 + (i // 2) * 322) for i, n in enumerate(NAMES_)}; CELL.update({n: CELL[b] for n, (b, _) in HERS.items()})
 P2 = lambda *q: [(z + .10, .20 - y) for z, y in q] # z forward from the ankle, y up
 def drawing(n):
@@ -35,7 +35,10 @@ def drawing(n):
 def art(): im = Image.new('RGB', (S, S), (0, 128, 0)); [im.paste(drawing(n), CELL[n]) for n in NAMES_]; return im
 def cap(X, Y, Z, a, b, ra, rb, sx=1.): a, b = R(*a), R(*b); ab = b - a; px, py, pz = (X - a[0]) / sx, Y - a[1], Z - a[2]; t = np.clip((px * ab[0] / sx + py * ab[1] + pz * ab[2]) / (ab @ ab), 0, 1); return np.sqrt((px - ab[0] * t / sx) ** 2 + (py - ab[1] * t) ** 2 + (pz - ab[2] * t) ** 2) - (ra + (rb - ra) * t)
 def un(a, b, k): q = np.clip(.5 + .5 * (b - a) / k, 0, 1); return b * (1 - q) + a * q - k * q * (1 - q)
-TOES = [((-.0235, .0280, .098), (-.0215, .0262, .143), .0125, .0112), ((-.0070, .0265, .104), (-.0040, .0240, .1475), .0088, .0080), ((.0068, .0255, .102), (.0098, .0234, .1405), .0084, .0076), ((.0190, .0245, .096), (.0222, .0228, .1295), .0080, .0072), ((.0300, .0238, .086), (.0335, .0224, .1155), .0078, .0070)] # big toe first: root, tip, how thick
+TOES = [((-.0190, .0250, .080), (-.0170, .0248, .1218), .0100, .0092), ((-.0040, .0250, .084), (-.0018, .0222, .1238), .0072, .0063), ((.0078, .0240, .082), (.0100, .0216, .1172), .0068, .0059), ((.0180, .0230, .077), (.0205, .0211, .1084), .0064, .0055), ((.0262, .0220, .070), (.0286, .0208, .0972), .0060, .0053)] # big toe first: root, tip, how thick
+FOOT = R(#  z    middle  half as wide  top  underneath: a foot .195 long; a third as high at the instep, a fifth at the ball
+    (-.0640, .0000, .0090, .0400, .0290), (-.0610, .0000, .0165, .0520, .0215), (-.0550, .0000, .0212, .0620, .0168), (-.0460, .0000, .0240, .0740, .0155), (-.0300, .0000, .0246, .0880, .0155), (-.0050, .0008, .0238, .0960, .0155), (.0180, .0020, .0236, .0900, .0155), (.0335, .0030, .0246, .0775, .0155),
+    (.0530, .0036, .0278, .0630, .0155), (.0725, .0036, .0312, .0500, .0155), (.0860, .0036, .0308, .0410, .0155), (.0960, .0034, .0280, .0345, .0160), (.1040, .0030, .0210, .0280, .0180))
 def last(n, h): # signed distance to the upper, on a grid
     X, Y, Z = np.meshgrid(np.arange(-.078, .078, h), np.arange(-.006, .215 if n != 'bare' else .13, h), np.arange(-.112, .222, h), indexing='ij'); C = lambda *a, **k: cap(X, Y, Z, *a, **k)
     if n in ('trainers', 'sliders'):
@@ -46,10 +49,14 @@ def last(n, h): # signed distance to the upper, on a grid
         g_ = 0. if n == 'court' else -.0032; q = C((0, .052, -.028), (0, .040, .020), .0365, .0350, .90); q = un(q, C((0, .047, .026), (.004, .026, .150), .0350, .0190, 1.12), .05)
         if n == 'foot': q = un(q + .0052, C((0, .060, -.012), (0, .15, -.006), .0300, .0290, .92), .035); return np.maximum(np.maximum(q, .019 - Y), Y - .116), None
         q = un(q, C((0, .040, -.026), (0, .072, -.022), .0375, .0365, .92), .02); return np.maximum(np.maximum(q, .012 - Y), Y - (.030 + .030 * ss(-.018, -.050, Z) + .030 * ss(.082, .112, Z))), None
-    if n == 'bare': # a whole foot with its toes
-        q = C((0, .054, -.028), (0, .044, .020), .0350, .0335, .90); q = un(q, C((0, .047, .026), (.002, .0290, .100), .0335, .0165, 1.52), .05); q = un(q, C((0, .060, -.012), (0, .15, -.006), .0295, .0285, .92), .035); t = None
-        for a, b, r0, r1 in TOES: w = C(a, b, r0, r1); t = w if t is None else np.minimum(t, w)
-        return np.maximum(np.maximum(un(q, t, .008), .0155 - Y), Y - .116), None
+    if n == 'bare': # a whole foot: slices along its length, a slim ankle, five toes
+        f = lambda k: np.interp(Z, FOOT[:, 0], FOOT[:, k]); xc, w, tp, bt = f(1), f(2), f(3), f(4); bt = bt + .0150 * np.exp(-((Z - .016) / .026) ** 2) * ss(.006, -.022, X); mid = bt + (tp - bt) * .30; up = Y > mid; px = np.abs(X - xc - np.where(up, -.0035 * np.clip((Y - mid) / (tp - mid), 0, 1) * ss(.0, .05, Z), 0)) / w; py = np.where(up, (Y - mid) / (tp - mid), (mid - Y) / (mid - bt)); e = np.where(up, 1.9, 2.8)
+        q = ((px ** e + py ** e) ** (1 / e) - 1) * np.minimum(w, tp - mid); q = np.maximum(q, np.maximum(-.0640 - Z, Z - .1040))
+        an = (np.sqrt((X / (.0282 - .10 * np.clip(Y - .102, 0, .02))) ** 2 + ((Z + .0045) / (.0306 - .10 * np.clip(Y - .102, 0, .02))) ** 2) - 1) * .0290; an = np.maximum(an, .058 - Y); q = un(q, an, .022) # the ankle
+        for x, y, z in ((-.0252, .0720, -.006), (.0248, .0660, -.012)): q = un(q, np.sqrt((X - x * .74) ** 2 + (Y - y) ** 2 + (Z - z) ** 2) - .0080, .018) # its two bones
+        t = None
+        for a, b, r0, r1 in TOES: m_ = tuple(R(*a) * .42 + R(*b) * .58 + R(0, .0016, 0)); w_ = np.minimum(C(a, m_, r0, r1 * .96), C(m_, b, r1 * .96, r1)); t = w_ if t is None else np.minimum(t, w_)
+        return np.maximum(np.maximum(un(q, t, .0060), .0155 - Y), Y - .116), None
     if n == 'smart':
         q = C((0, .054, -.026), (0, .042, .020), .0375, .0370, .92); q = un(q, C((0, .050, .026), (.003, .028, .146), .0365, .0255, 1.10), .05); q = un(q, C((0, .066, -.012), (0, .110, -.008), .0395, .0395, .93), .02); q = un(q, C((0, .074, .046), (0, .098, .050), .014, .011, 1.7), .012); return np.maximum(np.maximum(q, .014 - Y), Y - (.074 + .26 * np.clip(Z - .006, 0, .09) + .10 * np.clip(-Z - .030, 0, .05))), (.074, -.004)
     b = n in ('boots', 'heelboots'); q = C((0, .09, -.002), (0, .24, -.004), .0445 if b else .0425, .0460 if b else .0425, .93); q = un(q, C((0, .056, -.030), (0, .048, .020), .044 if b else .043, .043 if b else .042, .92), .03); q = un(q, C((0, .056, .030), (.004, .036 if b else .033, .128), .0435 if b else .042, .0405 if b else .037, 1.12), .045); top = .188 if b else .146
@@ -66,12 +73,12 @@ def pair(n, sex, lod, simp):
     F = Fig(sex); sz = 1. if sex == 'male' else .915; fx = F.j[5]
     def solid(n, h=.0046):
         q, col_ = last(n, h); V, T, _, _ = marching_cubes(q, 0); return V * h + [-.078, -.006, -.112], T, col_
-    toes = n in ('strappy', 'flipflop'); V, T, collar_ = solid('bare', .0026 if not lod else .0040) if toes else solid(n); E = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]; M = coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (len(V),) * 2).tocsr(); M.data[:] = 1; dg = np.asarray(M.sum(1)).ravel()
+    toes = n in ('strappy', 'flipflop', 'barefoot'); V, T, collar_ = solid('bare', .0021 if not lod else .0040) if toes else solid(n); E = np.r_[T[:, [0, 1]], T[:, [1, 2]], T[:, [2, 0]]]; M = coo_matrix((np.ones(len(E) * 2), (np.r_[E[:, 0], E[:, 1]], np.r_[E[:, 1], E[:, 0]])), (len(V),) * 2).tocsr(); M.data[:] = 1; dg = np.asarray(M.sum(1)).ravel()
     for _ in range(3 if toes else 4): V = V * .4 + (M @ V) / dg[:, None] * .6
     ps = [] # points in shoe space: x inwards-outwards, y up, z forward; triangles, three colours, shade, drawn or not
     top = collar_[0] if collar_ else 0; ao = .72 + .28 * ss(.020, .050, V[:, 1])
     if collar_: r_ = np.hypot(V[:, 0] / .92, V[:, 2] + .008); ao = np.where((V[:, 1] > top - .004) & (r_ < .036), .30, ao)
-    if toes: ps.append((V, T, (9, 9, 9), .80 + .20 * ss(.016, .030, V[:, 1]), False, 900 if not lod else 110))
+    if toes: ps.append((V, T, (9, 9, 9), .80 + .20 * ss(.016, .030, V[:, 1]), False, 1500 if not lod else 130))
     else: ps.append((V, T, (2 if n == 'sliders' else SHOE, ACC, 2), ao, True, dict(trainers=430, hightops=470, boots=470, smart=380, sliders=330, court=420, heelboots=470)[n] if not lod else 74))
     if n == 'court': v_, t_, _ = solid('foot'); ps.append((v_, t_, (9, 9, 9), np.ones(len(v_)), False, 360 if not lod else 70))
     pts = outline(V + [0, .012 if toes else 0, 0], .0042 if n not in ('smart', 'court', 'strappy') else .0024, 52 if not lod else 18); c = pts.mean(0)
@@ -84,22 +91,22 @@ def pair(n, sex, lod, simp):
     elif n == 'boots': slab(BLK, full((.004, .02), (.004, .93), (.006, 1.0), (.020, 1.03), (.028, 1.03), (.0310, .95), (.0310, .80))); slab(BLK, ((.0, .3), (.0, .98), (.012, .98)), .0, (-.09, -.020)); lod or slab(8 if False else SHOE, ((.0265, 1.0), (.0265, 1.045), (.0290, 1.045), (.0290, 1.0)))
     elif toes:
         if n == 'strappy': slab(BLK, full((.004, .02), (.004, .95), (.005, 1.0), (.0110, 1.01), (.0145, 1.), (.0160, .97), (.0160, .30)), .003)
-        else: slab(SHOE, full((.0, .02), (.0, .96), (.002, 1.0), (.0105, 1.01), (.0145, 1.), (.0160, .97), (.0160, .30)), .004)
+        elif n == 'flipflop': slab(SHOE, full((.0, .02), (.0, .96), (.002, 1.0), (.0105, 1.01), (.0145, 1.), (.0160, .97), (.0160, .30)), .004)
         def band(zs, w, th=.0020, lim=104, lean=0.): # a strap lying on the foot: how far the skin is in every direction round this slice of it
             an = np.radians(np.linspace(-lim, lim, 15 if not lod else 7)); rows = []
             for dz, up in ((-w, .0002), (-w * .9, th), (w * .9, th), (w, .0002)):
                 P = V[np.abs(V[:, 2] - zs - dz) < .0045]; c_ = R(P[:, 0].mean(), .026); q = P[:, :2] - c_; ph = np.arctan2(q[:, 0], q[:, 1]); r = np.hypot(*q.T); rr = np.array([max(r[np.abs(ph - a) < .20].max(initial=.01), .01) for a in an]) + up; rows.append(np.c_[c_[0] + np.sin(an) * rr, np.maximum(c_[1] + np.cos(an) * rr, .012), zs + dz + lean * np.sin(an)])
             V_, T_ = gridm(np.array(rows), False); ps.append((V_, T_, (SHOE,) * 3, np.full(len(V_), 1.), False, 0))
         if n == 'strappy':
-            band(.0890, .0062); band(.0700, .0045, lean=.006); an = np.linspace(0, 2 * PI, 20 if not lod else 9, endpoint=False); rows = [] # and one round the ankle
+            band(.0740, .0056); band(.0570, .0042, lean=.005); an = np.linspace(0, 2 * PI, 20 if not lod else 9, endpoint=False); rows = [] # and one round the ankle
             for y, up in ((.0935, .0004), (.0940, .0024), (.1010, .0024), (.1015, .0004)):
-                P = V[np.abs(V[:, 1] - y) < .006]; q = P[:, [0, 2]] - [0, -.008]; ph = np.arctan2(q[:, 0], q[:, 1]); r = np.hypot(*q.T); rr = np.array([max(r[np.abs((ph - a + PI) % (2 * PI) - PI) < .25].max(initial=.028), .028) for a in an]) + up; rows.append(np.c_[np.sin(an) * rr, np.full(len(an), y), -.008 + np.cos(an) * rr])
-            V_, T_ = gridm(np.array(rows)); ps.append((V_, T_, (SHOE,) * 3, np.full(len(V_), 1.), False, 0)); P = V[(V[:, 2] < -.040) & (V[:, 1] > .018)]; hy = np.linspace(.016, .097, 7 if not lod else 3); hz = np.array([P[np.abs(P[:, 1] - y) < .008][:, 2].min() for y in hy]) - .0010; G = np.array([np.c_[np.full(4, 0.) + [-.0060, -.0055, .0055, .0060], np.full(4, y), z + R(.0025, -.0012, -.0012, .0025)] for y, z in zip(hy, hz)]); V_, T_ = gridm(G, False); ps.append((V_, T_, (SHOE,) * 3, np.full(len(V_), 1.), False, 0))
-        else:
+                P = V[np.abs(V[:, 1] - y) < .006]; q = P[:, [0, 2]] - [0, -.008]; ph = np.arctan2(q[:, 0], q[:, 1]); r = np.hypot(*q.T); rr = np.array([max(r[np.abs((ph - a + PI) % (2 * PI) - PI) < .25].max(initial=.0285), .0285) for a in an]) + up + .0016; rows.append(np.c_[np.sin(an) * rr, np.full(len(an), y), -.008 + np.cos(an) * rr])
+            V_, T_ = gridm(np.array(rows)); ps.append((V_, T_, (SHOE,) * 3, np.full(len(V_), 1.), False, 0)); P = V[(V[:, 2] < -.022) & (np.abs(V[:, 0]) < .010) & (V[:, 1] > .016)]; hy = np.linspace(.016, .097, 7 if not lod else 3); hz = np.array([P[np.abs(P[:, 1] - y) < .010][:, 2].min(initial=-.030) for y in hy]) - .0010; G = np.array([np.c_[np.full(4, 0.) + [-.0060, -.0055, .0055, .0060], np.full(4, y), z + R(.0025, -.0012, -.0012, .0025)] for y, z in zip(hy, hz)]); V_, T_ = gridm(G, False); ps.append((V_, T_, (SHOE,) * 3, np.full(len(V_), 1.), False, 0))
+        elif n == 'flipflop':
             for g_ in (1, -1): # from between the first two toes, over the top and down each side
                 path = []
                 for u in np.linspace(0, 1, 11 if not lod else 5):
-                    z = .1120 - .074 * u; a = g_ * np.radians(108) * u ** 1.05; P = V[np.abs(V[:, 2] - z) < .0045]; c_ = R(-.0140 * (1 - u) + P[:, 0].mean() * u, .026); q = P[:, :2] - c_; ph = np.arctan2(q[:, 0], q[:, 1]); r = np.hypot(*q.T); rr = r[np.abs(ph - a) < .22].max(initial=.012) + .0012; path.append([c_[0] + np.sin(a) * rr, max(c_[1] + np.cos(a) * rr, .015), z])
+                    z = .0970 - .070 * u; a = g_ * np.radians(108) * u ** 1.05 - np.radians(0); P = V[np.abs(V[:, 2] - z) < .0045]; c_ = R(-.0105 * (1 - u) + P[:, 0].mean() * u, .026); q = P[:, :2] - c_; ph = np.arctan2(q[:, 0], q[:, 1]); r = np.hypot(*q.T); rr = r[np.abs(ph - a) < .22].max(initial=.012) + .0012; path.append([c_[0] + np.sin(a) * rr, max(c_[1] + np.cos(a) * rr, .015), z])
                 path = np.array(path); path[0, 1] -= .010; path[1:-1] = path[1:-1] * .5 + (path[:-2] + path[2:]) * .25; V_, T_ = gridm(tube(path, .0046, 6 if not lod else 4, .55)); ps.append((V_, T_, (SHOE,) * 3, np.full(len(V_), 1.), False, 0))
         if not lod:
             for a, b, r0, r1 in TOES: # nails: a small curved plate on each toe; its picture is drawn by nails() in people.gdshaderinc
@@ -114,7 +121,7 @@ def pair(n, sex, lod, simp):
     else:
         slab(SHOE, full((.0, .02), (.0, .94), (.003, 1.0), (.016, 1.02), (.025, 1.01), (.0275, .95), (.0275, .60)), .006); t = np.linspace(-1, 1, 15 if not lod else 7) # the strap over the foot
         G = np.array([[(x * (.0560 - .004 * j), .018 + (.060 + .012 * j) * (1 - abs(x) ** 2.6), .102 - .062 * jj) for x in t] for j, jj in ((0, 0.), (0, .02), (.5, .5), (1, .98), (1, 1.))]); G[0] *= [.95, .96, 1]; G[-1] *= [.95, .96, 1]; V_, T_ = gridm(G, False); ps.append((V_, T_, (ACC,) * 3, np.full(len(V_), 1.), False, 0))
-    if n not in ('sliders', 'court', 'heelboots', 'strappy', 'flipflop') and not lod: # laces
+    if n not in ('sliders', 'court', 'heelboots', 'strappy', 'flipflop', 'barefoot') and not lod: # laces
         ys = dict(trainers=(.066, .074, .083, .092, .101), hightops=(.070, .083, .096, .110, .124, .137), boots=(.074, .090, .106, .122, .138, .154, .170), smart=(.064, .073, .082))[n]; front = lambda x, y: V[(np.abs(V[:, 0] - x) < .006) & (np.abs(V[:, 1] - y) < .006)][:, 2]
         for i, y in enumerate(ys):
             for g_ in (1, -1):
@@ -123,8 +130,9 @@ def pair(n, sex, lod, simp):
         ph = np.linspace(0, 2 * PI, 14 if not lod else 7, endpoint=False); y0 = top - .012; G = np.array([np.c_[np.sin(ph) * r * .92, np.full(len(ph), y), -.006 - np.cos(ph) * r * 1.04] for y, r in ((y0, .037), (top + .02, .0385), (top + .048, .0400), (top + .051, .0385), (top + .049, .034))]); V_, T_ = gridm(G); ps.append((V_, T_, (2 if n != 'smart' else BLK,) * 3, np.repeat([.45, .85, 1, 1, .5], len(ph)), False, 0))
     if collar_ and not lod: # padded edge round the opening
         ph = np.linspace(0, 2 * PI, 22); zz = -.006 - np.cos(ph) * (.043 if n != 'smart' else .040); yy = {'trainers': lambda z_: .079 + .30 * np.clip(z_ - .006, 0, .09) + .34 * np.clip(-z_ - .030, 0, .05), 'smart': lambda z_: .074 + .26 * np.clip(z_ - .006, 0, .09) + .10 * np.clip(-z_ - .030, 0, .05)}.get(n, lambda z_: top + .12 * np.clip(z_, 0, .08))(zz); rr = dict(trainers=.0400, smart=.0368, hightops=.0398, boots=.0430, heelboots=.0430)[n]; G = tube(np.c_[np.sin(ph) * rr, yy - .001, zz], .0042 if n != 'smart' else .0026, 5, 1.); V_, T_ = gridm(G); ps.append((V_, T_, (ACC if n == 'hightops' else SHOE,) * 3, np.full(len(V_), .95), False, 0))
+    if n == 'barefoot': ps = [(P - np.c_[P[:, 0] * 0, .0155 * (1 - ss(.055, .105, P[:, 1])), P[:, 0] * 0], *r) for P, *r in ps] # straight on the floor
     if n in HERS and HERS[n][1] > 0: # up on the heel: the front of the foot goes down, the ankle stays where it was
-        h = HERS[n][1] / sz; dn = lambda P: h * ss(-.030, .098, P[:, 2]) * (1 - ss(.075, .125, P[:, 1])); ps = [(P - np.c_[P[:, 0] * 0, dn(P), P[:, 0] * 0], *r) for P, *r in ps]
+        h = HERS[n][1] / sz; dn = lambda P: h * ss(-.030, .098 if not toes else .078, P[:, 2]) * (1 - ss(.075, .125, P[:, 1])); ps = [(P - np.c_[P[:, 0] * 0, dn(P), P[:, 0] * 0], *r) for P, *r in ps]
         k = ss(-.022, -.030, pts[:, 1])[:, None]; q_ = np.c_[pts[:, 0], np.minimum(pts[:, 1], -.024)]; c_ = q_.mean(0); wd = (.50, .62) if n == 'court' else (.34, .42) if n == 'strappy' else (.80, .90) # a tapering block under the heel
         G = np.array([np.c_[((q_ - c_) * [a, b] + c_ + [0, dz])[:, 0], np.full(len(q_), y), ((q_ - c_) * [a, b] + c_ + [0, dz])[:, 1]] for y, a, b, dz in ((-h, .05, .05, .004), (-h, wd[0], wd[1], .004), (-h + .004, wd[0], wd[1], .004), (-h * .45, wd[0] + .06, wd[1] + .06, .002), (.004, .92, .96, .0), (.016, .96, .98, .0), (.016, .3, .3, 0))]); V_, T_ = gridm(G); ps.append((V_, T_, (BLK if n == 'heelboots' else SHOE,) * 3, np.full(len(V_), .92), False, 0))
     o = dict(V=[], N=[], T=[], UV=[], a=[], b=[], c=[], ao=[], W=[], cut=[]); n0 = 0; X0, Y0 = CELL[n]
@@ -134,6 +142,6 @@ def pair(n, sex, lod, simp):
         if tgt: T_ = simp(V_, T_, N_, uv, tgt, .05); u = np.unique(T_); r = np.zeros(len(V_), int); r[u] = np.arange(len(u)); V_, N_, uv, T_, ao_ = V_[u], N_[u], uv[u], r[T_], np.asarray(ao_)[u]
         for k, s in ((1, 'r'), (-1, 'l')):
             t = np.radians(6 * k); f = R(np.sin(t), 0, -np.cos(t)); sd = R(-f[2], 0, f[0]) * k; B = np.stack([sd, R(0, 1, 0), f]); w_ = V_ * [sz * (.95 if sex == 'female' else 1), sz if n not in ('boots', 'hightops', 'heelboots') else 1, sz]; P = w_ @ B + R(k * fx, 0, .012); Q = N_ @ B; T2 = T_ if np.linalg.det(B) > 0 else T_[:, ::-1]
-            W = W0(len(P)); fz = ss(-.078, -.112, P[:, 2]) * .9; a = ss(.115, .160, P[:, 1]) * .62; W[:, IX['to_' + s]] = fz; W[:, IX['sh_' + s]] = a; W[:, IX['ft_' + s]] = 1 - fz - a
+            W = W0(len(P)); fz = ss(-.078, -.112, P[:, 2]) * .9; a = ss(.115, .160, P[:, 1]) * .62 if not toes else ss(.050, .092, P[:, 1]) * .5; W[:, IX['to_' + s]] = fz; W[:, IX['sh_' + s]] = a; W[:, IX['ft_' + s]] = 1 - fz - a
             o['V'].append(P); o['N'].append(Q); o['T'].append(T2 + n0); n0 += len(P); o['UV'].append(uv); [o[x].append(np.full(len(P), float(v))) for x, v in zip('abc', cl)]; o['ao'].append(ao_); o['W'].append(W); o['cut'].append(np.full(len(P), 2 + S / PX if drawn else 0.))
     return {k: np.concatenate(v) for k, v in o.items()}
