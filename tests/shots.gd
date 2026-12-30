@@ -1095,6 +1095,11 @@ func s_gig(w: World) -> void: # KEY: tune|song|joke , which , seconds in [, stre
 		await get_tree().process_frame
 	draw(true); for i in 6: await get_tree().process_frame
 func s_van(w: World) -> void: # KEY: which static van. The room inside it
-	await street(w); UI.hud.visible = false; G.s.min = 15.0 * 60.0; var b: Dictionary = Seaspray.vans(w)[int(OS.get_environment("KEY"))]; G.s.van = {id = b.id, till = 9999}; await w.go_in("home", {pos = b.door, out = b.out, name = b.addr}, b.tier, b.id); w.player.visible = false
+	await street(w); UI.hud.visible = false; G.s.min = 15.0 * 60.0; var b: Dictionary = Seaspray.vans(w)[int(OS.get_environment("KEY"))]; G.s.van = {id = b.id, till = 9999}; await w.go_in("home", {pos = b.door, out = b.out, name = b.addr}, b.tier, b.id if OS.get_environment("KEY") != "0" else -3); w.player.visible = false
 	var z := w.inside.size; var c := World.IN + Vector3(z.x * .10, 4.6, z.y * .5 + 3.6); w.live = false; w.cam_over = [Transform3D(Basis(), c).looking_at(World.IN + Vector3(0, .5, -.4)), 52.0]; draw(true)
 	for i in 8: w.inside.see(c, World.IN, 1.0); w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]; await get_tree().process_frame
+func s_club(w: World) -> void: # KEY: gig, desk, skills. A menu as it looks on the phone
+	G.s.min = 20.0 * 60.0; G.s.cash = 400.0; var k := OS.get_environment("KEY")
+	await w.go_in("clubhouse", w.town.places.clubhouse, 0, -1, false, false); (func(): if k == "gig": Gig.night(w) else: Seaspray.desk(w)).call()
+	draw(true)
+	for i in 40: await get_tree().process_frame

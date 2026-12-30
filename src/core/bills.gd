@@ -45,10 +45,11 @@ static func flat() -> Dictionary:
 static func homeless() -> bool: return int(G.s.home) < 0 and bool(flat().out)
 static func cold() -> bool: return G.MONTHS.find(G.date()[1]) in [0, 1, 2, 10, 11]
 const EMERGENCY := -5.0 # five pounds on tick, then it goes off
-static func power() -> bool: return util().dd or util().e > EMERGENCY
-static func gas() -> bool: return util().dd or util().g > EMERGENCY
+static var van := false # he is in the camper, which has its own battery and bottle
+static func power() -> bool: return van or util().dd or util().e > EMERGENCY
+static func gas() -> bool: return van or util().dd or util().g > EMERGENCY
 static func use(what: String, a: float) -> void: ## something was switched on
-	if homeless(): return
+	if homeless() or van: return
 	var u := util(); if u.dd: u.used += a; return
 	var k := "e" if what == "electric" else "g"; var was: float = u[k]; u[k] = maxf(EMERGENCY, was - a)
 	if was > 0.0 and u[k] <= 0.0: G.say("The %s meter's on emergency credit. £5, then it goes off." % what, UI.CORAL)

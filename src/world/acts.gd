@@ -49,6 +49,7 @@ func _do(act: String, d) -> void:
 		"rummage": rummage(d)
 		"snatch": await w.raid.snatch(d)
 		"car": await car(d)
+		"camper": await Seaspray.aboard(w, d)
 		"pick": await pick(d)
 		"rob": rob(d)
 		"mug": mug(d)
@@ -361,7 +362,7 @@ func sleep(item: String) -> void:
 	for f in w.inside.get("layout"): cosy += DB.FURN[f[0]][5]
 	if not Bills.power() and Bills.cold(): cosy *= .4
 	Bills.asleep = true; Bills.night(); await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); Bills.asleep = false; if i != 2 and Bills.power(): G.s.batt = 100.0
-	G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()]); await evicted()
+	G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()]); await evicted(); await Seaspray.warden(w, m)
 ## The morning the locks get changed
 func evicted() -> void:
 	if not Bills.homeless() or w.inside == null or w.in_key != "home" or w.in_home != -2: return

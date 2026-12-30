@@ -25,3 +25,30 @@ static func sales(w: World) -> void:
 	if not await UI.yes("Buy number %s?" % str(b.addr).get_slice(" ", 0), "%s, all in. It comes with everything you can see." % G.gbp(b.price), "BUY IT", "NOT YET", UI.TEAL): return
 	if not G.buy_home(b, false): return
 	await UI.splash("It's yours", b.addr, UI.TEAL, 1.8)
+
+# ------------------------------------------------------------ living in the back of a camper
+static func aboard(w: World, c: Car) -> void:
+	var s := c.global_basis.x.normalized(); s.y = 0.0; var side: float = c.spec[1] * .5 + .75; var p := c.global_position + s * side
+	if not _clear(w, p): s = -s; p = c.global_position + s * side
+	if not _clear(w, p): s = c.global_basis.z.normalized(); p = c.global_position + s * (c.spec[0] * .5 + .8)
+	p.y = Town.height(p.x, p.z); await w.go_in("home", {pos = p, out = s, name = "The camper"}, 0, -3)
+static func _clear(w: World, p: Vector3) -> bool:
+	var q := PhysicsShapeQueryParameters3D.new(); var sh := CylinderShape3D.new(); sh.radius = .3; sh.height = 1.1; q.shape = sh; q.collision_mask = 1; q.transform.origin = Vector3(p.x, Town.height(p.x, p.z) + 1.0, p.z); return w.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+static func pitched(p: Vector3) -> bool: return Rect2(-62, 847, 53, 29).has_point(Vector2(p.x, p.z))
+## The morning after: a pitch costs a little, a street is free until somebody knocks
+static func warden(w: World, m: float) -> void:
+	if w.in_home != -3 or m < 150.0: return
+	var p: Vector3 = w.in_place.pos
+	if pitched(p):
+		if G.can_pay(12.0): G.pay(12.0); UI.toast("Seaspray had £12 off you for the pitch. Hot showers included.", UI.TEAL); G.s.needs.hygiene = minf(100.0, G.s.needs.hygiene + 35.0)
+		else: UI.toast("You left before anybody came round for the £12.", UI.CORAL)
+		return
+	if absf(p.z) > 330.0 and p.z < 640.0 or randf() > .28: return
+	Au.play("knock"); await UI.talk("WARDEN", ["Morning. You can't sleep here. There's a sign. It's behind that tree.", "I'm supposed to do you for thirty-five pounds."], {col = Color("d9a441")})
+	var i := await UI.menu("The warden", [{t = "PAY IT", right = G.gbp(35.0), off = not G.can_pay(35.0)}, {t = "TALK THEM ROUND", sub = "Charm helps"}, {t = "\"MOVING NOW\"", sub = "They write it down for next time"}], {hue = UI.NAVY.lightened(.25)})
+	if i == 0: G.pay(35.0); UI.toast("Paid. They hope you have a nice day.")
+	elif i == 1 and randf() < .3 + G.lvl("charisma") * .02: G.add_xp("charisma", 40); UI.toast("\"Go on. I had one of these. Best summer of my life.\"", UI.TEAL)
+	else:
+		G.s.flags.warden = int(G.s.flags.get("warden", 0)) + 1
+		if int(G.s.flags.warden) >= 3: G.s.flags.warden = 0; G.pay(minf(70.0, G.s.cash + G.s.bank)); UI.toast("Third time. £70, posted through the window.", UI.CORAL)
+		else: UI.toast("They've written your number plate down.", UI.CORAL)

@@ -2,7 +2,7 @@ class_name Plan
 extends RefCounted
 ## Draws up a home from its number: how many rooms, who has money, which wall the telly goes on. Same number, same home, every time.
 ## Furniture is chosen by wealth (0 tat, 1 plain, 2 cosy, 3 smart, 4 rich) so a palace never turns up in a bedsit.
-const MESH := {pusher10 = "pusher", bed1 = "bed_s", bed2 = "bed_d", bed3 = "bed_k", sofa = "sofa_2", sofa2 = "sofa_l", tv1 = "tv_crt", tv2 = "tv_big", console = "arcade", shelf = "shelf_bk", bath = "bath_c", plant = "plant_l", lamp = "lamp_f", rug = "rug_f", table = "table_m", kitchen = "*kitchen", kitchen_s = "*kitchen_s", kitchen_f = "*kitchen_f", kitchen_m = "*kitchen_m", kitchen2 = "*kitchen2"}
+const MESH := {kitchen_c = "campg", clad_c = "campw", pusher10 = "pusher", bed1 = "bed_s", bed2 = "bed_d", bed3 = "bed_k", sofa = "sofa_2", sofa2 = "sofa_l", tv1 = "tv_crt", tv2 = "tv_big", console = "arcade", shelf = "shelf_bk", bath = "bath_c", plant = "plant_l", lamp = "lamp_f", rug = "rug_f", table = "table_m", kitchen = "*kitchen", kitchen_s = "*kitchen_s", kitchen_f = "*kitchen_f", kitchen_m = "*kitchen_m", kitchen2 = "*kitchen2"}
 const KITS := {kitchen_f = [["fridge_o", -.81], ["k_micro", -.19], ["k_sink", .62]], kitchen_s = [["fridge_o", -.81], ["k_hob", -.19], ["k_sink", .62]], kitchen = [["fridge_o", -1.12], ["k_hob", -.49], ["k_sink", .32], ["k_unit", 1.13]], kitchen_m = [["fridge_t", -1.71], ["k_unit2", -1.07], ["k_sink", -.26], ["k_hob", .55], ["k_unit", 1.16], ["k_wash", 1.77]], kitchen2 = [["fridge_us", -1.72], ["k_unit", -.90], ["k_hob", -.29], ["k_sink", .52], ["k_unit2", 1.33], ["k_open", 1.94]]}
 const SIZE := [[6.8, 6.4], [8.2, 7.0], [9.2, 7.8], [10.6, 8.6], [12.6, 9.8], [16.6, 12.4], [11.6, 10.2]]
 const N := 0; const E := 1; const S := 2; const W := 3
@@ -53,6 +53,7 @@ var size := Vector2(7, 6); var rooms := []; var doors := []; var lay := []; var 
 var r := RandomNumberGenerator.new(); var folk := ""; var like := ""; var like2 := ""; var fussy := true
 
 static func home(tier: int, id: int, who := "") -> Plan:
+	if id == -3: var c := Plan.new(); c._camper(); return c
 	var best: Plan = null
 	for go in 40:
 		var p := Plan.new(); p._home(tier, id, who, go)
@@ -71,6 +72,13 @@ static func bare() -> Array:
 		elif k == "kitchen_s": o.append(["kitchen_f", it[1], it[2], it[3]]) # no cooker: a microwave, a toaster and an old fridge freezer
 		elif need in ["cook", "hygiene"] or k in ["toilet", "loo", "wc", "basin", "boxes", "lamp_c", "heap", "rubbish", "plant_x"]: o.append(it.duplicate())
 	return o
+## The back of a camper van: one thin room, a bed across the end, a sink, a hob and a table that is also everything else
+func _camper() -> void:
+	r.seed = 77; cls = 1; like = "stars"; like2 = "books"; size = Vector2(5.2, 2.7); var P: Array = PAL[0]
+	for q in PAL: if q[0] <= 1 and q[1] >= 1: P = q
+	pal = {c = P[2], living = [0, "eee2c9", "000000"], bed = P[4], kitchen = P[5], bath = P[6], f_living = [20, "b5834e", "000000"], f_bed = P[8], f_kitchen = P[9], f_bath = P[10]}
+	rooms = [_room("studio", Rect2(-2.6, -1.35, 5.2, 2.7))]; var R: Dictionary = rooms[0]; R.ext = [true, true, true, true]; R.used.append(Rect2(-.6, .35, 1.2, 1.0)); R.hi[S].append([-.8, .8]); R.gaps[S].append([-.62, .62])
+	lay = [["clad_c", -2.53, 0.0, 90], ["bed2", -1.44, -.22, 90], ["kitchen_c", .30, -1.03, 0], ["sofa", 2.08, .02, 270], ["rug_r", .55, .15, 0]]; win.append([0, N, "window_b", -1.62]); win.append([0, E, "window_b", .0]); pic(R, "hooks", [S], -1.5)
 func _whole() -> bool: # somewhere to sleep, wash, cook and sit about
 	var n := {}
 	for it in lay: if DB.FURN.has(it[0]): n[DB.FURN[it[0]][4]] = 1

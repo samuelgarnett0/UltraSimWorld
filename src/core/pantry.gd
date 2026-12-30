@@ -41,7 +41,7 @@ static func give(d: Dictionary) -> void: var b := box(); for k in d: b[k] = int(
 static func furn() -> Array: ## what stands in the kitchen of the place you are in
 	return G.world.inside.layout.map(func(it): return it[0]) if G.world and G.world.inside else []
 static func has(tool: String, f: Array) -> bool:
-	var cooker: bool = f.any(func(k): return k in ["ck_new", "kitchen", "kitchen_s", "kitchen_m", "kitchen2"])
+	var cooker: bool = f.any(func(k): return k in ["ck_new", "kitchen", "kitchen_s", "kitchen_c", "kitchen_m", "kitchen2"])
 	match tool:
 		"hob": return cooker and Bills.gas() or "stove" in kit()
 		"oven": return cooker and Bills.gas()

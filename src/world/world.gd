@@ -539,7 +539,7 @@ static func icon_for(act: String) -> String:
 	return "study" if p[0] == "class" else ICON.get(p[0], "enter")
 func _drop_inside() -> void:
 	raid = null; if inside: inside.queue_free(); inside = null
-	hunt._shed(); town.visible = true; in_home = -1; dn.indoor = false; dazza.visible = true
+	hunt._shed(); town.visible = true; in_home = -1; Bills.van = false; dn.indoor = false; dazza.visible = true
 func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true, who := -1) -> void:
 	busyact = true; Crumbs.drop("going into " + key)
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
@@ -547,7 +547,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	if key == "home" and (who if who >= 0 else home) >= 0 and town.buildings[who if who >= 0 else home].kind == "static": tier = 0 # one room and a bathroom you can touch both sides of
 	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
-	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
+	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; Bills.van = home == -3; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, buses, cabs, fixer, dates, tales, camp]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	var sl: Dictionary = inside.sill() if burg and who >= 0 and town.buildings[who].has("back") else {}; in_place = pl.duplicate()
@@ -721,7 +721,10 @@ func _context() -> void:
 		if o.is_empty():
 			var bk := acts.doors.near_back(pp); if not bk.is_empty(): o.append(["BACK WINDOW" if bk[1] == "win" else "BACK DOOR", "backwin" if bk[1] == "win" else "backdoor", bk[0], UI.CORAL])
 		if o.is_empty(): # your own car, or one you hold the key to
-			for c in parked + ([my_car] if my_car else []): if c.visible and c.global_position.distance_to(pp) < 3.1 and absf(c.speed) < 7 and (c == my_car or c.owned): o.append(["GET IN", "car", c, UI.ACID]); break
+			for c in parked + ([my_car] if my_car else []): if c.visible and c.global_position.distance_to(pp) < 3.1 and absf(c.speed) < 7 and (c == my_car or c.owned):
+				o.append(["GET IN", "car", c, UI.ACID])
+				if c == my_car and c.type == "camper" and absf(c.speed) < .2: o.append(["IN THE BACK", "camper", c, UI.TEAL, "Bed, kettle, view"])
+				break
 		if o.is_empty() and not Motors.keys().is_empty(): var st := parking.close(pp); if st and Motors.has_key("p%d" % st.at): o.append(["UNLOCK IT", "car", st, UI.ACID, "You have the key"])
 		if o.size() < 3 and not player.sneaking and player.velocity.length() < 2.6: o.append_array(_l(Touch.ctx(self, pp)))
 		if o.size() < 3 and player.velocity.length() < 2.6: o.append_array(_l(Angling.ctx(pp)))

@@ -101,6 +101,7 @@ func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
 
 func _pal(c: Array) -> void: var o := []; for q in c: o.append(Color(q)); mat.set_shader_parameter("pal", o)
 func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
+	if who == -3: hi = 2.15
 	plan = Plan.home(tier, who, style); size = plan.size; if who == -2: plan.hang = plan.hang.filter(func(q): return not (q[2] as String).begins_with("poster") and q[2] != "clock")
 	_pal(plan.pal.c); layout = (lay if lay.size() > 0 else plan.lay).duplicate(true); if lay.size() > 0: plan._walkable(layout) # his own things, wherever he has put them
 	var night := G.is_night()
@@ -108,7 +109,7 @@ func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 		var R: Dictionary = plan.rooms[i]; var kd: String = {bed2 = "bed", kitchen = "kitchen", bath = "bath", bed = "bed"}.get(R.k, "living"); var wl: Array = plan.pal[kd]; var fl: Array = plan.pal["f_" + kd]; if R.k == "study": wl = plan.pal.bed
 		_floor(R.r, fl, R.hole)
 		for s in 4: if R.k != "studio" or R.ext[s]: _side(i, R, s, wl)
-	if tier == 0: _carve()
+	if tier == 0 and who != -3: _carve()
 	robbing = burg; _boxes(); _things(burg); _hangings(night)
 	if burg: _loot(tier)
 
@@ -368,10 +369,10 @@ func _things(burg: bool) -> void:
 				for sz: float in [-.187, .187]: # a dead screen
 					var bm := BoxMesh.new(); bm.size = Vector3(.49, .39, .006); var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = Rides._m("15181e"); add_child(mi); mi.transform = Plan.xf(it[1], it[2], it[3]) * Transform3D(Basis(), Vector3(-.05, .76, sz))
 			if k == "easel": u = ["PAINT", "relax"]
-			if whose != -1 and DB.FURN[k][4] == "cook": var fr := Plan.xf(it[1], it[2], it[3]) * Vector3(-.81 if k in ["kitchen_s", "kitchen_f"] else -1.12, 0, 0); pts.append({pos = Vector3(fr.x, 0, fr.z), label = "OPEN THE FRIDGE", act = "fridge", r = .95, room = room_at(fr), first = true})
+			if whose != -1 and DB.FURN[k][4] == "cook": var fr := Plan.xf(it[1], it[2], it[3]) * Vector3(-.24 if k == "kitchen_c" else -.81 if k in ["kitchen_s", "kitchen_f"] else -1.12, 0, 0); pts.append({pos = Vector3(fr.x, 0, fr.z), label = "OPEN THE FRIDGE", act = "fridge", r = .95, room = room_at(fr), first = true})
 			var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
 		if key == "home" and not burg and k in ["wardrobe", "wardrobe_b", "rail"]: var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = "GET CHANGED", act = "style:home", r = foot(k).x * .5 + .8, room = room_at(p)})
-	if key == "home" and not burg and whose != -1: _fixture("meter")
+	if key == "home" and not burg and whose != -1 and whose != -3: _fixture("meter")
 	if key == "home": for q in plan.clutter(layout): l.append([Street.raw("rooms", q[0]), q[1]])
 	if not l.is_empty(): _mesh(l)
 func _side_of(i: int, s: int) -> Dictionary:

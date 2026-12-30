@@ -1931,8 +1931,24 @@ func t_gig() -> void:
 	G.s.day += 1; G.s.min = 20.0 * 60.0; UI.auto = [2, .9, 0, 0, 0]; await Gig.night(w); ok(G.s.cash >= c0 + 35.0, "and pays thirty-five pounds", G.s.cash - c0)
 	# a van for the night, and one to keep
 	G.s.cash = 40000.0; UI.auto = [0, 0]; await Seaspray.desk(w); var id := int(G.s.van.id); ok(Seaspray.mine(id) and Seaspray.left() == 0, "a van for the night"); UI.auto = [1, 0]; await Seaspray.desk(w); ok(Seaspray.left() == 7, "and a week on top", Seaspray.left())
-	await w.leave() if w.has_method("leave") else null; var b_: Dictionary = w.town.buildings[id]; ok(b_.kind == "static", "it is a van"); w.acts.run("myhouse", b_); for i in 90: await get_tree().process_frame
+	await w.go_out(); var b_: Dictionary = w.town.buildings[id]; ok(b_.kind == "static", "it is a van"); w.acts.run("myhouse", b_); for i in 90: await get_tree().process_frame
 	ok(w.inside != null and w.in_home == id and w.inside.size.x < 8.0, "you can go in, and it is small", w.inside.size if w.inside else 0); ok(w.inside.layout.any(func(q): return Settle.bed(q[0])), "there is a bed")
 	G.s.day += 9; ok(not Seaspray.mine(id), "the key goes back when the week is up")
 	UI.auto = [0, 0, 0, 0]; await Seaspray.sales(w); ok(Seaspray.vans(w).any(func(q): return G.s.props.has(str(q.id))), "bought one for good"); ok(Seaspray.vans(w).size() == 13, "thirteen vans", Seaspray.vans(w).size())
 	G.s.inv.guitar = 1; G.s.busk = {}; w.dn.wet = 0.0; G.s.min = 13.0 * 60.0; var c1: float = G.s.cash; UI.auto = [0, 0, .9, 0, 0]; await Gig.busk(w); ok(G.s.cash > c1, "busking puts money in the case", G.s.cash - c1)
+
+func t_camper() -> void:
+	var lots := []
+	for i in Dealers.at: if w.parking.slots[i][2] == "camper": lots.append(Dealers.at[i])
+	ok(lots.size() == 2, "a camper for sale at both ordinary dealers", lots)
+	G.s.car = {type = "camper", col = "4fa0c4", fuel = .6, m = 0.0, mot = 40, age = 9, faults = []}; w.refresh_car(); ok(w.my_car != null and w.my_car.type == "camper", "bought one")
+	for sp in [Vector3(-40, 0, 860), Vector3(0, 0, 0)]:
+		if sp != Vector3.ZERO: sp.y = Town.height(sp.x, sp.z); w.my_car.global_position = sp + Vector3(0, .2, 0)
+		var c := w.my_car.global_position; w.place(c + w.my_car.global_basis.x * 1.9); await wait(.4); w._context(); ok(w.ctx_acts.any(func(q): return q[1] == "camper"), "a prompt for the back", w.ctx_acts.map(func(q): return q[0]))
+		await w.acts.run("camper", w.my_car); await wait(.3); ok(w.in_home == -3 and Bills.van and w.inside.size.y < 3.0, "inside the camper", [w.in_home, w.inside.size if w.inside else 0])
+		var lay: Array = w.inside.layout.map(func(q): return q[0]); ok("bed2" in lay and "kitchen_c" in lay and "sofa" in lay, "bed, sink and seat", lay); ok(w.inside.plan._walkable(), "room to get about")
+		for a in ["sleep", "cook", "relax"]: ok(w.inside.pts.any(func(q): return (q.act as String).begins_with(a)), "you can " + a, w.inside.pts.map(func(q): return q.act))
+		var g0: float = Bills.util().e; Bills.use("electric", 2.0); ok(is_equal_approx(Bills.util().e, g0), "the flat's meter stays still")
+		var cash: float = G.s.cash; var bk: float = G.s.bank; G.s.min = 23.0 * 60.0; G.s.needs.energy = 10.0; UI.auto = [0, 0, 0, 0, 0]; await w.acts.sleep("bed2"); UI.auto = []; ok(G.s.needs.energy > 60.0, "slept", G.s.needs.energy)
+		if Seaspray.pitched(c): ok(is_equal_approx(cash + bk - G.s.cash - G.s.bank, 12.0), "twelve pounds for the pitch", cash + bk - G.s.cash - G.s.bank)
+		await w.go_out(); await wait(.3); ok(w.inside == null and not Bills.van and w.player.global_position.distance_to(c) < 5.0, "back out beside it", w.player.global_position.distance_to(c))
