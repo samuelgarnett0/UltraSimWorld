@@ -1082,3 +1082,19 @@ func s_easel(w: World) -> void: # KEY: view,n or free,0 or wall,0
 		for i in 7: await go.call(0, 0, 2, 64.0, [Vector2(.12 + i * .05, .16 + .02 * sin(i)), Vector2(.15 + i * .05, .16)])
 		print("LOG marks ", e.ink.n, " strokes held ", e.ink.get_child_count(), " of ", e.strokes.size()); e.t = 9.0
 	for i in 12: await get_tree().process_frame
+
+func s_gig(w: World) -> void: # KEY: tune|song|joke , which , seconds in [, street]
+	var q := OS.get_environment("KEY").split(","); await street(w); G.s.min = 20.0 * 60.0; UI.hud.visible = false
+	if q.size() < 4: await w.go_in("clubhouse", {pos = w.town.places.clubhouse.pos, out = w.town.places.clubhouse.out, name = "x"}, 0, -1, false, false)
+	var g := Gig.new(); g.w = w; g.act = q[0]; g.where = "club" if q.size() < 4 else "street"; UI._open(g); g._start(int(q[1])); var end := float(q[2]); var T := 0.0
+	while T < end:
+		T += 1.0 / 60.0
+		if g.act == "tune": for n in g.notes: if n.hit == 0 and g.t > n.a - .01 and randf() < .9: g._tap(n.lane)
+		if g.act == "song": g.hold = true; for n in g.notes: if g.t >= n.a - .1 and g.t < n.a + n.l: g.aim = n.m + .5 * sin(T * 4.0)
+		if g.act == "joke" and g.phase == "pick" and g.pt > .5 and T < end - 1.2: g._choose(g.opts.find(1)); 
+		await get_tree().process_frame
+	draw(true); for i in 6: await get_tree().process_frame
+func s_van(w: World) -> void: # KEY: which static van. The room inside it
+	await street(w); UI.hud.visible = false; G.s.min = 15.0 * 60.0; var b: Dictionary = Seaspray.vans(w)[int(OS.get_environment("KEY"))]; G.s.van = {id = b.id, till = 9999}; await w.go_in("home", {pos = b.door, out = b.out, name = b.addr}, b.tier, b.id); w.player.visible = false
+	var z := w.inside.size; var c := World.IN + Vector3(z.x * .10, 4.6, z.y * .5 + 3.6); w.live = false; w.cam_over = [Transform3D(Basis(), c).looking_at(World.IN + Vector3(0, .5, -.4)), 52.0]; draw(true)
+	for i in 8: w.inside.see(c, World.IN, 1.0); w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]; await get_tree().process_frame

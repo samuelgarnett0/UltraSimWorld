@@ -544,6 +544,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	busyact = true; Crumbs.drop("going into " + key)
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	raid = null; if inside: inside.queue_free()
+	if key == "home" and (who if who >= 0 else home) >= 0 and town.buildings[who if who >= 0 else home].kind == "static": tier = 0 # one room and a bathroom you can touch both sides of
 	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
@@ -708,7 +709,8 @@ func _context() -> void:
 			for b in town.buildings: if (b.tier > 0 or G.s.props.has(str(b.id))) and b.kind != "flat": var d: float = b.door.distance_to(pp); if d < bd: bd = d; bb = b
 			if bb:
 				var own: bool = G.s.props.has(str(bb.id))
-				if own: o.append(["GO IN" if not G.s.props[str(bb.id)].let else "LET TO TENANTS", "myhouse", bb, UI.ACID, bb.addr])
+				if Seaspray.mine(int(bb.id)): o.append(["GO IN", "myhouse", bb, UI.ACID, "%s. Yours %s" % [bb.addr, "tonight" if Seaspray.left() < 1 else "for %d nights" % (Seaspray.left() + 1)]])
+				elif own: o.append(["GO IN" if not G.s.props[str(bb.id)].let else "LET TO TENANTS", "myhouse", bb, UI.ACID, bb.addr])
 				else:
 					if not acts.views.at_door(bb).is_empty(): o.append(["VIEW IT WITH TOBIAS", "viewing", bb, UI.ACID, bb.addr])
 					var wh := acts.doors.who(bb); var nw: String = (wh.name as String).split(" ")[0].to_upper(); o.append(["KNOCK", "knock", bb, UI.PAPER, ("%s, %s" % [nw.capitalize(), bb.addr]) if G.s.flags.has("met%d" % bb.id) else str(bb.addr)])

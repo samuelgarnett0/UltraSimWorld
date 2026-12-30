@@ -31,7 +31,7 @@ func _do(act: String, d) -> void:
 			elif G.s.home < 0: await w.go_home(); await Outfit.came_home(w)
 			else: await UI.note("Not yours any more", "Somebody else is crying in Flat 2B now. The circle of life.")
 		"myhouse":
-			if G.s.props[str(d.id)].let: await UI.note("Tenants in", "You're letting this one out. Evict them from the phone under Property if you want it back.")
+			if G.s.props.has(str(d.id)) and G.s.props[str(d.id)].let: await UI.note("Tenants in", "You're letting this one out. Evict them from the phone under Property if you want it back.")
 			else: await w.go_in("home", {pos = d.door, out = d.out, name = d.addr}, d.tier, d.id); await Outfit.came_home(w)
 		"knock": await doors.knock(d)
 		"viewing": await views.enter(d)
@@ -130,7 +130,7 @@ func _do(act: String, d) -> void:
 		"dosleep":
 			await sleep(Settle.on.item); await Settle.up(w)
 		"dotune":
-			G.add_xp("charisma", 30); G.s.needs.fun = minf(100, G.s.needs.fun + 10); await UI.pass_time("Practising the same four chords", 60, {fun = 7.0})
+			G.add_xp("music", 45); G.s.needs.fun = minf(100, G.s.needs.fun + 10); await UI.pass_time("Practising the same four chords", 60, {fun = 7.0})
 		"dorelax": await feet_up(str(d))
 		"getout": await CarDoor.get_out(w)
 		"washself":

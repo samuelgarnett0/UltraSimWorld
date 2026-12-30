@@ -114,6 +114,7 @@ F = {
  'relax': sofa, 'cook': pan, 'cash': quid, 'style': shirt, 'hair': scis, 'heal': cross, 'trophy': cupwin, 'home': house, 'deco': roller, 'biz': shop, 'music': note, 'safe': safe, 'gas': go, 'brake': stop, 'hand': hb, 'horn': horn, 'drift': drift, 'gun': gun, 'knife': knife, 'bat': bat, 'bar': bar, 'hanger': hanger, 'bike': bike, 'bell': bikebell, 'boot': boot, 'smash': smash, 'wrench': wrench, 'bus': busi, 'paper': paperi, 'fuel': fuel, 'mot': plate, 'stats': stats, 'eye': eye,
  'map': mapi, 'person': person, 'people': people2, 'cog': cog, 'pack': pack2, 'flag': flag, 'star': star, 'laptop': laptop, 'store': bagshop, 'today': sun, 'worm': worm,
  'bolt': lambda c: c.poly([(58, 4), (18, 56), (46, 56), (38, 96), (82, 40), (54, 40)], 255, 2), 'batt': lambda c: c.box(8, 28, 84, 72, 8).box(16, 36, 76, 64, 3, 0).box(84, 40, 94, 60, 3).box(20, 40, 58, 60, 2), 'tent': lambda c: c.poly([(50, 12), (96, 86), (4, 86)], 255, 2).poly([(50, 40), (66, 86), (34, 86)], 0, 1).line([(50, 14), (42, 4)], 5).line([(50, 14), (58, 4)], 5),
+ 'mic': lambda c: c.line([(20, 84), (54, 50)], 13).dot(66, 36, 22).line([(47, 40), (62, 55)], 5, 0), 'laugh': lambda c: c.dot(50, 50, 44).arc(33, 42, 8, 180, 360, 6, 0).arc(67, 42, 8, 180, 360, 6, 0).poly([(26, 56), (74, 56), (66, 74), (50, 80), (34, 74)], 0, 2),
  'hands': lambda c: c.figure((50, 24), [(50, 42), (50, 68)], [], [[(50, 44), (28, 44), (22, 16)], [(50, 44), (72, 44), (78, 16)], [(50, 68), (40, 96)], [(50, 68), (60, 96)]]),
 }
 S = 128; cols = 8; rows = -(-len(F) // cols); sheet = Image.new('L', (cols * S, rows * S), 0)

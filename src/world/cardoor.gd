@@ -1,7 +1,7 @@
 class_name CarDoor
 extends RefCounted
 ## The driver's door of any car, cut out of its bodywork the first time somebody opens it, and the getting in and out.
-const LINES := {hatch = [1.22, 2.36], city = [.96, 2.16], saloon = [1.50, 2.62], taxi = [1.50, 2.62], estate = [1.48, 2.60], police = [1.48, 2.60], sport = [1.62, 2.98], suv = [1.34, 2.48], van = [1.10, 2.10]}
+const LINES := {hatch = [1.22, 2.36], city = [.96, 2.16], saloon = [1.50, 2.62], taxi = [1.50, 2.62], estate = [1.48, 2.60], police = [1.48, 2.60], sport = [1.62, 2.98], suv = [1.34, 2.48], van = [1.10, 2.10], camper = [1.10, 2.10]}
 static var _cut := {}
 static func has(c: Car) -> bool: return LINES.has(c.type) and c.shells.size() > 0
 static func z0(c: Car) -> float: return LINES[c.type][0] - float(c.L.L) * .5

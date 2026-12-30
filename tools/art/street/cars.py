@@ -11,11 +11,11 @@ D = dict(
  sport=dict(L=4.42, W=1.90, H=1.245, fo=.86, wb=2.60, r=.340, sill=.15, low=[(0, .50), (.05, .57), (.22, .67), (.65, .785), (1.0, .815), (1.42, .835), (2.4, .845), (3.3, .915), (3.95, .985), (4.30, .985), (4.42, .93)], roof=[(1.28, .79), (1.78, 1.02), (2.18, 1.175), (2.58, 1.243), (2.98, 1.225), (3.45, 1.12), (3.92, .995), (4.10, .96)], tum=.72, doors=(1.62, 2.98, None), rail=0),
  suv=dict(L=4.68, W=1.94, H=1.72, fo=.86, wb=2.78, r=.375, sill=.30, low=[(0, .80), (.05, .90), (.16, .985), (.50, 1.055), (1.12, 1.105), (2.5, 1.115), (3.8, 1.15), (4.50, 1.165), (4.68, 1.12)], roof=[(.98, 1.08), (1.38, 1.33), (1.76, 1.58), (2.20, 1.705), (3.3, 1.70), (4.05, 1.65), (4.42, 1.42), (4.63, 1.15)], tum=.83, doors=(1.34, 2.48, 3.42), rail=1, clad=1),
  van=dict(L=5.28, W=2.02, H=2.28, fo=.90, wb=3.10, r=.345, sill=.25, low=[(0, .84), (.05, .94), (.18, 1.03), (.45, 1.12), (.86, 1.20), (1.6, 1.22), (5.10, 1.22), (5.28, 1.20)], roof=[(.74, 1.17), (1.12, 1.56), (1.50, 1.95), (1.92, 2.22), (2.45, 2.28), (5.0, 2.27), (5.24, 2.24)], tum=.92, doors=(1.10, 2.10, None), rail=0, box=1))
-D['police'] = dict(D['estate'], livery='police'); D['taxi'] = dict(D['saloon'], livery='taxi')
+D['camper'] = dict(D['van'], camper=1); D['police'] = dict(D['estate'], livery='police'); D['taxi'] = dict(D['saloon'], livery='taxi')
 def smooth(a, b, x): t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 class Body:
     def __init__(s, n, d):
-        s.n, s.d = n, d; s.__dict__.update({k: d[k] for k in ('L', 'W', 'H', 'fo', 'wb', 'r', 'sill', 'tum')}); s.low = PC(*zip(*d['low'])); s.roof = PC(*zip(*d['roof'])); s.q0, s.q1 = d['roof'][0][0], d['roof'][-1][0]; s.box = d.get('box', 0); s.ax = (s.fo, s.fo + s.wb); s.ra = s.r + (.062 if not d.get('clad') else .075)
+        s.n, s.d = 'van' if d.get('camper') else n, d; s.camper = d.get('camper', 0); s.__dict__.update({k: d[k] for k in ('L', 'W', 'H', 'fo', 'wb', 'r', 'sill', 'tum')}); s.low = PC(*zip(*d['low'])); s.roof = PC(*zip(*d['roof'])); s.q0, s.q1 = d['roof'][0][0], d['roof'][-1][0]; s.box = d.get('box', 0); s.ax = (s.fo, s.fo + s.wb); s.ra = s.r + (.062 if not d.get('clad') else .075)
         t = np.linspace(s.q0, s.q1, 600); s.aq = t; s.al = np.r_[0, np.cumsum(np.hypot(np.diff(t), np.diff(s.roof(t))))]
     def w(s, q): L = s.L; f = 1 - .165 * (1 - np.clip(q / .75, 0, 1)) ** 2.4; b = 1 - (.115 if not s.box else .03) * (1 - np.clip((L - q) / .62, 0, 1)) ** 2.4; return s.W / 2 * f * b
     def wg(s, q): return s.w(q) * (.965 - (0 if s.box else .105) * smooth(s.q1 - .42, s.q1, q) - .075 * (1 - smooth(s.q0, s.q0 + .45, q))) # the glasshouse draws in towards the tail
@@ -75,6 +75,12 @@ def paint(b, s):
     for x in xs[1:]: hy = T(x) - .165; s.poly('side', SY(rnd([(x - .235, hy - .016), (x - .065, hy - .016), (x - .065, hy + .016), (x - .235, hy + .016)], .015)), '0c0d10', None, 90); s.line('side', SY([(x - .235, hy + .010), (x - .07, hy + .010)]), .020, 'e6e9ec', 90)
     fx = L - .62 if not b.box else 2.35; s.line('side', SY([(fx + np.cos(a) * .075, T(fx) - .23 + np.sin(a) * .075) for a in t(0, 2 * np.pi, 30)]), .005)
     if b.box: s.line('side', SY([(2.18, 1.55), (4.9, 1.55)]), .010, '000000', 120); s.line('side', SY([(3.45, 2.12), (3.45, yb + .02)]), .0065); s.line('side', SY([(2.16, 2.12), (3.45, 2.12)]), .0065); [s.line('side', SY([(a, 1.30), (c, 1.30), (c, 2.06), (a, 2.06), (a, 1.30)]), .012, '000000', 60) for a, c in ((2.32, 3.30), (3.62, 5.0))]
+    if b.camper: # cream above, a stripe that dips at the front, and proper windows with curtains
+        CR = 'efe6d0'; s.poly('side', SY([(2.08, 1.24), (L + .02, 1.24), (L + .02, 2.40), (2.08, 2.40)]), CR); s.poly('side', SY([(.95, 1.02), (2.08, 1.13), (L + .02, 1.13), (L + .02, 1.20), (2.08, 1.20), (.95, 1.09)]), CR)
+        for a, c in ((2.36, 3.28), (3.66, 4.94)):
+            s.poly('side', SY(rnd([(a - .05, 1.33), (c + .05, 1.33), (c + .05, 2.05), (a - .05, 2.05)], .09)), '1b2127'); s.poly('side', SY(rnd([(a, 1.38), (c, 1.38), (c, 2.00), (a, 2.00)], .06)), '4d6675')
+            [s.poly('side', SY([(x0, 1.39), (x1, 1.39), (x1 + .02 * k, 1.99), (x0, 1.99)]), 'd98a5a') for x0, x1, k in ((a + .02, a + .17, 1), (c - .17, c - .02, -1))]; s.poly('side', SY([(a + .30, 1.39), (a + .40, 1.39), (a + .62, 1.99), (a + .52, 1.99)]), '87a3b2')
+        s.line('side', SY([(3.45, 2.16), (3.45, .60)]), .0065)
     # bumper joints
     for a, c in ((.0, b.ax[0] - b.ra - .02), (b.ax[1] + b.ra + .02, L)): s.line('side', SY([(max(a, .20) if a == 0 else a, .60 + .06 * clad), (c if a == 0 else c - .16, .60 + .06 * clad + (0 if a == 0 else .04))]), .0055)
     # side glass: one daylight opening cut by pillars
@@ -126,7 +132,7 @@ def paint(b, s):
     s.poly('rear', R_(rnd([(0, tl[0] - .165 if not b.box else .64), (.30, tl[0] - .165 if not b.box else .64), (.32, tl[0] - .02 if not b.box else .79), (0, tl[0] - .02 if not b.box else .79)], .02)), '000000', None, 70); s.poly('rear', R_([(np.cos(a) * .036, tl[1] - .055 + np.sin(a) * .036) for a in t(0, 2 * np.pi, 24)]), 'cdd3d8') if not b.box else None
     # lettering
     f = ImageFont.truetype(FN, 150); s.word = {}; x = 0
-    for k, tx, bg, fg in {'police': [('w', 'POLICE', '2456a8', 'f4f6f8')], 'taxi': [('w', 'HARBOUR CABS', '22262c', 'f0c64a')], 'van': [('w', 'COASTLINE JOINERY', '2f5673', 'f2f1ec')]}.get(b.n, []):
+    for k, tx, bg, fg in {'police': [('w', 'POLICE', '2456a8', 'f4f6f8')], 'taxi': [('w', 'HARBOUR CABS', '22262c', 'f0c64a')], 'van': [('w', 'COASTLINE JOINERY', '2f5673', 'f2f1ec')]}.get(b.n if not b.camper else '', []):
         wd = int(s.dc.textlength(tx, font=f)) + 70; s.dc.rectangle([x, 2048 - 190, x + wd, 2047], fill=(*[int(v * 255) for v in rgb(bg)], 255)); s.dc.text((x + 35, 2048 - 178), tx, font=f, fill=(*[int(v * 255) for v in rgb(fg)], 255)); s.word = (x / 4096, (2048 - 188) / 2048, wd / 4096, 186 / 2048, wd / 190); x += wd + 10
 def shell(b, s, lod): # returns V, N, UV, F with chart uvs
     nq, m, gq, gm = ((52, 13, 34, 13), (16, 5, 11, 5))[lod]; L = b.L; V, F, U = [], [], []
@@ -194,6 +200,9 @@ def parts(b, s, lod):
     [seat(sg * W * .42, fs, .50) for sg in (1, -1)]
     if not b.box and b.n != 'sport': q2 = min(fs + .92, b.ax[1] + .02); m.box((0, sy + .05, Z(q2)), (b.W * .72, .17, .48), sc, .05); m.push(0, sy + .36, Z(q2 + .28), 0, 18); m.box((0, 0, 0), (b.W * .72, .56, .13), sc, .05); [m.box((x, .33, 0), (.24, .13, .08), sc, .03) for x in (-.42, 0, .42)]; m.pop(); m.box((0, float(min(b.low(b.q1 - .05), b.low(b.q1 - .45))) - .085, Z(b.q1 - .32)), (b.W * .66, .03, .36), '24272d', .01)
     if b.box: m.box((0, 1.18, Z(2.12)), (b.W * .84, 1.8, .05), '2a2d33', 0)
+    if b.camper: # pop-up roof, awning rolled on the side, a ladder and a spare wheel on the back
+        m.kind = 2; m.box((0, b.H + .07, Z(3.35)), (1.52, .15, 2.55), 'efe6d0', .05); m.box((0, b.H + .02, Z(3.35)), (1.60, .05, 2.66), '2a2d33', .01); m.box((0, b.H + .17, Z(3.9)), (.52, .06, .52), '9fb2bc', .02); m.tube([(-b.W / 2 + .02, 2.17, Z(2.25)), (-b.W / 2 + .02, 2.17, Z(4.95))], .055, 'd9d4c8', 7)
+        zb = Z(b.L) + .05 * np.sign(Z(b.L)); [m.tube([(x, .75, zb), (x, 2.20, zb)], .016, 'a9b0b5', 5) for x in (.46, .76)]; [m.tube([(.46, y, zb), (.76, y, zb)], .012, 'a9b0b5', 4) for y in (.9, 1.2, 1.5, 1.8, 2.1)]; m.lathe([(0, -.09), (.22, -.09), (.31, -.06), (.31, .06), (.22, .09), (0, .09)], '2b2d30', 18, (-.38, 1.22, zb + .06 * np.sign(zb)), True, 2)
     return m
 def wheel(kind, lod=0): # radius 1 m scaled later: tyre .33, axle along X, outside +X
     m = Mesh(4); R = .33; n = 28; w = .105; m.kind = 4; rim = {'steel': .205, 'alloy': .225, 'sport': .245, 'tall': .225, 'van': .205}[kind]

@@ -31,6 +31,7 @@ static func fit(place: String, seed_: int, nth: int) -> Array:
 		"casino": return [["pigs"], tide, ["noon"], ["fryup"], ["rock", "temple", "smuggler"], ["marge"], ["barry"], ["gull"], ["fryup", "locker"], ["binday", "orders", "geezer"], ["rock"], ["trawl"], salt, ["smuggler"], ["temple"], ["vpoker"], ["vroul", "vbj"], ["keno", "bingo"], ["vbj", "vpoker", "vroul"]][o % 19]
 		"vip": return ["fryup", "noon", "barry", "pigs", "marge", "rock", "gull", "trawl", "temple", "smuggler", "locker"]
 		"bookies": return [["vroul", "vbj"], salt, ["fryup", "marge", "pigs", "trawl"], ["vroul", "vbj", "vpoker"], ["rock", "temple"]][o % 5]
+		"clubhouse": return [["bingo"], ["keno"], ["pigs"], ["mackerel"], ["bingo"], ["fryup"], ["marge", "gull"], ["orders"]][nth % 8]
 		"arcade": return [["mackerel"], ["pigs"], ["fryup"], ["binday"], ["rat"], ["orders"], ["marge", "gull", "trawl"], ["handbag"], ["noon"], ["bingo", "keno"], ["rock"], ["tins"], ["geezer"], ["barry"], ["locker"]][o % 15]
 		"pub", "club", "bar": return [["orders"], ["quiz"], ["handbag"], ["marge", "pigs"], ["mackerel"], ["quiz"], ["fryup", "noon", "barry"], ["binday", "geezer", "tins"]][o % 8]
 	return [one[o % 8]]

@@ -1899,3 +1899,40 @@ func t_league() -> void: ## four leagues that agree with themselves
 	G.s.day += (7 - G.weekday()) % 7 + 5; G.s.min = 540.0; G.s.needs.energy = 90.0; var b0: float = G.s.bank; UI.auto = [.8, 0, 0, 0, 0, 0]; await Shifts.cover(w, 0); UI.auto = []; ok(G.s.bank > b0 + 25.0 and int(G.s.flags.agency) == int(G.s.day), "a covered shift pays", G.s.bank - b0)
 	ok(w.buses.next_word() != "", "the nearest stop knows its bus", w.buses.next_word())
 	for q in Phone.STORE: ok(Handset.APP.has(q[1]), "an icon of its own", q[1])
+
+func t_gig() -> void:
+	var play_ := func(k: String, which: int, how: String) -> float:
+		var g := Gig.new(); g.w = w; g.act = k; g.where = "home"; UI._open(g); g._start(which); g.set_process(false); var got := []; g.done.connect(func(v): got.append(v)); var guard_ := 0
+		while not g.over and guard_ < 9000:
+			guard_ += 1; g._process(1.0 / 60.0)
+			if how == "good":
+				if k == "tune":
+					for n in g.notes:
+						if n.hit == 0 and g.t >= n.a - .01: g._tap(n.lane)
+				elif k == "song":
+					g.hold = true
+					for n in g.notes:
+						if g.t >= n.a - .08 and g.t < n.a + n.l: g.aim = n.m
+				elif g.phase == "pick" and g.pt > .4: g._choose(g.opts.find(1))
+				elif g.phase == "wait" and g.pt >= g.sweet:
+					var e := InputEventMouseButton.new(); e.pressed = true; g._gui_input(e)
+			elif how == "mash" and k == "tune" and guard_ % 5 == 0: g._tap(guard_ / 5 % 4)
+		var sc: float = g.score / g.most; g._leave(); return sc
+	G.s.min = 20.0 * 60.0; await w.go_in("clubhouse", w.town.places.clubhouse, 0, -1, false, false)
+	ok(w.inside.layout.any(func(q): return q[0] == "cstage"), "the clubhouse has a stage"); ok(w.inside.pts.any(func(q): return q.act == "gig") and w.inside.pts.any(func(q): return q.act == "seaspray"), "prompts for the stage and the desk")
+	for i in Gig.TUNES.size(): G.s.xp.music = G.xp_for(12); G.s.xp.singing = G.xp_for(12); var a: float = play_.call("tune", i, "good"); var b: float = play_.call("song", i, "good"); ok(a > .9 and b > .85, "%s can be played and sung well" % Gig.TUNES[i][0], [a, b])
+	G.s.xp.music = 0.0; var none: float = play_.call("tune", 0, "none"); var mash: float = play_.call("tune", 0, "mash"); ok(none < .05, "doing nothing scores nothing", none); ok(mash < .55, "mashing does not work", mash)
+	var jg: float = play_.call("joke", 0, "good"); var jn: float = play_.call("joke", 0, "none"); ok(jg > .9 and jn < .05, "jokes: right line and right pause", [jg, jn])
+	for j in Gig.JOKES + Gig.HECKLES: ok(j.size() == 4, "four parts to a joke", j)
+	ok(w.player.collision_layer != 0, "the player is solid again afterwards")
+	# the ladder
+	var s := Gig.state(); var m0: float = G.s.cash; for i in 3: G.s.day += 1; G.s.min = 20.0 * 60.0; UI.auto = [2, .9, 0, 0, 0]; await Gig.night(w)
+	ok(int(s.n) == 3 and int(s.rung) == 1, "three good nights and Des pays", [s.n, s.rung, s.good]); ok(Gig.fame() > 4.0, "people have heard of you", Gig.fame()); var c0: float = G.s.cash; UI.auto = [2, .9, 0, 0, 0]; await Gig.night(w); ok(is_equal_approx(G.s.cash, c0), "one a night")
+	G.s.day += 1; G.s.min = 20.0 * 60.0; UI.auto = [2, .9, 0, 0, 0]; await Gig.night(w); ok(G.s.cash >= c0 + 35.0, "and pays thirty-five pounds", G.s.cash - c0)
+	# a van for the night, and one to keep
+	G.s.cash = 40000.0; UI.auto = [0, 0]; await Seaspray.desk(w); var id := int(G.s.van.id); ok(Seaspray.mine(id) and Seaspray.left() == 0, "a van for the night"); UI.auto = [1, 0]; await Seaspray.desk(w); ok(Seaspray.left() == 7, "and a week on top", Seaspray.left())
+	await w.leave() if w.has_method("leave") else null; var b_: Dictionary = w.town.buildings[id]; ok(b_.kind == "static", "it is a van"); w.acts.run("myhouse", b_); for i in 90: await get_tree().process_frame
+	ok(w.inside != null and w.in_home == id and w.inside.size.x < 8.0, "you can go in, and it is small", w.inside.size if w.inside else 0); ok(w.inside.layout.any(func(q): return Settle.bed(q[0])), "there is a bed")
+	G.s.day += 9; ok(not Seaspray.mine(id), "the key goes back when the week is up")
+	UI.auto = [0, 0, 0, 0]; await Seaspray.sales(w); ok(Seaspray.vans(w).any(func(q): return G.s.props.has(str(q.id))), "bought one for good"); ok(Seaspray.vans(w).size() == 13, "thirteen vans", Seaspray.vans(w).size())
+	G.s.inv.guitar = 1; G.s.busk = {}; w.dn.wet = 0.0; G.s.min = 13.0 * 60.0; var c1: float = G.s.cash; UI.auto = [0, 0, .9, 0, 0]; await Gig.busk(w); ok(G.s.cash > c1, "busking puts money in the case", G.s.cash - c1)

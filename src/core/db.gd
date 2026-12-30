@@ -3,7 +3,7 @@ extends RefCounted
 ## Static game data. Mechanics read these tables directly, so the skill guide can never disagree with the game.
 
 const SKILLS := {
-	academics = ["Academics", "mind", "19d3c5"], tech = ["Tech", "mind", "3f9bff"], business = ["Business", "mind", "ffe11a"], law = ["Law", "mind", "c9a0ff"], charisma = ["Charisma", "mind", "ff9ecb"], medicine = ["Medicine", "mind", "7bffd0"], art = ["Art", "mind", "c25a82"], ball = ["Ball Knowledge", "mind", "6fae4b"],
+	academics = ["Academics", "mind", "19d3c5"], tech = ["Tech", "mind", "3f9bff"], business = ["Business", "mind", "ffe11a"], law = ["Law", "mind", "c9a0ff"], charisma = ["Charisma", "mind", "ff9ecb"], medicine = ["Medicine", "mind", "7bffd0"], art = ["Art", "mind", "c25a82"], ball = ["Ball Knowledge", "mind", "6fae4b"], music = ["Instruments", "mind", "3f8fd0"], singing = ["Singing", "mind", "c2508a"], comedy = ["Comedy", "mind", "e0a030"], stage = ["Performance", "mind", "7f7ae0"],
 	repair = ["Repair", "body", "d9a35c"], fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], fishing = ["Fishing", "body", "4fb3d9"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
 	brawling = ["Brawling", "street", "ff4f5e"], weapons = ["Weapons", "street", "ff2f6d"], pickpocket = ["Pickpocketing", "street", "ff7ab0"], burglary = ["Burglary", "street", "9a6bff"], dealing = ["Dealing", "street", "5fd35f"], holdups = ["Hold-ups", "street", "ff3b3b"], stealth = ["Stealth", "street", "7a86c8"]}
 
@@ -15,6 +15,10 @@ const UNLOCKS := {
 	charisma = [[1, "Chat to anyone"], [10, "Haggle: 5% better prices"], [25, "Haggle: 10% better prices"], [40, "Talk your way out of 1-star trouble"]],
 	medicine = [[1, "Porter at Weymouth General"], [15, "Nurse"], [40, "Doctor"], [65, "Consultant"]],
 	art = [[1, "Easel: the seafront"], [3, "Cordelia will look at your work"], [10, "A fourth place in your online shop"], [16, "Every view in town"], [30, "Collectors know your name"]],
+	music = [[1, "Two old tunes"], [3, "Amazing Grace"], [6, "Greensleeves"], [10, "Last Bus Home, the island's own"]],
+	singing = [[1, "Two songs you half know"], [3, "Amazing Grace"], [6, "Greensleeves"], [10, "Last Bus Home"]],
+	comedy = [[1, "Twenty jokes, most of them yours"], [10, "The pause gets easier to feel"]],
+	stage = [[1, "Open mic at the Seaspray"], [6, "Top of the bill, if Des agrees"]],
 	ball = [[1, "Scores, tables and calling results"], [5, "You can tell who looks the better side"], [20, "You can put a number on it"]],
 	repair = [[1, "Take things apart"], [4, "Mend a telly"], [10, "Good as new: mended things are worth more"]],
 	fitness = [[1, "Sprint"], [10, "+20% stamina"], [25, "+40% stamina"], [40, "Outrun most coppers"]],

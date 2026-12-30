@@ -5,6 +5,7 @@ const NS := ["Chesil Road", "High Street", "Castle Road"]; const EW := ["Chiswel
 const SHORE := 404.0; const ISLE := 612.0; const FERRY := [412.0, 436.0]; const BILL := 929.0; const TOP := 9.5
 const HW := 4.2; const PW := 3.0
 const STONE := ["d9cdb2", "cfc2a5", "e2d8c0", "c6b89b", "d4c6a8"]
+const PARK := Rect2(8.0, 846.0, 64.0, 40.0); const TOURING := Rect2(-62.0, 847.0, 53.0, 29.0)
 static var edge := PackedVector2Array()
 
 # ------------------------------------------------------------ the lie of the land
@@ -55,7 +56,7 @@ static func outline() -> PackedVector2Array:
 # ------------------------------------------------------------ building it
 static func lay(T: Town) -> void: ## after the rest, so nothing in Weymouth moves
 	var s0 := T.rng.state; var s1 := T.r2.state; T.rng.seed = 5151; T.r2.seed = 6262
-	_ways(T); _ground(T); _causeway(T); _cliffs(T); _village(T); _castle(T); _prison(T); _quarry(T); _bill(T); _motors(T); _outline(T)
+	_ways(T); _ground(T); _causeway(T); _cliffs(T); _village(T); _castle(T); _prison(T); _quarry(T); _bill(T); _motors(T); _outline(T); _park(T)
 	T.rng.state = s0; T.r2.state = s1
 static func pts() -> Array: ## the causeway, a node every so often
 	var o := [Vector3(0, 0, 320), Vector3(0, 0, 398)]; var z := 414.0; while z < 632.0: o.append(Vector3(cw(z), 0, z)); z += 16.0
@@ -96,6 +97,7 @@ static func _ground(T: Town) -> void:
 	W.call(-HW, 839.2, -HW, BILL - 8, Vector3.RIGHT); W.call(HW, 839.2, HW, BILL - 8, Vector3.LEFT); W.call(-HW, 324.2, -HW, SHORE, Vector3.RIGHT); W.call(HW, 324.2, HW, SHORE, Vector3.LEFT); W.call(-94.2, ISLE, -94.2, 635.8, Vector3.RIGHT); W.call(-85.8, ISLE, -85.8, 635.8, Vector3.LEFT)
 	for i in 46:
 		var p := Vector3(T.rng.randf_range(-125, 160), 0, T.rng.randf_range(850, 905) if i % 3 else T.rng.randf_range(700, 840)); if (absf(p.x) < 100 and p.z < 850) or absf(p.x) < 11 or not Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), outline()) or (p.x > 98 and p.z < 838): continue
+		if PARK.has_point(Vector2(p.x, p.z)) or TOURING.has_point(Vector2(p.x, p.z)): T.rng.randf(); T.rng.randf(); continue # the holiday park keeps its grass short
 		T.kit.put("shrub", Hill_at(p, T.rng.randf_range(.7, 1.3)), Color.WHITE, T.rng.randf())
 	var sea := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(1660, 1700); sea.mesh = pm; sea.position = Vector3(-670, Town.SEA, SHORE + 850.0); sea.material_override = Mats.named("sea"); T.add_child(sea)
 static func _kerb(T: Town, a: Vector3, b: Vector3, n: Vector3) -> void: ## a to b, facing the road
@@ -275,3 +277,31 @@ static func _bill(T: Town) -> void: ## the big lighthouse
 	var b := {id = T.buildings.size(), kind = "lighthouse", addr = "The Bill Lighthouse", price = 890000, pos = p, door = p + Vector3(0, 0, -5), out = Vector3.FORWARD, w = 7.8, d = 7.8, h = 29.0, tier = 6, name = "The Bill Lighthouse", place = "", dodgy = false}; T.buildings.append(b); T.places["bill"] = {name = b.name, pos = b.door, out = b.out, kind = "sight", b = b.id}
 	T.plot("cott", Vector3(-15, 0, 938), Vector3.FORWARD, 8, {street = "Portland Bill"}); T.plot("cott", Vector3(15, 0, 938), Vector3.FORWARD, 8, {street = "Portland Bill"})
 	for i in 5: var x := -20.0 + i * 10.0; if absf(x) > 6: T.bit("bench", Vector3(x, 0, 951.5 - absf(x) * .22), Vector3.BACK, .5)
+static func _park(T: Town) -> void: ## Seaspray Holiday Park: static vans that can be bought or rented, a clubhouse with a stage, and a field across the road for tents and tourers
+	var B := T.backs; var ln := 865.5 # the lane down the middle
+	T.gquad(7.2, ln - 2.1, 68, ln + 2.1, .014, 9, "cfc1a4"); T.gquad(64, 851, 68, ln - 2.1, .015, 9, "cfc1a4"); T.gquad(8.0, 868.0, 24.5, 885.0, .016, 4, "b9b4ac")
+	T.plot("big", Vector3(9.4, 0, 877.0), Vector3.LEFT, 14, {d = 13, h = 4.4, style = 5, side = 5, col = "e9e3d2", roof = "gable", rh = 1.9, rs = 9, rc = "6d7780", name = "Seaspray Club", place = "clubhouse", scol = "2f6fa8", ink = "fff4dc", street = "Portland Bill", sy = 3.7, sz = .8})
+	board(T, Vector3(8.3, 0, 861.2), Vector3.LEFT, "SEASPRAY", "2f6fa8", "fff4dc"); board(T, Vector3(-8.3, 0, 861.2), Vector3.RIGHT, "TENTS & TOURERS", "4f7a4a", "fff4dc")
+	var n := 0
+	for r in 2:
+		for i in (8 if r == 0 else 5):
+			var c := Vector3(15.0 + i * 6.9, 0, 856.6) if r == 0 else Vector3(31.0 + i * 6.6, 0, 874.6); if r == 1 and i == 4: c.z -= 1.2
+			var out := Vector3.RIGHT if i % 2 == 0 or r == 0 else Vector3.RIGHT; var nm: String = ["static_a", "static_b", "static_c", "static_b"][(i + r) % 4]; n += 1; B.big("b:" + nm, c, out); B.solid(c, Vector3(10.2, 2.9, 3.4), out); B.soft(c, 4.4, 11.2)
+			if nm != "static_b": var dk := c + out * 2.5 + Vector3(0, 0, 2.9); B.solid(dk, Vector3(4.5, .54, 1.5), out)
+			var dr := c + out * (3.55 if nm != "static_b" else 2.9) + Vector3(0, 0, .6 if nm != "static_b" else .9); var pr := int(9200 + 410 * ((i * 7 + r * 5) % 11) + (1400 if r == 1 else 0))
+			T.buildings.append({id = T.buildings.size(), kind = "static", addr = "%d Seaspray Holiday Park" % n, price = pr, pos = c, door = dr, out = out, w = 10.2, d = 3.4, h = 3.2, tier = 1, name = "", place = "", dodgy = false})
+			T.gquad(c.x + 1.75, c.z - 5.0 if r == 0 else ln + 2.1, c.x + 3.05, ln - 2.1 if r == 0 else c.z + 4.0, .017, 2, "b9b4ac")
+			if i % 3 == 1: B.put(["b:picnic", "b:bbq", "b:washing_b"][(i / 3 + r) % 3], c + Vector3(3.4, 0, -4.0), Vector3.LEFT)
+	for i in 4: B.put("b:picnic", Vector3(26.4, 0, 870.4 + i * 3.7), Vector3.LEFT); B.solid(Vector3(26.4, 0, 870.4 + i * 3.7), Vector3(1.7, .8, 1.5))
+	for i in 7: B.put("b:bed_long", Vector3(8.9, 0, 851.6 + i * 1.45), Vector3.LEFT)
+	for i in 6: B.put("b:pots", Vector3(25.2 + i * 6.8, 0, 869.0), Vector3.FORWARD)
+	B.put("b:noticeboard", Vector3(8.6, 0, 868.6), Vector3.LEFT); B.put("b:swing_g", Vector3(70.2, 0, 873.0), Vector3.LEFT); B.put("b:slide_g", Vector3(66.6, 0, 879.4), Vector3.LEFT); B.run(Vector3(8.0, 0, 849.4), Vector3(71.5, 0, 849.4), "b:picket", 1.0)
+	B.spots.append([Vector3(25.0, 0, 868.8), Vector3.LEFT, "phone"]); B.spots.append([Vector3(44.6, 0, 868.2), Vector3.RIGHT, "talk"]); B.spots.append([Vector3(45.8, 0, 868.2), Vector3.LEFT, "talk"])
+	# across the road
+	T.gquad(-50, 860.4, -7.2, 863.4, .014, 9, "cfc1a4")
+	for i in 5: var p := Vector3(-15.0 - i * 8.6, 0, 853.6); if i % 2 == 0: B.put("b:caravan", p, Vector3.BACK, Vector3.ONE, .12 * sin(i * 3.0)); B.solid(p, Vector3(4.2, 2.4, 2.2), Vector3.BACK, .12 * sin(i * 3.0)); B.soft(p, 5, 3.4)
+	for i in 2: B.parks.append([Vector3(-23.6 - i * 17.2, 0, 854.0), Vector3(.1, 0, 1).normalized(), "camper", ["7fb4d8", "d9772f"][i]])
+	for i in 5:
+		var p := Vector3(-14.0 - i * 8.0, 0, 869.4 - (i % 2) * 1.6); if p.x < -50: continue
+		var mi := MeshInstance3D.new(); mi.mesh = Camp.mesh(); mi.transform = Hill.lift(Transform3D(Basis(Vector3.UP, PI + .2 * sin(i * 2.0)), p)); mi.visibility_range_end = 90.0; T.add_child(mi); B.solid(p, Vector3(1.9, 1.1, 2.6))
+	B.put("b:bbq", Vector3(-18.2, 0, 866.4), Vector3.BACK); B.put("b:picnic", Vector3(-26.4, 0, 866.2)); T.places["touring"] = {name = "Seaspray touring field", pos = Vector3(-8.4, 0, 862.0), out = Vector3.RIGHT, kind = "sight"}

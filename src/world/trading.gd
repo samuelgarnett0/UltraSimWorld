@@ -27,6 +27,9 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"readon": await sit("In the armchair with a good book", 45, {academics = 45}, {energy = 6.0})
 		"look": await sit("Looking, properly looking", 25, {academics = 20, charisma = 12}, {energy = 2.0})
 		"catch": await Angling.sell("CHANDLER" if w.in_place.get("k", "") == "chandler" or (w.inside and w.inside.key == "chandler") else "CHIPPY")
+		"gig": await Gig.night(w)
+		"seaspray": await Seaspray.desk(w)
+		"busk": await Gig.busk(w)
 		"darts": await darts()
 		"ghost": await UI.talk("LANDLORD", [["A smuggler, they say. Drowned in 1784, still comes in for a half.", "He's never paid. Two hundred and forty years, never once paid."], ["You hear a boot on the cellar steps, about closing time.", "We used to go and look. We don't go and look any more."]].pick_random(), {col = UI.BLUE})
 		"sellfurn": await sellfurn()
@@ -128,7 +131,7 @@ func buy(k: String) -> void:
 ## The first shops on the street: chippy, café, kebab shop, pub, off-licence, vape shop, newsagent, tool shop
 func shop(k: String) -> void:
 	if k == "costless": await aisle("ready"); return
-	if k == "club":
+	if k in ["club", "clubhouse"]:
 		if Round.can(w): await Round.open(w)
 		return
 	if k == "pub" and Round.can(w) and await Round.open(w, true) != "food": return

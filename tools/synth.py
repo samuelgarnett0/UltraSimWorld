@@ -171,5 +171,31 @@ def bumps(): # sheet metal, a wire trolley, hollow plastic
     for d in np.sort(R.uniform(0, .42, 16)): q = np.maximum(0, t - d); x += (t >= d) * np.sin(2 * np.pi * R.uniform(1500, 4200) * q) * np.exp(-q * 55) * .32 * np.exp(-d * 4)
     S['rattle'] = x; t = T(.4); S['clunk'] = (np.sin(2 * np.pi * 148 * t) * np.exp(-t * 26) * .8 + np.sin(2 * np.pi * 305 * t) * np.exp(-t * 34) * .5 + flt(R.randn(len(t)), 200, 1800) * np.exp(-t * 60) * 1.1) * .8 + np.pad(np.sin(2 * np.pi * 190 * T(.12)) * np.exp(-T(.12) * 45) * .25, (int(.13 * SR), SR))[:len(t)]
     for k, x in S.items(): wr('s_' + k, np.clip(x, -1, 1), .4)
-A = dict(bumps=bumps, rail=rail, menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
+def gig(): # a plucked string and a sung note at A3, and a room full of people
+    S = {}; n = int(1.5 * SR); P = int(round(SR / 220.0)); y = np.zeros(n); y[:P] = flt(R.randn(P * 4), 150, 5000)[P:2 * P] * .9; y[:P] -= np.roll(y[:P], P // 5) * .8
+    for i in range(P + 1, n): y[i] += .996 * (.52 * y[i - P] + .48 * y[i - P - 1])
+    b = flt(y, 80, 260) * .5; S['pluck'] = (y + b) * np.minimum(1, (n - np.arange(n)) / (.2 * SR)) * .8 / np.abs(y).max()
+    t = T(1.0); ph = 2 * np.pi * np.cumsum(220 * (1 + .010 * np.sin(2 * np.pi * 5.4 * t) * np.minimum(1, t / .3))) / SR; g = sum(np.sin(ph * k) / k ** .9 for k in range(1, 26)); v = sum(a * flt(g, lo, hi) for lo, hi, a in ((150, 420, .8), (620, 860, 1.), (1050, 1280, .55), (2500, 2900, .16))) + flt(R.randn(len(t)), 2000, 6000) * .012
+    S['aah'] = v / np.abs(v).max() * np.minimum(1, t / .05) * np.minimum(1, (1.0 - t) / .25) * .7
+    def one(d=.03): c = T(.10); return flt(R.randn(len(c)), R.uniform(700, 1100), R.uniform(2400, 4200)) * np.exp(-c * R.uniform(45, 80))
+    def claps(L, m, fade): # lots of hands, each with its own speed
+        x = np.zeros(int((L + .3) * SR))
+        for _ in range(m):
+            at = R.uniform(0, .35); st = R.uniform(.17, .27); g = R.uniform(.3, 1.0); end = R.uniform(L * .55, L)
+            while at < end: c = one() * g * min(1, (L - at) / fade) * R.uniform(.7, 1); j = int(at * SR); x[j:j + len(c)] += c; at += st * R.uniform(.9, 1.1)
+        return x / np.abs(x).max() * .8
+    S['clap'] = claps(2.6, 26, 1.0); S['claplet'] = claps(1.6, 4, .6)
+    def ha(L, m, pitch, fall=.0): # voices: bursts of a vowel
+        x = np.zeros(int((L + .4) * SR))
+        for _ in range(m):
+            f0 = R.uniform(*pitch); at = R.uniform(0, .45); st = R.uniform(.15, .21); g = R.uniform(.35, 1.0); k = 0; end = R.uniform(L * .4, L)
+            while at < end:
+                c = T(st * .75); w = 2 * np.pi * np.cumsum(f0 * (1.12 - .25 * c / c[-1] - .012 * k) * np.ones(len(c))) / SR; q = sum(np.sin(w * h) / h for h in range(1, 14)); q = flt(q, 500, 1500) + .35 * flt(R.randn(len(c)), 800, 3500); q *= np.sin(np.pi * np.minimum(1, c / c[-1])) ** .6; j = int(at * SR); x[j:j + len(q)] += q * g * .96 ** k; at += st; k += 1
+        return x / np.abs(x).max() * .75
+    S['laugh'] = ha(1.9, 16, (130, 330)); S['titter'] = ha(.9, 4, (180, 340))
+    L = 1.7; t = T(L); x = np.zeros(len(t))
+    for _ in range(12): f0 = R.uniform(95, 210); w = 2 * np.pi * np.cumsum(f0 * (1.05 - .18 * t / L)) / SR; x += flt(sum(np.sin(w * h + R.uniform(0, 6)) / h for h in range(1, 12)), 220, 760) * np.exp(-((t - R.uniform(.5, .8)) / .5) ** 2) * R.uniform(.4, 1)
+    S['groan'] = x / np.abs(x).max() * .6; t = T(.7); S['cough'] = sum(np.where(t > d, flt(R.randn(len(t)), 350, 1900) * np.exp(-np.maximum(0, t - d) * 26), 0) for d in (.02, .26)) * .9
+    for k, x in S.items(): wr('s_' + k, np.clip(x, -1, 1), .4)
+A = dict(gig=gig, bumps=bumps, rail=rail, menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
 for k in (sys.argv[1:] or A): A[k]()

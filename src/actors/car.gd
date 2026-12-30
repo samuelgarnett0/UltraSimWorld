@@ -3,7 +3,7 @@ extends CharacterBody3D
 ## Procedural cel-shaded vehicle: AI traffic, police pursuit and arcade player handling (right-hand drive, naturally).
 
 const T := { # length, width, height, wheel r, wheelbase, top speed, accel, grip, price, name
-	hatch = [3.9, 1.72, 1.48, .31, 2.45, 27.0, 9.0, 1.0, 1400, "Corsair Nipper"], saloon = [4.6, 1.82, 1.42, .33, 2.75, 31.0, 10.0, 1.0, 5200, "Baxter 320"], van = [5.0, 1.98, 2.25, .34, 3.0, 23.0, 6.5, .85, 3600, "Tradesman 90"],
+	hatch = [3.9, 1.72, 1.48, .31, 2.45, 27.0, 9.0, 1.0, 1400, "Corsair Nipper"], saloon = [4.6, 1.82, 1.42, .33, 2.75, 31.0, 10.0, 1.0, 5200, "Baxter 320"], van = [5.0, 1.98, 2.25, .34, 3.0, 23.0, 6.5, .85, 3600, "Tradesman 90"], camper = [5.0, 1.98, 2.5, .34, 3.0, 22.0, 6.0, .82, 9800, "Tradesman Drifter"],
 	sport = [4.35, 1.90, 1.18, .34, 2.6, 42.0, 16.0, 1.25, 38000, "Lynx GTi-R"], suv = [4.7, 1.96, 1.78, .38, 2.8, 30.0, 9.5, .95, 17500, "Marquis Tor"], city = [3.5, 1.64, 1.53, .29, 2.36, 25.0, 8.0, .95, 900, "Pixie 1.0"], estate = [4.7, 1.84, 1.47, .33, 2.8, 30.0, 9.5, 1.0, 4300, "Baxter Tourer"], police = [4.6, 1.84, 1.46, .33, 2.75, 37.0, 14.0, 1.2, 0, "Police"], taxi = [4.6, 1.82, 1.42, .33, 2.75, 31.0, 10.0, 1.0, 0, "Taxi"]}
 const COLS := ["b3202f", "2a3560", "cfd6e4", "f4f1ea", "15151f", "19808a", "ffd23f", "5d6274", "2d6f5a", "d9772f", "6b2350", "7fb4d8"]
 static var _mesh := {}
@@ -41,7 +41,7 @@ var L := {}                  # measurements from the modeller
 var lamps := Vector4.ZERO; var shells := []; var rolls := []; var lat := 0.0; var yawr := 0.0; var skid := 0.0; var bump := 0.0
 var wy := [0.0, 0.0, 0.0, 0.0]; var wv := [0.0, 0.0, 0.0, 0.0]; var ride := Vector3.ZERO; var ride_v := Vector3.ZERO; var acc := Vector2.ZERO; var was_v := 0.0
 static var info := {}; static var _mats := {}
-const RIMS := {hatch = "steel", city = "steel", saloon = "alloy", estate = "alloy", sport = "sport", suv = "tall", van = "van", police = "alloy", taxi = "steel"}
+const RIMS := {hatch = "steel", city = "steel", saloon = "alloy", estate = "alloy", sport = "sport", suv = "tall", van = "van", camper = "van", police = "alloy", taxi = "steel"}
 
 static func make(tp: String, c := "") -> Car:
 	var v := Car.new(); v.type = tp; v.col = c if c != "" else COLS.pick_random(); v._build(); return v
@@ -256,7 +256,7 @@ func _springs(dt: float, hard := false) -> void:
 	for i in 4: base += wy[i] * .25
 	if absf(o.y - base) > 1.5: ride = Vector3.ZERO; ride_v = Vector3.ZERO
 	global_position.y = base; var tr: float = L.tw * 2.0; var pit: float = ((wy[0] + wy[1]) - (wy[2] + wy[3])) * .5 / float(spec[4]); var rol: float = ((wy[0] + wy[2]) - (wy[1] + wy[3])) * .5 / tr
-	var soft: float = 1.0 if type not in ["sport", "police"] else .62; if type in ["van", "suv"]: soft = 1.35
+	var soft: float = 1.0 if type not in ["sport", "police"] else .62; if type in ["van", "suv", "camper"]: soft = 1.35
 	var aim := Vector3(0.0, pit + clampf(acc.y * .0052, -.07, .055) * soft, rol + clampf(acc.x * .0082, -.10, .10) * soft) # heave, nose up, right side up
 	ride_v += ((aim - ride) * Vector3(150.0, 95.0, 90.0) - ride_v * Vector3(7.5, 6.6, 6.2)) * dt; ride += ride_v * dt; ride.x = clampf(ride.x, -.07, .09)
 	sway_v += (-sway * 120.0 - sway_v * 7.0) * dt; sway += sway_v * dt
