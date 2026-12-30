@@ -11,7 +11,8 @@ func _ready() -> void:
 	await UI.close_wipe(); ld.queue_free()
 	booted = true
 	if get_parent() != get_tree().root: return
-	title()
+	var last := Crumbs.wake(); Crumbs.drop("on the title screen"); title()
+	if last != "": await get_tree().create_timer(1.4).timeout; await UI.note("It closed itself last time", last + "\n\nSorry. A picture of this page helps get it fixed. It is also under Settings, LAST CRASH.", UI.BLUE)
 static func quit_to_title() -> void: me.get_tree().reload_current_scene()
 func _exit_tree() -> void:
 	G.running = false; G.world = null; G.town = null; UI.depth = 0; UI.hud.visible = false

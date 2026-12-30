@@ -243,9 +243,9 @@ func fill_streets() -> void: # after a cut or a door, the town is already going 
 		if i < motors(): _respawn_car(cars[i], true)
 		else: _garage(i)
 	parking.tick(0.0, player.global_position, true)
-func crowd() -> int: return maxi(1, roundi((peds.size() - life.folk.size()) * Bustle.now(dn.rainy)))
+func crowd() -> int: return maxi(1, roundi((peds.size() - life.folk.size()) * Bustle.now(dn.rainy) * Pace.busy()))
 func _garage(i: int) -> void: var c: Car = cars[i]; c.mode = "off"; c.visible = false; c.speed = 0.0; c.global_position = Vector3(0, -80, i * 9)
-func motors() -> int: return maxi(1, roundi(cars.size() * Bustle.road(dn.rainy)))
+func motors() -> int: return maxi(1, roundi(cars.size() * Bustle.road(dn.rainy) * Pace.busy()))
 func on_screen(p: Vector3) -> bool: return cam.is_position_in_frustum(p + Vector3(0, 1, 0))
 
 func _respawn_car(c: Car, any := false) -> void:
@@ -547,7 +547,7 @@ func _drop_inside() -> void:
 	raid = null; if inside: inside.queue_free(); inside = null
 	town.visible = true; in_home = -1; dn.indoor = false; dazza.visible = true
 func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true, who := -1) -> void:
-	busyact = true
+	busyact = true; Crumbs.drop("going into " + key)
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	raid = null; if inside: inside.queue_free()
 	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
@@ -589,7 +589,7 @@ func go_out() -> void:
 	if in_key == "costless" and acts.trade.count() > 0 and not await acts.trade.at_door():
 		if inside: player.position.z -= .9
 		return
-	busyact = true; var sl: Dictionary = in_place.get("sill", {})
+	busyact = true; Crumbs.drop("coming out of " + in_key); var sl: Dictionary = in_place.get("sill", {})
 	if sl.is_empty(): await _step_out()
 	else: await _sill_out(sl)
 	if inside == null: busyact = false; return

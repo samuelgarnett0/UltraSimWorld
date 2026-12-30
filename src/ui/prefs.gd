@@ -6,8 +6,9 @@ static func run(w: World, title := false) -> bool:
 	while true:
 		var S: Dictionary = G.settings; var on := func(b: bool) -> String: return "ON" if b else "OFF"
 		var rows := [["music", {t = "MUSIC", right = "%d%%" % int(S.music * 100), bar = S.music}], ["sfx", {t = "SOUND", right = "%d%%" % int(S.sfx * 100), bar = S.sfx}], ["sens", {t = "CAMERA SPEED", right = "%.1f" % S.sens}],
-			["quality", {t = "GRAPHICS", right = ["LOW", "MEDIUM", "HIGH"][int(S.quality)], sub = "How sharp and how busy. The crowd changes next time you load"}], ["fps", {t = "SMOOTHNESS", right = "%d FPS" % int(S.fps), sub = "40 is easy on the battery. 120 will warm your phone up"}], ["cool", {t = "KEEP THE PHONE COOL", right = on.call(S.get("cool", true)), sub = "Eases off by itself before it gets hot, and rests when you do"}], ["meter", {t = "SHOW FRAME RATE", right = on.call(S.meter)}], ["shake", {t = "SCREEN SHAKE & BUZZ", right = on.call(S.shake)}]]
+			["quality", {t = "GRAPHICS", right = ["LOW", "MEDIUM", "HIGH"][int(S.quality)], sub = "LOW runs coolest, MEDIUM is the balance, HIGH is everything. Sets sharpness, shadows, crowds and smoothness"}], ["fps", {t = "SMOOTHNESS", right = "%d FPS" % int(S.fps), sub = "40 is easy on the battery. 120 will warm your phone up"}], ["cool", {t = "KEEP THE PHONE COOL", right = on.call(S.get("cool", true)), sub = "Eases off by itself before it gets hot, and rests when you do"}], ["meter", {t = "SHOW FRAME RATE", right = on.call(S.meter)}], ["shake", {t = "SCREEN SHAKE & BUZZ", right = on.call(S.shake)}]]
 		rows.append(["face", {t = "AETHEL'S FACE", right = "NEW" if int(S.get("visage", 1)) == 1 else "FIRST", sub = "The redrawn face, or the one he started with"}])
+		if FileAccess.file_exists("user://lastcrash.txt"): rows.append(["crash", {t = "LAST CRASH", sub = "What it was doing when it last closed itself"}])
 		if title: rows.append(["credits", {t = "CREDITS"}])
 		else: rows.insert(6, ["trial", {t = "PHONE TEST", sub = "A minute and a half. Finds out what makes your phone warm. Unplug it first, then send me a picture of the last page"}]); rows.push_front(["save", {t = "SAVE NOW", sub = "Also saves by itself whenever you leave a building or sleep", col = UI.ACID}]); rows.append(["quit", {t = "QUIT TO TITLE", col = Color("ffc4c4")}])
 		var i := await UI.menu("Settings", rows.map(func(r): return r[1]), {hue = UI.BLUE, at = at})
@@ -20,12 +21,13 @@ static func run(w: World, title := false) -> bool:
 			"music": S.music = 0.0 if S.music >= .99 else minf(1, snappedf(S.music + .2, .1))
 			"sfx": S.sfx = 0.0 if S.sfx >= .99 else minf(1, snappedf(S.sfx + .2, .1))
 			"sens": S.sens = .5 if S.sens >= 1.9 else S.sens + .25
-			"quality": S.quality = (int(S.quality) + 1) % 3; w.quality()
+			"quality": S.quality = (int(S.quality) + 1) % 3; S.fps = Pace.FPS[int(S.quality)]; w.quality(); Pace.me.fresh(); w.fill_streets() if w.live and not w.inside and not w.player.car else null
 			"fps": S.fps = {30: 40, 40: 60, 60: 120, 120: 30}.get(int(S.fps), 60); w.quality()
 			"cool": S.cool = not S.get("cool", true); w.quality()
 			"meter": S.meter = not S.meter; w.quality()
 			"shake": S.shake = not S.shake
 			"face": S.visage = 1 - int(S.get("visage", 1)); if w and w.player and w.player.visible: w.player.dress()
+			"crash": await UI.note("The last crash", FileAccess.get_file_as_string("user://lastcrash.txt"), UI.BLUE)
 			"trial":
 				if G.stars() > 0 or w.inside or w.player.car: UI.toast("Stand outside somewhere quiet first.", UI.CORAL)
 				else: await Trial.run(w); await Trial.show(w)

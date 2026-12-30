@@ -201,7 +201,7 @@ func board() -> void: ## up the step, tap the map, sit down, watch the town go b
 	if st != "stand": return
 	st = "held"; w.player.h.flex.feet = false; var i := at; var q: Dictionary = stops[i]; var p := w.player; var kerb: Vector3 = q.p - q.out * .35; p.collision_layer = 0; p.collision_mask = 0; await w.steps(kerb, clampf(p.global_position.distance_to(kerb) / 1.7, .2, 1.6)); var step := b.global_transform * Vector3(-.66, .36, -3.52)
 	p.rotation.y = atan2(-q.out.x, -q.out.z); p.h.go(1.1); var tw := create_tween(); tw.tween_property(p, "global_position", step, .75); await tw.finished; p.h.play("idle"); Au.play("blip", 1.1, -6)
-	var j: int = await MapView.pick(w, stops, i)
+	Crumbs.drop("choosing a bus stop on the map"); var j: int = await MapView.pick(w, stops, i)
 	if j >= 0 and not G.pay(FARE): await UI.talk("DRIVER", ["%s, mate. No? Then it's a nice evening for a walk." % G.gbp(FARE) if G.h() > 17.0 else "%s. No? Lovely day for a walk, then." % G.gbp(FARE)], {col = UI.BLUE}); j = -1
 	if j < 0: await _off(i); st = "stand"; t = 4.0; kept = true; return
 	await ride(i, j)
@@ -214,14 +214,14 @@ func ride(i: int, j: int) -> void:
 	var p := w.player; film = Control.new(); film.set_meta("film", true); film.mouse_filter = Control.MOUSE_FILTER_STOP; UI._open(film); skip_ = false; film.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: skip_ = true)
 	film.draw.connect(func(): var z := film.size; film.draw_rect(Rect2(0, 0, z.x, z.y * .085), Color.BLACK); film.draw_rect(Rect2(0, z.y * .915, z.x, z.y * .085 + 1), Color.BLACK); film.draw_string(UI.F_BOLD, Vector2(z.x - 190 - UI.margin(), z.y - 18), "TAP TO SKIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, .6)))
 	var m := mins(i, j); var len_ := cum[-1]; var A: Dictionary = stops[i]; var Z: Dictionary = stops[j]; var bd: Node3D = b.get_node("body"); var fast := (not UI.auto.is_empty() or DisplayServer.get_name() == "headless") and not whole
-	w.cam_hard = _view; _faces(); for q in w.cars: if q.mode == "traffic" and q.global_position.distance_to(b.global_position) < 34.0: w._garage(w.cars.find(q))
+	Crumbs.drop("on the bus, setting off"); w.cam_hard = _view; _faces(); for q in w.cars: if q.mode == "traffic" and q.global_position.distance_to(b.global_position) < 34.0: w._garage(w.cars.find(q))
 	# 1. from the pavement across the road: doors shut, away it goes
 	_put(0.0, true); v = 0.0; _seat(); var e0 := _spot([A.bay + A.out * 7.3 + A.d * 9.0, A.bay + A.out * 7.6 + A.d * 6.5, A.bay + A.out * 7.3 + A.d * 12.0, A.bay + A.out * 6.0 + A.d * 10.0], 1.45, A.bay); var d := 0.0; door_to = 0.0; Au.play("hiss", .9, -8)
 	while d < 4.2 and not skip_ and not fast:
 		var dt := await _beat(); d += dt; if door <= 0.0: v = move_toward(v, 7.5, dt * 1.9); _put(s + v * dt)
 		cam = [Transform3D(Basis.looking_at(b.global_position + Vector3(0, 1.45, 0) - e0), e0), 46.0]
 	if not skip_ and not fast: await _cut()
-	G.advance(m); w.refresh(); door = 0.0; leaves(b, 0.0)
+	Crumbs.drop("on the bus, riding"); G.advance(m); w.refresh(); door = 0.0; leaves(b, 0.0)
 	# 2. him by the window, and the town going past it
 	if not skip_ and not fast:
 		_put(clampf(len_ * .30, 8.0, maxf(8.0, len_ - 60.0)), true); _seat(); w.fill_streets(); _open_cut(); d = 0.0; v = 8.6; var two := false
@@ -230,7 +230,7 @@ func ride(i: int, j: int) -> void:
 			if d < 6.2: var a := Vector3(-.34, 1.68, -.74) + sway + Vector3(-.012, 0, .014) * d; cam = [X * Transform3D(Basis.looking_at(Vector3(-1.06, 1.47, .26) - a), a), 50.0] # from the seat in front
 			else: var a := Vector3(-.30, 1.86, 1.22) + sway + Vector3(0, -.01, -.02) * d; cam = [X * Transform3D(Basis.looking_at(Vector3(-1.62, 1.42, -.9) - a), a), 54.0]; if not two: two = true # over his shoulder, out of the window
 		if not skip_: await _cut()
-	# 3. pulling in where he asked for
+	Crumbs.drop("on the bus, pulling in") # 3. pulling in where he asked for
 	_put(maxf(0.0, len_ - (27.0 if not fast and not skip_ else 0.0)), true); _seat(); w.fill_streets(); TownMap.mark(Z.p, 60.0); var e1 := _spot([Z.p - Z.out * 1.55 + Z.d * 6.4, Z.p - Z.out * 1.2 + Z.d * 4.6, Z.p - Z.out * 1.9 + Z.d * 8.0, Z.p + Z.out * 1.0 + Z.d * 9.0], 1.6, Z.bay); cam = [Transform3D(Basis.looking_at(Z.bay + Vector3(0, 1.35, 0) + Z.d * 2.0 - e1), e1), 50.0]; if not fast: _open_cut()
 	v = 7.6; at = j
 	while cum[-1] - s > .06 and not fast:
@@ -238,7 +238,7 @@ func ride(i: int, j: int) -> void:
 	_put(cum[-1], true); v = 0.0; door_to = 1.0; Au.play("hiss", 1.05, -8)
 	while door < .95 and not fast: await _beat()
 	if fast: door = 1.0
-	await _off(j); w.cam_hard = Callable(); w.cam_over = null; w.cam_yaw = atan2(Z.out.x, Z.out.z) + .5; UI._close(film); film = null; st = "stand"; t = 3.5; kept = true; G.s.flags.bus = int(G.s.flags.get("bus", 0)) + 1; UI.toast(Z.nm, UI.TEAL)
+	await _off(j); Crumbs.drop("walking about after a bus"); w.cam_hard = Callable(); w.cam_over = null; w.cam_yaw = atan2(Z.out.x, Z.out.z) + .5; UI._close(film); film = null; st = "stand"; t = 3.5; kept = true; G.s.flags.bus = int(G.s.flags.get("bus", 0)) + 1; UI.toast(Z.nm, UI.TEAL)
 func _spot(l: Array, up: float, look: Vector3) -> Vector3: # the first place to stand a camera with nothing in front of it
 	var sp := w.get_world_3d().direct_space_state; var q := PhysicsShapeQueryParameters3D.new(); var sh := SphereShape3D.new(); sh.radius = 1.0; q.shape = sh; q.collision_mask = 1
 	for p: Vector3 in l:

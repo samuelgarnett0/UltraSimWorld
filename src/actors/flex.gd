@@ -20,6 +20,7 @@ var st := {} # steps being taken to stay upright
 var aim: Node3D # who or what the head turns towards
 var gaze := Vector2.ZERO
 var feet := true
+var bars := Transform3D.IDENTITY # handlebars turned under his hands, in body space
 var floor_y := NAN # flat floor when indoors
 var cold := 0.0
 var puff := 0.0 # out of breath
@@ -104,7 +105,15 @@ func _process_modification() -> void:
 	if not st.is_empty() or absf(hy) > .002 or absf(_f[0]) > .003 or absf(_f[1]) > .003 or absf(pit) + absf(rol) > .01 or not acts.is_empty():
 		s.set_bone_pose_position(0, s.get_bone_pose_position(0) + Vector3(0, hy, 0))
 		_leg(s, Human.TH_R, Human.SH_R, Human.FT_R, a0, a0.origin + Vector3(0, _f[0], 0) + s0); _leg(s, Human.TH_L, Human.SH_L, Human.FT_L, a1, a1.origin + Vector3(0, _f[1], 0) + s1)
+	if bars != Transform3D.IDENTITY: for b in [5, 8]: _arm(s, b, bars)
 
+## The hand goes where the grip went and stays wrapped round it; the elbow keeps to its own side.
+static func _arm(s: Skeleton3D, up: int, x: Transform3D) -> void:
+	var U := s.get_bone_global_pose(up); var E := s.get_bone_global_pose(up + 1).origin; var W0 := s.get_bone_global_pose(up + 2); var to := x * W0.origin; var a := U.origin.distance_to(E); var b := E.distance_to(W0.origin)
+	var full := to - U.origin; var d := clampf(full.length(), .08, (a + b) * .998); var dir := full.normalized(); var pole := E - U.origin; pole = (pole - dir * pole.dot(dir)).normalized(); var ca := clampf((a * a + d * d - b * b) / (2.0 * a * d), -1.0, 1.0)
+	var E2 := U.origin + dir * a * ca + pole * a * sqrt(1.0 - ca * ca); U.basis = Basis(Quaternion((E - U.origin).normalized(), (E2 - U.origin).normalized())) * U.basis; s.set_bone_global_pose(up, U)
+	var F := s.get_bone_global_pose(up + 1); var w := s.get_bone_global_pose(up + 2).origin; F.basis = Basis(Quaternion((w - F.origin).normalized(), (U.origin + dir * d - F.origin).normalized())) * F.basis; s.set_bone_global_pose(up + 1, F)
+	var H := s.get_bone_global_pose(up + 2); H.basis = x.basis * W0.basis; s.set_bone_global_pose(up + 2, H)
 func _add(s: Skeleton3D, b: int, e: Vector3) -> void: s.set_bone_pose_rotation(b, s.get_bone_pose_rotation(b) * Quaternion.from_euler(e))
 func _to(s: Skeleton3D, b: int, e: Vector3, w: float) -> void: s.set_bone_pose_rotation(b, s.get_bone_pose_rotation(b).slerp(Quaternion.from_euler(e + (Vector3(0, 0, .17) if b == 5 else (Vector3(0, 0, -.17) if b == 8 else Vector3.ZERO))), clampf(w, 0, 1)))
 

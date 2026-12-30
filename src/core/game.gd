@@ -18,7 +18,7 @@ var charges := []       # crimes since last cleared
 var running := false    # the clock ticks only while roaming
 var town: Town
 var world: Node
-var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true, fps = 60, cool = true, meter = false}
+var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true, fps = 40, cool = true, meter = false, pv = 2}
 var _last_h := -1
 
 func fresh() -> Dictionary:
@@ -33,7 +33,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if FileAccess.file_exists("user://settings.json"):
 		var d = JSON.parse_string(FileAccess.get_file_as_string("user://settings.json"))
-		if d is Dictionary: settings.merge(d, true); settings.quality = clampi(int(settings.quality), 0, 2); settings.fps = int(settings.fps)
+		if d is Dictionary: settings.merge(d, true); settings.quality = clampi(int(settings.quality), 0, 2); settings.fps = int(settings.fps); if not d.has("pv"): settings.fps = Pace.FPS[int(settings.quality)]
 
 func save_settings() -> void:
 	var f := FileAccess.open("user://settings.json", FileAccess.WRITE)
@@ -348,4 +348,9 @@ func load_save() -> bool:
 	if int(s.get("larder_from", 0)) > 0: Pantry.basics(int(s.larder_from)); s.erase("larder_from")
 	return true
 func _notification(w: int) -> void:
-	if w == NOTIFICATION_APPLICATION_PAUSED and running: save()
+	if w == NOTIFICATION_APPLICATION_PAUSED:
+		_was = Crumbs.at; Crumbs.bye()
+		if running: save()
+	elif w == NOTIFICATION_APPLICATION_RESUMED and _was != "": Crumbs.drop(_was)
+	elif w == NOTIFICATION_WM_CLOSE_REQUEST: Crumbs.bye()
+var _was := ""
