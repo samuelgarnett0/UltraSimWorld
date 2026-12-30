@@ -5,7 +5,8 @@ const W := 224; const H := 256
 const ALL := ["chomp", "crates", "squad", "bat", "wall", "conger"]
 const HUE := {chomp = ["2a4fae", "ffd23c"], crates = ["b8452a", "7fd6e8"], squad = ["3a2a78", "ff7ab0"], bat = ["1f1f26", "f2efe4"], wall = ["1f7a6a", "ffb03c"], conger = ["2f6a34", "c8f06a"]}
 var g: Cart; var tube: SubViewport; var paint_: Control; var stick: Node3D; var knob: MeshInstance3D; var lamp := []; var dir := Vector2.ZERO; var fire := false; var held_ := false; var st_id := -1; var st_at := Vector2.ZERO; var bt_id := -1; var ptr := -1.0; var acc := 0.0; var attract := 0.0; var over_ := 0.0
-func view() -> void: var a := size.x / maxf(1.0, size.y); cam.fov = 40.0 if a > 1.0 else 58.0; cam.look_at_from_position(Vector3(0, 1.53, 1.32), Vector3(0, 1.455, -.07))
+var near := 0.0 ## 1: his nose is nearly on the glass, which is where the title is read from
+func view() -> void: var a := size.x / maxf(1.0, size.y); cam.fov = lerpf(40.0 if a > 1.0 else 58.0, 33.0 if a > 1.0 else 38.0, near); cam.look_at_from_position(Vector3(0, 1.53, 1.32), Vector3(0, lerpf(1.455, 1.47, near), -.07))
 func build() -> void:
 	var h: Array = HUE[kind]; var a := Color(h[0]); var b := Color(h[1]); var m := MK.new()
 	for s: float in [-1.0, 1.0]: # the sides, with a painted stripe
@@ -34,14 +35,78 @@ func tick(d: float) -> void:
 				over_ += 1.0 / 60.0; if over_ > 1.4: score = g.score; done()
 			else: g.step(1.0 / 60.0, use, fire or kf, ptr); fire = false; kf = false
 		score = g.score
-	else: attract += d; g.t += d
+	else:
+		attract += d; g.t += d
+		if intro and _page() == 2 and not g.over: # it plays itself, the way they do
+			acc = minf(acc + d, .1); show_n += 1
+			while acc >= 1.0 / 60.0 and not g.over: acc -= 1.0 / 60.0; var o := g.bot(show_n); g.step(1.0 / 60.0, o[0], o[1], o[2] if o.size() > 2 else -1.0)
+	var nn := move_toward(near, 1.0 if intro else 0.0, d * 2.2); if nn != near: near = nn; view()
 	stick.rotation = stick.rotation.lerp(Vector3(use.y * .35, 0, -use.x * .35), minf(1.0, d * 18.0)); knob.scale.y = lerpf(knob.scale.y, .55 if held_ else 1.0, minf(1.0, d * 24.0)); paint_.queue_redraw()
+const YEAR := {chomp = "1982 BALDWIN", crates = "1987 KOBO ELECTRONICS", squad = "1981 TIDEWATER", bat = "1975 PIKE & SON", wall = "1978 PIKE & SON", conger = "1979 SALT & SIX"}
+var show_n := 0; var was_page := -1
+func _front() -> Marquee: attract = 0.0; was_page = -1; _cart(); return null
+func _page() -> int: ## warming up, its name, a go by itself, the table, round again
+	if attract < .9: return 0
+	var u := fposmod(attract - .9, 21.0); return 1 if u < 7.0 else (2 if u < 15.0 else 3)
+## What an empty cabinet shows the room
+func _attract() -> void:
+	var c := paint_; var pg := _page(); var A := Color(HUE[kind][1]); var B_ := Color(HUE[kind][0]).lightened(.35); var fl := fmod(attract, .9) < .55; var ch := "INSERT COIN" if not free else "PRESS START"; if short_ > t: ch = "NOT ENOUGH CHANGE"
+	if pg != was_page: was_page = pg; if pg == 2: _cart(); acc = 0.0; show_n = 0
+	c.draw_rect(Rect2(0, 0, W, H), Color("05060c"))
+	if pg == 0: # nonsense in the memory, then it finds itself
+		if attract < .45:
+			var r := RandomNumberGenerator.new(); r.seed = int(attract * 14.0)
+			for y in 32: for x in 28: if r.randf() < .8: Pixel.put(c, char(33 + r.randi() % 58), Vector2(x * 8, y * 8), [Color.WHITE, A, B_, Color("5ae06a")][r.randi() % 4])
+		else:
+			for i in 4: if attract > .48 + i * .10: Pixel.put(c, ["RAM  OK", "ROM  OK", "SOUND  OK", "CREDIT  0"][i], Vector2(20, 40 + i * 14), Color("5ae06a"))
+		return
+	if pg == 2:
+		g.draw(c); if fl: _box("DEMO")
+		Pixel.put(c, "%05d" % g.score, Vector2(6, 4)); Pixel.put(c, "HI %05d" % best, Vector2(W - 54, 4), Color("ffd23c")); Pixel.mid(c, ch, H - 12, Color.WHITE if fl else A); return
+	for i in 60: # stars going by
+		var s := float(1 + i % 3); var y := fposmod(float(i * 97 % 256) + attract * 14.0 * s, H); c.draw_rect(Rect2(float(i * 61 % W), floorf(y), 1, 1 + (i % 3) / 2), Color(1, 1, 1, .25 + .22 * s))
+	if pg == 1:
+		var u := fposmod(attract - .9, 21.0); var L := Marquee.lines(info()[0], 6); var most := 1; for l: String in L: most = maxi(most, l.length())
+		var z := clampi(int(204.0 / (most * 6 - 1)), 3, 7); if L.size() > 2: z = 4
+		var y0 := 66.0 - L.size() * z * 4.5 + (6.0 if L.size() > 2 else 16.0); var n := 0
+		for l: String in L:
+			var x := (W - Pixel.long(l, z)) * .5
+			for q in l:
+				var k := clampf(u * 2.6 - n * .16, 0.0, 1.0); var hop := absf(sin(k * PI * 2.2)) * (1.0 - k) * 26.0; var wv := roundf(sin(attract * 5.0 - n * .7) * 1.6) if k >= 1.0 else 0.0; var hot := int(attract * 9.0) % 24 == n
+				if k > 0.0: Pixel.block(c, q, Vector2(x, y0 - (1.0 - k) * 130.0 - hop + wv), z, Color.WHITE if hot else A.lightened(.2), Color.WHITE if hot else B_, Color(HUE[kind][0]).darkened(.25))
+				x += 6 * z; n += 1
+			y0 += z * 9
+		_parade(u)
+		if u > 1.6: _two(g.how, 172, B_.lightened(.35))
+		if u > 1.9 and fl: Pixel.mid(c, ch, 202, Color.WHITE, 2 if Pixel.long(ch, 2) < W else 1)
+		if u > 1.9: Pixel.mid(c, "1 GO  %s" % ("FREE" if free else ("%dP" % int(round(fee() * 100.0)) if fee() < 1.0 else "1 POUND")), 226, A)
+		Pixel.mid(c, "(C) " + YEAR[kind], 244, Color("8a92a8"))
+	else:
+		var l := rival.duplicate(); l.append(["YOU", best]); l.sort_custom(func(x, y): return x[1] > y[1]); Pixel.mid(c, "TODAY'S BEST", 30, A, 2); c.draw_rect(Rect2(24, 50, W - 48, 1), B_)
+		for i in l.size(): var u := fposmod(attract - .9, 21.0) - 15.0 - i * .22; if u > 0.0: var col := Color("ffd23c") if l[i][0] == "YOU" else [Color.WHITE, Color("6ae8f0"), Color("5ae06a"), Color("ff9ae0"), Color("ffb04a"), Color("ff5a5a")][i % 6] as Color; var x := 34.0 + maxf(0.0, .35 - u) * 500.0; Pixel.put(c, "%d" % (i + 1), Vector2(x, 66 + i * 20), col); Pixel.put(c, str(l[i][0]).left(9), Vector2(x + 24, 66 + i * 20), col); Pixel.put(c, "%06d" % l[i][1], Vector2(x + 118, 66 + i * 20), col)
+		if fl: Pixel.mid(c, ch, 212, Color.WHITE, 2 if Pixel.long(ch, 2) < W else 1)
+func _two(s: String, y: float, col: Color) -> void:
+	var o := [""]
+	for q in s.split(" "):
+		if (o[-1] + " " + q).length() > 34: o.append(q)
+		else: o[-1] = (o[-1] + " " + q).strip_edges()
+	for i in o.size(): Pixel.mid(paint_, o[i], y + i * 11, col)
+func _parade(u: float) -> void: # its own cast, across the middle
+	var x := fposmod(u * 46.0, W + 120.0) - 60.0; var tx_ := g.icon(); var z := 3; var hop := absf(sin(u * 9.0)) * 4.0; var y := 128.0
+	paint_.draw_texture_rect(tx_, Rect2(roundf(x), roundf(y - hop), tx_.get_width() * z, tx_.get_height() * z), false)
+	for i in 5: var px := x + 60.0 + i * 16.0; if px < W: paint_.draw_rect(Rect2(roundf(px), y + 10, 4, 4), Color(HUE[kind][1]))
+	paint_.draw_rect(Rect2(0, y + 28, W, 1), Color(HUE[kind][0]).lightened(.2)); for i in 15: paint_.draw_rect(Rect2(fposmod(i * 16.0 - u * 30.0, W + 16.0) - 8.0, y + 31, 8, 2), Color(HUE[kind][0]))
+var short_ := 0.0
+func _begin() -> void:
+	if intro and not free and G.s.cash < fee(): short_ = t + 1.6
+	super._begin()
 func _paint() -> void:
-	paint_.draw_rect(Rect2(0, 0, W, H), Color("05060c")); g.draw(paint_); g.text(paint_, "%05d" % g.score, Vector2(6, 11), Color.WHITE); g.text(paint_, "HI %05d" % maxi(best, g.score), Vector2(W - 62, 11), Color("ffd23c"))
+	if intro: _attract(); return
+	paint_.draw_rect(Rect2(0, 0, W, H), Color("05060c")); g.draw(paint_); g.text(paint_, "%05d" % g.score, Vector2(6, 11), Color.WHITE); g.text(paint_, "HI %05d" % maxi(best, g.score), Vector2(W - 54, 11), Color("ffd23c"))
 	for i in g.lives - 1: paint_.draw_texture(g.icon(), Vector2(82 + i * 12, 3))
 	if not on and fmod(attract, 1.2) < .75: _box("INSERT COIN" if not free else "PRESS PLAY")
 	elif on and g.over: _box("GAME OVER")
-func _box(s: String) -> void: paint_.draw_rect(Rect2(W * .5 - 50, H * .5 - 11, 100, 22), Color("05060c")); paint_.draw_rect(Rect2(W * .5 - 50, H * .5 - 11, 100, 22), Color("ffd23c"), false, 1.0); g.text(paint_, s, Vector2(W * .5 - UI.F_TITLE.get_string_size(s, 0, -1, 12).x * .5, H * .5 + 4), Color.WHITE, 12)
+func _box(s: String) -> void: paint_.draw_rect(Rect2(W * .5 - 50, H * .5 - 11, 100, 22), Color("05060c")); paint_.draw_rect(Rect2(W * .5 - 50, H * .5 - 11, 100, 22), Color("ffd23c"), false, 1.0); g.text(paint_, s, Vector2(W * .5 - Pixel.long(s) * .5, H * .5 + 4), Color.WHITE)
 # left hand on the stick, right hand on the button. Bat games follow the finger instead
 func tap(p: Vector2, i: int) -> void:
 	if g.slide:
@@ -76,7 +141,7 @@ class Cart extends RefCounted:
 	func bot(_i: int) -> Array: return [Vector2.ZERO, false]
 	func icon() -> Texture2D: return spr("life", ["..rr..", ".rrrr.", "rrwwrr", "rrwwrr", ".rrrr.", "..rr.."])
 	func sfx(n: String, p := 1.0, v := -8.0) -> void: if b.on: Au.play(n, p, v)
-	func text(c: Control, s: String, p: Vector2, col: Color, z := 11) -> void: c.draw_string(UI.F_TITLE, p, s, HORIZONTAL_ALIGNMENT_LEFT, -1, z, col)
+	func text(c: Control, s: String, p: Vector2, col: Color, z := 11) -> void: Pixel.put(c, s, p - Vector2(0, 7 * maxi(1, z / 11)), col, maxi(1, z / 11))
 	const PAL := {r = "ff4a4a", w = "ffffff", k = "14141c", y = "ffd23c", b = "4a8cff", c = "6ae8f0", g = "5ae06a", o = "ff9a3c", p = "ff7ab8", v = "a070ff", n = "a0683c", s = "b4bcc8", d = "5a6070", t = "f0c8a0"}
 	static func spr(k: String, rows: Array, flip := false) -> Texture2D:
 		## little pictures typed out by hand

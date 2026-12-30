@@ -22,7 +22,7 @@ static var mate := {}
 const TURNS := ["pin", "pin2", "shoot", "chomp", "crates", "squad", "wall", "conger", "whack", "hoops", "skee", "punch", "guitar", "dance", "vrsword"]
 var pal: Human; var pal_go := {}
 var kind := ""; var w: World; var free := false; var on := false; var t := 0.0; var score := 0; var msg := ""; var got := 0; var paid := 0.0; var won := 0.0; var gone := false; var R := RandomNumberGenerator.new()
-var vp: SubViewport; var cam: Camera3D; var sun: DirectionalLight3D; var hud: Control; var shown: TextureRect; var btns := {}; var held := {}; var banner := []; var pops := []; var best := 0; var rival := []; var prize := []; var since := 0.0
+var vp: SubViewport; var cam: Camera3D; var sun: DirectionalLight3D; var hud: Control; var shown: TextureRect; var btns := {}; var held := {}; var banner := []; var pops := []; var best := 0; var rival := []; var prize := []; var since := 0.0; var intro := false; var ttl: Marquee; var idle_ := 0.0
 static func make(k: String) -> Booth:
 	var b: Booth = null
 	match k:
@@ -70,7 +70,7 @@ func setup() -> void:
 	var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("b4b6d2"); e.ambient_light_energy = .95; cam.environment = e; sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-58, 22, 0); sun.light_energy = .85; sun.light_color = Color("fff0d8"); vp.add_child(sun); _ink()
 	shown = TextureRect.new(); shown.texture = vp.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(shown); shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = Control.new(); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.draw.connect(_hud); add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	UI._back(self, func(): left.emit()); msg = info()[3]; best = int(G.s.get("hiscore", {}).get(kind, 0)); rival = rivals(kind, info()[2]); Au.play("open"); build(); view(); resized.connect(_fit); buttons()
+	UI._back(self, func(): left.emit()); msg = info()[3]; best = int(G.s.get("hiscore", {}).get(kind, 0)); rival = rivals(kind, info()[2]); Au.play("open"); build(); view(); resized.connect(_fit); buttons(); _title()
 func _fit() -> void: vp.size = Vector2i(size * _sharp()); view(); buttons(); _pal_at()
 func _sharp() -> float: return clampf((1600.0 if G.settings.quality > 0 else 1150.0) / maxf(size.x, 1.0), .45, 1.0)
 func _ink() -> void: # the same drawn lines the rest of the game has
@@ -101,12 +101,32 @@ func pay(v := -1.0) -> bool:
 	G.s.cash -= v; paid += v; return true
 func b(k: String, tx: String, slot: int, f: Callable, col := UI.PAPER, wd := 210.0) -> void:
 	var q := UI.Btn.new(tx); q.size = Vector2(wd, 84); q.position = Vector2(size.x - UI.margin() - wd - slot * (wd + 10), size.y - 104); q.col = col; q.big = 32; q.pressed.connect(f); add_child(q); btns[k] = q
+## Nobody is playing: its own front screen, until somebody taps it
+func _title() -> void:
+	intro = true; idle_ = 0.0; hud.visible = false
+	for k in btns: btns[k].visible = false
+	ttl = _front(); if pcard: pcard.visible = false
+func _front() -> Marquee: return Marquee.stage(self)
+func _begin() -> void:
+	if not intro: return
+	if not free and has_go() and G.s.cash < fee():
+		Au.play("no"); if ttl: ttl.refuse()
+	elif has_go(): _go()
+	else: _unveil()
+func has_go() -> bool: return btns.has("go")
+func _unveil() -> void:
+	if not intro: return
+	intro = false; hud.visible = true
+	for k in btns: btns[k].visible = true
+	if pcard: pcard.visible = true
+	if ttl and is_instance_valid(ttl): ttl.leave(); ttl = null
 func buttons() -> void:
 	for k in btns: btns[k].queue_free()
 	btns.clear(); if not on: b("go", "PLAY" if fee() <= 0.0 else "PLAY  " + G.gbp(fee()), 0, _go, UI.CORAL, 250.0)
-	extra()
+	extra(); if intro: for k in btns: btns[k].visible = false
 func extra() -> void: pass
 func _go() -> void:
+	_unveil()
 	if on or not pal_go.is_empty() or not pay(): return
 	on = true; score = 0; msg = info()[3]; banner = []; since = t; Au.play("ok"); start(); buttons()
 static func rivals(k: String, par: int) -> Array: ## who in town is any good at this. The same people every time, on every machine of the kind
@@ -154,6 +174,10 @@ func give(n: int) -> void:
 func pop(tx: String, p: Vector2, c := GOLD, z := 44) -> void: pops.append([tx, p, 0.0, c, z])
 # ------------------------------------------------------------ fingers
 func _gui_input(e: InputEvent) -> void:
+	idle_ = 0.0
+	if intro:
+		if (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.button_index == 1 and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION): _begin()
+		return
 	if e is InputEventScreenTouch:
 		if e.pressed: held[e.index] = e.position; tap(e.position, e.index)
 		elif held.has(e.index): held.erase(e.index); lift(e.position, e.index)
@@ -163,7 +187,9 @@ func _gui_input(e: InputEvent) -> void:
 		elif held.has(-1): held.erase(-1); lift(e.position, -1)
 	elif e is InputEventMouseMotion and held.has(-1) and e.device != InputEvent.DEVICE_ID_EMULATION: held[-1] = e.position; drag(e.position, e.relative, -1)
 func _process(d: float) -> void:
-	d = minf(d, .05); t += d; tick(d)
+	d = minf(d, .05); t += d; tick(d); if not intro and not on and pal_go.is_empty() and has_go():
+		idle_ += d; if idle_ > 9.0: _title()
+	if intro and Input.is_action_just_pressed("ui_accept"): _begin()
 	for p in pops: p[2] += d
 	pops = pops.filter(func(p): return p[2] < 1.0); hud.queue_redraw()
 # ------------------------------------------------------------ over the top

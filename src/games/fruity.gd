@@ -47,7 +47,11 @@ func full() -> bool: return ven.jack > 0.0 and win >= ven.jack - .001
 func stake() -> float: return stakes()[mini(si, stakes().size() - 1)]
 func _setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP; set_meta("covers", true); Cab.art(); var bk := TextureRect.new(); bk.texture = Store.last; bk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bk.modulate = Color(.42, .44, .62); bk.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bk); bk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	UI._back(self, func(): if not busy or auto_ > 0: left.emit()); Au.play("open"); lobby = list.size() > 1; _load(list[0])
+	UI._back(self, func(): if not busy or auto_ > 0: left.emit()); Au.play("open"); lobby = list.size() > 1; _load(list[0]); if not lobby: _marquee()
+var ttl: Marquee ## its front, over everything until he touches it
+func _marquee() -> void:
+	if ttl and is_instance_valid(ttl): ttl.queue_free()
+	ttl = Marquee.screen(self)
 func _load(k: String) -> void:
 	id = k; s = Slot.new(k); var mem: Dictionary = G.s.get("slots", {}).get(k, {}); s.bank = {i = float(mem.get("i", 0.0)), o = float(mem.get("o", 0.0)), s = float(mem.get("s", .2))}; trail = int(mem.get("t", 0)); si = clampi(1, 0, stakes().size() - 1); _lid(); bg[k] = load("res://assets/slots/bg_%s.webp" % k)
 	for q in list: logo[q] = load("res://assets/slots/logo_%s.webp" % q)
@@ -125,7 +129,9 @@ func _out() -> void:
 	credit = 0.0
 # ------------------------------------------------------------ hands on it
 func _gui_input(e: InputEvent) -> void:
-	var p := Vector2.INF
+	var p := Vector2.INF; if ttl and is_instance_valid(ttl) and ttl.out < 0.0:
+		if (e is InputEventScreenTouch and e.pressed) or (e is InputEventMouseButton and e.button_index == 1 and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION): ttl.leave(); Au.play("ok")
+		return
 	if e is InputEventScreenTouch and e.pressed: p = e.position
 	elif e is InputEventMouseButton and e.button_index == 1 and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION: p = e.position
 	if p == Vector2.INF or cab == null: return
@@ -208,7 +214,7 @@ func _touch(q: Vector2) -> void:
 	elif s.m.kind == "awp" and q.y > 150 and q.y < 640: for i in 3: if absf(q.x - (395.0 + 245.0 * i)) < 115.0: var k := "h%d" % i; if cab.btn[k].on: cab.press(k); push(k)
 func _restake() -> void: si = (si + 1) % stakes().size(); _lid(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
 func _pick_game(q: Vector2) -> void:
-	for i in list.size(): if _tile(i).has_point(q): lobby = false; Au.play("ok"); if list[i] != id: var c := credit; _keep(); credit = 0.0; _load(list[i]); credit = c; _lights()
+	for i in list.size(): if _tile(i).has_point(q): lobby = false; Au.play("ok"); if list[i] != id: var c := credit; _keep(); credit = 0.0; _load(list[i]); credit = c; _lights(); _marquee()
 func _keep() -> void: var all: Dictionary = G.s.get("slots", {}); all[id] = {i = s.bank.i, o = s.bank.o, s = s.bank.get("s", .2), t = trail}; G.s.slots = all
 func _tile(i: int) -> Rect2:
 	if list.size() > 5: var hh := minf(108.0, 580.0 / ceilf(list.size() / 2.0) - 12.0); return Rect2(60 + (i % 2) * 590, 156 + (i / 2) * (hh + 12), 570, hh)

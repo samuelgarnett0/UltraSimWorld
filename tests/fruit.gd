@@ -22,6 +22,9 @@ func table(k: String) -> Felt:
 func one(key: String) -> Fruity: # stood at a fruit machine. KEY=game[+game]|state : idle, spin, win, held, ladder, board, hilo, wheel, tins, offer, lobby, info, free
 	var q := key.split(":"); var l := Array(q[0].split("+")); var f: Fruity = Digi.new() if Digi.GAME.has(l[0]) else Reels.new(); f.list = l; f.place = q[2] if q.size() > 2 else ""; f.high = f.place in ["casino", "vip"]; if f.high: G.s.pots = Slot.pots(30.0, {})
 	UI._open(f); f._setup(); for i in 4: await get_tree().process_frame
+	if q.size() > 1 and q[1] == "title": f._marquee(); for i in 110: await get_tree().process_frame
+	if q.size() > 1 and q[1] == "title": return f
+	if f.ttl and is_instance_valid(f.ttl): f.ttl.queue_free()
 	f.lobby = q.size() > 1 and q[1] == "lobby"; f.s.R.seed = 5; f.credit = 12.4; f._lights(); var st: String = q[1] if q.size() > 1 else "idle"
 	if f is Digi: await digi(f, st); return f
 	if f.has_method("_" + st) or st in ["duel", "shot", "stick", "choose", "boxes", "crawl", "hold", "patch", "creel", "fill", "pots"]: await _new(f, st); return f
