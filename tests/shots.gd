@@ -1137,6 +1137,8 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 	await street(w); var K := OS.get_environment("KEY").split(","); draw(false); var g: Vg; var op := {skill = .5}
 	match K[0]:
 		"tower": g = Towerline.new(); if K[1] != "pick": op.hero = K[2] if K.size() > 2 else "ranger"
+		"tc": # tc,pick,page  or  tc,secs,what
+			g = TopCorner.new(); if K[1] != "pick": op.home = K[3] if K.size() > 3 else "albion"; op.away = K[4] if K.size() > 4 else "rovers"
 		"cc":
 			g = CardTable.new(); if K[1] != "pick": op.cls = K[2]
 		"bb":
@@ -1163,6 +1165,17 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 		for i in 12: g.tick(1.0 / 60.0)
 		if K.size() > 4 and K[4] == "end": g._whistle()
 		if K.size() > 4 and K[4] == "top": g.set_process(false); g.hud.visible = false; g.env.fog_enabled = false; g.cam.fov = 50; g.cam.transform = Transform3D(Basis(), Vector3(0, 44, 26)).looking_at(Vector3(0, 0, 2)); g.vm.visible = false; g.sun.directional_shadow_max_distance = 90
+	if K[0] == "tc":
+		if K[1] == "pick":
+			g.page = K[2]; if K[2] == "season": g._season_new(); g.mine = "albion"; g.mode = "season"; for i in 7: g.foe = (g.fixtures(CardTable.rec() if false else TopCorner.rec().season, i).filter(func(f): return "albion" in f)[0] as Array).filter(func(z): return z != "albion")[0]; g._season_done(randi() % 4, randi() % 3)
+			if K[2] == "cup": g._cup_new(); TopCorner.rec().cup.log.append(["x", 2, 1, 0]); TopCorner.rec().cup.r = 1
+		else: # what: any side goal pens cor end
+			g.set_process(false); g.st.bodies = true; var P: Pitch = g.g; var W: String = K[2]; var sec := float(K[1]); P.human = 0 if W != "goal" else -1
+			for i in 60 * 700:
+				P.human = -1; g.tick(1.0 / 60.0); P.human = 0; if W == "any" and g.t < 0: break
+				if i > sec * 60 and (W == "any" and P.phase == "play" and P.own and P.own.side == 0 and P.up(0, P.bp) > .6 or W == "def" and P.phase == "play" and P.own and P.own.side == 1 and P.up(0, P.bp) < .42 or W == "goal" and P.phase == "goal" and g.goal_t > 2.2 or W == "rep" and g.st.play > 0 and g.replay < 5.9 or W == "cor" and P.phase == "set" and P.dead.k == "cor" and P.dead.get("ready", false) and P.dead.s == 0 or W == "end" and g.phase == "end" and g.end_t > 1.0 or W == "save" and P.all.any(func(z): return z.st == "dive" and z.act.begins_with("f_dive") and z.stt < .85 and z.stt > .6)): break
+			P._pick() if P.own == null else null; P.me = P.own if P.own and P.own.side == 0 else P.me; g.tick(1.0 / 60.0); if W == "any": g.hold["s"] = g.t - .5
+			g.hud.queue_redraw(); for i in 3: await get_tree().process_frame
 	if K[0] == "cc": # KEY cc,turns,class,what
 		if K[1] == "pick":
 			if K[2] == "tin": g._open(); for i in 4: g._turnover(i)

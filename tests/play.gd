@@ -2133,3 +2133,25 @@ func t_table() -> void: # the card table with both seats taken by the machine, a
 				h._tap("min", 0, q); var l := h._needs(); h._tap("hero" if l[0][1] < 0 else "min", l[0][0], l[0][1]); did = true; break
 		if not did: h._tap("done", 0, 0)
 	ok(played > 5, "table: cards can be played by hand", played); ok(h.phase == "end", "table: played to the end by tapping", h.phase); var r := CardTable.rec(); r.coins = 100; var tins: int = r.tins; h.phase = "menu"; h._open(); ok(h.tin.size() == 5 and r.tins == tins + 1, "table: a tin has five cards"); h.finish({}); await wait(.2)
+func t_tc() -> void: # Top Corner: whole matches with nobody on the pad, then a season and a cup
+	await street()
+	for j in 2:
+		var g := TopCorner.new(); var out := [{}]
+		var go := func(): out[0] = await Vg.boot(g, {auto = true, home = ["albion", "own"][j], away = ["dunmere", "toll"][j], skill = .6, mode = ["friendly", "pens"][j]})
+		go.call(); await wait(.1); var n := 0
+		while out[0].is_empty() and n < 90000:
+			for i in 60:
+				if not g.over: g.tick(1.0 / 60.0)
+				n += 1
+			await get_tree().process_frame
+		ok(not out[0].is_empty(), "tc: a match finishes", n); print("LOG ", out[0]); await wait(.1)
+	var h := TopCorner.new()
+	var go2 := func(): await Vg.boot(h, {})
+	go2.call(); await wait(.1); var r := TopCorner.rec(); h._season_new(); var q: Dictionary = r.season; h.mode = "season"
+	for i in 18:
+		var f: Array = h.fixtures(q, q.r); if not f.any(func(e): return q.me in e): print("LOG why ", i, " ", q.r, " ", q.me, " ", f)
+		h.foe = (f.filter(func(e): return q.me in e)[0] as Array).filter(func(z): return z != q.me)[0]; h._season_done(2, 1)
+	ok(q.t.values().all(func(e): return e[0] == 18), "tc: everybody plays eighteen", q.t.values().map(func(e): return e[0])); ok(r.titles == 1, "tc: winning them all wins it", h.table(q)[0]); var met := {}
+	for i in 18: for e in h.fixtures(q, i): met[str(e)] = met.get(str(e), 0) + 1
+	ok(met.size() == 90 and met.values().max() == 1, "tc: home and away once each", met.size()); h._market(); r.coins = 99999; var was := h.rating("own"); for i in 6: h._buy(0)
+	ok(r.own.size() == 11 and h.rating("own") >= was - 2, "tc: signings go into the side", [was, h.rating("own")]); ok(r.own[0].role == "k", "tc: the keeper's still a keeper"); h.finish({}); await wait(.2)
