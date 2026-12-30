@@ -100,7 +100,7 @@ func fail(i: String, why: String) -> void: ## it went wrong. Some stories go som
 static func fx(f: Dictionary) -> void:
 	if f.has("cash"):
 		if f.cash > 0: G.earn(f.cash)
-	elif G.can_pay(-f.cash): G.pay(-f.cash)
+		elif G.can_pay(-f.cash): G.pay(-f.cash)
 	if f.has("dirty"): G.earn(f.dirty, true)
 	for k in f.get("rel", {}): Folk.like(Folk.known(k), f.rel[k])
 	for k in f.get("xp", {}): G.add_xp(k, f.xp[k])

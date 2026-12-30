@@ -2045,3 +2045,18 @@ func t_moba() -> void: # a whole 5v5 with nobody at the wheel. SK: how good ever
 		for u in hs: print("LOG   ", u)
 		await wait(.2)
 	print("LOG lengths ", secs, " kills ", nk, " wins ", wins)
+func t_hc() -> void: # Hard Contact with a bot at every keyboard. MODE, MAP, SK
+	await street(); var md := OS.get_environment("MODE") if OS.get_environment("MODE") != "" else "tdm"; var mp := OS.get_environment("MAP") if OS.get_environment("MAP") != "" else "dock"
+	var g := HardContact.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {auto = true, mode = md, map = mp, skill = float(OS.get_environment("SK")) if OS.get_environment("SK") != "" else .5})
+	go.call(); await wait(.1); var t0 := Time.get_ticks_msec(); var steps := 0; var seen := 0; var low := 9.0; var out_ := 0; var moved := {}; var nav_ok := 0
+	for a in g.map.hot + g.map.points: if g.map.path(g.map.spawn[0][0], a).size() > 1 and g.map.path(g.map.spawn[1][0], a).size() > 1: nav_ok += 1
+	ok(nav_ok == g.map.hot.size() + g.map.points.size(), "hc: every spot can be walked to", [nav_ok, g.map.hot.size() + g.map.points.size()])
+	for a in g.map.spawn[0] + g.map.spawn[1]: ok(not g.map.blocked(a, .34, 1.7), "hc: nobody starts inside a wall", a)
+	while out[0].is_empty() and is_instance_valid(g) and g.clock < 1500.0 and Time.get_ticks_msec() - t0 < 140000:
+		for i in 30:
+			if g.phase == "play": g.tick(1.0 / 30.0); steps += 1
+		for u in g.all: low = minf(low, u.p.y); out_ += int(absf(u.p.x) > g.map.W * .5 + .1 or absf(u.p.z) > g.map.D * .5 + .1); if u.dead <= 0.0: moved[u.id] = moved.get(u.id, 0.0) + u.v.length()
+		if int(g.clock) / 60 != seen: seen = int(g.clock) / 60; print("LOG %4d score %s kd %s rungs %s wave %d left %d" % [int(g.clock), g.side, g.all.filter(func(q): return not q.zed).map(func(q): return "%d/%d" % [q.k, q.d]), g.all.filter(func(q): return not q.zed).map(func(q): return q.rung), g.wave, g.all.size()])
+		await get_tree().process_frame
+	print("LOG ms a step %.2f moved %s" % [(Time.get_ticks_msec() - t0) / float(maxi(1, steps)), moved.values().map(func(q): return int(q))]); ok(out_ == 0 and low > -.1, "hc: everybody stays on the map", [out_, low]); ok(not out[0].is_empty(), "hc: it ends"); print("LOG ", out[0]); if out[0].is_empty(): g.finish({win = false})
+	await wait(.2)

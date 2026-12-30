@@ -42,7 +42,7 @@ func snd(n: String, p := 1.0, v := 0.0) -> void: ## one of the games' own noises
 	if a == null:
 		if _ears.size() >= 12: return
 		a = AudioStreamPlayer.new(); add_child(a); _ears.append(a)
-	a.stream = load("res://assets/games/s/%s.ogg" % n); a.pitch_scale = maxf(.1, p * R.randf_range(.96, 1.04)); a.volume_db = v - 3.0; a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"; a.play()
+	a.stream = load("res://assets/games/s/%s.ogg" % n); a.pitch_scale = maxf(.1, p * R.randf_range(.96, 1.04)); a.volume_db = v - 3.0; a.bus = "Sfx" if AudioServer.get_bus_index("Sfx") >= 0 else "Master"; a.play()
 func tune(n: String, v := -14.0) -> void:
 	var f := "res://assets/games/s/%s.mp3" % n; if headless() or not ResourceLoader.exists(f): return
 	if _tune == null: _tune = AudioStreamPlayer.new(); add_child(_tune)
@@ -181,7 +181,7 @@ func _hud() -> void:
 		if q.get("hide", false): continue
 		var hot: bool = held.has(q.id); var r: float = q.r * (.93 if hot else 1.0); var al := .35 if q.off else 1.0; var col: Color = q.col
 		c.draw_circle(q.p, r, Color(.03, .04, .07, .62 * al) if not hot else Color(col, .85), true, -1, true); c.draw_arc(q.p, r - 1.5, 0, TAU, 44, Color(col, al), 3.0 * k, true)
-		if q.icon != "": Icons.put(c, q.icon, q.p - Vector2(0, r * (.10 if q.tx != "" else 0.0)), r * .55, Color(col.lightened(.3), al) if not hot else Color(.03, .04, .07))
+		if q.icon != "": pic(c, q.icon, q.p - Vector2(0, r * (.10 if q.tx != "" else 0.0)), r * .55, Color(col.lightened(.3), al) if not hot else Color(.03, .04, .07))
 		if q.cd > 0.0: c.draw_arc(q.p, r * .5, -PI * .5, -PI * .5 + TAU * q.cd, 40, Color(0, 0, 0, .62), r, false); tx(c, q.p + Vector2(0, r * .25), str(q.get("left", "")), 24, Color.WHITE, 1)
 		if q.tx != "": tx(c, q.p + Vector2(0, r + 4 * k), q.tx, 14, Color(1, 1, 1, al), 1, UI.F_BOLD, 5)
 		if q.n >= 0: tx(c, q.p + Vector2(r * .72, -r * .5), str(q.n), 17, UI.ACID, 1)
@@ -202,3 +202,40 @@ func tags(n: int) -> Array:
 	var l := TAGS.duplicate()
 	for i in range(l.size() - 1, 0, -1): var j := R.randi() % (i + 1); var q = l[i]; l[i] = l[j]; l[j] = q
 	return l.slice(0, n)
+## The little pictures only the video games need; anything else comes off the usual sheet.
+func pic(c: CanvasItem, n: String, o0: Vector2, r: float, col := Color.WHITE) -> void:
+	var w := maxf(2.0, r * .15); var P := func(l: Array) -> PackedVector2Array:
+		var a := PackedVector2Array()
+		for q in l: a.append(o0 + (q as Vector2) * r)
+		return a
+	match n:
+		"g_bow":
+			c.draw_arc(o0 + Vector2(-.28, .28) * r, r * 1.02, -PI * .5 - .12, .12, 20, col, w * 1.15, true); c.draw_polyline(P.call([Vector2(-.40, -.74), Vector2(-.34, .34), Vector2(.74, .40)]), col, w * .5, true)
+			c.draw_line(o0 + Vector2(-.62, .62) * r, o0 + Vector2(.72, -.72) * r, col, w * .8, true); c.draw_colored_polygon(P.call([Vector2(.92, -.92), Vector2(.42, -.76), Vector2(.76, -.42)]), col)
+		"g_sword":
+			c.draw_colored_polygon(P.call([Vector2(.86, -.86), Vector2(.80, -.52), Vector2(-.20, .42), Vector2(-.42, .20), Vector2(.52, -.80)]), col); c.draw_line(o0 + Vector2(-.66, .02) * r, o0 + Vector2(-.02, .66) * r, col, w * 1.2, true); c.draw_line(o0 + Vector2(-.40, .40) * r, o0 + Vector2(-.80, .80) * r, col, w * 1.4, true)
+		"g_staff":
+			c.draw_line(o0 + Vector2(-.72, .86) * r, o0 + Vector2(.26, -.30) * r, col, w * 1.1, true); c.draw_circle(o0 + Vector2(.46, -.52) * r, r * .24, col, true, -1, true); c.draw_arc(o0 + Vector2(.46, -.52) * r, r * .42, -.4, PI + 1.0, 18, col, w * .7, true)
+			for a in [-2.2, -1.4, -.6]: c.draw_line(o0 + Vector2(.46, -.52) * r + Vector2.from_angle(a) * r * .34, o0 + Vector2(.46, -.52) * r + Vector2.from_angle(a) * r * .54, col, w * .6, true)
+		"g_xbow":
+			c.draw_line(o0 + Vector2(-.75, .75) * r, o0 + Vector2(.55, -.55) * r, col, w * 1.3, true); c.draw_polyline(P.call([Vector2(-.50, -.62), Vector2(.10, -.66), Vector2(.66, -.10), Vector2(.62, .50)]), col, w, true); c.draw_polyline(P.call([Vector2(-.50, -.62), Vector2(-.18, .18), Vector2(.62, .50)]), col, w * .5, true); c.draw_colored_polygon(P.call([Vector2(.90, -.90), Vector2(.46, -.74), Vector2(.74, -.46)]), col)
+		"g_turret":
+			c.draw_colored_polygon(P.call([Vector2(-.60, .84), Vector2(-.30, .20), Vector2(.30, .20), Vector2(.60, .84)]), col); c.draw_circle(o0 + Vector2(-.08, -.12) * r, r * .36, col, true, -1, true); c.draw_line(o0 + Vector2(0, -.18) * r, o0 + Vector2(.84, -.46) * r, col, w * 2.0, true)
+		"g_cross":
+			c.draw_arc(o0, r * .58, 0, TAU, 32, col, w, true)
+			for a in 4: var v := Vector2.from_angle(a * PI * .5); c.draw_line(o0 + v * r * .34, o0 + v * r * .92, col, w, true)
+		"g_ads":
+			for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]: c.draw_polyline(P.call([s * Vector2(.78, .32), s * Vector2(.78, .62), s * Vector2(.42, .62)]), col, w, true)
+			c.draw_circle(o0, r * .18, col, true, -1, true)
+		"g_reload":
+			c.draw_arc(o0, r * .62, -.9, PI * 1.32, 28, col, w * 1.2, true); c.draw_colored_polygon(P.call([Vector2(.72, -.80), Vector2(.68, -.16), Vector2(.14, -.50)]), col)
+		"g_nade":
+			c.draw_circle(o0 + Vector2(0, .22) * r, r * .52, col, true, -1, true); c.draw_rect(Rect2(o0 + Vector2(-.18, -.52) * r, Vector2(.36, .28) * r), col); c.draw_line(o0 + Vector2(.12, -.56) * r, o0 + Vector2(.60, -.10) * r, col, w, true); c.draw_arc(o0 + Vector2(-.38, -.56) * r, r * .20, 0, TAU, 16, col, w * .7, true)
+		"g_duck":
+			c.draw_polyline(P.call([Vector2(-.62, -.46), Vector2(0, .02), Vector2(.62, -.46)]), col, w * 1.4, true); c.draw_polyline(P.call([Vector2(-.62, .14), Vector2(0, .62), Vector2(.62, .14)]), col, w * 1.4, true)
+		"g_boost":
+			c.draw_colored_polygon(P.call([Vector2(0, -.92), Vector2(.30, -.36), Vector2(.56, .10), Vector2(.46, .60), Vector2(0, .88), Vector2(-.46, .60), Vector2(-.56, .10), Vector2(-.22, -.18)]), col); c.draw_circle(o0 + Vector2(.02, .42) * r, r * .22, Color(.05, .05, .08, col.a * .8), true, -1, true)
+		"g_ball":
+			c.draw_arc(o0, r * .74, 0, TAU, 32, col, w, true); c.draw_colored_polygon(P.call([Vector2(0, -.30), Vector2(.29, -.09), Vector2(.18, .24), Vector2(-.18, .24), Vector2(-.29, -.09)]), col)
+			for i in 5: var v := Vector2.from_angle(-PI * .5 + i * TAU / 5.0); c.draw_line(o0 + v * r * .30, o0 + v * r * .74, col, w * .7, true)
+		_: Icons.put(c, n, o0, r, col)

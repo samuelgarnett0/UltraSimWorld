@@ -1137,6 +1137,8 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 	await street(w); var K := OS.get_environment("KEY").split(","); draw(false); var g: Vg; var op := {skill = .5}
 	match K[0]:
 		"tower": g = Towerline.new(); if K[1] != "pick": op.hero = K[2] if K.size() > 2 else "ranger"
+		"hc":
+			g = HardContact.new(); if K[1] != "pick": op.mode = K[2]; op.map = K[3]
 	Vg.boot(g, op); for i in 3: await get_tree().process_frame
 	if K[1] != "pick":
 		if K[0] == "tower": g.me.bot = true
@@ -1148,5 +1150,14 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 		if K.size() > 3 and K[3] == "shop": g.shop = true; g.modal = true
 		if K.size() > 3 and K[3] == "tab": g.o.board = true
 		if K.size() > 3 and K[3].begins_with("aim"): g.held["a" + K[3].substr(3)] = [0, Vector2(100, 100), Vector2(160, 40), g.t]
+	if K[0] == "hc" and K[1] == "pick" and K.size() > 2: g.page = "gun"
+	if K[0] == "hc" and K[1] != "pick": # wait for something to be going on in front of you. a: down the sights
+		g.me.bot = true
+		for i in 4000:
+			g.tick(1.0 / 30.0); var e = g._over(g.me, 3.0); if g.me.dead <= 0.0 and e != null and e.p.distance_to(g.me.p) < 15.0 and e.p.distance_to(g.me.p) > 5.0 and g.clock > float(K[1]): break
+		g.me.bot = false; g.made.fl = .5; if K.size() > 4: g.equip(0) if K[4] == "a" else null; g.pull_gun = 0.0; g.aiming = K[4] == "a"
+		for i in 12: g.tick(1.0 / 60.0)
+		if K.size() > 4 and K[4] == "end": g._whistle()
+		if K.size() > 4 and K[4] == "top": g.set_process(false); g.hud.visible = false; g.env.fog_enabled = false; g.cam.fov = 50; g.cam.transform = Transform3D(Basis(), Vector3(0, 44, 26)).looking_at(Vector3(0, 0, 2)); g.vm.visible = false; g.sun.directional_shadow_max_distance = 90
 	draw(true); for i in 14: await get_tree().process_frame
-	if K.size() > 4: for i in int(K[4]): await get_tree().process_frame
+	if K[0] == "tower" and K.size() > 4: for i in int(K[4]): await get_tree().process_frame
