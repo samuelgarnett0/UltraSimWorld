@@ -16,6 +16,7 @@ func act(a: String, d = null, auto := []) -> void:
 func _ready() -> void:
 	suite = OS.get_environment("SUITE"); Engine.physics_ticks_per_second = 240; Engine.max_physics_steps_per_frame = 32; Engine.time_scale = 4.0; seed(5)
 	if FileAccess.file_exists("user://save.json"): DirAccess.remove_absolute("user://save.json")
+	if suite == "fronts": Kit.tell = []
 	m = load("res://src/main.tscn").instantiate(); add_child(m)
 	while not m.booted: await get_tree().process_frame
 	w = m.world; UI.wipe.t = -1; G.s = G.fresh(); w.weather_t = 9999; await call("t_" + suite)
@@ -1487,3 +1488,91 @@ func t_climb() -> void: # over a wall without a limb going through it. The wall 
 			var o := []; for n in worst: if worst[n][0] > .038: o.append("%s %.0f mm at %.2f s (%s)" % [n, worst[n][0] * 1000.0, worst[n][1], worst[n][2]])
 			print("LOG wall %.2f over %.2f (%.1f s): %s" % [T, D, m.len, ", ".join(o)]); if not o.is_empty(): bad.append([T, D])
 	h.flex.active = true; ok(bad.is_empty(), "nothing goes through the wall", bad)
+func t_reach() -> void: # walks up to every public door in town as a player would: gets there, and is offered the way in
+	await street(); G.s.goals = []; var L := []; var bad := []; var shut := []; var n := 0; w.player.set_process_mode(Node.PROCESS_MODE_INHERIT)
+	for j in w.town.places: if Interior.has(j) or j == "flat": L.append([j, w.town.places[j]])
+	for q in w.town.shops: L.append([q.k, q])
+	var only := OS.get_environment("KEY"); if only != "": L = L.filter(func(l): return l[0] in only.split(","))
+	for l in L:
+		var k: String = l[0]; var pl: Dictionary = l[1]; if not pl.has("out"): print("LOG no way it faces: ", k); continue
+		var o: Vector3 = pl.out; n += 1; w.clear_heat(); G.s.hp = 100.0; for q in w.peds: q.visible = false; q.state = "off"
+		for h in [11.0, 15.0, 21.0, 2.0]: G.s.min = h * 60; if w.open_now(k): break
+		w.place(pl.pos + o * 4.5); w.cam_yaw = atan2(o.x, o.z); w.player.rotation.y = w.cam_yaw; await wait(.15); var near := 99.0; var t := 0.0; var got := ""
+		while t < 4.5 and got == "":
+			UI.pad.move = Vector2(0, -1); await wait(.1); t += .1; near = minf(near, Vector2(w.player.global_position.x - pl.pos.x, w.player.global_position.z - pl.pos.z).length()); w._context()
+			for c in w.ctx_acts: if str(c[1]).begins_with("enter") and (c[2] == pl or near < 1.2): got = c[1]
+			for c in w.ctx_acts: if c[1] == "shut": got = "shut"
+		UI.pad.move = Vector2.ZERO
+		if got == "shut": shut.append(k)
+		elif got == "":
+			bad.append(k); for i in w.player.get_slide_collision_count(): var kc := w.player.get_slide_collision(i); var co = kc.get_collider(); print("LOG   hits ", co.name if co else "?", " ", co.get_class() if co else "", " ", co.get_parent().name if co else "", " n ", kc.get_normal().snappedf(.1), " at ", kc.get_position().snappedf(.01), " meta ", co.get_meta_list() if co else [], " shape ", (kc.get_collider_shape().shape.size if kc.get_collider_shape() is CollisionShape3D and kc.get_collider_shape().shape is BoxShape3D else kc.get_collider_shape()))
+			print("LOG CANNOT ENTER %s (%s) nearest %.2f m, door %s, he is at %s, offers %s" % [k, pl.get("name", ""), near, pl.pos.snappedf(.1), w.player.global_position.snappedf(.1), w.ctx_acts.map(func(c): return c[1])])
+	print("LOG doors tried %d, never open %s" % [n, shut]); ok(bad.is_empty(), "every door can be walked up to and opened", bad)
+func _poke(at: Vector2, i := 0) -> void: # a real finger
+	ok(Rect2(Vector2.ZERO, UI.pad.size).has_point(at), "the button is on the screen", [at, UI.pad.size])
+	for dn in [true, false]: var e := InputEventScreenTouch.new(); e.index = i; e.position = at; e.pressed = dn; UI.pad._input(e); await wait(.05)
+func _still(why: String) -> void: # can he still talk to somebody and open a door?
+	w.clear_heat(); G.set_wanted(0); G.s.hp = 100.0; UI.auto = []; if w.inside: await w.go_out(); print("LOG   out: inside ", w.inside != null, " ", w.in_key, " busy ", w.busyact); await wait(.2)
+	var P: Dictionary = w.town.places.library; G.s.min = 13 * 60; for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
+	w.place(P.pos + P.out * 1.0); w.cam_yaw = atan2(P.out.x, P.out.z); w.player.rotation.y = w.cam_yaw; w.aim.clear(); await wait(.6)
+	var c0 := w.ctx_acts.map(func(c): return c[1]); ok(UI.pad.ctx.size() > 0 and "enter:library" in c0, "door prompt after " + why, [c0, "busy", w.busyact, "depth", UI.depth, "on", w.aim.on, "settle", Settle.on.size(), "at", w.player.global_position.snappedf(.1), "inside", w.inside != null, w.in_key, "town", w.town.visible, "hot", w.turf.hot(), "car", w.player.car, "ride", w.rides.on, "min", G.s.min])
+	if UI.pad.ctx.size() > 0: await _poke(UI.pad.ctx_rect(0).get_center()); await wait(2.2)
+	ok(w.inside != null and w.in_key == "library", "door opens after " + why, [w.in_key, "busy", w.busyact, "depth", UI.depth, "running", G.running]); if w.inside: await w.go_out(); await wait(.4)
+	w.place(P.pos + P.out * 6.0); w.cam_yaw = atan2(P.out.x, P.out.z); await wait(.1); var q: Ped = w.peds[4]; q.reset(); q.state = "static"; q.visible = true; q.global_position = w.player.global_position - w.player.global_basis.z * 0 + Vector3(-sin(w.cam_yaw), 0, -cos(w.cam_yaw)) * 1.6; await wait(.4)
+	var at := w.cam.unproject_position(q.global_position + Vector3(0, 1.2, 0)) * (UI.pad.size / Vector2(w.get_viewport().get_visible_rect().size)); await _poke(at); await wait(.3); ok(w.aim.on == q, "tap picks somebody after " + why, [w.aim.on, at, UI.pad.size, UI.pad.tap_at])
+	var c1 := w.ctx_acts.map(func(c): return c[1]); ok("chat" in c1, "talk prompt after " + why, c1)
+	if "chat" in c1:
+		UI.heard = []; UI.auto = range(60).map(func(_i): return -1); await _poke(UI.pad.ctx_rect(c1.find("chat")).get_center()); await wait(1.0); await idle(40.0); ok(UI.heard.size() > 0, "talking after " + why, [UI.depth, w.busyact]); UI.auto = []; UI.heard = null
+	w.aim.clear(); q.state = "off"; q.visible = false
+func t_prompts() -> void: # doors and people answer a finger, whatever he has just been doing
+	await street(); await _still("a new game"); G.save(); ok(G.load_save(), "save loads"); await m.resume(); await _still("loading a save")
+	var S := {"a shift at a shop door": func(): await act("enter:costless", w.town.places.costless); await act("exit"), "the casino": func(): await act("enter:casino", w.town.places.casino); await act("exit"),
+		"a sit on a bench": func():
+			for c in Touch.at: for b in Touch.at[c]: if b[0] == "bench": w.place(b[1].origin + b[1].basis.z * -1.0); await act("touch:bench", b); await wait(.5); UI.pad.move = Vector2(0, 1); await wait(2.0); UI.pad.move = Vector2.ZERO; await wait(1.0); return,
+		"home and the sofa": func(): await w.go_home(); var l := w.inside.pts.filter(func(p): return (p.act as String).begins_with("relax") or "sofa" in str(p.act)); print("LOG home ", w.inside.pts.map(func(p): return p.act)); await act(l[0].act if l.size() else "exit", l[0] if l.size() else null); if w.in_key == "home": await act("exit"),
+		"carrying shopping": func(): Carry.got("costless", [["ing:milk", 2]], 4.0); await wait(1.0),
+		"a drive": func(): G.s.car = {}; var c = w.cars[0]; w.place(c.global_position + Vector3(2, 0, 0)); await wait(.3); w.leave_car(),
+		"a night's sleep": func(): await w.go_home(); await act("sleep"); await act("exit")}
+	if OS.has_environment("ONLY"): var keep := Array(OS.get_environment("ONLY").split(",")); for k in S.keys(): if not keep.any(func(x): return x in k): S.erase(k)
+	for k in S: await S[k].call(); print("LOG done ", k, " in ", w.in_key, " inside ", w.inside != null, " busy ", w.busyact); await _still(k); G.save(); ok(G.load_save(), "loads"); await m.resume(); await _still(k + ", then loading")
+func t_leave() -> void: # round and round: home, out, door
+	await street()
+	for k in 14:
+		await w.go_home(); if k % 2: await act("exit")
+		else: await act("exit", w.inside.pts.filter(func(p): return p.act == "exit")[0])
+		await _still("leaving home %d" % k)
+
+func t_target() -> void: # tap a door or a person from afar, press INTERACT, and he goes and does it. Then the same with no tapping
+	await street(); G.settings.autoaim = false; var P: Dictionary = w.town.places.library; G.s.min = 13 * 60.0; for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
+	var use := func(): for b in UI.pad.buttons(): if b[0] == "use": return b[1]
+	var see := func(p: Vector3) -> Vector2: return w.cam.unproject_position(p) * (UI.pad.size / Vector2(w.get_viewport().get_visible_rect().size))
+	w.place(P.pos + P.out * 5.5); w.cam_yaw = atan2(P.out.x, P.out.z); w.aim.clear(); await wait(.6)
+	await _poke(see.call(P.pos - P.out * .9 + Vector3(0, 1.2, 0))); await wait(.2); ok(w.aim.on is Aim.Spot and w.aim.on.nm == P.name, "a tap picks a door", w.aim.on); var c = use.call(); ok(c != null, "INTERACT is there")
+	if c != null: await _poke(c); await wait(5.0); await idle(); ok(w.inside != null and w.in_key == "library", "walks over and goes in", [w.in_key, w.player.global_position]); c = use.call(); w.inside and await w.go_out(); await wait(.4)
+	var q: Ped = w.peds[4]; var put := func(d: float) -> void: w.place(P.pos + P.out * 9.0); w.cam_yaw = atan2(P.out.x, P.out.z); w.aim.clear(); await wait(.2); q.reset(); q.state = "static"; q.visible = true; q.global_position = w.player.global_position + Vector3(-sin(w.cam_yaw), 0, -cos(w.cam_yaw)) * d; await wait(.3)
+	await put.call(5.0); await _poke(see.call(q.global_position + Vector3(0, 1.2, 0))); await wait(.2); ok(w.aim.on == q, "a tap picks a person", w.aim.on); UI.heard = []; UI.auto = range(60).map(func(_i): return -1); c = use.call(); ok(c != null, "INTERACT is there for a person")
+	if c != null: await _poke(c); await wait(4.0); await idle(); ok(UI.heard.size() > 0, "walks over and talks")
+	await put.call(2.2); w.aim.clear(); await wait(.2); c = use.call(); ok(c != null, "INTERACT is there with nobody chosen", w.aim.hint)
+	if c != null: await _poke(c); await wait(.2); ok(w.aim.on == q, "it picks whoever is nearest", [w.aim.on, w.aim.hint, w.ctx_acts.map(func(x): return x[1]), w.inside != null, UI.depth, w.busyact])
+	G.settings.autoaim = true; w.aim.clear(); await wait(.4); ok(w.aim.on == q, "AUTO picks them without a tap", w.aim.on); UI.heard = []; UI.auto = range(60).map(func(_i): return -1); c = use.call()
+	if c != null: await _poke(c); await wait(2.0); await idle(); ok(UI.heard.size() > 0, "one press talks")
+	w.place(P.pos + P.out * 20.0); await wait(.4); ok(w.aim.on == null, "and lets go when he walks on", w.aim.on); G.settings.autoaim = false; UI.auto = []; UI.heard = null
+	var b: Dictionary = w.town.buildings.filter(func(x): return x.tier > 0 and x.kind != "flat" and not x.get("shut", false))[3]; w.place(b.door + b.out * 4.0); w.cam_yaw = atan2(b.out.x, b.out.z); q.visible = false; q.state = "off"; w.aim.clear(); await wait(.6)
+	await _poke(see.call(b.door - b.out * .9 + Vector3(0, 1.2, 0))); await wait(.2); ok(w.aim.on is Aim.Spot, "a tap picks a house", w.aim.on); c = use.call()
+	if c != null: await _poke(c); await wait(3.5); ok(w.ctx_acts.any(func(x): return x[1] == "knock"), "walks up and can knock", w.ctx_acts.map(func(x): return x[1]))
+
+
+func t_fronts() -> void: # no window across a doorway, anywhere in town
+	var D := []; var W := []; var bad := {}; var n := 0
+	for e in Kit.tell: (D if (e[0] as String).begins_with("door_") else W).append(e)
+	var g := {}
+	for e in W: var c := Vector2i(floori(e[1].origin.x / 6.0), floori(e[1].origin.z / 6.0)); (g.get_or_add(c, []) as Array).append(e)
+	for d in D:
+		n += 1; var x: Transform3D = d[1]; var da := Kit.mesh(d[0]).get_aabb(); var c := Vector2i(floori(x.origin.x / 6.0), floori(x.origin.z / 6.0)); var X := Transform3D(x.basis.orthonormalized(), x.origin).affine_inverse(); var ds := x.basis.get_scale()
+		for i in range(-1, 2): for j in range(-1, 2): for q in g.get(c + Vector2i(i, j), []):
+			var y: Transform3D = q[1]; var wa := Kit.mesh(q[0]).get_aabb(); var p := X * (y * wa.get_center()); if absf(p.z) > .8 or absf(x.basis.z.normalized().dot(y.basis.z.normalized())) < .7: continue
+			var hx := wa.size.x * .5 * y.basis.get_scale().x; var hy := wa.size.y * .5; var dc := da.get_center() * ds
+			if absf(p.x - dc.x) < hx + da.size.x * .5 * ds.x - .06 and absf(p.y - dc.y) < hy + da.size.y * .5 * ds.y - .06: var k := "%s over %s" % [q[0], d[0]]; if not bad.has(k): bad[k] = [0, x.origin.snappedf(.1), snappedf(p.x, .01), snappedf(hx, .01), snappedf(da.size.x * ds.x * .5, .01), snappedf(p.y - dc.y, .01)]
+			if bad.has("%s over %s" % [q[0], d[0]]) and absf(p.x - dc.x) < hx + da.size.x * .5 * ds.x - .06 and absf(p.y - dc.y) < hy + da.size.y * .5 * ds.y - .06: bad["%s over %s" % [q[0], d[0]]][0] += 1
+	for k in bad: print("LOG ", k, " ", bad[k])
+	print("LOG doors ", n, " windows ", W.size()); ok(n > 300, "doors looked at", n); ok(bad.is_empty(), "no window across a door", bad.keys())

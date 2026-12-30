@@ -579,7 +579,7 @@ func s_aim(w: World) -> void: # the screen with somebody chosen. KEY: ped, car, 
 	var k := OS.get_environment("KEY"); await street(w); w.live = true; G.running = true; w.place(Vector3(-4.6, 0, 70)); w.cam_yaw = 0.0; w.cam_pitch = -.12; w.player.rotation.y = 0.0; w.parking.tick(0.0, w.player.global_position, true); for i in 8: await get_tree().process_frame
 	var q: Ped = w.peds[0]
 	if k in ["ped", "near", "hot"]: q.reset(); q.visible = true; q.state = "static"; q.global_position = w.player.global_position + Vector3(.5, 0, -2.6 if k != "ped" else -4.2); q.rotation.y = PI
-	if k == "ped": w.aim.on = q; G.s.weapon = "bat"; G.s.inv.bat = 1; G.s.flags.tapped = 1
+	if k == "ped": w.aim.on = q; w.aim.by_hand = true; G.s.weapon = "bat"; G.s.inv.bat = 1; G.s.flags.tapped = 1
 	if k == "car": var st := w.parking.close(w.player.global_position, 14.0); if st: w.aim.on = st; w.cam_yaw = atan2(-(st.global_position - w.player.global_position).x, -(st.global_position - w.player.global_position).z); G.s.flags.tapped = 1
 	if k == "bike": Rides.give("wreck", w.player.global_position); w.rides.refresh(); w.rides.hop_on(); G.s.ride.m = w.rides.lasts() * .6; UI.pad.held.gas = true
 	if k == "shop": await w.go_in("bakery", w.town.shops.filter(func(s): return s.k == "bakery")[0], 0, -1, false, false); w.live = true; w.aim.on = w.inside.people[0]
@@ -860,3 +860,8 @@ func s_sat(w: World) -> void: # sat down, from the side. KEY: sofas and so on, t
 	for i in 400: await get_tree().process_frame; if P.h.cur == "sit": break
 	for i in 36: await get_tree().process_frame
 	eye.call(Vector3(-1.5, 1.0, -1.7)); w._camera(.02); im.append(await _snap()); _strip(im, 3, "sat")
+func s_step(w: World) -> void: # standing outside a public door as the player sees it, with the screen on. KEY: place,metres out[,metres to the side]
+	await street(w); var q := OS.get_environment("KEY").split(","); var pl: Dictionary = w.town.places[q[0]]; var o: Vector3 = pl.out; var sd := Vector3(o.z, 0, -o.x); w.place(pl.pos + o * float(q[1]) + sd * (float(q[2]) if q.size() > 2 else 0.0)); w.cam_yaw = atan2(o.x, o.z); w.player.rotation.y = w.cam_yaw; for i in 90: await get_tree().process_frame
+	w.live = true; G.running = true; if q.size() > 3: w.aim.by_hand = true; w.aim.on = w.aim._spot(w.aim.doors(16.0).filter(func(e): return e[2] == pl.name)[0])
+	for i in 40: await get_tree().process_frame
+	print("LOG ", pl.pos, " he is at ", w.player.global_position, " ", w.ctx_acts.map(func(c): return c[0]))

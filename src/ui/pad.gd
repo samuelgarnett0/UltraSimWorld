@@ -59,23 +59,28 @@ func fit() -> void:
 func buttons() -> Array: # [id, centre, radius, icon, name under it]
 	var s := size; var m := UI.margin(); var k := _k; var r := Vector2(s.x - m + 4.0, s.y - 30.0); var o := []; var ph := ["phone", Vector2(s.x - m - 24, 50), 25, "phone", ""]; var w: Node = G.world
 	if mode == "foot":
-		if w and w.inside: return [ph, ["sneak", r + Vector2(-50, -52) * k, 42 * k, "sneak", "CROUCH"]]
+		if w and w.inside: return [ph, ["sneak", r + Vector2(-50, -52) * k, 42 * k, "sneak", "CROUCH"]] + _use(r + Vector2(-158, -56) * k)
 		var pl: Player = w.player if w else null; var wall: Dictionary = pl.ahead if pl else {}; var hot: bool = w != null and w.live and w.fighting()
 		o = [["run", r + Vector2(-60, -66) * k, 52 * k, "run", "RUN"], ["jump", r + Vector2(-66, -182) * k, 42 * k, "jump" if wall.is_empty() else "climb", "JUMP" if wall.is_empty() else ("CLIMB" if wall.top > 1.15 else "HOP OVER")], ["sneak", r + Vector2(-172, -158) * k, 40 * k, "sneak", "CROUCH"]]
 		if hot or G.s.weapon != "" or (w and w.aim.on is Ped and not w.aim.on.cop): o.append(["attack", r + Vector2(-172, -54) * k, 43 * k, {"": "hit", "bat": "bat", "crowbar": "bar", "knife": "knife", "pistol": "gun"}.get(G.s.weapon, "hit"), {"pistol": "SHOOT", "": "HIT"}.get(G.s.weapon, "SWING")])
-		if G.s.inv.has("balaclava") and not hot: o.append(["mask", r + Vector2(-262, -172) * k, 30 * k, "mask", "TAKE OFF" if Player.masked() else "COVER UP"])
+		if not hot: o.append_array(_use(r + Vector2(-284, -76) * k))
+		if G.s.inv.has("balaclava") and not hot: o.append(["mask", r + Vector2(-280, -186) * k, 30 * k, "mask", "TAKE OFF" if Player.masked() else "COVER UP"])
 		if hot: o.append(["dodge", r + Vector2(-272, -84) * k, 39 * k, "dodge", "DODGE"])
-		if (hot or G.s.weapon != "") and _weapons().size() > 0: o.append(["swap", r + Vector2(-268, -(176 if hot else 66)) * k, 31 * k, "swap", "WEAPON"])
+		if (hot or G.s.weapon != "") and _weapons().size() > 0: o.append(["swap", r + (Vector2(-268, -176) if hot else Vector2(-388, -62)) * k, 31 * k, "swap", "WEAPON"])
 	elif mode == "car": o = [["gas", r + Vector2(-66, -76) * k, 60 * k, "gas", "GO"], ["brake", r + Vector2(-194, -58) * k, 48 * k, "brake", "BRAKE"], ["hand", r + Vector2(-176, -166) * k, 37 * k, "drift", "HANDBRAKE"], ["horn", r + Vector2(-62, -202) * k, 34 * k, "horn", "HORN"], ["exit", r + Vector2(-300, -46) * k, 36 * k, "exit", "GET OUT"]]
 	elif mode == "bike": o = [["gas", r + Vector2(-66, -76) * k, 60 * k, "bike" if w.rides.kind != "scoot" else "gas", "PEDAL" if w.rides.kind != "scoot" else "GO"], ["brake", r + Vector2(-194, -58) * k, 46 * k, "brake", "BRAKE"], ["jump", r + Vector2(-176, -162) * k, 36 * k, "jump", "HOP"], ["horn", r + Vector2(-62, -202) * k, 34 * k, "bell", "BELL"], ["exit", r + Vector2(-298, -46) * k, 36 * k, "exit", "GET OFF"]] + ([["run", r + Vector2(-292, -140) * k, 36 * k, "run", "FLAT OUT"]] if w.rides.kind != "scoot" else [])
 	o.append(ph); return o
+func _use(at: Vector2) -> Array: ## the one button for people, doors and everything else. It is only there when there is something to use it on
+	var w: World = G.world; if w == null or not w.live or (ctx.is_empty() and w.aim.hint == null and w.aim.on == null and not near_door): return []
+	return [["use", at, 50 * _k, str(ctx[0].icon) if not ctx.is_empty() else ("talk" if w.aim.hint else "enter"), "INTERACT"]]
+var near_door := false; var _nd := 0.0
 func _weapons() -> Array: return ["bat", "crowbar", "knife", "pistol"].filter(func(w): return G.s.inv.has(w))
 
 # ---- what you can do right here: the likeliest thing nearest your thumb, anything else stacked above it
 var born := {}; var tapped := ""; var tap_t := 0.0
 func ctx_rect(i: int) -> Rect2:
 	var k := _k; var big := i == 0; var c: Dictionary = ctx[i]; var h := (66.0 if big else 50.0) * k; var w := maxf(_w(UI.F_TITLE, str(c.label), int((29 if big else 22) * k)), _w(UI.F_BODY, str(c.get("sub", "")), int(16 * k))) + (h + 46.0 * k)
-	var base := size.y - 30.0 + (112.0 if G.world and G.world.inside else 238.0) * k; var y := base - 66.0 * k - (0.0 if big else 8.0 * k + (i - 1) * 56.0 * k + 50.0 * k); return Rect2(size.x - UI.margin() - w, y, w, h)
+	var base := size.y - 30.0 - (118.0 if G.world and G.world.inside else 238.0) * k; var y := base - 66.0 * k - (0.0 if big else 8.0 * k + (i - 1) * 56.0 * k + 50.0 * k); return Rect2(size.x - UI.margin() - w, y, w, h)
 func _ctx_draw() -> void:
 	for i in ctx.size():
 		var c: Dictionary = ctx[i]; var id := str(c.label); if not born.has(id): born[id] = t
@@ -91,15 +96,16 @@ func _ctx_draw() -> void:
 func _spot(p: Vector3) -> Vector2: var w: Node = G.world; return w.cam.unproject_position(p) * (size / Vector2(w.get_viewport().get_visible_rect().size))
 func _who() -> void: ## corners round whoever has been chosen with their name, and a ring over somebody near enough to choose
 	var w: Node = G.world; var A: Aim = w.aim; if not w.cam: return
-	if A.hint and A.ok(A.hint) and A.on == null and not A.car(A.hint):
+	if A.hint and A.ok(A.hint) and A.on == null and not A.car(A.hint) and not A.door(A.hint):
 		var h3: Vector3 = A.hint.global_position + Vector3(0, 2.0, 0); if w.cam.is_position_behind(h3): return
 		var c := _spot(h3); var r := 7.0 + sin(t * 4.0) * .9; draw_circle(c, r + 2.4, Color(0, 0, 0, .55), true, -1, true); draw_arc(c, r, 0, TAU, 28, UI.PAPER, 2.2, true); draw_circle(c, 2.6, UI.ACID, true, -1, true)
-		if not G.s.flags.has("tapped") and hint_t <= 0.0 and fmod(t, 24.0) < .1: tip("Tap a person or a car to choose them", 5.0)
+		if not G.s.flags.has("tapped") and hint_t <= 0.0 and fmod(t, 24.0) < .1: tip("Tap a person, a door or a car, then INTERACT", 5.0)
 	if A.on == null or not A.ok(A.on): was.erase("aim"); return
 	var q: Node3D = A.on; var isc: bool = A.car(q); var low: bool = q is Ped and q.state in ["down", "dead", "tumble"]; var top := q.global_position + Vector3(0, 1.45 if isc else (.5 if low else 1.84), 0); var ft := q.global_position + Vector3(0, .02, 0)
+	if q is Aim.Spot: top = q.global_position - q.out * .9 + Vector3(0, 2.2, 0); ft = top - Vector3(0, 2.15, 0)
 	if w.cam.is_position_behind(top) or w.cam.is_position_behind(ft): return
 	if was.get("aim") != q: was.aim = q; was.aim_t = t
-	var a := _spot(top); var b := _spot(ft); var tall := maxf(absf(b.y - a.y), 30.0); var wide := maxf(tall * (.21 if not isc else 1.0), 20.0); var cx := (a.x + b.x) * .5; var e := 1.0 - pow(1.0 - clampf((t - float(was.aim_t)) * 5.0, 0.0, 1.0), 3); var g := lerpf(26.0, 6.0, e) + sin(t * 4.0) * 1.2
+	var a := _spot(top); var b := _spot(ft); var tall := maxf(absf(b.y - a.y), 30.0); var wide := maxf(tall * ((.62 if q.public and q.wide else .27) if q is Aim.Spot else .21 if not isc else 1.0), 20.0); var cx := (a.x + b.x) * .5; var e := 1.0 - pow(1.0 - clampf((t - float(was.aim_t)) * 5.0, 0.0, 1.0), 3); var g := lerpf(26.0, 6.0, e) + sin(t * 4.0) * 1.2
 	var R := Rect2(cx - wide - g, minf(a.y, b.y) - g, wide * 2.0 + g * 2.0, tall + g * 2.0); var L := clampf(tall * .16, 9.0, 24.0); var foe: bool = q is Ped and q.state == "fight"; var col := UI.CORAL if foe else UI.ACID
 	for k in 4:
 		var c := Vector2(R.position.x if k % 2 == 0 else R.end.x, R.position.y if k < 2 else R.end.y); var dx := Vector2(L if k % 2 == 0 else -L, 0); var dy := Vector2(0, L if k < 2 else -L); var pt := PackedVector2Array([c + dx, c, c + dy]); draw_polyline(pt, Color(0, 0, 0, .75), 6.0, true); draw_polyline(pt, col, 2.8, true)
@@ -155,6 +161,7 @@ func take(k: String) -> bool:
 	if hit.has(k): hit.erase(k); return true
 	return false
 func _process(d: float) -> void:
+	_nd -= d; if _nd <= 0.0 and G.world and G.world.live: _nd = .3; near_door = not G.world.aim.doors(5.0).is_empty()
 	t += d; cash_flash = maxf(0, cash_flash - d); hint_t = maxf(0, hint_t - d)
 	for p in pops: p.t += d
 	pops = pops.filter(func(p): return p.t < 2.6)
@@ -239,7 +246,7 @@ func _mark3(w: Node, wp: Vector3, gold: bool, lead: bool) -> void:
 	var tx := "%d m" % int(d) if d < 1000 else "%.1f km" % (d / 1000.0); var tw := _w(UI.F_TITLE, tx, 15); var b := Rect2(p.x - tw * .5 - 7, p.y + r + 8, tw + 14, 21); draw_rect(b, Color(.02, .025, .03, .78)); _text(UI.F_TITLE, Vector2(b.position.x + 7, b.position.y + 16), tx, 15)
 
 func _tag() -> void: ## name tag over the nearest door
-	var w: Node = G.world; if w.inside or mode != "foot" or not w.cam: return
+	var w: Node = G.world; if w.inside or mode != "foot" or not w.cam or w.aim.on is Aim.Spot: return
 	var best := ""; var bd := 9.0
 	for id in w.town.places: var d: float = w.town.places[id].pos.distance_to(w.player.global_position); if d < bd and w.town.places[id].kind != "sight": bd = d; best = id
 	if best == "": return

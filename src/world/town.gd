@@ -253,7 +253,7 @@ func wall(m: MK, a: Vector3, b: Vector3, h: float, style: int, col: Color, sd: f
 	m.kind = style + clampf(sd, .01, .98); m.noline = -L if seam else L
 	var hb := h if h2 < 0 else h2
 	var cc := col; cc.a = (minf(roundf(h * 2.0), 62.0) * 4.0 + mini(nowin, 3)) / 255.0
-	m.quad(a, b, b + Vector3(0, hb, 0), a + Vector3(0, h, 0), cc, [Vector2(0, 0), Vector2(L, 0), Vector2(L, hb), Vector2(0, h)])
+	if not ghost: m.quad(a, b, b + Vector3(0, hb, 0), a + Vector3(0, h, 0), cc, [Vector2(0, 0), Vector2(L, 0), Vector2(L, hb), Vector2(0, h)])
 	_wins(m.xf, a, b, L, h, style, col)
 
 ## Modelled windows, on exactly the grid the wall shader draws for the distance.
@@ -280,8 +280,10 @@ func _wins(xf: Transform3D, a: Vector3, b: Vector3, L: float, h: float, style: i
 		if hw > hc and not style in [5, 6]: sc.x = hc / hw
 		if y + cy + .5 > h - .5: continue
 		for i in n:
-			var at := a + dir * (i + .5) * cell + Vector3(0, y + cy, 0); kit.put(nm, xf * Transform3D(bs * Basis.from_scale(sc), at + out * .03), trim if style != 7 else SHUT[int(absf(a.x + xf.origin.x) * 3.0) % 5], r2.randf())
-			if grot > 1 and (grot > 2 or r2.randf() < .36): kit.put("c:screen" if grot == 4 else ("c:ply_t" if fl == 0 and r2.randf() < .4 else "c:ply"), xf * Transform3D(bs * Basis.from_scale(Vector3(minf(hw, hc) * 2.0 + .10, {1: .78, 2: .95, 3: .62}.get(style, .6) * 2.0 + .10, 1)), at + out * .09))
+			var at := a + dir * (i + .5) * cell + Vector3(0, y + cy, 0); var rr := r2.randf(); if not ghost: kit.put(nm, xf * Transform3D(bs * Basis.from_scale(sc), at + out * .03), trim if style != 7 else SHUT[int(absf(a.x + xf.origin.x) * 3.0) % 5], rr)
+			if grot > 1 and (grot > 2 or r2.randf() < .36):
+				var bd := "c:screen" if grot == 4 else ("c:ply_t" if fl == 0 and r2.randf() < .4 else "c:ply")
+				if not ghost: kit.put(bd, xf * Transform3D(bs * Basis.from_scale(Vector3(minf(hw, hc) * 2.0 + .10, {1: .78, 2: .95, 3: .62}.get(style, .6) * 2.0 + .10, 1)), at + out * .09))
 
 ## A copy of a kit part in the current plot's space.
 func k(nm: String, p: Vector3, tint := Color.WHITE, sd := -1.0, sc := Vector3.ONE, ry := 0.0) -> void:
@@ -469,11 +471,16 @@ func roof(m: MK, w: float, d: float, h: float, z0: float, rh: float, kind: Strin
 		m.kind = 11 + sd; m.noline = 999
 		m.quad(Vector3(-x, h, z0 + d), Vector3(x, h, z0 + d), Vector3(x, h, z0), Vector3(-x, h, z0), Color("6d7080"), [Vector2(0, 0), Vector2(w, 0), Vector2(w, d), Vector2(0, d)])
 
+var way_side := 0; var ghost := false # only counting: so that moving a window never reshuffles the rest of the town
+var way_in := 0.0 # half the width of a grand entrance, while its front is being built
 func shell(m: MK, w: float, d: float, h: float, z0: float, style: int, side: int, col: Color, sd: float, split := 0.0, f_l := 0, f_r := 0) -> void:
 	var x := w * .5
 	if split > 0.0: # right-hand strip holds the front door
 		nowin = f_r; wall(m, Vector3(x, 0, z0), Vector3(x - split, 0, z0), h, style, col, sd, -1.0, true)
-		nowin = f_l; wall(m, Vector3(x - split, 0, z0), Vector3(-x, 0, z0), h, style, col, fmod(sd + .11, .97), -1.0, true); nowin = 0
+		nowin = f_l; wall(m, Vector3(x - split, 0, z0), Vector3(-x, 0, z0), h, style, col, fmod(sd + .11, .97), -1.0, true); nowin = 0; if way_side != 0: r2.state = way_side
+	elif way_in > 0.0: # wide doors in the middle: no ground floor window over them
+		var q0 := r2.state; ghost = true; wall(m, Vector3(x, 0, z0), Vector3(-x, 0, z0), h, style, col, sd); ghost = false; var q1 := r2.state; r2.state = q0
+		wall(m, Vector3(x, 0, z0), Vector3(way_in, 0, z0), h, style, col, sd, -1.0, true); nowin = 1; wall(m, Vector3(way_in, 0, z0), Vector3(-way_in, 0, z0), h, style, col, sd, -1.0, true); nowin = 0; wall(m, Vector3(-way_in, 0, z0), Vector3(-x, 0, z0), h, style, col, sd, -1.0, true); r2.state = q1
 	else: wall(m, Vector3(x, 0, z0), Vector3(-x, 0, z0), h, style, col, sd)
 	shade(kx, Vector3(0, .02, z0), w + .5, 1.3, .9)
 	wall(m, Vector3(-x, 0, z0 + d), Vector3(x, 0, z0 + d), h, 1 if style == 4 else style, col, fmod(sd + .37, 1.0))
@@ -509,7 +516,8 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 			price = int(lerpf(17000, 26000, sd)) if dodgy else int(lerpf(30000, 42000, sd))
 		"semi":
 			z0 = 5.5; d = 8.5; h = 5.6; var col := Color((DRAB if dodgy else PASTEL)[rng.randi() % 5])
-			shell(f, w, d, h, z0, 3, 0, col, sd); _trim(w, h, z0, col, sd, dodgy)
+			var q0 := r2.state; ghost = true; wall(f, Vector3(w * .5, 0, z0), Vector3(-w * .5, 0, z0), h, 3, col, sd); ghost = false; way_side = r2.state; r2.state = q0
+			shell(f, w, d, h, z0, 3, 0, col, sd, 2.3, 0, 1); way_side = 0; _trim(w, h, z0, col, sd, dodgy)
 			roof(f, w, d, h, z0, 2.6, "hip", 10, Color("9a4a35") if rng.randf() < .6 else Color("6a4438"), sd, col, 0)
 			_chimney(t, Vector3(0, h + 2.3, z0 + d * .5), Color("97604a"))
 			_garden(t, f, w, z0, sd, dodgy); tier = 2
@@ -539,7 +547,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 			price = int(lerpf(52000, 78000, sd))
 		"villa":
 			z0 = 9.0; d = 10.0; h = 6.4; var col := Color(["f6f3ea", "f3e3c3", "e9f0f2", "fdfaf0"][rng.randi() % 4])
-			shell(f, w, d, h, z0, 5 if sd > .6 else 2, 0, col, sd); k("band", Vector3(0, 3.1, z0), col.lightened(.3), .5, Vector3(w, 1, 1))
+			way_in = 1.25; shell(f, w, d, h, z0, 5 if sd > .6 else 2, 0, col, sd); way_in = 0.0; k("band", Vector3(0, 3.1, z0), col.lightened(.3), .5, Vector3(w, 1, 1))
 			if sd <= .6: _trim(w, h, z0, col, sd, false)
 			if sd > .6: roof(f, w, d, h, z0, 0, "flat", 11, col, sd, col, 0)
 			else: roof(f, w, d, h, z0, 3.0, "hip", 9, Color("4f5468"), sd, col, 0)
@@ -568,7 +576,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 			door.x = 0; tier = 0; price = 0; dc = sc.darkened(.35)
 		"big":
 			z0 = 0.0; d = o.d; h = o.h; var col := Color(o.col)
-			shell(f, w, d, h, z0, o.get("style", 5), o.get("side", o.get("style", 5)), col, sd)
+			way_in = 0.0 if o.get("nodoor", false) or w < 7.0 else 1.95; shell(f, w, d, h, z0, o.get("style", 5), o.get("side", o.get("style", 5)), col, sd); way_in = 0.0
 			roof(f, w, d, h, z0, o.get("rh", 0.0), o.get("roof", "flat"), o.get("rs", 11), Color(o.get("rc", "5d6274")), sd, col, 0)
 			f.kind = 0.0 + sd; f.noline = 999
 			if o.get("roof", "flat") == "flat": # felt inside the parapet, with rooflights and vents

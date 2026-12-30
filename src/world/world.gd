@@ -619,14 +619,23 @@ func _buttons() -> void:
 		var a: Array = ctx_acts[i]; p.hit.clear()
 		if not aim.act(a[1], a[2]): acts.run(a[1], a[2])
 		return
+	if p.take("use"): # one big button: do the first thing on offer, or choose whatever is nearest
+		p.hit.clear()
+		if ctx_acts.is_empty():
+			if aim.grab(): Au.play("tick")
+			return
+		var a: Array = ctx_acts[0]
+		if not aim.act(a[1], a[2]): acts.run(a[1], a[2])
+		return
 	if p.take("phone"): acts.run("phone", null)
 	elif p.take("map"): acts.run("map", null)
 	elif p.take("swap"): acts.swap()
 	elif p.take("mask"): player.mask()
 	p.hit.erase("ctx0"); p.hit.erase("ctx1")
 func on_shift() -> bool: return int(G.s.flags.get("onshift", -1)) == G.s.day and not G.s.flags.has("clocked") and open_now("costless")
+static func _l(r) -> Array: return r if r is Array else [] # one thing going wrong must never take the doors and the people with it
 func _context() -> void:
-	var o := []; var pp := player.global_position; player.ahead = acts.doors.climbable(.95 + Vector2(player.velocity.x, player.velocity.z).length() * .24) if player.car == null and not rides.on and inside == null else {}
+	var o := []; var pp := player.global_position; var wl = acts.doors.climbable(.95 + Vector2(player.velocity.x, player.velocity.z).length() * .24) if player.car == null and not rides.on and inside == null else {}; player.ahead = wl if wl is Dictionary else {}
 	if player.car:
 		var yd := Motors.yard(self); if player.car != my_car and yd.distance_to(pp) < 14.0 and absf(player.car.speed) < 1.5: o.append(["SELL IT TO LENNY", "chop", null, UI.CORAL, "Cash, no questions"])
 		if Motors.at_pump(self, player.car): o.append(["FILL UP", "petrol", null, UI.ACID, G.gbp(Motors.fill_cost(self, player.car)) + " to fill it"])
@@ -651,7 +660,7 @@ func _context() -> void:
 		if aim.on: o = aim.options() + o
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
-		o.append_array(dates.ctx(pp)); o.append_array(row.ctx(pp))
+		o.append_array(_l(dates.ctx(pp))); o.append_array(_l(row.ctx(pp)))
 		if fixer.near(pp): o.append(["THE MAN WITH THE VAN", "fixer", null, UI.TEAL, "Phones, cheap"])
 		if cabs.can_board(pp): o.append(["GET IN", "cabin", null, UI.ACID, "To " + str(cabs.stops[1].nm)])
 		if buses.can_board(pp): o.append(["BOARD THE BUS", "busboard", null, UI.ACID, G.gbp(Buses.FARE)])
@@ -680,7 +689,7 @@ func _context() -> void:
 				elif Sights.AT.has(k): gate.append([Sights.AT[k][0], "sight:" + k, pl, UI.ACID, pl.name + "  ·  " + Sights.when(k)])
 				elif open_now(k): gate.append(["ENTER", "enter:" + k, pl, UI.ACID, pl.name + "  ·  " + hours(k)])
 				else: gate.append(["SHUT", "shut", pl, UI.MUTE, pl.name + "  ·  " + hours(k).trim_prefix("Shut. ")])
-		o = gate + o if aim.on == null else o + gate # a door you are standing at comes first, unless somebody has been chosen
+		o = gate + o if aim.on == null or aim.on is Aim.Spot or not aim.by_hand else o + gate # a door you are standing at comes first, unless somebody has been chosen
 		if shift and not player.sneaking:
 			o = o.filter(func(e): return not str(e[1]).begins_with("enter")); o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID, "Your shift ends at 18:00"]); o.append(["VIEW HOUSING", "bedsits", null, UI.PAPER]); o.append(["SHIFT LOG", "shiftlog", null, UI.PAPER])
 		elif o.size() < 3:
@@ -706,7 +715,7 @@ func _context() -> void:
 		if o.is_empty(): # your own car, or one you hold the key to
 			for c in parked + ([my_car] if my_car else []): if c.visible and c.global_position.distance_to(pp) < 3.1 and absf(c.speed) < 7 and (c == my_car or c.owned): o.append(["GET IN", "car", c, UI.ACID]); break
 		if o.is_empty() and not Motors.keys().is_empty(): var st := parking.close(pp); if st and Motors.has_key("p%d" % st.at): o.append(["UNLOCK IT", "car", st, UI.ACID, "You have the key"])
-		if o.size() < 3 and not player.sneaking and player.velocity.length() < 2.6: o.append_array(Touch.ctx(self, pp))
-		if o.size() < 3 and player.velocity.length() < 2.6: o.append_array(Angling.ctx(pp))
+		if o.size() < 3 and not player.sneaking and player.velocity.length() < 2.6: o.append_array(_l(Touch.ctx(self, pp)))
+		if o.size() < 3 and player.velocity.length() < 2.6: o.append_array(_l(Angling.ctx(pp)))
 		if o.size() < 4 and buses.near(pp) >= 0 and not buses.can_board(pp): o.append(["BUS TIMES", "busstop", buses.near(pp), UI.PAPER])
 	ctx_acts = o.slice(0, 4); UI.pad.ctx = ctx_acts.map(func(a): var ent: String = a[1]; return {label = a[0], col = a[3], sub = a[4] if a.size() > 4 else "", icon = icon_for(ent), bad = ent == "shut", place = ent.trim_prefix("enter:") if ent.begins_with("enter:") or ent == "flat" else (town.places.find_key(a[2]) if ent == "shut" else "")})
