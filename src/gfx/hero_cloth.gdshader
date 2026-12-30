@@ -66,6 +66,7 @@ void fragment() {
 		float tw = abs(fract(uv.x + uv.y * 0.6) - 0.5) * 2.0; float th = abs(fract(uv.y * 2.2 - uv.x * 0.3) - 0.5) * 2.0;
 		c *= 1.0 + (tw * 0.65 + th * 0.35 - 0.5) * k;
 	}
+	if (m == 0) c *= 1.0 - 0.8 * slit(wpos);
 	ROUGHNESS = 1.0; METALLIC = 0.0; NORMAL = n;
 	float nv = clamp(dot(n, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw);
 	AO = mix(0.55, 1.0, smoothstep(0.10, 0.80, ao)) * mix(0.90, 1.02, wn.y * 0.5 + 0.5); AO_LIGHT_AFFECT = 0.0;

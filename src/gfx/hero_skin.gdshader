@@ -28,7 +28,7 @@ void vertex() { nk = vec4(UV, UV2.x, CUSTOM0.w); part = CUSTOM0.x; ao = CUSTOM0.
 	}
 }
 void fragment() {
-	wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz; if (part > 1.5 && in_pocket(wpos)) discard;
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); vec3 c = skin.rgb; float k, e, dk = 1.0;
 	if (part < 0.5) { // the face: the shape of the shade was drawn beforehand for every direction of light
 		c = min(texture(tex, UV).rgb * vec3(1.055, 1.115, 1.215), vec3(1.0)); vec3 L = normalize((dot(own_key, own_key) > 0.01 ? own_key : sunward) + vw * 0.75); float az = atan(dot(L, hr), dot(L, hf)); float u = min(abs(az) / 1.5708, 1.0) * 0.74; vec3 m = texture(shade_map, UV).rgb;

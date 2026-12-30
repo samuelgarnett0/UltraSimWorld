@@ -10,6 +10,7 @@ var skel: Skeleton3D
 var first := 0            # the first finger bone; right hand first, thumb to little finger
 var grip := ""
 var amt := 0.0
+var tuck := Vector2.ZERO # thumb and fingers together, on the way into a pocket
 var _was := [Vector3.ONE * 9, Vector3.ONE * 9]
 var _old := ""
 var load_ := Vector2.ZERO # something hanging from this hand, whatever else is going on: right, left
@@ -37,7 +38,7 @@ func step(d: float) -> void:
 	var on := _grip.has(grip); if on: _old = grip
 	var before := amt; amt = move_toward(amt, 1.0 if on else 0.0, d * 9.0)
 	for side in 2:
-		var l0 := _lo[side]; _lo[side] = move_toward(l0, load_[side], d * 7.0); var c := dials(side); if c.distance_squared_to(_was[side]) < .00004 and (side == 1 or before == amt) and l0 == _lo[side]: continue
+		var l0 := _lo[side]; _lo[side] = move_toward(l0, load_[side], d * 7.0); var c := dials(side).lerp(Vector3(.10, .16, .50), tuck[side]); if c.distance_squared_to(_was[side]) < .00004 and (side == 1 or before == amt) and l0 == _lo[side]: continue
 		_was[side] = c; if _lo[side] > 0.0 and (side == 1 or not on): bend(side, c, _lo[side], "bat")
 		else: bend(side, c, amt if side == 0 else 0.0, _old)
 

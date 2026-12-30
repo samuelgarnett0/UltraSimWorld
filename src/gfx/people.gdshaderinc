@@ -18,3 +18,10 @@ vec3 nails(vec3 c, vec2 u) {
 	vec2 q = vec2(u.x / 0.62, (u.y - 0.52) / 0.50); float r = pow(abs(q.x), 2.6) + pow(abs(q.y), 2.6); float e = fwidth(r) * 0.8 + 0.02; float far = smoothstep(0.35, 1.2, fwidth(u.y)); float in_ = smoothstep(1.0 + e, 1.0 - e, r);
 	float line = smoothstep(1.0 + e, 1.0, r) * smoothstep(0.62 - e, 0.80, r); c = mix(c, mix(c, vec3(1.0, 0.90, 0.88), 0.42), in_ * (1.0 - far)); return mix(c, c * vec3(0.66, 0.46, 0.44), line * (1.0 - far) * 0.75);
 }
+
+// The part of a hand that has gone through a pocket's opening. at: where the opening is (w 1 while in use), in_: which way in
+uniform vec4 pocket_at[2];
+uniform vec3 pocket_in[2];
+bool in_pocket(vec3 p) { for (int i = 0; i < 2; i++) { vec3 d = p - pocket_at[i].xyz; if (pocket_at[i].w > 0.5 && dot(d, d) < 0.055 && dot(d, pocket_in[i]) > 0.0) return true; } return false; }
+// The opening itself: a pen line and the shade under it, 0 to 1
+float slit(vec3 p) { float s = 0.0; for (int i = 0; i < 2; i++) { vec3 d = p - pocket_at[i].xyz; float a = dot(d, pocket_in[i]); float l = length(d - pocket_in[i] * a); s = max(s, pocket_at[i].w * smoothstep(0.075, 0.066, l) * max(smoothstep(0.0032, 0.0016, abs(a)), 0.45 * smoothstep(-0.012, 0.0, a) * step(a, 0.0))); } return s; }

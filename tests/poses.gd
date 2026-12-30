@@ -19,6 +19,14 @@ func _ready() -> void:
 			var t: float = m.len * i / (n - 1.0); var f: float = minf(t * 30.0, m.root.size() - 1.01); h.ap.seek(t, true); h.position = (m.root[int(f)] as Vector3).lerp(m.root[int(f) + 1], f - int(f)); for k in 3: await get_tree().process_frame
 			await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/po_%s_%d.png" % [cl[0], i])
 		get_tree().quit(); return
+	if OS.has_environment("THEN"): # C into THEN, played for real: N pictures, STEP apart
+		var h: Human = hs[0]; h.visible = true; h.play(cl[0], 1.0, true); for i in 70: await get_tree().process_frame
+		h.play(E("THEN", "")); if E("THEN", "") == "idle": h.ap.play(h._clip("idle"), .35)
+		RenderingServer.render_loop_enabled = false
+		for i in n: # needs --fixed-fps
+			for k in int(float(E("STEP", ".08")) * 60.0): await get_tree().process_frame
+			RenderingServer.render_loop_enabled = true; await get_tree().process_frame; await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png("res://shots/po_then_%d.png" % i); RenderingServer.render_loop_enabled = false
+		get_tree().quit(); return
 	for r in cl.size():
 		if OS.has_environment("HOLD"): hs[r].hold(E("HOLD", ""))
 		if OS.has_environment("MASK"): (hs[r] as Hero).mask(true)

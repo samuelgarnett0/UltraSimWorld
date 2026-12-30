@@ -29,7 +29,7 @@ var rng := RandomNumberGenerator.new()
 var flex: Flex # reactions laid over the clips
 var stand := "stand_a" # how this one stands when there is nothing to do
 var _ft := randf() * .05
-var _pk := Vector2.ONE # hands: 1 out, 0 in a pocket
+var _pk := Vector2.ONE # zero while a hand is in a pocket
 
 static func make(l: Dictionary, detail := 0) -> Human:
 	var h: Human = load("res://src/actors/hero.gd").new() if l.get("hero", false) else Human.new()
@@ -68,7 +68,7 @@ func _dress() -> void:
 	for i in BN.size():
 		var p := Vector3(r[i][0], r[i][1], r[i][2]); var q: Array = r[PAR[i]] if PAR[i] >= 0 else [0, 0, 0]
 		skel.set_bone_rest(i, Transform3D(Basis(), p - Vector3(q[0], q[1], q[2]))); skel.set_bone_pose_position(i, p - Vector3(q[0], q[1], q[2]))
-	_pk = Vector2.ONE; for b in [HA_R, HA_L]: skel.set_bone_pose_scale(b, Vector3.ONE * hand_size())
+	for b in [HA_R, HA_L]: skel.set_bone_pose_scale(b, Vector3.ONE * hand_size())
 	# grown-up proportions: a smaller head on a shorter neck, sloping shoulders
 	skel.set_bone_pose_scale(HEAD, Vector3.ONE * 1.02); skel.set_bone_pose_position(HEAD, skel.get_bone_pose_position(HEAD) + Vector3(0, -.039, -.004)); skel.set_bone_pose_position(NECK, skel.get_bone_pose_position(NECK) + Vector3(0, -.012, 0))
 	for b in [CL_R, CL_L]: skel.set_bone_pose_position(b, skel.get_bone_pose_position(b) + Vector3(0, -.008, 0))
@@ -104,11 +104,19 @@ func _stand() -> String:
 	var k := posmod(hash([look.voice, look.hair, look.skin, snappedf(look.height, .01), 7]), 12)
 	if look.get("old", false): return ["stand_c", "stand_a", "stand_e", "stand_c"][k % 4]
 	return ["stand_b", "stand_a", "stand_f", "stand_g", "stand_b", "stand_a", "stand_d", "stand_g", "stand_c", "stand_f", "stand_a", "stand_b"][k] if look.sex == 0 else ["stand_d", "stand_a", "stand_e", "stand_f", "stand_a", "stand_e", "stand_d", "stand_b", "stand_a", "stand_e", "stand_f", "stand_a"][k]
-## A hand in a pocket is out of sight, not poking through the cloth.
+## Hands go in and out of pockets for real: see Pockets.
+var pock: Pockets
+func skins() -> Array: return [body, face] if self is Hero else [body]
 func _hands(d: float) -> void:
-	var on := cur == "idle" and ap.is_playing(); var c := ap.current_animation if on else &""; var want := Vector2(0.0 if c == "stand_b" else 1.0, 0.0 if c == "stand_b" or c == "stand_g" else 1.0); if _pk.is_equal_approx(want): return
-	_pk = _pk.lerp(want, 1.0 - exp(-d * (9.0 if want.y < .5 else 22.0))); if (_pk - want).length() < .01: _pk = want
-	var b := hand_size(); skel.set_bone_pose_scale(HA_R, Vector3.ONE * b * lerpf(.10, 1.0, _pk.x)); skel.set_bone_pose_scale(HA_L, Vector3.ONE * b * lerpf(.10, 1.0, _pk.y))
+	var on := ap.is_playing() and held == null; var want: Array = Pockets.inside(ap.current_animation.trim_prefix("own/"), ap.current_animation_position) if ap.current_animation != &"" and ap.is_playing() else [false, false]
+	if not on: want = [false, want[1]] # that hand is busy
+	if pock == null:
+		if not want[0] and not want[1]: return
+		pock = Pockets.of(self)
+	elif flex and pock.get_index() < flex.get_index(): skel.move_child(pock, -1)
+	for i in 2:
+		var was := pock.p[i]; pock.p[i] = move_toward(was, 1.0 if want[i] else 0.0, d / (.62 if want[i] else .36))
+	pock.active = pock.p != Vector2.ZERO or _pk == Vector2.ZERO; _pk = Vector2.ZERO if pock.p != Vector2.ZERO else Vector2.ONE
 func _restand() -> void: if cur == "idle" and ap.current_animation != _clip("idle"): play("idle", ap.speed_scale, true)
 ## A one-off movement worked out for this very spot. It lives in this person's own shelf, not the shared one.
 func once(n: String, a: Animation) -> void:

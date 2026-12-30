@@ -55,7 +55,7 @@ void vertex() {
 	}
 }
 void fragment() {
-	cast = 0.0;
+	cast = 0.0; if (kind == 1.0 && layer > 30.5 && in_pocket((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz)) discard;
 	vec3 c = pal[int(slot.r)].rgb;
 	vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	if (cut > 0.0) {
@@ -78,6 +78,7 @@ void fragment() {
 		float g = m.g * 2.0;
 		c = g < 1.0 ? mix(c * vec3(0.34, 0.34, 0.40), c, g) : mix(c, c * 1.25 + 0.08, g - 1.0);
 	}
+	if (kind < 0.5 || kind == 5.0) c *= 1.0 - 0.8 * slit((INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
 	float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); float day = mix(1.0, 0.30, night); vec3 e = vec3(0.0); vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); float k = dot(wn, K);
 	ROUGHNESS = 1.0; SPECULAR = 0.0; METALLIC = 0.0; AO_LIGHT_AFFECT = 0.0; AO = mix(0.58, 1.0, smoothstep(0.10, 0.80, ao)) * mix(0.90, 1.02, wn.y * 0.5 + 0.5);
 	if (kind == 2.0) { // hair, drawn as Aethel's is: deep masses, a few pen strokes, pointed cool highlights
