@@ -210,7 +210,8 @@ static func art(ci: CanvasItem, c: Vector2, L: float, k: String, a := 1.0) -> vo
 		var tall := 1.0 if k != "dory" else 1.5; F.call([pt.call(-.16, -D * .46), pt.call(-.10, -D * (.50 + .22 * tall)), pt.call(.02, -D * (.48 + .16 * tall)), pt.call(.08, -D * .40)]); F.call([pt.call(.12, -D * .34), pt.call(.17, -D * .56), pt.call(.27, -D * .22)]); F.call([pt.call(.10, D * .34), pt.call(.16, D * .56), pt.call(.27, D * .20)]); F.call([pt.call(-.20, D * .42), pt.call(-.12, D * .68), pt.call(-.06, D * .42)])
 	var body := top.duplicate(); var rb := bot.duplicate(); rb.reverse(); body.append_array(rb); _strip(ci, top, bot, bk)
 	if not flat: # pale underneath
-		var mid := PackedVector2Array(); for i in n + 1: mid.append(top[i].lerp(bot[i], .52 + .05 * sin(i * .5))); _strip(ci, mid, bot, bl)
+		var mid := PackedVector2Array(); for i in n + 1: mid.append(top[i].lerp(bot[i], .52 + .05 * sin(i * .5)))
+		_strip(ci, mid, bot, bl)
 	if a < 1.0: return
 	match pat:
 		"bars": for i in range(5, 25, 2): ci.draw_polyline(PackedVector2Array([top[i], top[i].lerp(bot[i], .22) + Vector2(L * .012, 0), top[i].lerp(bot[i], .44)]), Color("16323c", a), L * .012, true)

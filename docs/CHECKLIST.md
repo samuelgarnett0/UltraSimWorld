@@ -31,3 +31,9 @@
 - [~] Skills to 99 · [ ] exact skills (each instrument, singing, comedy, painting…) · [ ] ability tree for each · [ ] agency shifts · [ ] careers and promotions · [ ] fame
 ## 12 Living
 - [ ] Rent, gas, electric · [ ] cut-offs, public charging · [ ] eviction, sleeping rough · [ ] camping shop, camper vans, holiday parks with clubhouse and stage
+
+## Fruit machines and tables, second round (user, 30 Dec)
+- [ ] High roller tables
+- [ ] Jackpots by place: £100 most places, £500 in arcades, rolling with no ceiling in casinos
+- [ ] A lot more machines, and better looking ones
+- [ ] Bonuses that play like the well-known online ones: fisherman collecting cash fish, duel spins with sticky wild multipliers, hold and respin, expanding symbol books, tumbling wins with multipliers, growing reels

@@ -39,7 +39,8 @@ class Darts extends Versus:
 		put(wi, Vector3.ZERO, .0, brd); for i in 20: var a := PI * .5 - i * TAU / 20.0; var l := words(str(ORD[i]), Vector3(cos(a), sin(a), 0) * .197 + Vector3(0, 0, .004), .034, Color("f4f0e4"), Vector3.ZERO, brd); l.outline_size = 0
 		var back := MK.new()
 		if not moon:
-			back.box(Vector3(0, -.2, -.09), Vector3(4.0, 3.2, .06), Color("6a2f3a")); for i in 21: back.box(Vector3(-2.0 + i * .2, -.2, -.058), Vector3(.012, 3.2, .006), Color("5a2632")); back.box(Vector3(0, 0, -.052), Vector3(.56, .60, .02), Color("4a2f20")); for s: float in [-1.0, 1.0]: back.box(Vector3(s * .30, .0, -.02), Vector3(.03, .62, .08), Color("7a5232"))
+			back.box(Vector3(0, -.2, -.09), Vector3(4.0, 3.2, .06), Color("6a2f3a")); for i in 21: back.box(Vector3(-2.0 + i * .2, -.2, -.058), Vector3(.012, 3.2, .006), Color("5a2632"))
+			back.box(Vector3(0, 0, -.052), Vector3(.56, .60, .02), Color("4a2f20")); for s: float in [-1.0, 1.0]: back.box(Vector3(s * .30, .0, -.02), Vector3(.03, .62, .08), Color("7a5232"))
 			for s: float in [-1.0, 1.0]: back.box(Vector3(0, s * .315, -.02), Vector3(.63, .03, .08), Color("7a5232"))
 			back.box(Vector3(-.50, .02, -.05), Vector3(.27, .46, .02), Color("7a5232")); back.box(Vector3(-.50, .02, -.038), Vector3(.24, .43, .01), Color("1f2a26")); for i in 3: glow(Vector3(.09, .012, .03), Vector3(-.12 + i * .12, .345, .03), Color("ffe9b8"))
 			put(back, Vector3.ZERO, .004)
@@ -118,7 +119,8 @@ class Pool extends Versus:
 			m.box(Vector3(s * (HL + .028), .012, 0), Vector3(.056, .044, HW * 2 - MOUTH * 1.9), cloth.darkened(.14)); for i in 3: for e: float in [-1.0, 1.0]: m.ball(Vector3(e * HL * (.25 + i * .25), .043, s * (HW + .105)), Vector3(.008, .003, .008), Color("f4ead0"), 10, 6)
 		for p: Vector2 in PK: m.cyl(Vector3(p.x, -.05, p.y), Vector3(p.x, .0015, p.y), .054, .054, 28, Color("0a0810")); m.cyl(Vector3(p.x, .043, p.y), Vector3(p.x, .0445, p.y), .062, .062, 28, Color("0a0810")); 
 		m.box(Vector3(-HL * .58, .001, 0), Vector3(.004, .002, HW * 2), Color("d8ecf4")); for i in 16: var a := PI * .5 + i * PI / 16.0; var c := PI * .5 + (i + 1) * PI / 16.0; m.cyl(Vector3(-HL * .58 + cos(a) * .15, .001, sin(a) * .15), Vector3(-HL * .58 + cos(c) * .15, .001, sin(c) * .15), .002, .002, 4, Color("d8ecf4"))
-		m.cyl(Vector3(HL * .5, .0, 0), Vector3(HL * .5, .002, 0), .007, .007, 12, Color("d8ecf4")); put(m); var fl := MK.new(); fl.box(Vector3(0, -.82, -.4), Vector3(6, .04, 4.4), Color("4a2f3c")); for i in 9: fl.box(Vector3(-2.7 + i * .68, -.798, -.4), Vector3(.10, .004, 4.4), Color("5a3a48")); fl.box(Vector3(0, .2, -2.3), Vector3(6, 2.1, .06), Color("3a4a6a")); put(fl)
+		m.cyl(Vector3(HL * .5, .0, 0), Vector3(HL * .5, .002, 0), .007, .007, 12, Color("d8ecf4")); put(m); var fl := MK.new(); fl.box(Vector3(0, -.82, -.4), Vector3(6, .04, 4.4), Color("4a2f3c")); for i in 9: fl.box(Vector3(-2.7 + i * .68, -.798, -.4), Vector3(.10, .004, 4.4), Color("5a3a48"))
+		fl.box(Vector3(0, .2, -2.3), Vector3(6, 2.1, .06), Color("3a4a6a")); put(fl)
 		var q := MK.new(); q.cyl(Vector3.ZERO, Vector3(-.004, 0, 0), .006, .006, 12, Color("5aa0d8")); q.cyl(Vector3(-.004, 0, 0), Vector3(-.02, 0, 0), .006, .0065, 12, Color("f8f2e0")); q.cyl(Vector3(-.02, 0, 0), Vector3(-.80, 0, 0), .0065, .011, 12, Color("d8b078")); q.cyl(Vector3(-.80, 0, 0), Vector3(-1.38, 0, 0), .011, .015, 12, Color("3a1f2a")); cue = put(q, Vector3.ZERO, .002)
 		gm = ImmediateMesh.new(); guide = MeshInstance3D.new(); guide.mesh = gm; var gmt := Cab.flat(Color.WHITE); gmt.vertex_color_use_as_albedo = true; gmt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; guide.material_override = gmt; vp.add_child(guide); _rack(); person_(Vector3(.45, -.80, -HW - .75), -.1); msg = good() + ". WANTS A FRAME"
 	func _rack() -> void:

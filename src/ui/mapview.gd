@@ -27,7 +27,9 @@ static func whither(ww: World, cb: Cabs, lift: bool) -> Array:
 func _trip(p: Vector3) -> void: trip = cab.plan(w.outside_pos(), p); line = trip.get("line", PackedVector3Array())
 var pin := Vector3.INF
 func _paint_picks(used: Array) -> void:
-	var o := over_ui; if line.size() > 1: var wl := PackedVector2Array(); for q in line: wl.append(town_pt(q)); Gps.draw(o, wl, PackedVector2Array(), UI.ACID, 6.0)
+	var o := over_ui; if line.size() > 1:
+		var wl := PackedVector2Array(); for q in line: wl.append(town_pt(q))
+		Gps.draw(o, wl, PackedVector2Array(), UI.ACID, 6.0)
 	for i in picks.size(): used.append(Rect2(town_pt(picks[i].p) - Vector2(13, 13), Vector2(26, 26)))
 	for i in picks.size():
 		var p := town_pt(picks[i].p); var hot := i == pi; if i == here: o.draw_arc(p, 17 + sin(t * 4.0) * 1.5, 0, TAU, 32, Gps.GOAL, 3.0, true)

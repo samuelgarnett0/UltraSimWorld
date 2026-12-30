@@ -64,7 +64,9 @@ func _daily() -> void:
 		if day() > int(c.day) or (day() == int(c.day) and G.h() >= 17.0):
 			drop(c)
 			if c.kind == "for": UI.toast("You missed court. The case against %s is dropped." % c.nm, UI.MUTE)
-			else: for x in c.ch: G.commit(x[0], x[1]); G.commit("Failing to turn up at court", .8); UI.toast("You missed court. There's a warrant out.", UI.CORAL)
+			else:
+				for x in c.ch: G.commit(x[0], x[1])
+				G.commit("Failing to turn up at court", .8); UI.toast("You missed court. There's a warrant out.", UI.CORAL)
 			return
 	var k: Dictionary = G.s.get("claim", {})
 	if not k.is_empty() and k.get("sent", false) and day() >= int(k.back) and G.h() > 9.0 and w.player.car == null: w.acts.run("claimback", null)
