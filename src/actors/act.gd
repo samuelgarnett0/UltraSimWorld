@@ -253,19 +253,55 @@ static func hop(T: float, E: float, D: float) -> Dictionary:
 	var k := hop_key(T, E, D); if not _hops.has(k): _hops[k] = _hop(T, E, D)
 	return _hops[k]
 
+## How far a leg is inside a wall whose top is at T, its near face at z 0
+static func _into(hj: Vector3, ft: Vector3, pole: Vector3, T: float) -> float:
+	var to := ft - hj; var d := clampf(to.length(), .1, (Anims.THIGH + Anims.SHIN) * .999); var dir := to.normalized(); var pl := (pole - dir * pole.dot(dir)).normalized(); var ca := clampf((Anims.THIGH * Anims.THIGH + d * d - Anims.SHIN * Anims.SHIN) / (2.0 * Anims.THIGH * d), -1, 1)
+	var k := hj + dir * Anims.THIGH * ca + pl * Anims.THIGH * sqrt(1.0 - ca * ca); var w := 0.0
+	for c in 7: w = maxf(w, maxf(_deep(hj.lerp(k, c / 6.0), .078, T), _deep(k.lerp(ft, c / 6.0), .056, T)))
+	return maxf(w, maxf(_deep(ft + Vector3(0, -.07, -.10), .035, T), maxf(_deep(ft + Vector3(0, -.06, .05), .035, T), _deep(ft + Vector3(0, -.14, -.02), .035, T))))
+static func _deep(p: Vector3, r: float, T: float) -> float:
+	var z := clampf(p.z, -.14, 0.0); var y := minf(p.y, T); return r + minf(T - p.y, minf(-p.z, p.z + .14)) if z == p.z and y == p.y else r - Vector2(p.z - z, p.y - y).length()
+static func _lifted(P: Dictionary, s: String, sx: float, l: float, up: float) -> Array: ## hip joint, ankle and which way the knee points, once that leg has been picked up by l
+	var hj: Vector3 = P.hp + Vector3(0, up, 0) + Basis.from_euler(P.hr) * Vector3(sx * .083, -.03, 0); return [hj, P[s + "t"] + Vector3(0, l, 0), (P[s + "k"] as Vector3).normalized().lerp(Vector3(sx, .75, .25).normalized(), minf(1.0, l / .12))]
+## Pick each leg up just as much as it takes to get it over, and spread that over the moments before and after so it never jerks
+static func _clear(F: Array, T: float) -> void:
+	var L := [[], []]; var n := F.size()
+	for P: Dictionary in F:
+		for i in 2:
+			var s := "r" if i == 0 else "l"; var best := 0.0; var bc := 1e9
+			for q in 24:
+				var l := q * .02; var x := _lifted(P, s, 1.0 if i == 0 else -1.0, l, l * .4); var into := _into(x[0], x[1], x[2], T); var c := maxf(0.0, into - .006) * 12.0 + l
+				if c < bc: bc = c; best = l
+				if into <= .006: break
+			L[i].append(best)
+	for i in 2:
+		var w := []; var o := []
+		for j in n:
+			var m := 0.0
+			for q in range(-2, 3): m = maxf(m, L[i][clampi(j + q, 0, n - 1)])
+			w.append(m)
+		for j in n:
+			var m := 0.0; var a := 0.0
+			for q in range(-3, 4): var g := exp(-q * q * .22); m += g * float(w[clampi(j + q, 0, n - 1)]); a += g
+			o.append(m / a)
+		L[i] = o
+	for j in n:
+		var P: Dictionary = F[j]; var up: float = maxf(L[0][j], L[1][j]) * .4
+		for i in 2: var s := "r" if i == 0 else "l"; var x := _lifted(P, s, 1.0 if i == 0 else -1.0, L[i][j], up); P[s + "t"] = x[1]; P[s + "k"] = x[2]
+		P.hp += Vector3(0, up, 0)
 static func _hop(T: float, E: float, D: float) -> Dictionary:
-	var K := []; var land: float; var g := 9.8; var top := v(0, T, 0); var gripr := {ra = v(.21, T + .012, -.045), rf = v(-.10, -.22, -1), rn = v(0, -1, .22), rc = v(.45, .75, .25)}; var gripl := {la = v(-.21, T + .012, -.045), lf = v(.10, -.22, -1), ln = v(0, -1, .22), lc = v(.45, .75, .25)}
+	var K := []; var land: float; var g := 9.8; var top := v(0, T, 0); var gripr := {ra = v(.21, T + .030, -.030), rf = v(-.10, -.22, -1), rn = v(0, -1, .22), rc = v(.45, .75, .25)}; var gripl := {la = v(-.21, T + .030, -.030), lf = v(.10, -.22, -1), ln = v(0, -1, .22), lc = v(.45, .75, .25)}
 	var fall := func(t0: float, y0: float, vy: float, yl: float) -> float: return (vy + sqrt(maxf(.01, vy * vy + 2.0 * g * maxf(.02, y0 - yl)))) / g
 	if T > 1.15:
 		var hk := maxf(1.0, T - .82); var hm := maxf(1.06, T - .40); var foot := clampf(T - 1.02, .34, 1.1); var tr: float = .34; var tu := tr + .20 + .12 * clampf(T - 1.2, 0, 1); var ts := tu + .20; var tv := ts + .20; var tq := tv + .18; var y0 := T + .16
 		var tf: float = fall.call(tq, y0, .5, E + .90); land = tq + tf
 		K = [[.0, {hp = v(0, .95, .44), hr = v(), sp = v(-.02), ch = v(-.03), hd = v(.12), rt = v(.10, .088, .40), lt = v(-.10, .088, .50), ro = v(0, -.10, 0), lo = v(0, .10, 0), rk = v(.12, 0, -1), lk = v(-.12, 0, -1), ra = v(.215, .92, .40), rp = v(.4, 0, 1), rf = v(-.10, -1, -.2), rn = v(-1, 0, .3), rc = LOOSE, la = v(-.215, .92, .40), lp = v(-.4, 0, 1), lf = v(.10, -1, -.2), ln = v(1, 0, .3), lc = LOOSE}],
 			[.14, {hp = v(0, .78, .42), hr = v(-.10), sp = v(-.26), ch = v(-.16), hd = v(.42), ra = v(.27, .98, .34), rf = v(-.1, -.4, -1), la = v(-.27, .98, .34), lf = v(.1, -.4, -1), rt = v(.10, .088, .40), lt = v(-.10, .088, .50), ro = v(0, -.10, 0), lo = v(0, .10, 0)}],
-			[.26, {hp = v(0, lerpf(.95, hk, .8), .34), hr = v(.04), sp = v(.02), ch = v(.05), hd = v(.55), ra = v(.21, T - .06, .10), rp = v(.6, -.6, .6), rf = v(-.05, 1, -.5), rn = v(0, -.4, -1), rc = OPEN, la = v(-.21, T - .10, .12), lp = v(-.6, -.6, .6), lf = v(.05, 1, -.5), ln = v(0, -.4, -1), lc = OPEN, rt = v(.10, .30, .22), ro = v(.45, -.08, 0), lt = v(-.10, .16, .47), lo = v(-.85, .08, 0)}],
+			[.26, {hp = v(0, lerpf(.95, hk, .8), .34), hr = v(.04), sp = v(.02), ch = v(.05), hd = v(.55), ra = v(.21, T - .06, .13), rp = v(.6, -.6, .6), rf = v(-.05, 1, -.5), rn = v(0, -.4, -1), rc = OPEN, la = v(-.21, T - .10, .14), lp = v(-.6, -.6, .6), lf = v(.05, 1, -.5), ln = v(0, -.4, -1), lc = OPEN, rt = v(.10, .30, .22), ro = v(.45, -.08, 0), lt = v(-.10, .16, .47), lo = v(-.85, .08, 0)}],
 			[tr, also(also({hp = v(0, hk, .30), hr = v(.02), sp = v(.0), ch = v(.02), hd = v(.42), rp = v(.8, -.5, .7), lp = v(-.8, -.5, .7), rt = v(.10, foot, .115), ro = v(1.05, -.25, 0), rk = v(1, .4, -.45), lt = v(-.10, .30, .42), lo = v(-1.0, .05, 0)}, gripr), gripl)],
 			[(tr + tu) * .5, {hp = v(0, (hk + hm) * .5 + .03, .32), sp = v(-.12), ch = v(-.10), hd = v(.30), rp = v(1, .1, .8), lp = v(-1, .1, .8), rt = v(.12, foot, .115), ro = v(.95, -.35, 0), rk = v(1, .3, -.25), lt = v(-.13, foot + .10, .24), lo = v(.3, .25, 0), lk = v(-1, .3, -.35)}],
 			[tu, {hp = v(.0, hm, .27), hr = v(-.10), sp = v(-.26), ch = v(-.20), hd = v(.18), rp = v(.9, .7, .8), lp = v(-.9, .7, .8), rt = v(.13, foot + .06, .130), ro = v(.45, -.35, 0), rk = v(1, .3, -.1), lt = v(-.15, foot + .30, .125), lo = v(1.0, .45, 0), lk = v(-1, .3, -.1)}],
-			[ts, {hp = v(.03, T + .06, .17), hr = v(-.22, 0, .08), sp = v(-.32, 0, .04), ch = v(-.20), hd = v(-.10, -.05, 0), rp = v(.7, .2, 1), lp = v(-.7, .2, 1), rt = v(.26, T - .30, .30), ro = v(-.6, -.2, 0), rk = v(.7, .2, -1), lt = v(-.15, foot + .36, .130), lo = v(.55, .45, 0), lk = v(-1, .3, .0), ra = v(.21, T + .012, -.045)}],
+			[ts, {hp = v(.03, T + .06, .17), hr = v(-.22, 0, .08), sp = v(-.32, 0, .04), ch = v(-.20), hd = v(-.10, -.05, 0), rp = v(.7, .2, 1), lp = v(-.7, .2, 1), rt = v(.26, T - .30, .30), ro = v(-.6, -.2, 0), rk = v(.7, .2, -1), lt = v(-.15, foot + .36, .130), lo = v(.55, .45, 0), lk = v(-1, .3, .0), ra = v(.21, T + .030, -.030)}],
 			[tv, also({hp = v(.13, T + .27, -.06), hr = v(-.28, .10, .34), sp = v(-.26, 0, -.06), ch = v(-.14, 0, -.08), hd = v(-.42, -.12, .08), lp = v(-.6, .1, 1), ra = v(.46, T + .30, -.12), rp = v(.8, .2, .8), rf = v(.6, -.2, -.8), rn = v(-.1, -1, .1), rc = OPEN, rt = v(.50, T + .10, -.26), ro = v(-.35, -.2, .1), rk = v(.5, .6, -1), lt = v(.26, T + .10, .06), lo = v(-.5, -.1, .1), lk = v(.2, .5, -1)}, gripl)],
 			[tq, also({hp = v(.07, y0, -.34), hr = v(-.10, .06, .14), sp = v(-.16, 0, -.02), ch = v(-.12), hd = v(-.60, -.04, .02), ra = v(.50, T + .36, -.46), rf = v(.7, .0, -.6), rt = v(.20, T - .42, -.52), ro = v(-.45, -.12, 0), rk = v(.2, .3, -1), lt = v(-.02, T - .30, -.42), lo = v(-.55, .05, 0), lk = v(-.1, .4, -1)}, {la = v(-.23, T + .03, -.09), lp = v(-.6, .2, 1), lf = v(.10, -.5, -1), ln = v(0, -1, .4)})]]
 		for j in 2: # the drop is a real fall
@@ -275,7 +311,7 @@ static func _hop(T: float, E: float, D: float) -> Dictionary:
 		K = [[.0, {hp = v(0, .95, .50), hr = v(), sp = v(-.04), ch = v(-.05), hd = v(.0), rt = v(.10, .10, .62), ro = v(-.5, -.08, 0), lt = v(-.10, .088, .36), lo = v(0, .1, 0), rk = v(.12, 0, -1), lk = v(-.12, 0, -1), ra = v(.24, 1.0, .32), rp = v(.5, -.2, 1), rf = v(-.1, -.7, -.8), rn = v(-1, 0, .3), rc = LOOSE, la = v(-.23, .95, .60), lp = v(-.4, 0, 1), lf = v(.10, -1, -.2), ln = v(1, 0, .3), lc = LOOSE}],
 			[.13, {hp = v(.02, .90, .30), hr = v(-.14, 0, .06), sp = v(-.18), ch = v(-.12), hd = v(-.10), rt = v(.20, .40, .46), ro = v(-.9, -.1, 0), rk = v(.4, .2, -1), lt = v(-.10, .10, .36), lo = v(-.4, .1, 0), la = v(-.21, T + .10, .06), lp = v(-.7, .1, 1), lf = v(.05, -.1, -1), ln = v(0, -1, .1), lc = OPEN, ra = v(.34, 1.12, .10), rf = v(.1, -.1, -1)}],
 			[.21, also({hp = v(.08, lerpf(.92, hv, .75), .14), hr = v(-.30, .06, .24), sp = v(-.24), ch = v(-.12), hd = v(-.18), rt = v(.42, T + .02, .24), ro = v(-.6, -.2, .2), rk = v(.7, .5, -.8), lt = v(-.04, .30, .34), lo = v(-1.0, .1, 0)}, gripl)],
-			[t1, {hp = v(.14, hv, -.04), hr = v(-.40, .12, .38), sp = v(-.20, 0, -.06), ch = v(-.08, 0, -.06), hd = v(-.24, -.05, .08), la = v(-.21, T + .012, -.045), lf = v(.10, -.22, -1), ln = v(0, -1, .22), rt = v(.54, T + .14, -.14), ro = v(-.2, -.2, .2), rk = v(.5, .7, -.7), lt = v(.38, T + .12, .16), lo = v(-.5, -.1, .2), lk = v(.4, .6, -.8), ra = v(.52, hv + .36, -.16), rp = v(.8, -.1, .8), rf = v(.5, .1, -.8), rn = v(-.1, -1, 0), rc = OPEN}],
+			[t1, {hp = v(.14, hv, -.04), hr = v(-.40, .12, .38), sp = v(-.20, 0, -.06), ch = v(-.08, 0, -.06), hd = v(-.24, -.05, .08), la = v(-.21, T + .030, -.030), lf = v(.10, -.22, -1), ln = v(0, -1, .22), rt = v(.54, T + .14, -.14), ro = v(-.2, -.2, .2), rk = v(.5, .7, -.7), lt = v(.38, T + .12, .16), lo = v(-.5, -.1, .2), lk = v(.4, .6, -.8), ra = v(.52, hv + .36, -.16), rp = v(.8, -.1, .8), rf = v(.5, .1, -.8), rn = v(-.1, -1, 0), rc = OPEN}],
 			[t2, {hp = v(.07, hv + .01, -.36), hr = v(-.18, .06, .16), sp = v(-.14), ch = v(-.08), hd = v(-.30), la = v(-.24, T + .04, -.10), lf = v(.10, -.5, -1), ln = v(0, -1, .4), rt = v(.26, T - .24, -.62), ro = v(-.05, -.1, 0), rk = v(.2, .4, -1), lt = v(.20, T - .02, -.18), lo = v(-.7, 0, .1), lk = v(0, .5, -1), ra = v(.46, hv + .30, -.50), rf = v(.4, .2, -.9)}]]
 	# down: heels in, knees soak it up, hands swing through, then stand
 	var z1 := -D; var soak: float = clampf((T - E) * .20, .10, .36) + .10; K.append([land, {hp = v(0, E + .89, z1 + .06), hr = v(-.05), sp = v(-.12), ch = v(-.10), hd = v(-.40), rt = v(.12, E + .088, z1 - .06), ro = v(0, -.12, 0), lt = v(-.12, E + .088, z1 + .10), lo = v(0, .12, 0), rk = v(.25, 0, -1), lk = v(-.25, 0, -1), ra = v(.44, E + 1.10, z1 - .20), rp = v(.7, -.2, .8), rf = v(.3, -.1, -.9), rn = v(-.4, -1, 0), rc = OPEN, la = v(-.42, E + 1.08, z1 - .14), lp = v(-.7, -.2, .8), lf = v(-.3, -.1, -.9), ln = v(.4, -1, 0), lc = OPEN}])
@@ -285,8 +321,14 @@ static func _hop(T: float, E: float, D: float) -> Dictionary:
 	var N := tracks(K); var len: float = land + .52; var n := int(ceil(len * 30.0)); var root := []; var a := Animation.new(); a.length = len; var tr2 := []; var last := []
 	for b in 29: var q := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(q, "S:" + Human.BN[b]); tr2.append(q)
 	var pt := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(pt, "S:hips")
+	var F := []
 	for i in n + 1:
-		var t := minf(len, i / 30.0); var P := {}; for c in N: P[c] = at_time(N[c], t, 0.0)
+		var P := {}
+		for c in N: P[c] = at_time(N[c], minf(len, i / 30.0), 0.0)
+		F.append(P)
+	for again in 3: _clear(F, T)
+	for i in n + 1:
+		var t := minf(len, i / 30.0); var P: Dictionary = F[i]
 		var h: Vector3 = P.hp; var r := v(0, maxf(h.y - .95, 0.0 if t < land else E), h.z); if t < land and E < 0.0 and h.z < 0.0: r.y = maxf(h.y - .95, E)
 		root.append(r); P.hp = h - r - v(0, .95, 0); for c in ["ra", "la", "rt", "lt"]: P[c] -= r
 		var o := solve(P, true); a.position_track_insert_key(pt, t, v(0, .95, 0) + o.p)

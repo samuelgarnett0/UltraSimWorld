@@ -1468,3 +1468,22 @@ func t_seats() -> void: # everybody sat down is sat on something, not in it
 			if absf(up) > .035 or calf < -.02 or bk < -.03 or absf(q.x) > .06: bad.append([k, hm.cur, hm.position])
 		w._drop_inside()
 	print("LOG %d people sat down" % n); ok(n > 20 and bad.is_empty(), "nobody is inside their chair", bad)
+
+const LIMB := {thigh_r = [11, 12, .070], thigh_l = [14, 15, .070], shin_r = [12, 13, .048], shin_l = [15, 16, .048], foot_r = [13, 27, .035], foot_l = [16, 28, .035], upper_r = [5, 6, .042], upper_l = [8, 9, .042], fore_r = [6, 7, .034], fore_l = [9, 10, .034], body = [0, 2, .100], head = [3, 4, .080]}
+func t_climb() -> void: # over a wall without a limb going through it. The wall is a slab: its near face at z 0, its top at T
+	await street(); var h := w.player.h; w.live = false; w.player.set_physics_process(false); w.player.set_process(false); w.player.global_transform = Transform3D(Basis(), Vector3(0, 400, 0)); var bad := []; var th := .10
+	for T: float in [.70, .95, 1.20, 1.50, 1.80, 2.10]:
+		for D: float in [.85, 1.15]:
+			var m := Act.hop(T, 0.0, D); h.flex.stop(); h.flex.active = false; h.once("over", m.anim); var nm := h.ap.current_animation; h.ap.stop(true); h.ap.play(nm, 0.0); h.ap.pause(); var worst := {}
+			for i in m.root.size() - 1:
+				h.ap.seek(minf(i / 30.0, m.len - .001), true)
+				for n in LIMB:
+					var l: Array = LIMB[n]; var g := h.skel.transform; var a: Vector3 = g * h.skel.get_bone_global_pose(l[0]).origin + m.root[i]; var b: Vector3 = g * h.skel.get_bone_global_pose(l[1]).origin + m.root[i]
+					for c in 9:
+						var p := a.lerp(b, c / 8.0); var q := Vector2(p.z, p.y); var e := Vector2(clampf(q.x, -th, 0.0), minf(q.y, T)); var d: float
+						if q == e: d = l[2] + minf(T - q.y, minf(-q.x, q.x + th))
+						else: d = l[2] - q.distance_to(e)
+						if d > float(worst.get(n, [0.0])[0]): worst[n] = [snappedf(d, .001), snappedf(i / 30.0, .01), snappedf(c / 8.0, .1), p.snappedf(.01)]
+			var o := []; for n in worst: if worst[n][0] > .038: o.append("%s %.0f mm at %.2f s (%s)" % [n, worst[n][0] * 1000.0, worst[n][1], worst[n][2]])
+			print("LOG wall %.2f over %.2f (%.1f s): %s" % [T, D, m.len, ", ".join(o)]); if not o.is_empty(): bad.append([T, D])
+	h.flex.active = true; ok(bad.is_empty(), "nothing goes through the wall", bad)
