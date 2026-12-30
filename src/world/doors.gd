@@ -239,6 +239,7 @@ func backdoor(b: Dictionary) -> void:
 
 ## Over the threshold, one way or another. How you got in decides how long you have.
 func enter(b: Dictionary, how: String) -> void:
+	if G.stars() == 0: G.save() # whatever happens in there, this much is safe
 	var s := state(b); var live: bool = b.back.alarm == 2 and not _today(b, "al") if b.has("back") else false; G.s.flags["b%d" % b.id] = int(G.s.day); _mark(b, "away" if false else "job")
 	if how in ["con", "key", "backkey", "force"]: live = false
 	var from: Vector3 = b.door; var o: Vector3 = b.out; var via := "door"

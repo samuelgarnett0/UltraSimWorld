@@ -846,3 +846,7 @@ func s_sheet(w: World) -> void: # the skills page of somebody a few weeks in
 func s_lobby(w: World) -> void: # KEY: x,y,z,yaw,pitch inside the way in to the flats
 	var q := OS.get_environment("KEY").split_floats(","); w.start(false); await w.go_in("lobby", w.town.places.flat, 0, -1, false, false); w.player.global_position = w.IN + Vector3(q[0], q[1] + .05, q[2]); w.player.velocity = Vector3.ZERO; w.cam_yaw = deg_to_rad(q[3]); w.cam_pitch = q[4]; w.player.rotation.y = w.cam_yaw
 	for i in 50: await get_tree().process_frame
+func s_bags(w: World) -> void: # KEY: basket:7 or bags:costless,bakery,... then |yaw|clip
+	var q := OS.get_environment("KEY").split("+"); await street(w); UI.hud.visible = false; w.player.h.hold(""); G.s.weapon = ""; w.live = false; var h: Human = w.player.h; var c := Carry.on(h); c.show_(q[0]); var y := deg_to_rad(float(q[1]) if q.size() > 1 else 30.0)
+	h.play(q[2] if q.size() > 2 else "idle"); for i in 70: c.show_(q[0]); await get_tree().process_frame
+	var p := w.player.global_position + Vector3(0, .86, 0); w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .18, -cos(y)) * 2.5).looking_at(p), 40.0]; w.cam.global_transform = w.cam_over[0]; for i in 6: await get_tree().process_frame

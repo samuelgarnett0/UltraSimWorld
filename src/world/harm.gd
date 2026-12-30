@@ -131,5 +131,6 @@ func _robbed() -> void: ## comes round to somebody going through his pockets
 	else:
 		G.s.cash -= take; if i == 0: G.s.hp = 8.0; add("arm", 1); Au.play("hit")
 		if randf() < .5: Handset.drop(.6)
+		var bg := Carry.take_back(); if bg != "": UI.toast("And %s." % bg, UI.CORAL)
 	await _look(0.0, .4); w.cam_hard = Callable(); m.queue_free(); _lids_off(); P.dead = false; P.h.play("getup", 1.0, true); await _wait(1.4); P.h.play("idle"); w.busyact = false
 	UI.toast("They ran for it. You've still got your money." if ok else "%s gone. You need patching up." % G.gbp(take), UI.TEAL if ok else UI.CORAL)

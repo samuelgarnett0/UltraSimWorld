@@ -16,7 +16,11 @@ func _shed() -> void:
 	guest = null; way.clear(); if grid: grid.free(); grid = null
 ## How fast the stars fade: slowly while they are still sure where he is, quickly once they are only guessing
 func fade() -> float: return clampf(.6 + ago * .14, .6, 4.0)
+var parked_t := 0.0
+## Is he driving off, or only sat there? Somebody sat in a stopped car gets a tap on the window
+func wheels() -> bool: return w.player.car != null and parked_t < 2.5
 func tick(dt: float) -> void:
+	parked_t = parked_t + dt if w.player.car and absf(w.player.car.speed) < 1.5 else 0.0
 	var st := G.stars(); var pp := w.player.global_position; ago += dt
 	if st > was and was == 0: at = pp; ago = minf(ago, 3.0); eta = randf_range(3.0, 6.0); chase_t = 0.0
 	was = st; if st == 0: return
@@ -42,13 +46,13 @@ func _cars(dt: float, st: int, pp: Vector3) -> void:
 		if crew.has(c):
 			c.speed = 0.0; var mates: Array = crew[c].filter(func(q): return is_instance_valid(q) and q.visible and not q.state in ["down", "dead"])
 			if mates.is_empty() and c.global_position.distance_to(pp) > 60.0 and not w.on_screen(c.global_position): c.visible = false; c.global_position.y = -160; crew.erase(c)
-			elif w.player.car and ago < 6.0: # back in: he has got wheels
+			elif wheels() and ago < 6.0: # back in: he has got wheels
 				for q: Ped in mates: if q.global_position.distance_to(c.global_position) < 3.2: q.visible = false; q.state = "off"; U.erase(q)
 				if crew[c].all(func(q): return not q.visible or q.state in ["down", "dead"] or q.global_position.distance_to(c.global_position) > 60.0): crew.erase(c)
 			continue
-		var near: float = minf(d, float(c.get_meta("near", 999.0))); c.set_meta("near", near); var foot := w.player.car == null
+		var near: float = minf(d, float(c.get_meta("near", 999.0))); c.set_meta("near", near); var foot := not wheels()
 		# as near as the road goes, or in plain sight of him: pull up, and the rest is on foot
-		if foot and near < 75.0 and (d < 20.0 or d > near + 5.0 or (ago < .5 and d < 34.0)) or c.has_meta("park"):
+		if foot and near < 75.0 and (d < 20.0 or d > near + 5.0 or (ago < .5 and d < 34.0) or c.stuck > .8) or c.has_meta("park"):
 			c.set_meta("park", true); c.speed = move_toward(c.speed, 0.0, 15.0 * dt); c.global_position += -c.global_basis.z * c.speed * dt; c.global_position.y = Town.height(c.global_position.x, c.global_position.z); c._spin(dt, 0)
 			if c.speed < .5: _get_out(c, st)
 			continue
@@ -58,9 +62,10 @@ func _send(to: Vector3) -> bool:
 	var c: Car = null; for q: Car in w.pcars: if not q.visible: c = q; break
 	if c == null: return false
 	var base: Vector3 = w.town.places.police.pos if w.town.places.has("police") else to; var best := Vector3.INF; var bs := 1e9
-	for i in 40:
-		var n: Vector3 = w.town.nodes.pick_random(); var d := n.distance_to(to); if d < 95.0 or d > 230.0 or w.on_screen(n) or n.distance_to(w.player.global_position) < 90.0: continue
-		var s := n.distance_to(base) + randf() * 60.0; if s < bs: bs = s; best = n
+	var near := w.town.nodes.filter(func(n): return n.distance_to(to) > 95.0 and n.distance_to(to) < 230.0 and n.distance_to(w.player.global_position) > 90.0); near.shuffle()
+	for n: Vector3 in near.slice(0, 24): # near as the crow flies is no good if it is the wrong side of the harbour, so it is the drive that counts
+		if w.on_screen(n): continue
+		var s := w.road_far(n, to) + minf(n.distance_to(base), 400.0) * .25 + randf() * 60.0; if s < bs: bs = s; best = n
 	if best == Vector3.INF: return false
 	c.global_position = best; c.visible = true; c.mode = "police"; c.hp = 100; c.speed = 0; c.path = []; c.replan = 0.0; c.set_meta("near", 999.0); if c.has_meta("park"): c.remove_meta("park")
 	return true
@@ -84,10 +89,10 @@ func run(o: Ped, dt: float) -> bool:
 		u.rest -= dt; u.puff = minf(1.0, u.puff + dt * .22); o.h.play("idle"); if o.h.flex and not o.h.flex.busy(): o.h.flex.act("pant", 1.0)
 		return true
 	var sure := ago < .6; var goal := pp if sure else at; var car: Car = null
-	if w.player.car and ago < 6.0: for c in crew: if o in crew[c] and c.global_position.distance_to(o.global_position) < 50.0: car = c
+	if wheels() and ago < 6.0: for c in crew: if o in crew[c] and c.global_position.distance_to(o.global_position) < 50.0: car = c
 	if car: goal = car.global_position; sure = true
 	var to := goal - o.global_position; to.y = 0.0; var d := to.length()
-	if sure and car == null and d < 2.0 and absf(pp.y - o.global_position.y) < 1.6: return false # hands on: the usual scuffle
+	if sure and car == null and d < (2.9 if w.player.car else 2.0) and absf(pp.y - o.global_position.y) < 1.6: return false # hands on: the usual scuffle
 	if not sure and ago > 1.5 and (d < 2.4 or u.spot != Vector3.INF): return _search(o, u, dt)
 	u.spot = Vector3.INF; u.puff -= dt * (.062 if d > 4.0 else .02)
 	if u.puff <= 0.0: u.puff = .05; u.rest = randf_range(2.2, 3.4); o.bark(PUFF, 2.2); return true

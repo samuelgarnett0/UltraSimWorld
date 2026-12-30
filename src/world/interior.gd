@@ -152,6 +152,7 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	if D[3] != "": for i in nx: for j in nz: fur.append([D[3], -hw.x + (i + .5) * size.x / nx, -hw.y + (j + .5) * size.y / nz, 0])
 	layout = fur; _boxes(); _things(false); _hangings(G.is_night()); Round.dress(self)
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
+	if k == "costless": _aisles()
 	if true: # anything with a coin slot can be played
 		var nth := 0; var nr := 0; var pn := 0
 		for it in layout:
@@ -287,6 +288,25 @@ const SOFT := ["pic_abs", "pic_3", "clock", "poster_a", "poster_b", "hooks", "ru
 func room_at(p: Vector3): # the room a point is in
 	for i in range(plan.rooms.size() - 1, -1, -1): if (plan.rooms[i].r as Rect2).has_point(Vector2(p.x, p.z)): return i
 	return -1
+## The boards over the aisles are lettered from the shelves themselves, so what it says is what is there
+const AISLE := {tins = ["TINS, PASTA & RICE", "Beans  Sauces  Soup", 0], baking = ["BAKING", "Flour  Sugar  Oil  Spices", 0], snacks = ["CRISPS & SWEETS", "Nuts  Chocolate  Guilt", 0], home = ["HOMEWARE", "Soap  Pans  Plasters", 0], bread = ["BREAD & CAKES", "", 1], drinks = ["DRINKS", "", 1], meat = ["MEAT & FISH", "", 1], ready = ["READY TO EAT", "", 1], dairy = ["MILK, CHEESE & EGGS", "", 2], veg = ["FRUIT & VEG", "", 3], frozen = ["FROZEN", "", 3]}
+func _aisles() -> void:
+	var n := 0; var mid := pts.filter(func(q): return (q.act as String).begins_with("aisle:") and AISLE[q.act.get_slice(":", 1)][2] == 0); mid.sort_custom(func(a, b): return a.pos.x < b.pos.x)
+	for q in pts:
+		if not (q.act as String).begins_with("aisle:"): continue
+		var m := MK.new(); var hold := Node3D.new(); add_child(hold); var a: Array = AISLE[q.act.get_slice(":", 1)]; var big: bool = a[2] == 0; var p: Vector3 = q.pos; var tall := .50 if big else .36
+		var wide: float = maxf(1.0, UI.F_TITLE.get_string_size(a[0], 0, -1, 100).x / 100.0 * (.17 if big else .20)) + (.60 if big else .24)
+		match a[2]:
+			0: p = Vector3(p.x, 2.62, .30)
+			1: p = Vector3(p.x, 2.66, -6.70)
+			2: p = Vector3(minf(p.x, size.x * .5 - wide * .5 - .3), 2.66, p.z - 1.0)
+			3: p = Vector3(minf(p.x, size.x * .5 - wide * .5 - .3), 2.52, p.z - 1.0)
+		m.box(p, Vector3(wide, tall, .035), Color("2c4256")); m.box(p + Vector3(0, -tall * .5 + .012, .019), Vector3(wide, .024, .004), Color("a9c94d")); var x := 0.0
+		for s: float in [-1.0, 1.0]: m.cyl(p + Vector3(s * wide * .42, tall * .5, 0), p + Vector3(s * wide * .42, tall * .5 + .75, 0), .008, .008, 6, Color("8f9aa4"))
+		if big: n = mid.find(q) + 1; m.box(p + Vector3(-wide * .5 + .21, 0, .012), Vector3(.42, tall, .030), Color("a9c94d")); _letters(hold, str(n), p + Vector3(-wide * .5 + .21, 0, .030), .36, Color("22303e")); x = .21
+		_letters(hold, a[0], p + Vector3(x, .07 if big else .005, .022), .17 if big else .20, Color("f6f9fb")); if a[1] != "": _letters(hold, a[1], p + Vector3(x, -.13, .022), .092, Color("c9d5dd"))
+		var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.006)); hold.add_child(mi); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shades.append([hold, p, 1.9])
+func _letters(on: Node3D, s: String, p: Vector3, tall: float, c: Color) -> void: var l := Label3D.new(); l.text = s; l.font = UI.F_TITLE; l.font_size = 72; l.outline_size = 0; l.pixel_size = tall / 72.0; l.modulate = c; l.position = p; l.double_sided = false; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; on.add_child(l)
 func _things(burg: bool) -> void:
 	var l := []
 	for it in layout:
@@ -360,7 +380,7 @@ func _lamps() -> void:
 func see(cam: Vector3, who: Vector3, dt: float) -> void:
 	var c := cam - World.IN; var p := who - World.IN; var over := c.y > 7.0; mat.set_shader_parameter("eye", cam); mat.set_shader_parameter("hero", Vector4(who.x, who.y + 1.0, who.z, 0.0 if over or dark_peek else 1.0))
 	lid.visible = c.y < hi - .12
-	for l in shades: l[0].visible = not over and (l[1] as Vector3).distance_to(c) > (4.6 if hi < 3 else 5.6)
+	for l in shades: l[0].visible = not over and (l[1] as Vector3).distance_to(c) > (float(l[2]) if l.size() > 2 else (4.6 if hi < 3 else 5.6))
 	for q in sides:
 		var a: float = (c - q.at).dot(q.n); var b: float = (p - q.at).dot(q.n); var down: bool = over or (a < -.02) != (b < 0.0)
 		q.cut = move_toward(q.cut, 1.0 if down else 0.0, dt * 4.2); var h := lerpf(hi + .3, .222, smoothstep(0.0, 1.0, q.cut)); if h != q.get("h", -1.0): q.h = h; for n in q.nodes: n.set_instance_shader_parameter("lop", World.IN.y + h)

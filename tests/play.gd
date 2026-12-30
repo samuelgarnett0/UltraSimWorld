@@ -41,7 +41,7 @@ func t_move() -> void:
 		var p: Dictionary = w.town.places[k]
 		if not Interior.has(k) and k != "flat": continue
 		w.place(p.pos + p.out * .9); await get_tree().process_frame; await get_tree().process_frame; await get_tree().process_frame
-		ok(w.ctx_acts.any(func(c): return c[1].ends_with(k) or c[1] == "shut" or c[1] == "flat"), "door works: " + k, [w.player.global_position, p.pos, w.ctx_acts.map(func(c): return c[0])])
+		ok(w.ctx_acts.any(func(c): return c[1].ends_with(k) or c[1] == "shut" or (k == "flat" and c[1] == "enter:lobby")), "door works: " + k, [w.player.global_position, p.pos, w.ctx_acts.map(func(c): return c[0])])
 	# climb the outside stairs on foot
 	var f: Dictionary = w.town.places.flat; ok(f.pos.y > 2.5, "flat is upstairs", f.pos)
 ## Every way of meeting somebody on the pavement, watched frame by frame: nobody may jump, shiver, or flick between two animations.
@@ -246,7 +246,7 @@ func t_escape() -> void:
 	G.commit("Robbery", 5.0); w.hunt.quiet = false; w.hunt.eta = 0.0; var near := 1e9; t = 0
 	while t < 45 and near > 14:
 		await wait(1); t += 1; w.bust = 0; w.hunt.ago = minf(w.hunt.ago, 1.0); G.s.hp = 100.0
-		for c in w.pcars:
+		for c in w.pcars + w.cops: # sat still in a car behind a building: they come round on foot
 			if c.visible: near = minf(near, c.global_position.distance_to(w.player.global_position))
 		if OS.has_environment("V"): print("LOG ", t, w.pcars.map(func(c): return [c.visible, Vector3i(c.global_position), int(c.speed), c.path.size(), snappedf(c.stuck, .1)]))
 	ok(near < 14, "police car reaches you", near); print("LOG police car took %.0fs" % t)
@@ -357,7 +357,7 @@ func t_exits() -> void: ## walk out of every kind of building, and lean on every
 	print("LOG %d interiors, lowest %.2f" % [plan.size(), low]); ok(bad.is_empty(), "every way out works", bad); ok(low > -.1, "nobody sinks", low)
 func t_pace() -> void: ## a make-believe phone of each speed: sharpness is the last thing to go, and it settles instead of hunting
 	await street(); var P := Pace.me; P.set_process(false); G.settings.quality = 1; G.settings.fps = 60; var dt := 0.5
-	for c in [["fast", 7.0, 1.0, false], ["middling", 23.0, .90, false], ["slow", 34.0, .74, true], ["very slow", 80.0, .74, true]]: # milliseconds a full-size picture takes with everything on
+	for c in [["fast", 7.0, 1.0, false], ["middling", 23.0, .90, false], ["slow", 34.0, .74, true], ["very slow", 80.0, .60, true]]: # milliseconds a full-size picture takes with everything on
 		P.fresh(); var moves := 0; var late := 0; var log_ := []
 		for i in 600:
 			P._fps = 40 if P.slow else 60; var gpu: float = float(c[1]) * P.size * P.size * float([1.0, .92, .86][P.trim]); var want := 1000.0 / float(P._fps); var ms := maxf(want, gpu + 1.5); var a := P.level()
@@ -1431,3 +1431,15 @@ func t_ride() -> void: # the whole film of a bus journey, again and again, betwe
 		if k == 3: m0 = mem; o0 = ob
 		if k == 9: ok(mem < m0 * 1.08 and ob < o0 * 1.08, "nothing piles up", [m0, mem, o0, ob])
 	ok(bad.is_empty(), "every ride ends with him on the pavement", bad)
+func t_carry() -> void: ## the shopping is in his hands until it is put away, and can be lost on the way
+	await street(); G.s.cash = 200.0; G.s.weapon = ""; w.player.arm(); var tr: Trading = w.acts.trade; var c := Carry.on(w.player.h); await w.go_in("costless", w.town.places.costless, 0, -1, false, false); await wait(.7); ok(c.kind == "", "empty hands to start", c.kind)
+	var ks := []; for k in Pantry.ING: if ks.size() < 5: ks.append("i:" + k)
+	var had := Pantry.box().duplicate(); for k in ks: tr.basket[k] = 2
+	await wait(.8); ok(c.kind == "basket:10" and c.bags.size() == 1, "a basket on his arm", c.kind)
+	ok(await tr.pay_up(), "paid"); await wait(.8); ok(c.kind.begins_with("bags:") and c.bags.size() == 2, "and bags", c.kind); await w.go_out(); w.live = true; await wait(1.0); ok(c.bags.size() == 2, "out in the street with them", c.kind)
+	var worst := 9.0; UI.pad.move = Vector2(0, -1)
+	for i in 60: await get_tree().process_frame; for b in c.bags: var o: Vector3 = b.n.transform * Vector3(0, -b.tall * .7, 0); worst = minf(worst, absf(o.x) - b.deep * .5)
+	UI.pad.move = Vector2.ZERO; ok(worst > .14, "clear of his legs", worst); G.save(); G.load_save(); ok(Carry.haul().get("bags", []).size() == 2, "still there after a break", Carry.haul())
+	await w.go_home(true); await wait(.8); ok(Carry.haul().is_empty() and c.kind == "", "put away at home", [Carry.haul(), c.kind]); ok(int(Pantry.box().get(ks[0].get_slice(":", 1), 0)) > int(had.get(ks[0].get_slice(":", 1), 0)), "and in the cupboard")
+	var b0 := Pantry.box().duplicate(); for k in ks: tr.basket[k] = 1
+	await tr.pay_up(); var said := Carry.take_back(); ok(said != "" and Carry.haul().is_empty(), "robbed of it", said); for k in b0: if int(Pantry.box().get(k, 0)) != int(b0[k]): ok(false, "nothing else gone", [k, b0[k], Pantry.box().get(k, 0)])

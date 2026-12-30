@@ -12,6 +12,8 @@ var grip := ""
 var amt := 0.0
 var _was := [Vector3.ONE * 9, Vector3.ONE * 9]
 var _old := ""
+var load_ := Vector2.ZERO # something hanging from this hand, whatever else is going on: right, left
+var _lo := Vector2.ZERO
 
 static func load_data() -> void:
 	if not D.is_empty(): return
@@ -35,11 +37,12 @@ func step(d: float) -> void:
 	var on := _grip.has(grip); if on: _old = grip
 	var before := amt; amt = move_toward(amt, 1.0 if on else 0.0, d * 9.0)
 	for side in 2:
-		var c := dials(side); if c.distance_squared_to(_was[side]) < .00004 and (side == 1 or before == amt): continue
-		_was[side] = c; bend(side, c, amt if side == 0 else 0.0)
+		var l0 := _lo[side]; _lo[side] = move_toward(l0, load_[side], d * 7.0); var c := dials(side); if c.distance_squared_to(_was[side]) < .00004 and (side == 1 or before == amt) and l0 == _lo[side]: continue
+		_was[side] = c; if _lo[side] > 0.0 and (side == 1 or not on): bend(side, c, _lo[side], "bat")
+		else: bend(side, c, amt if side == 0 else 0.0, _old)
 
-func bend(side: int, c: Vector3, g: float) -> void:
-	var sx := 1.0 if side == 0 else -1.0; var A: Array = _ax[side]; var b := first + side * 15; var G: Dictionary = _grip.get(_old, {}); if G.is_empty(): g = 0.0
+func bend(side: int, c: Vector3, g: float, what := "") -> void:
+	var sx := 1.0 if side == 0 else -1.0; var A: Array = _ax[side]; var b := first + side * 15; var G: Dictionary = _grip.get(what, {}); if G.is_empty(): g = 0.0
 	var op := 1.0 - clampf(c.x, 0.0, 1.0); var up := maxf(c.z, 0.0); var dn := minf(c.z, 0.0); var sw := c.z * 1.15; var sw2 := 0.0
 	for i in 5:
 		var a := Vector3(c.z * .55, .10 + up * .9 + dn * .3, .16 + up * 1.1 + dn * .5) if i == 0 else Vector3(.06 + .035 * (i - 1) + c.x * (.94 + .05 * (i - 1)), .14 + .03 * (i - 1) + c.y * (1.0 + .03 * (i - 1)), .07 + .02 * (i - 1) + c.y * .62); var sp: float = [0.0, .05, 0.0, -.045, -.10][i] * op

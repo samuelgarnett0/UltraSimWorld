@@ -21,7 +21,9 @@ vec3 lay(vec2 q, vec2 sz, float vary, float joint, float a) { // courses of bloc
 	float dx = min(fx - l, h - fx) * wd; float dy = min(q.y - r * sz.y, (r + 1.0) * sz.y - q.y); float d = min(dx, dy); float ln = 1.0 - smoothstep(joint * 0.5 - a * 0.4, joint * 0.5 + a, d); ln *= clamp(joint / max(a, 1e-4) * 1.2, 0.0, 1.0);
 	return vec3(ln, h21(vec2(id, r) + 7.3), h21(vec2(id, r) * 1.7 + 31.0));
 }
-void vertex() { len = floor(COLOR.a * 255.0 + 0.5); style = floor(UV2.x + 0.5); wide = UV2.y; float ex = max(UV2.x - style, 0.0); oneway = step(0.24, ex); worn_ = style == 1.0 || style == 13.0 ? (ex - oneway * 0.25) * 5.0 : 0.45; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+void vertex() { len = floor(COLOR.a * 255.0 + 0.5); style = floor(UV2.x + 0.5); wide = UV2.y; float ex = max(UV2.x - style, 0.0); oneway = step(0.24, ex); worn_ = style == 1.0 || style == 13.0 ? (ex - oneway * 0.25) * 5.0 : 0.45; w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	// sheets laid on sheets: the upper one is drawn a hair nearer, more so with distance, or a phone cannot tell which is on top
+	vec4 v = MODELVIEW_MATRIX * vec4(VERTEX, 1.0); float up = style == 20.0 ? 0.0 : (style == 14.0 ? 0.0002 : (style == 0.0 ? 0.0004 : (style == 23.0 ? 0.0010 : (style == 4.0 || style == 9.0 ? 0.0006 : 0.0005)))); if (PROJECTION_MATRIX[3][3] < 0.5) v.xyz *= 1.0 - up; POSITION = PROJECTION_MATRIX * v; }
 void fragment() {
 	vec2 p = UV; vec3 c = COLOR.rgb;
 	float a = max(fwidth(w.x), fwidth(w.z)) * 0.8 + 0.002;
@@ -80,7 +82,7 @@ void fragment() {
 		c = mix(c, c * vec3(0.48, 0.44, 0.43), b.x * 0.80); gloss = smoothstep(0.49, 0.54, tex(1.0, w.xz / vec2(7.0, 11.0) + 0.7));
 	} else if (style == 23.0) { c = mix(c, vec3(0.30, 0.27, 0.25), step(tex(5.0, w.xz / 1.1), 0.43) * 0.6);
 	} else if (style == 14.0) { // kerb stones
-		c = toned(c, tex(1.0, w.xz / 2.0)); float j = abs(fract(p.y / 0.92) - 0.5) * 0.92; c *= 0.88 + 0.22 * h21(vec2(floor(p.y / 0.92), 3.0));
+		c = toned(c, tex(1.0, w.xz / 2.0)); float j = abs(fract(p.y / 0.92) - 0.5) * 0.92; c *= mix(0.88 + 0.22 * h21(vec2(floor(p.y / 0.92), 3.0)), 0.99, smoothstep(0.12, 0.5, a));
 		c = mix(c, c * 0.42, (1.0 - smoothstep(0.012, 0.012 + a, abs(j - 0.46))) * (1.0 - far)); c = mix(c, c * 0.55, 1.0 - smoothstep(0.05, 0.05 + a * 4.0, 1.0 - p.x)); c = mix(c, c * 1.12, 1.0 - smoothstep(0.10, 0.14, p.x));
 	} else if (style == 8.0) { c = toned(c, tex(11.0, w.xz / 1.1));
 	} else if (style == 3.0) {

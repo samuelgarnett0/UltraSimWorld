@@ -137,6 +137,7 @@ func _took(nm: String, a: int) -> int:
 	var b := Time.get_ticks_usec(); if (b - a) * .001 > slowest[1]: slowest = [nm, (b - a) * .001]
 	return b
 var over_cd := 0.0
+var _eyeball: SphereShape3D
 func _camera(dt: float) -> void:
 	if talking:
 		if is_instance_valid(talking): _eyes(dt); return
@@ -156,13 +157,16 @@ func _camera(dt: float) -> void:
 	else: foc = player.global_position + Vector3(0, 1.47 if not player.sneaking else 1.1, 0); want = 3.4 if not player.sneaking else 2.9; cam.fov = lerpf(cam.fov, 50, dt * 5)
 	var b := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch - (.24 if inside else 0.0)); var back := b.z; foc += b.x * (.06 if not player.car and not inside else 0.0)
 	if not inside:
-		var hit := ray(foc, foc + back * (want + .3))
-		if not hit.is_empty(): want = maxf(.7, foc.distance_to(hit.position) - .3)
+		if _eyeball == null: _eyeball = SphereShape3D.new(); _eyeball.radius = .22
+		var sq := PhysicsShapeQueryParameters3D.new(); sq.shape = _eyeball; sq.transform.origin = foc; sq.motion = back * want; sq.collision_mask = 1; var go := get_world_3d().direct_space_state.cast_motion(sq) # a ball, not a thread: it cannot slip past a corner or sit in a door mirror
+		if go.size() == 2 and go[0] < 1.0: want = maxf(.55, want * go[0] - .04)
 		var ex: Array[RID] = [player.get_rid()]; if player.car: ex.append(player.car.get_rid())
 		var pq := PhysicsPointQueryParameters3D.new(); pq.position = foc + back * want; pq.collision_mask = 2; pq.exclude = ex # never sit the camera inside a bus or a van
 		if not get_world_3d().direct_space_state.intersect_point(pq, 1).is_empty():
 			var rq := PhysicsRayQueryParameters3D.create(foc, pq.position, 2, ex); var h2 := get_world_3d().direct_space_state.intersect_ray(rq); if not h2.is_empty(): want = maxf(.7, foc.distance_to(h2.position) - .3)
-	cam_d = lerpf(cam_d, want, 1.0 - exp(-dt * (18 if want < cam_d else 5))); var p := foc + back * cam_d
+	cam_d = lerpf(cam_d, want, 1.0 - exp(-dt * (18 if want < cam_d else 5)))
+	if not inside: cam_d = minf(cam_d, want + .16)
+	var p := foc + back * cam_d
 	if not inside: p.y = maxf(p.y, Town.height(p.x, p.z) + .3)
 	if shake > 0 and G.settings.shake: p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * .35
 	var un := float(G.s.get("units", 0.0)) - 3.0 # a few too many
@@ -455,14 +459,21 @@ func _chase(c: Car, dt: float) -> void:
 	if c.rev > 0: c.rev -= dt; c.stuck = 0; c.throttle = 0; c.brake = 1; c.steer_in *= -1
 	c.drive_step(dt, 20)
 	if player.car and d < 5.5 and absf(player.car.speed) < 2.2: bust += dt * .4
+var _roads: AStar3D ## every junction, joined by how far it is to drive, not by how many junctions there are
+func roads() -> AStar3D:
+	if _roads == null:
+		_roads = AStar3D.new(); _roads.reserve_space(maxi(1, town.nodes.size()))
+		for n in town.nodes.size(): _roads.add_point(n, town.nodes[n])
+		for n in town.nodes.size():
+			for x in town.adj[n]: _roads.connect_points(n, x, false)
+	return _roads
+func road_far(a: Vector3, b: Vector3) -> float: ## metres by road, or INF if there is no way
+	var l := roads().get_point_path(town.nearest_node(a), town.nearest_node(b)); if l.is_empty(): return INF
+	var d := a.distance_to(l[0])
+	for i in range(1, l.size()): d += l[i - 1].distance_to(l[i])
+	return d
 func route(a: Vector3, b: Vector3) -> Array:
-	var s := town.nearest_node(a); var e := town.nearest_node(b); var from := {s: -1}; var q := [s]
-	while not q.is_empty():
-		var n: int = q.pop_front()
-		if n == e: break
-		for x in town.adj[n]: if not from.has(x): from[x] = n; q.append(x)
-	var o := []; var c := e
-	while c != -1 and from.has(c): o.push_front(town.nodes[c]); c = from[c]
+	var e := town.nearest_node(b); var o := Array(roads().get_point_path(town.nearest_node(a), e))
 	var bp := Vector3.INF # finish at the spot on the road nearest the target, not at the junction
 	for x in town.adj[e]:
 		var q2 := Geometry3D.get_closest_point_to_segment(b, town.nodes[e], town.nodes[x])
@@ -474,9 +485,9 @@ func _hazards(dt: float) -> void:
 	if npc_scan <= 0: UI.pad.target_hp = -1
 	mug_cd -= dt
 	if mug_cd <= 0: # the dodgy end of town after dark
-		mug_cd = randf_range(80, 170); var p := player.global_position
-		if G.is_night() and p.x < -70 and p.z < -130 and not player.car and G.stars() == 0:
-			for q in peds: if q.visible and q.state == "walk" and q.global_position.distance_to(p) < 24: q.state = "fight"; q.nerve = 1; q.hp = 55; row.start(q, "mug"); UI.toast("\"Oi. Phone. Wallet. Now.\"", UI.CORAL); break
+		var full: bool = not Carry.haul().is_empty(); mug_cd = randf_range(80, 170) * (.6 if full else 1.0); var p := player.global_position; var rough: bool = p.x < -70 and p.z < -130
+		if inside == null and rough and (G.is_night() or full and G.h() > 16.0 and randf() < .5 or full and randf() < .12) and not player.car and not rides.on and G.stars() == 0:
+			for q in peds: if q.visible and q.state == "walk" and q.global_position.distance_to(p) < 24: q.state = "fight"; q.nerve = 1; q.hp = 55; row.start(q, "mug"); UI.toast("\"%s\"" % ("Been shopping, have we? Leave the bags." if full else "Oi. Phone. Wallet. Now."), UI.CORAL); break
 
 func on_player_down() -> void:
 	await get_tree().create_timer(1.6).timeout
@@ -541,6 +552,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	elif wipe: # in through the door, which closes behind him
 		var to := IN + inside.spawn; player.global_position = to + inside.way; player.rotation.y = atan2(inside.way.x, inside.way.z); if inside.front and inside.way.z > .5: inside.front.rotation.y = -1.45
 		_camera(1.0); UI.open_wipe(.34); await steps(to, .62); inside.swing(false, .30)
+	if home != -1 and not burg and not Carry.haul().is_empty(): await Carry.unpack(self)
 	busyact = false; hunt.went_in(in_place.pos if in_place.has("pos") else outside_pos())
 
 ## Walks him to a spot by himself, a few steps, for doors and short scenes.

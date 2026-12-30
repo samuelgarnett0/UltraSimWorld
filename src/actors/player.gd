@@ -23,7 +23,7 @@ func arm() -> void: h.hold(G.s.weapon)
 var hair_t := 0.0
 func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	busy -= dt; combo_t -= dt; inv_t -= dt; bump_t -= dt; hair_t -= dt
-	if hair_t <= 0.0: hair_t = .5; Groom.live(w, self)
+	if hair_t <= 0.0: hair_t = .5; Groom.live(w, self); Carry.on(h).show_(Carry.want(self))
 	if not Settle.on.is_empty(): Settle.tick(w, mv, dt); return
 	if not over.is_empty(): _over(dt); return
 	if combo_t <= 0: combo = 0; hits = 0

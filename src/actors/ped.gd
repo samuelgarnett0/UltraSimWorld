@@ -272,12 +272,12 @@ func tick(dt: float) -> void:
 					cd = randf_range(.9, 1.6); Au.play("shot"); w.muzzle(global_position + to.normalized() * .8 + Vector3(0, 1.45, 0))
 					if randf() < (.55 if pl.car == null else .3) * clampf(1.4 - pl.velocity.length() * .12, .3, 1): pl.hurt(13, global_position)
 				return
-			closing_in = d > (1.35 if closing_in else 1.95)
+			closing_in = d > (1.35 if closing_in else 1.95) + (.95 if pl.car else 0.0) # at the door of it, not in it
 			if closing_in: h.go((5.7 if cop else 4.6) * (.9 if d < 4 else 1.0)); step(to, (5.7 if cop else 4.6) * (.9 if d < 4 else 1.0) * (.93 if G.lvl("fitness") >= 40 else 1.0), dt)
 			else:
 				face(to, 12, dt)
-				if cop and pl.car == null: w.bust += dt * (.40 if w.bust_by == null or w.bust_by == self else .10); w.bust_by = self if w.bust_by == null or w.bust_by.global_position.distance_to(pp) > d else w.bust_by; h.play("guard")
-				if cd <= 0 and absf(pp.y - global_position.y) < 1.4:
+				if cop and (pl.car == null or not w.hunt.wheels()): w.bust += dt * (.40 if w.bust_by == null or w.bust_by == self else .10); w.bust_by = self if w.bust_by == null or w.bust_by.global_position.distance_to(pp) > d else w.bust_by; h.play("guard")
+				if cd <= 0 and pl.car == null and absf(pp.y - global_position.y) < 1.4:
 					cd = randf_range(.9, 1.7) * (1.0 if cop else 1.25 - nerve * .4); h.play(["jab", "cross", "hook"].pick_random(), 1.0, true)
 					await get_tree().create_timer(.16).timeout
 					if is_instance_valid(self) and state == "fight" and stun <= 0 and pl.global_position.distance_to(global_position) < 1.9: pl.hurt(power, global_position)

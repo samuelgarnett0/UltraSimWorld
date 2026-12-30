@@ -87,6 +87,7 @@ func sell(title: String, sub: String, h: Color, make: Callable, o := {}) -> void
 		if not G.pay(r.price): Au.play("no"); continue
 		Au.play("till")
 		if r.has("furn"): ks.append(r.furn); UI.toast("%s: paid for" % r.t, UI.TEAL); continue
+		if r.has("kit") or r.has("book") or r.has("ing") or r.get("e", {}).has("gift") or r.get("e", {}).has("inv") or r.get("e", {}).has("flip"): Carry.got(w.in_key, [["i:" + r.ing, 1]] if r.has("ing") else ([["k:" + r.kit, 1]] if r.has("kit") else [["-", 1]]), r.price)
 		if take(r):
 			s.shut(); await eat(r.m, r.t, int(r.get("e", {}).get("mins", 8)))
 			if not ks.is_empty(): await Haul.take(w, ks)
@@ -243,6 +244,7 @@ func till() -> void:
 			if count() == 0: return
 func pay_up() -> bool:
 	var t := total(); if not G.pay(t): Au.play("no"); return false
+	var l := basket.keys().map(func(k): return [k, int(basket[k])]); Carry.got("costless", l, t)
 	for k in basket: _bag(k, int(basket[k]))
 	basket = {}; Au.play("beep"); G.advance(6); G.add_xp("retail", 5); UI.toast("Paid %s. It's all in the bag for home." % G.gbp(t), UI.TEAL); G.check_goals(); return true
 ## Heading for the door with things he has not paid for. True if he can go.
@@ -255,6 +257,7 @@ func at_door() -> bool:
 		2:
 			var seen := eyes(); var n := count(); var p := clampf(.14 + n * .05 + seen * .30 - G.lvl("stealth") * .010, .05, .96); var t := total(); G.add_xp("stealth", 20 + n * 4)
 			if randf() < p: basket = {}; await caught(t); return false
+			Carry.got("costless", basket.keys().map(func(k): return [k, int(basket[k])]), t)
 			for k in basket: _bag(k, int(basket[k]))
 			basket = {}; G.commit("Shoplifting", .6, false); UI.toast("Out of the door. Keep walking.", UI.TEAL); return true
 	return false

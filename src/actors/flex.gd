@@ -61,6 +61,8 @@ func _step(i: int) -> Vector3: # how far foot i is from where the clip wants it,
 	return h.global_basis.orthonormalized().inverse() * (st.w * (at - st.d * _ease(t))) + Vector3(0, up, 0)
 func land(v: float) -> void: dip_v -= clampf(v * .22, .3, 2.2); act("land", clampf(v / 9.0, .3, 1.0))
 
+var load_ := Vector2.ZERO; var _lw := Vector2.ZERO
+const LOADED := ["idle", "walk", "run", "sprint", "sneak", "walk_limp", "talk"]
 func _process_modification() -> void:
 	var s := get_skeleton(); if s == null or h == null: return
 	var dt := clampf(get_process_delta_time(), 0.0, .05); _t += dt; var g := h.global_transform; var o := g.origin
@@ -74,6 +76,12 @@ func _process_modification() -> void:
 	_add(s, 0, Vector3(pit * .25, 0, rol * .35)); _add(s, 1, Vector3(pit * .45, 0, rol * .35)); _add(s, 2, Vector3(pit * .55 + br, knock.x * .25, rol * .35)); var lag := knock - whip; _add(s, 3, Vector3(lag.y * .22, 0, lag.x * .22)); _add(s, 4, Vector3(-pit * .55 - br * .5 + lag.y * .42, lag.x * .30, -rol * .55 + lag.x * .34))
 	var sw := clampf(-knock.y, -.5, .8); var am := minf(1.0, knock.length()) # arms are heavy: they lag the trunk, elbows give
 	if am > .02: _add(s, 5, Vector3(sw * .45, 0, maxf(0.0, -knock.x) * .30 + am * .06)); _add(s, 8, Vector3(sw * .45, 0, -maxf(0.0, knock.x) * .30 - am * .06)); _add(s, 6, Vector3(am * .40, 0, 0)); _add(s, 9, Vector3(am * .40, 0, 0))
+	if load_.x > 0.0 and h.cur in LOADED: _lw.x = move_toward(_lw.x, 1.0, dt * 4.0)
+	else: _lw.x = move_toward(_lw.x, 0.0, dt * 5.0)
+	if load_.y > 0.0 and h.cur in LOADED: _lw.y = move_toward(_lw.y, 1.0, dt * 4.0)
+	else: _lw.y = move_toward(_lw.y, 0.0, dt * 5.0)
+	if _lw.x > 0.0: _to(s, 5, Vector3(.02 + sin(_t * 1.1) * .01, 0, -.02), .84 * _lw.x); _to(s, 6, Vector3(.13, 0, 0), .86 * _lw.x); _to(s, 7, Vector3.ZERO, .8 * _lw.x) # a full hand hangs: it does not swing
+	if _lw.y > 0.0: _to(s, 8, Vector3(.02 + sin(_t * 1.1) * .01, 0, .02), .84 * _lw.y); _to(s, 9, Vector3(.13, 0, 0), .86 * _lw.y); _to(s, 10, Vector3.ZERO, .8 * _lw.y)
 	# ---- gestures
 	var i := 0
 	while i < acts.size():
