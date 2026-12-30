@@ -56,7 +56,7 @@ const OUTFITS := [ # name, what the assistant says about it, {part: which}
 	["Bad influence", "Oxblood and gold. Lock up your fruit machines.", {jacket = 13, trim = 6, tee = 1, trousers = 8, trainers = 8, bag = 1}]]
 static func lead(sex := 0) -> Dictionary: ## 0 him, 1 her
 	var l := default(); l.hero = true; l.sex = sex; l.height = .62
-	if sex == 1: l.height = .34; l.cut = "14_1"; l.voice = 2; l.fit = {trousers = 10, trainers = 9}
+	if sex == 1: l.height = .34; l.cut = "15_2"; l.voice = 2; l.fit = {trousers = 10, trainers = 9}
 	return l
 static func cloth(v) -> Color: return Color(v) if v is String else Color(CLOTH[int(v)])
 static func default() -> Dictionary:

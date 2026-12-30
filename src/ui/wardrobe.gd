@@ -22,7 +22,7 @@ func _ready() -> void:
 	origin = p.global_position; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.hold(""); p.h.play("idle"); base_yaw = p.rotation.y; yaw = 0.0
 	over = Control.new(); over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.draw.connect(_paint); add_child(over)
 	scroll = ScrollContainer.new(); scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scroll.scroll_deadzone = 14; scroll.get_v_scroll_bar().modulate.a = 0; add_child(scroll); grid = GridContainer.new(); grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); scroll.add_child(grid)
-	g0 = G.s.hair.duplicate(); g = g0.duplicate(); len_ = maxi(0, Groom.level(int(g.c), g.cm)); parts = HAIR if hairdo else (PARTS if shop else PARTS + [["SHAVE", "beard"]])
+	g0 = G.s.hair.duplicate(); g = g0.duplicate(); len_ = maxi(0, Groom.level(int(g.c), g.cm)); parts = ([HAIR[0], HAIR[2]] if int(G.s.look.get("sex", 0)) == 1 else HAIR) if hairdo else (PARTS if shop or int(G.s.look.get("sex", 0)) == 1 else PARTS + [["SHAVE", "beard"]])
 	for i in parts.size(): var b := UI.Btn.new(parts[i][0]); b.big = 19; b.pressed.connect(_tab.bind(i)); add_child(b); tabs.append(b)
 	if hairdo: for i in 3: var b := UI.Btn.new(Groom.LONG[i]); b.big = 17; b.pressed.connect(func(): len_ = i; Au.play("tick"); if int(g.c) != 12 and picked: _pick("cut", int(g.c)); _fill()); add_child(b); lens.append(b)
 	buy = UI.Btn.new("WEAR IT"); buy.big = 25; buy.col = UI.ACID; buy.pressed.connect(_buy); add_child(buy); keep = UI.Btn.new("SAVE OUTFIT"); keep.big = 21; keep.pressed.connect(_keep); keep.visible = not hairdo; add_child(keep)

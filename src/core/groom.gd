@@ -24,7 +24,7 @@ const CUTS := [ # name, what the barber says, price, centimetres on top needed f
 const LONG := ["SHORT", "MEDIUM", "LONG"]
 const BEARDS := [["Clean shave", "Smooth as you like.", 7, 0.0], ["Stubble", "Just tidied the edges.", 6, 2.0], ["Goatee", "Bold. I like bold.", 9, 6.0], ["Full beard", "Shaped it up nicely for you.", 10, 9.0], ["Moustache", "It's a commitment, that.", 9, 6.0]] # name, line, price, millimetres needed
 
-static func fresh(sex := 0) -> Dictionary: return {c = 14 if sex == 1 else 0, cm = 27.0 if sex == 1 else 9.0, b = 0, mm = 0.0, rest = 0.0, cutday = -9}
+static func fresh(sex := 0) -> Dictionary: return {c = 15 if sex == 1 else 0, cm = 48.0 if sex == 1 else 9.0, b = 0, mm = 0.0, rest = 0.0, cutday = -9}
 static func level(c: int, cm: float) -> int: ## which length of a cut this much hair makes; -1 too short for any
 	var l := -1
 	for i in 3: if cm + .01 >= CUTS[c][3][i]: l = i
