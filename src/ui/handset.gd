@@ -26,7 +26,11 @@ func _in() -> void:
 	# down behind his eyes while he lifts it, then the street goes soft
 	var p := w.player; UI._open(self); set_meta("film", true); mouse_filter = Control.MOUSE_FILTER_STOP; Au.play("open"); dive = p.car == null and not w.rides.on and w.live and w.cam_over == null and p.visible and G.settings.get("dive", true)
 	if dive:
-		pit = w.cam_pitch; p.h.play("phone"); var b := Basis(Vector3.UP, w.cam_yaw) * Basis(Vector3.RIGHT, -.38); var eye := p.global_position + Vector3(0, 1.60, 0) + Basis(Vector3.UP, w.cam_yaw) * Vector3(0, 0, -.10); cam0 = [w.cam.global_transform, w.cam.fov]; var e := 0.0
+		pit = w.cam_pitch; var b := Basis(Vector3.UP, w.cam_yaw) * Basis(Vector3.RIGHT, -.38); var eye := p.global_position + Vector3(0, 1.60, 0) + Basis(Vector3.UP, w.cam_yaw) * Vector3(0, 0, -.10)
+		if Settle.on.is_empty(): p.h.play("phone")
+		else: # from the bed, the settee or the bench, the way he's lying or sitting
+			p.h.play(Settle.phone()); await get_tree().create_timer(.45).timeout; var hd: Transform3D = p.h.skel.global_transform * (p.h as Hero).bone("head"); eye = hd * Vector3(0, .085, -.16); b = hd.basis.orthonormalized() * Basis(Vector3.RIGHT, -.10)
+		cam0 = [w.cam.global_transform, w.cam.fov]; var e := 0.0
 		while e < 1.0:
 			await get_tree().process_frame; e = minf(1.0, e + get_process_delta_time() / .30); var s := e * e * (3.0 - 2.0 * e); var x := (cam0[0] as Transform3D).interpolate_with(Transform3D(b, eye), s); w.cam_over = [x, lerpf(cam0[1], 60.0, s)]; w.cam.global_transform = x; w.cam.fov = lerpf(cam0[1], 60.0, s); if s > .72: p.h.visible = false
 	var im: Image
@@ -39,6 +43,7 @@ func shut() -> void:
 	if not is_inside_tree(): on = null; return
 	Au.play("back"); hands = false; var tw := create_tween(); tw.tween_property(pic, "position:y", size.y * 1.05, .20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); await tw.finished; on = null; pic.remove_child(rig); remove_meta("covers"); set_meta("covers", false); UI._close(self)
 	if dive and is_instance_valid(w): # and back out over his shoulder
+		if not Settle.on.is_empty(): w.player.h.play(Settle.rest())
 		w.player.h.visible = true; w.cam_over = null; w.cam_d = .5; w.cam_pitch = -.62; var tq := w.create_tween(); tq.tween_property(w, "cam_pitch", pit, .38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 
 # ------------------------------------------------------------ the hand and the phone

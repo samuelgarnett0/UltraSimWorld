@@ -102,7 +102,8 @@ func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
 func _pal(c: Array) -> void: var o := []; for q in c: o.append(Color(q)); mat.set_shader_parameter("pal", o)
 func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 	plan = Plan.home(tier, who, style); size = plan.size; if who == -2: plan.hang = plan.hang.filter(func(q): return not (q[2] as String).begins_with("poster") and q[2] != "clock")
-	_pal(plan.pal.c); layout = (lay if lay.size() > 0 else plan.lay).duplicate(true); var night := G.is_night()
+	_pal(plan.pal.c); layout = (lay if lay.size() > 0 else plan.lay).duplicate(true); if lay.size() > 0: plan._walkable(layout) # his own things, wherever he has put them
+	var night := G.is_night()
 	for i in plan.rooms.size():
 		var R: Dictionary = plan.rooms[i]; var kd: String = {bed2 = "bed", kitchen = "kitchen", bath = "bath", bed = "bed"}.get(R.k, "living"); var wl: Array = plan.pal[kd]; var fl: Array = plan.pal["f_" + kd]; if R.k == "study": wl = plan.pal.bed
 		_floor(R.r, fl, R.hole)

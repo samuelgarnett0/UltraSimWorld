@@ -312,6 +312,15 @@ func t_rest() -> void: ## the phone eases off when nobody would notice, and wake
 	P.still = 0.0; P.feel(.75, 0); ok(P.warm == 1, "warm: a step down"); P.feel(.95, 2); ok(P.warm == 3 and P.rate() == 30, "hot: thirty", [P.warm, P.rate()]); for i in 5: P.feel(.3, 0)
 	ok(P.warm == 3, "does not jump straight back"); for i in 14: P.feel(.3, 0)
 	ok(P.warm == 0 and P.rate() == 60, "comes back once it has cooled", [P.warm, P.rate()])
+func t_bed() -> void: ## into bed round the furniture, the phone from where he lies, and out on his feet
+	await street(); var B := Plan.bare(); B.append(["bed2", -1.4, .2, 0]); G.s.furn["-2"] = B; await w.go_home(true); await wait(.5); var P: Player = w.player; P.global_position = World.IN + Vector3(.2, 0, -.6)
+	var bx := Plan.rect_of("bed2", -1.4, .2, 0.0).grow(-.05); var cut := [0]; var on := [true]; var watch := func() -> void:
+		while on[0]:
+			await get_tree().process_frame
+			if w.inside and P.global_position.y < World.IN.y + .02 and P.h.cur == "walk" and bx.has_point(Vector2(P.global_position.x - World.IN.x, P.global_position.z - World.IN.z)): cut[0] += 1
+	watch.call(); await w.acts._do("sleep:bed2", null); on[0] = false; ok(Settle.on.get("kind", "") == "bed" and cut[0] == 0, "round the bed, not through it", cut[0]); await wait(.8); ok(P.h.cur == "sleep" and Settle.on.has("cover"), "lying down under the covers", P.h.cur)
+	var hs: Handset = await Handset.open(w); ok(P.h.cur == "bedphone", "phone out in bed: still lying down", P.h.cur); await hs.shut(); await wait(.3); ok(P.h.cur in ["bedphone", "sleep"], "and after", P.h.cur)
+	await w.acts._do("getup", null); ok(Settle.on.is_empty() and P.h.cur == "idle" and w.inside.plan.can_stand(Vector2(P.global_position.x - World.IN.x, P.global_position.z - World.IN.z)), "up, on a bit of clear floor", P.h.cur)
 func t_exits() -> void: ## walk out of every kind of building, and lean on every wall in it: nobody falls, nobody gets out except by the door
 	await street(); var P: Player = w.player; var keys := Interior.SETS.keys() + Interior.SHOPS.keys(); var plan := []
 	for k in keys: if w.town.places.has(k): plan.append([k, w.town.places[k], 0, -1])

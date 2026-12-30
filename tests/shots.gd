@@ -711,6 +711,16 @@ func s_settle(w: World) -> void: # in and out of a car, then the sofa, the bed a
 			for i in 30: await get_tree().process_frame; w._camera(.02)
 			im.append(await _snap())
 		_strip(im, 2, "tune"); return
+	if OS.get_environment("KEY") == "bed": # getting in, the covers, the phone, and out
+		im = []; P.global_position = World.IN + Vector3(.2, 0, -.6); w.busyact = true; w.cam_hard = func(): return [Transform3D(Basis(), World.IN + Vector3(.75, 1.75, -1.45)).looking_at(World.IN + Vector3(-1.4, .55, .25), Vector3.UP), 50.0]
+		w.acts._do("sleep:bed2", null)
+		for i in 12: await get_tree().create_timer(.42).timeout; w._camera(.02); im.append(await _snap()); print("LOG ", i, " ", Settle.on.get("kind", "-"), " ", P.h.cur, " ", (P.global_position - World.IN).snappedf(.01), " ", P.dead)
+		if Settle.on.is_empty(): _strip(im, 4, "bed"); return
+		P.h.play(Settle.phone()); for i in 40: await get_tree().process_frame
+		im.append(await _snap()); await get_tree().create_timer(.3).timeout; w.cam_hard = func(): return [Transform3D(Basis(), World.IN + Vector3(-.6, 1.35, .9)).looking_at(World.IN + Vector3(-1.4, .75, .75), Vector3.UP), 50.0]
+		for i in 10: await get_tree().process_frame; w._camera(.02)
+		im.append(await _snap()); Settle.up(w); for i in 2: await get_tree().create_timer(.55).timeout; im.append(await _snap())
+		_strip(im, 4, "bed"); return
 	for a in ["relax:" + so, "", "relax:guitar", "sleep:bed2"]:
 		if a == "": await Settle.lie(w)
 		else:

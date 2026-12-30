@@ -3,7 +3,7 @@ extends RefCounted
 ## Procedural animation baker. Each pose function returns {bone: euler} plus optional "y"/"p" hip offset.
 
 const LIST := {
-	idle = [3.2, 1], lie = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [6.4, 1], fish = [7.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], holdball = [2.0, 1], slide = [1.6, 1], shoot = [.95, 0], pet = [2.2, 1], knock = [1.1, 0], listen = [6.0, 1], foldarms = [6.5, 1], push = [2.6667, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [7.0, 1], serve = [8.4, 1], preach = [6.0, 1], tea = [6.4, 1], waltz = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
+	idle = [3.2, 1], lie = [5.0, 1], bedin = [3.0, 1], bedphone = [5.0, 1], sofaphone = [6.0, 1], sitphone = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [6.4, 1], fish = [7.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], holdball = [2.0, 1], slide = [1.6, 1], shoot = [.95, 0], pet = [2.2, 1], knock = [1.1, 0], listen = [6.0, 1], foldarms = [6.5, 1], push = [2.6667, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [7.0, 1], serve = [8.4, 1], preach = [6.0, 1], tea = [6.4, 1], waltz = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
 	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1],
 	talk = [2.4, 1], talk2 = [6.6, 1], neck = [6.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [3.6, 1], read = [9.0, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [8.0, 1],
 	guard = [1.3, 1], guardw = [1.6, 1], jab = [.44, 0], cross = [.50, 0], hook = [.56, 0], kick = [.72, 0], swing = [.66, 0], stab = [.50, 0], hit = [.52, 0], hit2 = [.52, 0], block = [1.4, 1], dodge = [.50, 0],
@@ -267,6 +267,13 @@ static func pose(n: String, t: float) -> Dictionary:
 			return {"p": v(0, -.80, 0), 0: v(1.57), 1: v(-.10), 2: v(-.10 + s * .02), 3: v(-.14), 4: v(-.30, .22 + .10 * sin(w), 0), 5: v(2.55, 0, .62), 6: v(2.05, 0, -.3), 8: v(.16, 0, -.10), 9: v(.95, 0, .55), 11: v(1.02, 0, .10 + .04 * s), 12: v(-1.78), 13: v(.35), 14: v(.10, 0, -.06), 15: v(-.12), 16: v(-.35)}
 		"sofa": # slouched, one arm along the back of it, foot going
 			return {"p": v(0, -.455, .02), 0: v(.20, .05, 0), 1: v(.05 + s * .008), 2: v(-.06 + s * .010, 0, .03), 3: v(-.10), 4: v(-.08, .22 * sin(w * .5 + .4) * sin(w), .04), 5: v(-.28, 0, 1.18 + .02 * s), 6: v(.42, 0, .10), 7: v(-.10, 0, -.2), 8: v(.42, 0, -.12), 9: v(.66 + .03 * c), 11: v(1.28, 0, .20), 12: v(-1.34), 13: v(.02), 14: v(1.62, 0, .16), 15: v(-1.12), 16: v(-.16 + .10 * sin(w * 4.0))}
+		"bedin": # half way into bed: propped on both hands behind him, knees drawn up clear of the mattress
+			return {"p": v(0, -.775, 0), 0: v(.62), 1: v(-.10), 2: v(-.12), 3: v(-.10), 4: v(-.12, .10, 0), 5: v(-.95, 0, .26), 6: v(.42), 7: v(-.95), 8: v(-.95, 0, -.26), 9: v(.42), 10: v(-.95), 11: v(1.92, 0, .06), 12: v(-1.98), 13: v(.20), 14: v(1.70, 0, -.04), 15: v(-1.92), 16: v(.20)}
+		"bedphone", "sofaphone", "sitphone": # the same, with the phone held up in front of his face
+			var q := pose({bedphone = "sleep", sofaphone = "sofa", sitphone = "sit"}[n], t); var hi := .10 if n == "bedphone" else .0; q.erase(7); q.merge(Act.arm({ra = v(.075, 1.300 + hi + s * .003, -.300), rp = v(.42, -1, .20), rf = v(-.42, .62, -.66), rn = v(-.04, .60, .80), rc = v(.16, .66, .55)}), true)
+			if n == "bedphone": q[8] = v(.30, 0, .10); q[9] = v(1.28, 0, .52); q[4] = v(-.16, -.03, 0); q[3] = v(-.10)
+			else: q[4] = v(-.30 + s * .01, .02, 0); q[3] = v(-.10)
+			return q
 		"lounge": # sat on the grass, one knee up, leaning back on a hand
 			return {"p": v(0, -.835, 0), 0: v(.16, .06, 0), 1: v(.10 + s * .008), 2: v(-.10 + s * .012), 3: v(-.06), 4: v(-.06 + c * .03, .16 * s, 0), 11: v(1.92, 0, .14), 12: v(-1.62), 13: v(-.42), 14: v(1.40, 0, -.16), 15: v(-.12), 16: v(-.10), 5: v(.95 + s * .05, 0, -.05), 6: v(.62 + c * .05), 8: v(-.62, 0, -.30), 9: v(.06), 10: v(-.85)}
 		"phone": return add(easy(t), {5: v(.72, 0, -.16), 6: v(1.45), 4: v(-.38 + s * .02), 3: v(-.12)}, 1)
@@ -283,7 +290,7 @@ static func pose(n: String, t: float) -> Dictionary:
 			if n == "trip": return mixp(mixp(pose("idle", 0), lunge, smoothstep(0, .42, t)), fours, smoothstep(.36, .86, t))
 			var knee := {"p": v(0, -.41, -.16), 0: v(-.34), 1: v(-.18), 2: v(-.10), 4: v(.22), 5: v(.55, 0, .06), 6: v(.95), 7: v(.3), 8: v(.12, 0, -.10), 9: v(.55), 11: v(1.72, 0, .05), 12: v(-1.42), 13: v(.05), 14: v(.10, 0, -.05), 15: v(-1.55), 16: v(-.62), 28: v(.9)}
 			return mixp(mixp(fours, knee, smoothstep(.08, .52, t)), pose("idle", 0), smoothstep(.50, 1, t))
-		"sleep": return {"p": v(0, -.80, .0), 0: v(1.57), 2: v(-.02 + s * .02), 4: v(-.05, .2, 0), 5: v(.05, 0, .16), 6: v(.6, 0, -.6), 8: v(.05, 0, -.14), 9: v(.15), 11: v(.03, 0, .05), 14: v(.03, 0, -.05)}
+		"sleep": return {"p": v(0, -.80, .0), 0: v(1.57), 2: v(-.02 + s * .02), 4: v(-.05, .2, 0), 5: v(.02, 0, .13), 6: v(.10, 0, -.06), 8: v(.02, 0, -.13), 9: v(.10, 0, .06), 11: v(.03, 0, .05), 14: v(.03, 0, -.05)}
 		"getup":
 			if t < .55: return mixp(pose("dead", 0), {"p": v(0, -.5, .1), 0: v(-.5), 1: v(-.4), 2: v(-.3), 4: v(.4), 5: v(.6, 0, .2), 6: v(.3), 8: v(.6, 0, -.2), 9: v(.3), 11: v(1.9), 12: v(-2.0), 14: v(.6), 15: v(-1.9), 16: v(.6)}, smoothstep(0, .55, t))
 			return mixp({"p": v(0, -.5, .1), 0: v(-.5), 1: v(-.4), 2: v(-.3), 4: v(.4), 5: v(.6, 0, .2), 6: v(.3), 8: v(.6, 0, -.2), 9: v(.3), 11: v(1.9), 12: v(-2.0), 14: v(.6), 15: v(-1.9), 16: v(.6)}, guard(), smoothstep(.55, 1, t))
