@@ -34,7 +34,7 @@ class Shoot extends Booth:
 			var q := MK.new(); q.cyl(Vector3(-.22, 0, 0), Vector3(.22, 0, 0), .20, .20, 14, Color("d9772f")); for k in 3: q.cyl(Vector3(-.2 + k * .2 - .015, 0, 0), Vector3(-.2 + k * .2 + .015, 0, 0), .215, .215, 14, Color("7a4a2a"))
 			var pn := put(q, Vector3(0, -9, 0), .006); pots.append({n = pn, t = -1.0, a = Vector3.ZERO, b = Vector3.ZERO})
 	func _drowned(sc: float) -> Dictionary: ## somebody who missed the last bus in 1974 and went for a swim
-		var l := Look.random(R); l.skin = 12; l.tone = [0.0, 0.0, 0.0, 0.0]; var h := Human.make(l); vp.add_child(h); h.rotation.y = PI; h.scale = Vector3.ONE * sc; h.studio(Vector3(.3, .5, .9)); h.visible = false; h.emote(-1.0); glow(Vector3(.62, .01, .5), Vector3(0, .015, 0), Color("161a38"), h); return {h = h, on = false, z = 0.0, x = 0.0, hp = 1, st = "run", t = 0.0, sp = 4.0, sc = sc, w = 0.0, dx = 0.0}
+		var l := Look.random(R); l.skin = 12; l.tone = [0.0, 0.0, 0.0, 0.0]; var h := Human.make(l); vp.add_child(h); h.rotation.y = PI; h.scale = Vector3.ONE * sc; h.studio(Vector3(.3, .5, .9)); h.visible = false; h.emote(-1.0); var sm := CylinderMesh.new(); sm.top_radius = .34; sm.bottom_radius = .34; sm.height = .006; sm.radial_segments = 20; glow(Vector3.ONE, Vector3(0, .012, 0), Color("1a1f44"), h).mesh = sm; return {h = h, on = false, z = 0.0, x = 0.0, hp = 1, st = "run", t = 0.0, sp = 4.0, sc = sc, w = 0.0, dx = 0.0}
 	func start() -> void:
 		mag = MAG; load_ = 0.0; hp = 5; clock_ = 0.0; next = .8; combo = 0; shots = 0; hits = 0; ended = -1.0; boss.on = false; boss.h.visible = false; old.on = false; old.h.visible = false
 		for f in pool: f.on = false; f.h.visible = false
