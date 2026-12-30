@@ -2,12 +2,12 @@ extends Node
 ## Developer harness: SHOT=<name> renders one in-game situation to shots/<name>.png. Run through tools/shot.sh.
 var m: Main
 func _ready() -> void:
-	RenderingServer.render_loop_enabled = false; m = load("res://src/main.tscn").instantiate(); add_child(m) # nothing is drawn while loading; needs --fixed-fps
+	draw(false); m = load("res://src/main.tscn").instantiate(); add_child(m) # nothing is drawn while loading; needs --fixed-fps
 	while not m.booted: await get_tree().process_frame
 	var tb := Time.get_ticks_msec(); var w := m.world; var k := OS.get_environment("SHOT"); G.s.min = 60 * float(OS.get_environment("H") if OS.has_environment("H") else "14"); UI.wipe.t = -1
 	G.s.cash = 1240; w.dn.rainy = 0; w.weather_t = 999
 	if OS.has_environment("RAIN"): w.dn.rainy = 1; w.dn.wet = 1; w.weather_t = 99
-	RenderingServer.render_loop_enabled = OS.has_environment("RAIN") # drawing is off while the scene plays out, which needs --fixed-fps; rain particles only move on drawn frames
+	draw(OS.has_environment("RAIN")) # drawing is off while the scene plays out, which needs --fixed-fps; rain particles only move on drawn frames
 	if has_method("s_" + k): await call("s_" + k, w)
 	if OS.has_environment("LOD"): get_viewport().mesh_lod_threshold = float(OS.get_environment("LOD")); Hero.always = true
 	if OS.has_environment("SC"): Pace.me.set_process(false); get_viewport().scaling_3d_scale = float(OS.get_environment("SC")); get_viewport().mesh_lod_threshold = 1.25 / float(OS.get_environment("SC"))
@@ -16,7 +16,7 @@ func _ready() -> void:
 	if OS.has_environment("RANGE"): # everything stays detailed this many times further away: shows what is missing in the distance
 		var rk := float(OS.get_environment("RANGE")); for q in w.find_children("*", "GeometryInstance3D", true, false): q.visibility_range_begin *= rk; q.visibility_range_end *= rk
 		get_viewport().mesh_lod_threshold = 0.0
-	var ts := Time.get_ticks_msec(); RenderingServer.render_loop_enabled = true
+	var ts := Time.get_ticks_msec(); draw(true)
 	for i in 7: await get_tree().process_frame
 	await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://shots"); get_viewport().get_texture().get_image().save_png("res://shots/%s.png" % (k + OS.get_environment("SUF"))); print("LOG ok %s boot %.1fs play %.1fs draw %.1fs draws %d tris %dk" % [k, tb / 1000.0, (ts - tb) / 1000.0, (Time.get_ticks_msec() - ts) / 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000]); get_tree().quit()
 func _init() -> void: Hero.always = OS.has_environment("FINE")
@@ -83,9 +83,9 @@ func s_plan(w: World) -> void: # a shop from above
 	await street(w); w.live = true; await w.go_in(OS.get_environment("KEY"), w.town.places[OS.get_environment("KEY")], 0, -1, false, false); w.player.visible = false; var z := w.inside.size; var h := maxf(z.y * 1.25, z.x * .85); w.cam_over = [Transform3D(Basis(), World.IN + Vector3(0, h * 1.45, h * .95)).looking_at(World.IN + Vector3(0, 0, .2)), 38.0]
 	for n in 40: await get_tree().process_frame
 func _still() -> Image:
-	RenderingServer.render_loop_enabled = true
+	draw(true)
 	for i in 4: await get_tree().process_frame
-	await RenderingServer.frame_post_draw; var g := get_viewport().get_texture().get_image(); RenderingServer.render_loop_enabled = false; return g
+	await RenderingServer.frame_post_draw; var g := get_viewport().get_texture().get_image(); draw(false); return g
 func s_seawall(w: World) -> void: # KEY: x from the kerb, z, which way he looks
 	w.start(false); var K := OS.get_environment("KEY").split(","); var z := float(K[1]); w.place(Vector3(Town.esp(z) + float(K[0]), 0, z)); w.cam_yaw = float(K[2]); w.player.rotation.y = w.cam_yaw; UI.hud.visible = false
 	for i in 40: await get_tree().process_frame
@@ -99,36 +99,36 @@ func s_shop(w: World) -> void: # KEY: the shop, seconds to let it run, how many 
 	_strip(im, 2, "shop")
 func s_wire(w: World) -> void: # KEY: the car, then ":lock" to break the column first
 	await street(w); w.live = true; var K := OS.get_environment("KEY").split(":"); var c := Car.make(K[0] if K[0] != "" else "hatch"); w.add_child(c); c.town = w.town; c.mode = "parked"; c.global_position = Vector3(92, Town.height(92, 20), 20); w.place(c.global_transform * Vector3(2.0, 0, 1.6))
-	RenderingServer.render_loop_enabled = false
+	draw(false)
 	for i in 20: await get_tree().process_frame
 	var go := func(): await CarDoor.get_in(w, c, {zone = .2, lock = K.size() > 1})
 	go.call(); var im := []; var hw: HotWire = null
 	while hw == null:
-		await get_tree().process_frame; if Engine.get_process_frames() % 120 == 0: print("LOG ", w.player.h.cur, " ", w.player.car, " ", UI.menus.get_children())
+		await get_tree().process_frame; if Engine.get_process_frames() % 60 == 0: print("LOG ", Time.get_ticks_msec(), " ", RenderingServer.render_loop_enabled, " ", w.player.global_position, w.player.h.cur, " ", w.player.car, " ", UI.menus.get_children())
 		for q in UI.menus.get_children(): if q is HotWire: hw = q
 	for i in 70: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true; for q in 3: await get_tree().process_frame
-	im.append(await _still()); hw.held = true; RenderingServer.render_loop_enabled = false
+	draw(true); for q in 3: await get_tree().process_frame
+	im.append(await _still()); hw.held = true; draw(false)
 	for i in 46: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true; for q in 3: await get_tree().process_frame
+	draw(true); for q in 3: await get_tree().process_frame
 	im.append(await _still())
 	for i in 40: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true; for q in 3: await get_tree().process_frame
-	im.append(await _still()); RenderingServer.render_loop_enabled = false; hw.rev = hw.band; hw.held = false; hw._let_go(); hw.rev = hw.band; hw._let_go()
+	draw(true); for q in 3: await get_tree().process_frame
+	im.append(await _still()); draw(false); hw.rev = hw.band; hw.held = false; hw._let_go(); hw.rev = hw.band; hw._let_go()
 	for i in 85: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true; for q in 3: await get_tree().process_frame
+	draw(true); for q in 3: await get_tree().process_frame
 	im.append(await _still()); _strip(im, 2, "wire")
 func s_bikes(w: World) -> void: # KEY: which one of today's locked bikes
 	await street(w); var n := int(OS.get_environment("KEY")); var C := w.chained; var S := range(C.slots.size()).filter(func(i): return not C.at(i).is_empty()); var q: Array = C.slots[S[n]]; w.place(q[0] + q[2] * 1.5 + Vector3(-q[2].z, 0, q[2].x) * .9); w.cam_yaw = atan2(q[2].x, q[2].z) + .3; w.player.rotation.y = w.cam_yaw; w.cam_pitch = -.12; for i in 40: await get_tree().process_frame
 	G.s.inv.cutters = 1; w.aim.on = C.here.get(S[n]); w.ctx_t = 0.0; for i in 10: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true; for i in 6: await get_tree().process_frame
+	draw(true); for i in 6: await get_tree().process_frame
 func s_lot(w: World) -> void: # one car on a dealer's lot. KEY: kingfisher, banger or halcyon
 	await street(w); G.s.bank = 9000.0; var k := OS.get_environment("KEY"); var l := Dealers.stock(w, k); var s: Dictionary = l[l.size() / 2]; w.place(w.parking.slots[s.slot][0] + w.parking.slots[s.slot][1] * 3.4); for i in 30: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
+	draw(true); for i in 3: await RenderingServer.frame_post_draw
 	Dealers.deal(w, s, Store.open(Dealers.LOT[k][0], Dealers.LOT[k][5], Color(Dealers.LOT[k][6])), w.parking.here.get(s.slot)); for i in 70: await get_tree().process_frame
 func s_store(w: World) -> void: # the half-screen shop. KEY: item to look at
 	await street(w); await w.go_in("bakery", {pos = Vector3(0, 0, 70), out = Vector3.BACK, name = "bakery", n = 0}, 0, -1, false, false); for i in 30: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw # a picture has to exist before it can be blurred
+	draw(true); for i in 3: await RenderingServer.frame_post_draw # a picture has to exist before it can be blurred
 	var s := Store.open("Portland Bakes", "Baked here since five this morning", UI.TEAL); var at := int(OS.get_environment("KEY")) if OS.has_environment("KEY") else 0
 	s.pick([{t = "Crusty white loaf", sub = "Eight slices, still warm", m = "loaf", right = "£2.40", tags = ["8 slices", "for the kitchen"], info = "Still warm. Goes in the cupboard at home."}, {t = "Cheese straw", sub = "The baker recommends them, repeatedly", m = "cheesestraw", right = "£1.60", tags = ["+12 food", "+5 fun"]}, {t = "Sausage roll", sub = "Flaky, hot, over too soon", m = "sausroll", right = "£2.20", tags = ["+22 food"]}, {t = "Belgian bun", sub = "Icing first or last, your choice", m = "icedbun", right = "£2.00"}, {t = "Cream tea for one", sub = "Scone, jam, cream, a pot of tea", m = "creamtea", right = "£5.80", tags = ["+30 food", "+14 fun", "25 min"]}, {t = "Celebration cake", sub = "Boxed up, for somebody you like", m = "cake", right = "£24.00", tags = ["gift"]}, {t = "Old sofa", sub = "Off the kerb", m = "f:sofa_tat", right = "£20.00", off = true}, {t = "Scooter", sub = "50cc", m = "bike:scoot", right = "£640.00"}], {at = at})
 	for i in 70: await get_tree().process_frame
@@ -139,7 +139,7 @@ func s_buy(w: World) -> void: # any real counter. KEY="place|act|item index|taps
 	for i in 30: await get_tree().process_frame
 	if K[1] == "album": for i in 9: Cards.mine().append_array(Cards.pack())
 	if K[1] == "album" and K.size() > 2: Cards.mine().append([48, 1, 9.6, 0]); Cards.mine().append([54, 0, 9.0, 9])
-	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
+	draw(true); for i in 3: await RenderingServer.frame_post_draw
 	match K[1]:
 		"album": Album.open()
 		"pack": Album.unwrap(Cards.pack().slice(0, 5) + [Cards.draw("r"), Cards.draw("h"), Cards.draw("s")])
@@ -171,9 +171,9 @@ func s_rooms(w: World) -> void: # shop after shop from just inside the window, o
 	for q in OS.get_environment("KEY").split(","):
 		var p := q.split(":"); var n := int(p[1]) if p.size() > 1 else 0; await w.go_in(p[0], {pos = Vector3(0, 0, 70), out = Vector3.BACK, name = p[0], n = n}, 0, -1, false, false); w.player.visible = false; var z := w.inside.size
 		var c := World.IN + Vector3(z.x * .10, minf(w.inside.hi + 1.0, 4.6) + z.y * .10, z.y * .5 + 3.4 + z.y * .16); w.live = false; w.cam_over = [Transform3D(Basis(), c).looking_at(World.IN + Vector3(0, .7, -z.y * .10)), 52.0 if z.x < 12 else 58.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]
-		RenderingServer.render_loop_enabled = true
+		draw(true)
 		for i in 8: w.inside.see(c, World.IN + Vector3(0, 0, 0), 1.0); w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]; await get_tree().process_frame
-		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.save_png("res://shots/room_%s_%d.png" % [p[0], n]); print("LOG room %s people %d" % [q, w.inside.people.size()]); RenderingServer.render_loop_enabled = false
+		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.save_png("res://shots/room_%s_%d.png" % [p[0], n]); print("LOG room %s people %d" % [q, w.inside.people.size()]); draw(false)
 func s_in(w: World) -> void: await street(w); var k := OS.get_environment("KEY"); await w.go_in(k, w.town.places[k], 0, -1, false, false); w.player.position = World.IN + Vector3(.6, 0, 1.6); w.cam_yaw = .3; for i in 30: await get_tree().process_frame
 func s_big(w: World) -> void: w.start(false); await w.go_in("home", w.town.places.flat, 5, 9, false, false); for i in 30: await get_tree().process_frame
 func s_mini(w: World) -> void: await street(w); Mini.play(OS.get_environment("KEY"), {}); for i in 40: await get_tree().process_frame
@@ -193,8 +193,8 @@ func s_till(w: World) -> void:
 		P.append(await _snap())
 	_strip(P, 4, "till_" + clip)
 func _snap() -> Image: # draw just long enough for one picture
-	RenderingServer.render_loop_enabled = true; for i in 3: await RenderingServer.frame_post_draw
-	var a := get_viewport().get_texture().get_image(); RenderingServer.render_loop_enabled = false; return a
+	draw(true); for i in 3: await RenderingServer.frame_post_draw
+	var a := get_viewport().get_texture().get_image(); draw(false); return a
 func _strip(P: Array, cols: int, nm: String) -> void:
 	var a: Image = P[0]; var W := a.get_width(); var H := a.get_height(); var out := Image.create(W * cols, H * ceili(P.size() / float(cols)), false, Image.FORMAT_RGB8)
 	for i in P.size(): var q: Image = P[i]; q.convert(Image.FORMAT_RGB8); out.blit_rect(q, Rect2i(0, 0, W, H), Vector2i(i % cols * W, i / cols * H))
@@ -219,15 +219,15 @@ func s_peer(w: World) -> void:
 	w.cam_over = [Transform3D(Basis.IDENTITY, c + hit.out * float(q[2]) + side * float(q[1]) + Vector3(0, 1.62, 0)).looking_at(c + Vector3(0, 1.45, 0) - hit.out * .8, Vector3.UP), 58.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 58.0; for i in 40: await get_tree().process_frame
 ## The opening, caught at the seconds listed in KEY
 func s_opening_strip(_w: World) -> void: # first number: how many lines to pass over
-	var Q := Array(OS.get_environment("KEY").split(",")); Opening.jump = int(Q.pop_front()); var T := Q.map(func(q): return int(float(q) * float(OS.get_environment("FPS")))); m.intro(); var n := 0; var P := []; RenderingServer.render_loop_enabled = false
+	var Q := Array(OS.get_environment("KEY").split(",")); Opening.jump = int(Q.pop_front()); var T := Q.map(func(q): return int(float(q) * float(OS.get_environment("FPS")))); m.intro(); var n := 0; var P := []; draw(false)
 	for t: int in T:
 		while n < t: await get_tree().process_frame; n += 1
 		P.append(await _snap()); n += 3
 	_strip(P, 4 if P.size() > 6 else 2, "opening_" + OS.get_environment("KEY").get_slice(",", 0))
 func s_intro(_w: World) -> void: # not drawing the frames nobody sees; needs --fixed-fps, which shot.sh passes
-	m.intro(); RenderingServer.render_loop_enabled = false
+	m.intro(); draw(false)
 	for i in int(OS.get_environment("FR")): await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true
+	draw(true)
 	for i in 8: await get_tree().process_frame
 func s_estate(w: World) -> void: # KEY: area or "all", then which house
 	await street(w); G.s.flags.met_t = 1; var q := OS.get_environment("KEY").split(","); EstateMap.open(w); await get_tree().process_frame; var m: EstateMap = null; for n in UI.find_children("*", "Control", true, false): if n is EstateMap: m = n
@@ -315,8 +315,8 @@ func s_bump(w: World) -> void:
 		await get_tree().process_frame; w.cam_over = [Transform3D(Basis(), o + Vector3(3.6, 1.3, 1.6)).looking_at(o + Vector3(0, .95, .9)), 38.0]
 		if not hit and (p.bump_t > .3 or q[0] == "ped" and pd.bump_t > .3): hit = true; UI.pad.reset()
 		if hit:
-			RenderingServer.render_loop_enabled = true; for z in 2: await RenderingServer.frame_post_draw
-			im.append(get_viewport().get_texture().get_image()); RenderingServer.render_loop_enabled = false; await get_tree().create_timer(float(q[3])).timeout
+			draw(true); for z in 2: await RenderingServer.frame_post_draw
+			im.append(get_viewport().get_texture().get_image()); draw(false); await get_tree().create_timer(float(q[3])).timeout
 			if im.size() >= 8: break
 	if im.is_empty(): print("LOG never touched ", p.global_position, " ped ", pd.global_position, pd.state, pd.visible); return
 	var W: int = im[0].get_width(); var H: int = im[0].get_height(); var out := Image.create(W * 4, H * 2, false, im[0].get_format()); for i in im.size(): out.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i((i % 4) * W, (i / 4) * H))
@@ -325,12 +325,12 @@ func s_bump(w: World) -> void:
 ## The opening questions. KEY: how many to answer first (9 shows the result)
 func s_origin(_w: World) -> void:
 	var n := int(OS.get_environment("KEY")); m.title_on = false; for c in UI.menus.get_children(): c.queue_free()
-	RenderingServer.render_loop_enabled = false; Engine.time_scale = 6.0 # needs --fixed-fps; only skips frames nobody saves
+	draw(false); Engine.time_scale = 6.0 # needs --fixed-fps; only skips frames nobody saves
 	Origin.run(); await get_tree().create_timer(.8).timeout
 	for i in n:
 		var bs := []; for r in UI.menus.get_children(): for b in r.get_children(): if b is UI.Btn and not b.is_queued_for_deletion(): bs.append(b)
 		bs[(i * 3 + 1) % bs.size()].pressed.emit(); await get_tree().create_timer(.9).timeout
-	await get_tree().create_timer(1.6).timeout; Engine.time_scale = 1.0; RenderingServer.render_loop_enabled = true; for i in 5: await get_tree().process_frame
+	await get_tree().create_timer(1.6).timeout; Engine.time_scale = 1.0; draw(true); for i in 5: await get_tree().process_frame
 
 ## From above. KEY: x,z,height[,and from which side: x,z],span,tilt
 func s_top(w: World) -> void:
@@ -381,11 +381,11 @@ func s_climb(w: World) -> void:
 	else:
 		var cl := w.acts.doors.climbable(); print("LOG ", cl); if cl.is_empty(): return
 		p.climb(cl)
-	RenderingServer.render_loop_enabled = false
+	draw(false)
 	for i in 8:
-		RenderingServer.render_loop_enabled = true; for z in 2: await RenderingServer.frame_post_draw
-		im.append(get_viewport().get_texture().get_image()); RenderingServer.render_loop_enabled = false; await get_tree().create_timer(float(q[2]) if q.size() > 2 else .10).timeout
-	RenderingServer.render_loop_enabled = true; var W: int = im[0].get_width(); var H: int = im[0].get_height(); var o := Image.create(W * 4, H * 2, false, im[0].get_format()); for i in 8: o.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i((i % 4) * W, (i / 4) * H))
+		draw(true); for z in 2: await RenderingServer.frame_post_draw
+		im.append(get_viewport().get_texture().get_image()); draw(false); await get_tree().create_timer(float(q[2]) if q.size() > 2 else .10).timeout
+	draw(true); var W: int = im[0].get_width(); var H: int = im[0].get_height(); var o := Image.create(W * 4, H * 2, false, im[0].get_format()); for i in 8: o.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i((i % 4) * W, (i / 4) * H))
 	o.save_png("res://shots/strip_climb_%s.png" % OS.get_environment("KEY").replace(",", "_"))
 
 ## The changing room. KEY: tab, then what to try on; or "hair,3"
@@ -504,7 +504,7 @@ func s_cost(w: World) -> void:
 ## Where the picture's time goes, on this machine's own renderer: only the proportions mean anything. KEY as street
 func s_bench(w: World) -> void:
 	await s_street(w); UI.hud.visible = false; w.live = false; for i in 4: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = true; Engine.max_fps = 0; var vp := get_viewport(); var dn := w.dn; var base := [0.0]
+	draw(true); Engine.max_fps = 0; var vp := get_viewport(); var dn := w.dn; var base := [0.0]
 	var settle := func() -> float: # the first frames after any change are drawn with slower stand-in shaders: wait until the time stops falling
 		var last := 1e9; var best := 1e9
 		for r in 12:
@@ -643,7 +643,7 @@ func s_mount(w: World) -> void: # a leg over. KEY: side yaw[,off]
 	_strip(im, 4, "mount%d" % (q.size() - 1))
 
 func s_fp(w: World) -> void: # only the hand and the phone, KEY: which phone[,distance[,near]]
-	var q := OS.get_environment("KEY").split(","); w.live = false; UI.hud.visible = false; w.visible = false; G.s.phone = int(q[0]); var h := Handset.new(); h.w = w; h.kind = int(q[0]); h.up = 1.0; h.lit = 1.0; RenderingServer.render_loop_enabled = true; UI.add_child(h); h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var q := OS.get_environment("KEY").split(","); w.live = false; UI.hud.visible = false; w.visible = false; G.s.phone = int(q[0]); var h := Handset.new(); h.w = w; h.kind = int(q[0]); h.up = 1.0; h.lit = 1.0; draw(true); UI.add_child(h); h.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	h.pic = Control.new(); h.add_child(h.pic); h._rig(); h.scr = Control.new(); h.pic.add_child(h.scr); h._place(); for i in 12: await get_tree().process_frame
 	h.rig.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if q.size() > 1 and q[1] != "": var x := h.rig.h.held.global_transform.orthonormalized(); h.rig.cam.position += x.basis.z * (float(q[1]) - .42); h.rig.cam.fov = rad_to_deg(2.0 * atan(h.size.y / h.S * .5 / float(q[1])))
@@ -655,7 +655,7 @@ func s_mob(w: World) -> void: # his phone. KEY: 0, 1 or 2 which phone[,stats|goa
 	for i in 7: var p := Folk.meet(w.peds[i * 2]); p.named = true; p.rel = [62, 24, 8, -30, 48, 15, 80][i]; p.num = i % 2 == 0
 	for i in 10: await get_tree().process_frame
 	if q.size() > 1 and q[1] == "cracks": G.s.crack = 3; G.s.crack_at = 4
-	RenderingServer.render_loop_enabled = true; Phone.open(w.acts); for i in 40: await get_tree().process_frame
+	draw(true); Phone.open(w.acts); for i in 40: await get_tree().process_frame
 	var h := Handset.on; while h.page.is_empty(): await get_tree().process_frame
 	for i in 30: await get_tree().process_frame
 	var go: String = {stats = "STATS", goals = "GOALS", people = "PEOPLE", settings = "SETTINGS", worm = "WORM"}.get(q[1] if q.size() > 1 else "", "")
@@ -685,19 +685,19 @@ func s_coach(w: World) -> void: # the bus standing at a real stop. KEY: front|ke
 
 func s_trip(w: World) -> void: # the ride as a strip. KEY: from,to[,seconds between pictures]
 	var kk := OS.get_environment("KEY").split(","); var i := int(kk[0]); var j := int(kk[1]); var every := float(kk[2]) if kk.size() > 2 else 1.6; await street(w); w.live = true; G.running = true; var B := w.buses; var S: Dictionary = B.stops[i]; w.place(S.p - S.out * .8); w.fill_streets()
-	B.at = i; B.arrive_way(i); B._put(B.cum[-1], true); B._show(true); B._faces(); B.st = "held"; B.door = 1.0; B.door_to = 1.0; var over := [false]; var im := []; RenderingServer.render_loop_enabled = false
+	B.at = i; B.arrive_way(i); B._put(B.cum[-1], true); B._show(true); B._faces(); B.st = "held"; B.door = 1.0; B.door_to = 1.0; var over := [false]; var im := []; draw(false)
 	var go := func(): await B.ride(i, j); over[0] = true
 	go.call(); var t := 0.0; var nx := .5
 	while not over[0] and im.size() < 24:
 		await get_tree().process_frame; t += get_process_delta_time()
 		if t >= nx: nx += every; im.append(await _snap())
-	RenderingServer.render_loop_enabled = true; _strip(im, 4, "trip" + OS.get_environment("SUF")); print("LOG trip ", im.size(), " pictures, ", t, " s, him ", w.player.global_position.round(), " stop ", B.stops[j].p.round(), " ", B.stops[j].nm)
+	draw(true); _strip(im, 4, "trip" + OS.get_environment("SUF")); print("LOG trip ", im.size(), " pictures, ", t, " s, him ", w.player.global_position.round(), " stop ", B.stops[j].p.round(), " ", B.stops[j].nm)
 
 func s_stops(w: World) -> void: # picking a stop. KEY: which one is tapped, -1 for none
 	await street(w); w.live = true; G.running = true; var B := w.buses; w.place(B.stops[3].p - B.stops[3].out); var m := MapView.new(); m.w = w; m.picks = B.stops; m.here = 3; m.set_meta("covers", true); UI._open(m); for i in 30: await get_tree().process_frame
 	var k := int(OS.get_environment("KEY")); if k >= 0: m._tap(m.town_pt(B.stops[k].p)); for i in 60: await get_tree().process_frame
 func s_raid(w: World) -> void: # a break-in with people at home. KEY: which house[,s to stand up]
-	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; G.running = true; G.s.min = 19.5 * 60; G.s.xp.burglary = 40000.0; var D := w.acts.doors; RenderingServer.render_loop_enabled = false
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; G.running = true; G.s.min = 19.5 * 60; G.s.xp.burglary = 40000.0; var D := w.acts.doors; draw(false)
 	var hs := w.town.buildings.filter(func(b): return b.tier in [1, 2] and b.has("back") and not b.get("shut", false) and D.state(b).home and not D.state(b).asleep); var b: Dictionary = hs[int(q[0])]; w.place(b.back.win - b.out * .8); await get_tree().process_frame; await D.enter(b, "window")
 	var im := []
 	for i in 4:
@@ -709,11 +709,11 @@ func s_raid(w: World) -> void: # a break-in with people at home. KEY: which hous
 
 func s_cab(w: World) -> void: # a taxi ride as a strip. KEY: from,to
 	var kk := OS.get_environment("KEY").split(","); await street(w); w.live = true; G.running = true; G.s.cash = 50.0; var C := w.cabs; var P := w.town.places; w.place(P[kk[0]].pos + P[kk[0]].out); C.call_for(P[kk[1]].pos, "there"); C.wait_t = -1.0; C.at = 0; C.arrive_way(0); C._put(C.cum[-1], true); C._show(true); C._faces(); C.st = "stand"; C.t = 50.0; w.place(C.stops[0].p); w.cam_yaw = C.b.rotation.y - .9
-	var over := [false]; var im := []; RenderingServer.render_loop_enabled = false; for i in 20: await get_tree().process_frame
+	var over := [false]; var im := []; draw(false); for i in 20: await get_tree().process_frame
 	im.append(await _snap()); var go := func(): await C.board(); over[0] = true
 	go.call(); var t := 0.0; var nx := 3.0
 	while not over[0] and im.size() < 6: await get_tree().process_frame; t += get_process_delta_time(); if t >= nx: nx += 3.9; im.append(await _snap())
-	RenderingServer.render_loop_enabled = true; _strip(im, 3, "cab"); print("LOG cab ", im.size(), " ", t)
+	draw(true); _strip(im, 3, "cab"); print("LOG cab ", im.size(), " ", t)
 func s_whither(w: World) -> void:
 	await street(w); w.live = true; G.running = true; var m := MapView.new(); m.w = w; m.cab = w.cabs; m.set_meta("covers", true); UI._open(m); for i in 30: await get_tree().process_frame
 	m._tap(m.town_pt(w.town.places.library.pos)); for i in 60: await get_tree().process_frame
@@ -813,7 +813,7 @@ func s_sash(w: World) -> void: # KEY: which house: opening the back window and g
 	await street(w); G.running = false; UI.hud.visible = false; var D := w.acts.doors; var hs := w.town.buildings.filter(func(b): return b.has("back") and not b.back.open and not b.get("shut", false)); var b: Dictionary = hs[int(OS.get_environment("KEY"))]; w.place(b.back.win - b.out * .7); w.player.rotation.y = atan2(-b.out.x, -b.out.z)
 	for i in 50: await get_tree().process_frame
 	var bs := Basis(Vector3.UP, atan2(-b.out.x, -b.out.z)); var e: Vector3 = w.player.global_position + bs * Vector3(-2.3 * b.back.hs, 1.75, 1.5); w.cam_over = [Transform3D(Basis(), e).looking_at(b.back.sill + Vector3(-0, w.player.global_position.y - b.back.sill.y + 1.25, 0)), 62.0]; for i in 10: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = false; var im := []; D._through(b); var t := 0.0; var want := [.55, .85, 1.1, 1.4, 1.9, 2.15, 2.4, 2.65, 2.9, 3.15, 3.4, 3.6]
+	draw(false); var im := []; D._through(b); var t := 0.0; var want := [.55, .85, 1.1, 1.4, 1.9, 2.15, 2.4, 2.65, 2.9, 3.15, 3.4, 3.6]
 	while w.busyact and im.size() < 12: await get_tree().process_frame; t += get_process_delta_time(); if t >= want[im.size()]: im.append(await _snap())
 	_strip(im.slice(8), 4, "sash")
 func s_props(w: World) -> void: # KEY: names joined by commas, metres apart, height looked at, metres back[,hour]
@@ -840,15 +840,15 @@ func s_fish(w: World) -> void: # KEY: cast|wait|fight|card|book[;kind[;pier]]
 		Angling.book(); for i in 90: await get_tree().process_frame
 		return
 	w.place(Vector3(Town.esp(-60) + 84.0, 0, -56.0) if q.size() > 2 else Vector3(-60, 0, 164.2)); for i in 20: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = false; Angling.go(w); await get_tree().create_timer(2.6).timeout; var a: Angling
+	draw(false); Angling.go(w); await get_tree().create_timer(2.6).timeout; var a: Angling
 	for c in UI.menus.get_children(): if c is Angling: a = c
 	a._cast(); await get_tree().create_timer(.34 if q[0] == "cast" else 2.6).timeout
-	if q[0] == "cast" or q[0] == "wait": RenderingServer.render_loop_enabled = true
+	if q[0] == "cast" or q[0] == "wait": draw(true)
 	if q[0] == "cast" or q[0] == "wait": return
 	a.on = q[1] if q.size() > 1 else "bass"; a.kg = float(Angling.SEA[a.on][3]) * .6; a.st = "fight"; a.t = 0.0; a.far = 5.0; a.hold_ = true; a.running = true; a.run_t = 9.0; a.strain = .2; w.player.h.play("reel"); await get_tree().create_timer(.7).timeout
 	if q.size() > 3: w.cam_over = [Transform3D(Basis(), w.player.global_position + Vector3(5.5, 2.2, 1.5)).looking_at(w.player.global_position + Vector3(0, 1.6, 1.2)), 45.0]; await get_tree().create_timer(.4).timeout
-	if q[0] == "fight": RenderingServer.render_loop_enabled = true; return
-	seed(4); var u0 := Time.get_ticks_msec(); a._land(); print("LAND ", Time.get_ticks_msec() - u0); await get_tree().create_timer(1.4).timeout; print("AFTER ", Time.get_ticks_msec() - u0); RenderingServer.render_loop_enabled = true
+	if q[0] == "fight": draw(true); return
+	seed(4); var u0 := Time.get_ticks_msec(); a._land(); print("LAND ", Time.get_ticks_msec() - u0); await get_tree().create_timer(1.4).timeout; print("AFTER ", Time.get_ticks_msec() - u0); draw(true)
 
 
 func s_lark(w: World) -> void: # KEY: slide|hoop|scope|deck|board|show[;n]   n: which one / where it points
@@ -857,14 +857,14 @@ func s_lark(w: World) -> void: # KEY: slide|hoop|scope|deck|board|show[;n]   n: 
 	l.sort_custom(func(a, b): return a[1].origin.length() < b[1].origin.length()); var e: Array = l[0]; if q[0] == "scope": for x in l: if absf(x[1].origin.z + 102.0) < 2.0: e = x
 	w.place(e[1] * Vector3(0, 0, {slide = -4.5, hoop = -4.4, scope = .95, deck = -1.0, board = -1.2, show = -3.0}[q[0]])); w.cam_yaw = e[1].basis.get_euler().y + (PI if q[0] != "scope" and q[0] != "deck" else .7); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
 	if q.size() > 2: return
-	RenderingServer.render_loop_enabled = false; w.acts.run("touch:" + q[0], e); var a: Larks
+	draw(false); w.acts.run("touch:" + q[0], e); var a: Larks
 	await get_tree().create_timer({slide = 3.6, hoop = 2.2, scope = .6, deck = 1.8, board = .8, show = .5}[q[0]]).timeout
 	for c in UI.menus.get_children(): if c is Larks: a = c
 	if q[0] == "hoop" and q.size() > 1: a.pow_ = .72; a._shoot(); await get_tree().create_timer(.85).timeout
 	if q[0] == "scope" and q.size() > 1:
 		for m in a.marks: if m[0].contains(q[1]): var d: Vector3 = (m[1] - a.eye).normalized(); a.yaw = wrapf(atan2(-d.x, -d.z) - a.base, -PI, PI); a.pitch = asin(d.y)
 		await get_tree().create_timer(.4).timeout
-	RenderingServer.render_loop_enabled = true; for i in 5: await get_tree().process_frame
+	draw(true); for i in 5: await get_tree().process_frame
 func s_eyes(w: World) -> void: # talking to somebody, through his eyes. KEY: which person, or cafe
 	var k := OS.get_environment("KEY"); G.add_xp("charisma", 4000); G.add_xp("tech", 800); G.add_xp("repair", 500)
 	if k == "cafe": await street(w); await w.go_in(k, w.town.places[k], 0, -1, false, false); var c: Human = w.inside.people.filter(func(h): return not (h.get_meta("who", {}) as Dictionary).is_empty())[0]; w.player.global_position = c.global_position - c.global_basis.z * 1.5; w.acts.run("chatin", c)
@@ -907,21 +907,24 @@ func s_shut(w: World) -> void: # KEY: name of the shop, day of the week 0..6, ho
 		var K := one.split(","); var q: Dictionary = w.town.shops.filter(func(x): return x.name == K[0])[0]; var o: Vector3 = q.out; var s := Vector3(-o.z, 0, o.x); w.place(q.pos + o * (float(K[3]) - 1.0) + s * 6.0)
 		G.s.day = G.s.day - G.weekday() + 7 + int(K[1]); G.s.min = float(K[2]) * 60.0; Hours.turn(w.town); w.dn.apply(G.h(), w.player.global_position)
 		w.cam_hard = func(): return [Transform3D(Basis(), q.pos + o * float(K[3]) + s * float(K[4]) + Vector3(0, 1.7, 0)).looking_at(q.pos + s * float(K[4]) * .4 + Vector3(0, 1.9, 0)), 58.0]
-		RenderingServer.render_loop_enabled = false # nothing to see while it settles
+		draw(false) # nothing to see while it settles
 		for i in 40: await get_tree().process_frame
-		RenderingServer.render_loop_enabled = true
+		draw(true)
 		for i in 4: await get_tree().process_frame
 		im.append(await _still())
 	_strip(im, 2, "shut")
 func s_room(w: World) -> void: # KEY: the shop;camx,camy,camz,lookx,looky,lookz[,fov];... -> strip_room.png
 	w.start(false); var K := OS.get_environment("KEY").split(";"); await w.go_in(K[0], w.town.places[K[0]], 0, -1, false, false); w.busyact = false; UI.hud.visible = false; var im := []; w.player.global_position = World.IN + Vector3(w.inside.size.x * .5 - .6, 0, w.inside.size.y * .5 - .6)
-	RenderingServer.render_loop_enabled = false
+	draw(false)
 	for i in 60: await get_tree().process_frame
 	for s in K.slice(1):
 		var a := s.split_floats(","); w.cam_hard = func(): return [Transform3D(Basis(), World.IN + Vector3(a[0], a[1], a[2])).looking_at(World.IN + Vector3(a[3], a[4], a[5])), a[6] if a.size() > 6 else 62.0]
-		RenderingServer.render_loop_enabled = false
+		draw(false)
 		for i in 20: await get_tree().process_frame
-		RenderingServer.render_loop_enabled = true
+		draw(true)
 		for i in 4: await get_tree().process_frame
 		im.append(await _still())
 	_strip(im, 2, "room")
+
+## Drawing on or off while a scene plays out (needs --fixed-fps). The view itself goes off too: the engine still draws a frame whenever something new has been uploaded, and a dog's lead is new every frame
+func draw(on: bool) -> void: RenderingServer.render_loop_enabled = on; RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), on)

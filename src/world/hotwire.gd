@@ -16,17 +16,18 @@ func _setup() -> void:
 	for i in 2:
 		var n := Node3D.new(); root.add_child(n); hands.append(n); n.position = _rest(i)
 		var m := MeshInstance3D.new(); m.mesh = ImmediateMesh.new(); var mt := StandardMaterial3D.new(); mt.albedo_color = COL[i]; mt.roughness = .6; mt.cull_mode = BaseMaterial3D.CULL_DISABLED; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(m); wires.append(m)
-	lamp = OmniLight3D.new(); lamp.light_color = Color("bfe8ff"); lamp.omni_range = 1.1; lamp.light_energy = 0.0; lamp.shadow_enabled = false; root.add_child(lamp); lamp.position = knot
+	lamp = OmniLight3D.new(); lamp.light_color = Color("bfe8ff"); lamp.omni_range = .50; lamp.light_energy = 0.0; lamp.shadow_enabled = false; root.add_child(lamp); lamp.position = knot
 	w.cam_hard = _view; _band(); tip = 1.0 if int(G.s.flags.get("wired", 0)) < 3 else 0.0; UI._back(self, func(): if not over: _finish(false)); _wires()
 func _end() -> void:
 	w.cam_hard = Callable(); w.cam_yaw = c.rotation.y; var h := w.player.h
 	if h.pock: h.pock.hold = Vector2.ZERO; h.pock.grab = [null, null]; h.pock.bow = 0.0
 	if is_instance_valid(root): root.queue_free()
 func _rest(i: int) -> Vector3: return knot + Vector3(.075 if i == 0 else -.075, 0, .015)
-## Through the open door: low, close, looking in at his hands
+## From the passenger seat: whatever is parked alongside can't get in the way
 func _view() -> Array:
-	var X := c.body.global_transform; var hw := float(c.L.W) * .5; var j := Vector3(R.randf_range(-1, 1), R.randf_range(-1, 1), 0) * glow * .006; var e := smoothstep(0.0, .8, t); var a := X * (Vector3(hw + lerpf(1.9, 1.05, e), knot.y + .52, knot.z + .72) + Vector3(sin(t * .7) * .012, sin(t * .9) * .008, 0) + j)
-	return [Transform3D(Basis(), a).looking_at(X * (knot + Vector3(.04, .12, .16))), lerpf(50.0, 40.0, e)]
+	var X := c.body.global_transform; var j := Vector3(R.randf_range(-1, 1), R.randf_range(-1, 1), 0) * glow * .005; var e := smoothstep(0.0, .9, t)
+	var a := X * (Vector3(knot.x - lerpf(.98, .86, e), knot.y + lerpf(.52, .42, e), knot.z + lerpf(.52, .34, e)) + Vector3(sin(t * .7) * .010, sin(t * .9) * .006, 0) + j)
+	return [Transform3D(Basis(), a).looking_at(X * (knot + Vector3(.06, .12, .10))), lerpf(66.0, 58.0, e)]
 func _band() -> void: band = R.randf_range(.58, .86); rev = 0.0
 func _say(s: String) -> void: said = s; said_t = 1.1
 func _gui_input(e: InputEvent) -> void:
@@ -68,7 +69,7 @@ func _process(d: float) -> void:
 	Au._loop("engine", (.10 + rev * .30) if held or over and rev >= 1.0 else 0.0, .42 + rev * .55)
 	for q in bits: q[0] += q[1] * d; q[1] = q[1] * (1.0 - d * 3.0) + Vector2(0, 520) * d; q[2] -= d
 	bits = bits.filter(func(q): return q[2] > 0.0)
-	c.body.rotation.z = sin(t * 58.0) * .0022 * (rev if held or over else 0.0) + pull * .012 * float(mode == "wheel"); lamp.light_energy = flash * 1.8
+	c.body.rotation.z = sin(t * 58.0) * .0022 * (rev if held or over else 0.0) + pull * .012 * float(mode == "wheel"); lamp.light_energy = flash * .9
 	var near := 1.0 if held and mode == "wires" else 0.0; for i in 2:
 		var to := _rest(i); if mode == "wheel": to = knot + Vector3((.15 if i == 0 else -.15), .16 + pull * (.07 if i == 0 else -.07), .02)
 		else: to.x = lerpf(to.x, knot.x + (.030 if i == 0 else -.030), near); to += Vector3(sin(t * 31.0 + i), cos(t * 27.0 + i), 0) * .003 * rev * near
