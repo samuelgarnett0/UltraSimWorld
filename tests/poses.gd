@@ -21,6 +21,7 @@ func _ready() -> void:
 		get_tree().quit(); return
 	for r in cl.size():
 		if OS.has_environment("HOLD"): hs[r].hold(E("HOLD", ""))
+		if OS.has_environment("MASK"): (hs[r] as Hero).mask(true)
 		var h: Human = hs[r]; h.visible = true; h.play(cl[r], 1.0, true); h.ap.speed_scale = 0.0
 		for i in n:
 			h.ap.seek((float(i) + .0) / maxi(1, n - (0 if h.ap.get_animation(h.ap.current_animation).loop_mode == Animation.LOOP_LINEAR else 1)) * h.ap.current_animation_length, true); for k in 4: await get_tree().process_frame

@@ -147,6 +147,28 @@ func beard(k: int, g := 0.0) -> void:
 	if brd == null: brd = MeshInstance3D.new(); brd.name = "B"; brd.skin = D.skin; brd.material_override = hair; brd.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; brd.extra_cull_margin = 1.0; skel.add_child(brd); brd.skeleton = NodePath("..")
 	brd.mesh = _beards[k]; brd.visible = true
 
+## The bandana: made round his own head by tools/art/bandana.py, tied behind with two tails.
+var scarf: MeshInstance3D; static var _scarf: ArrayMesh
+func mask(on: bool) -> void:
+	if not on:
+		if scarf: scarf.visible = false
+		return
+	if scarf == null:
+		if _scarf == null:
+			var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/hero/bandana.json")); var NT := int(j.n[0]); var NV := int(j.n[1]); var pt := func(i: int) -> Vector3: return Vector3(j.v[i * 3], j.v[i * 3 + 1], j.v[i * 3 + 2])
+			var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var navy := Color("17273b"); var hem := Color("8fd3dd"); var W := func(p: Vector3, c: Color) -> void: st.set_bones(PackedInt32Array([_ix.head, 0, 0, 0])); st.set_weights(PackedFloat32Array([1, 0, 0, 0])); st.set_color(c); st.add_vertex(p)
+			var P := []; for i in NT * NV: P.append(pt.call(i))
+			for k in NT - 1:
+				for v in NV - 1:
+					var a := k * NV + v; var c: Color = hem if v == 1 or v == NV - 3 else navy; if v > 2 and v < NV - 4 and (k * 2 + v * 3) % 9 == 0 and absi(k - NT / 2) < 15: c = Color("c9dfe6")
+					for q: int in [a, a + NV, a + 1, a + 1, a + NV, a + NV + 1]: W.call(P[q], c)
+			var kn := Vector3(j.knot[0], j.knot[1], j.knot[2]); for s in [-1.0, 1.0]: # the knot and its two tails
+				var a := kn + Vector3(0, .010, .002); var b := kn + Vector3(.026 * s, -.030, .012); var e := kn + Vector3(.040 * s, -.078, .004); var wd := Vector3(.013, .004, 0)
+				for q: Array in [[a - wd * .5, a + wd * .5, b - wd, b + wd], [b - wd, b + wd, e - wd * .9, e + wd * .5]]:
+					for v: Vector3 in [q[0], q[2], q[1], q[1], q[2], q[3], q[0], q[1], q[2], q[1], q[3], q[2]]: W.call(v, navy)
+			st.index(); st.generate_normals(); _scarf = st.commit()
+		scarf = MeshInstance3D.new(); scarf.mesh = _scarf; scarf.skin = D.skin; scarf.material_override = Mats.toon(); scarf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scarf.extra_cull_margin = 1.0; skel.add_child(scarf); scarf.skeleton = NodePath("..")
+	scarf.visible = true
 ## A haircut by file name, <cut>_<length>: 0 short, 1 medium, 2 long.
 func trim(k: String) -> void:
 	var d := locks.wear(k); if d.is_empty(): d = locks.wear("0_1")

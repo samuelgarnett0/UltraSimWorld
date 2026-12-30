@@ -106,6 +106,7 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, r: float, fg := Color
 		"gun": ci.draw_colored_polygon(P.call([[-5, -3], [5, -3], [5, -.6], [.2, -.6], [-1, 4.2], [-3.8, 4.2], [-3, -.6], [-5, -.6]]), fg)
 		"blade": ci.draw_colored_polygon(P.call([[-4.6, 3.4], [-3.4, 4.6], [4.8, -3.6], [4.8, -5], [3.4, -4.8]]), fg); ci.draw_line(c + Vector2(-3.6, .6) * u, c + Vector2(-.6, 3.6) * u, fg, w, true)
 		"bat": ci.draw_line(c + Vector2(-4, 4) * u, c + Vector2(0, 0) * u, fg, w, true); ci.draw_line(c, c + Vector2(4, -4) * u, fg, w * 2.2, true)
+		"mask": ci.draw_circle(c + Vector2(0, -.6) * u, 4.4 * u, fg, false, w, true); ci.draw_colored_polygon(P.call([[-4.6, -1.2], [0, -.2], [4.6, -1.2], [3.6, 2.4], [0, 6.2], [-3.6, 2.4]]), fg); ci.draw_circle(c + Vector2(-1.7, -2.4) * u, u * .7, fg); ci.draw_circle(c + Vector2(1.7, -2.4) * u, u * .7, fg)
 		"gas": ci.draw_polyline(P.call([[-3.6, 2.4], [0, -2.6], [3.6, 2.4]]), fg, w * 1.8, true)
 		"brake": ci.draw_rect(Rect2(c - Vector2(3, 3) * u, Vector2(6, 6) * u), fg)
 		"hand": ci.draw_arc(c, 3.8 * u, .6, 5.4, 18, fg, w * 1.2, true); ci.draw_colored_polygon(P.call([[1, -4.8], [5, -3], [2.4, .4]]), fg)

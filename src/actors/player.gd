@@ -7,8 +7,17 @@ func _init() -> void:
 func dress() -> void:
 	if h: h.build(G.s.look)
 	else: h = Human.make(G.s.look); add_child(h)
-	h.loosen()
+	h.loosen(); (h as Hero).mask(masked()) if h is Hero else null
 	arm()
+static func masked() -> bool: return bool(G.s.flags.get("masked", false)) and G.s.inv.has("balaclava")
+## Bandana up, or down. Coming down out of everybody's sight, half of what they are looking for goes with it.
+func mask() -> void:
+	var on := not masked(); if on and not G.s.inv.has("balaclava"): return
+	busy = maxf(busy, .75); h.flex.act("cover", 1.0); Au.play("whoosh", 1.7, -12); await get_tree().create_timer(.42).timeout; if not is_inside_tree(): return
+	G.s.flags.masked = on; if h is Hero: (h as Hero).mask(on)
+	if on or G.stars() == 0: return
+	if w.police_near() or w.reports.any(func(q): return q.by != null): UI.toast("They watched you take it off.", UI.CORAL)
+	elif G.s.flags.get("masked_for", false): G.s.flags.masked_for = false; G.set_wanted(G.wanted * .45); UI.toast("They're looking for somebody in a bandana. That isn't you.", UI.ACID)
 func arm() -> void: h.hold(G.s.weapon)
 
 var hair_t := 0.0

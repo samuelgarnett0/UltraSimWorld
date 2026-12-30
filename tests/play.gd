@@ -234,6 +234,8 @@ func t_chase() -> void: ## they come by car, get over fences, tire, look about, 
 		w.clear_heat(); w.clear_pcars(); w.place(Vector3(34, 0, 92.3)); G.commit("Robbery", 1.0); G.set_wanted(st); t = 0.0
 		while G.stars() > 0 and t < 120.0: await wait(.25); t += .25
 		print("LOG %d stars gone in %.0f s" % [int(st), t]); ok(t < 25.0 + st * 9.0, "chase: hiding works, %d stars" % int(st), t)
+	# the bandana: on for the job, off round the corner
+	w.clear_heat(); G.s.inv.balaclava = 1; w.place(Vector3(34, 0, 92.3)); await pl.mask(); ok(Player.masked() and pl.h.scarf != null and pl.h.scarf.visible, "bandana: on"); w.crime("Robbery", 1.0, 60.0); G.s.flags.masked_for = true; G.commit("Robbery", 5.0); H.ago = 9.0; w.reports.clear(); var w0: float = G.wanted; await wait(.9); H.ago = 9.0; await pl.mask(); ok(not Player.masked() and not pl.h.scarf.visible and G.wanted < w0 * .6, "bandana: off, and half forgotten", [w0, G.wanted])
 	H.quiet = false; w.clear_heat()
 func t_escape() -> void:
 	await street(); G.commit("Robbery", 4.0); ok(G.stars() == 3, "three stars", G.stars()); w.clear_heat(); G.commit("Robbery", 4.0); w.hunt.quiet = true; w.place(Vector3(34, 0, 92.3)); var t := 0.0

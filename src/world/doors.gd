@@ -120,7 +120,7 @@ func _con(b: Dictionary, p: Dictionary, o: Dictionary) -> void:
 
 func _worse(b: Dictionary, p: Dictionary, o: Dictionary) -> void:
 	var nm: String = p.name.to_upper(); var F: Dictionary = FOLK[p.k]; var armed: bool = G.s.weapon != ""; o.choices = ["Wallet. Now." if armed else "Give me what you've got.", "Shove past them", "Hit them", "Nothing. Have a nice day."]; var i := await UI.talk(nm, ["Something... what?"], o); o.erase("choices"); if i == 3: warm(b, -.3); return
-	warm(b, -5.0); var q: Ped = at_door.ped; var scare: float = .32 + (.34 if armed else 0.0) + (.16 if G.s.inv.has("balaclava") else 0.0) + G.lvl("brawling") * .008 - F.nerve * .42
+	warm(b, -5.0); var q: Ped = at_door.ped; var scare: float = .32 + (.34 if armed else 0.0) + (.16 if Player.masked() else 0.0) + G.lvl("brawling") * .008 - F.nerve * .42
 	match i:
 		0:
 			if randf() < scare: q.h.play("handsup"); await UI.talk(nm, [["Take it. Take it. Just go.", "Please. My kids are upstairs.", "There's not much. Please."].pick_random()], o); G.earn(snappedf(randf_range(18, 85) * F.money * (1.0 + b.tier * .25), 1), true); G.add_xp("holdups", 46 + b.tier * 14); G.s.stats.holdups += 1; _mark(b, "gone"); w.crime("Robbery", 2.4, 30); await _shut()

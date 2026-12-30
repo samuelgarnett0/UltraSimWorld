@@ -63,6 +63,7 @@ func buttons() -> Array: # [id, centre, radius, icon, name under it]
 		var pl: Player = w.player if w else null; var wall: Dictionary = pl.ahead if pl else {}; var hot: bool = w != null and w.live and w.fighting()
 		o = [["run", r + Vector2(-60, -66) * k, 52 * k, "run", "RUN"], ["jump", r + Vector2(-66, -182) * k, 42 * k, "jump" if wall.is_empty() else "climb", "JUMP" if wall.is_empty() else ("CLIMB" if wall.top > 1.15 else "HOP OVER")], ["sneak", r + Vector2(-172, -158) * k, 40 * k, "sneak", "CROUCH"]]
 		if hot or G.s.weapon != "" or (w and w.aim.on is Ped and not w.aim.on.cop): o.append(["attack", r + Vector2(-172, -54) * k, 43 * k, {"": "hit", "bat": "bat", "crowbar": "bar", "knife": "knife", "pistol": "gun"}.get(G.s.weapon, "hit"), {"pistol": "SHOOT", "": "HIT"}.get(G.s.weapon, "SWING")])
+		if G.s.inv.has("balaclava") and not hot: o.append(["mask", r + Vector2(-262, -172) * k, 30 * k, "mask", "TAKE OFF" if Player.masked() else "COVER UP"])
 		if hot: o.append(["dodge", r + Vector2(-272, -84) * k, 39 * k, "dodge", "DODGE"])
 		if (hot or G.s.weapon != "") and _weapons().size() > 0: o.append(["swap", r + Vector2(-268, -(176 if hot else 66)) * k, 31 * k, "swap", "WEAPON"])
 	elif mode == "car": o = [["gas", r + Vector2(-66, -76) * k, 60 * k, "gas", "GO"], ["brake", r + Vector2(-194, -58) * k, 48 * k, "brake", "BRAKE"], ["hand", r + Vector2(-176, -166) * k, 37 * k, "drift", "HANDBRAKE"], ["horn", r + Vector2(-62, -202) * k, 34 * k, "horn", "HORN"], ["exit", r + Vector2(-300, -46) * k, 36 * k, "exit", "GET OUT"]]

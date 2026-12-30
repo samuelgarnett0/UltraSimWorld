@@ -347,7 +347,7 @@ func eyes(q: Ped, pp: Vector3, r: float) -> bool:
 	return not wall_between(q.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0))
 ## Something illegal. Police who see it come straight away. Anybody else who sees it has to tell them first, and can be stopped. True if it was seen at all.
 func crime(n: String, sev: float, radius := 22.0) -> bool:
-	var pp := outside_pos(); var r := radius * (1.0 - minf(.4, G.lvl("stealth") * .01)) * (.75 if G.is_night() else 1.0) * (.7 if G.s.inv.has("balaclava") else 1.0)
+	var pp := outside_pos(); var r := radius * (1.0 - minf(.4, G.lvl("stealth") * .01)) * (.75 if G.is_night() else 1.0) * (.85 if Player.masked() else 1.0); G.s.flags.masked_for = Player.masked() and (G.stars() == 0 or bool(G.s.flags.get("masked_for", false))) # wearing it for all of it, or it was no use
 	for c in cops: if eyes(c, pp, maxf(r, 26.0)): _seen_by(n, sev); return true
 	for c in pcars: if c.visible and c.global_position.distance_to(pp) < maxf(r, 30.0) and not wall_between(c.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0)): _seen_by(n, sev); return true
 	for q in reports: if q.by and is_instance_valid(q.by) and q.by.state == "tell" and eyes_on(q.by, pp, r): q.more.append([n, sev]); return true # they are ringing already, and this goes in as well
@@ -609,6 +609,7 @@ func _buttons() -> void:
 	if p.take("phone"): acts.run("phone", null)
 	elif p.take("map"): acts.run("map", null)
 	elif p.take("swap"): acts.swap()
+	elif p.take("mask"): player.mask()
 	p.hit.erase("ctx0"); p.hit.erase("ctx1")
 func on_shift() -> bool: return int(G.s.flags.get("onshift", -1)) == G.s.day and not G.s.flags.has("clocked") and open_now("costless")
 func _context() -> void:
