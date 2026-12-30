@@ -1208,9 +1208,12 @@ func t_booth() -> void: ## each machine played through. Tickets only from the on
 		elif not k.begins_with("pusher"): ok(G.s.tix > 0, k + ": tickets", G.s.tix)
 		b.gone = true; b.leave(); UI._close(b); await wait(.05)
 	ok(UI.depth == 0, "nothing left open", UI.depth)
+	# the prize desk, and giving the thing away
+	G.s.tix = 200; G.s.gifts = {}; G.s.known = {}; UI.auto = [1, -1]; await Booth.desk(); UI.auto = []; ok(G.s.tix == 90 and int(G.s.gifts.get("gull_toy", 0)) == 1, "a gull for a hundred and ten", [G.s.tix, G.s.gifts]); ok(Folk.gift() == "gull_toy" and "Gerald" in Folk.gift_line("gull_toy"), "ready to give", Folk.gift())
+	var pal := Folk.fresh(1, "office"); var w0: float = pal.rel; var said := Folk.give(pal, "gull_toy"); ok(pal.rel > w0 and said != "" and Folk.gift() == "", "and they liked it", [w0, pal.rel, said])
 	# with somebody
 	Booth.mate = {id = "tt", name = "Maya", look = Look.random(RandomNumberGenerator.new()), tally = [0, 0], goes = 0, toys = 0}
-	for k in ["whack", "punch", "dance", "darts", "airh", "guitar"]:
+	for k in ["whack", "punch", "dance", "darts", "airh", "guitar", "chomp", "shoot", "race", "pin"]:
 		G.s.cash = 500.0; var b := Booth.make(k); UI._open(b); b.setup(); b._pal(); b.R.seed = 3; b.set_process(false); b._go(); var i := 0; var g0: int = Booth.mate.goes
 		while b.on and i < 40000: b.call("demo", i); b._process(1.0 / 60.0); i += 1
 		b.set_process(true); var g := 0.0; while Booth.mate.goes == g0 and g < 12.0: g += get_process_delta_time(); await get_tree().process_frame

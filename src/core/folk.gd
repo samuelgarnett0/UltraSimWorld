@@ -143,6 +143,8 @@ static func chat(q, w: World) -> String: ## q is somebody in the street, or the 
 		elif tied.size() > 0: ch.append("How's your %s getting on?" % kd.ties[tied[0]] if kd.ties[tied[0]] in SmallTalk.FAMILY else "How's %s these days?" % Cast.first(tied[0])); act.append(["tie", tied[0]])
 		elif S > 0 and not used.has("kin") and p.kin.size() < 2: ch.append("Have you got family round here?"); act.append(["kin"])
 		var si := SmallTalk.question(Gab.skip(p, S, used, old)); if ch.size() < 3: ch.append(SmallTalk.all()[si][0]); act.append(["small", si])
+		var gf := gift()
+		if gf != "" and S > 0 and p.get("named", false) and not used.has("gift") and int(p.get("gift_day", -9)) != int(G.s.day): ch.append(gift_line(gf)); act.append(["gift", gf]); used["gift"] = 1
 		if not p.get("named", false): ch.append("I'm %s, by the way." % G.s.name); act.append(["name"])
 		elif not p.num and p.rel >= 8 and ch.size() < 4: ch.append("Can I get your number?"); act.append(["num"])
 		elif p.rel >= 14 and ch.size() < 4 and not (q.look.get("old", false)) and p.kin.values().filter(func(v): return v in ["wife", "husband", "girlfriend", "boyfriend"]).is_empty() and (not cast or kd.ties.values().filter(func(v): return v in SmallTalk.LOVE).is_empty()): ch.append("Flirt a little"); act.append(["flirt"])
@@ -175,6 +177,7 @@ static func chat(q, w: World) -> String: ## q is somebody in the street, or the 
 			"flirt":
 				if randf() < .35 + p.rel * .008 + G.lvl("charisma") * .012: like(p, 8); p.ro = maxi(int(p.ro), 1 if p.rel >= 20 else 0); hello = ["Are you always this smooth?", "Oh, stop it. No, actually, carry on.", "You're trouble. I can tell."].pick_random()
 				else: like(p, -4); hello = ["Ha. No. Sweet of you, though.", "I think we'd better stay friends."].pick_random()
+			"gift": pat += 1.0; o.feel = "smile"; hello = give(p, a[1])
 			"banter": hello = Banter.say(p, a[1]); o.mood = .7
 			"locked": hello = "Sorry, were you going to say something?"
 			"praise": var pl := Gab.land(p, "f" if S == 0 else "w", S); Gab._face(o, pl); like(p, pl[0]); hello = a[1][1] if pl[0] > 0.0 else ["Mm. Thanks.", "You don't know me.", "That's a bit much."].pick_random(); pat += .4 if pl[0] > 0.0 else -1.0
@@ -187,6 +190,19 @@ static func chat(q, w: World) -> String: ## q is somebody in the street, or the 
 	p.last = int(G.s.day); G.s.needs.social = minf(100, G.s.needs.social + 14); G.add_xp("charisma", 18); G.advance(10); return res
 static func _heard(id: String) -> void: ## you know the name now: they turn up in your people, waiting to be met
 	var n: Array = G.s.get("heard", []); if not id in n and not K().has("c_" + id): n.append(id); G.s.heard = n
+## Something soft with a face, won fair and square, or something from a shop, for somebody you like
+const GIFT := {posy = ["a bunch of flowers", 7.0, ["Tulips. Nobody's bought me tulips since school.", "Oh, those are lovely. I haven't got a vase. I'll buy a vase."]], roses = ["a dozen roses", 11.0, ["Roses. An actual dozen. People are looking. Let them.", "You didn't. You did. Look at them."]], cake = ["a cake", 7.0, ["Is that whole cake for me? Don't answer. It is now.", "You can stay as long as you like, and so can the cake."]], sweets = ["a box of sweets", 5.0, ["I'll share these. I won't, but I'll think about it.", "The good ones, too. Not the ones from the petrol station."]], fruit = ["a basket of fruit", 5.0, ["Am I ill? Do I look ill? No, that's kind. Thank you.", "A pineapple. I feel like a duchess."]], gull = ["a carved gull", 6.0, ["He looks like he wants my chips. I love him.", "That's going above the fireplace, where he can judge people."]]}
+static func gift() -> String:
+	for k in G.s.get("gifts", {}): if int(G.s.gifts[k]) > 0 and ((k as String).ends_with("_toy") or GIFT.has(k)): return k
+	return ""
+static func gift_line(k: String) -> String: return "I won you this. It's %s." % (Stalls.NAMES[k.trim_suffix("_toy")][0] as String).capitalize() if k.ends_with("_toy") else "I got you %s." % GIFT[k][0]
+static func give(p: Dictionary, k: String) -> String:
+	G.s.gifts[k] = int(G.s.gifts[k]) - 1; if G.s.gifts[k] <= 0: G.s.gifts.erase(k)
+	p.gift_day = int(G.s.day); G.s.needs.social = minf(100, G.s.needs.social + 8)
+	if GIFT.has(k): like(p, GIFT[k][1]); return SmallTalk.pick(GIFT[k][2], "gift" + k)
+	var had: int = p.get("toys", 0); p.toys = had + 1; var ks := Stalls.NAMES.keys(); var fav: bool = ks[posmod(hash(str(p.name) + "toy"), ks.size())] + "_toy" == k; var n: String = (Stalls.NAMES[k.trim_suffix("_toy")][0] as String).capitalize()
+	like(p, (14.0 if fav else 7.0) / (1.0 + had * .5)); if fav: return "No. NO. %s? This is my favourite. How did you know? You can't have known." % n
+	return SmallTalk.pick(["For me? You won it, and you're giving it to me?", "%s. That's a proper name. %s is going on the windowsill." % [n, n], "I'm a grown adult. Give it here.", "That's the softest thing anybody's done all week. I mean the toy. And you."] if had == 0 else ["Another one. There's a shelf now. You've made a shelf happen.", "%s can go next to the other one. They'll have things to talk about." % n], "toy")
 static func chapter(p: Dictionary, o: Dictionary) -> void: ## the next part of their own story
 	var kd := kd_of(p); var c: Array = kd.story[int(p.st)]; var f := call_me(p); var ops := []; for r in c[1]: ops.append(r[0])
 	o.choices = ops; var i := clampi(await UI.talk(f.to_upper(), c[0], o), 0, ops.size() - 1); o.erase("choices"); await UI.talk(f.to_upper(), [c[1][i][2]], o); p.st = int(p.st) + 1; like(p, c[1][i][1] + 4.0); G.s.needs.social = minf(100, G.s.needs.social + 20); G.add_xp("charisma", 40); G.advance(20)

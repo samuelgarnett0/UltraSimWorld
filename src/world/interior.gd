@@ -67,7 +67,7 @@ const MOVE := {pub = [[0.4, -3.68, 180, "idle", "clerk"], [-4.9, 1.2, 270, "sit"
 const SPOT := {clothes = [[-1.9, -.7, "NEW OUTFIT", "style:clothes"], [2.5, .5, "TRY SOMETHING ON", "style:clothes"]]}
 const STAGE := {clothes = Vector3(2.5, .16, -.7), barber = Vector3(-.6, 0, .6)}
 
-const COIN := {slotm = ["FRUIT MACHINE", "fruit"], claw = ["GRABBER", "claw"], arcade = ["ARCADE MACHINE", "video"], console = ["ARCADE MACHINE", "video"], pinball = ["PINBALL", "pin"], pusher = ["COIN PUSHER", "pusher"], pusher10 = ["10P PUSHER", "pusher10"], hoops = ["HOOPS", "hoops"], skee = ["LANE ROLLER", "skee"], punchb = ["PUNCH BAG", "punch"], airh = ["AIR HOCKEY", "airh"], dancem = ["DANCE MACHINE", "dance"], guitarc = ["GUITAR GAME", "guitar"], vrpod = ["VR POD", "vr"], dartb = ["DARTS", "darts"], whack = ["WHACK-A-CRAB", "whack"], quizm = ["QUIZ MACHINE", "quiz"], changem = ["CHANGE MACHINE", "change"]}
+const COIN := {slotm = ["FRUIT MACHINE", "fruit"], claw = ["GRABBER", "claw"], arcade = ["ARCADE MACHINE", "retro"], console = ["ARCADE MACHINE", "video"], pinball = ["PINBALL", "pin"], pusher = ["COIN PUSHER", "pusher"], pusher10 = ["10P PUSHER", "pusher10"], hoops = ["HOOPS", "hoops"], skee = ["LANE ROLLER", "skee"], punchb = ["PUNCH BAG", "punch"], airh = ["AIR HOCKEY", "airh"], dancem = ["DANCE MACHINE", "dance"], guitarc = ["GUITAR GAME", "guitar"], vrpod = ["VR POD", "vr"], dartb = ["DARTS", "darts"], shootr = ["LAST BUS TO WYKE", "shoot"], racer = ["NIGHT COAST", "race"], whack = ["WHACK-A-CRAB", "whack"], quizm = ["QUIZ MACHINE", "quiz"], changem = ["CHANGE MACHINE", "change"]}
 var pts := []       # {pos, label, act, r, room}
 var folk := {}      # role -> Human
 var size := Vector2(6, 6)
@@ -153,9 +153,13 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	layout = fur; _boxes(); _things(false); _hangings(G.is_night()); Round.dress(self)
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
 	if true: # anything with a coin slot can be played
-		var nth := 0
+		var nth := 0; var nr := 0; var pn := 0
 		for it in layout:
 			if COIN.has(it[0]): var xx := Plan.xf(it[1], it[2], it[3]); var at2 := xx * Vector3(0, 0, float(Plan.bb(it[0])[3]) - .62); pts.append({pos = Vector3(at2.x, 0, at2.z), label = COIN[it[0]][0], act = "cab:" + COIN[it[0]][1], r = .85})
+			if it[0] == "arcade": var rg: String = Retro.ALL[(posmod(hash([k, at]), 6) + nr) % 6]; nr += 1; pts[-1].act += ":" + rg; pts[-1].label = Booth.INFO[rg][0]
+			if it[0] == "pinball":
+				if pn % 2 == 1: pts[-1].act = "cab:pin2"
+				pts[-1].label = Booth.INFO["pin2" if pn % 2 == 1 else "pin"][0]; pn += 1
 			if it[0] == "slotm": var gm := Fruity.fit(k, hash([k, at]), nth); nth += 1; pts[-1].act += ":" + "+".join(gm); var gi: Dictionary = Digi.GAME[gm[0]] if Digi.GAME.has(gm[0]) else Slot.M[gm[0]]; pts[-1].label = gi.name if gm.size() == 1 else gi.maker
 	var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5), 7]); var crew := Trades.staff(k, at).duplicate(); var steady := RandomNumberGenerator.new(); steady.seed = hash([k, at])
 	if k == "hospital": # somebody asleep in most of the beds

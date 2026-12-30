@@ -2,7 +2,7 @@ class_name Look
 extends RefCounted
 ## Every customisable option for a person, plus randomisation for the townsfolk.
 
-const SKINS := ["fbe5d6", "f8d9c2", "f2cbac", "e9bb97", "dba678", "c68c62", "ae734d", "935d3f", "7a4a33", "623829", "f6dfcd", "d3a481"]
+const SKINS := ["fbe5d6", "f8d9c2", "f2cbac", "e9bb97", "dba678", "c68c62", "ae734d", "935d3f", "7a4a33", "623829", "f6dfcd", "d3a481", "86b8a4"]
 const HAIRS := ["1a1b22", "2b211e", "4a3226", "6e4a33", "93643f", "b8935a", "d2bb88", "9a4a33", "6b2a28", "84878d", "d5d6d6", "b8606a", "3a8a90", "5f5290", "3f6fae", "7f9a58"]
 const EYES := ["6e4326", "9c6430", "4f9464", "3d84c8", "6bb4d2", "8c9fbc", "8a72c4", "c08c34", "a65638", "463428"]
 const CLOTH := ["e6e2d8", "23262e", "2c3a52", "46617f", "3f7f86", "44664f", "7f8a58", "c9a857", "b57a4c", "a4574c", "7d3230", "5a3148", "75628f", "c4a0a4", "6d5340", "b3966c", "868b91", "4a4f58", "575f42", "cfc6b2", "d8b23a", "c6d83c", "dd7a35", "9fbace", "b9a9c9", "c86b62", "8fae98", "323a3c"]

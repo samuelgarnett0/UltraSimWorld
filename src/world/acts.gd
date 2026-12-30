@@ -88,7 +88,7 @@ func _do(act: String, d) -> void:
 		"vip": await vip()
 		"cab": await coin(a, p[2] if p.size() > 2 else "")
 		"sight": await Sights.go(w, a)
-		"prizes": await Cabinet.desk()
+		"prizes": await Booth.desk()
 		"cage": await cage()
 		"train": await train(a, true)
 		"homegym": await train("strength", false)
@@ -361,11 +361,14 @@ func change() -> void: ## notes in, coins out. It does not ask, but it does coun
 	var v: float = [10.0, 20.0][i]; G.s.dirty -= v; G.s.cash += v * .9; G.s.stats.laundered += v * .9; G.s.flags.changed = [G.s.day, 60.0 - left_ + v]; Au.play("cash"); UI.toast("%s in coins. Your pocket weighs as much as a cat." % G.gbp(v * .9), UI.TEAL); G.advance(2)
 	if randf() < .05 + .10 * (60.0 - left_) / 20.0 and w.inside and w.in_key == "casino": UI.toast("A man in an earpiece has started counting along with you.", UI.CORAL); w.report("Money laundering", 1.2, 30.0)
 func coin(k: String, games := "") -> void: ## stands at it properly, then the screen fills with it
-	var p := w.player; if k == "video": k = Cabinet.pick()
+	var p := w.player; if k == "video": k = "retro"
 	p.h.play("use"); if w.in_home == -1: G.save()
 	if k == "change": await change()
 	elif k == "quiz": await Fruity.play(["quiz"], w)
 	elif k == "fruit": await Fruity.play(Array(games.split("+")) if games != "" else ["mackerel"], w)
+	elif k == "retro":
+		if games == "": var i := await UI.menu("Six old games", Retro.ALL.map(func(q): return {t = Booth.INFO[q][0], sub = Booth.INFO[q][3]}), {hue = UI.TEAL}); games = Retro.ALL[i] if i >= 0 else ""
+		if games != "": await Booth.play(games, w, w.in_home != -1)
 	elif k == "vr":
 		var i := await UI.menu("The VR pod", [{t = "BLADE ROOM", sub = "Shapes come at you. Cut them", right = "£2"}, {t = "MOON DARTS", sub = "Like darts, with less gravity and less pub", right = "£2"}], {hue = UI.TEAL}); if i >= 0: await Booth.play(["vrsword", "vrdarts"][i], w)
 	elif k in Booth.HAVE: await Booth.play(k, w, w.in_home != -1)

@@ -65,7 +65,7 @@ func booth(k: String) -> Booth:
 	UI._open(f); f.setup(); f._pal(); f.R.seed = 4; var n := int(q[2]) if q.size() > 2 else 120
 	if q.size() > 1 and q[1] != "idle": f._go()
 	for i in n:
-		if f.has_method("demo") and q.size() > 1 and q[1] != "idle": f.call("demo", i)
+		if f.has_method("demo") and q.size() > 1 and not q[1] in ["idle", "watch"]: f.call("demo", i)
 		await get_tree().process_frame
 	if q.size() > 4: f.score = 700; f.on = false; f._their_go(); for i in int(q[4]): await get_tree().process_frame
 	return f

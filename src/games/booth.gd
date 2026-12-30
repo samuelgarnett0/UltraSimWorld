@@ -11,14 +11,15 @@ const INFO := {
 	claw = ["GRAB A GULL", 1.0, 0, "Drag to steer. Let go of nothing until you mean it, then DROP"], whack = ["WHACK-A-CRAB", 1.0, 900, "Hit the crabs. Leave the lobster alone, he has a lawyer"],
 	hoops = ["THREE FROM THE PIER", 1.0, 60, "Flick up at the hoop. Harder goes further"], skee = ["LANE ROLLER", 1.0, 270, "Flick a ball up the lane. The small rings are worth it"],
 	punch = ["HARD AS NAILS", 1.0, 700, "Swipe hard and late, when the bar is at the top"], airh = ["AIR HOCKEY", 1.0, 7, "Drag your mallet. First to seven"],
-	darts = ["DARTS", .5, 0, "Hold to aim, wait for it to settle, let go"], pool = ["POOL", 1.0, 0, "Drag to aim, pull the strip on the right, let go"], pin = ["PINBALL", 1.0, 40000, "Left side, right side. Hold right to launch"],
+	darts = ["DARTS", .5, 0, "Hold to aim, wait for it to settle, let go"], pool = ["POOL", 1.0, 0, "Drag to aim, pull the strip on the right, let go"], pin = ["HARBOUR LIGHTS", 1.0, 14000, "Left side, right side. Hold right to launch"], pin2 = ["SMUGGLER'S COVE", 1.0, 20000, "Left side, right side. Hold right to launch"],
 	dance = ["TWO LEFT FEET", 1.0, 9000, "Hit the arrows as they reach the line"], guitar = ["PIER PRESSURE", 1.0, 9000, "Press the lanes as the notes land. Hold the long ones"],
-	shoot = ["LAST BUS TO WYKE", 1.0, 3000, "Tap to shoot. Tap the magazine to reload"], vrsword = ["BLADE ROOM", 2.0, 9000, "Swipe through the shapes, along the arrow"], vrdarts = ["MOON DARTS", 2.0, 0, "Hold to aim, wait, let go. The board has other ideas"],
-	race = ["NIGHT COAST", 1.0, 0, "Steer with either thumb. The car does the rest, badly"], retro = ["", .5, 0, ""]}
-const HAVE := ["pusher", "pusher10", "claw", "whack", "hoops", "skee", "punch", "airh", "darts", "vrdarts", "pool", "guitar", "dance", "vrsword"]
+	shoot = ["LAST BUS TO WYKE", 1.0, 4000, "Tap to shoot. Tap the magazine to reload"], vrsword = ["BLADE ROOM", 2.0, 9000, "Swipe through the shapes, along the arrow"], vrdarts = ["MOON DARTS", 2.0, 0, "Hold to aim, wait, let go. The board has other ideas"],
+	race = ["NIGHT COAST", 1.0, 1000, "Steer with either thumb. The car does the rest, badly"], 
+	chomp = ["GULL AND CHIPS", .5, 2500, "Eat every chip"], crates = ["CARGO", .5, 1800, "Fill a row and it sails"], squad = ["GULL SQUADRON", .5, 2600, "One ice cream van against the lot of them"], bat = ["BAT AND BALL", .2, 1300, "First to nine"], wall = ["SEA WALL", .5, 2200, "Knock it down before the tide does"], conger = ["CONGER", .5, 1400, "It eats, it grows"]}
+const HAVE := ["pusher", "pusher10", "claw", "whack", "hoops", "skee", "punch", "airh", "darts", "vrdarts", "pool", "guitar", "dance", "vrsword", "chomp", "crates", "squad", "bat", "wall", "conger", "shoot", "race", "pin", "pin2"]
 ## whoever he has come with: {id, name, look, tally: [his, theirs]}. They play against him, or have a go after him
 static var mate := {}
-const TURNS := ["whack", "hoops", "skee", "punch", "guitar", "dance", "vrsword"]
+const TURNS := ["pin", "pin2", "shoot", "chomp", "crates", "squad", "wall", "conger", "whack", "hoops", "skee", "punch", "guitar", "dance", "vrsword"]
 var pal: Human; var pal_go := {}
 var kind := ""; var w: World; var free := false; var on := false; var t := 0.0; var score := 0; var msg := ""; var got := 0; var paid := 0.0; var won := 0.0; var gone := false; var R := RandomNumberGenerator.new()
 var vp: SubViewport; var cam: Camera3D; var sun: DirectionalLight3D; var hud: Control; var shown: TextureRect; var btns := {}; var held := {}; var banner := []; var pops := []; var best := 0; var rival := []; var prize := []; var since := 0.0
@@ -37,6 +38,10 @@ static func make(k: String) -> Booth:
 		"guitar": b = Beat.Guitar.new()
 		"dance": b = Beat.Dance.new()
 		"vrsword": b = Beat.Blade.new()
+		"chomp", "crates", "squad", "bat", "wall", "conger": b = Retro.new()
+		"pin", "pin2": b = Pin.new()
+		"shoot": b = Ride.Shoot.new()
+		"race": b = Ride.Race.new()
 		_: return null
 	b.kind = k; return b
 static func play(k: String, world: World = null, own := false) -> void:
@@ -169,9 +174,21 @@ func slab(s: String, p: Vector2, z := 30, col := CREAM, edge := GOLD) -> void: v
 func _hud() -> void:
 	var m := UI.margin(); var par: int = info()[2]; if not on or par == 0: tx(info()[0], Vector2(m, 62), 48); tx(G.gbp(G.s.cash) + ("    %d TICKETS" % int(G.s.get("tix", 0)) if kind in TIX and not free else ""), Vector2(m, 98), 26, GOLD)
 	if not pal_go.is_empty(): tx("%s  %d" % [str(mate.get("name", "")).to_upper(), pal_go.n], Vector2(size.x * .5, 104), 76, GOLD, true, 14)
-	draw_(hud); if on and par > 10: tx(str(score), Vector2(size.x * .5, 84), 76, GOLD, true, 14)
+	draw_(hud); if on and par > 10 and not self is Retro and kind != "race": tx(str(score), Vector2(size.x * .5, 84), 76, GOLD, true, 14)
 	if not on and pal_go.is_empty() and not rival.is_empty(): # the board, with everybody he'll have to look in the eye
 		var l := rival.duplicate(); l.append(["YOU", best]); l.sort_custom(func(x, y): return x[1] > y[1]); for i in l.size(): var me: bool = l[i][0] == "YOU"; var p := Vector2(m + i * 5, 150 + i * 46); UI.bar(hud, Rect2(p, Vector2(300, 40)), Color(GOLD, .92) if me else Color(0, 0, 0, .72), 1, Color(CREAM, .0), .26); var col := UI.INK if me else CREAM; hud.draw_string(UI.F_TITLE, p + Vector2(18, 31), "%d  %s" % [i + 1, l[i][0]], HORIZONTAL_ALIGNMENT_LEFT, -1, 27, col); hud.draw_string(UI.F_TITLE, p + Vector2(170, 31), str(l[i][1]), HORIZONTAL_ALIGNMENT_RIGHT, 108, 27, col)
 	if msg != "" and (not on or t - since < 5.0 or par == 0): slab(msg, Vector2(m, size.y - 76), 28)
 	for p in pops: var k: float = p[2]; tx(p[0], p[1] - Vector2(0, k * 60), int(p[4] * (1.0 + .35 * sin(minf(k * 6.0, 1.0) * PI))), Color(p[3], 1.0 - smoothstep(.6, 1.0, k)), true)
 	if not banner.is_empty() and t - banner[1] < 1.8: var k := clampf((t - banner[1]) * 6.0, 0, 1); tx(banner[0], Vector2(size.x * .5, size.y * .48), int(lerpf(170, 110, k)), GOLD, true, 16)
+## ------------------------------------------------------------- the prize desk, and Bev, who runs it
+const PRIZE := [["cards", "Pack of trading cards", 60], ["gull_toy", "Gerald the gull", 110], ["crab_toy", "Sidney the crab", 110], ["star_toy", "Twink the starfish", 110], ["octo_toy", "Pamela the octopus", 140], ["coins", "Box of old coins", 160], ["whale_toy", "Derek the whale", 180], ["headphones", "Headphones", 260], ["bear_toy", "Big Keith the bear", 320], ["speaker", "Speaker", 420], ["camera", "Camera", 900]]
+static func desk() -> void:
+	var bev := {look = CastLooks.of("bev"), col = UI.BLUE}; var said := false
+	while true:
+		var n := int(G.s.get("tix", 0)); if not said and UI.auto.is_empty(): said = true; await UI.talk("BEV", [["Tickets on the glass, love, where I can see them." if n > 0 else "No tickets, no teddies. It's not personal.", "%d. Don't spend them all on the bear." % n if n >= 320 else ("%d. That's a start." % n if n > 0 else "You can look, though. Looking's free.")][G.s.day % 2]], bev)
+		var it := []; for p in PRIZE: it.append({t = (p[1] as String).to_upper(), sub = "Somebody would like that" if (p[0] as String).ends_with("_toy") else "", right = "%d TICKETS" % p[2], off = n < p[2]})
+		var i := await UI.menu("Prize desk", it, {sub = "You have %d ticket%s" % [n, "" if n == 1 else "s"], hue = UI.CORAL}); if i < 0 or i >= PRIZE.size() or n < PRIZE[i][2]: return
+		var k: String = PRIZE[i][0]; G.s.tix = n - int(PRIZE[i][2]); Au.play("cash")
+		if k == "cards": await Album.unwrap(Cards.pack())
+		elif k.ends_with("_toy"): var g: Dictionary = G.s.get("gifts", {}); g[k] = int(g.get(k, 0)) + 1; G.s.gifts = g; UI.toast("%s is yours. Somebody would like that." % PRIZE[i][1], UI.TEAL)
+		else: Goods.take(k, 1); UI.toast("%s. All yours." % PRIZE[i][1], UI.TEAL)
