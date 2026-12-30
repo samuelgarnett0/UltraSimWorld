@@ -217,28 +217,22 @@ static func _merge(am: ArrayMesh, parts: Array, steps: Array) -> void:
 		I.append_array(J); V.append_array(q[1]); N.append_array(p.N); U.append_array(p.UV); U2.append_array(p.UV2); C.append_array(p.C); B.append_array(p.B); W.append_array(p.W)
 	_surface(am, {N = N, UV = U, UV2 = U2, C = C, B = B, W = W}, V, I, lods)
 
+const OPEN := ["strappy", "flipflop", "barefoot"] # shoes that show the foot: leg and foot are one skin
 const SHORT := {shorts = .765, mini = .715, pleat = .705} # where hers end
 ## Legs, what is on them and what is on the feet, for the woman in the lead. Either may be empty: then his trousers or trainers are still there.
 static func lower(legs: String, shoes: String) -> ArrayMesh:
 	if man.is_empty(): _open()
-	var am := ArrayMesh.new(); var parts := []; 
+	var am := ArrayMesh.new(); var parts := []; var bare := []
 	if legs != "":
-		var p := part("barelegs_f0"); var lo: float = INF; var g0 := part(legs + "_f0"); for v: Vector3 in g0.V: lo = minf(lo, v.y)
+		var p := part("feet_%s_f0" % shoes if shoes in OPEN else "barelegs_f0"); var lo: float = INF; var g0 := part(legs + "_f0"); for v: Vector3 in g0.V: lo = minf(lo, v.y)
 		var was := lo; lo = SHORT.get(legs, lo)
-		var o := PackedInt32Array(); var u := PackedInt32Array(); var foot := .125 if shoes in ["boots", "heelboots", "hightops"] else 0.0; var cut := lo + .03; var under := p.V.duplicate() as PackedVector3Array
+		var o := PackedInt32Array(); var u := PackedInt32Array(); var foot := .125 if shoes in ["boots", "heelboots", "hightops"] else (-1.0 if shoes in OPEN else 0.0); var cut := lo + .03; var under := p.V.duplicate() as PackedVector3Array
 		for i in under.size(): var v := under[i]; under[i] = Vector3(v.x, maxf(v.y, cut), v.z) + (p.N[i] as Vector3) * .003
 		for i in range(0, p.I.size(), 3):
 			var y3 := [p.I[i], p.I[i + 1], p.I[i + 2]]; var ys := y3.map(func(q): return (p.V[q] as Vector3).y); var bot: float = ys.min()
 			if bot >= foot and bot < lo + (.012 if legs == "shorts" else .04): o.append_array(y3)
 			if ys.max() > cut and legs != "shorts": u.append_array(y3)
-		var PV: PackedVector3Array = p.V
-		if shoes in ["strappy", "flipflop", "barefoot"]: # the leg stops at the ankle, where the modelled foot takes over
-			PV = PV.duplicate(); var mid := [Vector3.ZERO, Vector3.ZERO]; var cnt := [0, 0]
-			for v: Vector3 in PV: if v.y < .115: mid[int(v.x > 0.0)] += v; cnt[int(v.x > 0.0)] += 1
-			for i in PV.size():
-				var v := PV[i]; if v.y >= .115: continue
-				var c: Vector3 = mid[int(v.x > 0.0)] / maxi(1, cnt[int(v.x > 0.0)]); var g := lerpf(1.0, .88, smoothstep(.110, .088, v.y)); PV[i] = Vector3(c.x + (v.x - c.x) * g, maxf(v.y, .086), c.z + (v.z - c.z) * g) # drawn in under the skin of the foot
-		parts.append([p, PV, o, {}])
+		bare.append([p, p.V, o, {}])
 		if not u.is_empty(): var q := p.duplicate(); var C: PackedColorArray = p.C.duplicate(); C.fill(Color(3 / 255.0, 3 / 255.0, 1, 3 / 255.0)); q.C = C; var U2: PackedVector2Array = p.UV2.duplicate(); U2.fill(Vector2(24, 0)); q.UV2 = U2; parts.append([q, under, u, {}]) # plain black shorts under any skirt
 		var g := part(legs + "_f0"); var GV: PackedVector3Array = g.V
 		if SHORT.has(legs): # taken up well above the knee
@@ -253,8 +247,23 @@ static func lower(legs: String, shoes: String) -> ArrayMesh:
 				for j in 4: B[i * 4 + j] = c[j][0]; W[i * 4 + j] = c[j][1] / t
 			g = g.duplicate(); g.B = B; g.W = W
 		parts.append([g, _under(g, GV, .972 if legs in ["shorts", "leggings", "wide"] else .94), g.I, far(legs + "_f0", PackedInt32Array(), 0)])
-	if shoes != "": var s := part(shoes + "_f0"); parts.append([s, _boot(s.V, .10) if legs == "" and shoes in ["boots", "heelboots"] else s.V, s.I, {}])
-	_merge(am, parts, STEPS[0]); return am
+	if shoes != "":
+		var s := part(shoes + "_f0"); var I: PackedInt32Array = s.I
+		if legs != "" and shoes in OPEN: # the foot itself came with the leg
+			var J := PackedInt32Array(); var K := PackedInt32Array() # nails lie on the skin, and take its softer pen
+			for i in range(0, I.size(), 3):
+				var x: float = (s.UV2[I[i]] as Vector2).x; if absf(x - 90.0) < .5: continue
+				(K if absf(x - 95.0) < .5 else J).append_array(PackedInt32Array([I[i], I[i + 1], I[i + 2]]))
+			I = J; bare.append([s, s.V, K, {}])
+		parts.append([s, _boot(s.V, .10) if legs == "" and shoes in ["boots", "heelboots"] else s.V, I, {}])
+	_merge(am, parts, STEPS[0])
+	if not bare.is_empty(): _merge(am, bare, STEPS[0])
+	return am
+
+static var _skinpen: Shader
+static func bare_shader() -> Shader: # as everyone is drawn, but marked as skin so ink_skin draws its outline
+	if _skinpen == null: _skinpen = Shader.new(); _skinpen.code = Mats.shader("person").code.replace("render_mode cull_disabled, specular_disabled;", "render_mode cull_disabled, specular_disabled;\nstencil_mode write, compare_always, 1;")
+	return _skinpen
 
 ## What throws the shadow: the same outline in a few hundred triangles. Nobody ever sees the thing itself.
 static var _shade: StandardMaterial3D

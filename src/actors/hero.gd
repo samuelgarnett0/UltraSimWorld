@@ -30,7 +30,10 @@ static func data(sex := 0) -> Dictionary:
 	for m in j.morphs: face_m.add_blend_shape(m); play_f.add_blend_shape(m)
 	var lf := FileAccess.open("res://assets/hero/%s.bin" % ["lite", "lite_g"][sex], FileAccess.READ); var ln := lf.get_32(); var lj: Dictionary = JSON.parse_string(lf.get_buffer(ln).get_string_from_utf8()); var lr := lf.get_buffer(lf.get_length() - lf.get_position()).decompress(int(lj.raw), FileAccess.COMPRESSION_DEFLATE); var lt := {}
 	for k in lj: if k != "raw": lt[k] = lr.slice(int(lj[k][0]), int(lj[k][0]) + int(lj[k][1]))
-	var cm := People.shade_mesh(lt.V.to_vector3_array(), lt.B.to_int32_array(), lt.W.to_float32_array(), lt.I.to_int32_array())
+	var sv: PackedVector3Array = lt.V.to_vector3_array()
+	if sex == 1: # what throws her shadow wears his trainers: drawn in, so they never darken a bare foot
+		for i in sv.size(): var v := sv[i]; var g := smoothstep(.34, .13, v.y); if g > 0.0 and absf(v.x) < .3: var cx := signf(v.x) * .087; sv[i] = Vector3(lerpf(v.x, cx + (v.x - cx) * .5, g), v.y, lerpf(v.z, .01 + (v.z - .01) * .55, g))
+	var cm := People.shade_mesh(sv, lt.B.to_int32_array(), lt.W.to_float32_array(), lt.I.to_int32_array())
 	face_m.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
 	for e in j.parts:
 		var nv := int(e.nv); var a := []; a.resize(Mesh.ARRAY_MAX); var tk := func(b: int) -> PackedByteArray: var q := raw.slice(p, p + b); p += b; return q
@@ -128,7 +131,7 @@ func _paint(ft: Dictionary) -> void:
 	var her: bool = look.get("sex", 0) == 1
 	var of := func(k: String) -> Dictionary: return Look.FIT[k][int(ft.get(k, 0)) % Look.FIT[k].size()][4]
 	var ink := func(d: Dictionary) -> Color: return Color(Color(d.c), d.a) if d.has("c") else Color(0, 0, 0, 0)
-	face.set_shader_parameter("varnish", ink.call(of.call("nails"))); if low: (low.material_override as ShaderMaterial).set_shader_parameter("varnish", ink.call(of.call("toes")))
+	face.set_shader_parameter("varnish", ink.call(of.call("nails"))); for m: ShaderMaterial in lows: m.set_shader_parameter("varnish", ink.call(of.call("toes")))
 	if her: face.set_shader_parameter("makeup", preload("res://assets/hero/makeup_g.png"))
 	for q in [["lips", "lips"], ["lids", "lids"], ["rouge", "cheeks"]]: face.set_shader_parameter(q[0], ink.call(of.call(q[1])) if her else Color(0, 0, 0, 0))
 	face.set_shader_parameter("freckles", float(of.call("cheeks").get("f", 0.0)) if her else 0.0)
@@ -143,6 +146,7 @@ func tousle(mess: float, wet: float) -> void:
 ## Her skirts, shorts, tights and heels: cut from the townswomen's patterns, on the same bones. Whatever of the trousers and trainers they replace is not drawn.
 const SKIRT := [["sk_fr", Vector3(.086, .92, 0)], ["sk_fl", Vector3(-.086, .92, 0)], ["sk_br", Vector3(.086, .92, 0)], ["sk_bl", Vector3(-.086, .92, 0)]]
 static var _low_skin: Skin
+var lows: Array[ShaderMaterial] = [] # what she wears below, and the bare skin of her legs, which has the softer pen of the face and hands
 var low: MeshInstance3D; var lift := 0.0; var _lift := 0.0; static var _lows := {}
 func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
 	var a: Array = Look.FIT.trousers[int(ft.get("trousers", 0)) % Look.FIT.trousers.size()]; var b: Array = Look.FIT.trainers[int(ft.get("trainers", 0)) % Look.FIT.trainers.size()]; var L: Dictionary = a[4] if a.size() > 4 else {}; var S: Dictionary = b[4] if b.size() > 4 else {}
@@ -153,15 +157,16 @@ func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
 	var legs: String = People.LEGS[int(L.legs)] if not L.is_empty() else ""; var shoes: String = S.get("shoes", ""); var key := legs + "|" + shoes
 	if legs != "": pt[4] = Vector4(-1, 0, 0, 0)
 	if shoes != "": for i in [5, 6, 7, 8]: pt[i] = Vector4(-1, 0, 0, 0)
-	if low == null: low = MeshInstance3D.new(); low.name = "W"; skel.add_child(low); low.skeleton = NodePath(".."); low.extra_cull_margin = 1.0; low.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var m := ShaderMaterial.new(); m.shader = Mats.shader("person"); m.set_shader_parameter("cloth", People.cloth()); m.set_shader_parameter("wear", People.wear_art()); low.material_override = m
+	if low == null: low = MeshInstance3D.new(); low.name = "W"; skel.add_child(low); low.skeleton = NodePath(".."); low.extra_cull_margin = 1.0; low.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lows.assign([Mats.shader("person"), People.bare_shader()].map(func(sd): var m := ShaderMaterial.new(); m.shader = sd; m.set_shader_parameter("cloth", People.cloth()); m.set_shader_parameter("wear", People.wear_art()); return m))
 	if not _lows.has(key): _lows[key] = People.lower(legs, shoes)
-	low.mesh = _lows[key]; _swish = legs in ["mini", "pleat"]
+	low.mesh = _lows[key]; for i in low.mesh.get_surface_count(): low.set_surface_override_material(i, lows[i])
+	_swish = legs in ["mini", "pleat"]
 	if _low_skin == null:
 		_low_skin = People.skin(1, Vector4(1, .96, 1.02, .98)).duplicate()
 		for q in SKIRT: _low_skin.add_bind(_ix[q[0]], Transform3D(Basis(), q[1]).affine_inverse())
 	low.skin = _low_skin; low.visible = true
-	var skin := Color(SKIN_LEG) if not L.has("tights") else Color(L.tights); var sh := Color(cs[5]) if shoes != "" else Color.WHITE; var leg := Color(cs[4]); var pr: Array = L.get("print", [0, 1.0, "ffffff"]); var bd: ShaderMaterial = low.material_override
-	bd.set_shader_parameter("pal", PackedColorArray([leg, leg.lightened(.25), Color("f1ece0"), Color("20202e"), Color("a9afbd"), leg, sh, sh.lightened(.12), leg, skin, skin, Color("cfe6f2")])); bd.set_shader_parameter("leg_pat", Vector2(pr[0], pr[1])); bd.set_shader_parameter("leg_print", Color(pr[2]))
+	var skin := Color(SKIN_LEG) if not L.has("tights") else Color(L.tights); var sh := Color(cs[5]) if shoes != "" else Color.WHITE; var leg := Color(cs[4]); var pr: Array = L.get("print", [0, 1.0, "ffffff"])
+	for bd: ShaderMaterial in lows: bd.set_shader_parameter("pal", PackedColorArray([leg, leg.lightened(.25), Color("f1ece0"), Color("20202e"), Color("a9afbd"), leg, sh, sh.lightened(.12), leg, skin, skin, Color("cfe6f2")])); bd.set_shader_parameter("leg_pat", Vector2(pr[0], pr[1])); bd.set_shader_parameter("leg_print", Color(pr[2]))
 const SKIN_LEG := "f3cfae"
 
 ## Which drawing of his face: 0 the first, 1 the one from the four-view polish picture (tools/art/hero/face_b.py).

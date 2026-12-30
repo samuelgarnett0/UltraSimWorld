@@ -22,7 +22,7 @@ const SHUT := ["3c5f86", "7f3a3a", "2d4560", "456a58", "5d6f7a"]
 const SHOPC := ["3f6488", "26384f", "3f6b56", "2b2b2f", "7f3636", "46586a", "2c5674", "5f7480"]
 
 const PLACE := {"super": ["costless", "Fresh & Save"], "pub": ["pub", "The Harbour Inn"], "chippy": ["chippy", "The Salty Plaice"], "cafe": ["cafe", "Bean Machine"], "pawn": ["pawn", "Cash Cow Pawnbrokers"], "vape": ["vape", "Vape Escape"], "offie": ["offie", "Booze Brothers"], "hardware": ["hardware", "Gale's Hardware"], "kebab": ["kebab", "Kebabylon"], "launderette": ["launderette", "Spin Cycle Launderette"], "estate": ["estate", "Hartley & Crumb Estates"], "bank": ["bank", "Weymouth Savings"], "jobs": ["jobs", "Job Centre"], "clothes": ["clothes", "Threadbare"], "barber": ["barber", "Fade Away Barbers"], "furniture": ["furniture", "Home Truths Furniture"], "law": ["law", "Pike & Daughters Law"], "tech": ["tech", "Saltwire Digital"], "gym": ["gym", "The Iron Kipper Gym"], "library": ["library", "Weymouth Library"], "club": ["club", "Neon Herring"], "phones": ["phones", "Phone Home"], "cycles": ["cycles", "Tyred & Emotional"], "news": ["news", "Corner Stores"]}
-const FILL := ["bakery", "charity", "shoes", "music", "hair", "toys", "antiques", "pizza", "optician", "travel", "sweets", "cycles", "flowers", "surf", "butcher", "phones", "tattoo", "chemist", "icecream", "empty", "curry", "news", "books", "gallery", "chandler", "kipper", "white", "secondhand", "brown", "pets", "bookies", "cards", "grocer"]
+const FILL := ["bakery", "charity", "shoes", "music", "hair", "toys", "antiques", "pizza", "optician", "travel", "sweets", "cycles", "flowers", "surf", "butcher", "phones", "tattoo", "chemist", "icecream", "empty", "curry", "news", "books", "gallery", "chandler", "kipper", "white", "secondhand", "brown", "pets", "bookies", "cards", "grocer", "nails"]
 var yards := {}        # car dealers' lots: id -> rectangle
 var stops := []       # bus shelters: [where, which way the road is]
 var fronts := []      # their windows and the card in the door: {k, n, nodes, card, c}
@@ -628,18 +628,20 @@ static func nice(n: String) -> String: ## a painted sign, written down: capitals
 	if n != n.to_upper(): return n
 	var o := []; for w in n.split(" "): o.append(w.to_lower() if w in ["OF", "AND", "TO", "THE", "IN"] and not o.is_empty() else w.left(1) + w.substr(1).to_lower())
 	return " ".join(o)
+const STAND := {camping = "surf", nails = "hair"} # trades that borrow another's front, with a board of their own
 ## One of the modelled shops (assets/street/shops.bin). sx stretches it a touch so a row fills its plot exactly.
 func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String, o := {}) -> Dictionary:
-	var art := "surf" if id == "camping" else id; var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", art); var inf: Dictionary = Street.info[art]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", art, 1); var box := far.get_aabb(); MK.rise = Hill.at(pos.x, pos.z); g = Hill.lift(g)
+	var art: String = STAND.get(id, id); var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", art); var inf: Dictionary = Street.info[art]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", art, 1); var box := far.get_aabb(); MK.rise = Hill.at(pos.x, pos.z); g = Hill.lift(g)
 	var key: String = PLACE[id][0] if PLACE.has(id) else id; var nth: int = _nth.get(key, 0)
 	if o.has("nth"): nth = o.nth
 	else: _nth[key] = nth + 1
 	var fr := {k = key, n = nth, nodes = [], c = 0.0}; var alt: Array = Street.names().get(id, []); if id == "surf": nth = [0, 1, 3, 4][nth % 4]
+	var vn: int = nth % 5 if id == "hair" else (5 + nth % 3 if id == "nails" else nth); if id == "nails": alt = Street.names().get("hair", [])
 	var nm: String = o.get("name", nice(inf.name)); var ms := art
 	if id == "camping": nm = "Guy Ropes"; ms = "surf~2"; far = Street.mesh("shops", ms, 1)
-	if nth > 0 and not alt.is_empty() and nth % (alt.size() + 1) > 0:
-		var q: Dictionary = alt[nth % (alt.size() + 1) - 1]; nm = nice(q.n)
-		if not q.m.is_empty(): ms = "%s~%d" % [id, nth % (alt.size() + 1)]; far = Street.mesh("shops", ms, 1) # a chain's branches keep the first one's sign
+	if vn > 0 and not alt.is_empty() and vn % (alt.size() + 1) > 0:
+		var q: Dictionary = alt[vn % (alt.size() + 1) - 1]; nm = nice(q.n)
+		if not q.m.is_empty(): ms = "%s~%d" % [art, vn % (alt.size() + 1)]; far = Street.mesh("shops", ms, 1) # a chain's branches keep the first one's sign
 	for i in 3: # detailed close up, light far away, and the light one alone for the shadow
 		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("shops", ms) if i == 0 else far; mi.transform = g; add_child(mi); if i < 2: fr.nodes.append(mi)
 		if i == 1: mi.visibility_range_begin = 66.0
@@ -672,11 +674,11 @@ func wharves(a: Vector3, b: Vector3, out: Vector3, street: String, sh: int) -> v
 ## A run of shops from a to b, in order; unknown gaps are filled from a pool until the row is full.
 func row(a: Vector3, b: Vector3, out: Vector3, street: String, ids: Array, pool := []) -> void:
 	Street.mesh("shops", "pub"); var L := a.distance_to(b); var d := (b - a) / L; var list := ids.duplicate(); var sum := 0.0; var i := 0
-	for id in list: sum += Street.info["surf" if id == "camping" else id].w
-	while not pool.is_empty() and sum + 2.6 < L: var id: String = pool[(_fi + i) % pool.size()]; i += 1; list.append(id); sum += Street.info[id].w
+	for id in list: sum += Street.info[STAND.get(id, id)].w
+	while not pool.is_empty() and sum + 2.6 < L: var id: String = pool[(_fi + i) % pool.size()]; i += 1; list.append(id); sum += Street.info[STAND.get(id, id)].w
 	_fi += i; var sx := L / sum; var t := 0.0
 	for id in list:
-		var w: float = Street.info["surf" if id == "camping" else id].w * sx; var p: Array = PLACE.get(id, []); var o := {}
+		var w: float = Street.info[STAND.get(id, id)].w * sx; var p: Array = PLACE.get(id, []); var o := {}
 		if p.size() > 0 and not places.has(p[0]): o = {place = p[0], name = p[1]}
 		shopfront(id, a + d * (t + w * .5), out, sx, street, o); t += w
 
@@ -858,7 +860,7 @@ func _blocks() -> void:
 					row(Vector3(rc.end.x, 0, rc.position.y), Vector3(rc.end.x, 0, rc.end.y), Vector3.RIGHT, S.call("e"), ["books", "library", "charity", "gym", "toys", "optician", "furniture", "travel", "music", "bakery", "shoes", "antiques", "hair", "chemist"])
 					row(Vector3(rc.position.x, 0, rc.end.y), Vector3(-17, 0, rc.end.y), Vector3.BACK, S.call("s"), [], FILL)
 				Vector2i(3, 3):
-					row(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.call("w"), ["cycles", "tattoo", "surf", "optician", "flowers", "pizza", "chemist", "icecream", "vape", "bakery", "music", "travel", "sweets", "antiques", "charity", "butcher"])
+					row(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.call("w"), ["cycles", "tattoo", "surf", "nails", "flowers", "pizza", "chemist", "icecream", "vape", "bakery", "music", "travel", "sweets", "antiques", "charity", "butcher"])
 					row(Vector3(16.4, 0, rc.end.y), Vector3(rc.end.x, 0, rc.end.y), Vector3.BACK, S.call("s"), [], FILL); front("e", rc, "terr", S.call("e"), {inset = 12.0})
 				Vector2i(3, 2):
 					shopfront("super", Vector3(rc.position.x, 0, rc.position.y + 7.2), Vector3.LEFT, 1.0, S.call("w"), {nth = 1, name = "Night Owl"}); Hours.fascia(self, out_xf(Vector3(rc.position.x, 0, rc.position.y + 7.2), Vector3.LEFT), 1.0)

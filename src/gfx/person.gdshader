@@ -53,7 +53,7 @@ void vertex() {
 		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 		VERTEX += normalize(VERTEX - eye) * 0.050 * clamp(UV2.x - k, 0.0, 0.4); // none at all by the collar
 	} else if (kind == 1.0 && layer < 30.5) { // and skin always sits a little behind whatever covers it
-		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; VERTEX += normalize(VERTEX - eye) * 0.009 * smoothstep(1.475, 1.445, UV.y) * smoothstep(0.17, 0.13, abs(UV.x));
+		vec3 eye = (inverse(MODELVIEW_MATRIX) * vec4(0.0, 0.0, 0.0, 1.0)).xyz; VERTEX += normalize(VERTEX - eye) * 0.009 * (layer == 26.0 ? smoothstep(0.14, 0.32, UV2.y) : smoothstep(1.475, 1.445, UV.y) * smoothstep(0.17, 0.13, abs(UV.x))); // but not a bare foot, or nails and straps would hang clear of it
 	}
 }
 void fragment() {
@@ -100,8 +100,8 @@ void fragment() {
 	} else if (kind == 4.0) { // spectacle lens
 		float q = UV.x * 0.62 + UV.y * 0.78; if (!(abs(q - 0.42) < 0.10 || abs(q - 0.64) < 0.035) || length(UV) > 0.86) discard;
 	} else if (kind == 1.0) { // skin, with the shadow the head throws on the neck
-		c = min(c * vec3(1.055, 1.10, 1.18), vec3(1.0)); if (layer > 30.5) { c = nails(c, UV, varnish); cast = 0.0; } else { float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0; cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09); }
-		k = min(k - 0.10, layer > 30.5 ? 1.0 : (ao - 0.50) * 1.4); k = mix(k, min(k, -0.35), cast); float w = fwidth(k) * 0.8 + 0.012; float ed = smoothstep(-w * 2.0 - 0.012, 0.0, k) * (1.0 - smoothstep(0.0, w * 2.0 + 0.012, k)); e = rim(c, wn, K, nv, ao) * 0.35; c = skin_flat(c, smoothstep(-w, w, k), ed * 0.55);
+		c = min(c * vec3(1.055, 1.10, 1.18), vec3(1.0)); if (layer > 30.5) { c = nails(c, UV, varnish); cast = 0.0; } else if (layer < 25.5) { float y0 = 1.480 + UV.x * 0.16 + UV.x * UV.x * 3.0; cast = smoothstep(y0 - 0.0035, y0 + 0.0035, UV.y) * step(abs(UV.x), 0.09); }
+		k = min(k - 0.10, layer > 30.5 ? 1.0 : (ao - 0.50) * 1.4); k = mix(k, min(k, -0.35), cast); float w = fwidth(k) * 0.8 + 0.012; float ed = smoothstep(-w * 2.0 - 0.012, 0.0, k) * (1.0 - smoothstep(0.0, w * 2.0 + 0.012, k)); e = rim(c, wn, K, nv, ao) * 0.35; c = skin_flat(c, smoothstep(-w, w, k), ed * 0.55); if (layer == 26.0) c = mix(c, c * vec3(0.30, 0.16, 0.13), footlines(vec3(UV.x, UV2.y, UV.y), nv));
 	} else {
 		k -= (1.0 - ao) * 0.60; float f = form(k, 0.02, 0.80); e = rim(c, wn, K, nv, ao); c = cloth_tone(c, f);
 	}

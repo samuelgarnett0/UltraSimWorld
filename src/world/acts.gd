@@ -340,7 +340,7 @@ func telly() -> void:
 		2: if free or G.pay(65): await UI.pass_time("A man called Keith, and his van", 90); await _telly_on()
 		3: G.s.needs.fun = minf(100, G.s.needs.fun + 2); G.advance(15); UI.toast("Not much on tonight.")
 func _telly_on() -> void: G.s.flags.telly = 1; Au.play("good"); await UI.splash("It works", "Four channels and a slight hum", UI.TEAL, 1.8); await w.rebuild_home()
-func style(kind: String) -> void: await Wardrobe.open(w, kind != "home", kind == "hair")
+func style(kind: String) -> void: await Wardrobe.open(w, kind != "home", kind in ["hair", "salon", "nails"], kind)
 func pawn() -> void: await Goods.counter(w, "Pawnbroker", .55, true, UI.ACID)
 
 # ---------------------------------------------------------------- home

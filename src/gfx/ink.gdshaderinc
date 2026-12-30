@@ -36,7 +36,8 @@ void fragment() {
 #ifdef SKIN
 	float off_ = max(max(abs(1.0 / max(l, 1e-5) - z), abs(1.0 / max(r, 1e-5) - z)), max(abs(1.0 / max(u, 1e-5) - z), abs(1.0 / max(d, 1e-5) - z))); // a line only where one part stands clear of another, never down the ridge of the nose
 	float small = smoothstep(0.0030, 0.0075, pw * z); // once the pen is nearly as wide as a finger, draw the hand and not each finger
-	s = mix(s, smoothstep(0.36, 0.95, e) * smoothstep(0.0034, 0.0065, off_) * mix(1.0, smoothstep(0.022, 0.055, off_), small), skin_pen.a); jump = mix(jump, 1.0, skin_pen.a);
+	float bend = max(abs(1.0 / max(l, 1e-5) + 1.0 / max(r, 1e-5) - 2.0 * z), abs(1.0 / max(u, 1e-5) + 1.0 / max(d, 1e-5) - 2.0 * z)); // a real step, not a round side turning away
+	s = mix(s, smoothstep(0.36, 0.95, e) * smoothstep(0.0034, 0.0065, min(off_, bend)) * mix(1.0, smoothstep(0.022, 0.055, off_), small), skin_pen.a); jump = mix(jump, 1.0, skin_pen.a);
 #endif
 	float fade = 1.0 - smoothstep(reach * 0.12, reach, zz);
 	ALBEDO = ink.rgb; ALPHA = s * mix(0.62, 1.0, jump) * strength * fade * mix(1.0, 0.55, smoothstep(6.0, 40.0, zz));

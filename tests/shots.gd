@@ -269,6 +269,8 @@ func s_hero(w: World) -> void:
 	if OS.has_environment("CUT") and OS.get_environment("CUT") != "": (p.h as Hero).trim(OS.get_environment("CUT"))
 	UI.toast_box.visible = false
 	for c in w.peds: c.visible = false
+	if OS.has_environment("QUIET"): for h: Human in Human.all: if h != p.h: h.visible = false
+	if OS.has_environment("QUIET"): for b in w.find_children("*", "Beast", true, false): b.visible = false
 	var tg := p.global_position + Vector3(0, ty, 0); var dir := Vector3(-sin(p.rotation.y + yaw), .06, -cos(p.rotation.y + yaw)).normalized(); var dist := sp * .5 / tan(deg_to_rad(14)); w.cam_over = [Transform3D(Basis(), tg + dir * dist).looking_at(tg), 28.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 28.0; UI.hud.visible = false
 	for i in 60: await get_tree().process_frame
 
@@ -405,6 +407,17 @@ func s_climb(w: World) -> void:
 	o.save_png("res://shots/strip_climb_%s.png" % OS.get_environment("KEY").replace(",", "_"))
 
 ## The changing room. KEY: tab, then what to try on; or "hair,3"
+## KEY: trade, which one, then "front", "in", or a tab and a choice
+func s_salon(w: World) -> void:
+	await street(w); G.s.cash = 400.0; var q := OS.get_environment("KEY").split(","); var l := w.town.shops.filter(func(e): return e.k == q[0]); print("LOG ", q[0], " ", l.map(func(e): return [e.uid, e.name])); var e: Dictionary = l[int(q[1]) % l.size()]
+	if q[2] == "front": w.player.visible = false; var eye: Vector3 = e.pos + e.out * 8.5 + e.out.cross(Vector3.UP) * 2.0; eye.y = Hill.at(eye.x, eye.z) + 1.9; w.player.global_position = eye; w.cam_over = [Transform3D(Basis(), eye).looking_at(e.pos + Vector3(0, 2.3 + Hill.at(e.pos.x, e.pos.z) - e.pos.y, 0)), 52.0]
+	else:
+		await w.go_in(q[0], e, int(e.n), -1, false, false); w.player.position = World.IN + Vector3(.2, 0, 1.5); for i in 10: await get_tree().process_frame
+		if q[2] == "in": w.player.visible = false; w.cam_over = [Transform3D(Basis(), World.IN + Vector3(.6, 3.2, 5.6)).looking_at(World.IN + Vector3(0, .7, -.4)), 58.0]
+		else:
+			Wardrobe.open(w, true, true, "nails" if q[0] == "nails" else "salon"); await get_tree().process_frame; for n in UI.find_children("*", "Control", true, false): if n is Wardrobe: n._tab(int(q[2])); if q.size() > 3: n._pick(n.parts[int(q[2])][1], int(q[3]))
+	for i in 150: await get_tree().process_frame
+
 func s_wear(w: World) -> void:
 	await street(w); G.s.cash = 260.0; var q := OS.get_environment("KEY").split(","); var hd: bool = q[0] == "hair"; await w.go_in("barber" if hd else "clothes", w.town.places["barber" if hd else "clothes"], 0, -1, false, false); w.player.position = World.IN + Vector3(.4, 0, 1.2); for i in 10: await get_tree().process_frame
 	Wardrobe.open(w, true, hd); await get_tree().process_frame; var m: Wardrobe = null; for n in UI.find_children("*", "Control", true, false): if n is Wardrobe: m = n
