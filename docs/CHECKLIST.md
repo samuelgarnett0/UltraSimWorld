@@ -8,7 +8,7 @@
 - [x] Brick phone grip low on the phone · [x] into bed, phone in bed, then sleep · [x] bike: button name, faster, steering before leaning · [x] garden jobs differ
 - [ ] Full control in shops, tap people and shelves · [ ] controller support with automatic targets · [x] crouch anywhere · [x] leave by door or window whichever way in · [x] carried things seen on him
 ## 3 Screen and phones
-- [x] Minimap top left, tilted 3D, zoomed out, long press zoom, cash and date line, compass option, matches the phone · [ ] shop menus · [ ] six phones, apps, battery, saver mode, plain settings when flat
+- [x] Minimap top left, tilted 3D, zoomed out, long press zoom, cash and date line, compass option, matches the phone · [x] shop menus · [x] six phones, battery, saver mode, plain settings · [ ] the extra apps when flat
 ## 4 Look of things
 - [ ] Own texture for every item on shelves · [ ] bottles with moving liquid · [x] aisle signs · Outside art: show sources and options first, always
 ## 5 People
@@ -30,7 +30,7 @@
 ## 11 Skills and work
 - [~] Skills to 99 · [ ] exact skills (each instrument, singing, comedy, painting…) · [ ] ability tree for each · [ ] agency shifts · [ ] careers and promotions · [ ] fame
 ## 12 Living
-- [ ] Rent, gas, electric · [ ] cut-offs, public charging · [ ] eviction, sleeping rough · [ ] camping shop, camper vans, holiday parks with clubhouse and stage
+- [x] Rent, gas, electric · [x] cut-offs, public charging · [x] eviction, sleeping rough · [x] camping shop · [ ] camper vans, holiday parks with clubhouse and stage
 
 ## Fruit machines and tables, second round (user, 30 Dec)
 - [x] High roller tables
@@ -43,7 +43,7 @@
 - [x] Dates can be taken to an arcade, and you play the machines together
 
 ## For the update AFTER 0.0.23 (asked for 30 Dec)
-- [ ] The game starts with the player in their work uniform; uniform on at work, changed out of after the shift
-- [ ] Walking in through your own front door: a prompt to get changed (pyjamas, normal clothes); the same prompt on getting out of the shower
-- [ ] Pyjamas for both leads
-- [ ] Clothes get dirty and need washing: at a launderette, or at home with a washing machine and a dryer (white goods or second-hand shops)
+- [x] The game starts with the player in their work uniform; uniform on at work, changed out of after the shift
+- [x] Walking in through your own front door: a prompt to get changed (pyjamas, normal clothes); the same prompt on getting out of the shower
+- [x] Pyjamas for both leads
+- [x] Clothes get dirty and need washing: at a launderette, or at home with a washing machine and a dryer (white goods or second-hand shops)

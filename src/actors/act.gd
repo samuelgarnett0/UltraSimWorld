@@ -67,6 +67,10 @@ static func score(n: String) -> Dictionary:
 		"window": # sat on the bus, head turned to the glass, hands in his lap
 			var S := {hp = v(0, -.355, .06), hr = v(.10, .04, 0), sp = v(.03, .05, .02), ch = v(-.05, .14, .03), hd = v(-.04, .62, .05), ra = v(.085, .660, -.215), rp = v(.9, -.4, .7), rf = v(-.62, -.30, -.72), rn = v(-.30, -.94, .10), rc = v(.35, .45, .30), la = v(-.080, .650, -.180), lp = v(-.9, -.4, .7), lf = v(.55, -.32, -.77), ln = v(.30, -.94, .10), lc = v(.35, .45, .30), rt = v(.120, .088, -.360), rk = v(.16, .25, -1), ro = v(0, -.16, 0), lt = v(-.110, .088, -.430), lk = v(-.12, .25, -1), lo = v(0, .12, 0)}
 			return {len = 12.0, loop = true, br = 1.0, keys = [[.0, also(REST, S)], [2.4, {hd = v(-.02, .70, .06)}], [4.2, {hd = v(-.03, .66, .07), ch = v(-.055, .15, .035)}], [5.4, {hd = v(-.20, .16, .01), ch = v(-.07, .08, .01)}], [6.6, {hd = v(-.22, .12, .0), ra = v(.080, .668, -.222)}], [7.8, {hd = v(-.02, .50, .03), ch = v(-.045, .12, .03), ra = v(.085, .660, -.215)}], [9.6, {hd = v(-.03, .64, .06), ch = v(-.05, .14, .03)}]]}
+		"nails": # stood flat on both feet, hands held up to have a look at them: backs outward, fingers just apart
+			var N := {hp = v(0, -.004, .004), hr = v(.01, 0, 0), sp = v(-.02), ch = v(-.03), hd = v(-.16, .02, .03), rt = v(.088, .088, .0), ro = v(0, -.16, 0), lt = v(-.088, .088, -.012), lo = v(0, .18, 0),
+				ra = v(.085, 1.245, -.300), rp = v(.75, -1, .25), rf = v(-.16, 1, -.10), rn = v(.10, .10, 1), rc = v(.10, .16, -.10), la = v(-.080, 1.215, -.310), lp = v(-.75, -1, .25), lf = v(.20, 1, -.10), ln = v(-.10, .10, 1), lc = v(.12, .18, -.10)}
+			return {len = 6.0, loop = true, world = true, br = .5, keys = [[.0, also(REST, N)], [1.6, {hd = v(-.20, .10, .06), rf = v(-.10, 1, -.12), rc = v(.06, .10, -.12)}], [3.2, {hd = v(-.18, -.08, -.04), rf = v(-.18, 1, -.08), lf = v(.12, 1, -.12), lc = v(.06, .10, -.12)}], [4.6, {hd = v(-.14, .02, .02), lf = v(.22, 1, -.08)}]]}
 		"fp": # the phone held up square in front of his own eyes
 			var P := v(.0, 1.42, -.42)
 			return {len = 1.0, loop = true, world = true, br = 0.0, keys = [[.0, also(REST, {hp = v(0, -.01, .02), hr = v(0, 0, 0), sp = v(-.02), ch = v(-.03, .10, 0), hd = v(-.1), ra = P + v(.101, -.011, -.020), rp = v(.9, -1, .3), rf = v(-.979, -.128, -.161), rn = v(.028, .246, .969), rc = v(.16, .66, .55)})]]}
@@ -366,7 +370,7 @@ static func arm(K: Dictionary, i := 0) -> Dictionary:
 	var o := solve(P); var sx := 1.0 if i == 0 else -1.0; var r := {}; for b in [5, 6, 7]: r[b + i * 3] = (o[b + i * 3] as Basis).get_euler()
 	r[5 + i * 3] -= v(0, 0, sx * .17); return r
 
-const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "cycle", "cycle2", "cycle3", "mount", "fp", "window", "getin", "getout", "guitar"]
+const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "cycle", "cycle2", "cycle3", "mount", "fp", "nails", "window", "getin", "getout", "guitar"]
 static func into(lib: AnimationLibrary) -> void:
 	for n in CLIPS:
 		if lib.has_animation(n): lib.remove_animation(n)

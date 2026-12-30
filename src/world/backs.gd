@@ -47,7 +47,7 @@ func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, tur
 	cells[k].list.append([nm, Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO))])
 func _leaf(p: Vector3, face: Vector3, deg: float, s: float) -> MeshInstance3D: ## the part of a back window that swings, hung on its hinge
 	var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("backs", "backleaf" if s > 0 else "backleaf_m"); var x := Hill.lift(T.out_xf(p, face)); mi.set_meta("shut", x * Transform3D(Basis(), Vector3(-.24 * s, 0, -.085))); mi.set_meta("s", s); swing(mi, deg)
-	mi.visibility_range_end = 60.0; add_child(mi); var dk := MeshInstance3D.new(); dk.mesh = Street.mesh("backs", "backdark"); dk.transform = x * Transform3D(Basis(), Vector3(.24 * s, 0, -.045)); dk.visibility_range_end = 60.0; add_child(dk); mi.set_meta("dark", dk); return mi
+	mi.visibility_range_end = 60.0; add_child(mi); var dk := MeshInstance3D.new(); dk.set_meta("pane", true); dk.mesh = Street.mesh("backs", "backdark"); dk.transform = x * Transform3D(Basis(), Vector3(.24 * s, 0, -.045)); dk.visibility_range_end = 60.0; add_child(dk); mi.set_meta("dark", dk); return mi
 ## Which side the back window is on and which way it opens, worked out before the wall goes up so that the wall can have a hole there: [across, hinge side]
 static func opening(id: int, kind: String, w: float, tier: int, dod: bool) -> Array:
 	var q := RandomNumberGenerator.new(); q.seed = hash(id * 7919 + 13); var fl := 1.0 if q.randf() < .5 else -1.0; var wx := -fl * (w * .5 - (1.15 if w < 9 else .95)); q.randf()

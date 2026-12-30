@@ -47,11 +47,11 @@ func _cam() -> void: # look for the side with the most room, then stand him left
 	var p := origin; var best := 0.0; var dir := Vector3.BACK
 	for i in 12: var d := Vector3.FORWARD.rotated(Vector3.UP, i * TAU / 12.0); var hit := w.ray(p + Vector3(0, 1.2, 0), p + Vector3(0, 1.2, 0) + d * 5.0); var L: float = 5.0 if hit.is_empty() else (hit.position - p).length(); if L + d.z * .4 > best: best = L + d.z * .4; dir = d
 	if shop and w.inside and w.inside.stage != null: dir = Vector3(-.12, 0, 1).normalized() if near() == "" else Vector3(.1, 0, 1).normalized(); best = 4.0
-	var nr := near(); var dist: float = clampf(best - .35, 1.9, 3.7) if nr == "" else {head = 1.25, hand = .85, foot = .95}[nr]; var side := dir.cross(Vector3.UP); var tgt := p + Vector3(0, {head = 1.58, hand = .84, foot = .07}.get(nr, .92), 0); var fv := 34.0 if dist > 3.0 else 44.0; if nr != "": fv = {head = 30.0, hand = 24.0, foot = 19.0}[nr]
-	var hw := tan(deg_to_rad(fv * .5)) * dist * (size.x / maxf(1.0, size.y)); var sh := side * hw * (.38 if size.x > size.y * 1.15 else .30); var e := p + dir * dist + Vector3(0, {head = 1.62, hand = 1.0, foot = .42}.get(nr, 1.12), 0); w.cam_over = [Transform3D(Basis(), e - sh).looking_at(tgt - sh), fv]; base_yaw = atan2(-dir.x, -dir.z); w.player.rotation.y = base_yaw
+	var nr := near(); var dist: float = clampf(best - .35, 1.9, 3.7) if nr == "" else {head = 1.25, hand = 1.0, foot = .95}[nr]; var side := dir.cross(Vector3.UP); var tgt := p + Vector3(0, {head = 1.58, hand = 1.325, foot = .07}.get(nr, .92), 0) + (dir * .32 if nr == "hand" else Vector3.ZERO); var fv := 34.0 if dist > 3.0 else 44.0; if nr != "": fv = {head = 30.0, hand = 24.0, foot = 19.0}[nr]
+	var hw := tan(deg_to_rad(fv * .5)) * dist * (size.x / maxf(1.0, size.y)); var sh := side * hw * (.38 if size.x > size.y * 1.15 else .30); var e := p + dir * dist + Vector3(0, {head = 1.62, hand = 1.37, foot = .42}.get(nr, 1.12), 0); w.cam_over = [Transform3D(Basis(), e - sh).looking_at(tgt - sh), fv]; base_yaw = atan2(-dir.x, -dir.z); w.player.rotation.y = base_yaw
 
 func _tab(i: int) -> void:
-	var was_feet: bool = parts[tab][1] == "toes"; tab = i; Au.play("tick"); _fill(); _cam(); w.player.h.play("foldarms" if near() == "hand" else "idle")
+	var was_feet: bool = parts[tab][1] == "toes"; tab = i; Au.play("tick"); _fill(); _cam(); w.player.h.play("nails" if near() in ["hand", "foot"] else "idle")
 	if was_feet or parts[tab][1] == "toes": _show()
 ## What is in the mirror. For the feet, the shoes come off.
 func _show() -> void:
@@ -146,9 +146,9 @@ func _process(d: float) -> void:
 	if unearned(fit): buy.t = "NOT EARNED YET"; buy.off = true
 	buy.size = Vector2(wd * .54, 62); buy.position = Vector2(x + wd * .46, size.y - 74); keep.size = Vector2(wd * .46, 62); keep.position = Vector2(x, size.y - 74); buy.queue_redraw(); over.queue_redraw()
 	if near() == "hand" and w.cam_over != null: # keep the glass on the fingers, however they breathe
-		var sk: Skeleton3D = w.player.h.skel; var hp := sk.global_transform * sk.get_bone_global_pose(sk.find_bone(HAND)).origin; var fw := Vector3(-sin(base_yaw), 0, -cos(base_yaw)); var side := fw.cross(Vector3.UP); hp += side * -.055; var eye := hp + (fw - side * .75).normalized() * .62 + Vector3(0, .12, 0); side = (hp - eye).cross(Vector3.UP).normalized(); var off := side * tan(deg_to_rad(12.0)) * .62 * (size.x / maxf(1.0, size.y)) * .42; w.cam_over = [Transform3D(Basis(), eye - off).looking_at(hp - off), 24.0]
+		var sk: Skeleton3D = w.player.h.skel; var X := sk.global_transform; var hp := (X * sk.get_bone_global_pose(sk.find_bone("ha_l")).origin + X * sk.get_bone_global_pose(sk.find_bone("ha_r")).origin) * .5 + Vector3(0, .075, 0); var fw := Vector3(-sin(base_yaw), 0, -cos(base_yaw)); var eye := hp + fw * .80 + Vector3(0, .05, 0); var side := (hp - eye).cross(Vector3.UP).normalized(); var off := side * tan(deg_to_rad(12.0)) * .80 * (size.x / maxf(1.0, size.y)) * .40; w.cam_over = [Transform3D(Basis(), eye + off).looking_at(hp + off), 24.0]
 	if size != _ls: _ls = size; _cam()
-const HAND := "ha_l"; var _ls := Vector2.ZERO; var parts := []; var picked := false
+var _ls := Vector2.ZERO; var parts := []; var picked := false
 ## What the barber wants for what is in the mirror, and how many days he would rather you came back in.
 func wait() -> int:
 	var d := 0

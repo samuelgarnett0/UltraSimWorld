@@ -377,8 +377,8 @@ func _spend(n: int) -> float:
 func t_stand() -> void: ## standing still must not cost more and more
 	Engine.time_scale = 1.0; await street(); await wait(3.0); var b := w.town.backs; var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m0 := b.get_child_count(); var t0 := Performance.get_monitor(Performance.MEMORY_STATIC); await wait(30.0)
 	var m1 := b.get_child_count(); var live := 0; for k in b.cells: if b.cells[k].mi != null: live += 1
-	for q in b.get_children(): if q.has_meta("shut"): m1 -= 1 # window leaves hang on their own
-	print("LOG thirty seconds on one spot: patches built %d -> %d (%d wanted), nodes %d -> %d, memory %.1f -> %.1f MB" % [m0, m1, live, n0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), t0 / 1e6, Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6]); ok(m1 <= live + 2, "each patch of back gardens is built once", [m1, live])
+	for q in b.get_children(): if q.has_meta("shut") or q.has_meta("pane"): m1 -= 1 # window leaves and the dark behind them hang on their own
+	print("LOG thirty seconds on one spot: patches built %d -> %d (%d wanted), nodes %d -> %d, memory %.1f -> %.1f MB" % [m0, m1, live, n0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), t0 / 1e6, Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6]); ok(b.get_child_count() <= m0 + 2, "and nothing is added while he stands there", [m0, b.get_child_count()]); ok(m1 <= live + 2, "each patch of back gardens is built once", [m1, live])
 func t_rest() -> void: ## the phone eases off when nobody would notice, and wakes the moment it is touched
 	Engine.time_scale = 1.0; await street(); await wait(1.0); var P := Pace.me; G.settings.fps = 60; G.settings.cool = true; P.still = 0.0; ok(P.rate() == 60, "sixty in play", P.rate())
 	P.still = 20.0; ok(P.rate() == 30, "thirty when nobody has touched it for a while", P.rate()); UI.pad.move = Vector2(0, -1); ok(P.rate() == 60, "sixty again with a thumb on the stick", P.rate()); UI.pad.move = Vector2.ZERO
@@ -1815,3 +1815,28 @@ func t_kit() -> void: ## uniforms, pyjamas and washing
 	Outfit.put("own"); G.s.worn.dirt.own = 80.0; G.s.worn.dirt.work = 70.0; await w.go_in("launderette", w.town.places.launderette, 0, -1, false, false); var c0: float = G.s.cash; UI.auto = [1]; await w.acts.run("wash", null); UI.auto = []; ok(Outfit.dirt("own") < 5.0 and Outfit.dirt("work") == 0.0 and G.s.cash < c0, "launderette does the lot", [G.s.worn.dirt, G.s.cash])
 	ok(w.inside.pts.any(func(p): return str(p.act).begins_with("wash")), "a machine to walk up to"); await w.go_out(); ok(DB.FURN.has("td_new") and Street.raw("rooms", "td_new") != null, "a dryer to buy")
 	G.s.day = 1; G.s.min = 540.0; G.s.job.worked = -1; G.s.needs.energy = 80.0; UI.auto = [.8, 0, 0, 0, 0]; await w.acts.work("retail"); UI.auto = []; ok(Outfit.on() == "own" and Outfit.dirt("work") > 5.0, "changed after the shift", G.s.worn)
+
+## Where the lowest corner of each shoe or foot ends up while standing: [right, left], and the lowest of the front of it, in metres above the floor
+func _soles(h: Hero) -> Array:
+	var o := [9.0, 9.0, 9.0, 9.0]; var sk := h.skel; var inv := h.global_transform.affine_inverse()
+	for mi: MeshInstance3D in [h.low]:
+		if mi == null or not mi.visible: continue
+		var M := []; for i in mi.skin.get_bind_count(): M.append(inv * sk.global_transform * sk.get_bone_global_pose(i if mi.skin.get_bind_bone(i) < 0 else mi.skin.get_bind_bone(i)) * mi.skin.get_bind_pose(i))
+		for s in mi.mesh.get_surface_count():
+			var a: Array = mi.mesh.surface_get_arrays(s); var V: PackedVector3Array = a[0]; var B: PackedInt32Array = a[Mesh.ARRAY_BONES]; var W: PackedFloat32Array = a[Mesh.ARRAY_WEIGHTS]
+			for i in V.size():
+				if V[i].y > .12: continue
+				var q := Vector3.ZERO; for j in 4: if W[i * 4 + j] > 0.0: q += (M[B[i * 4 + j]] * V[i]) * W[i * 4 + j]
+				var c := 0 if V[i].x > 0.0 else 1; o[c] = minf(o[c], q.y); if V[i].z < -.10: o[2 + c] = minf(o[2 + c], q.y)
+	return o.map(func(e): return snappedf(e, .001))
+func t_soles() -> void: ## nobody's toes are under the floor
+	w.start(false); G.become(1); w.player.dress(); await wait(.3); var h: Hero = w.player.h; w.set_process(false); w.player.set_physics_process(false); w.player.velocity = Vector3.ZERO
+	for i in Look.FIT.trainers.size():
+		if Look.FIT.trainers[i].size() < 5: continue
+		G.s.look.fit.trainers = i; w.player.dress(); await wait(.15); var r := {}
+		for c in ["idle", "idle2", "nails"]: h.play(c, 1.0, true); await wait(.9); r[c] = _soles(h)
+		print("LOG sole ", Look.FIT.trainers[i][0], " lift ", snappedf(h.lift, .001), " ", r); for c in r: ok(r[c].min() > -.008, "%s: above the floor in %s" % [Look.FIT.trainers[i][0], c], r[c])
+	w.set_process(true); w.player.set_physics_process(true)
+	for k in ["nails", "clothes", "barber"]:
+		var e: Dictionary = w.town.places[k] if w.town.places.has(k) else w.town.shops.filter(func(q): return q.k == k)[0]
+		await w.go_in(k, e, int(e.get("n", 0)), -1, false, false); w.player.position = World.IN + Vector3(.4, .1, 1.2); await wait(.8); ok(absf(w.player.global_position.y - World.IN.y) < .006, "stands on the floor, not in it: " + k, w.player.global_position.y - World.IN.y); await w.go_out()
