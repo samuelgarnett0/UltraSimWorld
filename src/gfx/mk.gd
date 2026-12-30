@@ -95,12 +95,16 @@ func tri_out(a: Vector3, b: Vector3, c: Vector3, n: Vector3, col: Color) -> void
 	if (b - a).cross(c - a).dot(n) > 0.0: tri(a, b, c, col)
 	else: tri(a, c, b, col)
 
-func ball(c: Vector3, r: Vector3, col: Color, n := 10, m := 7) -> void:
-	var rings := []
+func ball(c: Vector3, r: Vector3, col: Color, n := 10, m := 7) -> void: ## round all the way over, poles and all
+	var i0 := V.size(); r = r.max(Vector3.ONE * .0002)
 	for i in m + 1:
-		var a := PI * i / m
-		rings.append({c = c + Vector3(0, -cos(a) * r.y, 0), rx = maxf(sin(a) * r.x, 0.0001), rz = maxf(sin(a) * r.z, 0.0001)})
-	loft(rings, n, func(_i, _j): return col)
+		var a := PI * i / m; var y := -cos(a); var q := sin(a) if i > 0 and i < m else 0.0
+		for j in n + 1:
+			var e := TAU * j / n; var d := Vector3(cos(e) * q, y, sin(e) * q); vert(c + d * r, d / r, col, Vector2(float(j) / n, 1.0 - float(i) / m))
+	for i in m: for j in n:
+		var k := i0 + i * (n + 1) + j; var u := k + n + 1
+		if i > 0: I.append_array([k, k + 1, u])
+		if i < m - 1: I.append_array([k + 1, u + 1, u])
 
 ## rings: [{c, rx, rz, e(superellipse), b, b2, w, u, v}] ; colf(ring, seg)->Color, null alpha skips quad.
 func loft(rings: Array, n: int, colf: Callable, uvf := Callable()) -> void:

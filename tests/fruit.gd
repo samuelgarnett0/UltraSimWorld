@@ -4,7 +4,7 @@ func _ready() -> void:
 	for i in 3: await get_tree().process_frame
 	G.s.cash = 1240.0; G.s.dirty = 300.0; var i := 0
 	for k in OS.get_environment("KEY").split(","):
-		RenderingServer.render_loop_enabled = false; var f = await call("table" if k.begins_with("@") else "one", k); RenderingServer.render_loop_enabled = true; for j in 2: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = false; var f = await call("table" if k.begins_with("@") else ("booth" if k.begins_with("+") else "one"), k); RenderingServer.render_loop_enabled = true; for j in 2: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("res://shots/slot%s_%d.jpg" % [OS.get_environment("SUF"), i], .92); print("LOG ", k); UI._close(f); i += 1
 	get_tree().quit()
 ## KEY=@blackjack:play  : the tables. States: bet, play, spin, end
@@ -54,3 +54,12 @@ func digi(f: Digi, st: String) -> void:
 		"quiz": if st == "play": f.go(); for i in 8: await get_tree().process_frame
 	if f.id == "vroul": f.past = [7, 0, 26, 32, 5, 11, 30]; f.go(); for i in 330: await get_tree().process_frame
 	for i in 12: await get_tree().process_frame
+
+## KEY=+pusher:play:200  : stood at a machine in the amusements, that many frames into a go
+func booth(k: String) -> Booth:
+	var q := k.substr(1).split(":"); var f := Booth.make(q[0]); G.s.tix = 120; UI._open(f); f.setup(); f.R.seed = 4; var n := int(q[2]) if q.size() > 2 else 120
+	if q.size() > 1 and q[1] != "idle": f._go()
+	for i in n:
+		if f.has_method("demo") and q.size() > 1 and q[1] != "idle": f.call("demo", i)
+		await get_tree().process_frame
+	return f
