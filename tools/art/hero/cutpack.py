@@ -43,21 +43,28 @@ def chains(c, l, o):
     hi = float(o['V'][:, 1].max())
     if hi > .286: H.append(dict(az=None, up=1, p=[[0, .238, .005], [0, max(hi, .300), .005]]))
     if (G == 1).any():
-        m = G == 1; n = 1 if l == 0 else (3 if l == 1 else 6); pts = [Sp[m & (np.abs(t - v) < .5 / n * .5 + .02)].mean(0).tolist() for v in np.linspace(.04 if l else .10, .98, n + 1)]; H.append(dict(az=None, tail=1, p=pts))
+        m = G == 1; n = (1 if l == 0 else (3 if l == 1 else 6)) if c != 15 else (5, 8, 10)[l]; pts = [Sp[m & (np.abs(t - v) < .5 / n * .5 + .02)].mean(0).tolist() for v in np.linspace(.04 if l else .10, .98, n + 1)]; H.append(dict(az=None, tail=1, p=pts))
     return H
+def down(p, q): # how many links down the chain each point sits
+    best = np.full(len(q), 9e9); u = np.zeros(len(q))
+    for j in range(len(p) - 1): a, b = p[j], p[j + 1] - p[j]; k = np.clip(((q - a) @ b) / (b @ b), 0, 1); d = ((q - a - k[:, None] * b) ** 2).sum(1); g = d < best; best[g] = d[g]; u[g] = j + k[g]
+    return u
 def bind(o, H):
     n = len(o['V']); Sp, G, t = o['S'].astype(float), o['G'], o['C'][:, 2]; first = []; k = 1
     for h in H: first.append(k); k += len(h['p']) - 1
     W = np.zeros((n, k)); y = Sp[:, 1]; az = (o['Z'].astype(float) + 180) % 360 - 180; f_ = np.abs(az) < SPLIT; az = np.where(f_, np.clip(az, -78, 78), np.where(az > 0, np.maximum(az, 98), np.minimum(az, -98))) # nothing is shared across the shoulder
     def along(h, f0, u, w): # u in links from the first joint
         m = len(h['p']) - 1; u = np.clip(u, 0, m - 1e-6)
+        if m > 3: # a long one bends smoothly: every point shares its two nearest links
+            for j in range(m): d = u - (j + .5); W[:, f0 + j] += w * np.clip(1 - np.where(((j == 0) & (d < 0)) | ((j == m - 1) & (d > 0)), 0, np.abs(d)), 0, 1)
+            return
         for j in range(m): W[:, f0 + j] += w * np.clip(np.minimum((u - j) / .30 + .5 if j else 9, (j + 1 - u) / .30 + .5 if j < m - 1 else 9), 0, 1)
     A = [h['az'] for h in H if h['az'] is not None]; na = len(A)
     for i in range(na):
         a, b0, b1 = A[i], A[i - 1], A[(i + 1) % na]; d = (az - a + 180) % 360 - 180; gl = (a - b0) % 360; gr = (b1 - a) % 360; w = np.where(d < 0, 1 + d / gl, 1 - d / gr).clip(0, 1); w = w * w * (3 - 2 * w); p = np.array(H[i]['p']); u = (p[0, 1] - y) / (p[0, 1] - p[-1, 1]) * (len(p) - 1); along(H[i], first[i], u, w * ss(-.25, .30, u * (p[0, 1] - p[-1, 1]) / (len(p) - 1) / .046) * ((G == 0) & (o['C'][:, 3] > .01)))
     for h, f0 in zip(H, first):
         if h.get('up'): w = ss(.262, .305, y) * (G == 0) * (o['C'][:, 3] > .01) * ss(.3, 1, t); W *= (1 - w)[:, None]; along(h, f0, np.zeros(n), w)
-        if h.get('tail'): m = G == 1; W[m] = 0; along(h, f0, np.clip((t - .04) / .94, 0, 1) * (len(h['p']) - 1), m * ss(.0, .08, t))
+        if h.get('tail'): m = G == 1; W[m] = 0; along(h, f0, down(np.array(h['p']), Sp), m * ss(.0, .08, np.where(o['C'][:, 2] > 0, t, 0)) if len(h['p']) < 5 else m * 1.)
     if k < 4: W = np.c_[W, np.zeros((n, 4 - k))]
     s = W[:, 1:].sum(1); over = np.maximum(s, 1); W[:, 1:] /= over[:, None]; W[:, 0] = 1 - W[:, 1:].sum(1); i = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, i, 1); w /= w.sum(1, keepdims=True); return i.astype('i4'), w
 half = lambda a, q: (np.round(np.asarray(a, float) * q) / q).astype('<f2')

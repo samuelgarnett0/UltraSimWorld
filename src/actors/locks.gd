@@ -25,6 +25,8 @@ var _far := PackedFloat32Array() # as far as it may stray
 var _pos := PackedVector3Array()
 var _vel := PackedVector3Array()
 var _bone := PackedInt32Array() # the link that ends at this bead
+var _long := PackedByteArray() # part of a long lock: hangs like rope with a little spring in it, rather than being held to a shape
+var _bend := PackedFloat32Array() # how much of its own bend it takes back in a second, by how near the root
 var _near := [] # per bead: how close it already sits to each thing it can bump into
 var _was := Transform3D()
 var _hv := Vector3.ZERO
@@ -72,12 +74,13 @@ func wear(k: String) -> Dictionary:
 	if d.is_empty() or cut == k: return d
 	cut = k; mesh = d.mesh if fine else d.play; shade.mesh = d.cast; links = maxi(1, d.links)
 	if not _rid.is_valid(): _rid = RenderingServer.skeleton_create()
-	RenderingServer.skeleton_allocate_data(_rid, links); _par.clear(); _home.clear(); _len.clear(); _w.clear(); _far.clear(); _bone.clear(); _near = []; var b := 1
+	RenderingServer.skeleton_allocate_data(_rid, links); _par.clear(); _home.clear(); _len.clear(); _w.clear(); _far.clear(); _bone.clear(); _long.clear(); _bend.clear(); _near = []; var b := 1
 	for c in d.chains:
-		var down := 0.0; var kind: String = c.kind
+		var down := 0.0; var kind: String = c.kind; var all := 0.0
+		for i in range(1, c.p.size()): all += Vector3(c.p[i][0], c.p[i][1], c.p[i][2]).distance_to(Vector3(c.p[i - 1][0], c.p[i - 1][1], c.p[i - 1][2]))
 		for i in c.p.size():
 			var p := Vector3(c.p[i][0], c.p[i][1], c.p[i][2]); _home.append(p); _par.append(_home.size() - 2 if i > 0 else -1); var l := 0.0 if i == 0 else p.distance_to(_home[_home.size() - 2]); down += l; _len.append(l); _bone.append(b if i > 0 else 0); if i > 0: b += 1
-			var L := maxf(down, .02); _w.append(minf(30.0, sqrt(9.8 / L + pow((1.15 if kind == "front" else .95) / L, 2.0))) * (1.25 if kind == "up" else 1.0)); _far.append((.30 if kind == "front" else .42) * L + .22 * L * smoothstep(.10, .30, L)); var nr := PackedFloat32Array()
+			_long.append(1 if all > .16 else 0); _bend.append(lerpf(30.0, 5.5 if kind == "tail" else 7.0, smoothstep(.0, .55, down / maxf(all, .01)))); var L := maxf(down, .02); _w.append(minf(30.0, sqrt(9.8 / L + pow((1.15 if kind == "front" else .95) / L, 2.0))) * (1.25 if kind == "up" else 1.0)); _far.append((.30 if kind == "front" else .42) * L + .22 * L * smoothstep(.10, .30, L)); var nr := PackedFloat32Array()
 			for r in rods: nr.append(minf(r[3], _gap(p, r[1], r[2]) - .001))
 			_near.append(nr)
 	_tou.resize(_home.size()); _down.resize(_home.size()); var rr := RandomNumberGenerator.new(); rr.seed = hash(k); var way := Vector3.ZERO
@@ -128,21 +131,34 @@ func step(dt: float) -> void:
 		var tip := (now.basis.orthonormalized() * Vector3(0, -1, 0)); var pull := (Vector3(0, -1, 0) - tip) * 9.8 * .8 # upright, the cut already hangs as it should; only a tilted head adds weight
 		var wind := Vector3.ZERO if inside else gust * (.55 + .45 * sin(_t * 1.7) * sin(_t * .63 + 1.0)); var air := hv * .86 + wind; var A := []; var B := []; var fl := sin(_t * 9.0) * .16 * minf(1.0, (hv - wind).length() * .25)
 		for i in rods.size(): var bx := g * skel.get_bone_global_pose(_rb[i]) * skel.get_bone_global_rest(_rb[i]).affine_inverse(); A.append(bx * (rods[i][1] as Vector3)); B.append(bx * (rods[i][2] as Vector3))
+		var drag := exp(-(5.5 + 3.0 * _wet) * h); var blow := hv * .60 + wind * .7; var fall := Vector3(0, -9.8, 0) * h; var hb := now.basis.orthonormalized()
 		for s in k:
 			var x := _was.interpolate_with(now, float(s + 1) / k)
 			for i in n:
 				var to := x * _aim[i]; var p := _par[i]
 				if p < 0: _pos[i] = to; continue
+				if _long[i]: # a rope of beads: weight, air, and a pull back to the angle it was cut at to the link above
+					var o0 := _pos[i]; var pp := _par[p]; var top := _pos[p]; var rest := (_aim[i] - _aim[p]); var want: Vector3 = hb * rest
+					if pp >= 0: want = Quaternion((hb * (_aim[p] - _aim[pp])).normalized(), (top - _pos[pp]).normalized()) * want
+					var v0 := blow + (_vel[i] + fall - blow) * drag + Vector3(fl, 0, -fl) * h * 5.0; var q0 := o0 + v0 * h; q0 = q0.lerp(top + want * sc, 1.0 - exp(-_bend[i] / maxf(.2, give) * h * (4.0 if pp < 0 else 1.0))); var free := q0; q0 = top + (q0 - top).normalized() * _len[i] * sc; q0 = _turn(q0 - top, want, .55 if pp < 0 else .30) * _len[i] * sc + top; q0 = _out(q0, _near[i], A, B, sc); q0 = top + (q0 - top).normalized() * _len[i] * sc
+					_pos[i] = q0; _vel[i] = ((q0 - o0) / h).limit_length(9.0 + hv.length()); if pp >= 0: _vel[p] -= (q0 - free) * (.88 / h) * .5 # the pull of the link below goes back up, or it would whip
+					continue
 				var w := _w[i] / sqrt(maxf(.2, give)); var v := _vel[i]; var old := _pos[i]; var c := w * .95; v += ((to - old) * w * w + pull) * h; v = air + (v - air) * exp(-c * h) + Vector3(fl, 0, -fl) * h * 9.0; var q := old + v * h
 				var off := q - to; var far := _far[i] * sc * give; if off.length_squared() > far * far: q = to + off.normalized() * far
 				var P := _pos[p]; q = P + (q - P).normalized() * _len[i] * sc; var nr: PackedFloat32Array = _near[i]
-				for j in A.size():
-					var r := nr[j] * sc
-					if r <= .004: continue
-					var a: Vector3 = A[j]; var ab: Vector3 = B[j] - a; var u := 0.0 if ab.length_squared() < 1e-7 else clampf((q - a).dot(ab) / ab.length_squared(), 0.0, 1.0); var m := a + ab * u; var e := q - m; var el := e.length()
-					if el < r: q = m + (e / el if el > .0001 else Vector3.UP) * r
+				q = _out(q, nr, A, B, sc)
 				_pos[i] = q; _vel[i] = ((q - old) / h).limit_length(14.0)
 	_was = now; _pose()
+static func _turn(v: Vector3, w: Vector3, most: float) -> Vector3: ## v's direction, brought to within so many radians of w: hair bends, it does not fold
+	var a := v.normalized(); var b := w.normalized(); var g := a.angle_to(b)
+	return a if g <= most else b.slerp(a, most / g).normalized()
+static func _out(q: Vector3, nr: PackedFloat32Array, A: Array, B: Array, sc: float) -> Vector3: ## pushed clear of head, neck, chest and shoulders
+	for j in A.size():
+		var r := nr[j] * sc
+		if r <= .004: continue
+		var a: Vector3 = A[j]; var ab: Vector3 = B[j] - a; var u := 0.0 if ab.length_squared() < 1e-7 else clampf((q - a).dot(ab) / ab.length_squared(), 0.0, 1.0); var m := a + ab * u; var e := q - m; var el := e.length()
+		if el < r: q = m + (e / el if el > .0001 else Vector3.UP) * r
+	return q
 
 ## Turn each link from where it was cut to where it is now.
 func _pose() -> void:
