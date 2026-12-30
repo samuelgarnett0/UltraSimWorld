@@ -8,7 +8,7 @@
 - [x] Brick phone grip low on the phone · [x] into bed, phone in bed, then sleep · [x] bike: button name, faster, steering before leaning · [x] garden jobs differ
 - [ ] Full control in shops, tap people and shelves · [ ] controller support with automatic targets · [x] crouch anywhere · [x] leave by door or window whichever way in · [x] carried things seen on him
 ## 3 Screen and phones
-- [x] Minimap top left, tilted 3D, zoomed out, long press zoom, cash and date line, compass option, matches the phone · [x] shop menus · [x] six phones, battery, saver mode, plain settings · [ ] the extra apps when flat
+- [x] Minimap top left, tilted 3D, zoomed out, long press zoom, cash and date line, compass option, matches the phone · [x] shop menus · [x] six phones, battery, saver mode, plain settings · [x] bus times, job board, scores and tables, art shop when flat
 ## 4 Look of things
 - [ ] Own texture for every item on shelves · [ ] bottles with moving liquid · [x] aisle signs · Outside art: show sources and options first, always
 ## 5 People
@@ -47,3 +47,11 @@
 - [x] Walking in through your own front door: a prompt to get changed (pyjamas, normal clothes); the same prompt on getting out of the shower
 - [x] Pyjamas for both leads
 - [x] Clothes get dirty and need washing: at a launderette, or at home with a washing machine and a dryer (white goods or second-hand shops)
+
+## Done after 0.0.23
+- [x] Football, rugby, cricket and eSports leagues with real fixtures, live scores and tables; call the results; bet on matches at the bookies; Ball Knowledge skill
+- [x] The easel: block in a view of the town (eight of them), or paint freehand; sell online, or to Cordelia at the gallery; Art skill
+- [x] Agency shifts: three a day, one can be covered
+- [x] Feet stand on the floor, not 2 cm into it
+- [ ] Hang your own paintings at home; sell them at a stall
+- [ ] Play the sports yourself, with kit; music, singing and comedy; gigs

@@ -3,7 +3,7 @@ extends RefCounted
 ## Static game data. Mechanics read these tables directly, so the skill guide can never disagree with the game.
 
 const SKILLS := {
-	academics = ["Academics", "mind", "19d3c5"], tech = ["Tech", "mind", "3f9bff"], business = ["Business", "mind", "ffe11a"], law = ["Law", "mind", "c9a0ff"], charisma = ["Charisma", "mind", "ff9ecb"], medicine = ["Medicine", "mind", "7bffd0"],
+	academics = ["Academics", "mind", "19d3c5"], tech = ["Tech", "mind", "3f9bff"], business = ["Business", "mind", "ffe11a"], law = ["Law", "mind", "c9a0ff"], charisma = ["Charisma", "mind", "ff9ecb"], medicine = ["Medicine", "mind", "7bffd0"], art = ["Art", "mind", "c25a82"], ball = ["Ball Knowledge", "mind", "6fae4b"],
 	repair = ["Repair", "body", "d9a35c"], fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], fishing = ["Fishing", "body", "4fb3d9"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
 	brawling = ["Brawling", "street", "ff4f5e"], weapons = ["Weapons", "street", "ff2f6d"], pickpocket = ["Pickpocketing", "street", "ff7ab0"], burglary = ["Burglary", "street", "9a6bff"], dealing = ["Dealing", "street", "5fd35f"], holdups = ["Hold-ups", "street", "ff3b3b"], stealth = ["Stealth", "street", "7a86c8"]}
 
@@ -14,6 +14,8 @@ const UNLOCKS := {
 	law = [[1, "Know your rights: 1% shorter sentences per level"], [15, "Clerk jobs at Pike & Daughters"], [40, "Solicitor"], [60, "Partner"]],
 	charisma = [[1, "Chat to anyone"], [10, "Haggle: 5% better prices"], [25, "Haggle: 10% better prices"], [40, "Talk your way out of 1-star trouble"]],
 	medicine = [[1, "Porter at Weymouth General"], [15, "Nurse"], [40, "Doctor"], [65, "Consultant"]],
+	art = [[1, "Easel: the seafront"], [3, "Cordelia will look at your work"], [10, "A fourth place in your online shop"], [16, "Every view in town"], [30, "Collectors know your name"]],
+	ball = [[1, "Scores, tables and calling results"], [5, "You can tell who looks the better side"], [20, "You can put a number on it"]],
 	repair = [[1, "Take things apart"], [4, "Mend a telly"], [10, "Good as new: mended things are worth more"]],
 	fitness = [[1, "Sprint"], [10, "+20% stamina"], [25, "+40% stamina"], [40, "Outrun most coppers"]],
 	strength = [[1, "Lift weights"], [10, "+10% melee damage"], [30, "+30% melee damage"], [50, "+50% melee damage"]],

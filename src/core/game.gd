@@ -95,7 +95,7 @@ func _new_day() -> void:
 	for k in s.biz:
 		var r := biz_day(k); rep.lines.append([Trades.deal(k).get("name", k), r.profit]); s.bank += r.profit
 		if r.clean > 0: rep.lines.append(["Laundered through " + Trades.deal(k).get("name", k), r.clean]); s.bank += r.clean; s.dirty -= r.clean; s.stats.laundered += r.clean
-	Side.day(rep)
+	Side.day(rep); Easel.day(rep); League.settle_calls()
 	if weekday() == 0: # weekly bills on Monday
 		if s.home < 0: Bills.rent(rep)
 		Bills.run(rep)

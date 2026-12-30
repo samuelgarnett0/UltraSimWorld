@@ -1026,6 +1026,10 @@ func s_apps(w: World) -> void:
 	match q[2]:
 		"bills": _tap(w, "BILLS")
 		"battery": _tap(w, "BATTERY")
+		"home", "GULL LINE", "SHIFTWORK", "FULL TIME", "WALLFLOWER", "APP STORE":
+			G.s.apps = ["bus", "shift", "ball", "wall"]; Easel.finish("view", 3, .85, ""); Easel.finish("view", 0, .6, ""); G.s.art[0].ask = 21.0; G.s.min = 960.0; G.s.day = 5
+			if q[2] == "home": Phone.open(w.acts)
+			else: _tap(w, q[2])
 		"dead": Phone.open(w.acts)
 		"shop": await w.go_in("phones", w.town.shops.filter(func(e): return e.k == "phones")[0], 0, -1, false, false); w.acts.run("phoneshop", null)
 		"camp": await w.go_in("camping", w.town.shops.filter(func(e): return e.k == "camping")[0], 0, -1, false, false); w.acts.run("buy:camping", null)
@@ -1040,3 +1044,41 @@ func s_change(w: World) -> void:
 	if q[2] == "0": Outfit.change(w, "Home", "Shoes off. Do you want to get changed?")
 	elif q[2] == "1": Outfit.change(w, "Clean", "Dry, more or less. What are you putting on?")
 	for i in 50: await get_tree().process_frame
+func s_view(w: World) -> void: # a view with nobody in the way, for painting from. KEY: x,z,yaw,hour,height,pitch
+	var q := OS.get_environment("KEY").split_floats(","); w.start(false); w.place(Vector3(q[0], 0, q[1])); G.s.min = q[3] * 60.0; UI.hud.visible = false; w.player.visible = false
+	RenderingServer.render_loop_enabled = false # quicker: only the last few frames are drawn, clocked by --fixed-fps
+	for i in 50: await get_tree().process_frame
+	for c in UI.get_children(): if c is CanvasLayer or c is Control: c.visible = false
+	w.player.visible = false; w.cam_over = [Transform3D(Basis.from_euler(Vector3(deg_to_rad(q[5]), deg_to_rad(q[2]), 0)), Vector3(q[0], Hill.at(q[0], q[1]) + q[4], q[1])), 52.0]
+	for i in 30: await get_tree().process_frame
+	RenderingServer.render_loop_enabled = true
+	for i in 10: await get_tree().process_frame
+func s_easel(w: World) -> void: # KEY: view,n or free,0 or wall,0
+	var q := OS.get_environment("KEY").split(","); w.start(false); UI.hud.visible = false; await get_tree().process_frame
+	if q[0] == "wall":
+		G.s.xp.art = G.xp_for(12); for i in 3: Easel.finish("view", [3, 0, 6][i], .85, "")
+		G.s.art[2].ask = 96.0; Easel.gallery(); for i in 40: await get_tree().process_frame
+		return
+	var e := Easel.new(); e.mode = q[0]; e.nth = int(q[1]); e.set_meta("covers", true); UI._open(e); e.start()
+	if q[0] == "free": draw(true)
+	if q[0] == "free" and q[1] == "1": e.ink.lim = 400
+	for i in 80: await get_tree().process_frame
+	if q[0] == "view":
+		e.set_process(false); e.bugs = [{p = Vector2(26, 24), v = Vector2(9, 3), w = 0.0}, {p = Vector2(44, 60), v = Vector2(-8, 5), w = 2.0}]; e.dir = Vector2.UP; e.at = Vector2(70, 83); for i in 84: e._tick()
+		e.at = Vector2(0, 40); e.dir = Vector2.RIGHT; for i in 24: e._tick()
+		e.dir = Vector2.UP; for i in 9: e._tick()
+		e.light = 61.0; e.t = 5.0; e.queue_redraw()
+	else:
+		var r := e._canvas(); var rn := RandomNumberGenerator.new(); rn.seed = 3
+		var go := func(c: int, sh: int, tl: int, wd: float, pts: Array) -> void:
+			e.col = Color(Easel.PAL[c]); e.shade = sh; e.tool = tl; e.width = wd; e._dab(r.position + (pts[0] as Vector2) * r.size, true)
+			for k in range(1, pts.size()):
+				for z in 12: e._dab(r.position + (pts[k - 1] as Vector2).lerp(pts[k], (z + 1) / 12.0) * r.size, false)
+			e.cur = []; e.ink.flatten(); await get_tree().process_frame; await get_tree().process_frame
+		for i in 9: await go.call(11, 2 - i / 4, 1, 64.0, [Vector2(.03, .04 + i * .065), Vector2(.5, .05 + i * .065), Vector2(.97, .03 + i * .065)])
+		for i in 4: await go.call(12, -i / 2, 1, 64.0, [Vector2(.02, .62 + i * .06), Vector2(.98, .62 + i * .06)])
+		for i in 4: await go.call(8, 1 - i / 2, 1, 64.0, [Vector2(.02, .82 + i * .05), Vector2(.5, .81 + i * .05), Vector2(.98, .83 + i * .05)])
+		await go.call(8, 1, 0, 64.0, [Vector2(.78, .2), Vector2(.782, .2)]); await go.call(6, 0, 0, 26.0, [Vector2(.3, .62), Vector2(.36, .66), Vector2(.48, .66), Vector2(.53, .62)]); await go.call(0, 0, 3, 64.0, [Vector2(.41, .6), Vector2(.41, .36)]); await go.call(0, 0, 3, 64.0, [Vector2(.45, .6), Vector2(.43, .4)]); await go.call(3, 0, 0, 9.0, [Vector2(.4, .64), Vector2(.4, .3)])
+		for i in 7: await go.call(0, 0, 2, 64.0, [Vector2(.12 + i * .05, .16 + .02 * sin(i)), Vector2(.15 + i * .05, .16)])
+		print("LOG marks ", e.ink.n, " strokes held ", e.ink.get_child_count(), " of ", e.strokes.size()); e.t = 9.0
+	for i in 12: await get_tree().process_frame

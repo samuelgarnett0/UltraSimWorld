@@ -188,6 +188,21 @@ func _faces() -> void: # a driver, and a few people who got on earlier
 	else: for i in range(1, crew.size()): crew[i].visible = randf() < .8
 
 # ------------------------------------------------------------ you, getting on
+func nearby() -> int: ## the stop he'd walk to
+	var p := w.outside_pos(); var b0 := -1
+	for i in stops.size(): if b0 < 0 or (stops[i].p as Vector3).distance_to(p) < (stops[b0].p as Vector3).distance_to(p): b0 = i
+	return b0
+func next_word() -> String:
+	var i := nearby(); if i < 0: return ""
+	var l := times(i, 1); return "%s at %s" % [stops[i].nm, hm(l[0])] if not l.is_empty() else "No more tonight"
+func app() -> void: ## the whole timetable, nearest stop first; tap one to be walked to it
+	while true:
+		var p := w.outside_pos(); var ks := range(stops.size()); ks.sort_custom(func(x, y): return (stops[x].p as Vector3).distance_to(p) < (stops[y].p as Vector3).distance_to(p))
+		var it := ks.map(func(i): var l := times(i, 3); return {t = (stops[i].nm as String).to_upper(), right = hm(l[0]) if not l.is_empty() else "", sub = ("%d min walk. " % maxi(1, roundi((stops[i].p as Vector3).distance_to(p) / 80.0))) + ("Then %s" % ", ".join(l.slice(1).map(func(m): return hm(m))) if l.size() > 1 else "Nothing more tonight"), hot = UI.ACID})
+		var late := not runs(G.s.min + 60.0, int(G.s.day)); var j := await UI.menu("Gull Line", it, {hue = UI.BLUE, sub = "The Town Loop, %s a ride. %s" % [G.gbp(FARE), "Last buses about now. After that it's a walk home in the dark" if late and G.h() > 21.0 else "Half-hourly by day, hourly after seven"]}); if j < 0: return
+		var i: int = ks[j]; var o := await UI.menu(stops[i].nm, [{t = "TAKE ME THERE", sub = "Mark it on the map"}, {t = "SEE THE ROUTE", sub = "%d stops round the town" % stops.size()}], {hue = UI.BLUE, w = .5, sub = "Next: %s" % ", ".join(times(i, 5).map(func(m): return hm(m)))})
+		if o == 0: G.s.flags.wp = [stops[i].p.x, stops[i].p.z]; G.s.flags.gps = "own"; UI.toast("Marked on your map.", UI.TEAL); return
+		elif o == 1: await MapView.pick(w, stops, i, true)
 func stop_menu(i: int) -> void: ## the timetable on the post
 	var q: Dictionary = stops[i]; var l := times(i, 4)
 	if l.is_empty(): await UI.note(q.nm, "No more buses tonight. The first one in the morning is at %s." % hm(360.0 + float(i * 7 % 30)), UI.BLUE); return

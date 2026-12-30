@@ -178,6 +178,7 @@ func open_wipe(d := .42) -> void:
 
 func _open(node: Control) -> void:
 	if Handset.on and node != Handset.on and Handset.on.visible and node.has_meta("covers"): Handset.on.visible = false; node.set_meta("under", true)
+	if node.has_meta("covers") and not hush: shush(); node.set_meta("held", true) # gossip waits behind anything that fills the screen
 	depth += 1; node.set_anchors_preset(Control.PRESET_FULL_RECT); menus.add_child(node); hud.visible = false; node.set_meta("sz", size())
 	if not node.has_method("_place"): node.resized.connect(_refit.bind(node))
 func _refit(node: Control) -> void: ## folding or unfolding mid-menu: stretch loose widgets to the new shape
@@ -192,6 +193,7 @@ func _refit(node: Control) -> void: ## folding or unfolding mid-menu: stretch lo
 		elif low: c.position.y += node.size.y - o.y # keep its distance from the bottom edge
 func _close(node: Control) -> void:
 	if node.has_meta("under") and Handset.on: Handset.on.visible = true
+	if node.has_meta("held"): unhush()
 	depth -= 1; node.queue_free(); if depth <= 0: depth = 0; hud.visible = G.world != null and G.world.live; pad.reset()
 
 # ------------------------------------------------------------ menus

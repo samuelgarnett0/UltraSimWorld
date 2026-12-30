@@ -375,10 +375,11 @@ func _spend(n: int) -> float:
 	for i in n: await get_tree().process_frame
 	print("LOG      wall %.2f" % ((Time.get_ticks_usec() - u) / 1000.0 / n)); return (_cpu() - c) / n
 func t_stand() -> void: ## standing still must not cost more and more
-	Engine.time_scale = 1.0; await street(); await wait(3.0); var b := w.town.backs; var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m0 := b.get_child_count(); var t0 := Performance.get_monitor(Performance.MEMORY_STATIC); await wait(30.0)
+	Engine.time_scale = 1.0; await street(); await wait(3.0); var b := w.town.backs; var n0 := Performance.get_monitor(Performance.OBJECT_NODE_COUNT); var m0 := b.get_child_count(); var live0 := 0; for k in b.cells: if b.cells[k].mi != null: live0 += 1
+	var t0 := Performance.get_monitor(Performance.MEMORY_STATIC); await wait(30.0)
 	var m1 := b.get_child_count(); var live := 0; for k in b.cells: if b.cells[k].mi != null: live += 1
 	for q in b.get_children(): if q.has_meta("shut") or q.has_meta("pane"): m1 -= 1 # window leaves and the dark behind them hang on their own
-	print("LOG thirty seconds on one spot: patches built %d -> %d (%d wanted), nodes %d -> %d, memory %.1f -> %.1f MB" % [m0, m1, live, n0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), t0 / 1e6, Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6]); ok(b.get_child_count() <= m0 + 2, "and nothing is added while he stands there", [m0, b.get_child_count()]); ok(m1 <= live + 2, "each patch of back gardens is built once", [m1, live])
+	print("LOG thirty seconds on one spot: patches built %d -> %d (%d wanted), nodes %d -> %d, memory %.1f -> %.1f MB" % [m0, m1, live, n0, Performance.get_monitor(Performance.OBJECT_NODE_COUNT), t0 / 1e6, Performance.get_monitor(Performance.MEMORY_STATIC) / 1e6]); ok(b.get_child_count() - live == m0 - live0, "and nothing but patches is added while he stands there", [m0 - live0, b.get_child_count() - live]); ok(m1 <= live + 2, "each patch of back gardens is built once", [m1, live])
 func t_rest() -> void: ## the phone eases off when nobody would notice, and wakes the moment it is touched
 	Engine.time_scale = 1.0; await street(); await wait(1.0); var P := Pace.me; G.settings.fps = 60; G.settings.cool = true; P.still = 0.0; ok(P.rate() == 60, "sixty in play", P.rate())
 	P.still = 20.0; ok(P.rate() == 30, "thirty when nobody has touched it for a while", P.rate()); UI.pad.move = Vector2(0, -1); ok(P.rate() == 60, "sixty again with a thumb on the stick", P.rate()); UI.pad.move = Vector2.ZERO
@@ -1840,3 +1841,61 @@ func t_soles() -> void: ## nobody's toes are under the floor
 	for k in ["nails", "clothes", "barber"]:
 		var e: Dictionary = w.town.places[k] if w.town.places.has(k) else w.town.shops.filter(func(q): return q.k == k)[0]
 		await w.go_in(k, e, int(e.get("n", 0)), -1, false, false); w.player.position = World.IN + Vector3(.4, .1, 1.2); await wait(.8); ok(absf(w.player.global_position.y - World.IN.y) < .006, "stands on the floor, not in it: " + k, w.player.global_position.y - World.IN.y); await w.go_out()
+func t_art() -> void: ## the easel, the gallery, the online shop
+	w.start(false); G.s.cash = 500.0; await wait(.3); ok(Easel.mine().is_empty() and Easel.unlocked() == 3, "three views to start with", Easel.unlocked())
+	for i in Easel.VIEWS.size(): ok(ResourceLoader.exists("res://assets/art/view_%d.webp" % i), "a view to paint", i)
+	Easel.finish("view", 0, .8, ""); var a: float = Easel.worth(Easel.mine()[0]); ok(a >= 5.0 and a < 30.0, "a beginner's picture is worth a beginner's price", a); G.s.xp.art = G.xp_for(40); ok(Easel.worth(Easel.mine()[0]) > a * 10.0, "and a name is worth more", Easel.worth(Easel.mine()[0])); G.s.xp.art = 0.0
+	# blocking in, square by square
+	var e := Easel.new(); e.mode = "view"; UI._open(e); e.start(); e.bugs = [{p = Vector2(20, 20), v = Vector2.ZERO, w = 0.0}]; e.set_process(false); var p0 := e.pct
+	e.at = Vector2(60, 83); e.dir = Vector2.UP; for i in 84: e._tick()
+	ok(e.trail.is_empty() and e.pct > p0 + .4, "a line right across paints the side without the fly", e.pct); ok(e.g[20 * Easel.GW + 20] == 0, "and leaves the fly's side bare"); ok(e.g[40 * Easel.GW + 90] == 1, "and the other side done")
+	e.at = Vector2(0, 40); e.dir = Vector2.RIGHT; for i in 30: e._tick()
+	ok(e.trail.size() == 31, "a wet line half way", e.trail.size()); var l0 := e.lost; e._smudge(); ok(e.lost == l0 - 1 and e.trail.is_empty() and e.g[40 * Easel.GW + 15] == 0, "a fly in the wet costs a try and the line"); ok(e.g[e._cell(e.at)] == 1, "back to somewhere solid")
+	UI._close(e); await wait(.2)
+	# freehand
+	var f := Easel.new(); f.mode = "free"; UI._open(f); f.start(); await wait(.2); ok(f.effort() == 0.0, "a blank canvas is worth nothing"); var r := f._canvas()
+	for q in 50:
+		f.col = Color(Easel.PAL[q % 8]); f._dab(r.position + Vector2(r.size.x * .05, r.size.y * (q + .5) / 50.0), true)
+		for z in 30: f._dab(r.position + Vector2(r.size.x * (.05 + z * .03), r.size.y * (q + .5) / 50.0), false)
+	ok(f.effort() > .8, "a full canvas is worth something", f.effort()); f._press("undo"); ok(f.strokes.size() == 49 and f.ink.get_child_count() == 49, "undo takes one stroke"); UI._close(f); await wait(.2)
+	# selling: cheap goes quickly, dear hardly ever
+	var n := [0, 0]
+	for k in 2:
+		for i in 200:
+			G.s.art = [{nm = "x", k = "view", v = 0, q = .8, f = "", ask = 1.0, day = 1}]; G.s.art[0].ask = Easel.worth(G.s.art[0]) * [.75, 1.6][k]; Easel.day({lines = []}); n[k] += int(Easel.mine().is_empty())
+	ok(n[0] > 120 and n[1] > 2 and n[1] < n[0] / 2, "cheap ones go, dear ones wait", n)
+	G.s.art = [{nm = "x", k = "view", v = 0, q = .9, f = "", ask = 0.0, day = 1}]; G.s.xp.art = G.xp_for(12); UI.auto = [0, 0]; var c0: float = G.s.cash; await Easel.show_her(); ok(G.s.cash > c0 and Easel.mine().is_empty(), "Cordelia pays on the spot", G.s.cash - c0); UI.auto = []
+	ok(G.s.duplicate(true).has("art") and JSON.stringify(G.s.art) != "", "pictures are saved with the game")
+	await w.go_in("gallery", w.town.shops.filter(func(q): return q.k == "gallery")[0], 0, -1, false, false); ok(w.inside.pts.any(func(q): return str(q.act) == "cordelia"), "somebody to show it to"); await w.go_out()
+func t_league() -> void: ## four leagues that agree with themselves
+	w.start(false); G.s.cash = 500.0; await wait(.3); var stated := {}
+	for k in League.S:
+		var n: int = League.S[k].teams.size(); var met := {}
+		for r in League.rounds(k):
+			var P := League.pairs(k, r); var on := {}
+			for q in P: on[q[0]] = 1; on[q[1]] = 1; met["%d-%d" % q] = int(met.get("%d-%d" % q, 0)) + 1
+			if on.size() != n: ok(false, "everybody plays once a round", [k, r, P])
+		ok(met.size() == n * (n - 1) and met.values().max() == 1, "everybody meets home and away: " + k, met.size())
+		var t := League.table(k); var pl := 0; var f := 0; var a := 0; for q in t: pl += q.p; f += q.f; a += q.a; ok(q.w + q.d + q.l == q.p, "won, drawn and lost add up")
+		ok(f == a and pl > 0, "goals for equal goals against: " + k, [f, a]); var srt := true; for i in t.size() - 1: if t[i].pts < t[i + 1].pts: srt = false
+		ok(srt, "best at the top"); ok(League.when(k, League.next(k)) > League.now() and (League.when(k, League.next(k) - 1) <= League.now()), "the next round is the next one", k)
+		var h := [0, 0, 0]; var pr := 0.0
+		for r in 60:
+			for i in n / 2: h[League.result(k, r, i).w] += 1; var q := League.result(k, r, i); ok((q.h > q.a) == (q.w == 0) and (q.h == q.a) == (q.w == 1), "the score says who won"); pr += League.chance(k, r, i)[0]
+		var all: float = 60.0 * n / 2; ok(absf(h[0] / all - pr / all) < .09, "the favourites win about as often as they should: " + k, [h, pr / all]); ok(League.S[k].draw or h[1] == 0, "no draws where there can't be")
+		stated[k] = League.result(k, League.next(k), 0)
+	# the live score climbs to the final one
+	var r := League.next("foot"); var m := League.when("foot", r); G.s.day = m / 1440; G.s.min = m % 1440 + 1.0; ok(League.live("foot") == r, "it's on"); var last := [0, 0]; var up := true
+	for i in 12: G.s.min = m % 1440 + i * 10.0; var s := League.score("foot", r, 0); if s[0] < last[0] or s[1] < last[1]: up = false
+	ok(up, "nobody's goals are taken back"); G.s.min = m % 1440 + 111.0; var z := League.result("foot", r, 0); ok(League.score("foot", r, 0) == [z.h, z.a] and League.live("foot") < 0, "and ends as it ends"); ok(z.h == stated.foot.h, "the same result whenever you look")
+	# calling and betting
+	r = League.next("foot"); G.s.calls = {"foot:%d" % r: {"0": League.result("foot", r, 0).w}}; G.s.slips = [["foot", r, 0, League.result("foot", r, 0).w, 10.0, 2.0], ["foot", r, 1, (int(League.result("foot", r, 1).w) + 1) % 3, 10.0, 2.0]]
+	var c0: float = G.s.cash; await League.collect(); ok(G.s.slips.size() == 2 and G.s.cash == c0, "nothing pays before the whistle"); m = League.when("foot", r) + 120; G.s.day = m / 1440; G.s.min = float(m % 1440); var x0: float = G.s.xp.get("ball", 0.0); League.settle_calls(); ok(G.s.xp.ball > x0 and G.s.calls.is_empty(), "a right call teaches you something")
+	await League.collect(); ok(absf(G.s.cash - c0 - 20.0) < .01 and G.s.slips.is_empty(), "the winner pays, the loser doesn't", G.s.cash - c0)
+	var ev := 0.0; for rr in 80: for i in 6: for p in 3: ev += League.chance("foot", rr, i)[p] * League.odds("foot", rr, i, p)
+	ok(ev / 1440.0 < .97 and ev / 1440.0 > .85, "the bookies keep a little", ev / 1440.0)
+	# the other new apps
+	ok(Shifts.today().size() == 3 and Shifts.today() == Shifts.today(), "three shifts, the same all day"); for q in Shifts.A: ok(DB.SKILLS.has(q[4]), "teaches a real skill", q[0])
+	G.s.day += (7 - G.weekday()) % 7 + 5; G.s.min = 540.0; G.s.needs.energy = 90.0; var b0: float = G.s.bank; UI.auto = [.8, 0, 0, 0, 0, 0]; await Shifts.cover(w, 0); UI.auto = []; ok(G.s.bank > b0 + 25.0 and int(G.s.flags.agency) == int(G.s.day), "a covered shift pays", G.s.bank - b0)
+	ok(w.buses.next_word() != "", "the nearest stop knows its bus", w.buses.next_word())
+	for q in Phone.STORE: ok(Handset.APP.has(q[1]), "an icon of its own", q[1])

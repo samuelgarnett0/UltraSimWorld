@@ -329,6 +329,6 @@ static func palette(l: Dictionary) -> PackedColorArray:
 	var shoe := Color(Look.cloth(l.shoes_col)); var acc := Color(Look.cloth(l.top_col))
 	if absf(shoe.get_luminance() - acc.get_luminance()) < .12: acc = Color("f4f1ea") if shoe.get_luminance() < .4 else Color("1a1c2c")
 	var second := Color(Look.cloth(l.top_col2))
-	if TOPS[l.top] in ["blazer", "shirt"] and second.get_luminance() > .5: second = [Color("7a2436"), Color("24406e"), Color("2f5a45"), Color("5b3f78"), Color("a8742a")][(l.top_col2 + l.legs_col) % 5] # a tie shows up against a white shirt
+	if TOPS[l.top] in ["blazer", "shirt"] and second.get_luminance() > .5: second = [Color("7a2436"), Color("24406e"), Color("2f5a45"), Color("5b3f78"), Color("a8742a")][absi(hash([l.top_col2, l.legs_col])) % 5] # a tie shows up against a white shirt
 	return PackedColorArray([Color(Look.cloth(l.top_col)), second, Color("f1ece0"), Color("20202e"), Color("a9afbd"), Color(Look.cloth(l.legs_col)), shoe, acc,
 		Color(Look.cloth(l.hat_col)) if l.hat != 7 else Color("20243a"), Look.skin_of(l), Look.hair_of(l), Color("cfe6f2")])

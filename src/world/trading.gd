@@ -30,7 +30,11 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"darts": await darts()
 		"ghost": await UI.talk("LANDLORD", [["A smuggler, they say. Drowned in 1784, still comes in for a half.", "He's never paid. Two hundred and forty years, never once paid."], ["You hear a boot on the cellar steps, about closing time.", "We used to go and look. We don't go and look any more."]].pick_random(), {col = UI.BLUE})
 		"sellfurn": await sellfurn()
-		"bets": await bets()
+		"bets":
+			var q := await UI.menu("Place a bet", [{t = "THE RACES", sub = "One every ten minutes, five runners"}, {t = "THE MATCHES", sub = "Football, rugby, cricket and eSports. %d slips in your pocket" % (G.s.get("slips", []) as Array).size()}], {hue = UI.BLUE, w = .56})
+			if q == 0: await bets()
+			elif q == 1: await League.bet(w)
+		"cordelia": await Easel.show_her()
 		"shopcat": G.s.needs.social = minf(100, G.s.needs.social + 6); w.player.h.play("pet", 1.0, true); Au.play("good"); UI.toast("The cat allows it, for eleven seconds.", UI.TEAL); await w.get_tree().create_timer(1.4).timeout
 		"cards": await Cards.shop(self)
 		"cardgame": await Cards.table(self)

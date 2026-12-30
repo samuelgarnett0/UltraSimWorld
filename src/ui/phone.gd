@@ -1,7 +1,7 @@
 class_name Phone
 extends RefCounted
 ## The phone doubles as the pause menu.
-const STORE := [["swap", "SWAPSHOP", "Second-hand anything. Cheaper than the paper, less careful"], ["home", "HOMEFINDER", "Your properties, rent and tenants"], ["biz", "TILLROLL", "Run a business from your pocket"], ["two", "TWO'S COMPANY", "Meet somebody. Properly, in a place, at a time"], ["gigs", "SIDE GIG", "Freelance work by the hour"]]
+const STORE := [["swap", "SWAPSHOP", "Second-hand anything. Cheaper than the paper, less careful"], ["home", "HOMEFINDER", "Your properties, rent and tenants"], ["biz", "TILLROLL", "Run a business from your pocket"], ["two", "TWO'S COMPANY", "Meet somebody. Properly, in a place, at a time"], ["gigs", "SIDE GIG", "Freelance work by the hour"], ["bus", "GULL LINE", "When the next bus is, from wherever you are"], ["shift", "SHIFTWORK", "Jobs going, and shifts to cover today"], ["ball", "FULL TIME", "Football, rugby, cricket and eSports: scores and tables"], ["wall", "WALLFLOWER", "Sell your paintings to people with bare walls"]]
 static func open(a: Acts) -> void:
 	var w := a.w
 	if Bills.flat_out(): await dead(w); return
@@ -15,7 +15,7 @@ static func open(a: Acts) -> void:
 		it.append({t = "FROM HOME", sub = "Start something at your kitchen table" if Side.all().is_empty() else "%d jobs waiting" % Side.jobs().size()})
 		if Row.can_claim(): it.insert(3, {t = "INJURY LINE", sub = "Been knocked down? Claim"})
 		if smart:
-			for q in STORE: if q[0] in G.s.apps: it.append({t = q[1], sub = {swap = "Second-hand, near you", home = "%d owned" % G.s.props.size(), biz = "%d running" % G.s.biz.size(), gigs = "One a day"}[q[0]], col = Color("bfeaf2")})
+			for q in STORE: if q[0] in G.s.apps: it.append({t = q[1], sub = {swap = "Second-hand, near you", home = "%d owned" % G.s.props.size(), biz = "%d running" % G.s.biz.size(), gigs = "One a day", bus = w.buses.next_word() if w.buses else "", shift = "%d going today" % Shifts.today().size(), ball = "Something's on" if League.S.keys().any(func(k): return League.live(k) >= 0) else "Scores and tables", wall = "%d for sale" % Easel.mine().filter(func(p): return float(p.ask) > 0.0).size()}[q[0]], col = Color("bfeaf2")})
 			it.append({t = "APP STORE", sub = "%d apps to get" % (STORE.size() - G.s.apps.size()), col = Color("bfeaf2")})
 		else: it.append({t = "WORM", sub = "Best: %d" % int(G.s.flags.get("worm", 0))})
 		it.append({t = "BATTERY", sub = Bills.charge_note() + (", saver on" if Bills.saver() else "")})
@@ -41,6 +41,10 @@ static func open(a: Acts) -> void:
 			"TILLROLL": await business(a)
 			"SIDE GIG": await freelance()
 			"TWO'S COMPANY": await Dates.company(w)
+			"GULL LINE": await w.buses.app()
+			"SHIFTWORK": await Shifts.open(a)
+			"FULL TIME": await League.open(w)
+			"WALLFLOWER": await Easel.shop()
 			"PLANS": await Dates.diary(w)
 			"FROM HOME": await Side.open(w)
 			"BILLS": await Bills.open()

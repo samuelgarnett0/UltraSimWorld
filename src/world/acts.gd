@@ -121,6 +121,7 @@ func _do(act: String, d) -> void:
 		"sleep":
 			if not await Settle.to(w, a, d, ""): await sleep(a)
 		"relax":
+			if a == "easel": await Easel.home(w); return
 			if (a in Settle.SOFAS or a == "guitar") and await Settle.to(w, a, d, ""): return
 			await relax(a)
 		"getup": await Settle.up(w)
@@ -252,13 +253,13 @@ func _work_event(_id: String) -> float:
 		G.earn(40, true); G.add_xp("stealth", 30)
 		if randf() < .3: UI.toast("They checked the cameras. Written warning.", UI.CORAL); return -30.0
 	return x[1]
-func jobs() -> void:
+func jobs(title := "Job Centre") -> void:
 	while true:
 		var it := []; var ks := DB.CAREERS.keys()
 		for k in ks:
 			var c: Dictionary = DB.CAREERS[k]; var r: Array = c.ranks[0]; var no := _job_no(k)
 			it.append({t = r[0].to_upper(), sub = "%s   %d:00, %dh%s" % [c.name, c.start, c.hours, "" if no == "" else "   " + no], right = G.gbp(r[1]) + "/h", off = no != "", tick = G.s.job.id == k})
-		var i := await UI.menu("Job Centre", it, {sub = "Mon to Fri. Miss three shifts and you're out.", hue = UI.TEAL, w = .62})
+		var i := await UI.menu(title, it, {sub = "Mon to Fri. Miss three shifts and you're out.", hue = UI.TEAL, w = .62})
 		if i < 0: return
 		var k: String = ks[i]
 		if G.s.job.id == k: UI.toast("You already work there"); continue

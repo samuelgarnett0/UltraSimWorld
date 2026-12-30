@@ -367,6 +367,7 @@ func _things(burg: bool) -> void:
 				u = ["BROKEN TELLY", "telly"]
 				for sz: float in [-.187, .187]: # a dead screen
 					var bm := BoxMesh.new(); bm.size = Vector3(.49, .39, .006); var mi := MeshInstance3D.new(); mi.mesh = bm; mi.material_override = Rides._m("15181e"); add_child(mi); mi.transform = Plan.xf(it[1], it[2], it[3]) * Transform3D(Basis(), Vector3(-.05, .76, sz))
+			if k == "easel": u = ["PAINT", "relax"]
 			if whose != -1 and DB.FURN[k][4] == "cook": var fr := Plan.xf(it[1], it[2], it[3]) * Vector3(-.81 if k in ["kitchen_s", "kitchen_f"] else -1.12, 0, 0); pts.append({pos = Vector3(fr.x, 0, fr.z), label = "OPEN THE FRIDGE", act = "fridge", r = .95, room = room_at(fr), first = true})
 			var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
 		if key == "home" and not burg and k in ["wardrobe", "wardrobe_b", "rail"]: var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = "GET CHANGED", act = "style:home", r = foot(k).x * .5 + .8, room = room_at(p)})
