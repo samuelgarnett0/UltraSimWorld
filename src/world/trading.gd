@@ -71,7 +71,7 @@ func sell(title: String, sub: String, h: Color, make: Callable, o := {}) -> void
 	while true:
 		var raw: Array = make.call(); var it := []
 		for r in raw:
-			var p: float = r.price; it.append({t = r.t, sub = r.get("sub", ""), info = r.get("info", r.get("sub", "")), m = r.m, right = "YOURS" if r.get("own", false) else ("FREE" if p <= 0 else G.gbp(p)), tags = r.get("tags", Wares.tags(r.get("e", {}))), off = r.get("own", false) or r.get("off", false), tick = r.get("own", false), verb = r.get("verb", "BUY" if p > 0 else "GO ON, THEN")})
+			var p: float = r.price; it.append({t = r.t, sub = r.get("sub", ""), info = r.get("info", r.get("sub", "")), m = r.m, right = "YOURS" if r.get("own", false) else ("FREE" if p <= 0 else G.gbp(p)), tags = r.get("tags", Wares.tags(r.get("e", {}))), off = r.get("own", false) or r.get("off", false), tick = r.get("own", false), cost = 0.0 if r.get("own", false) else p, verb = r.get("verb", "BUY" if p > 0 else "GO ON, THEN")})
 		var more: Array = ["SLIP IT IN YOUR COAT"] if o.get("nick", true) and raw.any(func(r): return not (r.m as String).contains(":")) else []
 		var i := await s.pick(it, {at = at, more = more})
 		if i == -1: break
@@ -331,7 +331,7 @@ func phones() -> void:
 		for n in 3: it.append({t = P[n][0], sub = P[n][1], m = P[n][3], right = "YOURS" if n == int(G.s.phone) else (G.gbp(P[n][2]) if n > int(G.s.phone) else ""), off = n <= int(G.s.phone), tick = n == int(G.s.phone), tags = ["smartphone"] if n > 0 else ["brick"]})
 		var ck: int = G.s.get("crack", 0); if int(G.s.phone) > 0: it.append({t = "New screen", sub = "Twenty minutes while you wait" if ck > 0 else "Yours hasn't got a mark on it", m = "phone%d" % (int(G.s.phone) + 1), right = G.gbp(35.0 + 20.0 * int(G.s.phone)) if ck > 0 else "", off = ck == 0, tags = ["repair"]})
 		var lk := int(G.s.loot.get("phone", 0)); var un := it.size(); if lk > 0: it.append({t = "Take a lock off", sub = "%d to do. Done properly, and nobody rings anybody" % lk, m = "phone2", right = G.gbp(60), tags = ["safe", "twenty minutes"]})
-		var i := await s.pick(it, {at = 3 if ck > 0 else mini(int(G.s.phone) + 1, 2)}); if i < 0: break
+		var i := await s.pick(it, {buy = true, at = 3 if ck > 0 else mini(int(G.s.phone) + 1, 2)}); if i < 0: break
 		if i == un:
 			if G.pay(60): Goods.opened(); Au.play("good"); G.advance(20); UI.toast("\"Forgot your PIN, did you? Happens a lot.\"", UI.TEAL); await Goods.keep()
 			continue
@@ -350,7 +350,7 @@ func bikes() -> void:
 		var hm: bool = G.s.inv.has("helmet"); it.append({t = "Helmet", sub = "For the inside of your head", m = "helmet", right = "YOURS" if hm else G.gbp(28), off = hm, tags = ["softer landings"]})
 		var lk: bool = G.s.inv.has("bikelock"); it.append({t = "D-lock", sub = "Goes on by itself when you park", m = "fixit", right = "YOURS" if lk else G.gbp(32), off = lk, tags = ["keeps thieves off"]})
 		var ok: String = own.get("k", ""); var fee: float = {bike = 15.0, bike2 = 28.0, scoot = 34.0}.get(ok, 0.0); it.append({t = "Service", sub = "New cables, true wheels, a drop of oil" if fee > 0 else ("They looked at yours and shook their heads" if ok == "wreck" else "Bring a bike, and they'll look after it"), m = "bike:" + (ok if fee > 0 else "bike"), right = G.gbp(fee) if fee > 0 else "-", off = fee <= 0.0 or w.rides.cond() > .97, tags = ["%d%% wear" % int((1.0 - w.rides.cond()) * 100)] if fee > 0 else []})
-		var i := await s.pick(it); if i < 0: break
+		var i := await s.pick(it, {buy = true}); if i < 0: break
 		if i == P.size() + 1:
 			if G.pay(32): G.s.inv.bikelock = 1; Au.play("tick"); UI.toast("It goes on by itself whenever you park.", UI.TEAL)
 		elif i == P.size() + 2:
@@ -396,8 +396,9 @@ func bets() -> void:
 		var r := RandomNumberGenerator.new(); r.seed = hash([G.s.day, int(G.s.min / 10)]); var nm := RUNNERS.duplicate(); var l := []; var od := [2.0, 3.0, 5.0, 8.0, 14.0]
 		for q in od: l.append([nm.pop_at(r.randi() % nm.size()), q])
 		var i := await UI.menu("The %s at Chepstow" % G.clock(), l.map(func(q): return {t = q[0], sub = "Favourite" if q[1] < 2.5 else "", right = "%d to 1" % int(q[1] - 1) if q[1] > 2 else "Evens"}), {hue = UI.BLUE, sub = "Five runners. Cash %s" % G.gbp(G.s.cash)}); if i < 0: return
-		var st := [2, 5, 20, 50]; var j := await UI.menu("How much on %s?" % l[i][0], st.map(func(q): return {t = "£%d" % q, right = "wins " + G.gbp(q * l[i][1]), off = G.s.cash < q}), {hue = UI.BLUE, w = .5}); if j < 0: continue
-		G.pay(st[j]); var x := randf() * 1.10; var win := -1; var acc := 0.0 # the shop keeps about a tenth
+		var st := [2, 5, 20, 50]; var j := await UI.menu("How much on %s?" % l[i][0], st.map(func(q): return {t = "£%d" % q, right = "wins " + G.gbp(q * l[i][1]), off = not G.can_pay(q)}), {hue = UI.BLUE, w = .5}); if j < 0: continue
+		if not G.pay(st[j]): continue
+		var x := randf() * 1.10; var win := -1; var acc := 0.0 # the shop keeps about a tenth
 		for q in 5:
 			acc += 1.0 / l[q][1] * .92
 			if x < acc: win = q; break

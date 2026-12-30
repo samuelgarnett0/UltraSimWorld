@@ -124,7 +124,11 @@ func can_pay(a: float) -> bool: return s.cash + maxf(0, s.bank) >= a - .001
 func pay(a: float) -> bool:
 	## Clean money only: pocket first, then card.
 	if not can_pay(a): say("You can't afford that.", Color("ff4f5e")); Au.play("no"); return false
-	var c := minf(s.cash, a); s.cash -= c; s.bank -= a - c; money.emit(-a, false); Au.play("till"); return true
+	var c := clampf(s.cash, 0.0, a); s.cash -= c; s.bank -= a - c; money.emit(-a, false); Au.play("till")
+	if a - c > .004: say(("%s on your card" % gbp(a - c)) if c < .01 else "%s in cash and %s on your card" % [gbp(c), gbp(a - c)], Color("a9dbe3"))
+	return true
+func fine(a: float) -> void: ## has to be paid, money or no money: what he hasn't got is owed to the bank
+	var c := clampf(s.cash, 0.0, a); s.cash -= c; s.bank -= a - c; money.emit(-a, false); Au.play("till"); if s.bank < 0.0: say("You're %s overdrawn." % gbp(-s.bank), Color("ff4f5e"))
 func pay_street(a: float) -> bool:
 	if s.dirty + s.cash < a: say("Not enough cash on you.", Color("ff4f5e")); Au.play("no"); return false
 	var d := minf(s.dirty, a); s.dirty -= d; s.cash -= a - d; money.emit(-a, d > 0); Au.play("till"); return true

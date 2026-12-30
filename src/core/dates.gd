@@ -102,12 +102,13 @@ func meet() -> void:
 	if q.app: hi = "Oh, good. You look like your photo."
 	await UI.talk(f.to_upper(), [hi], o); var pts := 10.0 - clampf(late * .2, 0, 6); var cost: float = P[2]; var skint := false
 	if cost > 0.0:
-		if G.s.cash + G.s.bank < cost: # nothing gets done for free
+		if not G.can_pay(cost): # nothing gets done for free
 			skint = true
 			if m.rel >= 30.0: await UI.talk(f.to_upper(), ["You've come out with no money? Put it away. I'll get these.", "You're getting the next one."], o); pts -= 3.0; skint = false
 			else: await UI.talk(f.to_upper(), ["You haven't got any money.", "Right. We'll have a walk, then."], o); pts -= 6.0
 		else:
-			var c := await UI.talk(f.to_upper(), ["Shall we go in?"], o.merged({choices = ["I'll get these (%s)" % G.gbp(cost * 1.6), "Go halves (%s)" % G.gbp(cost)]})); if G.pay(cost * 1.6 if c == 0 else cost) and c == 0: pts += 3.0
+			var c := await UI.talk(f.to_upper(), ["Shall we go in?"], o.merged({choices = (["I'll get these (%s)" % G.gbp(cost * 1.6)] if G.can_pay(cost * 1.6) else []) + ["Go halves (%s)" % G.gbp(cost)]})); if not G.can_pay(cost * 1.6): c = 1
+			G.pay(cost * 1.6 if c == 0 else cost); if c == 0: pts += 3.0
 	if q.plan == "games": await _arcade(q, m, f, pts); return
 	var K: Dictionary = PLAN.walk[4] if skint else P[4]
 	if not str(q.who).begins_with("f:"): var p: Dictionary = G.s.known[q.who]; if int(p.st) < Folk.kd_of(p).story.size() and p.rel >= 20: await Folk.chapter(p, o)

@@ -61,10 +61,8 @@ func _lights() -> void:
 		"vroul": g = "SPIN"
 		"quiz": cab.lit("half", mode == "ask" and half_); cab.lit("skip", mode == "ask" and skip_)
 	cab.label("go", g); cab.lit("go", true, mode in ["hold", "play"])
-func _spend(v: float) -> bool: ## out of the credit, and out of his pocket when that runs dry
-	if credit < v - .001:
-		var need := minf(maxf(v - credit, 1.0), G.s.cash); if need + credit < v - .001: msg = "NOT ENOUGH MONEY"; Au.play("no"); return false
-		G.s.cash -= need; credit += need; Au.play("till", 1.2, -6)
+func _spend(v: float) -> bool: ## out of the credit, and nowhere else
+	if credit < v - .001: _short(v); return false
 	credit = snappedf(credit - v, .01); staked += v; G.s.stats.casino -= v; G.add_xp("gambling", 2 + int(minf(v, 5.0) * 2)); return true
 func _paid(v: float, k: String) -> void: ## credit it, with as much noise as it deserves
 	win = v; if v <= 0.0: Au.play("back", .8, -8); return
@@ -77,7 +75,10 @@ func push(k: String) -> void:
 		"clear": 
 			for b in bets: _credit(bets[b])
 			staked -= _all(); bets = {}; picks = []; out_ = []; msg = s.m.blurb
-		"again": var l := last_.duplicate(); for b in l: if _spend(l[b]): bets[b] = l[b]
+		"again":
+			for b in last_.duplicate():
+				if not _spend(last_[b]): break
+				bets[b] = last_[b]
 		"lucky":
 			if id == "bingo": _cards()
 			else:

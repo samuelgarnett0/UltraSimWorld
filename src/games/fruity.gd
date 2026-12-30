@@ -85,21 +85,30 @@ func W(t: float) -> bool: # wait, unless he has gone
 	return not gone
 # ------------------------------------------------------------ money
 func _pay() -> bool:
-	if credit < stake() - .001:
-		var need := minf(maxf(stake(), 1.0), G.s.cash); if need + credit < stake() - .001: msg = "NOT ENOUGH. TRY A SMALLER STAKE" if G.s.cash + credit >= s.m.stakes[0] else "OUT OF MONEY"; Au.play("no"); auto_ = 0; return false
-		G.s.cash -= need; credit += need; Au.play("till", 1.2, -6)
+	if credit < stake() - .001: _short(stake()); return false
 	credit = snappedf(credit - stake(), .01); staked += stake(); G.s.stats.casino -= stake(); G.add_xp("gambling", 3 + int(minf(stake(), 5.0) * 2)); return true
+## It only ever plays with what has been put in it. Nothing comes out of his pocket or his bank by itself.
+func _short(v: float) -> void:
+	auto_ = 0; Au.play("no"); msg = "%s A GO. PUT SOME MONEY IN" % G.gbp(v) if credit < .01 else "NOT ENOUGH IN FOR %s" % G.gbp(v)
+	if G.s.cash < minf(v, 1.0) and credit < .01: msg = "YOU'VE NO CASH ON YOU"
+	if not busy and mode == "": _note.call_deferred()
 func _credit(v: float) -> void: credit = snappedf(credit + v, .01); G.s.stats.casino += v
 func _note() -> void:
-	var o := []; var v := []
-	for q: float in [5.0, 10.0, 20.0, 50.0]: if G.s.cash >= q: o.append({t = "%s NOTE" % G.gbp(q), sub = "From your wallet"}); v.append([q, false])
+	if busy: return
+	var o := []; var v := []; var big := place == "vip"
+	for q: float in ([50.0, 250.0, 1000.0, 5000.0] if big else [1.0, 5.0, 10.0, 20.0, 50.0]): o.append({t = G.gbp(q) + (" IN COINS" if q < 5.0 else (" NOTE" if q <= 50.0 else " IN NOTES")), sub = "From your pocket", off = G.s.cash < q}); v.append([q, false])
 	for q: float in [20.0, 100.0]: if G.s.dirty >= q: o.append({t = "%s OF DIRTY MONEY" % G.gbp(q), sub = "In dirty, out clean. The machine counts notes, and somebody reads the count", col = UI.CORAL}); v.append([q, true])
-	if o.is_empty(): UI.toast("No notes on you.", UI.MUTE); return
-	busy = true; var i := await UI.menu("Note slot", o, {sub = "Cash %s   Dirty %s" % [G.gbp(G.s.cash), G.gbp(G.s.dirty)]}); busy = false
-	if i < 0 or gone or i >= v.size(): return
+	if place in ["casino", "vip"]: o.append({t = "THE CASH MACHINE BY THE DOOR", sub = "It charges £1.99, because of course it does", right = "Bank " + G.gbp(G.s.bank), off = G.s.bank < 11.99, col = UI.TEAL}); v.append([0.0, false])
+	busy = true; var i := await UI.menu("Put money in", o, {sub = "In your pocket: %s%s" % [G.gbp(G.s.cash), "   Dirty: " + G.gbp(G.s.dirty) if G.s.dirty > 0.0 else ""]}); busy = false
+	if i < 0 or gone or i >= v.size(): _lights(); return
+	if v[i][0] == 0.0: await draw_out(); _lights(); return
 	if v[i][1]: G.s.dirty -= v[i][0]; dirty_in += v[i][0]; notes += maxi(1, int(v[i][0] / 20.0))
 	else: G.s.cash -= v[i][0]
 	Au.play("whoosh", 1.5, -8); await W(.25); Au.play("till", 1.0); _credit(v[i][0]); G.s.stats.casino -= v[i][0]; msg = "%s IN" % G.gbp(v[i][0]); _lights()
+## Money out of the bank and into his pocket
+static func draw_out() -> void:
+	var a := [10.0, 20.0, 50.0, 100.0, 500.0]; var j := await UI.menu("Cash machine", a.map(func(q): return {t = G.gbp(q), off = G.s.bank < q + 1.99}), {hue = UI.TEAL, w = .5, sub = "In the bank: %s" % G.gbp(G.s.bank)})
+	if j >= 0: G.s.bank -= a[j] + 1.99; G.s.cash += a[j]; Au.play("cash"); UI.toast("%s in your pocket. £1.99 to the machine" % G.gbp(a[j]), UI.TEAL)
 ## What the machine tells the office about somebody who feeds it and leaves
 static func alarm(fed: float, count: int, played: float, luck: float) -> float: ## the chance that anybody looks up
 	if fed <= 0.0: return 0.0
@@ -154,7 +163,7 @@ func go() -> void:
 		await _vid_spin(); if ven.pots and not gone: await _pots()
 	if gone: return
 	busy = false; _save(); _lights()
-	if auto_ > 0: auto_ -= 1; if win >= stake() * 15.0 or credit + G.s.cash < stake() or full(): auto_ = 0
+	if auto_ > 0: auto_ -= 1; if win >= stake() * 15.0 or credit < stake() or full(): auto_ = 0
 	if auto_ > 0 and await W(.35): if auto_ > 0 and not busy and not lobby: go()
 	_lights()
 func _save() -> void: G.advance(.35)

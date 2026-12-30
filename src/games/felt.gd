@@ -118,7 +118,7 @@ func sweep(k: String, to: Vector3) -> void:
 	var n: Node3D = piles[k]; piles.erase(k); var tw := create_tween(); tw.tween_property(n, "position", to, .34).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); tw.tween_callback(n.queue_free)
 const MINE := Vector3(.0, .0, .95); const HOUSE := Vector3(0, .02, -.62)
 func spend(v: float) -> bool:
-	if G.s.flags.get("chips", 0) >= v: G.s.flags.chips -= v; msg = "ON VINNY"; return true
+	if G.s.flags.get("chips", 0) >= v: G.s.flags.chips -= v; msg = "VINNY'S CHIPS, NOT YOURS"; return true
 	if G.s.cash < v: msg = "NOT ENOUGH CASH"; Au.play("no"); return false
 	G.s.cash -= v; night -= v; G.s.stats.casino -= v; return true
 func _give(h: Array) -> void: # a chip back in the hand; Vinny's go back as Vinny's
@@ -233,10 +233,11 @@ func _hud() -> void:
 	var m := UI.margin(); var s := size; var c := hud; var tx := func(t: String, p: Vector2, z: int, col: Color, mid := false) -> void: var l := UI.F_TITLE.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, z).x; var q := p - Vector2(l * .5 if mid else 0.0, 0); c.draw_string_outline(UI.F_TITLE, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, 10, UI.INK); c.draw_string(UI.F_TITLE, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, z, col)
 	if kind != "poker" or stage == "sit": tx.call(NAME[kind], Vector2(m, 62), 50, CREAM)
 	tx.call("%s%s" % [G.gbp(G.s.cash), "   TONIGHT %s%s" % ["+" if night > 0 else "-", G.gbp(absf(night))] if night != 0.0 else ""], Vector2(m, 98 if kind != "poker" or stage == "sit" else 48), 28, GOLD)
+	var fr: float = G.s.flags.get("chips", 0); if fr > 0.0 and kind != "poker": tx.call("+ %s OF FREE CHIPS FROM VINNY, USED FIRST" % G.gbp(fr), Vector2(m, 128), 20, CREAM)
 	if stage == "bet" and kind != "poker":
 		for i in 4:
 			var p := _chip_at(i); var on: bool = chips[i] == chip; var r := 50.0 if on else 40.0; c.draw_circle(p + Vector2(3, 5), r, Color(0, 0, 0, .4), true, -1, true); if on: c.draw_circle(p, r + 5, GOLD, true, -1, true)
-			c.draw_texture_rect_region(chipart, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Rect2(CHIP.find(chips[i]) * 160, 0, 160, 160), Color.WHITE if G.s.cash >= chips[i] else Color(.5, .5, .5))
+			c.draw_texture_rect_region(chipart, Rect2(p - Vector2(r, r), Vector2(r, r) * 2.0), Rect2(CHIP.find(chips[i]) * 160, 0, 160, 160), Color.WHITE if maxf(G.s.cash, G.s.flags.get("chips", 0)) >= chips[i] else Color(.5, .5, .5))
 	if msg != "" and banner.is_empty():
 		var l := UI.F_TITLE.get_string_size(msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 32).x; var x := s.x - m - l - 46; var y := s.y - 166.0; UI.bar(c, Rect2(x, y, l + 46, 48), Color(0, 0, 0, .86), 1, Color(GOLD, .9), .26); c.draw_string(UI.F_TITLE, Vector2(x + 20, y + 36), msg, HORIZONTAL_ALIGNMENT_LEFT, -1, 32, CREAM)
 	if line_t > 0.0 and line != "":

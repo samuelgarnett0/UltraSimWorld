@@ -1018,7 +1018,7 @@ func t_slots() -> void: ## every fruit machine: the odds, the features, the mone
 	ok(y / 20000.0 > .35 and y / 20000.0 < .8, "the hat is tight at first", y / 20000.0)
 	ok(Fruity.alarm(200, 10, 0, 0) > .6 and Fruity.alarm(20, 1, 30, 0) < .1, "feeding it and walking off gets noticed", [Fruity.alarm(200, 10, 0, 0), Fruity.alarm(20, 1, 30, 0)])
 	for k in Slot.M:
-		G.s.cash = 300.0; G.s.dirty = 0.0; var f := Reels.new(); f.list = [k]; UI._open(f); f._setup(); f.s.R.seed = 11; var tot: float = G.s.cash; var n := 0
+		G.s.cash = 300.0; G.s.dirty = 0.0; var f := Reels.new(); f.list = [k]; UI._open(f); f._setup(); f.s.R.seed = 11; f.credit = 100.0; G.s.cash = 200.0; var tot: float = G.s.cash; var n := 0
 		if f.s.m.kind == "box":
 			f.go()
 			for i in 16:
@@ -1048,6 +1048,11 @@ func t_slots() -> void: ## every fruit machine: the odds, the features, the mone
 			if k == "geezer": await f._wheel(); ok(f.win >= f.stake() * 5.0, "the wheel pays", f.win)
 		f.info = true; await wait(.05); f.info = false; f.lobby = true; await wait(.05); f.gone = true; f._out(); ok(f.credit == 0.0 and G.s.cash > 0.0, k + ": the money comes back out", G.s.cash); UI._close(f); await wait(.05)
 	w.start(false); w.clear_heat(); G.s.dirty = 400.0; var f := Fruity.new(); f.w = w; f.list = ["gull"]; UI._open(f); f._setup(); UI.auto = [4]; await f._note(); ok(f.dirty_in > 0.0 or f.credit > 0.0, "takes a note", [f.credit, f.dirty_in]); f._out(); UI._close(f); w.clear_heat()
+	# nothing in it, nothing doing: it never helps itself to his pocket or his bank
+	for q: Array in [["casino", "pigs", 0.0], ["casino", "pigs", 12.0], ["pub", "mackerel", 0.0], ["vip", "noon", 5.0], ["arcade", "tins", 0.0]]:
+		G.s.cash = q[2]; G.s.bank = 5000.0; G.s.dirty = 0.0; UI.auto = []; var fz := Reels.new(); fz.list = [q[1]]; fz.place = q[0]; UI._open(fz); fz._setup()
+		for i in fz.stakes().size(): fz.si = i; UI.auto = [-1]; fz.go(); await wait(.03); ok(not fz.busy or fz.mode == "" and fz.win == 0.0, "empty machine won't start", [q, fz.stake()])
+		ok(G.s.cash == q[2] and G.s.bank == 5000.0 and fz.credit == 0.0, "and takes nothing", [q, G.s.cash, G.s.bank, fz.credit]); UI._close(fz); UI.auto = []
 	# what the place is allowed to pay
 	for k in Slot.M: if Slot.M[k].kind == "vid":
 		var s2 := Slot.new(k); s2.capx = 100.0; var a := 0.0; var m2 := 0.0; for i in 25000: var v := minf(100.0, s2.auto()); a += v; m2 = maxf(m2, v)
@@ -1146,7 +1151,7 @@ func t_digi() -> void: ## the machines that are all screen
 	ok(x / 30000.0 > .82 and x / 30000.0 < 1.05, "video poker, played plainly", x / 30000.0)
 	for lv in Trivia.Q: for q in lv: ok(q.size() == 5 and q.all(func(z): return q.count(z) == 1), "question: " + q[0])
 	for k in Digi.GAME:
-		G.s.cash = 400.0; G.s.dirty = 0.0; var f := Digi.new(); f.list = [k]; UI._open(f); f._setup(); f.s.R.seed = 31; var held_ := false
+		G.s.cash = 400.0; G.s.dirty = 0.0; var f := Digi.new(); f.list = [k]; UI._open(f); f._setup(); f.s.R.seed = 31; f.credit = 200.0; G.s.cash = 200.0; var held_ := false
 		for i in 5:
 			if k == "keno": f._touch(f._krect(7 + i).get_center()); f._touch(f._krect(20).get_center()) if i == 0 else null
 			if k == "vroul": f._touch(f._cell(17).get_center()); f._touch(f._spots()[6][1].get_center()); f._touch(f._cell(17).get_center()); ok(f.bets.size() == 2 and absf(f.bets.n17 - f.stake() * 2.0) < .001, "wheel: bets land where he taps", f.bets)

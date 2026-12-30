@@ -50,7 +50,7 @@ static func shop(tr: Trading) -> void:
 		for i in 5:
 			var tier: String = ["u", "r", "r", "h", "s"][i]; var ids := range(ALL.size()).filter(func(j): return ALL[j][2] == tier); var c: Array = [ids[r.randi() % ids.size()], 1 if r.randf() < .3 else 0, 8.6, [0, 0, 9, 8, 0][i]]; single.append(c)
 			it.append({t = ALL[c[0]][0] + (", foil" if c[1] else ""), sub = "%s, %s" % [(RARE[tier][0] as String).capitalize(), "graded %d" % c[3] if c[3] else "near mint"], m = "card:%d:%d:%d" % [c[0], c[1], c[3]], price = snappedf(worth(c) * 1.25, .5), off = G.s.flags.get("case%d" % i, -1) == int(G.s.day)})
-		var i := await s.pick(it.map(func(q): q.right = "YOURS" if q.price <= 0 else ("SOLD" if q.get("off", false) else G.gbp(q.price)); return q), {at = at, more = ["SELL CARDS", "GRADING"]})
+		var i := await s.pick(it.map(func(q): q.right = "YOURS" if q.price <= 0 else ("SOLD" if q.get("off", false) else G.gbp(q.price)); return q), {at = at, buy = true, more = ["SELL CARDS", "GRADING"]})
 		if i == -1: break
 		if i == -2: s.shut(); await Album.open("sell"); await shop(tr); return
 		if i == -3: s.shut(); await Album.open("grade"); await shop(tr); return

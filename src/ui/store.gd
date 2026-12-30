@@ -30,7 +30,7 @@ func _ready_now() -> void:
 	turn = Turn.new(); add_child(turn); turn.chose.connect(_from_shelf); shelf = UI.Btn.new("THE SHELF"); shelf.visible = false; shelf.pressed.connect(_to_shelf); add_child(shelf)
 	sc = ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 14; sc.get_v_scroll_bar().modulate.a = 0; add_child(sc); list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 4); sc.add_child(list)
 	blurb = UI.label("", UI.F_BODY, 19, UI.PAPER, true); add_child(blurb)
-	buy = UI.Btn.new("BUY"); buy.col = UI.ACID; buy.pressed.connect(func(): if not items.is_empty() and not items[at].get("off", false): got.emit(at)); add_child(buy)
+	buy = UI.Btn.new("BUY"); buy.col = UI.ACID; buy.pressed.connect(func(): if not items.is_empty() and not items[at].get("off", false) and not _poor(items[at]): got.emit(at)); add_child(buy)
 	back = UI.Btn.new("LEAVE IT"); back.pressed.connect(func(): got.emit(-1)); add_child(back)
 	_place(); if not items.is_empty(): _fill()
 	Au.play("open")
@@ -50,7 +50,8 @@ func pick(its: Array, o := {}) -> int:
 	if not UI.auto.is_empty(): var a = UI.auto.pop_front(); await UI.get_tree().process_frame; return a if a is int else -1
 	if not is_inside_tree(): return -1
 	while bg == null: await UI.get_tree().process_frame
-	items = its; foot = o.get("foot", ""); verb = o.get("verb", "BUY"); if o.has("at"): at = o.at
+	items = its; if o.get("buy", false): for q in items: if str(q.get("right", "")).begins_with("£"): q.cost = str(q.right).substr(1).replace(",", "").to_float()
+	foot = o.get("foot", ""); verb = o.get("verb", "BUY"); if o.has("at"): at = o.at
 	at = clampi(at, 0, maxi(0, items.size() - 1)); back.t = o.get("leave", "LEAVE"); back.queue_redraw()
 	if extra != o.get("more", []):
 		extra = o.get("more", []); for b in more: b.queue_free()
@@ -78,11 +79,12 @@ func _fill() -> void:
 	for i in items.size():
 		var it: Dictionary = items[i]; var b: UI.Btn = btns[i]; b.t = (it.t as String).to_upper(); b.right = it.get("right", ""); b.sub = it.get("sub", ""); b.off = it.get("off", false); b.tick = it.get("tick", false) or int(it.get("n", 0)) > 0
 		if int(it.get("n", 0)) > 0: b.right = "x%d   %s" % [it.n, b.right]
-		b.col = UI.ACID if i == at and not racked else it.get("col", UI.PAPER); b.queue_redraw()
+		b.col = UI.ACID if i == at and not racked else it.get("col", UI.PAPER); b.poor = _poor(it); b.queue_redraw()
 	_look()
+static func _poor(it: Dictionary) -> bool: return float(it.get("cost", 0.0)) > 0.0 and not G.can_pay(it.cost) ## he can look, but he can't have it
 func _tap(i: int) -> void:
 	if racked: _from_shelf(i); return
-	if at == i and not items[i].get("off", false) and t > .3: got.emit(i); return # a second tap on the same thing buys it
+	if at == i and not items[i].get("off", false) and not _poor(items[i]) and t > .3: got.emit(i); return # a second tap on the same thing buys it
 	at = i; t = maxf(t, 1.0); for j in btns.size(): btns[j].col = UI.ACID if j == at else items[j].get("col", UI.PAPER); btns[j].queue_redraw()
 	_look()
 func _look() -> void:
@@ -90,7 +92,7 @@ func _look() -> void:
 	for i in more.size(): more[i].visible = not racked or not str(extra[i]).get_slice(" ", 0) in ["SLIP", "PUT", "UP"]
 	shelf.visible = turn.rack != null and not racked and Turn.rackable(items)
 	if racked: buy.visible = false; blurb.text = ""; queue_redraw(); return
-	var it: Dictionary = items[at]; turn.show_it(it.get("m", "")); buy.visible = true; buy.off = it.get("off", false); buy.t = it.get("verb", verb); buy.right = it.get("right", ""); buy.queue_redraw(); blurb.text = it.get("info", it.get("sub", "")); queue_redraw()
+	var it: Dictionary = items[at]; turn.show_it(it.get("m", "")); buy.visible = true; buy.off = it.get("off", false) or _poor(it); buy.t = "CAN'T AFFORD IT" if _poor(it) else it.get("verb", verb); buy.right = it.get("right", ""); buy.queue_redraw(); blurb.text = it.get("info", it.get("sub", "")); queue_redraw()
 static var _sh: GradientTexture2D
 static func _shade() -> Texture2D: # the soft shadow under whatever is turning
 	if _sh == null: _sh = GradientTexture2D.new(); _sh.fill = GradientTexture2D.FILL_RADIAL; _sh.fill_from = Vector2(.5, .5); _sh.fill_to = Vector2(1.0, .5); _sh.width = 128; _sh.height = 128; var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, .45, 1.0]); g.colors = PackedColorArray([Color(0, 0, .03, .46), Color(0, 0, .03, .26), Color(0, 0, .03, 0)]); _sh.gradient = g

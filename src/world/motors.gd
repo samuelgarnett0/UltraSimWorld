@@ -91,8 +91,8 @@ static func run_(w: World, c: Car, dt: float) -> bool:
 		if mot_left() < 0 and int(G.s.car.get("fined", -9)) != int(G.s.day) and w.cops.any(func(q): return w.eyes(q, c.global_position, 24.0)): G.s.car.fined = int(G.s.day); _pulled(w)
 	return cough <= 0.0
 static func _pulled(w: World) -> void:
-	var f := 100.0; await UI.talk("OFFICER", ["This car's MOT ran out %d days ago. It came up on the camera." % -mot_left(), "That's a hundred pounds. Kingfisher Motors can test it the same day."], {col = Color("3f7bff")}); var a := minf(f, G.s.bank + G.s.cash); if a > 0.0: G.pay(a)
-	if a < f: G.s.record += .3
+	var f := 100.0; await UI.talk("OFFICER", ["This car's MOT ran out %d days ago. It came up on the camera." % -mot_left(), "That's a hundred pounds. Kingfisher Motors can test it the same day."], {col = Color("3f7bff")}); var ok := G.can_pay(f); G.fine(f)
+	if not ok: G.s.record += .3
 ## Stood at a pump
 static func at_pump(w: World, c: Car) -> bool: return absf(c.speed) < 1.2 and w.town.pumps.any(func(p): return Vector2(p.x - c.global_position.x, p.z - c.global_position.z).length() < 4.4)
 static func fill_cost(w: World, c: Car) -> float: return snappedf((1.0 - fuel(w, c)) * float(LITRES.get(c.type, 50)) * 1.429, .01)

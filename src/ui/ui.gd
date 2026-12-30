@@ -86,6 +86,7 @@ static func label(t: String, f: Font, sz: int, col: Color, wrap := false) -> Lab
 # ------------------------------------------------------------ widgets
 class Btn extends Button:
 	var t := ""; var sub := ""; var right := ""; var col := UI.PAPER; var fg := UI.NAVY; var off := false; var big := 30; var hot := UI.ACID; var k := 0.0; var idx := 0; var bar := -1.0; var face := {}; var tick := false
+	var poor := false # the price in red: he hasn't got it
 	var two := false # a long line may run onto a second
 	func _init(tt := "", s := "", r := "") -> void:
 		t = tt; sub = s; right = r; flat = true; focus_mode = Control.FOCUS_NONE
@@ -111,7 +112,7 @@ class Btn extends Button:
 			var ss := 17
 			while ss > 11 and UI.F_BODY.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss).x > room: ss -= 1
 			draw_string(UI.F_BODY, Vector2(r.position.x + ix, r.end.y - 11), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, Color(f, .80))
-		if right != "": draw_string(UI.F_TITLE, Vector2(r.end.x - rw - 24, r.position.y + (r.size.y * .5 + 8 if sub == "" else 31)), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, (UI.ACID if col == UI.PAPER else col).lerp(UI.INK, k) if not off else UI.MUTE)
+		if right != "": draw_string(UI.F_TITLE, Vector2(r.end.x - rw - 24, r.position.y + (r.size.y * .5 + 8 if sub == "" else 31)), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, (UI.CORAL if poor else (UI.ACID if col == UI.PAPER else col).lerp(UI.INK, k)) if not off else UI.MUTE)
 		if tick: var c := Vector2(r.position.x + 5, r.position.y + 1); draw_circle(c, 9, UI.ACID); draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-1, 4), c + Vector2(5, -4)]), UI.INK, 2.5, true)
 
 class Backdrop extends Control:

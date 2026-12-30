@@ -136,7 +136,7 @@ func _done(kept: bool) -> void:
 	if card.get("junk", false): pass
 	elif kept:
 		keep(on, kg); Au.play("ok")
-		if card.small and randf() < .22 and not G.is_night(): quit = true; G.pay(80.0); G.add_xp("law", 20); UI.toast("A fisheries officer measured it. £80 fine, and it went back.", UI.CORAL); var l: Array = G.s["catch"]; l.pop_back()
+		if card.small and randf() < .22 and not G.is_night(): quit = true; G.fine(80.0); G.add_xp("law", 20); UI.toast("A fisheries officer measured it. £80 fine, and it went back.", UI.CORAL); var l: Array = G.s["catch"]; l.pop_back()
 	else: G.add_xp("fishing", 10); Au.play("slide", 1.4, -8); say("Off it goes.", UI.TEAL)
 	if got: got.queue_free(); got = null
 	w.player.h.hold("rod_p"); w.player.h.play("fish"); w.player.h.express("rest"); _view(false)
