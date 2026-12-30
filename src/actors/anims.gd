@@ -120,7 +120,7 @@ static func gait(n: String, t: float) -> Dictionary:
 			o[5 + i * 3] = v(g.arb + A * q, sx * (g.turn + .07 * q), sx * (.075 - .02 * q)); o[6 + i * 3] = v(g.elb + g.elf * q, 0, 0); o[7 + i * 3] = v(.06 + .07 * lag, 0, 0)
 		return o
 	var ab := .05
-	o[5] = v(A * (sr + .10), sr * .10, ab - .03 * sr); o[6] = v(g.elb + g.elf * maxf(-.35, sr + .1), 0, 0); o[7] = v(.10 - .12 * cos(t * TAU - .2), 0, 0); o[8] = v(A * (sl + .10), -sl * .10, -ab + .03 * sl); o[9] = v(g.elb + g.elf * maxf(-.35, sl + .1), 0, 0); o[10] = v(.10 + .12 * cos(t * TAU - .2), 0, 0)
+	o[5] = v(A * (sr + .10), sr * .10, ab - .03 * sr); o[6] = v(g.elb + g.elf * maxf(-.35, sr + .1), 0, 0); o[7] = v(-.04 - .12 * cos(t * TAU - .2), -.25, 0); o[8] = v(A * (sl + .10), -sl * .10, -ab + .03 * sl); o[9] = v(g.elb + g.elf * maxf(-.35, sl + .1), 0, 0); o[10] = v(-.04 + .12 * cos(t * TAU - .2), .25, 0)
 	return o
 
 ## Bend a two-bone limb so its end lands on `to`, with the joint in the middle pointing towards `pole`. All in the space of the bone it hangs from. s: +1 bends forward (elbow), -1 backward (knee).

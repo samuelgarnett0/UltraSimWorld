@@ -28,6 +28,13 @@ func fresh() -> Dictionary:
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
 		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth", views = [], outfits = [], hair = Groom.fresh()}
 
+## A new life as him (0) or her (1).
+func become(sex: int) -> void: s.look = Look.lead(sex); s.hair = Groom.fresh(sex); Groom.wear(s.look, s.hair); if world and world.player: world.player.dress()
+## Who the title screen shows: whoever was being played.
+func save_look() -> Dictionary:
+	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if has_save() else null; var l := Look.lead()
+	if d is Dictionary and d.get("look") is Dictionary and int(d.look.get("sex", 0)) == 1: l = Look.lead(1); if d.look.get("fit") is Dictionary: l.fit = d.look.fit; for k in l.fit: l.fit[k] = int(l.fit[k])
+	return l
 func _ready() -> void:
 	s = fresh()
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -323,9 +330,9 @@ func load_save() -> bool:
 			if b[k] is Dictionary and d[k] is Dictionary and k in ["needs", "stats", "stash", "job", "course", "friends"]: b[k].merge(d[k], true)
 			else: b[k] = d[k]
 	for k in d: if not b.has(k): b[k] = d[k]
-	var fit: Dictionary = d.look.get("fit", {}) if d.get("look") is Dictionary else {}; b.look = Look.lead(); if not fit.is_empty(): b.look.fit = fit
-	b.hair = Groom.fresh().merged(d.hair, true) if d.get("hair") is Dictionary else Groom.fresh(); Groom.wear(b.look, b.hair)
-	b.name = "Aethel" # one lead character: older saves carry on as him
+	var fit: Dictionary = d.look.get("fit", {}) if d.get("look") is Dictionary else {}; var sex := int(d.look.get("sex", 0)) if d.get("look") is Dictionary else 0; b.look = Look.lead(sex); if not fit.is_empty(): b.look.fit = fit
+	b.hair = Groom.fresh(sex).merged(d.hair, true) if d.get("hair") is Dictionary else Groom.fresh(sex); Groom.wear(b.look, b.hair)
+	b.name = "Aethel" # the same name, him or her
 	if int(b.get("phonev", 0)) < 1: b.phone = int(Bills.OLD.get(int(b.phone), int(b.phone))) # three more phones went on sale
 	b.phonev = 1
 	for k in ["day", "home", "food"]: b[k] = int(b[k])

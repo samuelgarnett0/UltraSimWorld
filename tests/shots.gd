@@ -5,6 +5,10 @@ func _ready() -> void:
 	draw(false); m = load("res://src/main.tscn").instantiate(); add_child(m) # nothing is drawn while loading; needs --fixed-fps
 	while not m.booted: await get_tree().process_frame
 	var tb := Time.get_ticks_msec(); var w := m.world; var k := OS.get_environment("SHOT"); G.s.min = 60 * float(OS.get_environment("H") if OS.has_environment("H") else "14"); UI.wipe.t = -1
+	if OS.get_environment("SEX") == "1":
+		G.become(1)
+		for q in OS.get_environment("WEAR").split(",", false): G.s.look.fit[q.split(":")[0]] = int(q.split(":")[1])
+		w.player.dress()
 	G.s.cash = 1240; w.dn.rainy = 0; w.weather_t = 999
 	if OS.has_environment("RAIN"): w.dn.rainy = 1; w.dn.wet = 1; w.weather_t = 99
 	draw(OS.has_environment("RAIN")) # drawing is off while the scene plays out, which needs --fixed-fps; rain particles only move on drawn frames
@@ -330,6 +334,11 @@ func s_bump(w: World) -> void:
 	out.save_png("res://shots/strip_%s.png" % OS.get_environment("KEY").replace(",", "_"))
 
 ## The opening questions. KEY: how many to answer first (9 shows the result)
+func s_pair(_w: World) -> void:
+	m.title_on = false; for c in UI.menus.get_children(): c.queue_free()
+	Origin.who(); await get_tree().create_timer(.3).timeout
+	for r in UI.menus.get_children(): for c in r.get_children(): if c is Origin.Two and OS.get_environment("KEY") == "1": c.pick(1)
+	await get_tree().create_timer(1.6).timeout
 func s_origin(_w: World) -> void:
 	var n := int(OS.get_environment("KEY")); m.title_on = false; for c in UI.menus.get_children(): c.queue_free()
 	draw(false); Engine.time_scale = 6.0 # needs --fixed-fps; only skips frames nobody saves

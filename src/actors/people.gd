@@ -225,18 +225,28 @@ static func lower(legs: String, shoes: String) -> ArrayMesh:
 	if legs != "":
 		var p := part("barelegs_f0"); var lo: float = INF; var g0 := part(legs + "_f0"); for v: Vector3 in g0.V: lo = minf(lo, v.y)
 		var was := lo; lo = SHORT.get(legs, lo)
-		var o := PackedInt32Array(); var u := PackedInt32Array(); var foot := .125 if shoes in ["boots", "heelboots", "hightops"] else 0.0
+		var o := PackedInt32Array(); var u := PackedInt32Array(); var foot := .125 if shoes in ["boots", "heelboots", "hightops"] else 0.0; var cut := lo + .03; var under := p.V.duplicate() as PackedVector3Array
+		for i in under.size(): var v := under[i]; under[i] = Vector3(v.x, maxf(v.y, cut), v.z) + (p.N[i] as Vector3) * .003
 		for i in range(0, p.I.size(), 3):
-			var hi := minf(p.V[p.I[i]].y, minf(p.V[p.I[i + 1]].y, p.V[p.I[i + 2]].y)); var y3 := [p.I[i], p.I[i + 1], p.I[i + 2]]; if hi < lo + .012 and hi >= foot: o.append_array(y3)
-			elif hi >= foot and legs != "shorts": u.append_array(y3)
+			var y3 := [p.I[i], p.I[i + 1], p.I[i + 2]]; var ys := y3.map(func(q): return (p.V[q] as Vector3).y); var bot: float = ys.min()
+			if bot >= foot and bot < lo + (.012 if legs == "shorts" else .04): o.append_array(y3)
+			if ys.max() > cut and legs != "shorts": u.append_array(y3)
 		parts.append([p, p.V, o, {}])
-		if not u.is_empty(): var q := p.duplicate(); var C: PackedColorArray = p.C.duplicate(); C.fill(Color(3 / 255.0, 3 / 255.0, 1, 3 / 255.0)); q.C = C; var U2: PackedVector2Array = p.UV2.duplicate(); U2.fill(Vector2(24, 0)); q.UV2 = U2; parts.append([q, p.V, u, {}]) # plain black shorts under any skirt
+		if not u.is_empty(): var q := p.duplicate(); var C: PackedColorArray = p.C.duplicate(); C.fill(Color(3 / 255.0, 3 / 255.0, 1, 3 / 255.0)); q.C = C; var U2: PackedVector2Array = p.UV2.duplicate(); U2.fill(Vector2(24, 0)); q.UV2 = U2; parts.append([q, under, u, {}]) # plain black shorts under any skirt
 		var g := part(legs + "_f0"); var GV: PackedVector3Array = g.V
 		if SHORT.has(legs): # taken up well above the knee
 			var k := (.90 - lo) / (.90 - was); GV = GV.duplicate()
 			for i in GV.size(): var v := GV[i]; if v.y < .90: GV[i].y = .90 - (.90 - v.y) * k
+		if legs in ["mini", "pleat"]: # hung on the four skirt bones, below the waist
+			var W: PackedFloat32Array = g.W.duplicate(); var B: PackedInt32Array = g.B.duplicate(); var n0: int = man["bind_f"].size()
+			for i in GV.size():
+				var v := GV[i]; if v.y > .955: continue
+				var w := smoothstep(.955, .87, v.y); var x := smoothstep(-.045, .045, v.x); var z := smoothstep(.05, -.05, v.z); var c := [[n0, x * z * w], [n0 + 1, (1.0 - x) * z * w], [n0 + 2, x * (1.0 - z) * w], [n0 + 3, (1.0 - x) * (1.0 - z) * w], [0, 1.0 - w]]
+				c.sort_custom(func(a, b): return a[1] > b[1]); var t := 0.0; for j in 4: t += c[j][1]
+				for j in 4: B[i * 4 + j] = c[j][0]; W[i * 4 + j] = c[j][1] / t
+			g = g.duplicate(); g.B = B; g.W = W
 		parts.append([g, _under(g, GV, .972 if legs in ["shorts", "leggings", "wide"] else .94), g.I, far(legs + "_f0", PackedInt32Array(), 0)])
-	if shoes != "": var s := part(shoes + "_f0"); parts.append([s, _boot(s.V, .10) if legs == "" and shoes in ["boots", "heelboots"] else s.V, s.I, far(shoes + "_f0", PackedInt32Array(), 0)])
+	if shoes != "": var s := part(shoes + "_f0"); parts.append([s, _boot(s.V, .10) if legs == "" and shoes in ["boots", "heelboots"] else s.V, s.I, {}])
 	_merge(am, parts, STEPS[0]); return am
 
 ## What throws the shadow: the same outline in a few hundred triangles. Nobody ever sees the thing itself.

@@ -7,6 +7,7 @@ def normals(V, T, K): # K: where they stood, to know which corners are one
     _, inv = np.unique(np.round(K * 20000).astype(int), axis=0, return_inverse=True); inv = inv.ravel(); f = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); n = np.zeros((inv.max() + 1, 3))
     for k in range(3): np.add.at(n, inv[T[:, k]], f)
     return un(n)[inv]
+PI = np.pi
 def body():
     J, raw = H.read(); p = 0; IX = {b: i for i, b in enumerate(J['bones'])}; B = [(np.array(m[:9]).reshape(3, 3).T, np.array(m[9:])) for m in J['bind']]; out = b''; idx = {}
     for e in J['parts']:
@@ -21,11 +22,13 @@ def body():
         V = V + D
         # the trunk: narrower shoulders and waist, a little more hip
         y = O[:, 1]; tr = of('hips', 'spine', 'chest', 'neck', 'cl_r', 'cl_l') + .6 * of('th_r', 'th_l') * ss(.70, .92, y) + of(*[b for b in J['bones'] if b[:2] in ('cf', 'cb')]); tr = np.where(mat == 10, 0, np.where(np.isin(mat, (9, 11)), 1., np.clip(tr, 0, 1))) if e['name'] == 'cloth' else np.zeros(n)
-        ys = [.70, .86, .95, 1.02, 1.09, 1.16, 1.24, 1.33, 1.42, 1.56]; kx = np.interp(y, ys, [.985, 1.03, 1.04, .955, .860, .865, .900, .905, .898, .92]); kz = np.interp(y, ys, [.99, 1.02, 1.03, .97, .89, .89, .92, .93, .94, .95]); jk = np.isin(mat, (0, 1, 2)); kx = np.where(jk, kx * .985 + .004, kx)
+        ys = [.70, .86, .95, 1.02, 1.09, 1.16, 1.24, 1.33, 1.42, 1.56]; kx = np.interp(y, ys, [.985, 1.03, 1.04, .955, .860, .865, .900, .905, .898, .92]); kz = np.interp(y, ys, [.99, 1.02, 1.03, .97, .89, .89, .92, .93, .94, .95]); jk = np.isin(mat, (0, 1, 2)); kx = np.where(jk, np.interp(y, ys, [1., 1.02, 1.02, .985, .955, .935, .920, .905, .898, .92]), kx); kz = np.where(jk, np.interp(y, ys, [1., 1.01, 1.01, .99, .965, .945, .935, .93, .94, .95]), kz)
         V[:, 0] += V[:, 0] * (kx - 1) * tr; V[:, 2] += (V[:, 2] - .012) * (kz - 1) * tr
         if e['name'] == 'cloth':
-            up = np.where(jk, ss(1.22, .90, y) * .098, np.where(mat == 3, ss(1.15, .905, y) * .048, 0)) * tr; V[:, 1] += up # jacket and top cut shorter
-            fr = ss(.02, -.05, O[:, 2]) * np.where(jk | (mat == 3) | (mat == 9) | (mat == 11), 1, 0) * tr; x = np.abs(O[:, 0]); h = np.where(y > 1.275, np.exp(-((y - 1.275) / .050) ** 2), .30 * ss(1.06, 1.20, y) + .70 * np.exp(-((y - 1.275) / .050) ** 2)); V[:, 2] -= fr * h * np.where(mat == 3, np.exp(-(np.maximum(np.abs(x - .062) - .010, 0) / .031) ** 2) * .054, ss(.0, .05, x) * ss(.175, .10, x) * .058); V[:, 0] += np.sign(V[:, 0]) * fr * h * ss(.07, .13, x) * np.where(mat == 3, 0, .014)
+            up = np.where(jk, ss(1.22, .90, y) * .098, np.where(mat == 3, ss(1.15, .905, y) * .048, 0)) * tr; V[:, 1] += up # jacket and top cut shorter; the coat falls straight from the chest, the top is the close one
+            fr = ss(.02, -.05, O[:, 2]) * np.where(jk | (mat == 3) | (mat == 9) | (mat == 11), 1, 0) * tr; x = np.abs(O[:, 0]); bell = lambda r: .5 + .5 * np.cos(PI * np.clip(r, 0, 1)); dy = y - 1.268; dx = x - .060
+            h = np.maximum(bell(np.abs(dy) / np.where(dy > 0, .135, .095)), .24 * ss(1.04, 1.18, y) * (dy < 0)) # a long slope above, a rounder one below, cloth hanging from it
+            V[:, 2] -= fr * np.where(mat == 3, np.maximum(bell(np.hypot(dx / np.where(dx > 0, .078, .125), dy / np.where(dy > 0, .135, .095))) , .24 * ss(1.04, 1.18, y) * (dy < 0) * bell(np.maximum(x - .05, 0) / .09)) * .046, np.where(dy < 0, 1 - .42 * ss(0, -.36, dy), h) * ss(.0, .05, x) * ss(.180, .09, x) * .050); V[:, 0] += np.sign(V[:, 0]) * fr * np.where(dy < 0, 1, h) * ss(.07, .13, x) * np.where(mat == 3, 0, .014)
             tee = mat == 3; side = tr * tee * ss(.085, .125, x) * ss(1.0, 1.08, y) * ss(1.40, 1.32, y); V[:, 0] *= 1 - .10 * side; wst = np.exp(-((y - 1.10) / .07) ** 2) * tr * tee; V[:, 0] *= 1 - .07 * wst; V[:, 2] = .012 + (V[:, 2] - .012) * (1 - .10 * wst)
             ln = (mat == 1) & (y > .95) & (y < 1.40); V[ln] += (N * (.0075 * fr * ss(.95, 1.0, y) * ss(1.40, 1.36, y) * ss(.03, .07, x))[:, None])[ln] # the lining keeps well behind the cloth it lines
             pk = mat == 10; V[pk, 2] -= .006; V[pk] = (V[pk] - [.18, 1.13, .19]) * .94 + [.17, 1.13, .184]

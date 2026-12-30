@@ -238,7 +238,7 @@ func _process(d: float) -> void:
 	if lod > 0 and close_ok: _closer(d)
 	if lod > 0 and not visible: return
 	if lod > 0: _veil()
-	_hands(d); _ft -= d; if _ft <= 0.0 or mh != null or lod == 0: fing.step(maxf(d, .05 - _ft) if _ft <= 0.0 else d); _ft = .05
+	_hands(d); _ft -= d; if _ft <= 0.0 or mh != null or lod == 0: fing.ease_ = 1.0 if held == null and (cur == "idle" or cur == "idle2" or stride(cur)) else 0.0; fing.step(maxf(d, .05 - _ft) if _ft <= 0.0 else d); _ft = .05
 	_blink -= d
 	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3
 	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0

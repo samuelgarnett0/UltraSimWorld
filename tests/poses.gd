@@ -1,12 +1,15 @@
 extends Node3D
 ## Aethel alone, through a clip: one row per clip, evenly spaced moments. C = clip,clip  N = moments  Y = turn  CAM = distance,height,fov
 func E(n: String, d: String) -> String: return OS.get_environment(n) if OS.has_environment(n) else d
+func her() -> Dictionary:
+	var l := Look.lead(int(E("SEX", "0"))); for q in E("WEAR", "").split(",", false): l.fit[q.split(":")[0]] = int(q.split(":")[1])
+	return l
 func _ready() -> void:
 	get_viewport().screen_space_aa = Viewport.SCREEN_SPACE_AA_SMAA; var sky := DayNight.new(); add_child(sky); sky.apply(14.0, Vector3.ZERO)
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; var sm := StandardMaterial3D.new(); sm.albedo_color = Color("c4b8a6"); sm.roughness = 1.0; fl.material_override = sm; add_child(fl)
 	var cl := E("C", "idle").split(","); var n := int(E("N", "6")); var cam := E("CAM", "4.6,1.0,26").split(","); var gap := float(E("GAP", "1.1")); var hs := []; var up := float(E("UP", "2.2"))
 	for r in cl.size():
-		var h := Human.make(Look.lead(), 0); add_child(h); hs.append(h); h.position = Vector3(0, 0, 0); h.visible = false; h.rotation_degrees.y = float(E("Y", "0"))
+		var h := Human.make(her(), 0); add_child(h); hs.append(h); h.position = Vector3(0, 0, 0); h.visible = false; h.rotation_degrees.y = float(E("Y", "0"))
 	var ya := deg_to_rad(float(E("Y", "0"))); for h in hs: h.rotation.y = 0.0
 	var c := Camera3D.new(); add_child(c); c.fov = float(cam[2]); c.position = Vector3(-sin(ya) * float(cam[0]), float(cam[1]) + .05 + float(E("TILT", "0")), -cos(ya) * float(cam[0])); c.look_at(Vector3(0, float(cam[1]), 0)); c.near = .1; c.current = true
 	if OS.has_environment("BOX"):

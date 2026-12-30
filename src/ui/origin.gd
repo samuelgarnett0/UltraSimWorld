@@ -65,6 +65,33 @@ class Card extends Control: ## the page behind each question
 		for r in [["EDGE", res.edge], ["IN THE DRAWER", res.item], ["PICKS UP", res.pal]]:
 			var a := clampf(t * 3 - 1.0 - i * .08, 0, 1); draw_string(UI.F_BOLD, Vector2(m, y + 18), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(UI.ACID, a)); draw_string(UI.F_BOLD, Vector2(m + 148, y + 18), r[1][2], HORIZONTAL_ALIGNMENT_LEFT, -1, 21, Color(UI.PAPER, a)); draw_string(UI.F_BODY, Vector2(m + 148, y + 39), r[1][3], HORIZONTAL_ALIGNMENT_LEFT, w2 - 148, 17, Color(UI.PAPER, a * .72)); y += 48; i += 1
 
+## Him or her: the first thing asked. The two stand side by side; tap one to look closer, then say so.
+class Two extends Control:
+	var t := 0.0; var on := 0; var k := [1.0, 0.0]; var st := []; var done := -1; var go: UI.Btn
+	func _ready() -> void:
+		for i in 2: var g := UI.Stage.new(Look.lead(i)); g.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(g); st.append(g)
+		go = UI.Btn.new("PLAY AS HIM"); go.big = 30; go.size = Vector2(330, 70); go.col = UI.ACID; go.pressed.connect(func(): if done < 0 and t > .4: Au.play("ok"); done = on); add_child(go); st[0].h.express("smirk"); st[1].h.express("smile")
+	func pick(i: int) -> void:
+		if i == on or done >= 0: return
+		on = i; Au.play("whoosh", 1.2, -6); go.t = ["PLAY AS HIM", "PLAY AS HER"][i]; go.queue_redraw(); st[i].h.play("idle2"); st[i].h.express(["smirk", "smile"][i])
+	func _gui_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed: pick(0 if e.position.x < size.x * .5 else 1); accept_event()
+	func _process(d: float) -> void:
+		t += d; var s := size; var w := minf(s.x * .50, s.y * .80); if Input.is_action_just_pressed("ui_left"): pick(0)
+		if Input.is_action_just_pressed("ui_right"): pick(1)
+		for i in 2: k[i] = lerpf(k[i], 1.0 if i == on else 0.0, 1.0 - exp(-d * 9.0)); var z: float = lerpf(.90, 1.0, k[i]); var g: Control = st[i]; g.size = Vector2(w, w * 1.25) * z; g.position = Vector2(s.x * (.27 + .46 * i) - g.size.x * .5, s.y - g.size.y - 6.0); g.modulate = Color.WHITE.lerp(Color(.40, .48, .60), 1.0 - k[i])
+		go.position = Vector2(s.x * .5 - 165, s.y - 88); queue_redraw()
+	func _draw() -> void:
+		var s := size; var e := 1.0 - pow(1.0 - clampf(t * 3.0, 0, 1), 3); draw_rect(Rect2(Vector2.ZERO, s), UI.NAVY); var m := lerpf(.44, .56, k[0]) * s.x
+		var L := PackedVector2Array([Vector2(0, 0), Vector2(m + 60, 0), Vector2(m - 60, s.y), Vector2(0, s.y)]); var R := PackedVector2Array([Vector2(m + 60, 0), Vector2(s.x, 0), Vector2(s.x, s.y), Vector2(m - 60, s.y)])
+		draw_colored_polygon(L, Color(UI.BLUE, .12 + .30 * k[0])); draw_colored_polygon(R, Color(UI.BLUE, .12 + .30 * k[1])); draw_colored_polygon(PackedVector2Array([Vector2(m + 55, 0), Vector2(m + 65, 0), Vector2(m - 55, s.y), Vector2(m - 65, s.y)]), UI.ACID)
+		UI.dots(self, Rect2(0 if on == 0 else s.x * .62, s.y * .60, s.x * .38, s.y * .40), Color(UI.INK, .30), 22); var q := "WHO ARE YOU?"; UI.bar(self, Rect2(-20, 26, (UI.margin() + UI.F_TITLE.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, 44).x + 64) * e, 66), Color(0, 0, 0, .97), 1, UI.ACID); draw_string(UI.F_TITLE, Vector2(UI.margin(), 74), q, HORIZONTAL_ALIGNMENT_LEFT, -1, 44, Color(UI.PAPER, e))
+static func who() -> int:
+	if not UI.auto.is_empty(): return 0
+	var root := Control.new(); UI._open(root); var c := Two.new(); c.set_anchors_preset(Control.PRESET_FULL_RECT); root.add_child(c)
+	while c.done < 0: await UI.get_tree().process_frame
+	var g: int = c.done; await UI.get_tree().create_timer(.18).timeout; UI._close(root); return g
+
 ## The whole thing. Returns the finished start.
 static func run() -> Dictionary:
 	if not UI.auto.is_empty(): return write([[0, 0], [1, 0], [2, 0], [3, 0], [4, 0], [5, 0]], 0, 0, 0)
