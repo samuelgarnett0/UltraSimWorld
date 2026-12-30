@@ -157,8 +157,10 @@ func _leave() -> void:
 	if w.inside and where == "club": for q in folk: if is_instance_valid(q[0]): q[0].rotation.y = q[2]; if q[0].cur != q[1]: q[0].play(q[1])
 	UI._close(self)
 func _grip(k: float) -> void: ## one hand up on the stand when he sings
-	if where == "club" and act == "song" and stand == null and k > 0.0: stand = Node3D.new(); w.add_child(stand); stand.global_position = spot + Vector3(0, 1.10, .49)
-	if stand: w.player.h.grasp(0, stand, Vector3.ZERO, Vector3.UP, k)
+	if where == "club" and act == "song" and stand == null and k > 0.0: stand = Node3D.new(); w.add_child(stand); stand.global_position = spot + Vector3(0, 1.16, .49)
+	if stand: # the palm on the near side of the pole and the fingers round it
+		w.player.h.grasp(0, stand, Vector3.ZERO, w.player.global_basis.x * .92 + w.player.global_basis.z * .38, k)
+		if w.player.h.fing: w.player.h.fing.grip = "bat" if k > 0.0 else ""
 	if stand and k <= 0.0: stand.queue_free(); stand = null
 var stand: Node3D
 var _mask := 0; var _layer := 0
@@ -269,10 +271,13 @@ func _ribbon(b: Rect2, hue: Color) -> void: # the tune goes past; keep your fing
 	var x0 := b.position.x + b.size.x * .22; var sp := b.size.x * .26; var yy := func(m: float) -> float: return lerpf(b.position.y + 20, b.end.y - 50, (hi - m) / (hi - lo))
 	var th := (b.size.y - 70) / (hi - lo)
 	for i in range(int(lo), int(hi) + 1): if i % 12 in [0, 2, 4, 5, 7, 9, 11]: draw_line(Vector2(b.position.x, yy.call(float(i))), Vector2(b.end.x, yy.call(float(i))), Color(1, 1, 1, .06), 1.0)
+	var used := -1e9; var low := false # words that would run into each other step down a line
 	for i in notes.size():
 		var n = notes[i]; var a: float = x0 + (n.a - t) * sp; var z: float = a + n.l * sp - 4; if z < b.position.x or a > b.end.x: continue
 		var y: float = yy.call(n.m); var r := Rect2(maxf(a, b.position.x), y - th * .95, minf(z, b.end.x) - maxf(a, b.position.x), th * 1.9); draw_rect(r, Color(hue, .85) if z > x0 else Color(hue.lerp(Color("30384a"), 1.0 - clampf(n.got, 0, 1)), .8)); draw_rect(Rect2(r.position, Vector2(r.size.x, 4)), hue.lightened(.35))
-		if n.s != "" and a > b.position.x - 4: draw_string(UI.F_BOLD, Vector2(a + 6, y + th * .95 + 24), n.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.PAPER if z > x0 else Color(UI.PAPER, .4))
+		if n.s != "" and a > b.position.x - 4:
+			low = a + 6 < used + 8 and not low; used = a + 6 + UI.F_BOLD.get_string_size(n.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x
+			draw_string(UI.F_BOLD, Vector2(a + 6, y + th * .95 + 24 + (24 if low else 0)), n.s, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, UI.PAPER if z > x0 else Color(UI.PAPER, .4))
 	draw_line(Vector2(x0, b.position.y), Vector2(x0, b.end.y - 20), Color(1, 1, 1, .35), 3.0); var v := Vector2(x0, yy.call(voice)); draw_circle(v, 17, Color.BLACK); draw_circle(v, 13, UI.ACID if hold else Color("8a94a0"))
 	if hold: for j in 3: draw_arc(v, 22 + j * 9 + 3 * sin(t * 12 + j), -.7, .7, 12, Color(UI.ACID, .7 - j * .2), 3.0, true)
 	draw_string(UI.F_BOLD, Vector2(b.position.x, 58), "HOLD, AND FOLLOW THE TUNE UP AND DOWN", HORIZONTAL_ALIGNMENT_RIGHT, b.size.x, 18, Color(UI.PAPER, .8))
