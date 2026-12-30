@@ -76,7 +76,7 @@ var style := ""     # what sort of person lives here
 var body: StaticBody3D
 var spawn := Vector3.ZERO
 var people := []
-var layout := []; var guitar: MeshInstance3D
+var layout := []; var quilts := []; var guitar: MeshInstance3D
 var plan: Plan
 var sides := []     # {n, at, v, nodes, cut}: one side of one room, which can drop out of the way
 var mat: ShaderMaterial
@@ -313,6 +313,9 @@ func _aisles() -> void:
 		_letters(hold, a[0], p + Vector3(x, .07 if big else .005, .022), .17 if big else .20, Color("f6f9fb")); if a[1] != "": _letters(hold, a[1], p + Vector3(x, -.13, .022), .092, Color("c9d5dd"))
 		var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.006)); hold.add_child(mi); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shades.append([hold, p, 1.9])
 func _letters(on: Node3D, s: String, p: Vector3, tall: float, c: Color) -> void: var l := Label3D.new(); l.text = s; l.font = UI.F_TITLE; l.font_size = 72; l.outline_size = 0; l.pixel_size = tall / 72.0; l.modulate = c; l.position = p; l.double_sided = false; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; on.add_child(l)
+func quilt(at: Vector3) -> Quilt: ## the covers on the bed nearest to here
+	var o: Quilt = null; for q: Quilt in quilts: if o == null or q.position.distance_squared_to(at) < o.position.distance_squared_to(at): o = q
+	return o
 func _things(burg: bool) -> void:
 	var l := []
 	for it in layout:
@@ -325,7 +328,8 @@ func _things(burg: bool) -> void:
 			var cq := k.split(":"); var car := Car.make(cq[1], cq[2]); add_child(car); car.position = Vector3(it[1], .02, it[2]); car.rotation.y = deg_to_rad(it[3]); car.process_mode = Node.PROCESS_MODE_DISABLED; continue
 		if Plan.mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight", "dball", "hang_a1", "hang_a2", "hang_a3", "hang_a4"]: var mi := _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))); shades.append([mi, Vector3(it[1], 2.3, it[2])]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue
 		if not Plan.box.has(Plan.mesh_of(k)) and Plan.bb(k) == [-.5, .5, 1.0, -.5, .5] and not Plan.box.has(Plan.mesh_of(k)): continue
-		if k == "guitar" and key == "home": guitar = _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))) # its own piece, so it can be picked up
+		if key == "home" and Settle.bed(k): var bq := Plan.xf(it[1], it[2], it[3]); l.append([Street.raw("rooms", Plan.mesh_of(k) + "_n"), bq]); var qu := Quilt.make(k, bq, Color(plan.pal.c[0]), Color(plan.pal.c[1])); add_child(qu); quilts.append(qu)
+		elif k == "guitar" and key == "home": guitar = _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))) # its own piece, so it can be picked up
 		else: l.append_array(bits(k, Plan.xf(it[1], it[2], it[3])))
 		if not Plan.flat(k) and k not in SOFT: var q := Plan.rect_of(k, it[1], it[2], it[3]) if int(it[3]) % 90 == 0 else Rect2(Vector2(it[1], it[2]) - Vector2.ONE * foot(k).x * .5, Vector2.ONE * foot(k).x); var hh: float = clampf(Plan.bb(k)[2], .6, 1.4); _col(Vector3(q.get_center().x, hh * .5, q.get_center().y), Vector3(q.size.x, hh, q.size.y))
 		if key == "home" and not burg and DB.FURN.has(k) and USE.has(DB.FURN[k][4]):

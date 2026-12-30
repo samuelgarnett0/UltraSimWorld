@@ -20,7 +20,7 @@ func show_(k: String) -> void:
 	if k.begins_with("basket:"): _add(basket(int(k.get_slice(":", 1))), 0, .24, .30); (bags[-1] as Bag).firm = true
 	elif k.begins_with("left:"): var l := k.get_slice(":", 1).split(","); for i in mini(l.size(), 2): _add(bag(l[i], i), 1, .15, .42); (bags[-1] as Bag).splay = i * .37
 	elif k.begins_with("down:"): # stood beside him while he sits: "down:0.45:costless,bakery" is how high the floor or seat is
-		var l := k.get_slice(":", 2).split(","); for i in l.size(): _add(bag(l[i], i), 1, .15, .42); (bags[-1] as Bag).down = Vector3(.50, float(k.get_slice(":", 1)) + .425, -.02 - .20 * i)
+		var l := k.get_slice(":", 2).split(","); for i in l.size(): _add(bag(l[i], i), 1, .15, .42); (bags[-1] as Bag).down = Vector3(float(k.get_slice(":", 3)) if k.get_slice_count(":") > 3 else .50, float(k.get_slice(":", 1)) + .425, -.02 - .20 * i)
 	elif k.begins_with("bags:"):
 		var l := k.get_slice(":", 1).split(","); for i in l.size(): _add(bag(l[i], i), 1 - i % 2, .15, .42); (bags[-1] as Bag).splay = .37 if i > 1 else 0.0
 	if k.begins_with("down:"):
@@ -115,8 +115,10 @@ static func take_back() -> String: ## somebody else has it now
 	var n: int = q.bags.size(); none(); return "the shopping" if n < 2 else "all %d bags of shopping" % n
 static func _less(d: Dictionary, id: String, n: int) -> void: if d.has(id): d[id] = int(d[id]) - n; if d[id] <= 0: d.erase(id)
 static func want(p: Player) -> String: ## what should be in his hands this minute
-	var w := p.w; if p.car or p.dead or w == null: return ""
-	var bg := ",".join(PackedStringArray(haul().get("bags", []))); if bg != "" and p.h.cur == "window": return "down:.45:" + bg # on the empty seat beside him
+	var w := p.w; if p.dead or w == null: return ""
+	var bg := ",".join(PackedStringArray(haul().get("bags", [])))
+	if p.car: return "" if bg == "" or not p.car.L.has("seat") else "down:.42:%s:%.2f" % [bg, -2.0 * float(p.car.L.seat[0]) / .9] # on the passenger seat
+	if bg != "" and p.h.cur == "window": return "down:.45:" + bg # on the empty seat beside him
 	if bg != "" and w.rides.on and not w.inside: return "bags:" + bg # over the handlebars
 	if w.rides.on or not Settle.on.is_empty(): return "down:0:" + bg if bg != "" and not w.rides.on and Settle.on.get("out", false) else ""
 	if w.inside and w.acts and w.acts.trade.count() > 0: return "basket:%d" % w.acts.trade.count()

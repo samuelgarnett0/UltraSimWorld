@@ -62,7 +62,7 @@ func _step(i: int) -> Vector3: # how far foot i is from where the clip wants it,
 func land(v: float) -> void: dip_v -= clampf(v * .22, .3, 2.2); act("land", clampf(v / 9.0, .3, 1.0))
 
 var load_ := Vector2.ZERO; var _lw := Vector2.ZERO; var wide := 0.0 # something stiff in the hand is held clear of the leg
-const LOADED := ["idle", "walk", "run", "sprint", "sneak", "walk_limp", "talk"]
+const LOADED := ["idle", "idle2", "walk", "walk_f", "walk_cold", "walk_bag", "jog", "run", "sprint", "sneak", "walk_limp", "talk", "talk2", "listen", "sad", "neck", "browse"]
 func _process_modification() -> void:
 	var s := get_skeleton(); if s == null or h == null: return
 	var dt := clampf(get_process_delta_time(), 0.0, .05); _t += dt; var g := h.global_transform; var o := g.origin

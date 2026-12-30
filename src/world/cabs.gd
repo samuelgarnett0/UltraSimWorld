@@ -118,6 +118,8 @@ func _rr() -> RandomNumberGenerator: var r := RandomNumberGenerator.new(); r.ran
 func _seat() -> void: # behind the driver's mate, by the kerbside window
 	var c: Car = b; var X := c.body.global_transform * c.seat() * Transform3D(Basis(), Vector3(-2.0 * float(c.L.seat[0]) / .9, .02, SEATP)); var p := w.player; p.global_transform = Transform3D(Basis(X.basis.get_rotation_quaternion()), X.origin); p.scale = Vector3.ONE * .9; p.h.flex.feet = false
 	if p.h.cur != "sit": p.h.flex.stop(); p.h.hold(""); p.h.play("sit")
+	if p.h is Hero: (p.h as Hero).locks.aboard(c.body)
+	var bg := ",".join(PackedStringArray(Carry.haul().get("bags", []))); Carry.on(p.h).show_("down:.42:%s:%.2f" % [bg, 2.0 * float(c.L.seat[0]) / .9] if bg != "" else "")
 func can_board(p: Vector3) -> bool: return st == "stand" and b.global_position.distance_to(p) < 4.7
 func _beat() -> float:
 	await get_tree().process_frame; var dt := minf(get_process_delta_time(), .05); w._crowd(dt); w._traffic(dt); _roll(dt)

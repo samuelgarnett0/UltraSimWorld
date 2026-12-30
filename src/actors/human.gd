@@ -110,6 +110,7 @@ func skins() -> Array: return [body, face] if self is Hero else [body]
 func _hands(d: float) -> void:
 	var on := ap.is_playing() and held == null; var want: Array = Pockets.inside(ap.current_animation.trim_prefix("own/"), ap.current_animation_position) if ap.current_animation != &"" and ap.is_playing() else [false, false]
 	if not on: want = [false, want[1]] # that hand is busy
+	if flex and flex.load_ != Vector2.ZERO: want = [want[0] and flex.load_.x <= 0.0, want[1] and flex.load_.y <= 0.0] # so is one with a bag or a basket in it
 	if pock == null:
 		if not want[0] and not want[1]: return
 		pock = Pockets.of(self)

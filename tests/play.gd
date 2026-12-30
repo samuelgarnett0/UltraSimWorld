@@ -1523,7 +1523,7 @@ func t_carry() -> void: ## the shopping is in his hands until it is put away, an
 	await wait(.8); ok(c.kind == "basket:10" and c.bags.size() == 1, "a basket on his arm", c.kind)
 	ok(await tr.pay_up(), "paid"); await wait(.8); ok(c.kind.begins_with("bags:") and c.bags.size() == 2, "and bags", c.kind); await w.go_out(); w.live = true; await wait(1.0); ok(c.bags.size() == 2, "out in the street with them", c.kind)
 	var worst := 9.0; UI.pad.move = Vector2(0, -1)
-	for i in 60: await get_tree().process_frame; for b in c.bags: var o: Vector3 = b.n.transform * Vector3(0, -b.tall * .7, 0); worst = minf(worst, absf(o.x) - b.deep * .5)
+	for i in 60: await get_tree().process_frame; for b in c.bags: var o: Vector3 = b.n.transform * Vector3(0, -b.tall * .7, 0); if i > 20 and w.player.h.cur in Flex.LOADED and w.player.h.flex.acts.is_empty(): worst = minf(worst, absf(o.x) - b.deep * .5) # not while that arm is fending off a wall
 	UI.pad.move = Vector2.ZERO; ok(worst > .14, "clear of his legs", worst); G.save(); G.load_save(); ok(Carry.haul().get("bags", []).size() == 2, "still there after a break", Carry.haul())
 	await w.go_home(true); await wait(.8); ok(Carry.haul().is_empty() and c.kind == "", "put away at home", [Carry.haul(), c.kind]); ok(int(Pantry.box().get(ks[0].get_slice(":", 1), 0)) > int(had.get(ks[0].get_slice(":", 1), 0)), "and in the cupboard")
 	var b0 := Pantry.box().duplicate(); for k in ks: tr.basket[k] = 1

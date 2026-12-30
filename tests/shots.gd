@@ -892,6 +892,27 @@ func s_barbags(w: World) -> void: # shopping over the handlebars. KEY: bike kind
 	var q := OS.get_environment("KEY").split(";"); await street(w); UI.hud.visible = false; Carry.got("costless", [["i:eggs", 9]], 9.0); w.live = false; var P := w.player; w.rides.make(q[0]); w.rides.global_transform = P.global_transform; w.rides.on = true; w.rides.visible = true
 	for i in 60: P.velocity = Vector3.ZERO; P._ride_pose(.02) if P.has_method("_ride_pose") else w.rides.ride(.02, 2.0, 0.0); Carry.on(P.h).show_(Carry.want(P)); await get_tree().process_frame
 	var y := deg_to_rad(float(q[1])); var p := P.global_position + Vector3(0, .9, 0); w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .18, -cos(y)) * 2.9).looking_at(p), 40.0]; w.cam.global_transform = w.cam_over[0]; for i in 6: await get_tree().process_frame
+func s_film(w: World) -> void: # a sequence as a strip. KEY: phone or bed or out;seconds between pictures;how many[;yaw]
+	var q := OS.get_environment("KEY").split(";"); await street(w); w.live = true; G.running = true; UI.hud.visible = false; var im := []; var every := float(q[1]); var n := int(q[2]); draw(false)
+	if q.size() > 4: var B := Plan.bare(); B.append([q[4], -1.4, .2, 0]); G.s.furn["-2"] = B
+	if q[0] != "phone": await w.go_home(true); for i in 30: await get_tree().process_frame
+	else: w.live = true; for i in 60: await get_tree().process_frame
+	var bed: Array = []; if q[0] != "phone": for e in w.inside.layout: if Settle.bed(e[0]): bed = e
+	if q[0] == "out": await Settle.to(w, bed[0], null, ""); for i in 60: await get_tree().process_frame
+	if q[0] == "phone": Phone.open(w.acts)
+	elif q[0] == "bed": print("LOG bed ", bed, Plan.bb(bed[0])); w.player.global_position = World.IN + w.inside.spawn; Settle.to(w, bed[0], null, "")
+	else: Settle.up(w)
+	if q[0] == "bed": for i in 400: if Settle.on.is_empty(): await get_tree().process_frame
+	var t := 0.0; var nx := 0.0; var guard := 0
+	while im.size() < n and guard < 3000:
+		if bed.size() > 0: var c := World.IN + Vector3(bed[1], .35, bed[2]); var y := deg_to_rad(float(q[3])); w.cam_over = [Transform3D(Basis(), c + Vector3(sin(y) * 2.3, 1.0, -cos(y) * 2.3)).looking_at(c), 52.0]; w.cam.global_transform = w.cam_over[0]
+		await get_tree().process_frame; t += get_process_delta_time(); guard += 1
+		if q[0] == "phone" and im.size() == n / 2 and Handset.on and Handset.on.up >= 1.0 and not w.has_meta("sh"): w.set_meta("sh", 1); Handset.on._tell(-1)
+		if t >= nx: nx += every; im.append(await _snap())
+	draw(true); _strip(im, 5, "film" + OS.get_environment("SUF"))
+func s_corner(w: World) -> void: # the map in the corner. KEY: which phone;zoom;x,z
+	var q := OS.get_environment("KEY").split(";"); await street(w); G.s.phone = int(q[0]); G.settings.mapz = int(q[1]); w.live = true; G.running = true; UI.hud.visible = true; var v := q[2].split(","); w.place(Vector3(float(v[0]), 0, float(v[1]))); w.set_mark(Vector3(-20, 0, 120)) if w.has_method("set_mark") else null
+	for i in 70: await get_tree().process_frame
 func s_sat(w: World) -> void: # sat down, from the side. KEY: sofas and so on, then the bed's edge, then a bench outside
 	await street(w); w.live = false; G.s.min = 13 * 60.0; UI.hud.visible = false; var P := w.player; var im := []; var B := Plan.bare(); B.append(["sofa_3", 1.4, .7, 0]); B.append(["bed2", -1.4, .2, 0]); G.s.furn["-2"] = B; await w.go_home(true); w.player.dead = false; w.busyact = true
 	var so := ""; for e in w.inside.layout: if e[0] in Settle.SOFAS: so = e[0]

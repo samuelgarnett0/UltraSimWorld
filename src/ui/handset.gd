@@ -13,7 +13,7 @@ const APP := {"STATS": ["stats", "2f9fb4"], "MAP": ["map", "3b8f6b"], "PEOPLE": 
 const DOCK := ["PEOPLE", "MAP", "GOALS", "BAG"]
 var w: World; var kind := 0; var pic: Control; var scr: Control; var thumb: TextureRect; var S := 1.0; var k := 1.0 # S picture dots in a metre, k size of the lettering
 var page := {}; var prev := {}; var slide := 1.0; var way := 1; var trail := []; var going := false; var hands := false # hands: somebody is waiting for a tap
-var finger := -1; var p0 := Vector2.ZERO; var pl := Vector2.ZERO; var moved := 0.0; var drag := ""; var vel := 0.0; var hit := -1; var hx := 0.0; var hy := 0.0; var t := 0.0; var up := 0.0; var dive := false; var cam0 := []; var pit := 0.0; var key_t := {}; var portrait: UI.Stage; var lit := 0.0; var thumb_x := 1.0; var dab := 0.0
+var finger := -1; var p0 := Vector2.ZERO; var pl := Vector2.ZERO; var moved := 0.0; var drag := ""; var vel := 0.0; var hit := -1; var hx := 0.0; var hy := 0.0; var t := 0.0; var up := 0.0; var dive := false; var cam0 := []; var pit := 0.0; var key_t := {}; var portrait: UI.Stage; var lit := 0.0; var thumb_x := 1.0; var dab := 0.0; var bg: TextureRect; var over_ := 0.0; var below := 0.0; var aimed := false # over_: how much phone there is above the top of the screen, below: how far down it has to go to be out of sight
 
 static func open(ww: World) -> Handset:
 	if not UI.auto.is_empty() or on: return null
@@ -36,15 +36,19 @@ func _in() -> void:
 	var im: Image
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; im = get_viewport().get_texture().get_image()
 	if im and im.get_width() > 8: Store.last = Store.soft(im)
-	var bg := TextureRect.new(); bg.texture = Store.last; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.modulate = Color(.62, .68, .78); add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	set_meta("covers", true); pic = Control.new(); pic.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(pic); _rig(); scr = Control.new(); scr.clip_contents = true; scr.mouse_filter = Control.MOUSE_FILTER_IGNORE; scr.draw.connect(_paint); pic.add_child(scr); _thumb(); _place()
-	pic.draw.connect(_keys); var tw := create_tween(); tw.tween_method(func(v: float): up = v; pic.position.y = size.y * 1.05 * (1.0 - v), 0.0, 1.0, .30).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); create_tween().tween_property(self, "lit", 1.0, .22).set_delay(.16)
+	bg = TextureRect.new(); bg.texture = Store.last; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; bg.modulate = Color(.62, .68, .78, 0.0); add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pic = Control.new(); pic.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(pic); _rig(); scr = Control.new(); scr.clip_contents = true; scr.mouse_filter = Control.MOUSE_FILTER_IGNORE; scr.draw.connect(_paint); pic.add_child(scr); _thumb(); _place()
+	pic.draw.connect(_keys); create_tween().tween_property(bg, "modulate:a", 1.0, .16); var wt := 0
+	while not aimed and wt < 12: wt += 1; await get_tree().process_frame # not a glimpse of it before the hand is in place
+	if not is_inside_tree() or on != self: return
+	var tw := create_tween(); tw.tween_method(func(v: float): up = v; pic.position.y = below * (1.0 - v), 0.0, 1.0, .36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); create_tween().tween_property(self, "lit", 1.0, .22).set_delay(.20); create_tween().tween_callback(func(): if on == self: set_meta("covers", true)).set_delay(.22)
 func shut() -> void:
 	if not is_inside_tree(): on = null; return
-	Au.play("back"); hands = false; var tw := create_tween(); tw.tween_property(pic, "position:y", size.y * 1.05, .20).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); await tw.finished; on = null; pic.remove_child(rig); remove_meta("covers"); set_meta("covers", false); UI._close(self)
-	if dive and is_instance_valid(w): # and back out over his shoulder
+	Au.play("back"); hands = false; remove_meta("covers"); if is_instance_valid(w) and w.pace: w.pace._process(0.0)
+	if dive and is_instance_valid(w): # back out over his shoulder while the phone goes down
 		if not Settle.on.is_empty(): w.player.h.play(Settle.rest())
-		w.player.h.visible = true; w.cam_over = null; w.cam_d = .5; w.cam_pitch = -.62; var tq := w.create_tween(); tq.tween_property(w, "cam_pitch", pit, .38).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		w.player.h.visible = true; w.cam_over = null; w.cam_d = .5; w.cam_pitch = -.62; var tq := w.create_tween(); tq.tween_property(w, "cam_pitch", pit, .42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	var tw := create_tween().set_parallel(true); tw.tween_property(pic, "position:y", below, .24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); tw.tween_property(bg, "modulate:a", 0.0, .20).set_delay(.04); await tw.finished; on = null; pic.remove_child(rig); UI._close(self)
 
 # ------------------------------------------------------------ the hand and the phone
 func _rig() -> void:
@@ -92,18 +96,20 @@ func _place() -> void:
 	if kind > 0 and s.y > 900.0: W = minf(W, (s.y - 74.0) * half.x / .0735)
 	if kind == 0: W = floorf(W / 120.0) * 120.0 if W >= 480.0 else 480.0
 	S = W / (half.x * 2.0); k = W / 480.0; var H := half.y * 2.0 * S; var top := maxf(22.0 + (.0735 - half.y) * S, (s.y - H) * .5) if kind > 0 else maxf(46.0, (s.y - H) * .16)
-	pic.size = s; pic.position = Vector2(0, size.y * 1.05 * (1.0 - up)); scr.position = Vector2(roundf((s.x - W) * .5), roundf(top)); scr.size = Vector2(W, minf(H, s.y - top)); scr.queue_redraw(); pic.queue_redraw()
+	pic.size = s; var tall := (.0735 if kind > 0 else .0705) - mid.y; var at_top := top + H * .5 - tall * S; over_ = ceilf(maxf(0.0, -at_top) + 10.0); below = s.y - at_top + 24.0; pic.position = Vector2(0, below * (1.0 - up)); scr.position = Vector2(roundf((s.x - W) * .5), roundf(top)); scr.size = Vector2(W, minf(H, s.y - top)); scr.queue_redraw(); pic.queue_redraw()
 	# the camera is put exactly in front of the glass, so the drawn screen and the modelled one are the same thing
-	var res := clampf(float(get_window().size.x) / s.x, 1.0, 2.2); rig.size = s; rig.vp.size = Vector2i(s * res); rig.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	if thumb: var at: AtlasTexture = thumb.texture; at.atlas = rig.vp.get_texture(); at.region = Rect2(scr.position * res, scr.size * res); thumb.position = scr.position; thumb.size = scr.size; (thumb.material as ShaderMaterial).set_shader_parameter("pix", Vector2.ONE / Vector2(rig.vp.size) * res); (thumb.material as ShaderMaterial).set_shader_parameter("reg", Vector2((scr.position.x + scr.size.x) / s.x, scr.position.x / s.x))
-	_aim_later(mid, front, (top + H * .5 - s.y * .5) / S)
+	var res := clampf(float(get_window().size.x) / s.x, 1.0, 2.2); var whole := s + Vector2(0, over_); rig.position = Vector2(0, -over_); rig.size = whole; rig.vp.size = Vector2i(whole * res); rig.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if thumb: var at: AtlasTexture = thumb.texture; at.atlas = rig.vp.get_texture(); at.region = Rect2((scr.position + Vector2(0, over_)) * res, scr.size * res); thumb.position = scr.position; thumb.size = scr.size; (thumb.material as ShaderMaterial).set_shader_parameter("pix", Vector2.ONE / Vector2(rig.vp.size) * res); (thumb.material as ShaderMaterial).set_shader_parameter("reg", Vector2((scr.position.x + scr.size.x) / s.x, scr.position.x / s.x))
+	_aim_later(mid, front, (top + H * .5 - (s.y - over_) * .5) / S)
 func _aim_later(mid: Vector2, front: float, off: float) -> void:
 	var h := rig.h; h.ap.speed_scale = 1.0; h.play("fp", 1.0, true); h.ap.advance(1.0); h.ap.advance(.01); h.ap.speed_scale = 0.0
 	for i in 3: await get_tree().process_frame
 	if not is_instance_valid(self) or not is_instance_valid(rig): return
-	var x := h.held.global_transform.orthonormalized(); var d := .42; rig.cam.global_transform = Transform3D(x.basis, x.origin + x.basis * Vector3(mid.x, mid.y + off, front + d)); rig.cam.near = .20; rig.cam.fov = rad_to_deg(2.0 * atan(size.y / S * .5 / d))
+	var x := h.held.global_transform.orthonormalized(); var d := .42; rig.cam.global_transform = Transform3D(x.basis, x.origin + x.basis * Vector3(mid.x, mid.y + off, front + d)); rig.cam.near = .20; rig.cam.fov = rad_to_deg(2.0 * atan((size.y + over_) / S * .5 / d))
 	if OS.has_environment("SHOT"): print("LOG held ", x.origin, " cam ", rig.cam.position, " fov ", rig.cam.fov)
 	rig.vp.render_target_update_mode = SubViewport.UPDATE_ONCE # a still hand costs nothing
+	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw
+	aimed = true
 func _notification(n: int) -> void:
 	if n == NOTIFICATION_RESIZED and scr: _place()
 

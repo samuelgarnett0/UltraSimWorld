@@ -27,12 +27,65 @@ void fragment() {
 	} else { vec2 g = vec2(q.x, -q.y); col = texture(map, uv(g)).rgb; float sh = hgt(g + vec2(-3.0, 1.6)); col *= sh > 2.5 ? .74 : .95; }
 	float d = length(q.xy) * k; col = mix(col, far_col, smoothstep(170.0, 400.0, d) * .9); COLOR = vec4(col, alpha * COLOR.a);
 }"""
+## The brick's version of it: a green screen, square dots, north at the top. Buildings, water, the way there, and that is your lot.
+const OLD := """shader_type canvas_item; render_mode unshaded;
+uniform sampler2D map : filter_linear, repeat_disable; uniform sampler2D tall : filter_nearest, repeat_disable; uniform vec2 at; uniform vec2 box; uniform float cell = 4.0; uniform float k = .74; uniform float span = 1500.0; uniform vec3 lit : source_color; uniform vec3 dark : source_color;
+varying vec2 p;
+void vertex() { p = VERTEX; }
+void fragment() {
+	vec2 c = floor((p - box * .5) / cell); vec2 step_ = vec2(cell / k / span); vec2 u = (floor(at / step_) + c + .5) * step_; vec3 m = texture(map, u).rgb; float on = step(.09, texture(tall, u).r);
+	if (m.b > m.r + .10 && m.b > m.g + .015) { vec2 g = floor(at / step_) + c; on = max(on, step(mod(g.x + 2.0 * mod(g.y, 2.0), 4.0), .5) * (1.0 - step(.5, mod(g.y, 2.0)) * .0)); }
+	vec2 f = fract((p - box * .5) / cell); float gap = step(.16, f.x) * step(.16, f.y); COLOR = vec4(mix(lit, dark, on * mix(.55, 1.0, gap)) * mix(.95, 1.0, gap), COLOR.a);
+}"""
+const LCD := Vector2(208, 140); const RIM := Vector2(13, 12); const DOT := 4.0
+var old := false; var mat2: ShaderMaterial
+func _style() -> void: ## which phone he has decides which map he gets
+	var o := int(G.s.get("phone", 0)) == 0; if o == old and mat2: return
+	old = o
+	if mat2 == null: mat2 = ShaderMaterial.new(); var s := Shader.new(); s.code = OLD; mat2.shader = s; mat2.set_shader_parameter("box", LCD); mat2.set_shader_parameter("cell", DOT); mat2.set_shader_parameter("span", TownMap.R.size.x); mat2.set_shader_parameter("lit", Handset.GREEN); mat2.set_shader_parameter("dark", Handset.DARK)
+	ground.material = mat2 if old else mat; ground.position = RIM if old else Vector2.ZERO; over.position = ground.position; queue_redraw(); ground.queue_redraw(); over.queue_redraw()
+static func _plate(ci: CanvasItem, b: Rect2, r: float, c: Color) -> void: var sb := StyleBoxFlat.new(); sb.bg_color = c; sb.set_corner_radius_all(int(r)); sb.anti_aliasing = true; ci.draw_style_box(sb, b)
+func _floor() -> void:
+	if old: ground.draw_rect(Rect2(Vector2.ZERO, LCD), Color.WHITE)
+	else: ground.draw_colored_polygon(shape(3.0), Color.WHITE)
+func _case() -> void:
+	if not old: draw_colored_polygon(shape(0.0), Color(.01, .015, .025, .97)); return
+	var all := LCD + RIM * 2.0; _plate(self, Rect2(Vector2.ZERO, all + Vector2(0, 3)), 15, Color("1b3347")); _plate(self, Rect2(Vector2.ZERO, all), 15, Color("2f5470")); _plate(self, Rect2(Vector2(2, 2), all - Vector2(4, 6)), 13, Color("3f6a88")); _plate(self, Rect2(RIM - Vector2(6, 6), LCD + Vector2(12, 12)), 8, Color("0d1720"))
+## A mark in square dots: rows of a little picture, hung on the same grid as the map
+func _bits(o: Control, at: Vector2, rows: Array) -> void:
+	var c := Vector2(roundf(at.x / DOT), roundf(at.y / DOT)); var h: int = rows.size(); var w_: int = (rows[0] as String).length()
+	for y in h:
+		for x in w_: if rows[y][x] != ".": o.draw_rect(Rect2((c + Vector2(x - w_ / 2, y - h / 2)) * DOT, Vector2(DOT, DOT)), Handset.DARK if rows[y][x] == "#" else Handset.GREEN)
+func _old_at(p: Vector3) -> Vector2: return LCD * .5 + Vector2(p.x - me.x, p.z - me.z) * k
+func _old_rim(p: Vector3) -> Vector2:
+	var g := _old_at(p) - LCD * .5; var q := LCD * .5 - Vector2(14, 14); var f := maxf(absf(g.x) / q.x, absf(g.y) / q.y); return LCD * .5 + (g / f if f > 1.0 else g)
+const ARROW := ["..ooo..", ".oo#oo.", "oo###oo", "o#####o", "oo###oo", "o##o##o", "ooooooo"]
+func _marks_old(w: World) -> void:
+	var o := over; var t: float = UI.pad.t; var b := Rect2(Vector2.ZERO, LCD).grow(-DOT); var way: PackedVector3Array = Gps.now(w); var left := 0.0
+	for i in way.size() - 1: # two dots on, two dots off
+		var a := _old_at(way[i]); var e := _old_at(way[i + 1]); var n := int(a.distance_to(e) / DOT) + 1
+		if not b.grow(260).has_point(a) and not b.grow(260).has_point(e): left += n; continue
+		for j in n: var v := a.lerp(e, float(j) / n); left += 1.0; if fposmod(left - t * 5.0, 5.0) < 3.0 and b.has_point(v): _bits(o, v, ["##", "##"])
+	if int(t * 4.0) % 2:
+		for c in w.pcars + w.cops: if c.visible: var v := _old_at(c.global_position); if b.has_point(v): _bits(o, v, ["ooooo", "o#o#o", "oo#oo", "o#o#o", "ooooo"])
+	var home: Dictionary = w.town.places.get("flat", {}); if not home.is_empty(): var v := _old_at(home.pos); if b.grow(-10).has_point(v): _bits(o, v, ["...o...", "..o#o..", ".o###o.", "o#####o", "o##o##o", "o##o##o", "ooooooo"])
+	var gm := w.goal_mark(); if gm != Vector3.INF and fmod(t, 1.0) < .68: _bits(o, _old_rim(gm), ["ooooooo", "o#####o", "o#ooo#o", "o#o#o#o", "o#ooo#o", "o#####o", "ooooooo"])
+	var wp := w.own_mark(); if wp != Vector3.INF and fmod(t + .5, 1.0) < .68: _bits(o, _old_rim(wp), ["ooooooo", "o#ooo#o", "oo#o#oo", "ooo#ooo", "oo#o#oo", "o#ooo#o", "ooooooo"])
+	var dir := posmod(roundi(-w.player_yaw() / (PI * .5)), 4); var rows: Array = ARROW # up, right, down, left
+	for i in dir:
+		var nx := []
+		for y in 7:
+			var l := ""
+			for x in 7: l += rows[6 - x][y]
+			nx.append(l)
+		rows = nx
+	_bits(o, LCD * .5, rows); _bits(o, Vector2(LCD.x - 12, 14), ["ooooooo", "o#ooo#o", "o##oo#o", "o#o#o#o", "o#oo##o", "o#ooo#o", "ooooooo"])
 var ground: Control; var over: Control; var mat: ShaderMaterial; var slide := 0.0; var k := .74; var yaw := 0.0; var me := Vector3.ZERO; var tick := 0
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE; set_anchors_preset(Control.PRESET_FULL_RECT); ground = Control.new(); over = Control.new(); mat = ShaderMaterial.new(); var s := Shader.new(); s.code = CODE; mat.shader = s; ground.material = mat
 	for c: Control in [ground, over]: c.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(c)
-	ground.draw.connect(func(): ground.draw_colored_polygon(shape(3.0), Color.WHITE)); over.draw.connect(_marks); draw.connect(func(): draw_colored_polygon(shape(0.0), Color(.01, .015, .025, .97)))
+	ground.draw.connect(_floor); over.draw.connect(_marks); draw.connect(_case)
 	mat.set_shader_parameter("hub", hub()); mat.set_shader_parameter("tilt", TILT); mat.set_shader_parameter("back", FAR); mat.set_shader_parameter("span", TownMap.R.size.x); mat.set_shader_parameter("far_col", Color("7fa6bd"))
 ## Leaning like every other panel in the game
 static func shape(i: float) -> PackedVector2Array: return PackedVector2Array([Vector2(i, i), Vector2(W - i * 1.2, i), Vector2(W - 34.0 - i * .9, H - i), Vector2(i, H - i)])
@@ -63,13 +116,15 @@ func rim(p: Vector3) -> Vector2:
 func tend(w: World, e: float, mode: String, d: float) -> void:
 	visible = e > .01; if not visible or w == null or not w.live: return
 	if not TownMap.tex: TownMap.make(w.town)
-	make(w.town); if mat.get_shader_parameter("map") != TownMap.tex: mat.set_shader_parameter("map", TownMap.tex); mat.set_shader_parameter("tall", tall)
+	_style(); make(w.town); if mat.get_shader_parameter("map") != TownMap.tex: mat.set_shader_parameter("map", TownMap.tex); mat.set_shader_parameter("tall", tall)
 	position = Vector2(UI.margin() - 4 - (1.0 - e) * (W + 80.0), TOP); var want: float = ZOOM[int(G.settings.get("mapz", 0)) % 3] * (1.0 if mode == "foot" else .72); k = lerpf(k, want, 1.0 - exp(-7.0 * d)); yaw = w.cam_yaw; me = w.outside_pos()
+	if old: mat2.set_shader_parameter("map", TownMap.tex); mat2.set_shader_parameter("tall", tall); mat2.set_shader_parameter("at", TownMap.uv(me)); k = [.80, 1.33, .50][int(G.settings.get("mapz", 0)) % 3] * (1.0 if mode == "foot" else .75); mat2.set_shader_parameter("k", k); yaw = 0.0; over.queue_redraw(); return
 	mat.set_shader_parameter("at", TownMap.uv(me)); mat.set_shader_parameter("turn", Vector2(cos(-yaw), sin(-yaw))); mat.set_shader_parameter("k", k); over.queue_redraw()
 func zoom() -> void: G.settings.mapz = (int(G.settings.get("mapz", 0)) + 1) % 3; G.save_settings(); Au.play("whoosh", 1.5, -14)
 
 func _marks() -> void:
 	var w: World = G.world; if w == null or not w.live or not TownMap.tex: return
+	if old: _marks_old(w); return
 	var o := over; var edge := shape(3.0); var t: float = UI.pad.t
 	var way: PackedVector3Array = Gps.now(w)
 	if way.size() > 1:

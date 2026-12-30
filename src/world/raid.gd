@@ -62,7 +62,7 @@ func _jobs() -> Array:
 			for dx: float in ([-.19, .62] if m[0] == "*" else [0.0]): var c := x * Vector3(dx, 0, fr - .34); o.append({k = "kitchen", at = c, rot = yaw + PI, stand = c, a = ["use", "tea"][int(dx < 0)], secs = randf_range(10, 20)})
 		elif m in ["shelf_bk", "bookcase", "record", "sideboard", "cabinet_g"]: var c := x * Vector3(0, 0, fr - .42); o.append({k = "browse", at = c, rot = yaw + PI, stand = c, a = "browse", secs = randf_range(7, 14)})
 		elif m in ["basin", "vanity"]: var c := x * Vector3(0, 0, fr - .30); o.append({k = "wash", at = c, rot = yaw + PI, stand = c, a = "use", secs = randf_range(8, 13)})
-		elif m.begins_with("bed_"): for dx: float in ([0.0] if m == "bed_s" else [-.36, .36]): o.append({k = "bed", at = x * Vector3(dx, .50, (bx[3] + bx[4]) * .5 + .02), rot = yaw, stand = x * Vector3(bx[1] + .35, 0, 0), a = "sleep", secs = 1e9})
+		elif m.begins_with("bed_"): for dx: float in ([0.0] if m == "bed_s" else [-.36, .36]): o.append({k = "bed", at = x * Vector3(dx, Quilt.top(k) - .04, (bx[3] + bx[4]) * .5 + .02), rot = yaw, stand = x * Vector3(bx[1] + .35, 0, 0), a = "sleep", secs = 1e9})
 	for q in P.win:
 		var s := I._side_of(q[0], q[1]); var c: Vector3 = s.at + s.n * .62; c.y = 0.0
 		if absf(s.n.z) > .5: c.x = q[3]
@@ -88,7 +88,10 @@ func settle(o: One, what: String) -> void:
 	if pick < 0: for i in o.jobs.size(): if o.jobs[i].k != "bed" and o.jobs[i].at.distance_to(pp) > 1.8: pick = i; break
 	if pick < 0: o.h.position = I.spawn; go(o, "day"); return
 	o.job = pick; o.there = true; o.t = o.jobs[pick].secs * randf_range(.4, 1.0); _pose(o); o.st = "sleep" if o.jobs[pick].k == "bed" else "day"
-func _pose(o: One) -> void: var j: Dictionary = o.jobs[o.job]; o.h.position = j.at; o.h.rotation.y = j.rot; o.h.play(j.a); o.h.hold("phone" if j.a == "phone" else ("mug" if j.a == "tea" else ""))
+func _pose(o: One) -> void:
+	var j: Dictionary = o.jobs[o.job]
+	if j.k == "bed" and w.inside.quilt(j.at): var Q: Quilt = w.inside.quilt(j.at); Q.set_to(.86, 1.0, (Q.transform.affine_inverse() * (j.at as Vector3)).x)
+	o.h.position = j.at; o.h.rotation.y = j.rot; o.h.play(j.a); o.h.hold("phone" if j.a == "phone" else ("mug" if j.a == "tea" else ""))
 func go(o: One, st: String) -> void:
 	o.st = st; o.t = 0.0; o.h.hold("")
 	match st:
@@ -106,6 +109,7 @@ func _stand(o: One) -> void: # up off the sofa, or out of bed
 	if o.sit and o.sit.is_valid(): o.sit.kill()
 	if o.there and not o.jobs.is_empty() and o.jobs[o.job].k in ["sit", "bed"]: o.rise = .42; o.up = o.jobs[o.job].stand
 	if o.h.position.y > .01 or (o.there and not o.jobs.is_empty() and o.jobs[o.job].k in ["sit", "bed"]): var s: Vector3 = o.jobs[o.job].stand; o.h.create_tween().tween_property(o.h, "position", Vector3(s.x, 0, s.z), .34).set_trans(Tween.TRANS_SINE)
+	if o.there and not o.jobs.is_empty() and o.jobs[o.job].k == "bed" and w.inside.quilt(o.jobs[o.job].at): w.inside.quilt(o.jobs[o.job].at).set_to(.12, 0.0)
 	o.there = false
 
 ## Something was heard at p. r: how far it carries; walls take a third of that away.

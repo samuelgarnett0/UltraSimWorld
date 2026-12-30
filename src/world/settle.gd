@@ -17,21 +17,29 @@ static func to(w: World, item: String, d, how: String) -> bool:
 		var s := signf((x.affine_inverse() * (p.global_position - World.IN)).x + .001); if not w.inside.plan.can_stand(_flat(x * Vector3(s * (float(bb[1]) + .32), 0, 0))): s = -s
 		if not w.inside.plan.can_stand(_flat(x * Vector3(s * (float(bb[1]) + .32), 0, 0))): o.stand = p.global_position
 		else: o.stand = World.IN + x * Vector3(s * (float(bb[1]) + .32), 0, .1)
-		var hh := .16 if item == "bed_mat" else .50; o.edge = World.IN + x * Vector3(s * (float(bb[1]) - .22), hh - .47, .1); o.edge_yaw = yaw - s * PI * .5; o.seat = World.IN + x * Vector3(s * minf(.36, float(bb[1]) - .45), hh, (float(bb[3]) + float(bb[4])) * .5 + .02); o.yaw = yaw; o.kind = "bed"
+		var hh := Quilt.top(item) - .04; o.low = item == "bed_mat"; o.sx = s * minf(.36, maxf(0.0, float(Quilt.BED[Plan.mesh_of(item)][1]) - .44)); o.edge = World.IN + x * Vector3(s * (float(Quilt.BED[Plan.mesh_of(item)][1]) - .20), hh - (.12 if o.low else .47), .1); o.edge_yaw = yaw - s * PI * .5; o.seat = World.IN + x * Vector3(o.sx, hh, (float(bb[3]) + float(bb[4])) * .5 + .02); o.yaw = yaw; o.kind = "bed"
 	elif item == "guitar":
 		o.stand = World.IN + x * Vector3(0, 0, float(bb[3]) - .55)
 		if not w.inside.plan.can_stand(_flat(o.stand - World.IN)): o.stand = p.global_position
 	else: o.stand = World.IN + x * Vector3(dx, 0, float(bb[3]) - .34); o.seat = World.IN + x * Vector3(dx, -.0, -.10); o.yaw = yaw
 	o.stand = _near(w, o.stand); o.stand.y = p.global_position.y; await walk(w, o.stand); if w.inside == null or p.dead: return false
-	on = o; p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false
-	if item == "guitar": await _turn(w, yaw + PI, .3); p.h.play("pick", 1.3, true); await _hold(w, .5); o.kind = "guitar"; _strum(w); await _face(w, yaw); return true
+	on = o; on.busy = true; p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false
+	if item == "guitar": await _turn(w, yaw + PI, .3); p.h.play("pick", 1.3, true); await _hold(w, .5); o.kind = "guitar"; _strum(w); await _face(w, yaw); on.erase("busy"); return true
 	if bed(item):
-		var ed := Vector3(o.edge.x, World.IN.y, o.edge.z); chair(w, Seat.near(w.inside, Transform3D(Basis(Vector3.UP, o.edge_yaw), ed - World.IN), 1.3), "sit"); if not o.chair.is_empty(): o.edge = ed # on the side of the mattress, not in it
-		_bag(p, false); await _turn(w, o.edge_yaw, .3); await _go(w, o.edge, o.edge_yaw, "sit", .55); await _hold(w, .30); Au.play("whoosh", .7, -14)
-		var md: Vector3 = (o.edge as Vector3).lerp(o.seat, .55); md.y = o.seat.y; await _go(w, md, lerp_angle(o.edge_yaw, o.yaw, .62), "bedin", .75); await _go(w, o.seat, o.yaw, "sleep", .80); _covers(w, true)
+		var Q: Quilt = w.inside.quilt(_v(x.origin)); o.cover = Q; _bag(p, false); var side := 0 if (Basis(Vector3.UP, o.edge_yaw + PI).inverse() * (Q.global_transform * Vector3(o.sx, 0, .4) - p.global_position)).x > 0.0 else 1
+		if Q.k > .5: # folds it back first
+			await _turn(w, o.edge_yaw + PI, .3); Q.set_to(Q.k, 0.0, o.sx); Au.play("whoosh", .6, -13); await CarDoor.over(w, .95, func(t): var g := smoothstep(.0, .25, t) * (1.0 - smoothstep(.85, 1.0, t)); p.h.grasp(side, Q.by[side], Vector3.ZERO, Vector3.UP, g); p.h.pock.bow = .95 * g; Q.set_to(lerpf(1.0, .0, smoothstep(.25, .85, t)))); p.h.grasp(side, Q.by[side], Vector3.ZERO, Vector3.UP, 0.0); p.h.pock.bow = 0.0
+		await _turn(w, o.edge_yaw, .35)
+		if o.low: p.h.flex.floor_y = World.IN.y; p.h.flex.feet = true; await _go(w, o.edge, o.edge_yaw, "bedin", .80); await _hold(w, .10); p.h.flex.feet = false
+		else:
+			var ed := Vector3(o.edge.x, World.IN.y, o.edge.z); chair(w, Seat.near(w.inside, Transform3D(Basis(Vector3.UP, o.edge_yaw), ed - World.IN), 1.3), "sit"); if not o.chair.is_empty(): o.edge = ed # on the side of the mattress, not in it
+			await _go(w, o.edge, o.edge_yaw, "sit", .55); await _hold(w, .20)
+		var md: Vector3 = (o.edge as Vector3).lerp(o.seat, .55); md.y = o.seat.y + .02; await _go(w, md, lerp_angle(o.edge_yaw, o.yaw, .62), "bedin", .65); await _go(w, o.seat, o.yaw, "bedin", .45); Q.set_to(Q.k, 0.0, o.sx); var k0 := Q.k
+		await CarDoor.over(w, .34, func(t): _clutch(w, smoothstep(0, 1, t))); Au.play("whoosh", .55, -12) # both hands on the edge of it, and it comes up with him as he goes down
+		var f := p.global_position; p.h.cur = "sleep"; p.h.ap.play(p.h._clip("sleep"), 1.0); await CarDoor.over(w, 1.15, func(t): p.global_position = f.lerp(o.seat, smoothstep(0, 1, t)); _clutch(w, 1.0); Q.set_to(lerpf(k0, .84, smoothstep(.05, 1.0, t)), smoothstep(.0, .55, t) + .95 * sin(PI * clampf(t * 1.25, 0.0, 1.0)))) # over his knees while they are still up
 	else:
 		_bag(p, false); chair(w, Seat.near(w.inside, Transform3D(Basis(Vector3.UP, o.yaw), o.seat - World.IN), 1.3), "sofa"); await _turn(w, o.yaw, .34); await _go(w, o.seat, o.yaw, "sofa" if how == "" and dx > 0.0 else "sit", .55); if how == "lie": await lie(w)
-	return true
+	on.erase("busy"); return true
 ## Round the furniture, never through it.
 static func walk(w: World, to: Vector3) -> void:
 	for q in route(w.inside.plan, _flat(w.player.global_position - World.IN), _flat(to - World.IN)):
@@ -74,24 +82,10 @@ static func chair(w: World, t: PackedVector3Array, a: String) -> void:
 	var h := w.player.h; Seat.off(h); on.chair = Seat.find(t, Seat.joint(h, a).z); if not on.chair.is_empty(): Seat.perch(h, on.chair)
 static func rest() -> String: return {bed = "sleep", lie = "lie", guitar = "guitar"}.get(on.kind, "sofa" if on.item in SOFAS else "sit")
 static func phone() -> String: return {bed = "bedphone", lie = "bedphone", guitar = "phone"}.get(on.kind, "sofaphone" if on.item in SOFAS else "sitphone")
-## The covers come up over him, or go back. A quilted sheet with his shape under it.
-static func _covers(w: World, up_: bool) -> void:
-	if not on.has("cover"):
-		var m := MeshInstance3D.new(); m.material_override = Mats.toon(); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; w.add_child(m); m.global_transform = Transform3D(Basis(Vector3.UP, on.yaw), on.seat); on.cover = m
-	var c: MeshInstance3D = on.cover; var tw := c.create_tween(); if up_: Au.play("whoosh", .55, -12)
-	tw.tween_method(func(k: float): c.mesh = _quilt(k), 0.0 if up_ else 1.0, 1.0 if up_ else 0.0, .55 if up_ else .25).set_trans(Tween.TRANS_SINE); if not up_: tw.tween_callback(func(): c.visible = false)
-static func _quilt(k: float) -> ArrayMesh: ## k: how far up it has come, 0 rolled at his feet, 1 to his chest. Local: his feet are at -z, his hips at 0
-	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var NX := 18; var NZ := 26; var z0 := -1.04; var z1 := lerpf(-.80, .27, k); var P := []; var C := []
-	for j in NZ + 1:
-		var u := float(j) / NZ; var z := lerpf(z0, z1, u); var top: float = lerpf(.230, .305, smoothstep(-.9, -.1, z)) + .165 * smoothstep(-.66, -.80, z)
-		var fold := smoothstep(.90, .97, u) * .030; var wd: float = .36 + .02 * sin(z * 5.0)
-		for i in NX + 1:
-			var x := lerpf(-.52, .52, float(i) / NX); var e := absf(x) / .52; var y: float = .105 + (top - .105) * pow(maxf(0.0, cos(clampf(x / (wd * 1.55), -1, 1) * PI * .5)), .75) + .010 * sin(x * 17.0 + z * 6.0) * sin(z * 11.0) + fold - .085 * smoothstep(.88, 1.0, e); if u > .985: y -= .05
-			P.append(Vector3(x, y, z)); C.append(Color("cfc8b8") if u > .905 else (Color("1b3650") if posmod(int(i / 3) + int((z - z0) / .20), 2) == 0 else Color("244563")))
-	for j in NZ:
-		for i in NX:
-			var a := j * (NX + 1) + i; for q: int in [a, a + NX + 1, a + 1, a + 1, a + NX + 1, a + NX + 2]: st.set_color(C[a]); st.set_smooth_group(0); st.add_vertex(P[q])
-	st.generate_normals(); return st.commit()
+static func _v(q: Vector3) -> Vector3: return Vector3(q.x, 0, q.z)
+static func _clutch(w: World, g: float) -> void: ## the edge of the quilt in both hands
+	var Q: Quilt = on.get("cover"); if Q == null or not is_instance_valid(Q): return
+	on.grip = g; for i in 2: w.player.h.grasp(i, Q.by[i], Vector3.ZERO, Vector3(0, .8, .6), g)
 static func _bag(p: Player, back: bool) -> void: ## nobody goes to bed with a bag on
 	if not p.h is Hero: return
 	if back: (p.h as Hero).fit(); return
@@ -102,10 +96,14 @@ static func lie(w: World) -> void: var x: Transform3D = on.x; on.kind = "lie"; a
 static func sit(w: World) -> void: on.kind = "sit"; await _go(w, on.seat, on.yaw, "sofa", .8)
 static func up(w: World) -> void: ## on his feet again
 	if on.is_empty(): return
-	var p := w.player; var o := on
+	var p := w.player; var o := on; on.busy = true
 	if o.kind == "guitar": p.h.wear("")
 	elif o.kind == "bed":
-		_covers(w, false); await _hold(w, .22); var md: Vector3 = (o.edge as Vector3).lerp(o.seat, .55); md.y = o.seat.y; await _go(w, md, lerp_angle(o.edge_yaw, o.yaw, .62), "bedin", .7); await _go(w, o.edge, o.edge_yaw, "sit", .8); await _go(w, o.stand, o.edge_yaw, "idle", .5)
+		var Q: Quilt = o.cover; var k0 := Q.k; p.h.play("sleep"); await CarDoor.over(w, .20, func(t): _clutch(w, maxf(float(o.get("grip", 0.0)), t)))
+		p.h.cur = "bedin"; p.h.ap.play(p.h._clip("bedin"), .65); await CarDoor.over(w, .75, func(t): _clutch(w, 1.0 - smoothstep(.75, 1.0, t)); Q.set_to(lerpf(k0, .06, smoothstep(0, 1, t)), 1.0 - smoothstep(.35, 1.0, t) + .95 * sin(PI * clampf(t * 1.25, 0.0, 1.0)))); _clutch(w, 0.0)
+		var md: Vector3 = (o.edge as Vector3).lerp(o.seat, .55); md.y = o.seat.y + .02; await _go(w, md, lerp_angle(o.edge_yaw, o.yaw, .62), "bedin", .55)
+		if o.low: p.h.flex.floor_y = World.IN.y; p.h.flex.feet = true; await _go(w, o.edge, o.edge_yaw, "bedin", .55); await _go(w, o.stand, o.edge_yaw, "idle", .75)
+		else: await _go(w, o.edge, o.edge_yaw, "sit", .7); await _go(w, o.stand, o.edge_yaw, "idle", .5)
 	else:
 		if o.kind == "lie": await sit(w)
 		await _go(w, o.stand, o.yaw, "idle", .5)
@@ -113,7 +111,7 @@ static func up(w: World) -> void: ## on his feet again
 static func drop(w: World) -> void: ## and straight away, if something else has moved him
 	if on.is_empty(): return
 	if on.kind != "guitar" and not on.get("out", false): _bag(w.player, true)
-	if on.has("cover") and is_instance_valid(on.cover): on.cover.queue_free()
+	if on.has("cover") and is_instance_valid(on.cover): _clutch(w, 0.0); (on.cover as Quilt).set_to(minf(on.cover.k, .10), 0.0)
 	on = {}; if w.inside and is_instance_valid(w.inside.guitar): w.inside.guitar.visible = true
 	var p := w.player; p.collision_layer = 2; p.collision_mask = 3; p.h.hold(""); p.h.wear(""); p.h.play("idle"); p.h.flex.feet = true
 static func _strum(w: World) -> void:
@@ -121,7 +119,9 @@ static func _strum(w: World) -> void:
 	if is_instance_valid(w.inside.guitar): w.inside.guitar.visible = false
 static func tick(w: World, mv: Vector2, dt: float) -> void:
 	if w.inside == null and not on.get("out", false): drop(w); return
+	if on.has("busy"): return
 	if w.player.h.cur in ["idle", "phone"] and not w.player.h.ap.current_animation.is_empty(): w.player.h.play(rest()) # whatever he just did, he did it from where he is
+	if on.kind == "bed" and not w.busyact and on.has("cover"): _clutch(w, move_toward(float(on.get("grip", 0.0)), 1.0 if w.player.h.cur == "sleep" else 0.0, dt * 4.0)) # lets go of it for the phone
 	if on.kind == "guitar": # he only knows the one tune
 		on.next = float(on.next) - dt
 		if on.next <= 0.0: on.n = int(on.get("n", -1)) + 1; on.next = .34; var tune := [0, 4, 7, 12, 7, 4, -3, 0, 4, 9, 4, 0, -5, -1, 2, 7, 2, -1, -7, -3, 0, 5, 2, -1]; Au.play("chime", pow(2.0, (tune[on.n % tune.size()] - 5) / 12.0), -16)
