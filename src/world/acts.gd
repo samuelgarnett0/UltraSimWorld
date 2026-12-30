@@ -349,10 +349,20 @@ func feet_up(what: String) -> void:
 func vip() -> void: ## behind the rope
 	if G.lvl("gambling") < 25 and G.s.friends.vinny[0] < 3: UI.toast("\"Members, sir.\" Get Gambling to 25, or get in with Vinny.", UI.CORAL); return
 	var k := ["blackjack", "baccarat", "roulette", "poker"]; var i := await UI.menu("The members' table", [{t = "BLACKJACK", sub = "Chips from £25 to £1,000"}, {t = "BACCARAT", sub = "Chips from £25 to £1,000"}, {t = "ROULETTE", sub = "A private wheel"}, {t = "HOLD'EM", sub = "£2,000 to sit down"}]); if i >= 0: G.save(); await Felt.play(k[i], w, true)
+func change() -> void: ## notes in, coins out. It does not ask, but it does count
+	var left_ := 60.0 - (float(G.s.flags.changed[1]) if G.s.flags.get("changed", [-1, 0])[0] == G.s.day else 0.0); var o := []; for v: float in [10.0, 20.0]: o.append({t = "%s OF DIRTY MONEY" % G.gbp(v), sub = "Comes back as clean coins, less a tenth for the machine", col = UI.CORAL, off = G.s.dirty < v or left_ < v})
+	o.append({t = "HAVE A FEEL IN THE TRAY", sub = "Somebody always leaves one"}); var i := await UI.menu("Change machine", o, {sub = "It'll take %s more off you today" % G.gbp(left_)}); if i < 0: return
+	if i == 2:
+		if G.s.flags.get("tray", -1) == G.s.day: UI.toast("Nothing. You've already looked.", UI.MUTE); return
+		G.s.flags.tray = G.s.day; var f: float = [0.0, 0.0, .1, .2, 1.0].pick_random(); G.s.cash += f; UI.toast("%s in the tray." % G.gbp(f) if f > 0.0 else "Fluff, and a button.", UI.TEAL if f > 0.0 else UI.MUTE); Au.play("till" if f > 0.0 else "no"); return
+	var v: float = [10.0, 20.0][i]; G.s.dirty -= v; G.s.cash += v * .9; G.s.stats.laundered += v * .9; G.s.flags.changed = [G.s.day, 60.0 - left_ + v]; Au.play("cash"); UI.toast("%s in coins. Your pocket weighs as much as a cat." % G.gbp(v * .9), UI.TEAL); G.advance(2)
+	if randf() < .05 + .10 * (60.0 - left_) / 20.0 and w.inside and w.in_key == "casino": UI.toast("A man in an earpiece has started counting along with you.", UI.CORAL); w.report("Money laundering", 1.2, 30.0)
 func coin(k: String, games := "") -> void: ## stands at it properly, then the screen fills with it
 	var p := w.player; if k == "video": k = Cabinet.pick()
 	p.h.play("use"); if w.in_home == -1: G.save()
-	if k == "fruit": await Fruity.play(Array(games.split("+")) if games != "" else ["mackerel"], w)
+	if k == "change": await change()
+	elif k == "quiz": await Fruity.play(["quiz"], w)
+	elif k == "fruit": await Fruity.play(Array(games.split("+")) if games != "" else ["mackerel"], w)
 	else: await Cabinet.play(k, w.in_home != -1)
 	p.h.play("idle")
 func relax(item: String) -> void:

@@ -108,7 +108,8 @@ func missed(pp: Vector3) -> void: ## he comes back to where it was
 	if i == 0: G.advance(25); G.add_xp("law", 15); G.s.flags.bikeback = {k = g.k, col = g.col, day = int(G.s.day) + 1 + randi() % 3, ok = randf() < .35}; UI.toast("Crime number 4471. They'll ring if it turns up.", UI.TEAL)
 	elif i == 1:
 		G.advance(40)
-		if randf() < .25 + G.lvl("charisma") * .012: G.add_xp("charisma", 25); var a := await UI.talk("A LAD ON A WALL", ["%s? Went up the back lane ten minutes ago. He's trying to sell it round the corner for thirty quid." % (Rides.KIND[g.k][0] as String), "I could go and get it. If there's a tenner in it."], {choices = ["Give him a tenner", "Leave it"]}); if a == 0 and G.pay(10): _return(g)
+		if randf() < .25 + G.lvl("charisma") * .012:
+			G.add_xp("charisma", 25); var a := await UI.talk("A LAD ON A WALL", ["%s? Went up the back lane ten minutes ago. He's trying to sell it round the corner for thirty quid." % (Rides.KIND[g.k][0] as String), "I could go and get it. If there's a tenner in it."], {choices = ["Give him a tenner", "Leave it"]}); if a == 0 and G.pay(10): _return(g)
 		else: UI.toast("Nobody saw a thing. Three of them were looking at your feet.", UI.MUTE)
 func _return(g: Dictionary) -> void: var o := w.outside_pos(); G.s.ride = {k = g.k, x = o.x + 1.0, z = o.z + .4, y = 0.0, m = 900.0, col = g.col, hot = g.get("hot", false)}; w.rides.refresh(); UI.toast("Your bike's back.", UI.TEAL)
 func daily() -> void:

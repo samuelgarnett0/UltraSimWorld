@@ -19,8 +19,9 @@ func table(k: String) -> Felt:
 	var n: int = {play = 190, spin = 90, end = 330}.get(st, 20); for i in n: await get_tree().process_frame
 	return f
 func one(key: String) -> Fruity: # stood at a fruit machine. KEY=game[+game]|state : idle, spin, win, held, ladder, board, hilo, wheel, tins, offer, lobby, info, free
-	var q := key.split(":"); var l := Array(q[0].split("+")); var f := Fruity.new(); f.list = l; UI._open(f); f._setup(); for i in 4: await get_tree().process_frame
+	var q := key.split(":"); var l := Array(q[0].split("+")); var f: Fruity = Digi.new() if Digi.GAME.has(l[0]) else Fruity.new(); f.list = l; UI._open(f); f._setup(); for i in 4: await get_tree().process_frame
 	f.lobby = q.size() > 1 and q[1] == "lobby"; f.s.R.seed = 5; f.credit = 12.4; f._lights(); var st: String = q[1] if q.size() > 1 else "idle"
+	if f is Digi: await digi(f, st); return f
 	match st:
 		"spin": f.go(); for i in 26: await get_tree().process_frame
 		"win":
@@ -38,3 +39,18 @@ func one(key: String) -> Fruity: # stood at a fruit machine. KEY=game[+game]|sta
 		"free": f.fs = {left = 6, all = 10, mult = 2, sk = 0, stuck = {Vector2i(1, 0): true, Vector2i(3, 2): true}, on = true, carry = 0}; for v in f.fs.stuck: f.grid[v.x][v.y] = "gullboss" if f.id == "gull" else f.grid[v.x][v.y]
 	for i in 12: await get_tree().process_frame
 	return f
+
+func digi(f: Digi, st: String) -> void:
+	match f.id:
+		"vpoker":
+			f.go(); for i in 60: await get_tree().process_frame
+			f.hand = [[11, 0], [11, 2], [4, 1], [11, 3], [9, 1]]; f.line_ = 6; f.msg = "THREE OF A KIND"; for i in [0, 1, 3]: f.keep[i] = true
+			if st == "double": f.pot = 3.0; f.mode = "won"; f._double()
+			f._lights()
+		"vroul": for v in [Vector2(640, 420), Vector2(700, 480), Vector2(640, 230), Vector2(640, 230), Vector2(980, 130)]: f._touch(v)
+		"vbj": f.go(); for i in 60: await get_tree().process_frame
+		"keno": f.push("lucky"); f.go(); for i in 150: await get_tree().process_frame
+		"bingo": f.go(); for i in 330: await get_tree().process_frame
+		"quiz": if st == "play": f.go(); for i in 8: await get_tree().process_frame
+	if f.id == "vroul": f.past = [7, 0, 26, 32, 5, 11, 30]; f.go(); for i in 330: await get_tree().process_frame
+	for i in 12: await get_tree().process_frame

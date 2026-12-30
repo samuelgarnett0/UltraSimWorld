@@ -113,7 +113,8 @@ func _ward(coma: bool) -> void:
 	w.cam_hard = func(): var t := (Time.get_ticks_msec() - t0) * .001; return [Transform3D(Basis(), hd).looking_at(hd + fwd + Vector3(sin(t * .5) * .04, .02 + sin(t * .8) * .015, 0), Vector3.UP), 62.0]
 	w._camera(.02); if lids == null: _shut()
 	lids.hurt = .7; await _look(.45, 1.4); await _blink(); n.play("talk"); n.talk(6.0); var wd := words(); var l := []
-	if coma: l = ["You're awake. Oh, you're awake. Don't try to move. I'll get the doctor.", "It's %s. You've been here %d weeks." % [str(G.date()[1]), weeks]]; if job != "": l.append("Your work rang. In the first week. They've had to fill your place at %s. I'm sorry." % job)
+	if coma:
+		l = ["You're awake. Oh, you're awake. Don't try to move. I'll get the doctor.", "It's %s. You've been here %d weeks." % [str(G.date()[1]), weeks]]; if job != "": l.append("Your work rang. In the first week. They've had to fill your place at %s. I'm sorry." % job)
 	else: l = ["Morning. Or whatever it is. You're at Weymouth General. You came in by ambulance.", ("It's %s. Nothing that won't mend, if you let it." % wd) if wd != "" else "Nothing broken. You were lucky."]
 	if limp(): l.append("You'll be limping for a while. No running. I mean that.")
 	if lost > 0.0: l.append("One more thing. Somebody's been through your coat. %s gone, by the look of it. We've told security." % G.gbp(lost))

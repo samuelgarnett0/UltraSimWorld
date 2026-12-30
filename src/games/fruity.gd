@@ -12,7 +12,7 @@ var tins := []; var mine := -1; var open_ := []; var opening := {}; var offer :=
 
 static func play(games: Array, world: World = null) -> void:
 	if not UI.auto.is_empty(): UI.auto.pop_front(); await UI.get_tree().process_frame; return
-	var f := Fruity.new(); f.list = games; f.w = world; f.high = world != null and world.in_key == "casino"; var im: Image
+	var f: Fruity = Digi.new() if Digi.GAME.has(games[0]) else Fruity.new(); f.list = games; f.w = world; f.high = world != null and world.in_key == "casino"; var im: Image
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; im = UI.get_viewport().get_texture().get_image()
 	if im and im.get_width() > 8: Store.last = Store.soft(im)
 	UI._open(f); f._setup(); await f.left; f.gone = true; f._out(); UI._close(f)
@@ -20,10 +20,10 @@ static func play(games: Array, world: World = null) -> void:
 static func fit(place: String, seed_: int, nth: int) -> Array:
 	var one := ["mackerel", "handbag", "rat", "geezer", "tins"]; var many := [Slot.BRAND["TIDEWATER GAMING"], ["temple", "smuggler"], ["geezer", "tins", "gull"]]; var o := absi(seed_) % 7 + nth
 	match place:
-		"casino": return [many[0], ["tins"], many[1], ["geezer"], many[2], ["gull"], ["locker"], ["smuggler"], ["temple"]][o % 9]
-		"bookies": return many[o % 3]
-		"arcade": return [["mackerel"], ["rat"], many[0], ["handbag"], ["tins"], ["geezer"], many[1]][o % 7]
-		"pub", "club", "bar": return [["handbag"], many[2], ["mackerel"], many[0]][o % 4]
+		"casino": return [many[0], ["tins"], many[1], ["geezer"], many[2], ["gull"], ["locker"], ["smuggler"], ["temple"], ["vpoker"], ["vroul", "vbj"], ["keno", "bingo"], ["vbj", "vpoker", "vroul"]][o % 13]
+		"bookies": return [["vroul", "vbj"], many[0], ["vroul", "vbj", "vpoker"], many[1]][o % 4]
+		"arcade": return [["mackerel"], ["rat"], many[0], ["handbag"], ["bingo", "keno"], ["tins"], ["geezer"], many[1]][o % 8]
+		"pub", "club", "bar": return [["handbag"], ["quiz"], many[2], ["mackerel"], ["quiz"], many[0]][o % 6]
 	return [one[o % 5]]
 func stakes() -> Array: return s.m.stakes + ([10.0, 25.0] if high and s.m.kind == "vid" else [])
 func stake() -> float: return stakes()[mini(si, stakes().size() - 1)]
@@ -147,7 +147,8 @@ func _collect() -> void:
 	if busy or credit <= 0.0: return
 	left.emit()
 func _touch(q: Vector2) -> void:
-	if q.x > 850 and q.x < 1180 and q.y > 700 and q.y < 800: if not busy and mode == "": push("stake") if cab.btn.has("stake") else _restake()
+	if q.x > 850 and q.x < 1180 and q.y > 700 and q.y < 800:
+		if not busy and mode == "": push("stake") if cab.btn.has("stake") else _restake()
 	elif s.m.kind == "box": _tin_tap(q)
 	elif s.m.kind == "awp" and q.y > 150 and q.y < 640: for i in 3: if absf(q.x - (395.0 + 245.0 * i)) < 115.0: var k := "h%d" % i; if cab.btn[k].on: cab.press(k); push(k)
 func _restake() -> void: si = (si + 1) % stakes().size(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
@@ -199,7 +200,8 @@ func _vid_spin() -> void:
 	if gone: return
 	var n: int = s.count(grid, s.m.get("scat", "~"))
 	if id == "geezer" and n >= 3: await _wheel()
-	elif id == "locker": if s.count(grid, "chest") >= 6: await _hold_spin()
+	elif id == "locker":
+		if s.count(grid, "chest") >= 6: await _hold_spin()
 	elif s.m.has("frees") and n >= s.m.frees.keys().min(): await _free(s.m.frees[mini(n, s.m.frees.keys().max())])
 	if gone: return
 	if win > 0.0:
@@ -275,7 +277,8 @@ func _hold_spin() -> void:
 
 # ------------------------------------------------------------ the real reels
 func _hold(i: int) -> void:
-	if mode == "hilo": if i != 1: _hilo(i == 2)
+	if mode == "hilo":
+		if i != 1: _hilo(i == 2)
 	elif nudges > 0 and not busy: _nudge(i)
 	elif can_hold and not busy: held[i] = not held[i]; Au.play("tick", 1.3 if held[i] else .9); if held.all(func(h): return h): held[i] = false
 func _awp_spin() -> void:
@@ -296,7 +299,8 @@ func _awp_spin() -> void:
 func _after(o: Dictionary) -> void:
 	var p := s.pays(s.line())
 	if p > 0: _won_awp(p); return
-	if o.get("nudges", 0) > 0: nudges = o.nudges; msg = "%d NUDGE%s" % [nudges, "S" if nudges > 1 else ""]; Au.play("beep", 1.4); var b := s.best_nudge(nudges); if b[0] >= 0 and G.lvl("gambling") >= 8: msg += "   TRY REEL %d" % (int(b[0]) + 1)
+	if o.get("nudges", 0) > 0:
+		nudges = o.nudges; msg = "%d NUDGE%s" % [nudges, "S" if nudges > 1 else ""]; Au.play("beep", 1.4); var b := s.best_nudge(nudges); if b[0] >= 0 and G.lvl("gambling") >= 8: msg += "   TRY REEL %d" % (int(b[0]) + 1)
 	elif o.get("holds", false): can_hold = true; msg = "HOLD ANY"; Au.play("beep", 1.1)
 	else: msg = ["", "GO AGAIN", "NOT TODAY", "NEARLY"].pick_random()
 func _won_awp(p: int) -> void:
@@ -322,14 +326,16 @@ func _hilo(up: bool) -> void:
 	var good := s.R.randf() < (float(12 - was) if up else float(was - 1)) / 11.0; var o := []; for q in range(1, 13): if q != was and (q > was) == (up == good): o.append(q)
 	if o.is_empty(): good = not good; for q in range(1, 13): if q != was: o.append(q)
 	hl = o.pick_random(); hl_roll = 0.0; busy = false
-	if good: pot = snappedf(pot * 2.0, .01); win = pot; msg = "%s   AGAIN?" % G.gbp(pot); Au.play("good"); cab.win_lit = 1.0; if pot >= 250.0 * stake(): _collect()
+	if good:
+		pot = snappedf(pot * 2.0, .01); win = pot; msg = "%s   AGAIN?" % G.gbp(pot); Au.play("good"); cab.win_lit = 1.0; if pot >= 250.0 * stake(): _collect()
 	else: pot = 0.0; win = 0.0; mode = ""; msg = "GONE. THE %s ONE" % ("LOWER" if up else "HIGHER"); Au.play("no"); cab.shake = .5
 	_lights()
 func _climb() -> void:
 	if busy: return
 	busy = true; var ok := s.R.randf() < .5 * clampf(s.mood(), .85, 1.1); var t := 0.0; while t < .7 and not gone: await get_tree().process_frame; t += get_process_delta_time()
 	busy = false; chase = clock
-	if ok: rung = mini(rung + 1, Slot.LADDER.size() - 1); pot = snappedf(Slot.LADDER[rung] * stake(), .01); win = pot; msg = "%s   CLIMB OR COLLECT" % G.gbp(pot); Au.play("beep", 1.0 + rung * .15); if rung == Slot.LADDER.size() - 1: _collect()
+	if ok:
+		rung = mini(rung + 1, Slot.LADDER.size() - 1); pot = snappedf(Slot.LADDER[rung] * stake(), .01); win = pot; msg = "%s   CLIMB OR COLLECT" % G.gbp(pot); Au.play("beep", 1.0 + rung * .15); if rung == Slot.LADDER.size() - 1: _collect()
 	else: pot = 0.0; win = 0.0; mode = ""; msg = "THE CAT GOT YOU"; Au.play("no")
 	_lights()
 func _roll_board() -> void:

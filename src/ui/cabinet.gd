@@ -97,7 +97,8 @@ func _reels(d: float) -> void:
 	if was > 0.0 and roll.max() <= 0.0: _settle(true)
 func _settle(fresh: bool) -> void:
 	on = false; var l := line(stop); var p := pays(l); G.add_xp("gambling", 5)
-	if p > 0: _win(p * COST.fruit, WORD[l[0]]); nudges = 0; can_hold = false; G.s.stats.casino += p * COST.fruit; if p == PAYS.max(): G.s.flags.jackpot = 1; Feats.check()
+	if p > 0:
+		_win(p * COST.fruit, WORD[l[0]]); nudges = 0; can_hold = false; G.s.stats.casino += p * COST.fruit; if p == PAYS.max(): G.s.flags.jackpot = 1; Feats.check()
 	elif fresh:
 		msg = "Nothing. Again?"; mc = UI.MUTE
 		if R.randf() < (.36 if Feats.on("gold") else .22): nudges = R.randi_range(1, 3); msg = "%d nudge%s" % [nudges, "s" if nudges > 1 else ""]; mc = UI.TEAL; Au.play("beep")

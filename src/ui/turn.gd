@@ -96,10 +96,12 @@ func _process(d: float) -> void:
 	t += d; push = lerpf(push, 0.0, 1.0 - exp(-d * 2.2)); yaw += d * (.55 + push); var k := 1.0 - pow(1.0 - clampf(t * 3.4, 0, 1), 3); spin.rotation = Vector3(0, (sin(yaw * .9) * .62 if flat else yaw), 0); spin.scale = Vector3.ONE * (.72 + .28 * k); spin.position.y = -.10 * (1.0 - k)
 func _gui_input(e: InputEvent) -> void:
 	if racking:
-		if e is InputEventMouseMotion and e.button_mask & 1: dragged += absf(e.relative.x) + absf(e.relative.y); if rows > 3: row_to = clampf(row_to - e.relative.y * 3.2 / size.y, 0.0, rows - 3.0)
+		if e is InputEventMouseMotion and e.button_mask & 1:
+			dragged += absf(e.relative.x) + absf(e.relative.y); if rows > 3: row_to = clampf(row_to - e.relative.y * 3.2 / size.y, 0.0, rows - 3.0)
 		elif e is InputEventMouseButton and e.button_index == 1:
 			if e.pressed: dragged = 0.0
-			elif dragged < 14.0: var i := _at(e.position); if i >= 0: chose.emit(i)
+			elif dragged < 14.0:
+				var i := _at(e.position); if i >= 0: chose.emit(i)
 			elif rows > 3: row_to = roundf(row_to)
 		return
 	if e is InputEventMouseMotion and e.button_mask & 1: push = clampf(push + e.relative.x * .05, -9.0, 9.0); yaw += e.relative.x * .006

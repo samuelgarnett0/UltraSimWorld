@@ -21,7 +21,7 @@
 - [ ] Easier tutorial, obvious fences · [x] face coverings · [x] police travel, climb, follow indoors, fair chases · [ ] dirty money loop
 ## 8 Casino, fruit machines, arcade (HIGH)
 - [ ] Fruit machines: holds, nudges, features, reel sizes, mechanical, old digital, video, made-up shows and games, box-opening game · [ ] in takeaways and pubs · [ ] dirty notes and tamper alert
-- [x] Big casino, VIP · [x] roulette, blackjack, poker, craps, baccarat · [ ] video versions, keno · [ ] multi-game machines by brand · [ ] quiz machine · [ ] bingo · [ ] change machine
+- [x] Big casino, VIP · [x] roulette, blackjack, poker, craps, baccarat · [x] video versions, keno · [x] multi-game machines by brand · [x] quiz machine · [x] bingo · [x] change machine
 - [ ] 2p and 10p pushers, ticket machines, prize counter, claw, pool, darts, air hockey, linked racers, hoops, pinball, punch bag, lane roller, VR darts, VR sword, shooter, dance, guitar, whack-a-mole, retro cabinets
 ## 9 Mini-games
 - [ ] In the game's own 3D · [ ] hotwiring minimal · [ ] workouts · [ ] painting: guided and freehand, gallery, online, car boot, stall

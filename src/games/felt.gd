@@ -144,7 +144,8 @@ func finish(back: Dictionary, special := false) -> void: ## back: what each bet 
 	for k in bets: if back.get(k, 0.0) <= 0.0: sweep(k, HOUSE)
 	if not await W(.35): return
 	for k in back: if back[k] > 0.0: var h := hits.filter(func(q): return q[0] == k); pile(k, back[k], h[0][2] if not h.is_empty() else MINE)
-	if got > put: _say(3 if special else 1); banner = [G.gbp(got), clock, got >= put * 8.0]; Au.play("level" if got >= put * 8.0 else "cash"); if got >= put * 15.0: G.s.flags.jackpot = 1; Feats.check()
+	if got > put:
+		_say(3 if special else 1); banner = [G.gbp(got), clock, got >= put * 8.0]; Au.play("level" if got >= put * 8.0 else "cash"); if got >= put * 15.0: G.s.flags.jackpot = 1; Feats.check()
 	elif got < put: _say(2); Au.play("no", 1.0, -6)
 	win = got; due = 0.0; paid(got); bets = {}; hits = []; G.add_xp("gambling", 6 + int(minf(60, put * .5))); G.s.needs.fun = clampf(G.s.needs.fun + (4 if got > put else 1), 0, 100); G.advance(2)
 	if not await W(1.0): return

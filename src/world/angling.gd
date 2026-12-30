@@ -106,7 +106,8 @@ func _frame() -> void:
 		"fight":
 			run_t -= d; if run_t < 0.0: running = not running and randf() < .35 + float(SEA[on][11]) * .5; run_t = randf_range(.5, 1.3) if running else randf_range(.7, 1.9); if running: Input.vibrate_handheld(40)
 			var power := (.30 + float(SEA[on][11]) * .55) * clampf(.75 + kg * .035, .75, 1.35); var skill := 1.0 + G.lvl("fishing") * .012 + G.lvl("strength") * .004
-			if hold_: strain += d * ((.95 if running else .26) * power / skill + .05); far -= d * (1.0 if running else 3.1) * lerpf(1.15, .72, power); if fmod(t, .11) < d: Au.play("tick", 1.5 + strain * .8, -18)
+			if hold_:
+				strain += d * ((.95 if running else .26) * power / skill + .05); far -= d * (1.0 if running else 3.1) * lerpf(1.15, .72, power); if fmod(t, .11) < d: Au.play("tick", 1.5 + strain * .8, -18)
 			else: strain -= d * .85; far += d * (2.4 if running else .25) * power
 			strain = clampf(strain, 0.0, 1.05); far = minf(far, 15.0); var want := "reel" if hold_ else "fish"; if H.cur != want: H.play(want)
 			var q: Vector3 = w.player.global_position + spot[1] * (1.6 + far); q.y = sea; var s: Vector3 = spot[1].cross(Vector3.UP); bob.global_position = q + s * sin(t * (2.2 if running else .9)) * (.9 if running else .4) + Vector3(0, -.12 + sin(bobs * 9.0) * .04, 0); if running and fmod(t, .3) < d: _ring()

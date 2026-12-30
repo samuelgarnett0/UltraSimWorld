@@ -283,7 +283,8 @@ func t_perf() -> void:
 		for i in 60: f.call()
 		print("LOG %-16s %.3f ms" % [nm, (Time.get_ticks_usec() - a0) / 60000.0])
 	for k in ["peds", "hero", "world"]:
-		if k == "peds": for q in w.peds: q.h.ap.active = false; q.h.set_process(false); if q.h.flex: q.h.flex.active = false
+		if k == "peds":
+			for q in w.peds: q.h.ap.active = false; q.h.set_process(false); if q.h.flex: q.h.flex.active = false
 		elif k == "hero": w.player.h.ap.active = false; w.player.h.set_process(false); w.player.h.flex.active = false
 		else: w.set_process(false); w.set_physics_process(false)
 		a0 = Time.get_ticks_usec(); for i in 120: await get_tree().process_frame
@@ -1089,6 +1090,53 @@ func t_tables() -> void: ## the casino tables: the hands, the odds, every table 
 		elif f.stage == "play" and f.busy: f.chose.emit("call")
 	ok(hands_ >= 3 or f.stage == "sit", "hold'em: hands get played", [hands_, g]); f.gone = true; UI._close(f); await wait(.2); ok(G.s.cash > 0.0 or f.me.stack <= 0.0, "hold'em: his stack comes home", G.s.cash)
 	w.start(false); G.s.cash = 500.0; await w.go_in("casino", w.town.places.casino, 0, -1, false, false); var ac := w.inside.pts.map(func(p): return p.act); for k in ["roulette", "craps", "blackjack", "baccarat", "poker"]: ok("casino:" + k in ac, "there is a table for " + k)
+func t_digi() -> void: ## the machines that are all screen
+	for k in Digi.GAME: for n in [k]: ok(Digi.GAME[n].stakes.size() > 2, n)
+	var R := RandomNumberGenerator.new(); R.seed = 9
+	for n in Digi.KENO: # what comes back, counted out exactly
+		var C := func(a: int, b: int) -> float:
+			var x := 1.0; for i in b: x *= float(a - i) / (b - i)
+			return x if b <= a else 0.0
+		var r := 0.0; for h in Digi.KENO[n]: r += Digi.KENO[n][h] * C.call(n, h) * C.call(40 - n, 10 - h) / C.call(40, 10)
+		ok(r > .88 and r < .95, "keno, %d picked, gives back what it says" % n, r)
+	var x := 0.0; for i in 30000:
+		var d := range(1, 61); var c := []; for r in 3: c.append([0, 0, 0, 0, 0])
+		for a in 5: var l := range(a * 12 + 1, a * 12 + 13); for r in 3: c[r][a] = l.pop_at(R.randi() % l.size())
+		var o := []; for z in 26: o.append(d.pop_at(R.randi() % d.size()))
+		var sh := Digi.shape(c, o); if sh >= 0: x += Digi.SHAPE[sh][1]
+	ok(x / 30000.0 > .78 and x / 30000.0 < 1.05, "bingo gives back what it says", x / 30000.0)
+	x = 0.0; for i in 30000: # keeps pairs and better, any picture card, four to a flush: how most people play
+		var d := Pack.shoe(1, R).slice(0, 10); var h := d.slice(0, 5); var kp := []; for c in h: kp.append(h.filter(func(q): return q[0] == c[0]).size() > 1)
+		if Digi.rank(h) >= 0 and Digi.rank(h) < 6: kp = [true, true, true, true, true]
+		elif not true in kp:
+			for z in 4: if h.filter(func(q): return q[1] == z).size() == 4: kp = h.map(func(q): return q[1] == z)
+			if not true in kp: kp = h.map(func(q): return q[0] == 1 or q[0] > 10)
+		for z in 5: if not kp[z]: h[z] = d[5 + z]
+		var rk := Digi.rank(h); if rk >= 0: x += Digi.PAYS[rk][1]
+	ok(x / 30000.0 > .82 and x / 30000.0 < 1.05, "video poker, played plainly", x / 30000.0)
+	for lv in Trivia.Q: for q in lv: ok(q.size() == 5 and q.all(func(z): return q.count(z) == 1), "question: " + q[0])
+	for k in Digi.GAME:
+		G.s.cash = 400.0; G.s.dirty = 0.0; var f := Digi.new(); f.list = [k]; UI._open(f); f._setup(); f.s.R.seed = 31; var held_ := false
+		for i in 5:
+			if k == "keno": f._touch(f._krect(7 + i).get_center()); f._touch(f._krect(20).get_center()) if i == 0 else null
+			if k == "vroul": f._touch(f._cell(17).get_center()); f._touch(f._spots()[6][1].get_center()); f._touch(f._cell(17).get_center()); ok(f.bets.size() == 2 and absf(f.bets.n17 - f.stake() * 2.0) < .001, "wheel: bets land where he taps", f.bets)
+			var before: float = G.s.cash + f.credit + f._all(); f.go(); var g := 0.0; var asked := -1
+			while g < 40.0:
+				g += get_process_delta_time(); f.skip = true; await get_tree().process_frame
+				if k == "vpoker" and f.mode == "hold": f._touch(f._prect(1).get_center()); held_ = held_ or f.keep[1]; f.go(); continue
+				if k == "vpoker" and f.mode == "won" and not f.busy:
+					if i % 2 == 0: f.push("double"); f._pick4(2)
+					else: f._collect()
+					continue
+				if k == "vbj" and f.mode == "play": f.answer_ = "hit" if Pack.total(f.hand) < 15 else ("double" if Pack.total(f.hand) == 11 and f.hand.size() == 2 else "stick")
+				if k == "quiz" and f.mode == "ask" and f.answer_ == "" and asked != f.qn: asked = f.qn; f._touch(f._orect(f.opts.find(1) if f.qn < 2 + i * 2 else f.opts.find(2)).get_center())
+				if not f.busy and f.mode == "": break
+			ok(g < 40.0, k + ": the round ends", [f.mode, f.busy]); await wait(.05); ok(absf(G.s.cash + f.credit - before + f.stake() * (3.0 if k == "vroul" else 1.0) - f.win) < f.stake() * 1.01 + .02, k + ": the money adds up", [before, G.s.cash + f.credit, f.win])
+		if k == "vpoker": ok(held_, "poker: a tap holds a card")
+		if k == "quiz": f.credit = 5.0; f.go(); await wait(.3); f.pot = 3.0; f._lights(); f.push("collect"); await wait(.3); ok(f.mode == "" and f.win == 3.0, "quiz: take the money", [f.mode, f.win]); G.s.flags.smart = [int(G.s.day), 50.0]; ok(f._barred(), "quiz: barred for the day")
+		f.info = true; await wait(.05); f.info = false; f.gone = true; f._out(); ok(f.credit == 0.0 and G.s.cash > 0.0, k + ": the money comes back out", G.s.cash); UI._close(f); await wait(.05)
+	G.s.flags.erase("smart"); var f := Fruity.new(); f.list = ["mackerel"]; UI._open(f); f._setup(); f._won_awp(8); f.mode = "hilo"; f.pot = 2.0; f.hl = 1; var tries := 0; while f.mode == "hilo" and f.pot == 2.0 and tries < 12: tries += 1; await f._hilo(true)
+	ok(f.pot == 0.0 or f.pot >= 4.0, "hi-lo: a right guess doubles it, it doesn't vanish", [f.pot, f.msg]); ok(f.msg.begins_with("GONE") == (f.pot == 0.0), "hi-lo: says what happened", f.msg); f.gone = true; UI._close(f)
 func t_arcade() -> void: ## every machine plays, pays about what it should, and can always be left
 	w.start(false); G.s.cash = 500.0; G.s.min = 14 * 60.0; var a: Array = w.town.shops.filter(func(q): return q.k == "arcade"); ok(a.size() == 3, "arcades", a.map(func(q): return [q.name, q.pos]))
 	var sh := CylinderShape3D.new(); sh.radius = .24; sh.height = 1.2
