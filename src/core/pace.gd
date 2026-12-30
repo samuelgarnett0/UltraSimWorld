@@ -52,6 +52,7 @@ func _input(e: InputEvent) -> void: if not e is InputEventMouseMotion: still = 0
 ## How many pictures a second are worth drawing right now.
 func rate() -> int:
 	var f := mini(int(G.settings.get("fps", 60)), int(WARM[warm][1]) if G.settings.get("cool", true) else 120); var w: World = G.world; if slow: f = mini(f, 40)
+	if Vg.on: return mini(f, 60)
 	if UI.depth > 0 or w == null or not w.live:
 		if UI.depth > 0 and UI.menus.get_child_count() > 0 and UI.menus.get_child(-1).has_meta("film"): return mini(f, 60)
 		return mini(f, 60) if still < 1.6 or (UI.depth == 0 and not (Main.me and Main.me.title_on)) else (30 if covered or UI.depth == 0 else mini(f, 40)) # a menu that has finished sliding in, somebody talking, the title

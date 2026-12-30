@@ -93,7 +93,7 @@ static func get_in(w: World, c: Car, wire := {}) -> bool:
 		var from := p.global_position; var L := from.distance_to(q); if L < .06: continue
 		var y0 := p.rotation.y; var y1 := atan2(-(q.x - from.x), -(q.z - from.z)); await over(w, clampf(L / 2.3, .12, 2.4), func(k): p.global_position = from.lerp(q, k); p.rotation.y = lerp_angle(y0, y1, minf(1.0, k * 4.0)); p.h.go(2.3))
 	var y2 := c.rotation.y + PI * .5; var y3 := p.rotation.y; p.h.play("use", 1.5, true); await over(w, .26, func(k): p.rotation.y = lerp_angle(y3, y2, k))
-	fit(c); Au.play("door", 1.15); var s1 := spot(c, .40, z1(c) + .02); await over(w, .40, func(k): swing(c, smoothstep(0, 1, k)); p.global_position = a.lerp(s1, k))
+	Crumbs.drop("opening the door of a " + c.type); fit(c); Au.play("door", 1.15); var s1 := spot(c, .40, z1(c) + .02); await over(w, .40, func(k): swing(c, smoothstep(0, 1, k)); p.global_position = a.lerp(s1, k))
 	if c.driver: c.driver.queue_free(); c.driver = null
 	var seat := c.body.global_transform * c.seat(); var st := spot(c, .16, float(c.L.seat[2]) + .10); var yw := c.rotation.y; p.h.play("getin", 1.0, true)
 	await over(w, .92, func(k): var g := smoothstep(.0, .30, k); var h := smoothstep(.26, .92, k); p.global_position = s1.lerp(st, g).lerp(seat.origin, h); p.rotation.y = lerp_angle(y2, yw, smoothstep(0, .34, k)); p.scale = Vector3.ONE * lerpf(1.0, .9, h))

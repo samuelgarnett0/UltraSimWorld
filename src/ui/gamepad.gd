@@ -27,7 +27,9 @@ func _input(e: InputEvent) -> void:
 		if e.axis < 6: ax[e.axis] = e.axis_value
 		if absf(e.axis_value) > .35: on = true
 	elif e is InputEventJoypadButton:
-		on = true; if UI.depth > 0 or not UI.hud.visible: _menu_key(e)
+		on = true
+		if Vg.on: return # a video game has the controller
+		if UI.depth > 0 or not UI.hud.visible: _menu_key(e)
 		else: _world_key(e)
 	elif e is InputEventScreenTouch and e.index != FINGER and e.device != -1: on = false
 
@@ -180,7 +182,7 @@ var hold := 0.0; var first := true; var used := false
 
 func _process(d: float) -> void:
 	t += d; ease_ = maxf(0.0, ease_ - d * 5.0)
-	if not on: visible = false; return
+	if not on or Vg.on: visible = false; return
 	var menu: bool = UI.depth > 0 or not UI.hud.visible
 	if menu != _menu:
 		_menu = menu; top = null; UI.pad.move = Vector2.ZERO; moving = false; rt = false

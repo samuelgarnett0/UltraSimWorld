@@ -620,10 +620,11 @@ func _burgle(dt: float) -> void:
 	if burgle.get("over", 0.0) > 22.0: arrest()
 
 # ---------------------------------------------------------------- context actions
+static func gone(q) -> bool: return typeof(q) == TYPE_OBJECT and not is_instance_valid(q) ## what was on offer has been taken away since
 func _buttons() -> void:
 	var p := UI.pad
 	for i in ctx_acts.size(): if p.take("ctx%d" % i):
-		var a: Array = ctx_acts[i]; p.hit.clear()
+		var a: Array = ctx_acts[i]; p.hit.clear(); if gone(a[2]): ctx_t = 0.0; return
 		if not aim.act(a[1], a[2]): acts.run(a[1], a[2])
 		return
 	if p.take("use"): # one big button: do the first thing on offer, or choose whatever is nearest
@@ -631,7 +632,7 @@ func _buttons() -> void:
 		if ctx_acts.is_empty():
 			if aim.grab(): Au.play("tick")
 			return
-		var a: Array = ctx_acts[0]
+		var a: Array = ctx_acts[0]; if gone(a[2]): ctx_t = 0.0; return
 		if not aim.act(a[1], a[2]): acts.run(a[1], a[2])
 		return
 	if p.take("phone"): acts.run("phone", null)

@@ -2,8 +2,10 @@ class_name Aim
 extends RefCounted
 ## Tap somebody, a door or a car, to choose them. Only then does the screen offer things to do with them. Pick something from further off and he walks over first.
 var w: World
-var on: Node3D = null       # who or what is chosen
-var hint: Node3D = null     # somebody close enough to choose, marked with a small ring
+var on: Node3D = null:       # who or what is chosen. Never hands back something that has since been taken away
+	get: return on if is_instance_valid(on) else null
+var hint: Node3D = null:     # somebody close enough to choose, marked with a small ring
+	get: return hint if is_instance_valid(hint) else null
 var by_hand := false        # tapped, rather than picked for him
 ## A door that has been chosen: a marker standing where he would stand
 class Spot extends Node3D:

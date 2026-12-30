@@ -1997,3 +1997,34 @@ func t_joy() -> void: # the whole game with a controller and no fingers
 	if w.inside == null and w.aim.going.is_empty(): await _jb(JOY_BUTTON_A)
 	await wait(5.0); await idle(); ok(w.in_key == "library", "A takes him through a door", w.in_key); if w.inside: await w.go_out(); await wait(.4)
 	var q: Ped = w.peds[0]; q.visible = true; q.global_position = w.player.global_position + Vector3(5, 0, 1); q.state = "fight"; _ja(4, 1.0); await wait(1.0); var to := q.global_position - w.player.global_position; ok(absf(angle_difference(w.cam_yaw, atan2(-to.x, -to.z))) < .5, "LT looks straight at whoever is after him", [w.cam_yaw, atan2(-to.x, -to.z)]); _ja(4, 0.0); q.state = "walk"
+func t_wire() -> void: # hot-wiring real parked cars the way a thumb does it: nothing skipped, nothing answered for him
+	await street(); UI.auto = []; var kinds := {}; var n := 0
+	for round_ in 10:
+		w.parking.tick(1.0, w.player.global_position, true); var q: Node3D = null
+		for i in w.parking.here:
+			var s: Node3D = w.parking.here[i]; var inf := Motors.info(w, s)
+			if inf.fob or kinds.has("%s%d" % [s.type, inf.lock]): continue
+			q = s; kinds["%s%d" % [s.type, inf.lock]] = true; break
+		if q == null: break
+		var L: float = q.spec[1]; w.place(q.global_transform * Vector3((L * .5 + .9) * (1.0 if round_ % 3 != 2 else -1.0), 0, .3)); await wait(.4); w.aim.on = q; w.ctx_t = 0.0; await wait(.3)
+		var had := w.ctx_acts.any(func(a): return a[1] == "car"); ok(had, "wire: offered", w.ctx_acts.map(func(a): return a[0])); var out := [false]; var go := func(): await w.acts.run("car", q); out[0] = true
+		go.call(); var hw: HotWire = null; var t0 := 0.0
+		while hw == null and t0 < 12.0 and not out[0]:
+			await wait(.05); t0 += .05
+			for m in UI.menus.get_children(): if m is HotWire: hw = m
+		ok(hw != null, "wire: it opens", [q, out]); if hw == null: continue
+		n += 1; var lose := round_ % 3 == 1; await wait(.5); var t1 := 0.0
+		while is_instance_valid(hw) and not hw.over and t1 < 25.0:
+			if hw.mode == "wheel": hw.held = true; hw.x0 = 0.0; hw._haul(230.0 * (1 if hw.side <= 0 else -1), 0.0); await wait(.1)
+			else:
+				var e := InputEventMouseButton.new(); e.button_index = 1; e.pressed = true; hw._gui_input(e)
+				while is_instance_valid(hw) and hw.held and (lose or hw.rev < hw.band): await wait(.03)
+				if is_instance_valid(hw) and hw.held: e = InputEventMouseButton.new(); e.button_index = 1; e.pressed = false; hw._gui_input(e)
+			await wait(.1); t1 += .2
+		t1 = 0.0
+		while not out[0] and t1 < 15.0: await wait(.1); t1 += .1
+		ok(out[0], "wire: comes to an end"); ok((w.player.car != null) != lose, "wire: in the car if it started", [lose, w.player.car])
+		if w.player.car: UI.pad.held["gas"] = true; await wait(1.0); UI.pad.held.erase("gas"); await wait(.6); w.player.car.speed = 0.0; await CarDoor.get_out(w)
+		await wait(.5)
+		G.s.heat = 0.0
+	print("LOG wired ", n, " ", kinds.keys())
