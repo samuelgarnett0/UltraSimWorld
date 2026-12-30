@@ -137,7 +137,8 @@ func _d_plates(c: Control) -> void: ## a reel of any depth, with the rack over t
 				if R.position.y < q.position.y + TRAY - R.size.y * .5 and not tr or tr and R.position.x > rk.end.x - R.size.x * .5: continue
 			if tr: c.draw_rect(R.grow_individual(-5, -14, -5, -14), Color("fff0d0", .16))
 			var m := Color.WHITE if won.is_empty() or on else Color(.42, .44, .56); var z := 1.0 + (.07 * absf(sin(won_t * 6.0)) if on else 0.0)
-			if anim.has("pop") and anim.pop.has(v): z = 1.0 + sin(anim.pt * PI) * .25 - anim.pt; m = Color.WHITE; if z < .06: continue
+			if anim.has("pop") and anim.pop.has(v):
+				z = 1.0 + sin(anim.pt * PI) * .25 - anim.pt; m = Color.WHITE; if z < .06: continue
 			elif on: c.draw_rect(R.grow(-3), Color(1.0, .85, .35, .28 + .14 * sin(won_t * 9.0))); c.draw_rect(R.grow(-4), GOLD, false, 4.0)
 			_sym(c, grid[i][r], R, m, z)
 			if anim.has("lids") and v in anim.lids: _sym(c, "cloche", Rect2(R.position - Vector2(0, anim.lid * R.size.y * .8), R.size), Color(1, 1, 1, 1.0 - anim.lid), 1.0)

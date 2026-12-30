@@ -70,7 +70,8 @@ static func passed(hr: float) -> void:
 static var asleep := false
 ## A night's sleep in his own bed: everything on the bedside table fills up, if there's any electric
 static func night() -> void:
-	if not power(): if batt() < 60.0: G.say("Nothing charged overnight. The electric's off.", UI.CORAL)
+	if not power():
+		if batt() < 60.0: G.say("Nothing charged overnight. The electric's off.", UI.CORAL)
 	else: use("electric", .08); G.s.batt = 100.0; if G.s.inv.has("pbank"): G.s.pbank = 160.0
 static func top_up(what: String, cash_only := false) -> bool:
 	var k := "e" if what == "electric" else "g"; var u := util(); var i := await UI.menu("Top up the %s" % what, [5.0, 10.0, 20.0, 50.0].map(func(a): return {t = G.gbp(a), sub = "About %d days" % int(maxf(0.0, a + minf(0.0, u[k])) / (24.0 * (.052 if k == "e" else (.060 if cold() else .028)) + .25)), off = not G.can_pay(a)}), {hue = UI.TEAL, sub = "On the meter now: %s%s" % [G.gbp(u[k]), ". Emergency credit comes off first." if u[k] < 0 else ""]})

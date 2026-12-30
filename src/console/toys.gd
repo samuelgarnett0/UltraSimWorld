@@ -31,12 +31,17 @@ static func player(n: Node) -> AnimationPlayer: var l := n.find_children("*", "A
 ## The clips that go with a body: "a" for people, "l" for the big ones.
 static func clips(set_: String) -> AnimationLibrary:
 	if _lib.has(set_): return _lib[set_]
-	var L := AnimationLibrary.new()
+	var L := AnimationLibrary.new(); var bone := {}; var bod := scene("h_knight" if set_ == "a" else "h_brute").instantiate(); var bs: Skeleton3D = bod.find_children("*", "Skeleton3D", true, false)[0]
+	for i in bs.get_bone_count(): bone[bs.get_bone_name(i).replace(".", "_")] = bs.get_bone_name(i)
+	bod.free()
 	for f in (["a_general", "a_move", "a_adv", "a_melee", "a_ranged"] if set_ == "a" else ["l_general", "l_move", "l_melee"]):
 		var s := scene(f).instantiate(); var p := player(s)
 		for q in p.get_animation_list():
 			var a: Animation = p.get_animation(q).duplicate(); var nm := (q as String).get_slice("/", (q as String).get_slice_count("/") - 1); if nm.begins_with("Idle") or nm.begins_with("Running") or nm.begins_with("Walking") or nm.contains("Spinning") or nm == "Melee_Blocking" or nm == "Ranged_Magic_Spellcasting": a.loop_mode = Animation.LOOP_LINEAR
-			for i in a.get_track_count(): var pt := a.track_get_path(i); a.track_set_path(i, NodePath("Skeleton3D:" + pt.get_concatenated_subnames())) # whatever the file called the branch it hung from
+			for i in range(a.get_track_count() - 1, -1, -1): # the clip files have loose joints, the bodies have bones: match them up by name
+				var pt := a.track_get_path(i); var j := str(pt.get_concatenated_subnames()); if j == "": j = str(pt.get_name(pt.get_name_count() - 1))
+				j = j.replace(".", "_"); if bone.has(j): a.track_set_path(i, NodePath("Skeleton3D:" + bone[j]))
+				else: a.remove_track(i)
 			if not L.has_animation(nm): L.add_animation(nm, a)
 		s.free()
 	_lib[set_] = L; return L

@@ -98,7 +98,8 @@ func fail(i: String, why: String) -> void: ## it went wrong. Some stories go som
 	else: of(i).cool = Dates.now() + 45.0; of(i).got = []
 ## cash, dirty, rel {person: points}, xp {skill: points}, needs, bad [offence, how serious], flag
 static func fx(f: Dictionary) -> void:
-	if f.has("cash"): if f.cash > 0: G.earn(f.cash)
+	if f.has("cash"):
+		if f.cash > 0: G.earn(f.cash)
 	elif G.can_pay(-f.cash): G.pay(-f.cash)
 	if f.has("dirty"): G.earn(f.dirty, true)
 	for k in f.get("rel", {}): Folk.like(Folk.known(k), f.rel[k])
@@ -398,7 +399,8 @@ func _watch(i: String, st: Dictionary, dt: float, me: Vector3) -> void:
 		if q.state in ["down", "dead", "tumble"]: g.fan.visible = false; continue
 		if q.state in ["fight", "flee"]: fail(i, "So much for doing it quietly."); return
 		q.state = "led"; g.fan.scale = Vector3(R / 9.0, 1, R / 9.0); var t: Vector3 = (g.b if g.to else g.a) - q.global_position; t.y = 0.0
-		if g.rest > 0.0: g.rest -= dt; q.h.play("idle"); if g.rest < 1.2: q.face(((g.b if g.to else g.a) - q.global_position) * Vector3(1, 0, 1), 3.0, dt)
+		if g.rest > 0.0:
+			g.rest -= dt; q.h.play("idle"); if g.rest < 1.2: q.face(((g.b if g.to else g.a) - q.global_position) * Vector3(1, 0, 1), 3.0, dt)
 		elif t.length() < .6 or g.stuck > 1.2: g.to = not g.to; g.stuck = 0.0; g.rest = randf_range(1.8, 3.4)
 		else: var was := q.global_position; _steer(q, t, 1.25, g, dt); g.stuck = maxf(0.0, g.stuck + (dt if was.distance_to(q.global_position) < 1.25 * dt * .4 else -dt))
 		var to := me - q.global_position; to.y = 0.0; var d := to.length(); var hears := d < 2.4 and not w.player.sneaking and w.player.velocity.length() > 1.0

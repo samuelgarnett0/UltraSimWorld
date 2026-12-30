@@ -9,7 +9,7 @@ var btn := [] # {id, p, r, tx, icon, col, cd 0 to 1, n count, off, aim}
 var held := {} # id -> [finger, where it went down, where it is now, since]
 var stick := Vector2.ZERO; var look := Vector2.ZERO; var _sid := -1; var _so := Vector2.ZERO; var _sp := Vector2.ZERO; var _lid := -1; var float_look := false
 var pads := {} # controller button -> id. "lt"/"rt" for the triggers
-var joy := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]; var joyed := false; var feed := [] # lines that slide in: [text, colour, age]
+var joy := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]; var joyed := false; var feed_at := Vector2(-1, 30.0); var feed := [] # lines that slide in: [text, colour, age]
 var big := ""; var big_c := Color.WHITE; var big_t := 0.0; var big_sub := ""
 var zones := []; var zi := 0; var modal := false # things drawn this frame that can be pressed: [where, what to do]. modal: nothing else can be
 var rival := {} # who is on the other end, for ranked play
@@ -34,6 +34,19 @@ func quit_() -> void: finish({quit = true})
 func finish(r: Dictionary) -> void:
 	if over: return
 	over = true; done.emit(r)
+# ------------------------------------------------------------ noises
+var _ears := []; var _tune: AudioStreamPlayer
+func snd(n: String, p := 1.0, v := 0.0) -> void: ## one of the games' own noises, a few at a time
+	if headless() or not ResourceLoader.exists("res://assets/games/s/%s.ogg" % n): return
+	var a: AudioStreamPlayer = null; for q in _ears: if not q.playing: a = q; break
+	if a == null:
+		if _ears.size() >= 12: return
+		a = AudioStreamPlayer.new(); add_child(a); _ears.append(a)
+	a.stream = load("res://assets/games/s/%s.ogg" % n); a.pitch_scale = maxf(.1, p * R.randf_range(.96, 1.04)); a.volume_db = v - 3.0; a.bus = "SFX" if AudioServer.get_bus_index("SFX") >= 0 else "Master"; a.play()
+func tune(n: String, v := -14.0) -> void:
+	var f := "res://assets/games/s/%s.mp3" % n; if headless() or not ResourceLoader.exists(f): return
+	if _tune == null: _tune = AudioStreamPlayer.new(); add_child(_tune)
+	var s: AudioStreamMP3 = load(f); s.loop = true; _tune.stream = s; _tune.volume_db = v; _tune.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"; _tune.play()
 # ------------------------------------------------------------ the stage
 func sharp() -> float: return clampf((1500.0 if G.settings.quality > 0 else 1080.0) / maxf(size.x, 1.0), .4, 1.0)
 func _stage() -> void:
@@ -174,7 +187,7 @@ func _hud() -> void:
 		if q.n >= 0: tx(c, q.p + Vector2(r * .72, -r * .5), str(q.n), 17, UI.ACID, 1)
 		if joyed: for j in pads: if pads[j] == q.id: Gamepad.badge(c, q.p + Vector2(r * .72, -r * .72), JN.get(j, "?"), 11.0 * k)
 	var z := _pz(); c.draw_circle(z, 22 * k, Color(0, 0, 0, .5), true, -1, true); for s in [-1, 1]: c.draw_rect(Rect2(z.x + s * 6 * k - 2.5 * k, z.y - 9 * k, 5 * k, 18 * k), Color.WHITE)
-	for i in feed.size(): var q: Array = feed[i]; var a := clampf((5.0 - q[2]) * 1.5, 0, 1); tx(c, Vector2(z.x - 40 * k, 30 * k + i * 22 * k), q[0], 16, Color(q[1], a), 2, UI.F_BOLD, 5)
+	for i in feed.size(): var q: Array = feed[i]; var a := clampf((5.0 - q[2]) * 1.5, 0, 1); tx(c, Vector2(z.x - 40 * k if feed_at.x < 0 else size.x - UI.margin() * .6 - feed_at.x * k, feed_at.y * k + i * 22 * k), q[0], 16, Color(q[1], a), 2, UI.F_BOLD, 5)
 	if big_t > 0.0: var a := clampf(big_t * 4.0, 0, 1); tx(c, Vector2(size.x * .5, size.y * .30), big, 58, Color(big_c, a), 1, null, 12); if big_sub != "": tx(c, Vector2(size.x * .5, size.y * .30 + 34 * k), big_sub, 22, Color(1, 1, 1, a), 1, UI.F_BOLD)
 ## A slab that can be pressed, drawn and registered in one go.
 func ib(c: Control, r: Rect2, s: String, f: Callable, col := Color("1d2738"), sub := "", lit := false, z := 26.0) -> void:
@@ -182,7 +195,7 @@ func ib(c: Control, r: Rect2, s: String, f: Callable, col := Color("1d2738"), su
 	var y := r.get_center().y + z * K() * .34 - (z * K() * .36 if sub != "" else 0.0); var fit := z; var wd := UI.F_TITLE.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(z * K())).x; if wd > r.size.x - 20.0: fit = z * (r.size.x - 20.0) / wd
 	tx(c, Vector2(r.get_center().x, y), s, fit, Color.WHITE, 1, null, 4); if sub != "": tx(c, Vector2(r.get_center().x, y + z * K() * .78), sub, z * .56, Color("b9c6da"), 1, UI.F_BOLD, 0)
 	if f.is_valid(): zones.append([r, f])
-func wrap(c: Control, p: Vector2, s: String, z: float, wd: float, col := Color("c9d3e2"), al := HORIZONTAL_ALIGNMENT_LEFT, lines := -1) -> void: c.draw_multiline_string(UI.F_BOLD, p, s, al, wd, int(z * K()), lines, col)
+func para(c: Control, p: Vector2, s: String, z: float, wd: float, col := Color("c9d3e2"), al := HORIZONTAL_ALIGNMENT_LEFT, lines := -1) -> void: c.draw_multiline_string(UI.F_BOLD, p, s, al, wd, int(z * K()), lines, col)
 ## Names for whoever else is online.
 const TAGS := ["xX_Dave_Xx", "MumsWifi", "GravyBoat", "TidalWaif", "PastyLad", "NanSlayer", "Kev_The_Unready", "SaltyChip", "BinDay", "lag_lord", "DorsetDoom", "Teabagged", "RoundaboutRon", "NoScopeNeil", "CrispSarnie", "ScouseMoose", "Boaty", "PixelPam", "QueueJumper", "ZebraCrossed", "wetlettuce", "Gazebo", "Vicar_Of_Pain", "SundayRoasted", "GullFriend", "Hobnobody", "TaxDisc", "Slippers", "KettleOn", "Mildred88", "BusReplacement", "OutOfOrder"]
 func tags(n: int) -> Array:

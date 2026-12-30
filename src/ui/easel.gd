@@ -213,7 +213,8 @@ func _press(k: String) -> void:
 		if t < 3.0 or (mode == "free" and strokes.is_empty()): done.emit(-1.0); return
 		if mode == "view": _end(pct)
 		else: over = true; done.emit(effort())
-	elif k == "undo": if ink.back(): strokes.pop_back()
+	elif k == "undo":
+		if ink.back(): strokes.pop_back()
 	elif k.begins_with("c"): col = Color(PAL[int(k.substr(1))]); shade = 0
 	elif k.begins_with("t"): tool = int(k.substr(1))
 	elif k.begins_with("w"): width = [9.0, 26.0, 64.0][int(k.substr(1))]

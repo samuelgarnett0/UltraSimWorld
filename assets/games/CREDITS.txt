@@ -1,0 +1,5 @@
+Models and clips used by the video games inside the game. All CC0 1.0 (public domain): no credit required, given gladly.
+KayKit by Kay Lousberg (www.kaylousberg.com): Adventurers, Skeletons, Character Animations, Fantasy Weapons Bits, Medieval Hexagon Pack, Forest Nature Pack
+Kenney (www.kenney.nl): Car Kit, Blaster Kit
+Quaternius (quaternius.com): Ultimate Gun Pack, animated characters, monsters and animals
+Prepared with tools/games/prep.mjs

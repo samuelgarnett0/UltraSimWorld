@@ -2028,3 +2028,20 @@ func t_wire() -> void: # hot-wiring real parked cars the way a thumb does it: no
 		await wait(.5)
 		G.s.heat = 0.0
 	print("LOG wired ", n, " ", kinds.keys())
+func t_moba() -> void: # a whole 5v5 with nobody at the wheel. SK: how good everyone is
+	await street(); var secs := []; var nk := []; var wins := 0; var n := int(OS.get_environment("GAMES")) if OS.get_environment("GAMES") != "" else 1
+	for m in n:
+		var g := Towerline.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {auto = true, skill = float(OS.get_environment("SK")) if OS.get_environment("SK") != "" else .5, hero = TlData.ORDER[(m * 3 + int(OS.get_environment("H0"))) % 10]})
+		go.call(); await wait(.1); ok(g.heroes.size() == 10, "moba: ten heroes"); ok(g.all.size() >= 28, "moba: towers and cores"); var seen := 0; var t0 := Time.get_ticks_msec(); var steps := 0; var hs := []
+		while out[0].is_empty() and is_instance_valid(g) and g.clock < 2400.0:
+			for i in 30: if g.phase == "play": g.tick(1.0 / 30.0); steps += 1
+			if g.phase == "end": hs = g.heroes.map(func(u): return "%s %d/%d/%d %s %s" % [u.id, u.k, u.d, u.a, u.items, u.ab])
+			if OS.get_environment("DBG") != "" and int(g.clock) % 20 == 0: var u: Towerline.U = g.heroes[4]; print("LOG j ", int(g.clock), " ", u.p, " ", u.mode, " ", u.path.size(), " ", u.pi, " ", u.goal, " ", u.tgt)
+			if int(g.clock) % 120 == 0 and int(g.clock) != seen: seen = int(g.clock); print("LOG %4d kills %s towers %s lv %s cs %s gold %d/%d drakes %s units %d" % [seen, g.kills, g.fallen, g.heroes.map(func(q): return q.lv), g.heroes.map(func(q): return q.cs), g.heroes.slice(0, 5).reduce(func(a, q): return a + q.got, 0.0), g.heroes.slice(5).reduce(func(a, q): return a + q.got, 0.0), g.drakes, g.all.size()])
+			await get_tree().process_frame
+		ok(not out[0].is_empty(), "moba: somebody wins", [steps]); print("LOG ms a step %.2f" % ((Time.get_ticks_msec() - t0) / float(maxi(1, steps)))); 
+		if out[0].is_empty(): g.finish({win = false}); await wait(.2); continue
+		secs.append(int(out[0].secs)); nk.append(out[0].score); wins += int(out[0].win); print("LOG ", out[0]);
+		for u in hs: print("LOG   ", u)
+		await wait(.2)
+	print("LOG lengths ", secs, " kills ", nk, " wins ", wins)

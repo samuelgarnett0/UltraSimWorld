@@ -1133,3 +1133,20 @@ func s_joy(w: World) -> void: # KEY: world | menu | phone | map, with a controll
 		"menu": UI.menu("Kitchen", range(6).map(func(i): return {t = ["Fridge", "Hob", "Kettle", "Sink", "Cupboard", "Bin"][i], sub = "Something to do here"}), {}); for i in 70: await get_tree().process_frame
 		"phone": G.s.phone = 3; Phone.open(w.acts); for i in 90: await get_tree().process_frame
 	Gamepad.on = true; for i in 12: await get_tree().process_frame
+func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs), then anything it wants (hero, "shop", "aim0")
+	await street(w); var K := OS.get_environment("KEY").split(","); draw(false); var g: Vg; var op := {skill = .5}
+	match K[0]:
+		"tower": g = Towerline.new(); if K[1] != "pick": op.hero = K[2] if K.size() > 2 else "ranger"
+	Vg.boot(g, op); for i in 3: await get_tree().process_frame
+	if K[1] != "pick":
+		if K[0] == "tower": g.me.bot = true
+		for i in int(float(K[1]) * 30): g.tick(1.0 / 30.0)
+		if K.size() > 3 and K[3] == "fight":
+			for i in 9000:
+				g.tick(1.0 / 30.0); var l: Array = g.foes(g.me.p, 6.0, 0, ["hero"]); if not g.me.dead and l.size() > 0 and g.me.wind > 0.0 and (g.shots.size() > 1 or g.zones_.size() > 0): break
+		if K[0] == "tower": g.me.bot = false
+		if K.size() > 3 and K[3] == "shop": g.shop = true; g.modal = true
+		if K.size() > 3 and K[3] == "tab": g.o.board = true
+		if K.size() > 3 and K[3].begins_with("aim"): g.held["a" + K[3].substr(3)] = [0, Vector2(100, 100), Vector2(160, 40), g.t]
+	draw(true); for i in 14: await get_tree().process_frame
+	if K.size() > 4: for i in int(K[4]): await get_tree().process_frame
