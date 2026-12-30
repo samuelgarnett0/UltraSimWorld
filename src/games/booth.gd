@@ -10,9 +10,9 @@ const INFO := {
 	claw = ["GRAB A GULL", 1.0, 0, "Drag to steer. Let go of nothing until you mean it, then DROP"], whack = ["WHACK-A-CRAB", 1.0, 900, "Hit the crabs. Leave the lobster alone, he has a lawyer"],
 	hoops = ["THREE FROM THE PIER", 1.0, 60, "Flick up at the hoop. Harder goes further"], skee = ["LANE ROLLER", 1.0, 270, "Flick a ball up the lane. The small rings are worth it"],
 	punch = ["HARD AS NAILS", 1.0, 700, "Swipe hard and late, when the bar is at the top"], airh = ["AIR HOCKEY", 1.0, 7, "Drag your mallet. First to seven"],
-	darts = ["DARTS", .5, 0, "Hold to steady, flick to throw"], pool = ["POOL", 1.0, 0, "Drag to aim, pull the cue back, let go"], pin = ["PINBALL", 1.0, 40000, "Left side, right side. Hold right to launch"],
+	darts = ["DARTS", .5, 0, "Hold to aim, wait for it to settle, let go"], pool = ["POOL", 1.0, 0, "Drag to aim, pull the strip on the right, let go"], pin = ["PINBALL", 1.0, 40000, "Left side, right side. Hold right to launch"],
 	dance = ["TWO LEFT FEET", 1.0, 9000, "Hit the arrows as they reach the line"], guitar = ["PIER PRESSURE", 1.0, 9000, "Press the lanes as the notes land. Hold the long ones"],
-	shoot = ["LAST BUS TO WYKE", 1.0, 3000, "Tap to shoot. Tap the magazine to reload"], vrsword = ["BLADE ROOM", 2.0, 2500, "Swipe through the shapes, along the arrow"], vrdarts = ["MOON DARTS", 2.0, 0, "Hold to steady, flick to throw. Less gravity than you're used to"],
+	shoot = ["LAST BUS TO WYKE", 1.0, 3000, "Tap to shoot. Tap the magazine to reload"], vrsword = ["BLADE ROOM", 2.0, 2500, "Swipe through the shapes, along the arrow"], vrdarts = ["MOON DARTS", 2.0, 0, "Hold to aim, wait, let go. The board has other ideas"],
 	race = ["NIGHT COAST", 1.0, 0, "Steer with either thumb. The car does the rest, badly"], retro = ["", .5, 0, ""]}
 var kind := ""; var w: World; var free := false; var on := false; var t := 0.0; var score := 0; var msg := ""; var got := 0; var paid := 0.0; var won := 0.0; var gone := false; var R := RandomNumberGenerator.new()
 var vp: SubViewport; var cam: Camera3D; var sun: DirectionalLight3D; var hud: Control; var shown: TextureRect; var btns := {}; var held := {}; var banner := []; var pops := []; var best := 0; var rival := []; var prize := []; var since := 0.0
@@ -26,6 +26,8 @@ static func make(k: String) -> Booth:
 		"skee": b = Stalls.Skee.new()
 		"punch": b = Stalls.Punch.new()
 		"airh": b = Stalls.AirH.new()
+		"darts", "vrdarts": b = Versus.Darts.new()
+		"pool": b = Versus.Pool.new()
 		_: return null
 	b.kind = k; return b
 static func play(k: String, world: World = null, own := false) -> void:

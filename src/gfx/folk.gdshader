@@ -50,10 +50,10 @@ void fragment() {
 			c = mix(c, c * vec3(0.72, 0.50, 0.42), smoothstep(0.25, 0.6, b.b) * freckles);
 			c = mix(c, mix(c * vec3(0.80, 0.79, 0.82), brow_col.rgb, 0.10), smoothstep(0.1, 0.9, b.g) * stubble * 0.75);
 			c = mix(c, deep, clamp(a.r * 0.85 + b.r * age * 0.62, 0.0, 1.0));
-			vec2 e = vec2(abs(pos.x) - 0.0335, 0.0); 
-			if (bruise > 0.0) c = mix(c, vec3(0.28, 0.10, 0.30), bruise * 0.5 * smoothstep(0.030, 0.012, length(vec2(pos.x - 0.034, (UV.y - 0.60) * 0.23))));
-			if (eyeshadow > 0.0) c = mix(c, shadow_col.rgb, eyeshadow * 0.62 * smoothstep(0.026, 0.012, abs(e.x)) * smoothstep(0.485, 0.525, UV.y) * smoothstep(0.62, 0.57, UV.y));
-			if (scar > 0.0) { float x = pos.x + 0.034 + (UV.y - 0.55) * 0.05; c = mix(c, c * vec3(1.02, 0.60, 0.55), scar * smoothstep(0.0016, 0.0008, abs(x)) * smoothstep(0.40, 0.42, UV.y) * smoothstep(0.70, 0.68, UV.y)); }
+			float ex = (UV.x - 0.25) * 0.447; // metres from the middle of the face; the eyes sit .0335 either side
+			if (bruise > 0.0) c = mix(c, vec3(0.28, 0.10, 0.30), bruise * 0.5 * smoothstep(0.030, 0.012, length(vec2(ex - 0.0335, (UV.y - 0.57) * 0.23))));
+			if (eyeshadow > 0.0) c = mix(c, shadow_col.rgb, eyeshadow * 0.50 * smoothstep(1.0, 0.25, length(vec2((abs(ex) - 0.0355) / 0.0200, (UV.y - 0.540) / 0.042)))); // on the lids
+			if (scar > 0.0) { float x = ex + 0.0335 + (UV.y - 0.55) * 0.05; c = mix(c, c * vec3(1.02, 0.60, 0.55), scar * smoothstep(0.0016, 0.0008, abs(x)) * smoothstep(0.40, 0.42, UV.y) * smoothstep(0.70, 0.68, UV.y)); }
 		} else if (part > 1.5 && buzz > 0.0) c = mix(c, hair_col.rgb, buzz);
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz; vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz; vec3 K = key_dir(vw); float k, e;
 		if (part < 0.5) {
