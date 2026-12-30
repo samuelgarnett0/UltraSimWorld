@@ -312,6 +312,21 @@ func t_rest() -> void: ## the phone eases off when nobody would notice, and wake
 	P.still = 0.0; P.feel(.75, 0); ok(P.warm == 1, "warm: a step down"); P.feel(.95, 2); ok(P.warm == 3 and P.rate() == 30, "hot: thirty", [P.warm, P.rate()]); for i in 5: P.feel(.3, 0)
 	ok(P.warm == 3, "does not jump straight back"); for i in 14: P.feel(.3, 0)
 	ok(P.warm == 0 and P.rate() == 60, "comes back once it has cooled", [P.warm, P.rate()])
+func t_garden() -> void: ## somebody out in their own garden sees you on the lawn
+	await street(); var P: Player = w.player; var T: Turf = w.turf; w.clear_heat(); var S: Array = w.town.backs.spots; var hit := {}; var at := -1
+	for i in S.size(): var q := T.garden(S[i][0]); if not q.is_empty() and S[i][2] in ["water", "smoke", "phone", "idle"] and not T.mine(q): hit = q; at = i; break
+	ok(at >= 0, "there are people in gardens", at); if at < 0: return
+	var p: Ped = w.life.folk[0]; w.life._free(p); w.life.used[at] = true; p.take_spot(at, S[at][0], S[at][1], S[at][2]); p.nerve = .1; ok(T.out(hit) == p, "that is whose garden it is"); G.s.flags["k%d" % hit.id] = 0.0
+	ok(w.acts.doors.state(hit).home == Turf.two(hit), "not indoors as well"); ok(w.acts.doors.state(hit).get("back", false), "the house knows")
+	G.s.home = -1; G.s.props.erase(hit.id); var y: Rect2 = hit.yard; var c := y.get_center(); w.place(S[at][0] + S[at][1] * 2.4 if y.has_point(Vector2(S[at][0].x + S[at][1].x * 2.4, S[at][0].z + S[at][1].z * 2.4)) else Vector3(c.x, 0, c.y))
+	var t0 := 0.0; while T.step < 1 and t0 < 6.0: await wait(.2); t0 += .2
+	ok(T.step >= 1, "they ask what you want", t0); ok(w.turf.hot() and not w.turf.ctx().is_empty(), "and you can answer"); await T.run("sorry"); ok(T.calm > 5.0 and T.step == 1, "sorry buys a moment", [T.calm, T.step]); T.calm = 0.0; t0 = 0.0
+	while T.step < 2 and t0 < 9.0: await wait(.2); t0 += .2
+	ok(T.step == 2, "then out you go", t0); t0 = 0.0; while T.step < 3 and t0 < 12.0: await wait(.2); t0 += .2
+	ok(T.step == 3 and p.state == "tell", "then the phone comes out", [T.step, p.state, t0]); w.place(Vector3(14, 0, 60)); await wait(.6); ok(T.b.is_empty(), "off the lawn"); w.clear_heat()
+	# and nobody works like a machine
+	var q2: Ped = w.life.folk[1]; w.life._free(q2); q2.take_spot(at, S[at][0], S[at][1], "water"); T.quiet = true; w.place(S[at][0] + S[at][1] * 6.0); var seen := {}; for i in 150: await wait(.2); seen[q2.h.cur] = true
+	T.quiet = false; ok(seen.size() >= 2, "they stop for a breather", seen.keys())
 func t_bed() -> void: ## into bed round the furniture, the phone from where he lies, and out on his feet
 	await street(); var B := Plan.bare(); B.append(["bed2", -1.4, .2, 0]); G.s.furn["-2"] = B; await w.go_home(true); await wait(.5); var P: Player = w.player; P.global_position = World.IN + Vector3(.2, 0, -.6)
 	var bx := Plan.rect_of("bed2", -1.4, .2, 0.0).grow(-.05); var cut := [0]; var on := [true]; var watch := func() -> void:

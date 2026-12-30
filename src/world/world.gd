@@ -5,7 +5,7 @@ extends Node3D
 const IN := Vector3(0, 400, 0)
 const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate = [9, 18], bank = [9, 17], jobs = [9, 17], clothes = [9, 18], barber = [9, 19], furniture = [9, 18], law = [8, 18], tech = [8, 19], chippy = [11, 23], cafe = [7, 18], pawn = [9, 18], vape = [9, 21], offie = [9, 24], hardware = [8, 18], kebab = [11, 28], launderette = [6, 24], pub = [11, 25], club = [21, 28], gym = [5, 24], docks = [5, 20], dealer = [9, 18], phones = [9, 19], cycles = [9, 18], news = [6, 21]}
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
-var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var harm: Harm; var row: Row; var hunt := Hunt.new(self); var bust_by: Ped; var cam_hard := Callable(); var dazza: Ped
+var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var harm: Harm; var row: Row; var hunt := Hunt.new(self); var turf := Turf.new(self); var bust_by: Ped; var cam_hard := Callable(); var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var raid: Raid; var rides: Rides; var chained: Chained; var aim := Aim.new()
 var gulls: Gulls
 var life: Life
@@ -414,7 +414,7 @@ func police_near() -> bool: return hunt.ago < 1.3 or hunt.guest != null ## they 
 func _police(dt: float) -> void:
 	var st := G.stars(); var pp := player.global_position; bust = maxf(0, bust - dt * .16)
 	for c in cops: if c.visible and c.state == "walk" and st > 0 and c.global_position.distance_to(pp) < 45 and eyes(c, pp, 45.0) and hunt.ago < 40.0: c.state = "fight"
-	hunt.tick(dt)
+	hunt.tick(dt); turf.tick(dt)
 	for c in cops: if c.visible and (c.global_position.distance_to(pp) > 80.0 or st == 0 and c.global_position.distance_to(pp) > 50 or c.state in ["down", "dead"] and c.st > 12) and not on_screen(c.global_position): c.visible = false; c.state = "off"; hunt.U.erase(c)
 	if st == 0:
 		beat_t -= dt; if beat_t <= 0.0: beat_t = randf_range(70, 170) * (.7 if G.is_night() else 1.0); _beat()
@@ -646,6 +646,7 @@ func _context() -> void:
 		var shift: bool = on_shift() and town.places.costless.pos.distance_to(pp) < 9.0
 		# whoever has been chosen comes first. Without choosing: only pockets, behind somebody's back at a crouch or once they are on the floor
 		if aim.on: o = aim.options()
+		elif turf.hot(): o = turf.ctx()
 		var fw := -player.global_basis.z
 		for q: Ped in peds:
 			if not o.is_empty() or not q.visible or q.robbed or not (q.state in ["down", "dead", "hands", "walk", "spot", "chat", "static"]): continue

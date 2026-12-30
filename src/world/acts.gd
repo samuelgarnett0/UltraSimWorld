@@ -17,6 +17,7 @@ func _do(act: String, d) -> void:
 	match p[0]:
 		"touch": await Touch.run(w, a, d)
 		"lobby": await Lobby.run(w, a)
+		"turf": await w.turf.run(a)
 		"fish": await Angling.go(w)
 		"exit": await w.go_out(); views.left()
 		"exitwin": await w.go_out(true)

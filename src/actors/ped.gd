@@ -14,7 +14,7 @@ const SHY := ["Oh! Sorry, love.", "Whoops, my fault.", "Sorry, miles away.", "Pa
 var resident := false; var spot := -1; var at := Vector3.ZERO; var facing := Vector3.FORWARD; var doing := ""; var mate: Ped; var turn_t := 0.0; var dog = null; var wait := 0.0; var minding: Node3D; var vis_speed := 0.0
 const DOING := {phone = ["phone", "phone"], call = ["call", "handset"], smoke = ["smoke", "cig"], dig = ["dig", "spade"], water = ["water", "can"], harvest = ["harvest", ""], chop = ["chop", "axe"], use = ["kneel", ""], idle = ["foldarms", ""], sit = ["sit", ""], lounge = ["lounge", ""], swing = ["sit", ""], walk_carry = ["walk_carry", "crate"], yoga = ["yoga", ""], detect = ["walk_detect", "detector"], serve = ["foldarms", ""], read = ["read", "book"], sing = ["talk", ""], paint = ["paint", "brush"], fish = ["fish", "rod"], push = ["walk_push", ""], listen = ["listen", ""], guitar = ["guitar", ""], preach = ["preach", ""], waltz = ["waltz", ""]}
 func take_spot(i: int, p: Vector3, f: Vector3, act: String) -> void:
-	reset(); act = "call" if act == "phone" and i % 3 == 0 else act; spot = i; at = Vector3(p.x, maxf(p.y, Town.height(p.x, p.z)), p.z); facing = f; doing = act; mate = null; state = "spot"; visible = true; st = randf() * 4.0; turn_t = randf_range(1, 5); global_position = at; rotation.y = atan2(-f.x, -f.z); h.position = Vector3.ZERO; along = 0.0; sgn = 1.0; var d: Array = DOING.get(act, ["idle", ""]); h.hold(d[1]); h.wear("guitar" if act == "guitar" else "")
+	guard = 0; rest_t = 0.0; _home = 0.0; break_t = randf_range(3.0, 16.0); tempo = randf_range(.84, 1.14); reset(); act = "call" if act == "phone" and i % 3 == 0 else act; spot = i; at = Vector3(p.x, maxf(p.y, Town.height(p.x, p.z)), p.z); facing = f; doing = act; mate = null; state = "spot"; visible = true; st = randf() * 4.0; turn_t = randf_range(1, 5); global_position = at; rotation.y = atan2(-f.x, -f.z); h.position = Vector3.ZERO; along = 0.0; sgn = 1.0; var d: Array = DOING.get(act, ["idle", ""]); h.hold(d[1]); h.wear("guitar" if act == "guitar" else "")
 	if act in ["dig", "water", "harvest", "yoga"]: nerve = minf(nerve, .7)
 # out with somebody: the second of the pair keeps step with the first
 var lead: Ped; var together := false; var slow := false; var owed := 0.0
@@ -50,6 +50,13 @@ func _busy(dt: float, pl: Player, to: Vector3, d: float) -> void:
 		if not doing in ["sit", "swing", "lounge"]: h.play("idle"); if turn_to and is_instance_valid(turn_to) and bump_t < .7: face(turn_to.global_position - global_position, 5, dt)
 		return
 	turn_to = null
+	if guard > 0: # somebody is on the lawn
+		h.position = Vector3.ZERO; if h.held and doing in ["phone", "call", "tea", "smoke"]: h.hold("")
+		if h.flex and h.flex.active: h.flex.aim = pl
+		if guard >= 2 and d > 1.7: step(to, 1.7, dt); h.go(1.7)
+		else: face(to, 6, dt); h.play("talk" if said > 0.0 else ("foldarms" if guard >= 2 else "idle"))
+		return
+	if spice(dt, d): return
 	if doing in ["walk_carry", "detect"]: # there and back, all day
 		var len_ := 7.0 if doing == "walk_carry" else 12.0; var side_ := facing.cross(Vector3.UP) * (.0 if doing == "walk_carry" else sin(along * .7) * 1.4); along += sgn * dt * (1.15 if doing == "walk_carry" else .42)
 		if along > len_: sgn = -1.0
@@ -80,11 +87,27 @@ func _busy(dt: float, pl: Player, to: Vector3, d: float) -> void:
 		if d < 2.4 and said <= 0.0 and turn_t < 0.0: turn_t = 40.0; bark(REMARK[doing], 2.2)
 		turn_t -= dt; return
 	if doing in ["preach", "guitar"] and turn_t < 0.0 and said <= 0.0 and d < 11.0: turn_t = randf_range(7, 13); bark(REMARK[doing], 2.6)
-	h.play(a); if doing in ["idle", "serve"]: _fidget(dt)
+	h.play(a, tempo); if doing in ["idle", "serve"]: _fidget(dt)
 	if d < 2.6 and d > .1 and chatted == false and h.flex: h.flex.aim = pl
 	if d < 2.2 and said <= 0.0 and turn_t < 0.0: turn_t = 40.0; bark(REMARK.get(doing, ["Afternoon.", "Alright?", "You lost?"]), 2.2)
 	turn_t -= dt
-var voice_ := randi()
+var voice_ := randi(); var guard := 0; var tempo := randf_range(.84, 1.14); var break_t := randf_range(4.0, 15.0); var rest_t := 0.0; var bed_ := 0
+## No two gardeners alike: each at their own speed, and every so often they stop, straighten up, wipe their hands, look at it, and start on the next bit.
+func spice(dt: float, d: float) -> bool:
+	if not doing in ["dig", "water", "harvest", "chop", "use", "phone", "smoke", "idle", "tea"]: return false
+	break_t -= dt
+	if rest_t > 0.0:
+		rest_t -= dt; h.play("idle2" if voice_ % 3 == 0 else "idle"); face(facing.rotated(Vector3.UP, sin(float(voice_ % 7)) * .9), 3, dt)
+		if rest_t <= 0.0 and bed_ != 0 and doing in ["dig", "water", "harvest"]: at += facing.cross(Vector3.UP) * .55 * bed_; at.y = Town.height(at.x, at.z)
+		return true
+	if break_t <= 0.0:
+		break_t = randf_range(9.0, 24.0); rest_t = randf_range(2.2, 4.6); bed_ = [1, 0, -1, 0][(voice_ + int(st)) % 4]; if at.distance_to(global_position) > .6: bed_ = 0
+		if absf(_home) > 1.0 and signf(_home) == bed_: bed_ = -bed_
+		_home += .55 * bed_; if w.wall_between(at + Vector3(0, .5, 0), at + Vector3(0, .5, 0) + facing.cross(Vector3.UP) * .95 * bed_) and bed_ != 0: _home -= .55 * bed_; bed_ = 0
+		if d < 26.0 and h.flex and h.flex.active: h.flex.act(({dig = ["pant", "stretch", "dust", "back_look"], water = ["around", "scratch", "sigh"], harvest = ["dust", "stretch", "scratch", "sigh"], chop = ["pant", "roll", "stretch"], use = ["scratch", "back_look", "sigh"], idle = ["yawn", "stretch", "around", "scratch", "roll"], phone = ["sigh", "scratch", "around"], smoke = ["sigh", "roll", "around"], tea = ["sigh", "around", "roll"]}[doing] as Array).pick_random())
+		return true
+	return false
+var _home := 0.0
 const REMARK := {preach = ["It's been underneath us the whole time!", "They built it so you'd stop looking up!", "Ask Southampton what the bottom plate smells like!", "The end is nigh! Or Tuesday!"], guitar = ["Cheers. Any requests? Not that one.", "This next one's about a seagull."], listen = ["He's here every week.", "I only came out for milk."], tea = ["Do you know the foxtrot, dear?", "Two, three, and turn."], dig = ["Mind the bulbs.", "Good for the back, this.", "Clay. All of it. Clay.", "You wouldn't believe what I've dug up."], water = ["Hosepipe ban next, you watch.", "They only droop to spite me.", "Tomatoes. Hopefully."], harvest = ["First ones of the year.", "Slugs have had the rest.", "Take a carrot. Go on."], use = ["Nearly got it.", "Righty tighty. Bastard thing.", "Pass us that spanner."], smoke = ["Don't tell her indoors.", "Got a light? Joke. Got one.", "Quitting tomorrow."], phone = ["Yeah, no. Yeah. No.", "Hold on, someone's here."], sit = ["Lovely out.", "Seat's taken. Joke. Sit."], swing = ["What? Swings are for everyone.", "Go on, push us."], detect = ["Ring pull. Another ring pull.", "Found a Roman one last year. Ish.", "Shh. She's singing."], serve = ["What can I get you, my love?", "Pound a bowl!", "Fresh this morning, all of it."], yoga = ["Breathe in, Maureen.", "You're welcome to join, dear.", "And hold."], fish = ["Two hours. One crab.", "They're laughing at me down there."], paint = ["Does that look like a boat to you?", "It's the light. The light's all wrong."], read = ["Don't tell me how it ends."]}
 
 static func make(ww: World, l: Dictionary, is_cop := false) -> Ped:

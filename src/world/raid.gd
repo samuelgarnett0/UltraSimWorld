@@ -16,7 +16,7 @@ static func make(ww: World, bb: Dictionary, s: Dictionary, how: String) -> Raid:
 	if how == "force": var o := r.add(p.look, F.nerve); o.h.position = ww.inside.spawn + Vector3(1.3, 0, -1.7); o.h.rotation.y = PI * .85; r.go(o, "beat"); r.called = true
 	elif how == "con": var o := r.add(p.look, F.nerve); o.trusts = true; r.settle(o, "kitchen")
 	elif s.home:
-		var o := r.add(p.look, F.nerve); r.settle(o, "bed" if s.asleep else "")
+		if not s.get("back", false): r.settle(r.add(p.look, F.nerve), "bed" if s.asleep else "") # else that is them out in the garden
 		var rr := RandomNumberGenerator.new(); rr.seed = hash([int(bb.id), 5]) # who else lives here never changes
 		if bb.tier >= 1 and rr.randf() < .36: var l := Look.random(rr); r.settle(r.add(l, rr.randf()), "bed" if s.asleep else "other")
 	return r

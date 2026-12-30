@@ -34,7 +34,9 @@ func who(b: Dictionary) -> Dictionary:
 func state(b: Dictionary) -> Dictionary:
 	var p := who(b); var r := RandomNumberGenerator.new(); var h := G.h(); r.seed = hash([int(b.id), int(G.s.day), int(h / 4.0)]); var F: Dictionary = FOLK[p.k]; var night := h >= 22.5 or h < 6.0; var c: float = .93 if night else (F.home if h >= 9 and h < 17 and G.weekday() < 5 else .74)
 	if G.s.flags.get("away%d" % b.id, -9) == G.s.day: c = 0.0
-	return {home = r.randf() < c, asleep = night and r.randf() < .86, night = night}
+	var o := {home = r.randf() < c, asleep = night and r.randf() < .86, night = night}
+	if w.turf.out(b) != null: o.home = Turf.two(b); o.asleep = false; o.back = true # one of them is out in the garden, and nobody is in two places at once
+	return o
 func like(b: Dictionary) -> float: return float(G.s.flags.get("k%d" % b.id, 0.0))
 func warm(b: Dictionary, d: float) -> void: G.s.flags["k%d" % b.id] = clampf(like(b) + d, -5.0, 8.0)
 func _today(b: Dictionary, k: String) -> bool: return int(G.s.flags.get("%s%d" % [k, b.id], -9)) == int(G.s.day)
@@ -47,7 +49,7 @@ func knock(b: Dictionary) -> void:
 	if p.dog and s.home: for i in 2: Au.play("bark", 1.0 + float(int(p.sel) % 5) * .12, -9); await _t(.42)
 	else: await _t(.7)
 	if not s.home or _today(b, "gone"):
-		w.busyact = false; UI.toast("Nobody in." if not p.dog else "Nobody in. No dog either.", UI.MUTE); G.s.flags["seen%d" % b.id] = int(G.s.day); return
+		w.busyact = false; UI.toast("No answer. There's somebody out the back, by the sound of it." if s.get("back", false) else "Nobody in." if not p.dog else "Nobody in. No dog either.", UI.MUTE); G.s.flags["seen%d" % b.id] = int(G.s.day); return
 	if s.asleep:
 		w.busyact = false; UI.toast(["A light goes on upstairs. \"Do you know what TIME it is?\"", "\"Fuck off!\" says the letterbox.", "Somebody rolls over. Nobody comes down."].pick_random(), UI.CORAL); warm(b, -.5); return
 	if like(b) <= -3.0: w.busyact = false; UI.toast("The chain goes on. \"I've told the police about you.\"", UI.CORAL); return
