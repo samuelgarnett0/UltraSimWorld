@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://c2sjj25md7in5"
-path="res://.godot/imported/s_zombie.glb-d1fffccabc219c8037ca34d0c19d36bf.scn"
+uid="uid://bt6f28ifwu1c"
+path="res://.godot/imported/s_troop.glb-b56ee1e59ad0de3c496ba5645cd5e76f.scn"
 
 [deps]
 
-source_file="res://assets/games/m/s_zombie.glb"
-dest_files=["res://.godot/imported/s_zombie.glb-d1fffccabc219c8037ca34d0c19d36bf.scn"]
+source_file="res://assets/games/m/s_troop.glb"
+dest_files=["res://.godot/imported/s_troop.glb-b56ee1e59ad0de3c496ba5645cd5e76f.scn"]
 
 [params]
 

@@ -1,5 +1,8 @@
-Models and clips used by the video games inside the game. All CC0 1.0 (public domain): no credit required, given gladly.
-KayKit by Kay Lousberg (www.kaylousberg.com): Adventurers, Skeletons, Character Animations, Fantasy Weapons Bits, Medieval Hexagon Pack, Forest Nature Pack
-Kenney (www.kenney.nl): Car Kit, Blaster Kit
-Quaternius (quaternius.com): Ultimate Gun Pack, animated characters, monsters and animals
-Prepared with tools/games/prep.mjs
+What the video games inside the game are made of.
+CC0 1.0 (public domain), no credit required, given gladly:
+  Towerline: KayKit by Kay Lousberg (www.kaylousberg.com): Adventurers, Skeletons, Character Animations, Fantasy Weapons Bits, Medieval Hexagon Pack, Forest Nature Pack. Quaternius (quaternius.com): monsters and animals
+  Hard Contact: "Low Poly Soldier with Weapons" (opengameart.org), new clips made with tools/games/troop.py. Kenney Blaster Kit, Quaternius Ultimate Gun Pack
+  Boostball: Kenney Car Kit (www.kenney.nl)
+  Sounds: Kenney. Music: "Battle Theme A" by cynicmusic (opengameart.org)
+Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0):
+  Cauldron & Crown: card pictures are cut from icons by the Game-icons.net authors (Lorc, Delapouite and contributors), https://game-icons.net, changed with tools/games/lino.mjs

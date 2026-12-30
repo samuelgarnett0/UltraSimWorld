@@ -30,7 +30,10 @@ func start(m: String, where: String) -> void:
 	mode = m; phase = "play"; modal = false; if stage: stage.free()
 	stage = Node3D.new(); vp.add_child(stage); map = HcMap.make(where); map.draw(stage, sun.shadow_enabled); env.background_mode = Environment.BG_SKY; var sk_ := Sky.new(); var pm := ProceduralSkyMaterial.new(); sk_.sky_material = pm; sk_.radiance_size = Sky.RADIANCE_SIZE_32; env.sky = sk_; var top: Color = map.sky[0]; var hor: Color = map.sky[1]
 	if mode == "dead": top = Color("0a1428"); hor = Color("2a3f58"); sun.light_color = Color("9fc0ff"); sun.light_energy = .5; env.ambient_light_color = Color("7f94c0"); env.ambient_light_energy = .62
-	pm.sky_top_color = top; pm.sky_horizon_color = hor; pm.ground_horizon_color = hor; pm.ground_bottom_color = hor; pm.sun_angle_max = 6.0; env.fog_enabled = true; env.fog_light_color = hor; env.fog_density = .004 if mode != "dead" else .022; env.fog_sky_affect = .2
+	if mode != "dead": # a low sun through dust
+		top = top.lerp(Color("6d7480"), .62); hor = hor.lerp(Color("e0bd8a"), .62); sun.light_color = Color("ffd9a0"); sun.light_energy = 1.35; sun.rotation_degrees = Vector3(-34, 38, 0); env.ambient_light_color = Color("8f97ab"); env.ambient_light_energy = .58
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.14; env.adjustment_saturation = .80; env.adjustment_brightness = .98
+	pm.sky_top_color = top; pm.sky_horizon_color = hor; pm.ground_horizon_color = hor; pm.ground_bottom_color = hor; pm.sun_angle_max = 6.0; env.fog_enabled = true; env.fog_light_color = hor; env.fog_density = .011 if mode != "dead" else .024; env.fog_sky_affect = .35
 	sun.directional_shadow_max_distance = 34.0; cam.fov = 72; var tg := tags(9); var mates: Array = o.get("mates", []); all.clear(); side = [0, 0]; clock = 0.0; own = [-1, -1, -1]; pts = [0.0, 0.0, 0.0]
 	var n := 10 if mode in ["tdm", "dom"] else (8 if mode == "gun" else 3); goal_n = {tdm = 50, dom = 200, gun = 8, dead = 999}[mode]; limit = 480.0 if mode != "dead" else 99999.0
 	for i in n:
@@ -48,8 +51,27 @@ func _dress(u: S) -> void:
 	if u.body: u.body.queue_free()
 	var t := Color.WHITE; if mode == "gun": t = Color.from_hsv(u.id / 8.0, .35, 1.0)
 	elif mode != "dead": t = Color(.72, .92, 1.35) if u.team == 0 else Color(1.45, .74, .66)
-	u.body = Toys.make("s_soldier", {}, t); u.body.scale = Vector3.ONE * .82; stage.add_child(u.body); u.ap = Toys.player(u.body); u.ap.playback_default_blend_time = .12; for c in ["Idle", "Idle_Shoot", "Run", "Run_Gun", "Jump_Idle"]: u.ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR
+	u.body = _troop("s_troop", t); stage.add_child(u.body); u.ap = Toys.player(u.body); u.ap.playback_default_blend_time = .12; for c in ["Idle", "Idle_Shoot", "Run", "Run_Gun", "Jump_Idle"]: u.ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR
 	_show_gun(u)
+func _edge() -> Texture2D: ## clear in the middle, thick at the rim
+	if not made.has("edge"):
+		var g_ := Gradient.new(); g_.set_color(0, Color(1, 1, 1, 0)); g_.set_color(1, Color(1, 1, 1, 1)); g_.set_offset(0, .55); g_.add_point(.80, Color(1, 1, 1, .28)); var x := GradientTexture2D.new(); x.gradient = g_; x.width = 256; x.height = 128; x.fill = GradientTexture2D.FILL_RADIAL; x.fill_from = Vector2(.5, .5); x.fill_to = Vector2(1.02, 1.02); made.edge = x
+	return made.edge
+func _troop(n: String, t: Color) -> Node3D: ## a soldier, or what's left of one, in a uniform that's seen some weather
+	var o := Toys.make(n, {}, t)
+	if made.get("cloth") == null: var s := Shader.new(); s.code = CLOTH; made.cloth = s
+	for m: MeshInstance3D in Toys.all(o):
+		var gear := m.name != "Body"; var k := "cloth %s %s %s" % [n, gear, t.to_html()]
+		if not made.has(k): var q := ShaderMaterial.new(); q.shader = made.cloth; q.set_shader_parameter("team", t); q.set_shader_parameter("tex", load(Toys.T + ("troop_gear.png" if gear else "troop.png"))); q.set_shader_parameter("dead", 1.0 if n == "s_undead" else 0.0); made[k] = q
+		m.set_surface_override_material(0, made[k])
+	if n == "s_undead": # eyes you can see coming in the dark
+		var sk_: Skeleton3D = o.find_children("*", "Skeleton3D", true, false)[0]; var tr := Transform3D(); var q: Node = sk_; var hd := sk_.find_bone("HEAD")
+		while q != o: tr = (q as Node3D).transform * tr; q = q.get_parent()
+		var at_ := BoneAttachment3D.new(); at_.bone_name = "HEAD"; sk_.add_child(at_)
+		for x in [-.055, .055]:
+			var e := Toys.box(at_, Vector3(.045, .020, .02), Vector3.ZERO, Toys.flat(Color("ff7a2a") if t.r < 1.2 else Color("ff2a1a"), true)); e.transform = (tr * sk_.get_bone_global_rest(hd)).affine_inverse() * Transform3D(Basis(), Vector3(x, 1.575, .143)); e.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return o
+const CLOTH := "shader_type spatial; render_mode specular_disabled, diffuse_lambert_wrap; uniform sampler2D tex : source_color, filter_nearest; uniform vec4 team = vec4(1.0); uniform float dead = 0.0; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); } void fragment(){ vec3 c = texture(tex, UV).rgb; float vis = smoothstep(.10,.25,c.b-c.r); float l = dot(c, vec3(.3,.6,.1)); vec2 u = UV*vec2(64.0,32.0); float g = n2(u*1.3)*.5+n2(u*5.0)*.3+n2(u*17.0)*.2; vec3 tint = normalize(team.rgb+.001)*1.732; vec3 k = c*mix(vec3(1.0), tint, .55)*vec3(.80,.82,.74); k = mix(k, k*vec3(.55,.62,.50)+vec3(.0,.012,.0), dead*.8); k *= .52+.80*g; k = mix(k, vec3(.055,.050,.042), smoothstep(.60,.80,n2(u*.55+9.0))*.45); float up = (INV_VIEW_MATRIX*vec4(NORMAL,0.0)).y; k *= mix(.70,1.08,smoothstep(-1.0,1.0,up)); k = mix(k, k+vec3(.10,.085,.06), pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0)); vec3 v = dead > .5 ? vec3(1.0,.32,.10) : tint*vec3(.9); ALBEDO = mix(k, vec3(.02), vis); EMISSION = v*vis*(.55+.35*dead); ROUGHNESS = 1.0; }"
 func _show_gun(u: S) -> void:
 	for q in ["AK", "SMG", "Shotgun", "Sniper"]: var n := Toys.find(u.body, q); if n: n.visible = q == HcData.G_[u.gun].body
 func spawn(u: S) -> void:
@@ -197,7 +219,7 @@ func shoot(u: S) -> bool:
 			var r := _body_ray(e, from, dir); if r.x > 0.0 and r.x < far: far = r.x; hit = e; head = r.y > .5
 		var end := from + dir * far; if i < 4: _tracer(u, end)
 		if hit:
-			var dm := lerpf(g.dmg, g.far, clampf((far - float(g.r0)) / (float(g.r1) - float(g.r0)), 0, 1)) * ((1.45 if not g.has("scope") else 2.0) if head else 1.0); var q: Array = got.get(hit, [0.0, false]); q[0] += dm; q[1] = q[1] or head; got[hit] = q; if i < 3: _puff(end, Color("ff5a4a") if not hit.zed else Color("8ad05a"), 5)
+			var dm := lerpf(g.dmg, g.far, clampf((far - float(g.r0)) / (float(g.r1) - float(g.r0)), 0, 1)) * ((1.45 if not g.has("scope") else 2.0) if head else 1.0); var q: Array = got.get(hit, [0.0, false]); q[0] += dm; q[1] = q[1] or head; got[hit] = q; if i < 3: _puff(end, Color("8a1a14") if not hit.zed else Color("5a6a2a"), 5)
 		elif far < 88.0:
 			if i < 3: _puff(end, Color("d8d0c0"), 3)
 			_mark(end, dir)
@@ -291,7 +313,7 @@ func _things(d: float) -> void:
 	pops = pops.filter(func(q): return q[2] < 1.6); hitm = maxf(0.0, hitm - d); red = maxf(0.0, red - d * .7); for q in hurt_from: q[1] -= d
 	hurt_from = hurt_from.filter(func(q): return q[1] > 0.0); if made.get("fl", 0.0) > 0.0: made.fl -= d; if made.fl <= 0.0 and flash: flash.visible = false
 func _puff(p: Vector3, c: Color, n: int, sp := 2.6, life := .4) -> void:
-	if puffs.size() > 26 or headless(): return
+	if puffs.size() > 26 or headless() or p.distance_to(cam.global_position) < .9: return
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; var bx := BoxMesh.new(); bx.size = Vector3.ONE; mm.mesh = bx; mm.instance_count = n; var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.material_override = Toys.flat(c, true); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.custom_aabb = AABB(p - Vector3.ONE * 6, Vector3.ONE * 12); stage.add_child(mi); var l := []; var w := []
 	for i in n: l.append(p); w.append(Vector3(R.randf_range(-1, 1), R.randf_range(-.2, 1.2), R.randf_range(-1, 1)) * sp)
 	for i in n: mm.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ONE * .001), p))
@@ -401,7 +423,7 @@ func _night(d: float) -> void:
 func _rise(boss: bool) -> void:
 	var l: Array = map.spawn[0] + map.spawn[1]; var p: Vector3 = l[R.randi() % l.size()]; for i in 6: if p.distance_to(me.p) < 10.0: p = l[R.randi() % l.size()]
 	var z := S.new(); z.zed = true; z.team = 1; z.name = "the dead"; z.p = p; z.boss = boss; z.fast = 1.0 if R.randf() > wave * .09 - .1 else 1.8; z.mhp = 70.0 + wave * 22.0; if boss: z.mhp *= 14.0; z.fast = 1.3
-	z.hp = z.mhp; z.body = Toys.make("s_zombie", {}, Color(1, 1, 1) if not boss else Color(1.3, .6, .6)); stage.add_child(z.body); z.body.scale *= .82 * (1.5 if boss else 1.0); z.ap = Toys.player(z.body); z.ap.playback_default_blend_time = .15; for c in ["Idle", "Walk", "Run_Arms"]: z.ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR
+	z.hp = z.mhp; z.body = _troop("s_undead", Color(.86, .95, .84) if not boss else Color(1.5, .55, .5)); stage.add_child(z.body); z.body.scale = Vector3.ONE * (1.5 if boss else 1.0); z.ap = Toys.player(z.body); z.ap.playback_default_blend_time = .15; for c in ["Idle", "Walk", "Run_Arms"]: z.ap.get_animation(c).loop_mode = Animation.LOOP_LINEAR
 	all.append(z)
 func _shamble(u: S, d: float) -> void:
 	u.think -= d; if u.think <= 0.0: # the closest warm one
@@ -478,7 +500,8 @@ func _menu(c: Control) -> void:
 	ib(c, Rect2(m, size.y - 72 * k, 130 * k, 46 * k), "BACK", back, Color("2a3648"), "", false, 20)
 func _glass(c: Control) -> void:
 	var k := K(); var mid := size * .5; var g: Dictionary = HcData.G_[me.gun]; var L := UI.margin() * .6 + 12 * k
-	if red > 0.0 or me.hp < me.mhp * .4: var a := clampf(red * .5 + (1.0 - me.hp / (me.mhp * .4) if me.hp < me.mhp * .4 else 0.0) * .4, 0, .6); for i in 10: c.draw_rect(Rect2(Vector2.ONE * i * 12 * k, size - Vector2.ONE * i * 24 * k), Color(.75, .05, .05, a * (1.0 - i / 10.0)), false, 12 * k)
+	c.draw_texture_rect(_edge(), Rect2(Vector2.ZERO, size), false, Color(.03, .03, .05, .55))
+	if red > 0.0 or me.hp < me.mhp * .4: var a := clampf(red * .5 + (1.0 - me.hp / (me.mhp * .4) if me.hp < me.mhp * .4 else 0.0) * .4, 0, .6); c.draw_texture_rect(_edge(), Rect2(Vector2.ZERO, size), false, Color(.62, .03, .03, a * 1.5))
 	for e in all: # names, and who needs a hand
 		if e == me or e.dead > 0.0 or e.zed: continue
 		var hp := e.p + Vector3(0, 2.15, 0); if not seen(hp): continue

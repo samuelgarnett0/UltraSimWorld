@@ -210,7 +210,7 @@ func _brace(s: int, x: Dictionary) -> void: ## the keeper makes up his mind, onc
 	var k := keeper(s); if k.off: return
 	if x.on: stat[1 - s].on += 1; shot.on = true
 	if not x.near or k.st != "": return
-	var out := absf(k.pos.x - goal(s).x); var f := clampf(1.0 - out / maxf(absf(bp.x - goal(s).x), .5), .2, 1.0); var z := lerpf(bp.z, x.z, f); var t: float = x.t * f; var see: float = .20 - k.kee * .0012 + (1.0 - skill[s]) * .05 * float(s != human); var need := maxf(0.0, absf(z - k.pos.z) - .62) + maxf(0.0, x.y - 1.9) * .8 + (.25 if x.y < .5 else 0.0); var can := maxf(0.0, t - see) * (4.0 + k.kee * .026); var got := can > need and need < 2.65 and R.randf() < .965
+	var out := absf(k.pos.x - goal(s).x); var f := clampf(1.0 - out / maxf(absf(bp.x - goal(s).x), .5), .2, 1.0); var z := lerpf(bp.z, x.z, f); var t: float = x.t * f; var see: float = .255 - k.kee * .0012 + (1.0 - skill[s]) * .05 * float(s != human); var need := maxf(0.0, absf(z - k.pos.z) - .62) + maxf(0.0, x.y - 1.9) * .8 + (.25 if x.y < .5 else 0.0); var can := maxf(0.0, t - see) * (4.0 + k.kee * .026); var got := can > need and need < 2.65 and R.randf() < .965
 	k.set_meta("dive", {z = z, y = lerpf(bp.y, x.y, f), t = t, see = see, need = need, got = got and x.near, done = false, on = x.on, x = k.pos.x})
 func _onside(p: P) -> void: ## who's standing where he shouldn't be as it's played
 	offs.clear(); if not offside or dead.get("free", false): dead.free = false; return

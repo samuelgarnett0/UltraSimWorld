@@ -35,7 +35,7 @@ static func run(w: World, title := false) -> bool:
 			"trial":
 				if G.stars() > 0 or w.inside or w.player.car: UI.toast("Stand outside somewhere quiet first.", UI.CORAL)
 				else: await Trial.run(w); await Trial.show(w)
-			"credits": await UI.note("Credits", "Made with Godot Engine (MIT licence). Fonts: Anton, Barlow and Permanent Marker, open licences. Weymouth and everybody in it are made up. 18+: strong language, violence, drugs, crime and gambling. If gambling stops being fun in real life, GamCare is free on 0808 8020 133.")
+			"credits": await UI.note("Credits", "Made with Godot Engine (MIT licence). Fonts: Anton, Barlow and Permanent Marker, open licences. Video game models by KayKit, Kenney, Quaternius and OpenGameArt artists. Card pictures are cut from icons by Lorc, Delapouite and others at game-icons.net (CC BY 3.0). Weymouth and everybody in it are made up. 18+: strong language, violence, drugs, crime and gambling. If gambling stops being fun in real life, GamCare is free on 0808 8020 133.")
 			"quit":
 				if await UI.yes("Quit?", "Your game saves first, unless the police are after you.", "QUIT", "STAY"):
 					if G.stars() == 0: G.save()

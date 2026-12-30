@@ -56,9 +56,9 @@ func draw(to: Node, shadow: bool) -> void:
 		var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); for i in by[t]: _box(st, lo[i], hi[i], col[i], .5 if t != "box" else .39)
 		var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = surf(t); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; to.add_child(m)
 	var g := SurfaceTool.new(); g.begin(Mesh.PRIMITIVE_TRIANGLES); _box(g, Vector3(-W * .5 - 30, -1, -D * .5 - 30), Vector3(W * .5 + 30, 0, D * .5 + 30), Color.WHITE, .25); var f := MeshInstance3D.new(); f.mesh = g.commit(); f.material_override = surf(floor_); f.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; to.add_child(f)
-	for q in props: var n := Toys.make(q[0]); to.add_child(n); n.position = Vector3(q[1], 0.0, q[2]); n.rotation.y = q[3]; n.scale = Vector3.ONE * float(q[4])
+	for q in props: var n := Toys.make(q[0], {}, Color("a39c8c")); to.add_child(n); n.position = Vector3(q[1], 0.0, q[2]); n.rotation.y = q[3]; n.scale = Vector3.ONE * float(q[4])
 	var r := RandomNumberGenerator.new(); r.seed = 5; var tr := []; for i in 46: var a := r.randf() * TAU; var v := Vector2(cos(a) * (W * .5 + r.randf_range(4, 18)), sin(a) * (D * .5 + r.randf_range(4, 18))); tr.append(Transform3D(Basis(Vector3.UP, a).scaled(Vector3.ONE * r.randf_range(2.0, 3.6)), Vector3(v.x, 0, v.y)))
-	Toys.many(to, "n_tree_5_a" if key == "radar" else "n_tree_1_a", tr.filter(func(q): return absf(q.origin.x) > W * .5 + 3 or absf(q.origin.z) > D * .5 + 3), Color("d8e8f0") if key == "radar" else Color.WHITE)
+	Toys.many(to, "n_tree_5_a" if key == "radar" else "n_tree_1_a", tr.filter(func(q): return absf(q.origin.x) > W * .5 + 3 or absf(q.origin.z) > D * .5 + 3), Color("7c8c80") if key == "radar" else Color("8c8a66"))
 static func surf(t: String) -> StandardMaterial3D:
 	var m := Toys.mat("sf_" + t); m.texture_repeat = true; m.vertex_color_is_srgb = true; return m
 static func _box(st: SurfaceTool, a: Vector3, b_: Vector3, c: Color, k: float) -> void: ## each side with its picture the right size, a little darker towards the floor and by which way it faces
