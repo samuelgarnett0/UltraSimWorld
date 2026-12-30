@@ -1103,3 +1103,13 @@ func s_club(w: World) -> void: # KEY: gig, desk, skills. A menu as it looks on t
 	await w.go_in("clubhouse", w.town.places.clubhouse, 0, -1, false, false); (func(): if k == "gig": Gig.night(w) else: Seaspray.desk(w)).call()
 	draw(true)
 	for i in 40: await get_tree().process_frame
+func s_hung(w: World) -> void: # KEY: flat or stall
+	G.s.art = []; for i in 8: Easel.finish("view", i, .85, "")
+	for i in 900: await get_tree().process_frame # the level messages clear
+	G.s.min = 12.0 * 60.0; G.s.cash = 200.0
+	if OS.get_environment("KEY") == "stall":
+		await street(w); var c: Vector3 = w.town.places.clock.pos; w.place(c + Vector3(4, 0, 2)); w.player.rotation.y = -.6; UI.auto = [0]; UI.auto = [0]; Hung.stall(w); UI.auto = []; for i in int(OS.get_environment("HR") if OS.get_environment("HR") != "" else "700"): await get_tree().process_frame
+		draw(true); return
+	G.s.furn["-2"] = Plan.home(0, 5).lay if OS.get_environment("KEY") == "x" else Plan.bare(); for i in 5: Easel.mine()[i].hung = "-2"
+	await w.go_home(true); UI.hud.visible = false; w.live = false; var z := w.inside.size; var c := World.IN + Vector3(z.x * .06, 2.2, z.y * .5 + .6); w.cam_over = [Transform3D(Basis(), c).looking_at(World.IN + Vector3(0, 1.0, -1.0)), 60.0]; draw(true)
+	for i in 8: w.inside.see(c, World.IN + Vector3(0, 0, 1), 1.0); w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]; await get_tree().process_frame

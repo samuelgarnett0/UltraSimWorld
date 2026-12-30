@@ -281,6 +281,7 @@ static func _park(T: Town) -> void: ## Seaspray Holiday Park: static vans that c
 	var B := T.backs; var ln := 865.5 # the lane down the middle
 	T.gquad(7.2, ln - 2.1, 68, ln + 2.1, .014, 9, "cfc1a4"); T.gquad(64, 851, 68, ln - 2.1, .015, 9, "cfc1a4"); T.gquad(8.0, 868.0, 24.5, 885.0, .016, 4, "b9b4ac")
 	T.plot("big", Vector3(9.4, 0, 877.0), Vector3.LEFT, 14, {d = 13, h = 4.4, style = 5, side = 5, col = "e9e3d2", roof = "gable", rh = 1.9, rs = 9, rc = "6d7780", name = "Seaspray Club", place = "clubhouse", scol = "2f6fa8", ink = "fff4dc", street = "Portland Bill", sy = 3.7, sz = .8})
+	var hw := Town.HW + .62; T._shelter(Vector3(30.0, 0, 835.0 + hw), Vector3.FORWARD) # the bus from town: on the cross road, because it cannot turn round at the lighthouse
 	board(T, Vector3(8.3, 0, 861.2), Vector3.LEFT, "SEASPRAY", "2f6fa8", "fff4dc"); board(T, Vector3(-8.3, 0, 861.2), Vector3.RIGHT, "TENTS & TOURERS", "4f7a4a", "fff4dc")
 	var n := 0
 	for r in 2:

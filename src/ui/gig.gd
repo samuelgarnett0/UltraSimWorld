@@ -50,6 +50,14 @@ static func famed(n: float) -> void: ## how many people know the name. The more 
 	var s := state(); var was := rank(); s.fame = clampf(float(s.fame) + n * (1.0 if n < 0 else 1.0 / (1.0 + float(s.fame) * .02)), 0.0, 100.0)
 	if rank() > was: UI.toast("WORD'S GETTING ROUND: " + (RANK[rank()][1] as String).to_upper(), UI.ACID)
 const RANK := [[0, "Nobody in particular"], [4, "That one from the open mic"], [12, "A bit of a turn"], [25, "Known on Portland"], [42, "Known in Weymouth"], [65, "On the posters"], [88, "Stopped in the street"]]
+const KNOWN := {tune = ["Hang on. You're the one with the guitar.", "You played that thing. I've had it in my head for a week.", "I know you. You're off the pavement. The good one."], song = ["Wait, I've heard you sing. My mum cried.", "You're the voice from the Seaspray, aren't you?", "Go on, do a bit. No? Fair enough."],
+	joke = ["You're the comedian! Say something funny. No, sorry, you must hate that.", "I was at table four. We're still talking about it.", "I told my boss your van joke. He didn't get it. I've resigned."]}
+static func known(p: Dictionary) -> String: ## a stranger who has seen him do it. "" if they haven't
+	if fame() < 6.0 or p.get("fan", 0) != 0: return ""
+	p.fan = 1 if randf() < fame() / 130.0 else -1
+	if p.fan < 0: return ""
+	var b := "song"; for k in ["tune", "song", "joke"]: if float(state().get("by", {}).get(k, 0)) > float(state().get("by", {}).get(b, 0)): b = k
+	return KNOWN[b].pick_random()
 static func rank() -> int:
 	var o := 0
 	for i in RANK.size(): if fame() >= RANK[i][0]: o = i
@@ -78,7 +86,7 @@ static func _what(k: String) -> int: ## which tune
 	var l := tunes(k); if l.size() < 2: return 0
 	var i := await UI.menu("What'll it be?", l.map(func(q): return {t = (q[0] as String).to_upper(), sub = "Best %d%%" % int(float(state().best.get(k + q[0], 0.0)) * 100.0) if state().best.has(k + q[0]) else "Never done it out loud", right = ["EASY", "", "", "", "", "", "HARD"][mini(6, int(q[2]))]}), {hue = HUE[k]}); return i if i >= 0 else -9
 static func _after(world: World, k: String, v: float, paid: float, place: String) -> void:
-	var s := state(); s.n = int(s.n) + 1; G.add_xp(SKILL[k], 40 + v * 90); G.add_xp("stage", 30 + v * 60); G.s.needs.social = minf(100, G.s.needs.social + 10); G.s.needs.energy = maxf(0, G.s.needs.energy - 6); G.advance(25)
+	var s := state(); s.n = int(s.n) + 1; var by: Dictionary = s.get_or_add("by", {}); by[k] = float(by.get(k, 0)) + v; G.add_xp(SKILL[k], 40 + v * 90); G.add_xp("stage", 30 + v * 60); G.s.needs.social = minf(100, G.s.needs.social + 10); G.s.needs.energy = maxf(0, G.s.needs.energy - 6); G.advance(25)
 	var tips := 0.0
 	if place == "club":
 		tips = snappedf(maxf(0.0, v - .45) * randf_range(8, 26) * (1.0 + fame() * .02), .5); famed(maxf(-.6, (v - .35) * (4.0 + int(s.rung) * 2.5)))

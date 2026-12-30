@@ -126,7 +126,8 @@ static func ice(q, p: Dictionary, o: Dictionary, nm: Callable, w: World) -> Arra
 	if pool.size() < 3: pool = pool_of(sc).duplicate()
 	pool.shuffle(); pool.sort_custom(func(x, y): return tried.find(x[0]) < tried.find(y[0])); pool = pool.slice(0, 3); pool.shuffle(); var pat := patience(p, w); var T := temper(p); p.scene = sc
 	var rude: Array = RUDE.pick_random(); var ch := pool.map(func(e): return e[0]); ch.append(rude[0]); ch.append("Never mind. Sorry."); o.feel = "rest"; o.choices = ch
-	var i := clampi(await UI.talk(nm.call(), [SmallTalk.pick(GLANCE[T], "gl" + T)], o), 0, ch.size() - 1); o.erase("choices")
+	var fan := Gig.known(p); if fan != "": Folk.like(p, 6.0); pat += 1.0; o.feel = "smile"
+	var i := clampi(await UI.talk(nm.call(), [fan if fan != "" else SmallTalk.pick(GLANCE[T], "gl" + T)], o), 0, ch.size() - 1); o.erase("choices")
 	if i == ch.size() - 1: return ["", -1.0]
 	if i == ch.size() - 2:
 		var r := land(p, "r", 0); _face(o, r); Folk.like(p, r[0]); if r[0] > 0.0: return ["Ha! " + rude[1] + " I like you.", pat]

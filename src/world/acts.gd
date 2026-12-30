@@ -49,6 +49,7 @@ func _do(act: String, d) -> void:
 		"rummage": rummage(d)
 		"snatch": await w.raid.snatch(d)
 		"car": await car(d)
+		"stall": await Hung.stall(w)
 		"camper": await Seaspray.aboard(w, d)
 		"pick": await pick(d)
 		"rob": rob(d)
@@ -359,6 +360,7 @@ func sleep(item: String) -> void:
 	var tgt: float = [420.0, 1260.0, 0.0][i]; var m := 120.0 if i == 2 else fposmod(tgt - G.s.min, 1440.0); var cosy := 0.0
 	if i != 2 and m < 60: m += 1440.0
 	m = minf(m, 1080.0)
+	cosy += Hung.cosy(w.in_home)
 	for f in w.inside.get("layout"): cosy += DB.FURN[f[0]][5]
 	if not Bills.power() and Bills.cold(): cosy *= .4
 	Bills.asleep = true; Bills.night(); await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); Bills.asleep = false; if i != 2 and Bills.power(): G.s.batt = 100.0

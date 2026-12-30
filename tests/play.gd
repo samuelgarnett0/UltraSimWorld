@@ -1952,3 +1952,23 @@ func t_camper() -> void:
 		var cash: float = G.s.cash; var bk: float = G.s.bank; G.s.min = 23.0 * 60.0; G.s.needs.energy = 10.0; UI.auto = [0, 0, 0, 0, 0]; await w.acts.sleep("bed2"); UI.auto = []; ok(G.s.needs.energy > 60.0, "slept", G.s.needs.energy)
 		if Seaspray.pitched(c): ok(is_equal_approx(cash + bk - G.s.cash - G.s.bank, 12.0), "twelve pounds for the pitch", cash + bk - G.s.cash - G.s.bank)
 		await w.go_out(); await wait(.3); ok(w.inside == null and not Bills.van and w.player.global_position.distance_to(c) < 5.0, "back out beside it", w.player.global_position.distance_to(c))
+
+func _frames() -> int:
+	var n := 0
+	for q in w.inside.sides:
+		for k in q.nodes:
+			if k is MeshInstance3D and k.mesh and k.mesh.surface_get_material(0) is ShaderMaterial and (k.mesh.surface_get_material(0) as ShaderMaterial).shader == preload("res://src/gfx/picture.gdshader"): n += 1
+	return n
+func t_hung() -> void:
+	G.s.cash = 300.0; G.s.art = []; for i in 6: Easel.finish("view", i % Easel.VIEWS.size(), .8, "")
+	await w.go_home(true); ok(Hung.here(w), "at home"); var id := w.in_home; for i in 4: Easel.mine()[i].hung = str(id)
+	await w.rebuild_home(); ok(_frames() >= 3, "paintings on his own wall", [_frames(), Hung.spots(w.inside).size()]); ok(Hung.cosy(id) > 30.0, "and the place is nicer", Hung.cosy(id))
+	for t in [1, 2, 3, 4, 5]:
+		var b: Dictionary = {}; for q in w.town.buildings: if q.tier == t and q.kind == "house": b = q; break
+		if b.is_empty(): continue
+		await w.go_in("home", {pos = b.door, out = b.out, name = b.addr}, t, b.id, false, false); ok(Hung.spots(w.inside).size() >= 4, "room for pictures in tier %d" % t, Hung.spots(w.inside).size())
+	await w.go_out(); var c: Vector3 = w.town.places.clock.pos; w.place(c + Vector3(3, 0, 0)); G.s.min = 11.0 * 60.0; w.dn.wet = 0.0; ok(Hung.can(w.player.global_position), "a pitch by the clock"); var n0 := Easel.mine().size(); var m0: float = G.s.cash
+	UI.auto = [0, 2, 0, 0, 2, 0, 0, 2, 0, 0]; await Hung.stall(w); UI.auto = [0]; ok(G.s.cash > m0 - 6.0 and Easel.mine().size() < n0, "sold at least one", [G.s.cash - m0, n0 - Easel.mine().size()]); ok(not w.busyact and w.cam_over == null and w.talking == null, "packed away"); ok(not Hung.can(w.player.global_position), "one stall a day")
+	G.s.show = {}; Gig.state().fame = 90.0; Gig.state().by = {joke = 3.0}; var fans := 0; for i in 200: fans += int(Gig.known({}) in Gig.KNOWN.joke)
+	ok(fans > 80 and fans < 190, "famous: most people know him", fans); Gig.state().fame = 2.0; ok(Gig.known({}) == "", "unknown: nobody does")
+	var isl: Array = w.buses.stops.filter(func(q): return q.p.z > 800.0); ok(isl.size() >= 1, "the bus goes to the holiday park", w.buses.stops.map(func(q): return "%s %d" % [q.nm, q.p.z]))

@@ -28,7 +28,7 @@ static func home(w: World) -> void: ## stood at the easel in his own front room
 				var n := unlocked(); var j := await UI.menu("What are you painting?", range(VIEWS.size()).map(func(q): return {t = (VIEWS[q][0] as String).to_upper(), sub = VIEWS[q][1] if q < n else "Needs Art %d" % (q * 3 - 5), off = q >= n}), {hue = UI.TEAL}); if j < 0: continue
 				await paint(w, "view", j)
 			1: await paint(w, "free", 0)
-			2: await gallery()
+			2: await gallery(w)
 static func unlocked() -> int:
 	var n := 0
 	for q in VIEWS.size(): if G.lvl("art") >= q * 3 - 5: n = q + 1
@@ -53,18 +53,24 @@ static func pic(p: Dictionary) -> Texture2D:
 	return ImageTexture.create_from_image(i) if i else load("res://assets/art/view_0.webp")
 
 # ------------------------------------------------------------ looking at them, and selling them
-static func gallery() -> void:
+static func gallery(w: World = null) -> void:
 	if not UI.auto.is_empty(): UI.auto.pop_front(); return
-	var a := Wall.new(); a.set_meta("covers", true); UI._open(a); Au.play("open"); await a.done; UI._close(a)
+	var a := Wall.new(); a.home = w.in_home if Hung.here(w) else -1; a.set_meta("covers", true); UI._open(a); Au.play("open"); await a.done; UI._close(a)
+	if a.moved: await w.rebuild_home()
 class Wall extends Control: ## one at a time, in a frame, on a gallery wall
 	signal done
-	var i := 0; var t := 0.0; var tx := {}
+	var i := 0; var t := 0.0; var tx := {}; var home := -1; var moved := false
 	func _ready() -> void: set_anchors_preset(PRESET_FULL_RECT); mouse_filter = MOUSE_FILTER_STOP; i = Easel.mine().size() - 1
 	func _process(d: float) -> void: t += d; queue_redraw()
-	func _b(k: int) -> Rect2: return Rect2(size.x - UI.margin() - 118, 22, 118, 50) if k == 0 else Rect2(UI.margin() if k == 1 else size.x - UI.margin() - 70, size.y * .5 - 40, 70, 80)
+	func _b(k: int) -> Rect2: return Rect2(size.x - UI.margin() - 118, 22, 118, 50) if k == 0 else Rect2(UI.margin(), size.y - 84, 232, 56) if k == 3 else Rect2(UI.margin() if k == 1 else size.x - UI.margin() - 70, size.y * .5 - 40, 70, 80)
 	func _gui_input(e: InputEvent) -> void:
 		if not (e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT): return
 		if _b(0).has_point(e.position): Au.play("back"); done.emit()
+		elif home != -1 and _b(3).has_point(e.position):
+			var p: Dictionary = Easel.mine()[i]; if str(p.get("hung", "")) == str(home): p.erase("hung"); Au.play("tick")
+			elif Hung.up(home).size() >= 12: UI.toast("There's no wall left.", UI.CORAL)
+			else: p.hung = str(home); p.ask = 0.0; Au.play("good")
+			moved = true
 		elif e.position.x < size.x * .3: i = posmod(i - 1, Easel.mine().size()); t = 0.0; Au.play("tick")
 		elif e.position.x > size.x * .7: i = posmod(i + 1, Easel.mine().size()); t = 0.0; Au.play("tick")
 	func _draw() -> void:
@@ -77,6 +83,7 @@ class Wall extends Control: ## one at a time, in a frame, on a gallery wall
 		UI.bar(self, Rect2(0, 24, UI.margin() + 230, 60), Color(0, 0, 0, .97), 1, UI.ACID); draw_string(UI.F_TITLE, Vector2(UI.margin(), 66), "YOUR WORK", HORIZONTAL_ALIGNMENT_LEFT, -1, 34, UI.PAPER)
 		var cd := Rect2(r.end.x - 250, r.end.y + 34, 268, 62); draw_rect(cd, Color("f9f9f7")); draw_string(UI.F_BOLD, cd.position + Vector2(12, 26), p.nm, HORIZONTAL_ALIGNMENT_LEFT, 246, 20, UI.INK); draw_string(UI.F_BODY, cd.position + Vector2(12, 49), "Oil on canvas. %s" % (G.gbp(Easel.worth(p)) if float(p.ask) <= 0.0 else "For sale at " + G.gbp(p.ask)), HORIZONTAL_ALIGNMENT_LEFT, 246, 17, Color("4a4f57"))
 		UI.bar(self, _b(0), Color(0, 0, 0, .97), 1, UI.ACID); draw_string(UI.F_BOLD, _b(0).position + Vector2(0, 33), "BACK", HORIZONTAL_ALIGNMENT_CENTER, 118, 22, UI.PAPER)
+		if home != -1: UI.bar(self, _b(3), Color(0, 0, 0, .97), 1, UI.ACID); draw_string(UI.F_BOLD, _b(3).position + Vector2(0, 37), "TAKE IT DOWN" if str(p.get("hung", "")) == str(home) else "HANG IT UP", HORIZONTAL_ALIGNMENT_CENTER, 232, 23, UI.PAPER)
 		if Easel.mine().size() > 1: for k in [1, 2]: var c := _b(k).get_center(); var x := -1.0 if k == 1 else 1.0; draw_circle(c, 32, Color(0, 0, 0, .92)); draw_polyline(PackedVector2Array([c + Vector2(-6 * x, -12), c + Vector2(8 * x, 0), c + Vector2(-6 * x, 12)]), UI.ACID, 5.0, true)
 static func shop() -> void: ## the art shop on the phone
 	while true:
@@ -86,7 +93,7 @@ static func shop() -> void: ## the art shop on the phone
 		var p: Dictionary = mine()[i]; var v := worth(p); var full: bool = float(p.ask) <= 0.0 and up.size() >= room()
 		var o := [{t = "GOING CHEAP", right = G.gbp(v * .75), sub = "Gone by the end of tomorrow, most likely", off = full}, {t = "FAIR PRICE", right = G.gbp(v), sub = "Give it a few days", off = full}, {t = "BELIEVE IN YOURSELF", right = G.gbp(v * 1.6), sub = "It might take a while. It might take for ever", off = full}, {t = "TAKE IT DOWN", off = float(p.ask) <= 0.0}]
 		var j := await UI.menu(p.nm, o, {hue = Color("c25a82"), w = .56, sub = "The shop is full. Sell one first." if full else "A buyer pays the postage"}); if j < 0: continue
-		p.ask = 0.0 if j == 3 else snappedf(v * [.75, 1.0, 1.6][j], 1.0); Au.play("tick" if j == 3 else "good")
+		p.erase("hung"); p.ask = 0.0 if j == 3 else snappedf(v * [.75, 1.0, 1.6][j], 1.0); Au.play("tick" if j == 3 else "good")
 static func room() -> int: return 3 + G.lvl("art") / 10
 static func day(rep: Dictionary) -> void: ## at midnight: did anybody buy one?
 	for p in mine().duplicate():

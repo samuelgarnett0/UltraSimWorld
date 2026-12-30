@@ -81,6 +81,7 @@ var plan: Plan
 var sides := []     # {n, at, v, nodes, cut}: one side of one room, which can drop out of the way
 var mat: ShaderMaterial
 var hi := 2.7
+var own := -1 # whose own home this is, if it is his
 var stage = null; var whose := -1; var robbing := false
 var front: MeshInstance3D # the front door's leaf, which swings
 var lid: MeshInstance3D # the ceiling: only there when the camera is under it
@@ -111,6 +112,7 @@ func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 		for s in 4: if R.k != "studio" or R.ext[s]: _side(i, R, s, wl)
 	if tier == 0 and who != -3: _carve()
 	robbing = burg; _boxes(); _things(burg); _hangings(night)
+	if not burg and own != -1: Hung.dress(self, own)
 	if burg: _loot(tier)
 
 func _shop(k: String) -> void:
