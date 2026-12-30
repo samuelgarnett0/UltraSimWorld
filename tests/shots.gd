@@ -1113,3 +1113,15 @@ func s_hung(w: World) -> void: # KEY: flat or stall
 	G.s.furn["-2"] = Plan.home(0, 5).lay if OS.get_environment("KEY") == "x" else Plan.bare(); for i in 5: Easel.mine()[i].hung = "-2"
 	await w.go_home(true); UI.hud.visible = false; w.live = false; var z := w.inside.size; var c := World.IN + Vector3(z.x * .06, 2.2, z.y * .5 + .6); w.cam_over = [Transform3D(Basis(), c).looking_at(World.IN + Vector3(0, 1.0, -1.0)), 60.0]; draw(true)
 	for i in 8: w.inside.see(c, World.IN + Vector3(0, 0, 1), 1.0); w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]; await get_tree().process_frame
+func s_styles(w: World) -> void: # every townsperson's hairstyle up close. KEY: turn in degrees[,only,these]
+	await street(w); UI.hud.visible = false; w.live = false; var K := OS.get_environment("KEY").split(","); var im := []; w.place(Vector3(2.0, 0, 70)); G.s.min = 13 * 60.0
+	for q in w.peds: q.visible = false; q.state = "off"
+	for i in 24:
+		if K.size() > 1 and not str(i) in K.slice(1): continue
+		var r := RandomNumberGenerator.new(); r.seed = 40 + i; var l := {}; for go in 90: l = Look.random(r); if l.hair == i and not l.has("hat"): break
+		l.hair = i; l.hat = 0; if OS.has_environment("TOP"): l.top = int(OS.get_environment("TOP").split(",")[im.size() % OS.get_environment("TOP").split(",").size()]); l.bag = "" if not OS.has_environment("BAG") else Bags.KINDS[im.size() % 6]; l.sex = im.size() % 2
+		var h := Human.make(l, 1); w.add_child(h); h.global_position = Vector3(1.5, Town.height(1.5, 76), 76); h.rotation.y = deg_to_rad(float(K[0])); h.play(OS.get_environment("C") if OS.has_environment("C") else "idle"); w.player.global_position = h.global_position + Vector3(4, 0, 4); Human.spoken = h
+		var y := h.global_position.y + (1.45 if not OS.has_environment("TOP") else 1.2) * h.scale.y; w.cam_hard = func(): return [Transform3D(Basis(), Vector3(1.5, y + .02, 74.6)).looking_at(Vector3(1.5, y + .03, 76)), 22.0]
+		for k in 50: await get_tree().process_frame; w._camera(.02)
+		im.append(await _snap()); h.queue_free()
+	_strip(im, 8, "styles" + K[0])

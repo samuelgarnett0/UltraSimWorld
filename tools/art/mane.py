@@ -20,6 +20,7 @@ class Mane(Hair3):
     def vol(s, D): D = np.asarray(D, float); ax, ay, zf, zb, p, mn, nape, f0, f1 = s.big; y = D[..., 1]; zr = (zf + zb) / 2 - (zf - zb) / 2 * np.sin(np.clip(D[..., 2] * 1.6, -np.pi / 2, np.pi / 2)); r = ((np.abs(D[..., 0]) / ax) ** p + (np.abs(y) / ay) ** p + (np.abs(D[..., 2]) / zr) ** p) ** (-1 / p); v = np.maximum(r - s.rad(D) / s.k, mn); low = ss(f0, f1, y); return v * (1 - low) + nape * low
     def lock(s, P, D0, w, th=.15, bulge=.5, root=.5, layer=.8, tint=None, roll=0., m=None, end=.0):
         n_ = len(P); m = m or (3 if s.lod else 5); k = s.k; L = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]; t = L / max(L[-1], 1e-9); f = np.clip((t - bulge) / (1 - bulge), 0, 1); W = np.maximum(w * k * np.where(t < bulge, root + (1 - root) * np.sin(np.clip(t / bulge, 0, 1) * np.pi / 2), (1 - f) ** .62 * (1 + .20 * np.sin(f * np.pi)) * (1 - end) + end), .0002 if not end else .0012)
+        if end > .5: W = W * np.sqrt(np.clip(1 - np.clip((t - .90) / .105, 0, 1) ** 2, .02, 1)) * (1 + .07 * np.sin(L / k * 190 + s.id * 1.7)) # a loc: rounded off at the end, and never quite even
         T = un(np.gradient(P, axis=0)); n = un(D0 - T * (D0 * T).sum(1, keepdims=True)); x = np.cross(T, n); a = roll * t ** 1.5; ca, sa = np.cos(a)[:, None], np.sin(a)[:, None]; n2 = n * ca + x * sa; x2 = x * ca - n * sa; q = np.linspace(-1, 1, m); h = 1 - np.abs(q) ** 2.4; tint = s.u() if tint is None else tint; b0 = s.n; Rr = np.linalg.norm(P - s.C, axis=1)
         X = q[None] * W[:, None]; sag = X ** 2 / (2 * Rr[:, None]) * (1 - .4 * t[:, None]); V = P[:, None] + x2[:, None] * X[..., None] + n2[:, None] * (h[None] * W[:, None] * th * 2 - sag - .0010 * np.abs(q)[None] ** 3 * np.minimum(1, W / .005)[:, None])[..., None]
         N = un(un(n2[:, None] + x2[:, None] * (q * .60)[None, :, None]) * .45 + D0[:, None] * .55); U = np.stack([np.broadcast_to(q[None], X.shape), np.broadcast_to(t[:, None], X.shape)], -1); C = np.stack([np.full(X.shape, layer), np.full(X.shape, tint), np.broadcast_to(t[:, None], X.shape), np.ones(X.shape)], -1)
@@ -39,12 +40,12 @@ class Mane(Hair3):
         def path(t, off=0.):
             g_ = np.clip(t, 0, 1); D = un(np.array([slerp(d0, d1, v) for v in g_]) + ax * (bow * np.sin(np.pi * g_) + curl * g_ ** 3 + off)[:, None]); v = s.vol(D) * rise; e = ss(close, 1., g_); h = v * (1 - e) + tip * e + flick * ss(.62, 1.05, g_) + up * (1 - e * .6) + hump * np.sin(np.pi * np.clip(g_, 0, 1) ** .62) ** 1.2; return s.at(D, h * (rt + (1 - rt) * ss(0, .24, g_))), D
         s.strand(path, w, **k)
-    def drape(s, a, y1, w, d0=None, a1=None, el=-6, up=0., out=0., back=0., inx=0., wave=0., turns=1., ph=0., flip=0., share=.44, bow=0., rise=1., **k):
+    def drape(s, a, y1, w, d0=None, a1=None, el=-6, up=0., out=0., back=0., inx=0., wave=0., turns=1., ph=0., flip=0., share=.44, bow=0., rise=1., ride=0., **k):
         """Over the head to the side of it and then straight down to height y1 (chin 0)."""
         d1 = dirv(a, el); d0 = un(slerp(dirv(192, 78), dirv(a, 44), .10)) if d0 is None else un(np.asarray(d0, float)); ax = un(np.cross(d0, d1)); K_ = s.k
         def path(t, off=0.):
             t = np.asarray(t, float); g_ = np.clip(t / share, 0, 1); off = np.broadcast_to(off, t.shape); D = un(np.array([slerp(d0, d1, v) for v in g_]) + ax * (bow * np.sin(np.pi * g_) + off)[:, None]); P = s.at(D, s.vol(D) * rise + up); v = np.clip((t - share) / (1 - share), 0, 1); H_ = un(D * R(1, 0, 1)); tn = np.cross(R(0, 1, 0), H_); y0 = P[:, 1]; w_ = wave * ss(0, .25, v); an = ph + v * turns * 6.283
-            Q = P + H_ * ((out * np.sin(np.pi * v * .62) + flip * v ** 3 + w_ * .75 * np.cos(an)) * K_)[:, None] + tn * (w_ * np.sin(an) * K_)[:, None] + np.c_[-inx * np.sign(P[:, 0]) * v * v * K_, (y1 * K_ - y0) * v, back * v * K_]; f = ss(0, .3, v)[:, None]; return Q, un(D * (1 - f) + (H_ + tn * (w_ * 28 * np.sin(an))[:, None] + R(0, .12, 0)) * f)
+            Q = P + H_ * ((out * np.sin(np.pi * v * .62) + flip * v ** 3 + ride * ss(.012, -.115, (y0 * (1 - v) + y1 * K_ * v) / K_) + w_ * .75 * np.cos(an)) * K_)[:, None] + tn * (w_ * np.sin(an) * K_)[:, None] + np.c_[-inx * np.sign(P[:, 0]) * v * v * K_, (y1 * K_ - y0) * v, back * v * K_]; f = ss(0, .3, v)[:, None]; return Q, un(D * (1 - f) + (H_ + tn * (w_ * 28 * np.sin(an))[:, None] + R(0, .12, 0)) * f)
         s.strand(path, w, **k)
     def free(s, P, w, out=None, seg=13, **k): # a lock through given points; out: which way it faces
         def path(t, off=0.):
@@ -100,7 +101,8 @@ if __name__ == '__main__':
     pickle.dump(had, open(cache, 'wb')); import pack as K; blobs, idx, off = [], {}, 0
     for (i, suf, l), (V_, N, UV, D, T, _) in sorted(had.items()):
         V = V_ + K.EYE_; n = len(V); W = K.one('head', n); k = np.clip((-.105 - V_[:, 1]) / .10, 0, 1) * .85; W[:, K.BN.index('head')] = 1 - k; W[:, K.BN.index('chest')] = k; o, w = K.bones4(W); q = K.q_; al = np.where(D[:, 3] < .01, 0, np.where(D[:, 3] > 1.5, 16 / 255, .10 + .90 * np.clip(D[:, 2], 0, 1)))
-        A = dict(V=(q(K.anime(V, 'male', W), 8192), '<f4'), N=(q(N, 256), '<f4'), UV=(q(UV, 512), '<f4'), UV2=(np.c_[np.full(n, K.LAYER['hair'] + 128.), np.zeros(n)], '<f4'), C=(np.c_[np.full(n, K.HR / 255), q(D[:, 1], 255), q(D[:, 0], 255), q(al, 255)], '<f4'), B=(o, '<i4'), W=(q(w, 1024), '<f4'), I=(T[:, ::-1], '<i4')); raw = b''; a = {}
+        pv = np.array([0, 1.535, .010]); VH = pv + (V - pv) * 1.13 - [0, .030, 0] # grows with the head only: the body's narrower shoulders must not pinch it
+        A = dict(V=(q(VH, 8192), '<f4'), N=(q(N, 256), '<f4'), UV=(q(UV, 512), '<f4'), UV2=(np.c_[np.full(n, K.LAYER['hair'] + 128.), np.zeros(n)], '<f4'), C=(np.c_[np.full(n, K.HR / 255), q(D[:, 1], 255), q(D[:, 0], 255), q(al, 255)], '<f4'), B=(o, '<i4'), W=(q(w, 1024), '<f4'), I=(T[:, ::-1], '<i4')); raw = b''; a = {}
         for nm, (x, ty) in A.items(): b = np.ascontiguousarray(np.asarray(x).astype(ty)).tobytes(); a[nm] = [len(raw), len(b)]; raw += b
         z = zlib.compress(raw, 9); idx[f'hair{i}{suf}{l}'] = dict(o=off, z=len(z), n=len(raw), a=a); blobs.append(z); off += len(z)
     j = json.dumps(dict(parts=idx), separators=(',', ':')).encode()

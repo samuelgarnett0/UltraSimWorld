@@ -103,13 +103,25 @@ static var _bares := {}
 static func _bare(l: Dictionary, L: String, n: Dictionary) -> PackedInt32Array:
 	var key: String = n.top + n.legs + n.shoes + L; if _bares.has(key): return _bares[key]
 	var p := part("skin" + n.s + L); var I := _filter(p.I, [part("h_" + n.top + L).H, part("h_" + n.legs + L).H, part("h_" + n.shoes + L).H]); var g := part(n.top + L); var sh: float = .1556 if l.sex == 0 else .1288; var end := 0.0
-	for v: Vector3 in g.V: end = maxf(end, absf(v.x))
-	if end > .44: # it comes down to the wrist. People are cut out with their arms held out and down
-		var o := PackedInt32Array(); var V: PackedVector3Array = p.V; var a := Vector3(sh, 1.408, .004); var d := Vector3(.717, -.697, 0)
+	var a := Vector3(sh, 1.408, .004); var d := Vector3(.717, -.697, 0) # people are cut out with their arms held out and down
+	var e1 := d.cross(Vector3.BACK).normalized(); var cuff := PackedFloat32Array(); cuff.resize(8) # how far down the arm the sleeve reaches, all the way round
+	for v: Vector3 in g.V:
+		var q := Vector3(absf(v.x), v.y, v.z) - a; var u := q.dot(d); q -= d * u
+		if u < .0 or q.length() > .11: continue
+		var s := posmod(roundi(atan2(q.z, q.dot(e1)) / TAU * 8.0), 8); cuff[s] = maxf(cuff[s], u); end = maxf(end, u)
+	if end > .10: # it has sleeves: nothing under them, down to just inside the cuff
+		var o := PackedInt32Array(); var V: PackedVector3Array = p.V; var long := end > .42; var hem := PackedFloat32Array(); hem.resize(8)
+		for s in 8: hem[s] = .462 if long else minf(cuff[s], minf(cuff[(s + 1) % 8], cuff[(s + 7) % 8])) - .042
 		for i in range(0, I.size(), 3):
-			var c := (V[I[i]] + V[I[i + 1]] + V[I[i + 2]]) / 3.0; c.x = absf(c.x); var k := (c - a).dot(d)
-			if (k > -.05 and k < .462 and (c - a - d * k).length() < .085) or (c.x > .072 and c.y > 1.25 and c.y < 1.478): continue
+			var c := (V[I[i]] + V[I[i + 1]] + V[I[i + 2]]) / 3.0; c.x = absf(c.x); var k := (c - a).dot(d); var r := c - a - d * k
+			if (k > -.05 and k < hem[posmod(roundi(atan2(r.z, r.dot(e1)) / TAU * 8.0), 8)] and r.length() < (.085 if long else .108)) or (c.x > .072 and c.y > 1.25 and c.y < 1.478 and (long or k < .10)): continue
 			o.append_array([I[i], I[i + 1], I[i + 2]])
+		if not long: # the skin just inside a short cuff was thrown away with the rest of what the top covers: put it back
+			var H: PackedByteArray = part("h_" + n.top + L).H; var J: PackedInt32Array = p.I
+			for i in range(0, J.size(), 3):
+				if not H[i / 3]: continue
+				var c := (V[J[i]] + V[J[i + 1]] + V[J[i + 2]]) / 3.0; c.x = absf(c.x); var k := (c - a).dot(d); var r := c - a - d * k
+				if k > .08 and r.length() < .085 and k >= hem[posmod(roundi(atan2(r.z, r.dot(e1)) / TAU * 8.0), 8)]: o.append_array([J[i], J[i + 1], J[i + 2]])
 		I = o
 	if _bares.size() > 300: _bares.clear()
 	_bares[key] = I; return I
@@ -139,7 +151,7 @@ static func far(nm: String, seen: PackedInt32Array, n: int) -> Dictionary: # see
 		var I = q.get("O" + String.num(e, 4).rstrip("0"))
 		if I == null: continue
 		if not u.is_empty():
-			var K := PackedInt32Array(); for i in range(0, I.size(), 3): if u[I[i]] or u[I[i + 1]] or u[I[i + 2]]: K.append(I[i]); K.append(I[i + 1]); K.append(I[i + 2])
+			var K := PackedInt32Array(); for i in range(0, I.size(), 3): if int(u[I[i]]) + int(u[I[i + 1]]) + int(u[I[i + 2]]) > 1: K.append(I[i]); K.append(I[i + 1]); K.append(I[i + 2])
 			I = K
 		o[e] = I
 	return o

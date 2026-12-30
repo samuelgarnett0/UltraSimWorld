@@ -43,23 +43,46 @@ class Piece: # one skinned mesh being built
 		var U := PackedVector2Array(); U.resize(V.size()); var U2 := PackedVector2Array(); U2.resize(V.size()); U2.fill(Vector2(23, 0)); return {V = V, N = N, UV = U, UV2 = U2, C = C, B = B, W = W, I = I}
 
 static func torso(V: PackedVector3Array, p: Dictionary, sh: Vector3) -> Dictionary: # the garment without its sleeves
-	var o := {V = PackedVector3Array(), B = PackedInt32Array(), W = PackedFloat32Array()}; var B: PackedInt32Array = p.B; var W: PackedFloat32Array = p.W
+	var o := {V = PackedVector3Array(), B = PackedInt32Array(), W = PackedFloat32Array(), I = PackedInt32Array()}; var at := PackedInt32Array(); at.resize(V.size()); at.fill(-1); var B: PackedInt32Array = p.B; var W: PackedFloat32Array = p.W
 	for i in V.size():
 		var arm := 0.0; for k in 4: if B[i * 4 + k] in [5, 6, 7, 8, 9, 10] or B[i * 4 + k] > 18: arm += W[i * 4 + k]
-		if arm < .20 or (V[i].y > sh.y - .07 and absf(V[i].x) < sh.x * .98): o.V.append(V[i]); o.B.append_array(B.slice(i * 4, i * 4 + 4)); o.W.append_array(W.slice(i * 4, i * 4 + 4))
+		if arm < .20 or (V[i].y > sh.y - .07 and absf(V[i].x) < sh.x * .98): at[i] = o.V.size(); o.V.append(V[i]); o.B.append_array(B.slice(i * 4, i * 4 + 4)); o.W.append_array(W.slice(i * 4, i * 4 + 4))
+	var I: PackedInt32Array = p.I
+	for i in range(0, I.size() - 2, 3):
+		if at[I[i]] >= 0 and at[I[i + 1]] >= 0 and at[I[i + 2]] >= 0: o.I.append(at[I[i]]); o.I.append(at[I[i + 1]]); o.I.append(at[I[i + 2]])
 	return o
 static func near(T: Dictionary, p: Vector3) -> int:
 	var best := 0; var bd := INF; var V: PackedVector3Array = T.V
 	for i in V.size(): var d := V[i].distance_squared_to(p); if d < bd: bd = d; best = i
 	return best
-## How far out the clothes go from c along d, looking only at what lies in the plane with normal n.
+## Where the plane through c with normal n cuts the clothes: pairs of points, measured from c.
+static func slice(T: Dictionary, c: Vector3, n: Vector3) -> PackedVector3Array:
+	var V: PackedVector3Array = T.V; var I: PackedInt32Array = T.I; var h := PackedFloat32Array(); h.resize(V.size()); var o := PackedVector3Array()
+	for i in V.size(): h[i] = (V[i] - c).dot(n)
+	for i in range(0, I.size(), 3):
+		var x := I[i]; var y := I[i + 1]; var z := I[i + 2]; var p := h[x] > 0.0; var q := h[y] > 0.0; var r := h[z] > 0.0
+		if p == q and q == r: continue
+		if p != q: o.append(V[x].lerp(V[y], h[x] / (h[x] - h[y])) - c)
+		if q != r: o.append(V[y].lerp(V[z], h[y] / (h[y] - h[z])) - c)
+		if r != p: o.append(V[z].lerp(V[x], h[z] / (h[z] - h[x])) - c)
+	return o
+## How far out the clothes go along d (which lies in the plane with normal n), the outermost layer.
+static func reach(S: PackedVector3Array, d: Vector3, n: Vector3) -> float:
+	var s := n.cross(d); var best := -1.0
+	for i in range(0, S.size() - 1, 2):
+		var a := S[i].dot(s); var b := S[i + 1].dot(s)
+		if (a > 0.0) == (b > 0.0): continue
+		var u := S[i].dot(d); best = maxf(best, u + (S[i + 1].dot(d) - u) * a / (a - b))
+	return best
 static func out(T: Dictionary, c: Vector3, d: Vector3, n: Vector3, dflt: float) -> float:
-	var best := -1.0
-	for v: Vector3 in T.V: var q := v - c; if absf(q.dot(n)) < .026: var r := q.dot(d); if r > best and r > .92 * (q - n * q.dot(n)).length(): best = r
-	return best if best > 0.0 else dflt
+	var r := reach(slice(T, c, n), d, n); return r if r > 0.0 else dflt
 static func ring(T: Dictionary, c: Vector3, n: Vector3, from: Vector3, a0: float, a1: float, k: int, gap := .007) -> Array: # points on the clothes round c, turning about n
-	var r := PackedFloat32Array(); var D := []
-	for i in k: var d := from.rotated(n, lerpf(a0, a1, float(i) / (k - 1))); D.append(d); r.append(out(T, c, d, n, r[-1] if r.size() else .13))
+	var r := PackedFloat32Array(); var D := []; var S := slice(T, c, n)
+	for i in k: var d := from.rotated(n, lerpf(a0, a1, float(i) / (k - 1))); D.append(d); r.append(reach(S, d, n))
+	for i in k: # an open neck or an open coat: carry straight on between the edges either side
+		if r[i] > 0.0: continue
+		var a := i - 1; var b := i + 1; while b < k and r[b] <= 0.0: b += 1
+		var u := r[a] if a >= 0 else -1.0; var v := r[b] if b < k else -1.0; r[i] = lerpf(u, v, 1.0 / (b - a)) if u > 0.0 and v > 0.0 else maxf(maxf(u, v), .10)
 	for pass_ in 2: # a strap pulls straight over dips, and never juts
 		var q := r.duplicate(); for i in k: var m := (r[maxi(i - 1, 0)] + r[mini(i + 1, k - 1)]) * .5; q[i] = lerpf(r[i], m, .75 if m > r[i] else .35)
 		r = q
@@ -79,8 +102,8 @@ static func piece(l: Dictionary, V: PackedVector3Array, p: Dictionary) -> Dictio
 		"messenger", "purse", "bum":
 			var s := 1.0 if hash([l.voice, l.hair]) % 2 == 0 else -1.0; var a := Vector3(-s * sh.x * .52, sh.y + .02, 0); var b := Vector3(s * .15, hip.y + (.01 if l.bag == "purse" else .06), 0)
 			if l.bag == "bum": b.y = hip.y + .17
-			var u := (a - b).normalized(); var n := u.cross(Vector3.BACK).normalized(); var c := (a + b) * .5; var P := ring(T, c, n, u, 0, TAU * 23.0 / 24.0, 24); m.strap(P, .036 if l.bag == "messenger" else (.030 if l.bag == "bum" else .014), .007, 3 if l.bag != "messenger" else col, T, true)
-			var az: float = {messenger = s * -2.2, purse = s * -1.05, bum = .10 * s}[l.bag]; var by: float = {messenger = hip.y + .02, purse = hip.y + .015, bum = sh.y - .16}[l.bag]; var d := F.rotated(Vector3.UP, az); var size: Vector3 = {messenger = Vector3(.33, .25, .095), purse = Vector3(.20, .145, .070), bum = Vector3(.25, .125, .068)}[l.bag]; var r := out(T, Vector3(0, by, 0), d, Vector3.UP, .15); var turn := Basis(Vector3.UP, az) * Basis(Vector3.BACK, (-s * .55 if l.bag == "bum" else 0.0)); var o := d * (r + size.z * .5 - .004) + Vector3(0, by, 0); var bone := 2 if l.bag == "bum" else 0
+			var u := (a - b).normalized(); var n := u.cross(Vector3.BACK).normalized(); var c := (a + b) * .5; var P := ring(T, c, n, u, 0, TAU * 47.0 / 48.0, 48, .010); m.strap(P, .036 if l.bag == "messenger" else (.030 if l.bag == "bum" else .014), .007, 3 if l.bag != "messenger" else col, T, true)
+			var az: float = {messenger = s * -2.2, purse = s * -1.05, bum = .10 * s}[l.bag]; var by: float = {messenger = hip.y + .02, purse = hip.y + .015, bum = sh.y - .16}[l.bag]; var d := F.rotated(Vector3.UP, az); var size: Vector3 = {messenger = Vector3(.33, .25, .095), purse = Vector3(.20, .145, .070), bum = Vector3(.25, .125, .068)}[l.bag]; var r := out(T, Vector3(0, by, 0), d, Vector3.UP, .15); var turn := Basis(Vector3.UP, az) * Basis(Vector3.BACK, (-s * .55 if l.bag == "bum" else 0.0)); var o := d * (r + size.z * .5 - (.016 if l.bag == "bum" else .004)) + Vector3(0, by, 0); var bone := 2 if l.bag == "bum" else 0
 			m.pod(o, turn, size, .030, col, bone); m.pod(o + turn * Vector3(0, size.y * .17, -size.z * .42), turn, Vector3(size.x * 1.01, size.y * .60, .030), .013, col, bone); m.pod(o + turn * Vector3(0, -size.y * .10, -size.z * .5 - .012), turn, Vector3(.030, .020, .012), .004, 4, bone)
 		"scarf":
 			var c := Vector3(0, nk.y + .012, nk.z - .004); var P := []; for i in 14: var a := i * TAU / 14; var d := Vector3(sin(a), 0, -cos(a)); P.append(c + d * clampf(out(T, c, d, Vector3.UP, .09) - .008, .090, .128) + Vector3(0, .010 * sin(a * 3.0) - .012 * cos(a), 0))
@@ -91,7 +114,7 @@ static func piece(l: Dictionary, V: PackedVector3Array, p: Dictionary) -> Dictio
 			var P := []; var y1 := sh.y - .27
 			for i in 9: var k := i / 8.0; var y := lerpf(sh.y + .035, y1, k); P.append([Vector3(-lerpf(.070, .004, k), y, -out(T, Vector3(-lerpf(.070, .004, k), y, 0), F, Vector3.UP, .1) - .004), F])
 			m.strap(P, .013, .003, col, T); var Q := []; for q in P: Q.append([Vector3(-q[0].x, q[0].y, q[0].z), F])
-			m.strap(Q, .013, .003, col, T); m.pod(Vector3(0, y1 - .045, P[-1][0].z - .024), Basis(), Vector3(.060, .088, .007), .003, 2, 2); m.pod(Vector3(0, y1 - .035, P[-1][0].z - .029), Basis(), Vector3(.030, .034, .003), .001, 3, 2)
+			m.strap(Q, .013, .003, col, T); var cz := minf(P[-1][0].z, -out(T, Vector3(0, y1 - .05, 0), F, Vector3.UP, .1)) - .003; m.pod(Vector3(0, y1 - .045, cz - .004), Basis(), Vector3(.060, .088, .007), .003, 2, 2); m.pod(Vector3(0, y1 - .035, cz - .008), Basis(), Vector3(.030, .034, .003), .001, 3, 2)
 	if _done.size() > 90: _done.clear()
 	_done[key] = m.done(); return _done[key]
 
