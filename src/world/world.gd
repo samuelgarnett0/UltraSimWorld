@@ -33,7 +33,7 @@ func populate(step := Callable()) -> void:
 	life.staff(r)
 	for i in 5:
 		var l := Look.random(r); l.top = 26; l.top_col = 1; l.top_col2 = 1; l.top_pat = [0, 1.0, "ffffff"]; l.leg_pat = [0, 1.0, "ffffff"]; l.legs = 4; l.legs_col = 1; l.shoes = 2; l.shoes_col = 1; l.hat = 7; l.beard = 0; l.glasses = 0; var p := Ped.make(self, l, true); add_child(p); cops.append(p); p.reset(); p.state = "off"; p.visible = false; p.global_position = Vector3(0, -50, 0)
-	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 2.6, 0, fp.z + 10); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
+	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 1.6, 0, fp.z - 6); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
 	for i in [6, 9, 12][G.settings.quality]:
 		var c := Car.make(["hatch", "city", "saloon", "estate", "suv", "van", "estate", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
 	parking = Parking.new(); add_child(parking); parking.setup(self); Dealers.scan(self); chained = Chained.new(); add_child(chained); chained.setup(self); trains = Trains.new(); add_child(trains); trains.setup(self); buses = Buses.new(); add_child(buses); buses.setup(self); cabs = Cabs.new(); add_child(cabs); cabs.setup(self); fixer = Fixer.new(); add_child(fixer); fixer.setup(self); dates = Dates.new(); add_child(dates); dates.setup(self); harm = Harm.new(); add_child(harm); harm.setup(self); row = Row.new(); add_child(row); row.setup(self)
@@ -550,7 +550,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	busyact = true
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	raid = null; if inside: inside.queue_free()
-	inside = Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
+	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, buses, cabs, fixer, dates]]: for q in a: if q: q.visible = false
@@ -561,7 +561,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 		for q in inside.pts: if q.act == "exit": q.pos = sl.stand; q.label = "CLIMB OUT"; q.r = .85; q.room = sl.room
 		_camera(1.0); if wipe: Au.play("step"); UI.open_wipe(.34); await steps(IN + sl.stand, .5)
 	elif wipe: # in through the door, which closes behind him
-		var to := IN + inside.spawn; player.global_position = to + Vector3(0, 0, 1.0); if inside.front: inside.front.rotation.y = -1.45
+		var to := IN + inside.spawn; player.global_position = to + inside.way; player.rotation.y = atan2(inside.way.x, inside.way.z); if inside.front and inside.way.z > .5: inside.front.rotation.y = -1.45
 		_camera(1.0); UI.open_wipe(.34); await steps(to, .62); inside.swing(false, .30)
 	busyact = false
 
@@ -594,6 +594,7 @@ func go_out() -> void:
 	else: await _sill_out(sl)
 	if inside == null: busyact = false; return
 	if sl.is_empty() and (inside.front == null or inside.front.rotation.y > -.01): Au.play("door")
+	if in_key == "home" and in_home == -2 and G.stars() <= 0: Lobby.top = true; await go_in("lobby", town.places.flat); return # out of the flat is the landing, not the street
 	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); _drop_inside(); _away(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2
 	if my_car: my_car.visible = true
 	fill_streets()
@@ -681,7 +682,7 @@ func _context() -> void:
 			var pl := {}; if k != "": pl = town.places[k]
 			for q in town.shops: var d: float = q.pos.distance_to(pp); if d < kd - .01: kd = d; k = q.k; pl = q
 			if k != "":
-				if k == "flat": gate.append(["GO HOME" if G.s.home < 0 else "FLAT 2B", "flat", pl, UI.ACID, "Flat 2B" if G.s.home < 0 else "Not yours any more"])
+				if k == "flat": gate.append(["GO IN", "enter:lobby", pl, UI.ACID, "Gull Court" + ("  ·  home" if G.s.home < 0 else "")])
 				elif k == "clock": gate.append(["BURGER VAN PITCH", "biz:van", pl, UI.PAPER])
 				elif Sights.AT.has(k): gate.append([Sights.AT[k][0], "sight:" + k, pl, UI.ACID, pl.name + "  ·  " + Sights.when(k)])
 				elif open_now(k): gate.append(["ENTER", "enter:" + k, pl, UI.ACID, pl.name + "  ·  " + hours(k)])

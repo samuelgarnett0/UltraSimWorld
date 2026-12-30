@@ -833,3 +833,6 @@ func s_sheet(w: World) -> void: # the skills page of somebody a few weeks in
 	for q in 40: await get_tree().process_frame
 	UI.menus.get_child(-1).on = 4; G.add_xp("charisma", 300)
 	for q in 20: await get_tree().process_frame
+func s_lobby(w: World) -> void: # KEY: x,y,z,yaw,pitch inside the way in to the flats
+	var q := OS.get_environment("KEY").split_floats(","); w.start(false); await w.go_in("lobby", w.town.places.flat, 0, -1, false, false); w.player.global_position = w.IN + Vector3(q[0], q[1] + .05, q[2]); w.player.velocity = Vector3.ZERO; w.cam_yaw = deg_to_rad(q[3]); w.cam_pitch = q[4]; w.player.rotation.y = w.cam_yaw
+	for i in 50: await get_tree().process_frame

@@ -208,12 +208,12 @@ func board() -> void: ## up the step, tap the map, sit down, watch the town go b
 func _off(i: int) -> void:
 	var q: Dictionary = stops[i]; var p := w.player; p.scale = Vector3.ONE; p.rotation = Vector3(0, atan2(q.out.x, q.out.z), 0); p.global_position = b.global_transform * Vector3(-.9, .36, -3.52); p.h.go(1.2); var to: Vector3 = q.p - q.out * 1.5; to.y = Town.height(to.x, to.z); var tw := create_tween(); tw.tween_property(p, "global_position", to, .95); await tw.finished; p.h.play("idle"); p.collision_layer = 2; p.collision_mask = 3; w.place(to)
 
-var skip_ := false; var cam := []
+var skip_ := false; var cam := []; var whole := false # tests: play the film through even with nobody watching
 func _view() -> Array: return cam
 func ride(i: int, j: int) -> void:
 	var p := w.player; film = Control.new(); film.set_meta("film", true); film.mouse_filter = Control.MOUSE_FILTER_STOP; UI._open(film); skip_ = false; film.gui_input.connect(func(e): if e is InputEventMouseButton and e.pressed: skip_ = true)
 	film.draw.connect(func(): var z := film.size; film.draw_rect(Rect2(0, 0, z.x, z.y * .085), Color.BLACK); film.draw_rect(Rect2(0, z.y * .915, z.x, z.y * .085 + 1), Color.BLACK); film.draw_string(UI.F_BOLD, Vector2(z.x - 190 - UI.margin(), z.y - 18), "TAP TO SKIP", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, .6)))
-	var m := mins(i, j); var len_ := cum[-1]; var A: Dictionary = stops[i]; var Z: Dictionary = stops[j]; var bd: Node3D = b.get_node("body"); var fast := not UI.auto.is_empty() or DisplayServer.get_name() == "headless"
+	var m := mins(i, j); var len_ := cum[-1]; var A: Dictionary = stops[i]; var Z: Dictionary = stops[j]; var bd: Node3D = b.get_node("body"); var fast := (not UI.auto.is_empty() or DisplayServer.get_name() == "headless") and not whole
 	w.cam_hard = _view; _faces(); for q in w.cars: if q.mode == "traffic" and q.global_position.distance_to(b.global_position) < 34.0: w._garage(w.cars.find(q))
 	# 1. from the pavement across the road: doors shut, away it goes
 	_put(0.0, true); v = 0.0; _seat(); var e0 := _spot([A.bay + A.out * 7.3 + A.d * 9.0, A.bay + A.out * 7.6 + A.d * 6.5, A.bay + A.out * 7.3 + A.d * 12.0, A.bay + A.out * 6.0 + A.d * 10.0], 1.45, A.bay); var d := 0.0; door_to = 0.0; Au.play("hiss", .9, -8)

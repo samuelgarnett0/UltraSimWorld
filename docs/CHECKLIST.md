@@ -1,0 +1,33 @@
+# Checklist (from the December brief). [x] done and tested, [~] part done, [ ] not started
+
+## 1 Bugs and performance
+- [ ] Bus crash · [ ] heat · [ ] Low / Medium / High presets (FPS cap, shadows, crowd, liquid) · [ ] culling indoors and out · [ ] streaming by zone · [ ] three tiers of people · [ ] mini-game physics asleep unless in use
+- [ ] Autosave before casino, arcade, matches, break-ins · [ ] kerb flicker · [ ] interactions that do nothing on coming back in · [ ] police stuck on walls
+- [ ] No clipping: hand through brick phone, phone in bed, chairs, climbing, windows, carried things
+## 2 Movement and controls
+- [ ] Brick phone grip low on the phone · [ ] into bed, phone in bed, then sleep · [ ] bike: button name, faster, steering before leaning · [ ] garden jobs differ
+- [ ] Full control in shops, tap people and shelves · [ ] controller support with automatic targets · [ ] crouch anywhere · [ ] leave by door or window whichever way in · [ ] carried things seen on him
+## 3 Screen and phones
+- [ ] Minimap top left, tilted 3D, zoomed out, long press zoom, cash and date line, compass option, matches the phone · [ ] shop menus · [ ] six phones, apps, battery, saver mode, plain settings when flat
+## 4 Look of things
+- [ ] Own texture for every item on shelves · [ ] bottles with moving liquid · [ ] aisle signs · Outside art: show sources and options first, always
+## 5 People
+- [ ] 500+ named, none alike, saved by seed · [ ] police are named people with homes and shifts · [ ] uniforms on shift, own clothes off · [ ] stories, families, routines · [ ] faces and expressions · [~] conversations that react and never assume a past · [ ] local reputation and gossip
+## 6 World and shops
+- [x] Flats: lobby and staircase · [ ] country lanes, alleyways, bridges, underground, roundabouts, Weymouth layout
+- [ ] Only chains repeat · [ ] supermarket layout, somebody always on the till · [ ] back rooms, offices, upstairs · [ ] distractions · [ ] open doors and windows look open · [ ] gardens: they notice; not in two places at once
+- [ ] Shampoo is not food · [ ] baskets, carrying, stealing anywhere · [ ] shopping bags · [ ] muggings · [ ] weather matters · [ ] timetables · [ ] bookmaker, launderette, pawn shop, car boot sale
+## 7 Crime
+- [ ] Easier tutorial, obvious fences · [ ] face coverings · [ ] police travel, climb, follow indoors, fair chases · [ ] dirty money loop
+## 8 Casino, fruit machines, arcade (HIGH)
+- [ ] Fruit machines: holds, nudges, features, reel sizes, mechanical, old digital, video, made-up shows and games, box-opening game · [ ] in takeaways and pubs · [ ] dirty notes and tamper alert
+- [ ] Big casino, VIP · [ ] roulette, blackjack, poker, craps, baccarat, video versions, keno · [ ] multi-game machines by brand · [ ] quiz machine · [ ] bingo · [ ] change machine
+- [ ] 2p and 10p pushers, ticket machines, prize counter, claw, pool, darts, air hockey, linked racers, hoops, pinball, punch bag, lane roller, VR darts, VR sword, shooter, dance, guitar, whack-a-mole, retro cabinets
+## 9 Mini-games
+- [ ] In the game's own 3D · [ ] hotwiring minimal · [ ] workouts · [ ] painting: guided and freehand, gallery, online, car boot, stall
+## 10 Sport
+- [ ] Football, American football, golf, played as him · [ ] eSports · [ ] player or manager · [ ] teammates and fans · [ ] watching and ball knowledge
+## 11 Skills and work
+- [~] Skills to 99 · [ ] exact skills (each instrument, singing, comedy, painting…) · [ ] ability tree for each · [ ] agency shifts · [ ] careers and promotions · [ ] fame
+## 12 Living
+- [ ] Rent, gas, electric · [ ] cut-offs, public charging · [ ] eviction, sleeping rough · [ ] camping shop, camper vans, holiday parks with clubhouse and stage

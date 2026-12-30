@@ -87,6 +87,7 @@ var lid: MeshInstance3D # the ceiling: only there when the camera is under it
 var shades := []    # ceiling lights, put away when they would hang in front of the camera
 
 static func has(k: String) -> bool: return SETS.has(k) or SHOPS.has(k) or Trades.has(k)
+var way := Vector3(0, 0, 1) # from where he stands once in, back towards the door he came by
 var at := 0         # which one of its kind: the second bakery is not the first bakery
 static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.detail = 0; l.top_col2 = 7; l.merge(DB.FRIENDS[k].look, true); return l
 static func foot(k: String) -> Vector2: return Plan.foot(k)

@@ -67,6 +67,7 @@ def door(m, x, y, c, wall, st=0, lamp=True, meter=True): # flush council door: l
     fr = 'c9c5b9'; [m.box((x + s * .485, y + 1.21, .05), (.07, 2.42, .09), fr, 0, '+z') for s in (-1, 1)]; m.box((x, y + 2.385, .05), (1.04, .07, .09), fr, 0, '+z'); m.box((x, y + 2.07, .05), (.92, .06, .09), fr, 0, '+z'); glass(m, x - .44, x + .44, y + 2.10, y + 2.35, .07, m.rng.random())
     m.box((x, y + 1.02, .065), (.90, 2.04, .05), c, 0, '+z'); m.box((x, y + 1.02, .038), (.74, 1.84, .012), sh(c, 1.07), .005, '+z'); m.box((x, y + .13, .036), (.86, .22, .012), sh(c, .72), 0, '+z'); m.box((x, y + 1.02, .026), (.28, .065, .02), 'b9a36a', .004, '+z', 10); m.box((x, y + 1.02, .014), (.21, .025, .004), '3a352c', 0, '+z'); m.box((x - .37, y + 1.05, .025), (.05, .13, .02), GAL, .004, '+z', 10); m.box((x - .37, y + 1.05, -.0), (.028, .028, .05), GAL, .004, '', 10); m.lathe([(.02, -.012), (.014, -.02), (0, -.022)], 'b9a36a', 8, (x, y + 1.52, .02), True, 2)
     for i in range(3): m.box((x + [-.2, .15, .28][i], y + [.35, .62, .28][i], .031), ([.16, .10, .08][i], .012, .004), sh(c, .66), 0, '+z')
+    if y > 2: glass(m, x - .30, x + .30, y + .95, y + 1.85, .024, m.rng.random()); [m.box((x + q, y + 1.40, .018), (.03, .94, .012), sh(c, 1.15), 0, '+z') for q in (-.31, 0, .31)]
     m.box((x, y + .02, -.02), (1.04, .05, .20), CON, 0, '', 9); m.box((x, y + .012, -.42), (.74, .02, .42), '4d4338', 0, '-y')
     if st == 1:
         [m.box((x + q, y + 1.03, -.03), (.02, 2.02, .02), '2f3438', 0) for q in np.linspace(-.46, .46, 9)]; [m.box((x, y + q, -.03), (1.0, .05, .03), '2f3438', 0) for q in (.06, 1.03, 2.03)]; m.box((x + .38, y + 1.03, -.045), (.14, .20, .05), '3b4246', .005)
@@ -123,7 +124,7 @@ def court(m):
     for f, y in ((0, 0.), (1, 3.)):
         for i in range(6): x = [-16.85, -10.2, -3.4, 3.4, 10.2, 16.85][i]; m.box((x, y + (2.76 if not y else 2.76) / 2, -1.74), (.26, 2.78, .26), sh(CON, .96), .02 if not LOD else 0, '+y -y', 9)
     rail(m, -17., 17., 3., '4d8480', 4, {3: 1, 11: 2}); rail(m, -17., 17., 6., '9a6a4c', 9, {7: 1, 15: 1})
-    m.box((-17.0, 3.55, -.95), (.06, 1.10, 1.8), '5d6470', 0); m.box((-17.0, 6.55, -.95), (.06, 1.10, 1.8), '5d6470', 0); m.box((17.0, 6.55, -.95), (.06, 1.10, 1.8), '5d6470', 0)
+    m.box((-17.0, 3.55, -.95), (.06, 1.10, 1.8), '5d6470', 0); m.box((-17.0, 6.55, -.95), (.06, 1.10, 1.8), '5d6470', 0); m.box((17.0, 3.55, -.95), (.06, 1.10, 1.8), '5d6470', 0); [m.box((x, y + .95, -.92), (.05, 1.86, 1.76), sh(CON, .97), 0, '', 9) for y in (3., 6.) for x in (10.6, 3.8, -3., -9.8)]; m.box((17.0, 6.55, -.95), (.06, 1.10, 1.8), '5d6470', 0)
     if not LOD:
         # life on the decks
         cloth(m, 10.9, 4.14, 1.15, .95, '8a9bb0', -1.84, 2, 'c9c6ba'); cloth(m, -6.8, 4.14, .8, .7, 'b06a62', -1.84, 5); cloth(m, 1.9, 7.14, 1.3, 1.0, 'b9b093', -1.84, 3); cloth(m, -11.9, 7.14, .7, .75, '6f7f6a', -1.84, 6, 'd2cdbd'); airer(m, -1.7, 3.0, -.55, 90); airer(m, 12.0 - 2.4, 6.0, -.50, 90)
@@ -153,32 +154,30 @@ def court(m):
         [m.box((.9, y, -.004), (.34, 1.5, .02), '55676f', 0, '+z', 10) for y in (4.2, 6.6)]; [m.box((.9, y - .80, -.03), (.5, .08, .10), CON, 0, '+z', 9) for y in (4.2, 6.6)]; m.box((.55, 1.75, -.02), (.62, .46, .03), 'c9c5b6', .006, '+z'); m.box((.55, 1.75, -.037), (.54, .38, .004), '2d4250', 0, '+z'); [m.box((.55, 1.84 - i * .09, -.041), ([.40, .30, .36][i], .03, .003), 'd9d6c8', 0, '+z') for i in range(3)]
         m.quad((-1.02, 1.32, .010), (-.56, 1.30, .010), (-.55, 1.62, .010), (-1.01, 1.64, .010), 'e9e5d6'); streak(m, 1.6, 10.8, .4, 3.4, (BR, .74), -.004, 1, 0); streak(m, -1.6, 10.8, .3, 2.2, (BR, .74), -.004, 1, 0)
     m.pop()
-    stair(m)
+    binstore(m)
+    if not LOD: porch(m)
     # the slab out front: cracked, oil-stained, weeds in the joints
-    m.box((3.6, -.005, -1.5), (W + 15.6, .06, 3.0), 'a29c90', 0, '-y', 9)
+    m.box((.75, -.005, -1.5), (W + 10.5, .06, 3.0), 'a29c90', 0, '-y', 9)
     if not LOD:
         for i in range(17): m.box((-20 + i * 2.95, .026, -1.5), (.03, .004, 3.0), '77736a', 0, '-y')
         for x, z in ((-12.5, -2.2), (3.8, -2.4), (14.9, -2.0), (21.0, -2.5)):
             r = np.random.default_rng(int(x * 7) + 200)
             for _ in range(9): a = r.uniform(0, 6.28); b = r.uniform(.10, .26); p = np.array([x + r.normal(0, .12), .02, z + r.normal(0, .12)]); m.tube([p, p + [np.cos(a) * b * .4, b * .8, np.sin(a) * b * .4], p + [np.cos(a) * b * .9, b, np.sin(a) * b * .9]], [.008, .006, .002], ['7f8d55', '94955c'][_ % 2], 3)
-def stair(m): # straight flight between two brick walls, coping and rail following the slope
-    x0, x1 = 17., 24.5; n = 15; top = lambda x: np.clip((x1 - x) / (x1 - x0), 0, 1) * 3.
-    if LOD: m.quad((x1, 0, 0), (x1, 0, -1.8), (x0, 3, -1.8), (x0, 3, 0), CON)
-    else:
-        for i in range(n): x = x1 - .5 * i; y = .2 * (i + 1); m.box((x - .25, y - .03, -.90), (.50, .06, 1.80), 'aaa396', 0, '-y', 9); m.box((x - .012, y - .10, -.90), (.026, .20, 1.80), '8b8579', 0, '-x', 9); m.box((x - .035, y + .001, -.90), (.05, .006, 1.72), 'c9b45a' if i in (0, 14) else '8f897c', 0, '-y')
-    e = .95 # how far the front wall stops short of the first step
-    F = [(x0, 0), (x1 - e, 0), (x1 - e, top(x1 - e) + .92), (x0, 3.92)]; B = [(x0, 0), (x1 + .1, 0), (x1 + .1, 1.55), (x1 - 1.0, 1.75), (x0 + 1.6, 4.55), (x0, 4.55)]
-    m.kind = 1; m.poly(F, -2.03, -1.80, BR, True, True); m.poly(B, 0., .24, sh(BR, 1.03), True, True); m.kind = 0
-    def cope(a, b, z, w=.34): # stone coping from a to b along the wall top
-        a, b = np.array(a, float), np.array(b, float); d = b - a; L = np.linalg.norm(d); m.push((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + .04, z, 0, 0, np.degrees(np.arctan2(d[1], d[0]))); m.box((0, 0, 0), (L + .04, .09, w), 'b0a99c', .012 if not LOD else 0, '', 9); m.pop()
-    cope((x0, 3.92), F[2], -1.915); [cope(B[i], B[i + 1], .12) for i in (2, 3, 4)]; m.box((x1 - e + .02, .74, -1.915), (.30, 1.48 - .0, .30), BR, 0, '-y', 1) if 0 else None
-    if LOD: return
-    for z, yb in ((-1.72, .78), (-.09, .92)):
-        P = [(x1 - .5, top(x1 - .5) + yb, z), (x0 + .1, 3 + yb, z)]; m.tube(P, .024, '6a717c', 7); s = 1 if z < -1 else -1
-        for t in np.linspace(.04, .96, 6): p = np.array(P[0]) * (1 - t) + np.array(P[1]) * t; m.tube([p, p + [0, -.05, 0], p + [0, -.07, -.085 * s if z < -1 else .085]], .010, '5a6068', 4)
-    m.push(0, 0, -2.03); scrawl(m, 'SKUG', 21.7, .50, 1.18, 'c97f9a', .20, -.012, .10, .78, '23242c', 'f3e6ea', 1.02); scrawl(m, 'DUX', 23.35, .30, .50, 'd8d6cc', .035, -.012, .15); streak(m, 17.6, 3.8, .3, 1.7, (BR, .74), -.004, 1, 0); streak(m, 20.2, 2.6, .25, 1.2, (BR, .74), -.004, 1, 0); m.pop()
-    m.push(0, 0, 0); scrawl(m, 'NORA', 19.9, 2.95, .30, 'e8e2d2', .022, -.012, .1); m.lathe([(0, -.005), (.13, -.01), (.135, -.05), (.12, -.055)], '3f4448', 12, (20.6, 3.35, 0), True, 2); m.kind = 11; m.aux = .55; m.lathe([(.115, -.05), (.10, -.085), (.05, -.105), (0, -.11)], 'f6dfae', 12, (20.6, 3.35, 0), True, 2); m.kind = 0; m.aux = 0; m.pop()
-    m.push(0, 0, .24, 180); streak(m, -20, 2.6, .4, 1.6, (BR, .76), -.004, 1); m.pop()
+def porch(m): # the way in, at the foot of the tower: a slab over the door, a lamp and the entry panel
+    m.box((-19., 2.72, -.12), (3.7, .20, 1.25), CON, .02, '', 9); m.box((-19., 2.72, -.755), (3.7, .24, .04), '3f6f7f', .006); [m.tube([(x, 2.64, -.68), (x, 0, -.68)], .045, '6a737a', 8) for x in (-20.7, -17.3)]
+    m.lathe([(.0, 2.60), (.15, 2.60), (.15, 2.56), (.13, 2.55)], '3f4448', 12, (-19.75, 0, -.15)); m.kind = 11; m.aux = .7; m.lathe([(.12, 2.55), (.10, 2.50), (0, 2.48)], 'f6dfae', 12, (-19.75, 0, -.15)); m.kind = 0; m.aux = 0
+    m.box((-19.02, 1.36, .485), (.24, .46, .04), 'a9b1b4', .008, '+z', 10); [m.box((-19.02 + (i - 1) * .06, 1.48 - j * .052, .462), (.030, .026, .008), '4b5357' if (i, j) != (0, 2) else 'c9a24a', 0, '+z') for i in range(3) for j in range(5)]; [m.box((-19.02, 1.205 - i * .018, .463), (.13, .006, .004), '3a4145', 0, '+z') for i in range(3)]
+    m.box((-19.75, .03, .10), (1.5, .06, .8), 'b4ada0', .01, '-y', 9)
+def binstore(m): # brick box for the bins where the outside stairs used to be
+    m.push(21., 0, 0)
+    for c, d in (((-2.2, .8, 1.0), (.2, 1.6, 2.2)), ((2.2, .8, 1.0), (.2, 1.6, 2.2)), ((0, .8, 2.0), (4.6, 1.6, .2)), ((0, .8, -.02), (.24, 1.6, .2))): m.box(c, d, BR, 0, '-y', 1)
+    m.box((0, 1.66, 1.0), (4.8, .12, 2.5), CON, .012 if not LOD else 0, '', 9)
+    for a in (-1, 1): # slatted doors, one that no longer shuts
+        m.push(a * 1.1 - .93, 0, -.04, 0 if a < 0 else 16); [m.box((.93, .12 + i * .17, 0), (1.84, .13, .03), sh('6f7f72', .94 + .02 * (i % 3)), 0, '', 8) for i in range(9)] if not LOD else m.box((.93, .8, 0), (1.84, 1.45, .03), '6f7f72', 0); [m.box((x, .8, .03), (.08, 1.5, .03), '5a675c', 0, '', 8) for x in (.12, 1.74)]; m.pop()
+    if not LOD:
+        m.push(-1.4, 0, -.65, 20); backs.K['binbags'](m); m.pop(); m.push(1.7, 0, -.55, 0, 74); backs.K['mattress'](m) if 'mattress' in backs.K else None; m.pop(); m.push(0, 0, -.13); scrawl(m, 'DUX', .9, .55, .42, 'd8d6cc', .035, -.012, .15) if 0 else None; m.pop()
+        streak(m, 2.0, 1.6, .3, .8, (BR, .74), -.13, 1, 0)
+    m.pop()
 # ------------------------------------------------------------------ rough bits for the streets round about (1 m square ones are stretched to the window)
 @part
 def ply(m): m.kind = 8; [m.box((x, 0, -.012 - .004 * i), (w, 1, .024), c, 0, '+z') for i, (x, w, c) in enumerate(((-.17, .66, 'ab8c62'), (.33, .34, '9d7f58')))]; m.kind = 0; [m.box((x, y, -.030), (.022, .018, .008), '5d5a55', 0, '+z') for x in (-.46, .10, .20, .46) for y in (-.46, 0, .46)]; streak(m, .2, .5, .3, .7, (rgb_hex('9d7f58'), .72), -.026, 8)

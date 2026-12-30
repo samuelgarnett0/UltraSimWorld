@@ -1131,3 +1131,17 @@ func t_gab() -> void: # talking: nobody runs on the spot, it's seen through his 
 	for l in range(1, 100): ok(G.lvl_at(G.xp_for(l)) == l, "level %d" % l)
 	G.s.xp = {law = 30.0 * pow(49.0, 1.9) + 5.0, tech = 30.0 * pow(11.0, 1.9) + 1.0}; G.s.erase("xpv"); G.save(); var f := FileAccess.get_file_as_string(G.SAVE); var d: Dictionary = JSON.parse_string(f); d.erase("xpv"); var o := FileAccess.open(G.SAVE, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close(); G.load_save(); ok(G.lvl("law") == 50 and G.lvl("tech") == 12, "old saves keep their levels", [G.lvl("law"), G.lvl("tech")])
 	G.save(); G.load_save(); ok(G.lvl("law") == 50, "and only move over once", G.lvl("law"))
+func t_ride() -> void: # the whole film of a bus journey, again and again, between stops all over town: nothing breaks, nothing piles up
+	await street(); var B := w.buses; B.whole = true; var n := B.stops.size(); var m0 := 0.0; var o0 := 0; var bad := []
+	for i in n: for j in n: if i != j: B.ride_way(i, j); if B.way.size() < 5 or B.cum[-1] < 8.0: bad.append([i, j, B.way.size()])
+	ok(bad.is_empty(), "every pair of stops has a road", bad.slice(0, 5)); bad = []
+	for k in 10:
+		var i: int = (k * 5) % n; var j: int = (i * 7 + 3 + k) % n; if i == j: j = (j + 1) % n
+		G.s.cash = 50.0; w.place(B.stops[i].p - B.stops[i].out * .9); await wait(.2); B.at = i; B.arrive_way(i); B._put(B.cum[-1], true); B._show(true); B._faces(); B.st = "held"; B.door = 1.0; B.door_to = 1.0; var over := [false]
+		(func(): await B.ride(i, j); over[0] = true).call(); var t := 0.0
+		while not over[0] and t < 60.0: await wait(.25); t += .25; if k % 3 == 2 and t > 2.0: B.skip_ = true
+		if not over[0] or UI.depth != 0 or w.player.global_position.distance_to(B.stops[j].p) > 4.0: bad.append([i, j, over[0], UI.depth, t, B.s, B.cum[-1]]); break
+		await wait(6.0); var mem := OS.get_static_memory_usage() / 1048576.0; var ob := int(Performance.get_monitor(Performance.OBJECT_COUNT)); print("LOG ride %d>%d %.0fs mem %.0f MB objects %d nodes %d" % [i, j, t, mem, ob, get_tree().get_node_count()])
+		if k == 3: m0 = mem; o0 = ob
+		if k == 9: ok(mem < m0 * 1.08 and ob < o0 * 1.08, "nothing piles up", [m0, mem, o0, ob])
+	ok(bad.is_empty(), "every ride ends with him on the pavement", bad)

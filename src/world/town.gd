@@ -1049,21 +1049,17 @@ func _gull_court(pos: Vector3) -> void:
 	sign3("GULL COURT", xf, Vector3(-w * .5 - 2, 9.3, z + .45), .62, Color("d9d4c4"), 3.4)
 	var kp := kx; kx = xf
 	for q in 15: # flat numbers on the doors
-		var fl := q / 5; var i := q % 5; var l := sign3("%d%s" % [fl + 1, "ABCDE"[i]], xf, Vector3(w * .5 - 3.0 - i * 6.8, fl * 3.0 + 1.72, z + .025), .15 if q != 6 else .19, Color("e8dcae"), 0.0, false); l.visibility_range_end = 26.0
-	sign3("LIFT OUT OF ORDER", xf, Vector3(-w * .5 - 2.79, 1.48, z + .50), .075, Color("8f2f2a"), .42, false).visibility_range_end = 18.0
+		var fl := q / 5; var i := q % 5; if fl > 0: continue
+		var l := sign3("%d%s" % [fl + 1, "ABCDE"[i]], xf, Vector3(w * .5 - 3.0 - i * 6.8, fl * 3.0 + 1.72, z + .025), .15 if q != 6 else .19, Color("e8dcae"), 0.0, false); l.visibility_range_end = 26.0
+	sign3("FLATS 1A - 3E", xf, Vector3(-w * .5 - 1.75, 2.72, z - .72), .17, Color("ece6d2"), 1.5, false).visibility_range_end = 26.0
 	sign3("NO BALL GAMES", xf, Vector3(-w * .5 + 1.2, 1.75, z - 1.90), .11, Color("e6e2d4"), .9, false).visibility_range_end = 22.0
 	kx = kp
 	col_box(xf * Vector3(0, 4.5, z + d * .5), Vector3(w, 9, d), rot); col_box(xf * Vector3(-w * .5 - 2, 5.4, z + 3), Vector3(4, 10.8, 5), rot)
 	for y: float in [2.9, 5.9]: col_box(xf * Vector3(0, y, z - .95), Vector3(w, .2, 1.94), rot)
 	col_box(xf * Vector3(0, 3.6, z - 1.86), Vector3(w, 1.3, .1), rot); col_box(xf * Vector3(-w * .5, 3.6, z - .95), Vector3(.1, 1.3, 1.9), rot)
 	for q in 6: col_box(xf * Vector3([-16.85, -10.2, -3.4, 3.4, 10.2, 16.85][q], 1.4, z - 1.74), Vector3(.26, 2.8, .26), rot)
-	var ang := atan2(3.0, 7.5); var L := Vector2(7.5, 3.0).length()
-	var s2 := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(L, .2, 1.9); s2.shape = bx
-	s2.transform = xf * Transform3D(Basis(Vector3.BACK, -ang), Vector3(w * .5 + 3.72, 1.5 - .11, z - .85)); s2.transform = Hill.lift(s2.transform); sbody.add_child(s2)
-	for q in 4: # the brick walls either side step up with the flight
-		var x0 := w * .5 + 6.6 - q * 1.64; var h := .9 + (7.5 - (x0 - w * .5 - .82)) * .4 + .3; col_box(xf * Vector3(x0 - .82, h * .5, z - 1.92), Vector3(1.64, h, .24), rot)
-	col_box(xf * Vector3(w * .5 + 5.4, .9, z + .12), Vector3(4.4, 1.8, .26), rot); col_box(xf * Vector3(w * .5 + 1.6, 2.2, z + .12), Vector3(3.2, 4.5, .26), rot)
-	var b := {id = buildings.size(), kind = "flat", addr = "Flat 2B, Gull Court", price = 9500, pos = xf * Vector3(0, 0, z + 4), door = xf * Vector3(w * .5 - 9.8, 3.0, z - .9), out = out, w = w, d = d, h = 9.0, tier = 0, name = "Flat 2B", place = "flat", dodgy = true}
+	col_box(xf * Vector3(w * .5, 3.6, z - .95), Vector3(.1, 1.3, 1.9), rot); col_box(xf * Vector3(w * .5 + 4.0, .85, z + 1.0), Vector3(4.6, 1.7, 2.2), rot) # the bin store
+	var b := {id = buildings.size(), kind = "flat", addr = "Flat 2B, Gull Court", price = 9500, pos = xf * Vector3(0, 0, z + 4), door = xf * Vector3(-w * .5 - 2.75, 0, z - .25), out = out, w = w, d = d, h = 9.0, tier = 0, name = "Flat 2B", place = "flat", dodgy = true}
 	b.rise = MK.rise; MK.rise = NAN
 	buildings.append(b); places["flat"] = {name = "Flat 2B, Gull Court", pos = b.door, out = out, kind = "home", b = b.id}
 
