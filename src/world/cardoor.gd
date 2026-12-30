@@ -79,9 +79,14 @@ static func over(w: World, secs: float, f: Callable) -> void:
 		w._camera(dt); f.call(clampf(t / secs, 0.0, 1.0))
 static func spot(c: Car, x: float, z: float) -> Vector3: var p: Vector3 = c.global_transform * Vector3(float(c.L.W) * .5 + x, 0, z); p.y = Town.height(p.x, p.z); return p
 static func clear(w: World, c: Car) -> bool: return not w.wall_between(c.global_position + Vector3(0, 1, 0), spot(c, .75, z1(c)) + Vector3(0, 1, 0))
-static func get_in(w: World, c: Car) -> void:
+## `wire`: it isn't his. He has to start it before the door shuts; gives back whether he did
+static func get_in(w: World, c: Car, wire := {}) -> bool:
 	var p := w.player; var side := c.global_transform.affine_inverse() * p.global_position
-	if not has(c) or not clear(w, c) or p.dead: w.enter(c); return
+	if not has(c) or not clear(w, c) or p.dead:
+		if not wire.is_empty():
+			c.mode = "parked"; p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.play("drive"); w._sat(c)
+			if not await HotWire.play(w, c, wire): p.car = c; w.leave_car(); return false
+		w.enter(c); return true
 	c.mode = "parked"; c.speed = 0.0; p.h.flex.stop(); p.h.hold(""); p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO
 	var a := spot(c, .46, z1(c) + .10); var way := [a]; if side.x < 0.0: var nose := side.z < 0.0; way = [spot(c, -float(c.L.W) - .55, (-1.0 if nose else 1.0) * (float(c.L.L) * .5 + .5)), spot(c, .5, (-1.0 if nose else 1.0) * (float(c.L.L) * .5 + .5)), a]
 	for q: Vector3 in way:
@@ -92,7 +97,10 @@ static func get_in(w: World, c: Car) -> void:
 	if c.driver: c.driver.queue_free(); c.driver = null
 	var seat := c.body.global_transform * c.seat(); var st := spot(c, .16, float(c.L.seat[2]) + .10); var yw := c.rotation.y; p.h.play("getin", 1.0, true)
 	await over(w, .92, func(k): var g := smoothstep(.0, .30, k); var h := smoothstep(.26, .92, k); p.global_position = s1.lerp(st, g).lerp(seat.origin, h); p.rotation.y = lerp_angle(y2, yw, smoothstep(0, .34, k)); p.scale = Vector3.ONE * lerpf(1.0, .9, h))
-	p.h.play("drive"); await over(w, .30, func(k): swing(c, 1.0 - k * k)); Au.play("door", .95); unfit(c); w.enter(c, true)
+	p.h.play("drive")
+	if not wire.is_empty():
+		if not await HotWire.play(w, c, wire): p.car = c; await get_out(w); return false
+	await over(w, .30, func(k): swing(c, 1.0 - k * k)); Au.play("door", .95); unfit(c); w.enter(c, true); return true
 static func get_out(w: World) -> void:
 	var c := w.player.car; var p := w.player; if c == null: return
 	if not has(c) or not clear(w, c) or absf(c.speed) > 1.5: w.leave_car(); return

@@ -10,6 +10,7 @@ const CUT := Vector3(-.80, -.62, -.10) # square to the slanted opening
 const PALM := Vector3(-1, .2, .45)
 const WHOLE := {stand_b = [true, true], walk_cold = [true, true], stand_g = [false, true]}
 var h: Human
+var bow := 0.0 # bent forward over something, from the waist up
 var p := Vector2.ZERO # how far along: 0 the arm is its own, .4 fingertips at the opening, 1 in up to the wrist
 static var _times := {} # clip -> side -> [from, to] pairs worked out from its key moments
 
@@ -35,6 +36,7 @@ static func of(who: Human) -> Pockets:
 
 func _process_modification() -> void:
 	var s := get_skeleton(); if s == null or h == null: return
+	if bow != 0.0: for b in [1, 2, 4]: var B := s.get_bone_global_pose(b); B.basis = Basis(Vector3.RIGHT, -bow * (.45 if b < 4 else .30)) * B.basis; s.set_bone_global_pose(b, B)
 	var g := s.global_transform; var hip := s.get_bone_global_pose(0); var A := []; var N := []
 	for i in 2:
 		if grab[i] and is_instance_valid(grab[i][0]) and hold[i] > 0.0: _grasp(s, i)

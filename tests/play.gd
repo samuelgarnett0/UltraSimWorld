@@ -119,6 +119,28 @@ func t_interiors() -> void:
 		await w.go_in("home", w.town.places.flat, t, -2 if t == 0 else t, false, false); await get_tree().process_frame
 		for need in ["sleep", "cook", "washself", "relax"]: ok(w.inside.pts.any(func(p): return p.act.begins_with(need) or (need == "relax" and p.act.begins_with("telly"))), "home tier %d has %s" % [t, need])
 	await w.go_out(); ok(w.inside == null and w.town.visible, "leaves")
+func t_crowd() -> void: # people in shops go about things: walk, queue, pay, leave, come in, and never through anything
+	w.start(false); G.s.min = 13.0 * 60; G.s.day = 5
+	for k in OS.get_environment("ONLY").split(",") if OS.has_environment("ONLY") else ["costless", "offie", "casino", "pub"]:
+		await w.go_in(k, w.town.places[k], 0, -1, false, false); w.busyact = false; w.player.global_position = World.IN + Vector3(w.inside.size.x * .5 - .5, 0, w.inside.size.y * .5 - .5); var c: Crowd = w.inside.crowd; ok(c != null, k + ": somebody about"); if c == null: continue
+		var far := {}; var last := {}; var at0 := {}; var deep := 0; var jump := 0; var close := 0; var n := 0; var held := 0.0; var acts := {}; var rects := []
+		for it in w.inside.layout: if Plan.box_has(it[0]) and not Plan.flat(it[0]): rects.append([Plan.rect_of(it[0], it[1], it[2], it[3]).grow(-.02), it[0]])
+		var hit := {}
+		for f in 60 * int(OS.get_environment("SECS") if OS.has_environment("SECS") else "75"):
+			await get_tree().process_frame
+			if f % 6 != 0: continue
+			for q in c.all:
+				var h := q.h; if not is_instance_valid(h) or not h.visible: continue
+				var id := h.get_instance_id(); n += 1; acts[h.cur] = acts.get(h.cur, 0) + 1
+				if last.has(id): var d: float = h.position.distance_to(last[id]); far[id] = far.get(id, 0.0) + d; if d > .55:
+					jump += 1; if jump < 6: print("LOG jump ", k, " ", q.st, " ", h.cur, " ", d, " ", last[id], " ", h.position, " ", f)
+				last[id] = h.position; if not at0.has(id): at0[id] = h.position
+				if not q.clerk: for e in rects: if (e[0] as Rect2).has_point(Vector2(h.position.x, h.position.z)) and h.position.z < w.inside.size.y * .5: deep += 1; hit[e[1]] = hit.get(e[1], 0) + 1; print("LOG in ", e[1], " ", q.st, " ", h.position, " ", f); break
+				if not q.clerk: for o in c.all: if o != q and is_instance_valid(o.h) and o.h.visible and not o.clerk and o.h.position.distance_to(h.position) < .34: close += 1; break
+		var moved := far.values().filter(func(d): return d > 2.0).size(); print("LOG ", k, " people ", c.all.size(), " jobs ", c.jobs.size(), " tills ", c.tills.map(func(T): return T.line.size()), " moved ", moved, "/", far.size(), " paid ", c.paid, " left ", c.trips, " in things ", deep, hit, " overlapping ", close, " of ", n, " ", acts)
+		ok(moved >= c.all.size() * .5, k + ": most of them have been somewhere", [moved, c.all.size()]); ok(deep == 0, k + ": nobody inside the furniture", hit); ok(jump == 0, k + ": nobody jumps", jump); ok(close <= n * .004, k + ": nobody inside anybody", [close, n])
+		if k in ["costless", "offie"]: ok(c.paid > 0, k + ": somebody paid", c.paid); ok(c.trips > 0, k + ": somebody went home", c.trips)
+		await w.go_out()
 func t_honest() -> void:
 	w.start(false); G.s.min = 8.8 * 60; await w.go_in("costless", w.town.places.costless); var b: float = G.s.bank
 	await act("work:retail", null, [.9]); ok(G.s.stats.shifts == 1, "shift counted"); ok(G.s.bank > b + 50, "wages", G.s.bank); ok("shift1" in G.s.goals, "first goal", G.s.goals); ok(G.h() > 14 and G.h() < 16, "time passed", G.clock())
@@ -1580,4 +1602,11 @@ func t_fronts() -> void: # no window across a doorway, anywhere in town
 			if absf(p.x - dc.x) < hx + da.size.x * .5 * ds.x - .06 and absf(p.y - dc.y) < hy + da.size.y * .5 * ds.y - .06: var k := "%s over %s" % [q[0], d[0]]; if not bad.has(k): bad[k] = [0, x.origin.snappedf(.1), snappedf(p.x, .01), snappedf(hx, .01), snappedf(da.size.x * ds.x * .5, .01), snappedf(p.y - dc.y, .01)]
 			if bad.has("%s over %s" % [q[0], d[0]]) and absf(p.x - dc.x) < hx + da.size.x * .5 * ds.x - .06 and absf(p.y - dc.y) < hy + da.size.y * .5 * ds.y - .06: bad["%s over %s" % [q[0], d[0]]][0] += 1
 	for k in bad: print("LOG ", k, " ", bad[k])
+	var inroad := []
+	for b in w.town.buildings: # and nothing built across a road
+		if not b.has("w") or not b.has("pos"): continue
+		var sd: Vector3 = (b.out as Vector3).cross(Vector3.UP).normalized(); var dp: float = b.get("d", 8.0)
+		for q: Vector2 in [Vector2(-.5, 0), Vector2(.5, 0), Vector2(0, 0), Vector2(-.5, -.5), Vector2(.5, -.5), Vector2(-.5, -1), Vector2(.5, -1)]:
+			var c: Vector3 = b.pos + sd * q.x * (float(b.w) - .3) + b.out * (q.y * (dp - .3) - .15); if Town.on_road(c.x, c.z): inroad.append([b.id, b.kind, b.addr, c.snappedf(.1)]); break
+	ok(inroad.is_empty(), "no building in the road", inroad.slice(0, 12)); if not inroad.is_empty(): print("LOG in the road ", inroad.size())
 	print("LOG doors ", n, " windows ", W.size()); ok(n > 300, "doors looked at", n); ok(bad.is_empty(), "no window across a door", bad.keys())

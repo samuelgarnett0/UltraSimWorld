@@ -95,10 +95,20 @@ const OKBYE := ["No bother.", "All right. Bye, then.", "OK. Take care.", "Oh. Ri
 const HURT := ["Who raised you?", "There was no need for that. None.", "Wow. OK. Lovely to meet you, too.", "Do you feel better now? Has that helped?"]
 
 ## Which scene are the two of you in?
+static func _indoors(works: bool) -> String:
+	var k := Setting.kind(); if works: return k + "_on" if Setting.PLACE.has(k + "_on") else ("shop" if k in ["browse", "look"] else "work")
+	return k if k == "browse" or Setting.PLACE.has(k) else "look"
+static func pool_of(sc: String) -> Array:
+	if Setting.PLACE.has(sc): return Setting.PLACE[sc]
+	if sc == "look": return SCENES.browse.filter(func(e): return not GROCERY.any(func(g): return str(e).contains(g)))
+	if sc == "work": return SCENES.shop.filter(func(e): return not SHELF.any(func(g): return str(e).contains(g)))
+	return SCENES[sc]
+const GROCERY := ["biscuit", "cat food", "packets", "queue", "cook one", "pension", "bulbs", "Batteries"]; const SHELF := ["shelves", "eggs", "offer", "look all you like", "Look all you like", "small wave", "sign", "What's good in here"]
 static func scene(q, w: World) -> String:
 	var ind: bool = w.inside != null; var h := G.h()
-	if q is Dictionary: return "stairs" if q.get("k", "") == "lobby" else ("shop" if q.get("on", false) else "browse")
-	if ind: return "browse"
+	if q is Dictionary: return "stairs" if q.get("k", "") == "lobby" else _indoors(q.get("on", false))
+	if ind:
+		var k := Setting.kind(); return k if k == "browse" or Setting.PLACE.has(k) else "look"
 	var d: String = q.doing if q.state == "spot" or q.spot >= 0 else ""
 	if d in ["dig", "water", "harvest", "chop"]: return "garden"
 	if w.dn.rainy > .5: return "rain"
@@ -112,7 +122,9 @@ static func scene(q, w: World) -> String:
 static var tried := [] # openers you have used lately, so you are offered ones you haven't
 ## The first minute with somebody you've never met. Gives back [what they say next, how much patience is left], or patience below zero if they've had enough.
 static func ice(q, p: Dictionary, o: Dictionary, nm: Callable, w: World) -> Array:
-	var sc := scene(q, w); var pool: Array = SCENES[sc].duplicate(); pool.shuffle(); pool.sort_custom(func(x, y): return tried.find(x[0]) < tried.find(y[0])); pool = pool.slice(0, 3); pool.shuffle(); var pat := patience(p, w); var T := temper(p); p.scene = sc
+	var sc := scene(q, w); var pool: Array = pool_of(sc).filter(func(e): return Setting.fits(e[0]) and Setting.fits(e[2]))
+	if pool.size() < 3: pool = pool_of(sc).duplicate()
+	pool.shuffle(); pool.sort_custom(func(x, y): return tried.find(x[0]) < tried.find(y[0])); pool = pool.slice(0, 3); pool.shuffle(); var pat := patience(p, w); var T := temper(p); p.scene = sc
 	var rude: Array = RUDE.pick_random(); var ch := pool.map(func(e): return e[0]); ch.append(rude[0]); ch.append("Never mind. Sorry."); o.feel = "rest"; o.choices = ch
 	var i := clampi(await UI.talk(nm.call(), [SmallTalk.pick(GLANCE[T], "gl" + T)], o), 0, ch.size() - 1); o.erase("choices")
 	if i == ch.size() - 1: return ["", -1.0]
@@ -132,7 +144,7 @@ const FINE := ["Is it always this windy?", "Where's the best bit of town?", "Hav
 const CLOSE := ["What keeps you awake at night?", "Do you ever think about packing it all in?", "Have you ever been in trouble with the police?", "Are you any good at keeping secrets?", "What did your nan used to say?", "You look like you've got a lot on your mind.", "What would you put on a plaque about yourself?", "What time do you get up?", "What's the secret to a happy life?"]
 static func skip(p: Dictionary, s: int, used: Dictionary, old: bool) -> Dictionary:
 	var o := used.duplicate(); var l := SmallTalk.all()
-	for i in l.size(): var t: String = l[i][0]; if (s == 0 and not t in FINE) or (s == 1 and t in CLOSE) or (not old and t.contains("when you were young")): o[i] = 1
+	for i in l.size(): var t: String = l[i][0]; if not Setting.fits(t) or (s == 0 and not t in FINE) or (s == 1 and t in CLOSE) or (not old and t.contains("when you were young")): o[i] = 1
 	return o
 ## Somebody they have told you about, who you can now ask after
 static func spoken(p: Dictionary) -> Array: return p.get("spoke", [])

@@ -96,7 +96,7 @@ func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
 	key = k; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png"))
 	whose = who
 	if k == "home": _home(tier, lay, burgle, who)
-	else: _shop(k)
+	else: _shop(k); crowd = Crowd.make(self)
 	spawn = Vector3(0, 0, size.y / 2 - 1.2); pts.append({pos = Vector3(0, 0, size.y / 2 - .6), label = "LEAVE", act = "exit", r = 1.0}); see(World.IN + Vector3(0, 6, size.y), World.IN + spawn, 9.0)
 
 func _pal(c: Array) -> void: var o := []; for q in c: o.append(Color(q)); mat.set_shader_parameter("pal", o)
@@ -174,7 +174,9 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 		var full := Look.default(); full.merge(DB.FRIENDS[p[4]].look if DB.FRIENDS.has(p[4]) else (CastLooks.of(who) if who != "" else Look.random(steady if on else r)), true)
 		if on: _uniform(k, p[4], full)
 		if p[4] != "" and DB.FRIENDS.has(p[4]): full = friend_look(p[4])
-		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1]); hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); if p[3] == "tea": hm.hold("mug")
+		var hm := Human.make(full, 0 if p[4] == "clerk" or DB.FRIENDS.has(p[4]) else 1); add_child(hm); hm.position = Vector3(p[0], p[5] if p.size() > 5 else 0.0, p[1])
+		if p[3] == "lean": var rr: Rect2 = plan.rooms[0].r; hm.position.x = clampf(hm.position.x, rr.position.x + .30, rr.end.x - .30); hm.position.z = clampf(hm.position.z, rr.position.y + .30, rr.end.y - .30) # against the wall, not near it
+		hm.rotation.y = deg_to_rad(p[2]); hm.play(p[3]); if p[3] == "tea": hm.hold("mug")
 		hm.ap.seek(r.randf() * 2.0); people.append(hm)
 		if p[3] in Seat.SAT: Seat.fit(self, hm)
 		hm.set_meta("who", {look = full, cast = who, chatted = false, nerve = .2, on = on, friend = p[4] if DB.FRIENDS.has(p[4]) else "", k = k})
@@ -182,7 +184,7 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 			hm.remove_meta("who"); var bk := MK.new(); bk.box(Vector3(0, .775, .42), Vector3(.98, .33, 1.18), Color("8fc4cc"), Vector2(.80, .94)); bk.box(Vector3(0, .81, -.18), Vector3(.93, .27, .13), Color("eef4f5"), Vector2(.82, .9)); var bi := MeshInstance3D.new(); bi.mesh = bk.commit(Mats.toon(.004)); add_child(bi); bi.position = Vector3(p[0], 0, p[1]); bi.rotation.y = deg_to_rad(p[2] - 180.0)
 		if p[4] != "" and not p[4] in ["staff", "guard"]: folk[p[4]] = hm
 		if p[3] == "scan": Checkout.at(self, hm, people.size() * 2)
-		if p[3] in ["scan", "idle", "serve", "browse", "talk", "phone", "tea", "use"]: _col(hm.position + Vector3(0, .9, 0), Vector3(.5, 1.8, .5))
+		if p[3] in ["scan", "idle", "serve", "browse", "talk", "phone", "tea", "use", "lift", "lean", "foldarms", "guard", "cheer", "smoke", "sad", "read", "dance"]: hm.set_meta("box", _col(hm.position + Vector3(0, .9, 0), Vector3(.42, 1.8, .42)))
 func _uniform(k: String, role: String, full: Dictionary) -> void:
 	if Trades.has(k): var c: Array = Trades.T[k].wear; full.merge(Fitout.PLAIN, true); full.merge({top = 11, top_col = c[0], top_col2 = c[1], hat = 0}, true); return
 	full.merge(Fitout.PLAIN, true); full.merge(Fitout.UNIFORM.get("guard" if role == "guard" else k, {}), true); full.hat = Fitout.UNIFORM.get(k, {}).get("hat", 0)
@@ -245,6 +247,7 @@ func swing(open: bool, secs := .34) -> void:
 	if front == null: return
 	var tw := front.create_tween(); tw.tween_property(front, "rotation:y", -1.45 if open else 0.0, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN); await tw.finished
 	if not open and is_inside_tree(): Au.play("door", .82, -8)
+var crowd: Crowd
 var shut := false # came in by the window: the front door stays shut
 ## The window he can get in and out by, and the floor under it: {p, n, stand, room}. Looks out of the back if there is a choice.
 func sill() -> Dictionary:
@@ -273,8 +276,8 @@ func at_door(p: Vector3, v: Vector3) -> bool: return not shut and absf(p.x) < .6
 func _boxes() -> void:
 	_col(Vector3(0, -.1, 0), Vector3(size.x + 8.0, .2, size.y + 8.0)); _col(Vector3(0, 1.5, size.y * .5 + .02), Vector3(1.5, 3.6, .14)) # the doorway itself is only passed through on purpose, and the ground goes on outside it
 	var f := Shell.new(); var s := size * .5; f.quad(Vector3(-s.x, hi, -s.y), Vector3(s.x, hi, -s.y), Vector3(s.x, hi, s.y), Vector3(-s.x, hi, s.y), Vector2.ZERO, size, Vector2(99, 99), [0, "e6e8e8" if key != "casino" and key != "club" else "2a2036", "000000"]); lid = f.node(); lid.visible = false; add_child(lid)
-func _col(p: Vector3, s: Vector3, rot := 0.0) -> void:
-	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; c.shape = b; c.position = p; c.rotation.y = rot; body.add_child(c)
+func _col(p: Vector3, s: Vector3, rot := 0.0) -> CollisionShape3D:
+	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; c.shape = b; c.position = p; c.rotation.y = rot; body.add_child(c); return c
 
 # ---------------------------------------------------------------- furniture and what hangs on the walls
 static func bits(k: String, x: Transform3D) -> Array: # a piece, or all the units of a kitchen
@@ -354,7 +357,7 @@ func _hangings(night: bool) -> void:
 			var o: Array = e[1]; var b := V.size()
 			for c in [Vector2(-1, -1), Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1)]: V.append(e[0] * Vector3(c.x * o[0], o[1] + c.y * o[2], 0)); N_.append(q.n); U.append(Vector2(-c.x, c.y))
 			I.append_array([b, b + 2, b + 1, b, b + 3, b + 2])
-		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N_; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var vm := Mats.named("view"); vm.set_shader_parameter("dark", 1.0 if night else 0.0); m.surface_set_material(0, vm); var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_instance_shader_parameter("who", float(hash([q.at, q.s]) % 97) / 9.7); add_child(mi); q.nodes.append(mi)
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = N_; a[Mesh.ARRAY_TEX_UV] = U; a[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); var vm := Mats.named("view"); m.surface_set_material(0, vm); var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.set_instance_shader_parameter("who", float(hash([q.at, q.s]) % 97) / 9.7); add_child(mi); q.nodes.append(mi)
 	for h in plan.hang: var q := _side_of(h[0], h[1]); q.list.append([Street.raw("rooms", Plan.mesh_of(h[2])), _on(q, h[2], h[3])])
 	for d in plan.doors:
 		var q := _side_of(d.a, d.side); var c := Vector3(d.at, 0, d.t) if d.v else Vector3(d.t, 0, d.at); q.list.append([Street.raw("rooms", "trim_d"), Transform3D(Basis(Vector3.UP, PI * .5 if d.v else 0.0), c)])

@@ -82,6 +82,37 @@ func s_cops(w: World) -> void: await street(w); G.commit("Robbery", 6.0); G.s.hp
 func s_plan(w: World) -> void: # a shop from above
 	await street(w); w.live = true; await w.go_in(OS.get_environment("KEY"), w.town.places[OS.get_environment("KEY")], 0, -1, false, false); w.player.visible = false; var z := w.inside.size; var h := maxf(z.y * 1.25, z.x * .85); w.cam_over = [Transform3D(Basis(), World.IN + Vector3(0, h * 1.45, h * .95)).looking_at(World.IN + Vector3(0, 0, .2)), 38.0]
 	for n in 40: await get_tree().process_frame
+func _still() -> Image:
+	RenderingServer.render_loop_enabled = true
+	for i in 4: await get_tree().process_frame
+	await RenderingServer.frame_post_draw; var g := get_viewport().get_texture().get_image(); RenderingServer.render_loop_enabled = false; return g
+func s_seawall(w: World) -> void: # KEY: x from the kerb, z, which way he looks
+	w.start(false); var K := OS.get_environment("KEY").split(","); var z := float(K[1]); w.place(Vector3(Town.esp(z) + float(K[0]), 0, z)); w.cam_yaw = float(K[2]); w.player.rotation.y = w.cam_yaw; UI.hud.visible = false
+	for i in 40: await get_tree().process_frame
+func s_shop(w: World) -> void: # KEY: the shop, seconds to let it run, how many pictures, camera x,y,z, looking at x,z
+	w.start(false); var K := OS.get_environment("KEY").split(","); await w.go_in(K[0], w.town.places[K[0]], 0, -1, false, false); w.busyact = false; UI.hud.visible = false; var im := []; w.player.global_position = World.IN + Vector3(w.inside.size.x * .5 - .6, 0, w.inside.size.y * .5 - .6)
+	for i in int(K[1]) * 60: await get_tree().process_frame
+	w.cam_hard = func(): return [Transform3D(Basis(), World.IN + Vector3(float(K[3]), float(K[4]), float(K[5]))).looking_at(World.IN + Vector3(float(K[6]), .7, float(K[7]))), 62.0]
+	for n in int(K[2]):
+		for i in 150: await get_tree().process_frame
+		im.append(await _still())
+	_strip(im, 2, "shop")
+func s_wire(w: World) -> void: # KEY: the car, then ":lock" to break the column first
+	await street(w); w.live = true; var K := OS.get_environment("KEY").split(":"); var c := Car.make(K[0] if K[0] != "" else "hatch"); w.add_child(c); c.town = w.town; c.mode = "parked"; c.global_position = Vector3(92, Town.height(92, 20), 20); w.place(c.global_transform * Vector3(2.0, 0, 1.6))
+	for i in 20: await get_tree().process_frame
+	var go := func(): await CarDoor.get_in(w, c, {zone = .2, lock = K.size() > 1})
+	go.call(); var im := []; var hw: HotWire = null
+	while hw == null:
+		await get_tree().process_frame; if Engine.get_process_frames() % 120 == 0: print("LOG ", w.player.h.cur, " ", w.player.car, " ", UI.menus.get_children())
+		for q in UI.menus.get_children(): if q is HotWire: hw = q
+	for i in 70: await get_tree().process_frame
+	im.append(await _still()); hw.held = true
+	for i in 46: await get_tree().process_frame
+	im.append(await _still())
+	for i in 40: await get_tree().process_frame
+	im.append(await _still()); hw.rev = hw.band; hw.held = false; hw._let_go(); hw.rev = hw.band; hw._let_go()
+	for i in 85: await get_tree().process_frame
+	im.append(await _still()); _strip(im, 2, "wire")
 func s_bikes(w: World) -> void: # KEY: which one of today's locked bikes
 	await street(w); var n := int(OS.get_environment("KEY")); var C := w.chained; var S := range(C.slots.size()).filter(func(i): return not C.at(i).is_empty()); var q: Array = C.slots[S[n]]; w.place(q[0] + q[2] * 1.5 + Vector3(-q[2].z, 0, q[2].x) * .9); w.cam_yaw = atan2(q[2].x, q[2].z) + .3; w.player.rotation.y = w.cam_yaw; w.cam_pitch = -.12; for i in 40: await get_tree().process_frame
 	G.s.inv.cutters = 1; w.aim.on = C.here.get(S[n]); w.ctx_t = 0.0; for i in 10: await get_tree().process_frame

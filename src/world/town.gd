@@ -867,12 +867,12 @@ func _blocks() -> void:
 					gquad(rc.position.x + 9.2, rc.position.y + 9, rc.end.x, 90.2, .012, 0, green); gquad(rc.position.x + 9.2, 94.4, rc.end.x, rc.end.y - 9, .012, 0, green); green = "-"
 				_: front("w", rc, "terr", S.call("w"), {}); 
 			if k == 4 and r > 0:
-				var zz: float = ZS[r] + 9.0
-				while zz < ZS[r + 1] - 9.0:
+				var zz: float = ZS[r] + 9.0; var span: float = ZS[r + 1] - 9.0 - zz; var many := ceili(span / 7.42); var wd := span / many # as many as ever, but the last one stops at the corner
+				for hn in many:
 					var sl: float = 0.0007 * (zz + 60.0)
-					if (r == 3 and absf(zz + 1.6) < 3.8) or (r == 4 and absf(zz - 91.6) < 3.8) or (r == 2 and absf(zz + 86.0) < 3.8): Street.mesh("shops", "arcade"); shopfront("arcade", Vector3(esp(zz + 3.7) - HW - PW, 0, zz + 3.7), Vector3(1, 0, -sl).normalized(), 7.4 / float(Street.info.arcade.w), NS_N[5])
-					else: plot("geo", Vector3(esp(zz + 3.7) - HW - PW, 0, zz + 3.7), Vector3(1, 0, -sl).normalized(), 7.4, {street = NS_N[5]})
-					zz += 7.42
+					if {2: -86.0, 3: -1.6, 4: 91.6}.has(r) and hn == roundi(({2: -86.0, 3: -1.6, 4: 91.6}[r] - ZS[r] - 9.0) / wd): Street.mesh("shops", "arcade"); shopfront("arcade", Vector3(esp(zz + wd * .5) - HW - PW, 0, zz + wd * .5), Vector3(1, 0, -sl).normalized(), (wd - .02) / float(Street.info.arcade.w), NS_N[5])
+					else: plot("geo", Vector3(esp(zz + wd * .5) - HW - PW, 0, zz + wd * .5), Vector3(1, 0, -sl).normalized(), wd - .02, {street = NS_N[5]})
+					zz += wd
 			if bk == Vector2i(3, 4): # Swan Yard's cobbles run in from the high street, a step down
 				for q in [[rc.position.x, rc.position.y, rc.end.x, ALLEY[0]], [rc.position.x, ALLEY[1], rc.end.x, rc.end.y], [ALLEY[2], ALLEY[0], rc.end.x, ALLEY[1]]]: gquad(q[0], q[1], q[2], q[3], .012, 4, "8c8984")
 			elif Backs.MIDDLE.has(bk) and bk != Vector2i(4, 0): gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 4, "8c8984")
@@ -1078,6 +1078,24 @@ func _gull_court(pos: Vector3) -> void:
 	buildings.append(b); places["flat"] = {name = "Flat 2B, Gull Court", pos = b.door, out = out, kind = "home", b = b.id}
 
 # ------------------------------------------------------------- seafront
+## The rail along the edge of the front, ten metres at a time. Every fifty there's a way down on to the sand.
+const WAY := 3.2
+static func way_down(z: float) -> bool: return posmod(int(z), 50) == 6
+func _seawall(t: MK, z: float, z1: float) -> void:
+	var from := z + (WAY if way_down(z) else 0.0); var n := 5; var C := Color("19808a"); var P := func(q: float) -> Vector3: return Vector3(esp(q) + 11.6, 0, q)
+	for q in n + 1:
+		if q == n and not way_down(z1) and z1 < 154.0: continue
+		var p: Vector3 = P.call(lerpf(from, z1, float(q) / n)); t.cyl(p, p + Vector3(0, 1.04, 0), .045, .038, 6, C); t.box(p + Vector3(0, .03, 0), Vector3(.16, .06, .16), C); t.cyl(p + Vector3(0, 1.04, 0), p + Vector3(0, 1.12, 0), .055, .03, 6, C)
+	for q in n: # follows the curve of the bay
+		var a: Vector3 = P.call(lerpf(from, z1, float(q) / n)); var b: Vector3 = P.call(lerpf(from, z1, float(q + 1) / n))
+		for h: Array in [[1.02, .040], [.70, .022], [.38, .022]]: t.cyl(a + Vector3(0, h[0], 0), b + Vector3(0, h[0], 0), h[1], h[1], 5, C)
+	var m := (P.call(from) + P.call(z1)) * .5 as Vector3; var way: Vector3 = P.call(z1) - P.call(from); col_box(m + Vector3(0, .56, 0), Vector3(.12, 1.12, way.length()), atan2(way.x, way.z))
+	if way_down(z): # three wide steps
+		var s := P.call(z + WAY * .5) as Vector3
+		for k in 3: t.box(s + Vector3(.95 + k * .34, -.09 - k * .22, 0), Vector3(.36, .16, WAY - .3), Color("d9d3c2"))
+## A gull on the top rail, or stood about on the paving. Never in between
+func _gull_spot(z: float, u: float, v: float, w: float) -> Transform3D:
+	var zz := z + 3.6 + u * 6.0; var rail := v > .4 and absf(z + 64) > 8; return Transform3D(Basis(Vector3.UP, w * TAU), Vector3(esp(zz) + (11.6 if rail else 6.5 + v * 9.0), 1.06 if rail else .01, zz))
 func _seafront() -> void:
 	var z := -344.0
 	while z < 154.0:
@@ -1089,17 +1107,14 @@ func _seafront() -> void:
 		strip.call(12.4, 30, -.70, -1.05, 3, "efd9a0"); strip.call(30, 52, -1.05, -1.5, 3, "efd9a0"); strip.call(52, 80, -1.5, -3.4, 3, "d9bf8a")
 		m.kind = 2; m.quad(Vector3(b + HW, -.13, z1), Vector3(b + HW, 0, z1), Vector3(a + HW, 0, z), Vector3(a + HW, -.13, z), Color("8f8b86"), [], Vector3(-1, 0, 0))
 		var t: MK = c(Vector3(a, 0, z + 5)).t; t.kind = 0
-		if absf(z + 60) > 10 and int(z) % 50 > 12:
-			for q in 5: t.box(Vector3(lerpf(a, b, q / 5.0) + 11.6, .5, z + q * 2.0), Vector3(.06, 1.0, .06), Color("19808a"))
-			t.cyl(Vector3(a + 11.6, 1.0, z), Vector3(b + 11.6, 1.0, z1), .045, .045, 5, Color("19808a")); t.cyl(Vector3(a + 11.6, .55, z), Vector3(b + 11.6, .55, z1), .03, .03, 5, Color("19808a"))
-			col_box(Vector3((a + b) * .5 + 11.6, .5, z + 5), Vector3(.1, 1.1, 10))
+		if absf(z + 64) > 8: _seawall(t, z, z1)
 		if int(z) % 20 == 4 and absf(z + 60) > 14: # shelters/benches
 			_prop("bench", Vector3(a + 9.5, 0, z + 5), Vector3(1, 0, 0), .8); _prop("bin_", Vector3(a + 9.7, 0, z + 7.2), Vector3(-1, 0, 0), .25)
 		if int(z) % 60 == 4 and absf(z + 60) > 20: _prop("planter", Vector3(a + 6.0, 0, z + 2), Vector3(-1, 0, 0), .7); _prop("sign_way" if int(z) % 120 == 4 else "cafeset", Vector3(a + 8.0, 0, z + 9), Vector3(-1, 0, 0), .3)
 		if posmod(int(z), 40) == 26 and absf(z + 60) > 22: # palms in flower beds all along the front
 			var fz := z + 4.0; var bp := Vector3(esp(fz) + 7.1, 0, fz); _prop("bed", bp, Vector3(-1, 0, 0), 0.0); col_box(bp + Vector3(0, .5, 0), Vector3(1.9, 1.0, 4.7)); kit.put("tree_p", Transform3D(Basis(Vector3.UP, fz), bp + Vector3(0, .2, 0)), Color.WHITE, .5); trees.append(bp); shade(Transform3D.IDENTITY, bp + Vector3(0, .02, 0), 3.0, 5.6, .7, true)
 			for q in 4: kit.put("lavender", Transform3D(Basis(Vector3.UP, q * 1.7), bp + Vector3(.45 if q % 2 else -.45, .22, -1.5 + q)), Color.WHITE, .5)
-		if absf(z + 60) > 8 and r2.randf() < .5: kit.put("gull", Transform3D(Basis(Vector3.UP, r2.randf() * TAU), Vector3(a + r2.randf_range(6, 11) if r2.randf() < .4 else a + 11.6, 0.0 if false else 1.04, z + r2.randf() * 9)) if r2.randf() < .5 else Transform3D(Basis(Vector3.UP, r2.randf() * TAU), Vector3(a + 14 + r2.randf() * 20, height(a + 24, z) + .02, z + r2.randf() * 9)))
+		if absf(z + 60) > 8 and r2.randf() < .5: kit.put("gull", _gull_spot(z, r2.randf(), r2.randf(), r2.randf()) if r2.randf() < .5 else Transform3D(Basis(Vector3.UP, r2.randf() * TAU), Vector3(a + 14 + r2.randf() * 20, height(a + 24, z) + .02, z + r2.randf() * 9)))
 		z = z1
 	# beach huts
 	var hc := ["ff4f5e", "ffd23f", "19b3b8", "f4f1ea", "3f63c9", "ff9ecb", "8fc63f"]

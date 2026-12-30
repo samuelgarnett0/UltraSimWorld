@@ -26,6 +26,10 @@ static func held(k: String) -> MeshInstance3D:
 			m.box(Vector3(-.02, -.02, -.083), Vector3(.022, .19, .15), Color("f4f1ea"))
 		"bag":
 			m.box(Vector3(0, -.24, 0), Vector3(.10, .28, .22), Color("ff8a3c"), Vector2(.8, .9))
+		"basket": # a supermarket basket, a few things already in it
+			var B := Color("d8483c"); for q: Array in [[Vector3(0, -.34, 0), Vector3(.24, .02, .36)], [Vector3(.12, -.25, 0), Vector3(.016, .18, .38)], [Vector3(-.12, -.25, 0), Vector3(.016, .18, .38)], [Vector3(0, -.25, .185), Vector3(.24, .18, .016)], [Vector3(0, -.25, -.185), Vector3(.24, .18, .016)]]: m.box(q[0], q[1], B)
+			for s: float in [-1.0, 1.0]: m.cyl(Vector3(0, -.165, s * .18), Vector3(0, -.01, s * .055), .007, .007, 6, Color("2b3038"))
+			m.cyl(Vector3(0, -.008, -.06), Vector3(0, -.008, .06), .012, .012, 8, Color("2b3038")); m.box(Vector3(.04, -.21, -.08), Vector3(.10, .20, .12), Color("e0b03a")); m.cyl(Vector3(-.04, -.33, .06), Vector3(-.04, -.15, .06), .045, .045, 10, Color("5fa0c8")); m.box(Vector3(.05, -.26, .10), Vector3(.09, .10, .10), Color("79b26a"))
 		"spade":
 			m.cyl(Vector3(0, .032, .28), Vector3(0, -.068, -.62), .014, .014, 7, Color("b98a55")); m.cyl(Vector3(-.055, .037, .30), Vector3(.055, .037, .30), .012, .012, 6, Color("2b3038")); m.kind = 3; m.box(Vector3(0, -.086, -.76), Vector3(.165, .012, .27), Color("8d97a3"), Vector2(1, .8))
 		"axe":

@@ -494,9 +494,8 @@ func car(it: Node3D) -> void:
 	if c.owned or c == w.my_car: await CarDoor.get_in(w, c); return
 	if inf.held: Au.play("beep", 1.4, -6); Motors.used(inf.k); await CarDoor.get_in(w, c); G.commit("Vehicle theft", .4, false); return
 	if c.mode == "parked":
-		var sc := await Mini.play("lock", {rounds = (2 if G.lvl("driving") >= 20 else 3) + int(inf.lock), zone = .14 + G.lvl("driving") * .002, title = "Hot-wire", sub = "Break the steering lock, then the wires" if inf.lock else ""})
-		if sc < .5: UI.toast("The alarm's going.", UI.CORAL); w.crime("Attempted vehicle theft", .8, 30); Au.play("alarm"); return
-		w.crime("Vehicle theft", 1.4, 22)
+		if not await CarDoor.get_in(w, c, {zone = .19 + G.lvl("driving") * .0025, lock = inf.lock}): UI.toast("The alarm's going.", UI.CORAL); w.crime("Attempted vehicle theft", .8, 30); Au.play("alarm"); return
+		w.crime("Vehicle theft", 1.4, 22); G.add_xp("driving", 20); return
 	else: w.crime("Carjacking", 2.4, 34); w.panic(c.global_position, 20)
 	c.owned = c == w.my_car; await CarDoor.get_in(w, c); G.add_xp("driving", 20)
 func holdup(k: String) -> void:

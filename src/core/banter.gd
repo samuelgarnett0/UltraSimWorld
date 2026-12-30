@@ -58,6 +58,7 @@ static func offer(p: Dictionary, used: Dictionary) -> Array:
 	var said: Array = p.get("banter", []); var can := []; var near := []
 	for i in L.size():
 		if i in said or used.has("b%d" % i) or (str(L[i][5]) == "num" and p.get("num", false)): continue
+		if not Setting.fits(str(L[i][2]) + str(L[i][3])): continue
 		var gap: int = int(L[i][1]) - G.lvl(L[i][0])
 		if gap <= 0: can.append(i)
 		elif gap <= 12: near.append(i)
@@ -80,7 +81,8 @@ static func say(p: Dictionary, i: int) -> String:
 ## What people come out with first, when the day itself is worth mentioning.
 static func hello(w: World) -> String:
 	var h := G.h(); var o := []
-	if w.dn.rainy > .5: o = ["Get under something, you'll catch your death.", "It's coming down sideways. It always comes down sideways.", "I only did my hair an hour ago. Look at it. LOOK at it.", "Lovely weather for cod.", "My umbrella's gone inside out and so have I."]
+	if w.inside: o = ["Oh! I thought you were somebody else. You're better.", "I was miles away. Somewhere warm.", "You're not from the council, are you?", "Hello, you.", "You look how I feel."]
+	elif w.dn.rainy > .5: o = ["Get under something, you'll catch your death.", "It's coming down sideways. It always comes down sideways.", "I only did my hair an hour ago. Look at it. LOOK at it.", "Lovely weather for cod.", "My umbrella's gone inside out and so have I."]
 	elif G.wanted > 0: o = ["There's police all over the place. You wouldn't know anything about that?", "You're sweating. Why are you sweating?", "I didn't see you. That's what I'll say, all right? I didn't see you."]
 	elif h < 7.5: o = ["You're either up early or up late. Which is it?", "Nobody's out at this hour but us and the bin men.", "Shh. I'm not awake yet. I'm just walking."]
 	elif h > 21.5: o = ["You want to be careful out here this late.", "Last bus has gone. I watched it go. It watched me.", "Is that a kebab van I can smell, or am I just hopeful?", "Everything looks better at night. Even us."]

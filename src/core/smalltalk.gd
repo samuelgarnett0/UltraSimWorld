@@ -75,6 +75,9 @@ static func _mem() -> Dictionary: ## what has been said lately, so it isn't said
 static func pick(pool: Array, key: String) -> String: ## one line from a list, never the same again until the list runs out
 	var m := _mem(); var used: Array = m.get(key, []); var free := range(pool.size()).filter(func(i): return not i in used)
 	if free.is_empty(): used = [used[-1]] if pool.size() > 1 and not used.is_empty() else []; free = range(pool.size()).filter(func(i): return not i in used)
+	var fit := free.filter(func(i): return Setting.fits(str(pool[i]))) # what suits where they are; one said before beats one that makes no sense
+	if fit.is_empty(): fit = range(pool.size()).filter(func(i): return Setting.fits(str(pool[i])))
+	if not fit.is_empty(): free = fit
 	var i: int = free.pick_random(); used.append(i); m[key] = used; return pool[i]
 static func question(skip: Dictionary) -> int: ## something to ask that hasn't been asked for the longest time
 	var m := _mem(); var used: Array = m.get("q", []); var free := range(all().size()).filter(func(i): return not i in used and not skip.has(i))
