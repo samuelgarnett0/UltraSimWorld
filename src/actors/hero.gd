@@ -121,7 +121,17 @@ func fit() -> void:
 	visage(int(look.get("visage", int(G.settings.get("visage", 1))))); trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
 	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
 
-	_soak = -1.0
+	_paint(ft); _soak = -1.0
+const MADE := ["lips", "lids", "cheeks", "nails", "toes"] ## what a salon can change
+## Lips, lids, cheeks and nails, as he or she last had them done.
+func _paint(ft: Dictionary) -> void:
+	var her: bool = look.get("sex", 0) == 1
+	var of := func(k: String) -> Dictionary: return Look.FIT[k][int(ft.get(k, 0)) % Look.FIT[k].size()][4]
+	var ink := func(d: Dictionary) -> Color: return Color(Color(d.c), d.a) if d.has("c") else Color(0, 0, 0, 0)
+	face.set_shader_parameter("varnish", ink.call(of.call("nails"))); if low: (low.material_override as ShaderMaterial).set_shader_parameter("varnish", ink.call(of.call("toes")))
+	if her: face.set_shader_parameter("makeup", preload("res://assets/hero/makeup_g.png"))
+	for q in [["lips", "lips"], ["lids", "lids"], ["rouge", "cheeks"]]: face.set_shader_parameter(q[0], ink.call(of.call(q[1])) if her else Color(0, 0, 0, 0))
+	face.set_shader_parameter("freckles", float(of.call("cheeks").get("f", 0.0)) if her else 0.0)
 var _soak := -1.0
 ## How his hair is today: mess 0..1, wet 0..1
 func tousle(mess: float, wet: float) -> void:
@@ -136,7 +146,7 @@ static var _low_skin: Skin
 var low: MeshInstance3D; var lift := 0.0; var _lift := 0.0; static var _lows := {}
 func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
 	var a: Array = Look.FIT.trousers[int(ft.get("trousers", 0)) % Look.FIT.trousers.size()]; var b: Array = Look.FIT.trainers[int(ft.get("trainers", 0)) % Look.FIT.trainers.size()]; var L: Dictionary = a[4] if a.size() > 4 else {}; var S: Dictionary = b[4] if b.size() > 4 else {}
-	lift = 0.0 if S.is_empty() else {court = .056, heelboots = .046}.get(S.shoes, 0.0)
+	lift = 0.0 if S.is_empty() else {court = .056, heelboots = .046, strappy = .050}.get(S.shoes, 0.0)
 	if L.is_empty() and S.is_empty():
 		if low: low.visible = false
 		return

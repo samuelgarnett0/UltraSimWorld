@@ -60,8 +60,8 @@ def footwear(layer): # all five pairs share one sheet
     for nm in SH.NAMES_ + list(SH.HERS):
         for sex, s in (('male', 'm'), ('female', 'f'))[nm in SH.HERS:]:
             for l in (0, 1):
-                d = SH.pair(nm, sex, l, simpn); o, w = bones4(d['W']); n = len(d['V']); out[f'{nm}_{s}{l}'] = dict(V=(q_(d['V'], 8192), '<f4'), N=(q_(d['N'], 256), '<f4'), UV=(q_(np.where(d['a'][:, None] == 9, d['V'][:, :2], d['UV']), 8192), '<f4'), UV2=(q_(np.c_[np.where(d['a'] == 9, 88., float(layer)), d['cut']], 1024), '<f4'), C=(np.c_[d['a'] / 255, d['b'] / 255, q_(d['ao'], 128), d['c'] / 255], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(d['T'][:, ::-1], '<i4'))
-                sk = old(f'skin_{s}{l}'); top = dict(trainers=.110, hightops=.170, boots=.185, smart=.105, sliders=.185, court=.110, heelboots=.185)[nm]; out[f'h_{nm}_{s}{l}'] = dict(H=((sk['V'][sk['T']][:, :, 1].max(1) < top) & (np.abs(sk['V'][sk['T']][:, :, 0]).max(1) < .25), 'u1')); print(nm, s, l, len(d['T']), end='; ')
+                d = SH.pair(nm, sex, l, simpn); o, w = bones4(d['W']); n = len(d['V']); out[f'{nm}_{s}{l}'] = dict(V=(q_(d['V'], 8192), '<f4'), N=(q_(d['N'], 256), '<f4'), UV=(q_(np.where(d['a'][:, None] == 9, d['V'][:, :2], d['UV']), 8192), '<f4'), UV2=(q_(np.c_[np.where(d['a'] == 9, 88., np.where(d['a'] == 10, 95., float(layer))), d['cut']], 1024), '<f4'), C=(np.c_[d['a'] / 255, d['b'] / 255, q_(d['ao'], 128), d['c'] / 255], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(d['T'][:, ::-1], '<i4'))
+                sk = old(f'skin_{s}{l}'); top = dict(trainers=.110, hightops=.170, boots=.185, smart=.105, sliders=.185, court=.110, heelboots=.185, strappy=.110, flipflop=.110)[nm]; out[f'h_{nm}_{s}{l}'] = dict(H=((sk['V'][sk['T']][:, :, 1].max(1) < top) & (np.abs(sk['V'][sk['T']][:, :, 0]).max(1) < .25), 'u1')); print(nm, s, l, len(d['T']), end='; ')
     return out
 LONG = ('coat', 'trench', 'parka', 'raincoat', 'mini', 'long', 'pleat', 'midi', 'pencil')
 if __name__ == '__main__':
