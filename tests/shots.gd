@@ -1137,6 +1137,8 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 	await street(w); var K := OS.get_environment("KEY").split(","); draw(false); var g: Vg; var op := {skill = .5}
 	match K[0]:
 		"tower": g = Towerline.new(); if K[1] != "pick": op.hero = K[2] if K.size() > 2 else "ranger"
+		"cc":
+			g = CardTable.new(); if K[1] != "pick": op.cls = K[2]
 		"bb":
 			g = Boostball.new(); if K[1] != "pick": op.size = int(K[2]); op.mode = K[3]
 		"hc":
@@ -1161,6 +1163,19 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 		for i in 12: g.tick(1.0 / 60.0)
 		if K.size() > 4 and K[4] == "end": g._whistle()
 		if K.size() > 4 and K[4] == "top": g.set_process(false); g.hud.visible = false; g.env.fog_enabled = false; g.cam.fov = 50; g.cam.transform = Transform3D(Basis(), Vector3(0, 44, 26)).looking_at(Vector3(0, 0, 2)); g.vm.visible = false; g.sun.directional_shadow_max_distance = 90
+	if K[0] == "cc": # KEY cc,turns,class,what
+		if K[1] == "pick":
+			if K[2] == "tin": g._open(); for i in 4: g._turnover(i)
+			elif K[2] == "pot": g._pot()
+			else: g.page = K[2]
+			for i in 40: g.tick(1.0 / 30.0)
+		elif K[1] != "0":
+			g._begin(); g.o.auto = true
+			for i in 20000:
+				g.tick(1.0 / 30.0); if g.s.no >= int(K[1]) and g.s.turn == 0 and g.pre.is_empty() and g.wait_ <= 0.0: break
+			g.o.erase("auto"); if K.size() > 3 and K[3] == "card": for i in g.s.p[0].hand.size(): if g.s.can_play(i): g.sel = {k = "hand", i = i}
+			if K.size() > 3 and K[3] == "hit": for i in g.s.p[0].board.size(): if g.s.can_hit(i): g.sel = {k = "min", i = i}; g.drag = true; g.dp = g._at(1, -1)
+			if K.size() > 3 and K[3] == "end": g.s.over = 0; g._whistle(); g.end_t = 2.0
 	if K[0] == "bb" and K[1] == "pick" and K.size() > 2: g.page = "car"
 	if K[0] == "bb" and K[1] != "pick":
 		g.me.bot = true

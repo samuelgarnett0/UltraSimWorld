@@ -2076,3 +2076,60 @@ func t_bb() -> void: # Boostball with nobody at the wheel. SIZE, SK (the other l
 		await get_tree().process_frame
 	print("LOG ms a step %.2f air %d%% wall %d%% still %d%% fastest %.0f" % [(Time.get_ticks_msec() - t0) / float(maxi(1, steps)), air * 100 / n, wall * 100 / n, still * 100 / n, fast]); ok(far < .6 and bout < .3, "bb: nobody leaves the ground", [far, bout]); ok(not out[0].is_empty(), "bb: it ends"); print("LOG ", out[0]); if out[0].is_empty(): g.finish({win = false})
 	await wait(.2)
+func t_cards() -> void: # Cauldron & Crown: hundreds of games between the starter decks, and every card played at least once
+	var W := {}; var len_ := 0; var n := 0; var seen := {}; var t0 := Time.get_ticks_msec(); var bad := 0; var fst := 0
+	for a in CcData.CLS: for b in CcData.CLS: for g in 8:
+		var full := g > 3; var da: Array = CcData.START[a] if not full else _ccdeck(a); var db: Array = CcData.START[b] if not full else _ccdeck(b); var s := CcState.fresh(a, da, b, db, g % 2); s.quiet = true; s.start(); var k := 0; var f := s.turn
+		while s.over < 0 and s.no < 80:
+			k += 1; var m := s.best(.5) if k < 60 else []
+			if m.is_empty(): s.finish(); k = 0
+			else:
+				if m[0] == "play": seen[s.p[s.turn].hand[m[1]]] = true
+				s.act(m)
+			for x in s.p: bad += int(x.board.size() > 6 or x.hand.size() > 9 or x.mana < 0 or x.board.any(func(q): return q.h <= 0))
+		ok(s.over >= 0, "cards: somebody wins", [a, b, s.no]); len_ += s.no; n += 1; fst += int(s.over == f); if a != b: W[[a, b][s.over]] = W.get([a, b][s.over], 0) + 1
+	ok(bad == 0, "cards: the table's always legal", bad); var miss := CcData.C.keys().filter(func(q): return not CcData.C[q].get("tok", false) and not seen.has(q)); ok(miss.size() < 4, "cards: they all get played", miss)
+	for q in CcData.C: ok(FileAccess.file_exists("res://assets/games/c/%s.webp" % q), "cards: has a picture", q)
+	for c in CcData.START: ok(CcData.START[c].size() == 20 and CcData.START[c].all(func(q): return CcData.C.has(q) and CcData.C[q].get("cls", "any") in [c, "any"]), "cards: starter deck is legal", c)
+	var h := 0; var hn := 24; for i in hn: # does thinking harder help?
+		var a: String = CcData.CLS.keys()[i % 3]; var s := CcState.fresh(a, CcData.START[a], a, CcData.START[a], i % 2); s.quiet = true; s.start(); var k := 0
+		while s.over < 0 and s.no < 80:
+			k += 1; var m := s.best(.95 if s.turn == 0 else .15) if k < 60 else []
+			if m.is_empty(): s.finish(); k = 0
+			else: s.act(m)
+		h += int(s.over == 0)
+	ok(h > hn * .62, "cards: a good player beats a bad one", h); print("LOG wins ", W, " turns ", len_ / float(n), " first wins ", fst, "/", n, " good beats bad ", h, "/", hn, " ms a game ", (Time.get_ticks_msec() - t0) / (n + hn))
+func _ccdeck(c: String) -> Array:
+	var l := CcData.pool(c); var o := []
+	while o.size() < 20:
+		var q: String = l[randi() % l.size()]; if o.count(q) < 2: o.append(q)
+	return o
+func t_table() -> void: # the card table with both seats taken by the machine, and the taps that matter
+	await street()
+	for j in 2:
+		var g := CardTable.new(); var out := [{}]
+		var go := func(): out[0] = await Vg.boot(g, {auto = true, cls = CcData.CLS.keys()[j], skill = .4, mine = .6})
+		go.call(); await wait(.1); var n := 0
+		while out[0].is_empty() and n < 60000:
+			for i in 30:
+				if not g.over: g.tick(1.0 / 30.0)
+				n += 1
+			await get_tree().process_frame
+		ok(not out[0].is_empty(), "table: a game finishes", n); print("LOG ", out[0]); await wait(.1)
+	var h := CardTable.new()
+	var go2 := func(): await Vg.boot(h, {cls = "knight", skill = .2})
+	go2.call(); await wait(.1); h._begin(); var played := 0
+	for i in 9000:
+		h.tick(1.0 / 30.0)
+		if h.over or h.phase != "play": break
+		if not h.mine() or h.wait_ > 0.0: continue
+		var did := false
+		for q in h.s.p[0].hand.size():
+			if not h.s.can_play(q): continue
+			h._tap("hand", 0, q); var l := h._needs(); h._use(l[0] if not l.is_empty() else []); played += 1; did = true; break
+		if not did:
+			for q in h.s.p[0].board.size():
+				if not h.s.can_hit(q): continue
+				h._tap("min", 0, q); var l := h._needs(); h._tap("hero" if l[0][1] < 0 else "min", l[0][0], l[0][1]); did = true; break
+		if not did: h._tap("done", 0, 0)
+	ok(played > 5, "table: cards can be played by hand", played); ok(h.phase == "end", "table: played to the end by tapping", h.phase); var r := CardTable.rec(); r.coins = 100; var tins: int = r.tins; h.phase = "menu"; h._open(); ok(h.tin.size() == 5 and r.tins == tins + 1, "table: a tin has five cards"); h.finish({}); await wait(.2)
