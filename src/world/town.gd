@@ -808,7 +808,7 @@ func _blocks() -> void:
 				Vector2i(0, 0):
 					_ware(rc, "Kippax Cold Storage", "6d7a8c"); green = ""
 				Vector2i(1, 0):
-					_gull_court(Vector3(rc.position.x + 1.0, 0, -284)); front("w", rc, "terr", S.call("w"), {dodgy = true, inset = 0.0, from = .72, to = .99})
+					_gull_court(Vector3(rc.position.x + 1.0, 0, -284)); front("w", rc, "terr", S.call("w"), {dodgy = true, inset = 0.0, from = .85, to = .99})
 					front("n", rc, "terr", S.call("n"), {dodgy = true, from = .16}); front("e", rc, "semi", S.call("e"), {dodgy = true, inset = 13.0}); front("s", rc, "terr", S.call("s"), {dodgy = true, from = .14}); green = "6f8a4a"
 				Vector2i(2, 0): for s in "nsew": front(s, rc, "semi", S.call(s), {dodgy = s in "nw", inset = 0.0 if s in "ns" else 16.0})
 				Vector2i(3, 0): for s in "nsew": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0})

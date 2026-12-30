@@ -4,17 +4,19 @@ extends Interior
 ## Drawn in tools/art/street/lobby.py. x -2.6..2.6, z -4.5..4.5, first floor at 3 m.
 static var top := false # he is coming out of the flat, not in from the street
 const UP := 3.0; const DADO := ["6f8f86", "3f5a55"]; const WALL := "d8d1bd"
-var land: MeshInstance3D; var over: MeshInstance3D; var pane: MeshInstance3D; var lids: MeshInstance3D; var walls := []; var lift := 0.0
+var land: MeshInstance3D; var over: MeshInstance3D; var pane: MeshInstance3D; var lids: MeshInstance3D; var walls := []; var lift := 0.0; var hung := {} # things on a wall go when the wall does
 
 func _part(n: String) -> MeshInstance3D: var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("lobby", n); mi.material_override = mat; add_child(mi); return mi
 func build(k: String, _tier := 0, _lay := [], _burgle := false, _who := -1) -> void:
 	key = k; hi = 5.86; size = Vector2(5.2, 9.0); body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png"))
 	plan = Plan.new(); plan.size = size; plan.rooms = [plan._room("hall", Rect2(-size * .5, size)), plan._room("landing", Rect2(-size * .5, size))]
-	_part("low"); land = _part("land"); over = _part("top"); pane = _part("pane"); lids = _part("lights"); front = _part("door"); front.position = Vector3(-.52, 0, 4.5)
+	_part("low"); land = _part("land"); over = _part("top"); pane = _part("pane"); lids = _part("lights"); for q in ["left", "right", "door_a", "door_b", "door_c"]: hung[q] = _part(q)
+	front = _part("door"); front.position = Vector3(-.52, 0, 4.5)
 	_shellwalls(); _solid()
 	for q: Array in [["2B", Vector3(2.535, 4.80, 2.75), -90, .16, "f0e2b0"], ["2A", Vector3(-2.535, 4.80, 2.75), 90, .16, "f0e2b0"], ["2C", Vector3(-1.35, 4.80, 4.435), 180, .16, "f0e2b0"], ["OUT OF ORDER", Vector3(2.505, 1.615, 1.73), -90, .050, "f4f0e2"], ["Still?", Vector3(2.505, 1.150, 1.85), -90, .060, "3a3a55"], ["GULL COURT RESIDENTS", Vector3(2.548, 1.96, 3.45), -90, .062, "39444c"], ["NO BALL GAMES. NO BIKES. NO.", Vector3(-1.35, 2.42, .645), 0, .085, "39444c"], ["METERS", Vector3(-1.72, 1.45, .665), 0, .05, "2c2c2c"], ["1", Vector3(1.3, 2.3, -4.40), 0, .5, "6f8f86"]]:
 		var l := Label3D.new(); l.text = q[0]; l.font = UI.F_BOLD; l.font_size = 64; l.outline_size = 0; l.pixel_size = float(q[3]) / 46.0; l.modulate = Color(q[4]); l.position = q[1]; l.rotation.y = deg_to_rad(q[2]); l.double_sided = false; l.shaded = false; add_child(l)
-		if (q[1] as Vector3).y > 4.0: l.reparent(land, false)
+		var on: String = "door_b" if q[0] == "2B" else ("door_a" if q[0] == "2A" else ("door_c" if q[0] == "2C" else ("right" if (q[1] as Vector3).x > 2.4 else "")))
+		if on != "": l.reparent(hung[on], false)
 	var night := G.is_night()
 	for q: Array in [[Vector3(0, 2.3, 2.4), 5.0], [Vector3(0, 5.2, 2.0), 5.2], [Vector3(0, 4.2, -3.2), 4.6]]: var o := OmniLight3D.new(); o.position = q[0]; o.omni_range = q[1]; o.light_energy = .62 if night else .42; o.light_color = Color("fff0d2"); o.omni_attenuation = 1.1; add_child(o)
 	pts = [{pos = Vector3(0, 0, 3.9), label = "LEAVE", act = "exit", r = 1.0, room = 0}, {pos = Vector3(2.0, UP, 2.75), label = "GO HOME" if G.s.home < 0 else "FLAT 2B", act = "flat", r = 1.0, room = 1},
@@ -62,7 +64,8 @@ func see(cam: Vector3, who: Vector3, dt: float) -> void:
 	land.visible = lift > 1.9 or c.y < 2.7; over.visible = lift > 2.2 and c.z > .9; lids.visible = c.y < 5.6
 	for q in walls:
 		var a: float = (c - q.at).dot(q.n); q.cut = move_toward(q.cut, 1.0 if a < .05 else 0.0, dt * 4.2); q.node.set_instance_shader_parameter("lop", World.IN.y + lerpf(hi + .3, maxf(0.0, lift) + .222, smoothstep(0.0, 1.0, q.cut)))
-	pane.visible = walls[2].cut < .3; front.visible = walls[3].cut < .5 or absf(front.rotation.y) > .01 or lift < 1.0
+	for q: Array in [["left", 0, false], ["right", 1, false], ["door_a", 0, true], ["door_b", 1, true], ["door_c", 3, true]]: hung[q[0]].visible = walls[q[1]].cut < .45 and (land.visible or not q[2])
+	pane.visible = walls[2].cut < .3; front.visible = walls[3].cut < .45 or absf(front.rotation.y) > .01
 
 # ------------------------------------------------------------------ things to do on the way up
 const POST := ["A bill for whoever lived here before you, and before them.", "Four pizza menus and a card: 'We called while you were out.' You weren't out.", "A council letter about the lift. They're forming a committee.", "A postcard of the harbour, to 'the lad in 2B'. No name. Nice handwriting.", "'Have you considered solar?' You haven't got a roof.", "A leaflet: LOST TORTOISE. Answers to nothing. Last seen Tuesday, still in sight."]

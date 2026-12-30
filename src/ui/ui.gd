@@ -248,20 +248,23 @@ class TalkBox extends Control:
 			var nw := UI.F_TITLE.get_string_size(nm, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 56; UI.bar(self, Rect2(a + Vector2(16, -26), Vector2(nw * k, 38)), UI.INK, 1, UI.ACID); draw_string(UI.F_TITLE, a + Vector2(34, 1), nm, HORIZONTAL_ALIGNMENT_LEFT, nw * k, 24, UI.PAPER)
 		if shown >= full.length(): var b := absf(sin(t * 5)) * 6; draw_colored_polygon(PackedVector2Array([a + Vector2(w - 78, 122 + b), a + Vector2(w - 56, 122 + b), a + Vector2(w - 67, 136 + b)]), UI.ACID)
 
-var heard = null # tests listen in here
+var heard = null; var asked = null # tests listen in here
 func talk(nm: String, lines: Array, o := {}) -> int:
 	if heard != null: heard.append_array(lines)
+	if asked != null: asked.append_array(o.get("choices", []).map(func(c): return c if c is String else c.t))
 	## Plays lines, then optional choices. Returns the choice index.
 	if not auto.is_empty():
 		var a = auto.pop_front(); await get_tree().process_frame; return a if a is int else 0
 	var live: Human = G.world.talking if G.world and is_instance_valid(G.world.talking) else null
 	var root := Control.new(); _open(root); var bx := TalkBox.new(); bx.nm = nm; bx.wide = live != null; bx.col = o.get("col", BLUE); bx.set_anchors_preset(Control.PRESET_FULL_RECT); bx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bn := Band.new(); bn.col = bx.col; bn.set_anchors_preset(Control.PRESET_FULL_RECT); bn.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if live: bn.free(); live.emote(o.get("mood", .2))
+	if live:
+		bn.free(); live.emote(o.get("mood", .2)); if o.has("feel"): live.express(o.feel)
+		if o.has("body") and live.flex: live.flex.act(o.body, .9)
 	else: root.add_child(bn)
 	if o.has("look") and live == null:
 		var st := Stage.new(o.look, true); bx.st = st; var sz := size(); st.size = Vector2(sz.y * .74, sz.y * .92); st.position = Vector2(-300, sz.y - st.size.y); root.add_child(st)
-		st.create_tween().tween_property(st, "position:x", margin() - sz.y * .13, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); st.h.play(o.get("anim", "talk")); st.h.emote(o.get("mood", 0.0))
+		st.create_tween().tween_property(st, "position:x", margin() - sz.y * .13, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); st.h.play(o.get("anim", "talk")); st.h.emote(o.get("mood", 0.0)); if o.has("feel"): st.h.express(o.feel)
 	root.add_child(bx)
 	var tap := [false]; root.gui_input.connect(func(e): if (e is InputEventMouseButton or e is InputEventScreenTouch) and e.pressed: tap[0] = true)
 	for i in lines.size():

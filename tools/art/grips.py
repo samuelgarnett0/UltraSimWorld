@@ -35,9 +35,9 @@ def handle(k, r, tilt=.16, y=-.088, axis=(0, 0, 1), z=-.01): # a bar across the 
     R = rot((1, 0, 0), tilt) @ np.eye(3); ax = R @ np.asarray(axis, float); mk = lambda x: cap(np.array([x, y, z]) - ax * .12, np.array([x, y, z]) + ax * .10, r); x = against(mk); put(k, *shut(mk(x)), R, (x, y, z))
 def main(want):
     go = lambda k: not want or k in want
-    for k in ('phone', 'handset'):
+    for k in ('phone', 'handset', 'brick'):
         if go(k):
-            f = os.path.dirname(os.path.abspath(__file__)) + '/grip_phone.json'
+            f = os.path.dirname(os.path.abspath(__file__)) + ('/grip_brick.json' if k == 'brick' else '/grip_phone.json')
             x = np.array(json.load(open(f))) if os.path.exists(f) else None
             if x is None: continue
             a0 = rot((1, 0, 0), x[3]) @ [0, 0, -1.]; n = rot((0, 1, 0), x[4]) @ [-1., 0, 0]; al = rot((0, 1, 0), x[4]) @ a0; n = rot(al, x[5]) @ n; ac = np.cross(n, al); s = 1 if ac[1] < 0 else -1; A = np.zeros((5, 3)); A[1:, 0] = x[6:10]; A[1:, 1] = x[10:14]; A[1:, 2] = x[10:14] * .62; A[0] = (x[16], x[17], x[17] * 1.1); sp = np.array([0, x[18], x[18] * .4, -x[18] * .3, -x[18]]); R = np.stack([np.cross(al, n), al, n], 1); put(k, A, sp, x[14], x[15], R, x[:3])

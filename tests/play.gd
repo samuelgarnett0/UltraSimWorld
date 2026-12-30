@@ -1131,6 +1131,19 @@ func t_gab() -> void: # talking: nobody runs on the spot, it's seen through his 
 	for l in range(1, 100): ok(G.lvl_at(G.xp_for(l)) == l, "level %d" % l)
 	G.s.xp = {law = 30.0 * pow(49.0, 1.9) + 5.0, tech = 30.0 * pow(11.0, 1.9) + 1.0}; G.s.erase("xpv"); G.save(); var f := FileAccess.get_file_as_string(G.SAVE); var d: Dictionary = JSON.parse_string(f); d.erase("xpv"); var o := FileAccess.open(G.SAVE, FileAccess.WRITE); o.store_string(JSON.stringify(d)); o.close(); G.load_save(); ok(G.lvl("law") == 50 and G.lvl("tech") == 12, "old saves keep their levels", [G.lvl("law"), G.lvl("tech")])
 	G.save(); G.load_save(); ok(G.lvl("law") == 50, "and only move over once", G.lvl("law"))
+func t_ice() -> void: # strangers: nobody is asked about a sister they never mentioned, moods show, and every line has somewhere to go
+	w.start(false); await wait(.3); var bad := []; var ends := {}; var seen := {}
+	for k in Gab.SCENES: for e in Gab.SCENES[k]: ok(e.size() == 5 and e[4].size() >= 2 and Gab.TEMPER.chatty.has(e[1]), "scene " + k); for x in e[4]: ok(x.size() == 4 and Gab.TEMPER.chatty.has(x[1]), "answer in " + k, x)
+	for q in Gab.FINE + Gab.CLOSE: ok(SmallTalk.all().any(func(t): return t[0] == q), "still a question", q)
+	var ids := Cast.P.keys(); var n := 0
+	for r in 120:
+		G.s.known = {}; G.s.erase("said") if r % 9 == 0 else null; var q := {look = CastLooks.of(ids[r % ids.size()]), cast = ids[r % ids.size()] if r % 2 == 0 else "", chatted = false, nerve = .3, on = r % 3 == 0, k = "x"}
+		UI.heard = []; UI.asked = []; UI.auto = range(60).map(func(i): return (i * 7 + r * 5) % 5); await Folk.chat(q, w); UI.auto = []; var p: Dictionary = Folk.K().values()[0]; n += UI.heard.size(); seen[p.temper] = 1
+		var said := " ".join(UI.heard); for a in UI.asked: if (a.ends_with(" getting on?") or a.ends_with(" these days?")) and not Gab.spoken(p).any(func(id): return a.contains(Cast.first(id)) or said.contains(Cast.first(id))): bad.append([a, p.cast if p.has("cast") else ""])
+	ok(bad.is_empty(), "only asks after people they've mentioned", bad.slice(0, 4)); ok(seen.size() == 6, "all sorts of people", seen.keys()); print("LOG lines heard ", n)
+	for r in 4:
+		UI.heard = []; UI.asked = []; G.s.known = {}; UI.auto = [[0, 0, 0, 1, 0, 1, 0, 0, 0], [1, 1, 3, 0, 0, 0, 0, 0], [2, 0, 1, 0, 2, 0, 1], [3, 0, 0]][r] + range(30).map(func(_i): return 0); await Folk.chat({look = CastLooks.of(ids[r * 5]), cast = "" if r < 2 else ids[r * 5], chatted = false, nerve = .3, on = false, k = "x"}, w); UI.auto = []; print("LOG TALK ", r, " ", UI.heard)
+	UI.heard = null; UI.asked = null
 func t_ride() -> void: # the whole film of a bus journey, again and again, between stops all over town: nothing breaks, nothing piles up
 	await street(); var B := w.buses; B.whole = true; var n := B.stops.size(); var m0 := 0.0; var o0 := 0; var bad := []
 	for i in n: for j in n: if i != j: B.ride_way(i, j); if B.way.size() < 5 or B.cum[-1] < 8.0: bad.append([i, j, B.way.size()])
