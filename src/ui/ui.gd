@@ -12,6 +12,7 @@ const RING := [Color("7fc561"), Color("4a97e0"), Color("e0ae48"), Color("d0484f"
 var hud: CanvasLayer; var menus: CanvasLayer; var fx: CanvasLayer; var toasts: CanvasLayer
 var pad: Pad
 var toast_box: VBoxContainer
+var joy: Gamepad
 var depth := 0           # open menus; the pad sleeps while > 0
 var wipe: Wipe
 var auto := []           # scripted answers for automated tests
@@ -21,6 +22,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	hud = _layer(5); menus = _layer(10); toasts = _layer(15); fx = _layer(20)
 	pad = Pad.new(); pad.set_anchors_preset(Control.PRESET_FULL_RECT); hud.add_child(pad); hud.visible = false
+	joy = Gamepad.new(); joy.set_anchors_preset(Control.PRESET_FULL_RECT); fx.add_child(joy)
 	toast_box = VBoxContainer.new(); toasts.add_child(toast_box); toast_box.set_anchors_preset(Control.PRESET_CENTER_TOP); toast_box.position = Vector2(0, 86); toast_box.add_theme_constant_override("separation", 6); toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wipe = Wipe.new(); wipe.set_anchors_preset(Control.PRESET_FULL_RECT); wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE; fx.add_child(wipe)
 	xp = XpBar.new(); xp.set_anchors_preset(Control.PRESET_FULL_RECT); toasts.add_child(xp)
@@ -257,7 +259,14 @@ class TalkBox extends Control:
 		if shown >= full.length(): var b := absf(sin(t * 5)) * 6; draw_colored_polygon(PackedVector2Array([a + Vector2(w - 78, 122 + b), a + Vector2(w - 56, 122 + b), a + Vector2(w - 67, 136 + b)]), UI.ACID)
 
 var heard = null; var asked = null # tests listen in here
+## What people call whoever is playing. Only words said TO the player: never their own choices.
+const HERS := [["Good lad", "Good lass"], [", sir.", ", miss."], [", sir,", ", miss,"], [", sir?", ", miss?"], ["Sir, ", "Miss, "], ["young man", "young lady"], ["usual meals lad", "usual meals lass"], ["what an engine costs, boy.", "what an engine costs, girl."]]
+func to_you(s: String) -> String:
+	if not G.s.get("look") is Dictionary or int(G.s.look.get("sex", 0)) != 1: return s
+	for q in HERS: if s.contains(q[0]): s = s.replace(q[0], q[1])
+	return s
 func talk(nm: String, lines: Array, o := {}) -> int:
+	lines = lines.map(func(l): return to_you(l) if l is String else l)
 	if heard != null: heard.append_array(lines)
 	if asked != null: asked.append_array(o.get("choices", []).map(func(c): return c if c is String else c.t))
 	## Plays lines, then optional choices. Returns the choice index.
@@ -327,7 +336,7 @@ func unhush() -> void:
 	var l := waiting; waiting = []; for q in l: toast(q[0], q[1])
 func toast(t: String, c := ACID) -> void:
 	while toast_box.get_child_count() > 3: var q := toast_box.get_child(0); toast_box.remove_child(q); q.queue_free()
-	toast_box.add_child(ToastSlab.new(t, c)); toast_box.reset_size(); toast_box.position.x = (size().x - toast_box.size.x) * .5
+	toast_box.add_child(ToastSlab.new(to_you(t), c)); toast_box.reset_size(); toast_box.position.x = (size().x - toast_box.size.x) * .5
 
 func _xp(k: String, amt: int, up: bool) -> void:
 	xp.gain(k, amt, up)

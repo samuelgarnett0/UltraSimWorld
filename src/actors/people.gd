@@ -211,7 +211,8 @@ static func head(l: Dictionary) -> ArrayMesh: ## the close-up head, with every e
 
 static func _surface(am: ArrayMesh, p: Dictionary, V: PackedVector3Array, I: PackedInt32Array, lods := {}) -> void:
 	if I.is_empty(): I = PackedInt32Array([0, 0, 0]); lods = {}
-	for e in lods: if lods[e].is_empty(): lods[e] = I.slice(0, 3)
+	for e in lods.keys(): if lods[e].is_empty(): lods[e] = I.slice(0, 3)
+	for e in lods.keys(): if lods[e].size() >= I.size(): lods.erase(e) # no thinner than the real thing
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = p.N; a[Mesh.ARRAY_TEX_UV] = p.UV; a[Mesh.ARRAY_TEX_UV2] = p.UV2; a[Mesh.ARRAY_BONES] = p.B; a[Mesh.ARRAY_WEIGHTS] = p.W; a[Mesh.ARRAY_INDEX] = I
 	if p.has("C"): a[Mesh.ARRAY_COLOR] = p.C

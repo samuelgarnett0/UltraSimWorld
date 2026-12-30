@@ -125,6 +125,7 @@ func _line() -> float:
 
 func _input(e: InputEvent) -> void:
 	if UI.depth > 0 or not UI.hud.visible: return
+	if e is InputEventScreenTouch and e.index == Gamepad.FINGER: return
 	if e is InputEventScreenTouch:
 		if e.pressed:
 			for i in ctx.size(): if ctx_rect(i).grow(4).has_point(e.position): hit["ctx%d" % i] = true; tapped = str(ctx[i].label); tap_t = t; Au.play("tick"); return
@@ -222,9 +223,11 @@ func _draw() -> void:
 	if hint_t > 0: w = _w(UI.F_BOLD, hint, 21); var a := minf(1, hint_t); UI.bar(self, Rect2((s.x - w) * .5 - 26, s.y * .25 - 25, w + 60, 36), Color(0, 0, 0, .88 * a), 1, Color(UI.ACID, a)); _text(UI.F_BOLD, Vector2((s.x - w) * .5, s.y * .25), hint, 21, Color(UI.PAPER, a))
 	# controls
 	if stick_id >= 0: draw_circle(stick_o, 70, Color(0, 0, 0, .22)); draw_arc(stick_o, 70, 0, TAU, 48, Color(UI.PAPER, .55), 2.5, true); draw_circle(stick_o + (stick_p - stick_o).limit_length(62), 29, Color(0, 0, 0, .60)); draw_arc(stick_o + (stick_p - stick_o).limit_length(62), 29, 0, TAU, 36, UI.PAPER, 2.5, true)
+	var keys := Gamepad.names(mode) if Gamepad.on else {}
 	for b in buttons():
 		var on: bool = held.has(b[0]) or (b[0] == "sneak" and G.world.player.sneaking); var r: float = b[2] * (.94 if on else 1.0); var c: Vector2 = b[1]; draw_circle(c, r, UI.ACID if on else Color(.012, .016, .024, .72), true, -1, true); draw_arc(c, r - 1.0, 0, TAU, 56, UI.PAPER if not on else Color.BLACK, 2.6, true); Icons.put(self, b[3], c - Vector2(0, r * .13), r * .56, Color(.012, .016, .024) if on else UI.PAPER)
 		if b[0] == "run" and up("stamina") > .01: var sa := up("stamina"); draw_arc(c, r + 7.0, 0, TAU, 56, Color(0, 0, 0, .40 * sa), 6.0, true); draw_arc(c, r + 7.0, -PI * .5, -PI * .5 + TAU * clampf(G.s.stam / 100.0, 0.0, 1.0), 56, Color(UI.ACID if G.s.stam > 25 else UI.CORAL, sa), 4.0, true)
+		if Gamepad.on and keys.has(b[0]): Gamepad.badge(self, c + Vector2(r * .74, -r * .74), keys[b[0]], 11.0 * _k)
 		if b[4] == "": continue
 		var fs := int(clampf(b[2] * .38, 14.0 * _k, 19.0 * _k)); var lw := _w(UI.F_TITLE, b[4], fs); var lr := Rect2(c.x - lw * .5 - 9.0, c.y + r - fs * .92, lw + 18.0, fs + 5.0); UI.bar(self, lr, Color(.012, .016, .024), 1, Color(0, 0, 0, 0), .22); _text(UI.F_TITLE, Vector2(c.x - lw * .5 - 1.0, lr.end.y - 4.5), b[4], fs, UI.ACID if on else UI.PAPER)
 	_ctx_draw()

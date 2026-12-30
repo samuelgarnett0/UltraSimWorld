@@ -159,7 +159,7 @@ func quiet() -> bool: return slide >= 1.0 and absf(vel) < 4.0 and lit >= 1.0
 func _process(d: float) -> void:
 	t += d; if scr == null: return
 	var live := not quiet() or finger >= 0 or absf(hx - roundf(hx)) > .001
-	if slide < 1.0: slide = minf(1.0, slide + d * (4.6 if kind > 0 else 30.0))
+	if slide < 1.0: slide = minf(1.0, slide + d * (4.6 if kind > 0 and not Bills.saver() else 30.0))
 	if finger < 0 and page.has("y"):
 		var lim := _most(); if absf(vel) > 4.0: page.y += vel * d; vel *= exp(-d * 4.2)
 		if page.y < 0.0 or page.y > lim: page.y = lerpf(page.y, clampf(page.y, 0.0, lim), 1.0 - exp(-d * 16.0)); vel *= exp(-d * 14.0); live = true

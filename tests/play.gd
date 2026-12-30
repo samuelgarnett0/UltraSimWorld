@@ -1972,3 +1972,28 @@ func t_hung() -> void:
 	G.s.show = {}; Gig.state().fame = 90.0; Gig.state().by = {joke = 3.0}; var fans := 0; for i in 200: fans += int(Gig.known({}) in Gig.KNOWN.joke)
 	ok(fans > 80 and fans < 190, "famous: most people know him", fans); Gig.state().fame = 2.0; ok(Gig.known({}) == "", "unknown: nobody does")
 	var isl: Array = w.buses.stops.filter(func(q): return q.p.z > 800.0); ok(isl.size() >= 1, "the bus goes to the holiday park", w.buses.stops.map(func(q): return "%s %d" % [q.nm, q.p.z]))
+func _jb(b: int, up := true) -> void: # press a button on a controller, and let go
+	var e := InputEventJoypadButton.new(); e.button_index = b; e.pressed = true; Input.parse_input_event(e); await wait(.12)
+	if up: e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await wait(.12)
+func _ja(a: int, v: float) -> void: var e := InputEventJoypadMotion.new(); e.axis = a; e.axis_value = v; Input.parse_input_event(e)
+func t_joy() -> void: # the whole game with a controller and no fingers
+	await street(); G.s.goals = []; w.place(Vector3(-2, 0, 60)); await wait(.5); var a := w.player.global_position
+	_ja(1, -1.0); await wait(1.2); ok(Gamepad.on and w.player.global_position.distance_to(a) > 1.5, "the stick walks him", w.player.global_position - a); var v1 := Vector2(w.player.velocity.x, w.player.velocity.z).length()
+	_ja(5, 1.0); await wait(1.0); ok(Vector2(w.player.velocity.x, w.player.velocity.z).length() > v1 + .8, "the trigger runs"); _ja(5, 0.0); _ja(1, 0.0); await wait(.4); ok(Vector2(w.player.velocity.x, w.player.velocity.z).length() < .6, "and he stops", w.player.velocity)
+	var y0 := w.cam_yaw; _ja(2, 1.0); await wait(.5); _ja(2, 0.0); ok(absf(angle_difference(w.cam_yaw, y0)) > .3, "the other stick looks round"); await _jb(JOY_BUTTON_B); ok(w.player.sneaking, "B crouches"); await _jb(JOY_BUTTON_B)
+	var got := [-9]; var run := func(items: int) -> void: got[0] = -9; got[0] = await UI.menu("Test", range(items).map(func(i): return {t = "Choice %d" % i}))
+	run.call(6); await wait(.5); ok(UI.joy.on_what.has_area(), "starts on the first choice"); await _jb(JOY_BUTTON_DPAD_DOWN); await _jb(JOY_BUTTON_DPAD_DOWN); await _jb(JOY_BUTTON_A); await wait(.3); ok(got[0] == 2, "down, down, A", got[0])
+	run.call(14); await wait(.5); for i in 11: await _jb(JOY_BUTTON_DPAD_DOWN)
+	await _jb(JOY_BUTTON_A); await wait(.3); ok(got[0] == 11, "a long list scrolls along", got[0]); if got[0] == -9: await _jb(JOY_BUTTON_B)
+	run.call(3); await wait(.5); await _jb(JOY_BUTTON_B); await wait(.3); ok(got[0] == -1, "B goes back", got[0])
+	run.call(5); await wait(.5); _ja(1, 1.0); await wait(.25); _ja(1, 0.0); await wait(.1); await _jb(JOY_BUTTON_A); await wait(.3); ok(got[0] == 1, "the stick steps once", got[0])
+	for ph in [0, 3]: # both kinds of phone
+		G.s.phone = ph; G.s.batt = 100.0; await _jb(JOY_BUTTON_DPAD_UP); await wait(1.6); ok(UI.depth > 0 and Handset.on != null, "phone %d comes out" % ph); ok(UI.joy.on_what.has_area(), "with something chosen", UI.joy.on_what); await _jb(JOY_BUTTON_DPAD_DOWN); await _jb(JOY_BUTTON_A); await wait(.8); print("LOG page ", Handset.on.page.get("k", "") if Handset.on else "gone")
+		for i in 8: if UI.depth > 0: await _jb(JOY_BUTTON_B); await wait(.5)
+		ok(UI.depth == 0, "and goes away again", UI.depth)
+	for q: Ped in w.peds + w.cops + [w.dazza]: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
+	var P: Dictionary = w.town.places.library; G.s.min = 13 * 60.0; w.place(P.pos + P.out * 3.0); w.cam_yaw = atan2(P.out.x, P.out.z); await wait(.8); for q: Ped in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
+	w.aim.clear(); await wait(.12); await _jb(JOY_BUTTON_A); await wait(.4)
+	if w.inside == null and w.aim.going.is_empty(): await _jb(JOY_BUTTON_A)
+	await wait(5.0); await idle(); ok(w.in_key == "library", "A takes him through a door", w.in_key); if w.inside: await w.go_out(); await wait(.4)
+	var q: Ped = w.peds[0]; q.visible = true; q.global_position = w.player.global_position + Vector3(5, 0, 1); q.state = "fight"; _ja(4, 1.0); await wait(1.0); var to := q.global_position - w.player.global_position; ok(absf(angle_difference(w.cam_yaw, atan2(-to.x, -to.z))) < .5, "LT looks straight at whoever is after him", [w.cam_yaw, atan2(-to.x, -to.z)]); _ja(4, 0.0); q.state = "walk"

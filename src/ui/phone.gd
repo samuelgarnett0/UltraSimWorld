@@ -65,7 +65,7 @@ static func dead(w: World) -> void:
 static func battery() -> void:
 	while true:
 		var P := Bills.phone(); var left: float = Bills.batt() / 100.0 * float(P[4]) / (.42 if Bills.saver() else 1.0); var it := [{t = "BATTERY", right = Bills.charge_note(), bar = Bills.bars(), hot = UI.CORAL if Bills.batt() < 20 else Color("7fe0a0"), sub = "About %s left" % ("%d hours" % int(left) if left < 60 else "%d days" % int(left / 24.0)), off = true}]
-		if Bills.smart(): it.append({t = "BATTERY SAVER", sub = "Lasts more than twice as long. The map in the corner goes away and the screen dims", tick = Bills.saver()})
+		if Bills.smart(): it.append({t = "BATTERY SAVER", sub = "Lasts more than twice as long. The map in the corner goes away, the screen dims and nothing slides about", tick = Bills.saver()})
 		if G.s.inv.has("pbank"): it.append({t = "PLUG IN THE POWER BANK", sub = "%d%% left in it" % int(G.s.get("pbank", 0.0)), off = float(G.s.get("pbank", 0.0)) < 1.0})
 		var i := await UI.menu("Battery", it, {hue = UI.TEAL, sub = "%s. It charges by the bed while you sleep, if the electric's on." % P[0]}); if i < 0: return
 		if it[i].t == "BATTERY SAVER": G.s.saver = not Bills.saver(); Au.play("tick")

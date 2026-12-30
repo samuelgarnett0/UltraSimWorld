@@ -14,6 +14,7 @@ func _grid() -> Dictionary:
 	return {m = m, w = w, n = n, y = y, c = Vector2(w / n, h)}
 func _cell(i: int) -> Rect2: var g := _grid(); return Rect2(Vector2(g.m + (i % int(g.n)) * g.c.x, g.y + (i / int(g.n)) * g.c.y) + Vector2(3, 3), g.c - Vector2(6, 6))
 func _back() -> Rect2: return Rect2(size.x - UI.margin() - 118, 22, 118, 50)
+func spots() -> Array: return range(ks.size()).map(func(i): return _cell(i)) # for a controller
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.button_index == MOUSE_BUTTON_LEFT and e.pressed:
 		if _back().has_point(e.position): Au.play("back"); done.emit(); return

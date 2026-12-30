@@ -1125,3 +1125,11 @@ func s_styles(w: World) -> void: # every townsperson's hairstyle up close. KEY: 
 		for k in 50: await get_tree().process_frame; w._camera(.02)
 		im.append(await _snap()); h.queue_free()
 	_strip(im, 8, "styles" + K[0])
+
+func s_joy(w: World) -> void: # KEY: world | menu | phone | map, with a controller in hand
+	await street(w); Gamepad.on = true; var k := OS.get_environment("KEY"); draw(true)
+	match k:
+		"world": UI.hud.visible = true; w.live = true; for i in 40: await get_tree().process_frame
+		"menu": UI.menu("Kitchen", range(6).map(func(i): return {t = ["Fridge", "Hob", "Kettle", "Sink", "Cupboard", "Bin"][i], sub = "Something to do here"}), {}); for i in 70: await get_tree().process_frame
+		"phone": G.s.phone = 3; Phone.open(w.acts); for i in 90: await get_tree().process_frame
+	Gamepad.on = true; for i in 12: await get_tree().process_frame

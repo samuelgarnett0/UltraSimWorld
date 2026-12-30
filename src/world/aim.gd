@@ -21,7 +21,7 @@ func _pick(q: Node3D) -> void:
 	if on != q and on is Spot and is_instance_valid(on): on.queue_free()
 	on = q
 func door(q) -> bool: return q is Spot
-static func auto() -> bool: return G.settings.get("autoaim", false)
+static func auto() -> bool: return Gamepad.on or G.settings.get("autoaim", false)
 ## Every door from here that opens to somebody: [where he stands, which way it faces, name, line under it, is it a shop or a public place]
 func doors(far: float) -> Array:
 	var o := []; if w.inside: return o
