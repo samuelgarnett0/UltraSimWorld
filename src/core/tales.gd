@@ -263,7 +263,8 @@ func _meet(i: String, st: Dictionary, sk: String) -> void: ## they come and stan
 	for q: Ped in w.peds: if q.cast != "" and q.visible and q.cast in who_ and not q.has_meta("told") and not w.on_screen(q.global_position): w._place_ped(q, false) # nobody can be in two places at once
 	for n in who_.size():
 		var x := by(st.at, 0); var q := _spawn(who_[n], x.origin if n == 0 else _beside(sc[st.who], n), -x.basis.z, st.get("anim", ["idle", "idle2", "foldarms"][hash(who_[n]) % 3])); q.set_meta("told", true); sc[who_[n]] = q; scenes[sk] = sc
-	var g := gem.duplicate(); sc[st.who].add_child(g); g.position = Vector3(0, 2.2, 0); g.visible = true; sc[st.who].set_meta("tale", i); sc[st.who].set_meta("gem", g)
+	var g := gem.duplicate(); sc[st.who].add_child(g); g.position = Vector3(0, 2.2, 0); g.visible = true; if tracked() != i: g.scale = Vector3.ONE * .62; g.material_override = _quiet()
+	sc[st.who].set_meta("tale", i); sc[st.who].set_meta("gem", g)
 func _stage(i: String) -> void:
 	_live = key(i); id = i; var st: Dictionary = step_of(i) if on(i) else Yarns.Y[i].steps.a
 	match st.k:
@@ -281,6 +282,10 @@ func _stage(i: String) -> void:
 		"coax":
 			beast = Beast.make(st.animal, st.get("coat", "")); add_child(beast); _seat_beast(i, st)
 	_gem(st)
+static var _qm: StandardMaterial3D
+static func _quiet() -> StandardMaterial3D:
+	if _qm == null: _qm = StandardMaterial3D.new(); _qm.albedo_color = Color("bfeaf2"); _qm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	return _qm
 func _beside(a: Ped, n: int) -> Vector3:
 	for x in [1.0, -1.0, 1.6, -1.6, 2.2, -2.2]: var at: Vector3 = a.global_position + a.global_basis.x * x - a.global_basis.z * .25; at.y = Town.height(at.x, at.z); if _free(at) and not _taken(at): return at
 	return a.global_position + a.global_basis.x * (1.0 + n)
@@ -442,7 +447,7 @@ static func news() -> Array: ## what people are saying about how it all came out
 	return o
 func calls() -> Array: ## people near enough to see who'd like a word: for the little map
 	if w.inside: return []
-	var o := []; for i in Yarns.Y: if tracked() != i and (ready(i) or on(i)): var st: Dictionary = step_of(i) if on(i) else Yarns.Y[i].steps.a; if st.k == "see" and about(st) and not cooling(i): o.append(_pos(st.at))
+	var o := []; for i in Yarns.Y: if tracked() != i and (ready(i) and of(i).get("heard", false) or on(i)): var st: Dictionary = step_of(i) if on(i) else Yarns.Y[i].steps.a; if st.k == "see" and about(st) and not cooling(i): o.append(_pos(st.at))
 	return o
 
 # ------------------------------------------------------------ the page on the phone

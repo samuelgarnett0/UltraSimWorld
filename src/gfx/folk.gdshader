@@ -48,8 +48,13 @@ void fragment() {
 			c = mix(c, c * vec3(1.02, 0.80, 0.76), a.g * 0.9);
 			c = mix(c, c * vec3(0.93, 0.70, 0.66), a.b * 0.55); c = mix(c, lip.rgb, a.b * lipstick);
 			c = mix(c, c * vec3(0.72, 0.50, 0.42), smoothstep(0.25, 0.6, b.b) * freckles);
-			c = mix(c, mix(c * vec3(0.80, 0.79, 0.82), brow_col.rgb, 0.10), smoothstep(0.1, 0.9, b.g) * stubble * 0.75);
-			c = mix(c, deep, clamp(a.r * 0.85 + b.r * age * 0.62, 0.0, 1.0));
+			c = mix(c, mix(c * vec3(0.74, 0.62, 0.60), hair_col.rgb * vec3(0.9, 0.8, 0.8), 0.16), smoothstep(0.1, 0.9, b.g) * stubble * 0.62);
+			if (stubble > 0.0 && b.g > 0.1) { // each hair a short dab, once you are close enough to see them
+				vec2 g = vec2(UV.x * 2.0, UV.y * 1.05) * vec2(150.0, 78.0); g.x += floor(g.y) * 0.5; vec2 n = floor(g); vec2 h = fract(sin(vec2(dot(n, vec2(12.99, 78.23)), dot(n, vec2(39.34, 11.13)))) * 4375.5); vec2 q = (fract(g) - 0.5 - (h - 0.5) * 0.5) * vec2(1.0, 0.55); float w = fwidth(g.x);
+				c = mix(c, hair_col.rgb, smoothstep(0.17 + w * 0.6, 0.10, length(q)) * step(0.25, h.x) * smoothstep(0.15, 0.8, b.g) * stubble * 0.62 * smoothstep(0.9, 0.25, w));
+			}
+			float soft = age > 0.0 ? textureLod(marks, vec2(UV.x, UV.y * 0.5 + 0.5), 5.2).r : 0.0; // the hollow each line sits in
+			c = mix(c, c * vec3(0.84, 0.68, 0.64), clamp(soft * 7.0, 0.0, 0.85) * age); c = mix(c, deep, clamp(a.r * 0.85 + smoothstep(0.12, 0.55, b.r) * age * 0.80, 0.0, 1.0));
 			float ex = (UV.x - 0.25) * 0.447; // metres from the middle of the face; the eyes sit .0335 either side
 			if (bruise > 0.0) c = mix(c, vec3(0.28, 0.10, 0.30), bruise * 0.5 * smoothstep(0.030, 0.012, length(vec2(ex - 0.0335, (UV.y - 0.57) * 0.23))));
 			if (eyeshadow > 0.0) c = mix(c, shadow_col.rgb, eyeshadow * 0.50 * smoothstep(1.0, 0.25, length(vec2((abs(ex) - 0.0355) / 0.0200, (UV.y - 0.540) / 0.042)))); // on the lids
@@ -65,7 +70,7 @@ void fragment() {
 		} else { k = dot(wn, K) - 0.10; e = fwidth(k) * 0.8 + 0.012; }
 		if (part > 1.5) k = min(k, -0.2); float lit = smoothstep(-e, e, k), ed = smoothstep(-e * 2.0 - 0.012, 0.0, k) * (1.0 - smoothstep(0.0, e * 2.0 + 0.012, k)); em = rim(c, wn, K, nv, 1.0) * (part < 0.5 ? 0.20 : (part < 1.5 ? 0.30 : 0.0)); c = skin_flat(c, lit, ed * 0.55);
 	} else {
-		vec2 w = part == 5.0 ? clamp(eye_uv, vec2(UV.x < 0.5 ? 0.255 : 0.505, 0.005), vec2(UV.x < 0.5 ? 0.495 : 0.745, 0.245)) : UV; vec4 t = texture(eyes, w); if (t.a < 0.42 || (part == 4.0 && gape < 0.04)) discard;
+		vec2 w = part == 5.0 ? clamp(eye_uv, vec2(UV.x < 0.5 ? 0.255 : 0.505, 0.005), vec2(UV.x < 0.5 ? 0.495 : 0.745, 0.245)) : UV; vec4 t = texture(eyes, w); if (t.a < (part == 7.0 ? 0.42 / brow_t : 0.42) || (part == 4.0 && gape < 0.04)) discard;
 		if (blink > 0.5 && (part == 3.0 || part == 5.0)) discard;
 		c = t.rgb;
 		if (part == 5.0) { c = t.r < 0.6 ? mix(iris.rgb * iris.rgb * 0.10, iris.rgb, t.r / 0.6) : mix(iris.rgb, iris.rgb * 0.75 + vec3(0.36), (t.r - 0.6) / 0.4); c = mix(c, vec3(1.0), t.g); c *= 1.18; em = c * mix(0.06, 0.40, night); }

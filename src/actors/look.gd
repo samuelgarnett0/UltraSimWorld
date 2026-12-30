@@ -123,6 +123,7 @@ static func random(r: RandomNumberGenerator) -> Dictionary:
 	l.hair = _of(r, [1, 2, 2, 3, 3, 4, 5, 6, 13, 14, 14, 15, 16, 18, 18, 21] if l.sex == 0 else [5, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 12, 17, 19, 19, 20, 21])
 	l.hair_col = [0, 0, 1, 1, 2, 2, 3, 4, 5, 7][r.randi() % 10] if r.randf() < .93 else 11 + r.randi() % 5
 	if age > .84: l.old = true
+	if age > .5: l.years = clampf((age - .5) / .4, .15, 1.0)
 	if age > .74: l.hair_col = 9 + r.randi() % 2; l.hair = _of(r, [0, 1, 15, 18, 22, 22] if l.sex == 0 else [8, 10, 20, 23, 23, 23])
 	l.beard = [0, 0, 0, 0, 1, 1, 1, 2, 3, 3, 4][r.randi() % 11] if l.sex == 0 else 0
 	l.detail = [0, 0, 0, 1, 3][r.randi() % 5]

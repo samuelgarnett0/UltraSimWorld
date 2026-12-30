@@ -950,6 +950,8 @@ func t_motor() -> void: # petrol, servicing, MOT, and driving on to the forecour
 	ok(not Motors.run_(w, c, .02), "motor: runs dry"); c.speed = 0.0; await wait(.3); ok(w.ctx_acts.any(func(q): return q[1] == "stranded"), "motor: says so", w.ctx_acts.map(func(q): return q[0])); await act("stranded", null, [0]); ok(G.s.car.fuel > .2, "motor: gets help"); G.s.car.m = Motors.SERVICE - 1.0; c.speed = 20.0; for i in 10: Motors.run_(w, c, .02)
 	ok(G.s.car.get("broke", false), "motor: breaks down without a service"); c.speed = 0.0; w.leave_car(); G.s.cash = 500.0; G.s.car.mot = int(G.s.day) - 2; ok(Motors.mot_left() == -2, "motor: MOT ran out"); UI.auto = [0, 1, -1]; await Motors.workshop(w); ok(G.s.car.m == 0.0 and not G.s.car.has("broke") and Motors.mot_left() == 28, "motor: serviced and tested", G.s.car)
 
+func t_crouch() -> void: # down on his haunches as soon as it's pressed, standing still or not
+	await street(); UI.pad.hit["sneak"] = true; await wait(.6); ok(w.player.sneaking and w.player.h.cur == "sneak", "crouch: gets down", [w.player.sneaking, w.player.h.cur, w.player.busy]); UI.pad.move = Vector2(0, 1); await wait(.8); ok(w.player.h.cur == "sneak", "crouch: creeps", w.player.h.cur); UI.pad.move = Vector2.ZERO; await wait(.6); ok(w.player.h.cur == "sneak", "crouch: stays down", w.player.h.cur); w.player.sneaking = false; await wait(.4); ok(w.player.h.cur != "sneak", "crouch: back up")
 func t_yarns() -> void: # every story hangs together: every place is real, every step leads somewhere, and nobody can be left with nothing he can say
 	await street(); var T := w.tales
 	for i in Yarns.Y:

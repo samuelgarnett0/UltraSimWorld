@@ -1,6 +1,7 @@
 shader_type spatial;
 // Outfits, skin and hair. Every vertex names palette slots; garments add drawn detail from a mask sheet.
 render_mode cull_disabled, specular_disabled;
+uniform float capped = 0.0; // hair flattened under a hat catches no light
 #include "res://src/gfx/people.gdshaderinc"
 uniform vec4 pal[12] : source_color;
 uniform sampler2DArray cloth : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -87,7 +88,7 @@ void fragment() {
 		c *= mix(mix(vec3(0.46, 0.46, 0.60), vec3(0.62, 0.56, 0.62), l0), vec3(1.0), depth) * mix(mix(vec3(0.66, 0.66, 0.80), vec3(0.78, 0.72, 0.78), l0), vec3(1.14, 1.13, 1.10), smoothstep(0.30, 0.85, kk));
 		float fx = fwidth(x); float edge = fx * 0.8 + 0.015, fine = 1.0 - smoothstep(0.10, 0.45, fx); c *= 1.0 - 0.34 * smoothstep(0.80 - edge, 0.80 + edge, abs(x)) * fine;
 		float x0 = (h1(sid * 7.0) - 0.5) * 0.8, x1 = x0 + (sid < 0.5 ? 0.55 : -0.55); float w = 0.022 + fx * 0.6; float ln = max((1.0 - smoothstep(w, w * 2.0, abs(x - x0 * (1.0 - t * 0.5)))) * smoothstep(0.40, 0.52, t + h1(sid * 5.0) * 0.2) * step(0.45, h1(sid * 37.0)), (1.0 - smoothstep(w, w * 2.0, abs(x - x1))) * smoothstep(0.55, 0.65, t) * step(0.5, h1(sid * 13.0))); c *= 1.0 - 0.50 * ln * fine * step(t, 0.97) * solid;
-		float turn = dot(normalize(hn.xz + 1e-4), normalize(vw.xz + 1e-4)); float st = streaks(x, el, sid, 38.0 + (h1(sid * 3.0) - 0.5) * 12.0, 10.0) * step(0.40, h1(sid * 61.0)) * smoothstep(0.10, 0.65, turn) * smoothstep(0.62, 0.80, ao) * solid;
+		float turn = dot(normalize(hn.xz + 1e-4), normalize(vw.xz + 1e-4)); float st = streaks(x, el, sid, 38.0 + (h1(sid * 3.0) - 0.5) * 12.0, 10.0) * step(0.40, h1(sid * 61.0)) * smoothstep(0.10, 0.65, turn) * smoothstep(0.62, 0.80, ao) * solid * (1.0 - capped);
 		c = mix(c, min(c0 * 1.40 + mix(vec3(0.10, 0.14, 0.20), vec3(0.10, 0.09, 0.07), smoothstep(0.02, 0.35, l0)), vec3(0.98)) * (0.74 + 0.26 * kk), st * mix(0.75, 0.42, far)); if (curl > 0.5) { // a curl: round, darker to its edge, one drawn coil and a small crescent of light
 			vec2 q = UV; float r = length(q), g = fwidth(q.x) + fwidth(q.y); float fn = 1.0 - smoothstep(0.12, 0.40, g); float an = atan(q.y, q.x) + sid * 6.283; float turn_ = fract(an / 6.283); float rs = 0.16 + 0.62 * turn_; float lw = (0.030 + 0.045 * sin(turn_ * 3.14)) + g * 0.5; c = c0 * mix(0.95 + 0.10 * sid, 1.0, far) * mix(mix(0.46, 0.66, l0), 1.0, smoothstep(0.46, 0.86, ao)) * mix(0.72, 1.12, smoothstep(0.25, 0.80, kk));
 			c *= 1.0 - 0.42 * smoothstep(lw + g * 0.5, lw - g * 0.5, abs(r - rs)) * step(turn_, 0.94) * fn; float cr = smoothstep(0.10 + g, 0.10 - g, abs(r - 0.62)) * smoothstep(0.50, 0.75, dot(normalize(q + 1e-4), vec2(-0.45, -0.89))) * step(0.35, h1(sid * 13.0)) * smoothstep(0.45, 0.75, kk); c = mix(c, min(c0 * 1.35 + vec3(0.10, 0.11, 0.13), vec3(0.98)), cr * 0.55 * fn); }

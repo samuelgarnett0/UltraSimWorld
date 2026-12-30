@@ -955,3 +955,25 @@ func s_room(w: World) -> void: # KEY: the shop;camx,camy,camz,lookx,looky,lookz[
 
 ## Drawing on or off while a scene plays out (needs --fixed-fps). The view itself goes off too: the engine still draws a frame whenever something new has been uploaded, and a dog's lead is new every frame
 func draw(on: bool) -> void: RenderingServer.render_loop_enabled = on; RenderingServer.viewport_set_active(get_viewport().get_viewport_rid(), on)
+func s_tale(w: World) -> void: # somebody's story, part way through. KEY: story;step;hour;metres out;yaw to add[;menu|talk|near]
+	var q := OS.get_environment("KEY").split(";"); await street(w); G.s.day = 3; G.s.flags.tale_day = 3; G.s.min = float(q[2]) * 60.0; G.s.phone = 2; w.dates.next_call = 1e12; w.live = true; G.running = true; UI.hud.visible = true; var T := w.tales
+	if q[1] != "-": Tales.all()[q[0]] = {s = q[1], heard = true, cool = 0.0, got = [], end = "", day = 3, way = []}
+	Tales.track(q[0]); var st: Dictionary = Tales.step_of(q[0]) if q[1] != "-" else Yarns.Y[q[0]].steps.a; var p := T.spot_of(st.runs[0] if st.has("runs") else st.at); w.place(p.pos + p.out * float(q[3])); w.cam_yaw = atan2(p.out.x, p.out.z) + deg_to_rad(float(q[4])); w.player.rotation.y = w.cam_yaw
+	for i in 150: await get_tree().process_frame
+	var m := q[5] if q.size() > 5 else ""
+	if m == "talk":
+		var a: Ped = T.scenes[Tales.key(q[0]) if q[1] != "-" else "?" + q[0]][st.who]; w.place(a.global_position - a.global_basis.z * 1.5); w.player.rotation.y = a.rotation.y + PI
+		for i in 20: await get_tree().process_frame
+		w.acts.run("tale", ["see", q[0], st.who]); for i in 100: await get_tree().process_frame
+	elif m == "low": w.player.sneaking = true; for i in 40: await get_tree().process_frame
+	elif m == "menu": for z in ["marrow", "lamp", "purse"]: Tales.all()[z] = {s = "a" if z != "purse" else "won", heard = true, cool = 0.0, got = [], end = "" if z != "purse" else "won", day = 3, way = []}
+	if m == "menu": Tales.all()["donkeys"] = {heard = true}; Tales.all()["gammon"] = {heard = true}; Tales.open(w); for i in 50: await get_tree().process_frame
+func s_portraits(w: World) -> void: # the cast, head and shoulders. KEY: names
+	await street(w); UI.hud.visible = false; w.live = false; var ids := OS.get_environment("KEY").split(","); var im := []; w.place(Vector3(2.0, 0, 70)); G.s.min = 13 * 60.0
+	for q in w.peds: q.visible = false; q.state = "off"
+	for i in ids:
+		var h := Human.make(CastLooks.of(i), 1); w.add_child(h); h.global_position = Vector3(1.5, Town.height(1.5, 76), 76); h.rotation.y = 0.0; h.play("idle"); w.player.global_position = h.global_position + Vector3(4, 0, 4); Human.spoken = h
+		var y := h.global_position.y + 1.45 * h.scale.y; w.cam_hard = func(): return [Transform3D(Basis(), Vector3(1.78, y + .02, 74.6)).looking_at(Vector3(1.5, y - .02, 76)), 22.0]
+		for k in 50: await get_tree().process_frame; w._camera(.02)
+		im.append(await _snap()); h.queue_free()
+	_strip(im, 6, "portraits")

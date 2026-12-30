@@ -79,7 +79,7 @@ func _dress() -> void:
 	if mh: mh.mesh = People.head(look); mh.skin = mi.skin; mh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; _caster(People.caster(look), mi.skin)
 	for i in mi.mesh.get_surface_count(): mi.set_surface_override_material(i, face if lod > 0 and i == mi.mesh.get_surface_count() - 1 else body)
-	body.set_shader_parameter("pal", People.palette(look))
+	body.set_shader_parameter("pal", People.palette(look)); body.set_shader_parameter("capped", 1.0 if look.hat > 0 else 0.0)
 	for q in [["top_pat", "top_print"], ["leg_pat", "leg_print"]]: var pt: Array = look.get(q[0], [0, 1.0, "ffffff"]); body.set_shader_parameter(q[0], Vector2(pt[0], pt[1])); body.set_shader_parameter(q[1], Color(pt[2])) # [kind, size, colour]
 	_style_face(); _scale()
 
@@ -254,7 +254,7 @@ func _process(d: float) -> void:
 
 func _style_face() -> void:
 	var fem: bool = look.sex == 1; var hc := Look.hair_of(look); var sk := Look.skin_of(look); var old: float = 1.0 if look.get("old", false) else 0.0
-	var f := {skin = sk, iris = Color(Look.EYES[look.eye_col]), brow_col = hc.darkened(.34).lerp(Color("2a1f1c"), .25 if old == 0.0 else 0.0), hair_col = hc.darkened(.12), age = old,
+	var f := {skin = sk, iris = Color(Look.EYES[look.eye_col]), brow_col = hc.darkened(.34).lerp(Color("2a1f1c"), .25 if old == 0.0 else 0.0), hair_col = hc.darkened(.12), age = maxf(old * .85, float(look.get("years", 0.0))), brow_t = 1.0 if fem else 2.4,
 		freckles = 1.0 if look.detail == 1 else 0.0, scar = 1.0 if look.detail == 2 else 0.0, bruise = 1.0 if look.detail == 4 else 0.0, buzz = .85 if look.hair == 1 else 0.0,
 		flip = 1.0 if look.get("flip", false) else 0.0, stubble = 0.0 if fem else [0.0, 0.9, 0.35, 0.7, 0.2][look.beard], lipstick = [0.0, 0.75, 0.0, 0.85, 1.0][look.makeup], eyeshadow = [0.0, 0.0, 0.8, 0.9, 1.0][look.makeup],
 		shades = Vector2(look.hair + (24 if fem else 0) if look.hair > 1 and look.hat != 6 else -1, 48 + look.hat + (8 if fem else 0) if look.hat > 0 else -1), lip = [Color("a04048"), Color("b8434d"), Color("a04048"), Color("c4203c"), Color("2a1020")][look.makeup], shadow_col = [Color.BLACK, Color.BLACK, Color("8a4fa8"), Color("c06a4a"), Color("1a1020")][look.makeup]}

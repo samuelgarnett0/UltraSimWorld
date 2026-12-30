@@ -5,7 +5,7 @@ const L := {bev = [1, 23, 7, 0, 1, .6, .2], kit = [3, 21, 1, 0, 1, .2, .3], bery
 	jory = [2, 15, 10, 3, 0, .4, .6], tegen = [1, 9, 4, 0, 0, .3, .7], mickey = [2, 21, 3, 1, 0, .3, .5], arthur = [10, 18, 10, 3, 1, .5, .2], hugo = [2, 21, 5, 1, 0, .2, .6], cash = [1, 15, 9, 2, 0, .6, .3], rita = [10, 12, 8, 0, 1, .5, .1], dougie = [1, 22, 9, 1, 1, .6, .3],
 	deniz = [3, 3, 0, 3, 0, .3, .5], emre = [3, 1, 0, 1, 0, .35, .5], hasan = [3, 22, 10, 4, 1, .5, .2], shanice = [8, 12, 0, 0, 0, .35, .3], winston = [8, 1, 10, 3, 0, .4, .4], kwame = [8, 1, 0, 1, 0, .2, 1.0], maureen = [0, 23, 10, 0, 1, .5, .1], kerry = [1, 8, 5, 0, 0, .55, .2],
 	tyler = [0, 14, 4, 0, 0, .15, .2], vincent = [1, 1, 3, 4, 0, .85, .8], isla = [1, 11, 7, 0, 0, .3, .3], mo = [5, 18, 0, 3, 0, .6, .4], luca = [2, 4, 1, 1, 0, .3, .5], giulia = [2, 19, 1, 0, 0, .35, .2], rosa = [2, 23, 10, 0, 1, .55, .1], fern = [10, 10, 7, 0, 0, .3, .2],
-	naomi = [4, 12, 1, 0, 1, .3, .2], theo = [4, 21, 1, 1, 0, .2, .3], robyn = [1, 17, 12, 0, 0, .35, .6], ziggy = [1, 16, 9, 2, 1, .4, .2], jaz = [2, 17, 11, 0, 0, .25, .3], constance = [0, 8, 10, 0, 1, .35, .1], harriet = [0, 10, 3, 0, 0, .3, .2], georgina = [0, 21, 3, 0, 1, .4, .2],
+	naomi = [4, 12, 1, 0, 1, .3, .2], theo = [4, 2, 1, 1, 0, .2, .3], robyn = [1, 17, 12, 0, 0, .35, .6], ziggy = [1, 16, 9, 2, 1, .4, .2], jaz = [2, 17, 11, 0, 0, .25, .3], constance = [0, 8, 10, 0, 1, .35, .1], harriet = [0, 10, 3, 0, 0, .3, .2], georgina = [0, 21, 3, 0, 1, .4, .2],
 	colin = [1, 18, 9, 0, 1, .5, .2], ruth = [1, 19, 4, 0, 1, .35, .1], margaret = [1, 8, 3, 0, 1, .5, .5], desmond = [1, 15, 9, 0, 0, .75, .2], nell = [1, 20, 7, 0, 0, .25, .3], vane = [10, 15, 0, 0, 0, .15, .3], edwin = [1, 22, 10, 0, 1, .7, .1], leonard = [0, 18, 10, 4, 1, .45, .1],
 	ricky = [2, 15, 1, 2, 0, .55, .7], shell = [2, 7, 6, 0, 0, .3, .2], dean = [2, 1, 1, 1, 0, .7, .9], biscuit = [0, 1, 4, 0, 0, .1, .2], lorraine = [1, 23, 9, 0, 0, .7, .2], terry = [1, 22, 9, 4, 0, .65, .3], sheila = [1, 23, 6, 0, 1, .6, .1], frank = [1, 15, 10, 0, 1, .8, .3],
 	trevor = [1, 18, 3, 4, 0, .5, .1], agnieszka = [0, 10, 6, 0, 0, .35, .4], marek = [1, 1, 5, 3, 0, .45, .8], gale = [1, 20, 10, 0, 1, .5, .5], barry = [1, 22, 3, 4, 0, .8, .2], gita = [5, 8, 0, 0, 1, .4, .2], sanjay = [5, 18, 9, 4, 1, .5, .2], sandra = [2, 9, 6, 0, 0, .55, 1.0],
@@ -27,6 +27,7 @@ static func of(id: String) -> Dictionary:
 	var p: Array = Cast.P[id]; var q: Array = L.get(id, [1, 2, 2, 0, 0, .4, .3]); var r := RandomNumberGenerator.new(); r.seed = hash("cast" + id); var l := Look.default(); l.sex = int(p[1]); var age := int(p[2])
 	l.height = clampf(r.randf() * .8 + .1 + (.35 if id == "tom" else 0.0) - (.2 if age > 70 else 0.0), 0, 1); l.jaw = r.randf(); l.eyes = r.randi() % Look.EYE_N.size(); l.eye_col = r.randi() % 8; l.brow = r.randi() % 5; l.mouth = r.randf(); l.voice = r.randi() % 4; l.detail = [0, 0, 0, 1, 3][r.randi() % 5]; l.makeup = 0 if l.sex == 0 else r.randi() % 3
 	if age >= 60: l.old = true
+	if age >= 40: l.years = clampf((age - 34) / 32.0, 0.0, 1.0)
 	Look.dress(l, r, 0 if age < 32 else (1 if age < 58 else 2)); l.hat = 0
 	l.skin = q[0]; l.hair = q[1]; l.hair_col = q[2]; l.beard = q[3]; l.glasses = q[4]; l.weight = q[5]; l.muscle = q[6]
 	if WEAR.has(id): l.merge(Fitout.PLAIN, true); l.merge(WEAR[id], true)
