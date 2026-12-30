@@ -286,6 +286,7 @@ func _next_track(path: String) -> void:
 			if not (g[0] in s.goals) and (pass_n == 1 or g[1] == path or (path == "STORY" and g[1] == s.path)): s.track = g[0]; return
 	s.track = ""
 func goal(id: String) -> Array:
+	if id.begins_with("@"): return Tales.goal(id.substr(1))
 	for g in DB.GOALS: if g[0] == id: return g
 	return []
 

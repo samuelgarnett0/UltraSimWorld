@@ -57,6 +57,7 @@ func _do(act: String, d) -> void:
 		"cabin": await w.cabs.board()
 		"fixer": await w.fixer.talk()
 		"date": await w.dates.meet()
+		"tale": await w.tales.act(d)
 		"datebye": await w.dates.bye_line(d)
 		"statement": await w.row.statement()
 		"payoff": await w.row.payoff(d)

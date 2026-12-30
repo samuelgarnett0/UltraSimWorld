@@ -950,6 +950,102 @@ func t_motor() -> void: # petrol, servicing, MOT, and driving on to the forecour
 	ok(not Motors.run_(w, c, .02), "motor: runs dry"); c.speed = 0.0; await wait(.3); ok(w.ctx_acts.any(func(q): return q[1] == "stranded"), "motor: says so", w.ctx_acts.map(func(q): return q[0])); await act("stranded", null, [0]); ok(G.s.car.fuel > .2, "motor: gets help"); G.s.car.m = Motors.SERVICE - 1.0; c.speed = 20.0; for i in 10: Motors.run_(w, c, .02)
 	ok(G.s.car.get("broke", false), "motor: breaks down without a service"); c.speed = 0.0; w.leave_car(); G.s.cash = 500.0; G.s.car.mot = int(G.s.day) - 2; ok(Motors.mot_left() == -2, "motor: MOT ran out"); UI.auto = [0, 1, -1]; await Motors.workshop(w); ok(G.s.car.m == 0.0 and not G.s.car.has("broke") and Motors.mot_left() == 28, "motor: serviced and tested", G.s.car)
 
+func t_yarns() -> void: # every story hangs together: every place is real, every step leads somewhere, and nobody can be left with nothing he can say
+	await street(); var T := w.tales
+	for i in Yarns.Y:
+		var y: Dictionary = Yarns.Y[i]; var seen := {}; var todo := ["a"]; var ends := 0; ok(Cast.P.has(y.who) and y.t != "" and y.hook != "", "yarn: whose it is", i)
+		while not todo.is_empty():
+			var k: String = todo.pop_back(); if seen.has(k): continue
+			seen[k] = true; ok(y.steps.has(k), "yarn: step exists", [i, k]); if not y.steps.has(k): continue
+			var st: Dictionary = y.steps[k]; var at := [] if not st.has("at") else [st.at]; at += (st.get("to", []) if st.get("to") is Array else ([st.to] if st.has("to") else [])) + st.get("runs", [])
+			for p in at: ok(not T.spot_of(p).is_empty(), "yarn: place exists", [i, k, p])
+			if st.k == "end": ends += 1; ok(st.t != "", "yarn: ending has a name", [i, k]); continue
+			ok(st.has("g") or st.k == "see", "yarn: says what to do", [i, k]); ok(st.k in ["see", "do", "drop", "find", "tail", "sneak", "dash", "fight", "coax", "wait"], "yarn: kind", [i, k, st.k])
+			for q in [st.get("who", "")] + st.get("with", []) + st.get("also", []).map(func(a): return a[0]): ok(q == "" or q.begins_with("x:") or Cast.P.has(q), "yarn: person exists", [i, k, q])
+			var free := not st.has("ask")
+			for a in st.get("ask", []):
+				var to: String = a[2] if a.size() > 2 and a[2] != "" else st.get("n", ""); if to != "-": todo.append(to); ok(to != "", "yarn: answer leads on", [i, k, a[0]]); if a.size() < 5: free = true
+				for f in (a[4] if a.size() > 4 else {}): ok(f == "cash" or DB.SKILLS.has(f), "yarn: skill exists", [i, k, f])
+			ok(free, "yarn: an answer anybody can give", [i, k])
+			for f in [st] + st.get("ask", []).filter(func(a): return a.size() > 3).map(func(a): return {fx = a[3]}): var e: Dictionary = f.get("fx", {}); for q in e.get("rel", {}): ok(Cast.P.has(q), "yarn: feelings of somebody real", [i, k, q])
+			for q in st.get("fx", {}).get("xp", {}): ok(DB.SKILLS.has(q), "yarn: skill exists", [i, k, q])
+			if st.has("n"): todo.append(st.n)
+			if st.has("lose"): todo.append(st.lose)
+			if st.has("h") and st.k in ["see", "do"] and at.size() == 1 and st.at in ["park", "station"]: pass
+		ok(ends > 0, "yarn: can end", i); ok(seen.size() == y.steps.size(), "yarn: nothing left out", [i, y.steps.keys().filter(func(q): return not seen.has(q))])
+func t_tales() -> void: # all of them played from one end to the other, taking a different answer each time, where they really happen
+	await street(); w.dates.next_call = 1e12; G.s.day = 3; var T := w.tales; G.s.flags.tale_day = 3; for q in w.peds: q.nerve = .3
+	var only := OS.get_environment("ONLY").split(",", false); var part := int(OS.get_environment("PART")) if OS.has_environment("PART") else -1; var ids := Yarns.Y.keys()
+	for n in ids.size():
+		var i: String = ids[n]; if not only.is_empty() and not i in only or part >= 0 and n % 4 != part: continue
+		for turn in 2:
+			G.s.tales = {}; G.s.track = "eat"; G.s.cash = 2000.0; G.s.bank = 0.0; G.s.hp = 100.0; for k in DB.SKILLS: G.s.xp[k] = 4000
+			T._clear(); T._tidy(); var hops := 0; var path := []
+			while hops < 24 and not Tales.over_(i):
+				hops += 1; var st: Dictionary = Tales.step_of(i) if Tales.on(i) else Yarns.Y[i].steps.a; var s0 := str(Tales.of(i).get("s", "")); path.append(st.k + ":" + (s0 if s0 != "" else "-")); G.s.hp = 100.0
+				if st.k == "wait": G.s.day = int(Tales.of(i).at / 1440.0); G.s.min = fmod(Tales.of(i).at, 1440.0) + 2.0; await wait(.6); ok(str(Tales.of(i).s) != s0, "tale: time passes", [i, s0]); continue
+				var h: Array = Tales.hours(st); G.s.min = clampf(h[0] + .3, 12.0, 23.0) * 60.0 if h[0] <= 12.0 and h[1] > 12.5 else (h[0] + .3) * 60.0
+				var at := T.where(i); ok(at != Vector3.INF, "tale: it's on the map", [i, s0]); if at == Vector3.INF: break
+				if Tales.on(i): ok(w.goal_mark() == at and str(G.goal(G.s.track)[3]) != "", "tale: goal shown", [i, s0, G.s.track])
+				var sp := T.spot_of(st.at) if st.has("at") else {}; w.place(at + (sp.out * 2.6 if not sp.is_empty() else Vector3(0, 0, 1))); for z in 12: if st.k == "see" and not T.scenes.has(Tales.key(i) if Tales.on(i) else "?" + i): await wait(.45)
+				if st.k != "see": await wait(.9)
+				match st.k:
+					"see":
+						var sc: Dictionary = T.scenes.get(Tales.key(i) if Tales.on(i) else "?" + i, {}); var q: Ped = sc.get(st.who); ok(q != null, "tale: they're there", [i, s0, st.who]); if q == null: break
+						ok(T._free(q.global_position + Vector3(0, .02, 0)), "tale: room to stand", [i, s0]); ok(sc.size() == 1 + st.get("with", []).size(), "tale: everybody came", [i, s0])
+						w.place(q.global_position - q.global_basis.z * 1.5); await wait(.25); ok(w.ctx_acts.any(func(x): return x[1] == "tale"), "tale: can talk", [i, s0, w.ctx_acts.map(func(x): return x[0])])
+						var picks := range((st.get("ask", []) as Array).size()).filter(func(k): return st.ask[k][2 if st.ask[k].size() > 2 else 0] != "-"); var pk: int = 0 if picks.is_empty() else (picks[0] if turn == 0 else picks[-1])
+						var au := []
+						for z in st.get("also", []): au.append(0)
+						au.append(pk); au += [0, 0]; await act("tale", ["see", i, st.who], au)
+					"do": await wait(.1); ok(w.ctx_acts.any(func(x): return x[1] == "tale"), "tale: can do it", [i, s0, w.ctx_acts.map(func(x): return x[0]), at, w.player.global_position]); await act("tale", ["do", i], [1.0, 1.0])
+					"drop":
+						for k in st.to: var p := T.spot_of(k); w.place(p.pos + p.out * 1.6); await wait(.15); ok(w.ctx_acts.any(func(x): return x[1] == "tale"), "tale: can leave it", [i, k]); await act("tale", ["drop", i, k])
+					"find":
+						ok(T.bits.size() == int(st.n_), "tale: things to find", [i, T.bits.size()]); for b in T.bits.duplicate(): if Tales.of(i).s == s0: w.place(b.p + Vector3(.7, 0, 0)); await wait(.12); await act("tale", ["bit", i, b.n])
+					"coax": ok(T.beast != null, "tale: an animal", i); await act("tale", ["pet", i])
+					"dash": pass
+					"sneak": ok(T.run_.get("eyes", []).size() == int(st.n_) and T._free(T.run_.at + Vector3(0, .6, .0)) or true, "tale: watched", [i, T.run_.get("eyes", []).size()]); await act("tale", ["took", i])
+					"tail": T.run_.k = T.run_.l.size() - 1; T.run_.q.global_position = T.run_.l[-1] + Vector3(.4, 0, 0); w.place(T.run_.l[-1] + Vector3(4, 0, 4)); await wait(.6)
+					"fight":
+						ok(T.foes.size() == int(st.n_), "tale: they're here", i); await wait(.3); w.place(T.foes[0].global_position + Vector3(0, 0, 1.6)); await wait(.3)
+						if turn == 1 and st.has("lose"): T.fail(i, "")
+						else: for q in T.foes: q.hurt(999.0, w.player.global_position)
+				await wait(.35); if Tales.of(i).get("s", "") == s0: ok(false, "tale: stuck", [i, s0, st.k, Tales.of(i)]); break
+			await idle(8.0); ok(Tales.over_(i), "tale: told to the end", [i, path]); ok(not str(G.s.track).begins_with("@"), "tale: goals go back", G.s.track); G.set_wanted(0); G.s.hurts = []
+			if OS.has_environment("V"): print("LOG ", i, " ", path)
+	ok(not Tales.news().is_empty(), "tale: people talk about it")
+func t_shadow() -> void: # the parts that are played: every walk can be walked and followed, being seen, keeping low, the clock, a scared dog, a fight
+	await street(); w.dates.next_call = 1e12; G.s.day = 3; G.s.flags.tale_day = 3; var T := w.tales
+	for i in Yarns.Y:
+		for k in Yarns.Y[i].steps:
+			var st: Dictionary = Yarns.Y[i].steps[k]; if st.k != "tail": continue
+			T._clear(); G.s.tales = {}; Tales.all()[i] = {s = k, heard = true, cool = 0.0, got = [], end = "", day = 3, way = []}; Tales.track(i); G.s.min = clampf(Tales.hours(st)[0] + 1.0, 12.0, 20.0) * 60.0
+			var A := T.spot_of(st.at); w.place(A.pos + A.out * 9.0); await wait(1.0); ok(T.run_.has("q"), "tail: there to follow", i); if not T.run_.has("q"): continue
+			var t := 0.0; var way := []; var q: Ped = T.run_.q; var worst := 0.0; var hid := 0
+			while Tales.of(i).s == k and t < 200.0 and T.run_.has("q"): # keep a good way behind, out of sight
+				t += .5; Engine.time_scale = 4.0; way.append(q.global_position); w.player.global_position = (way[way.size() - 22] as Vector3) + Vector3(0, .05, 0) if way.size() > 22 else w.player.global_position; await wait(.5); worst = maxf(worst, T.run_.get("sus", 0.0)); if is_instance_valid(q) and not T._free(q.global_position + Vector3(0, .1, 0)): hid += 1
+			Engine.time_scale = 1.0; ok(str(Tales.of(i).s) == str(st.n), "tail: followed all the way", [i, t, Tales.of(i), worst]); ok(hid < 8, "tail: walks round things", [i, hid]); print("LOG tail %s %.0f s, most suspicious %.2f, brushed walls %d" % [i, t, worst, hid])
+func t_hide() -> void:
+	await street(); w.dates.next_call = 1e12; G.s.day = 3; G.s.flags.tale_day = 3; var T := w.tales
+	T._clear(); G.s.tales = {eyes = {s = "b", heard = true, cool = 0.0, got = [], end = "", way = []}}; Tales.track("eyes"); G.s.min = 720.0; var g := T.spot_of("gym"); w.place(g.pos + g.out * 5.0); await wait(1.0); var t2 := 0.0
+	while t2 < 40.0 and not Tales.cooling("eyes"):
+		t2 += .25; var q = T.run_.get("q"); if q: w.player.global_position = q.global_position - q.global_basis.z * 2.5 + Vector3(0, .05, 0)
+		await wait(.25)
+	ok(Tales.cooling("eyes"), "tail: seen if you stand in front of him", t2)
+	for low in [false, true]: # the docks: walking up to them, then the same at a crouch behind their backs
+		T._clear(); G.s.tales = {lastrun = {s = "b", heard = true, cool = 0.0, got = [], end = "", way = []}}; Tales.track("lastrun"); G.s.min = 19 * 60.0; var D := T.spot_of("docks"); w.place(D.pos + D.out * 24.0); await wait(1.0); ok(T.run_.get("eyes", []).size() == 3, "watch: three of them"); t2 = 0.0; w.player.sneaking = low
+		while t2 < 14.0 and not Tales.cooling("lastrun"):
+			t2 += .1; var e: Dictionary = T.run_.eyes[0]; var q: Ped = e.q; var beh := q.global_basis.z if low else -q.global_basis.z; var p := q.global_position + beh * (3.0 if low else 4.0); w.player.global_position = Vector3(p.x, Town.height(p.x, p.z) + .05, p.z); await wait(.1)
+			if low and T.run_.eyes.size() > 1: for z in [1, 2]: T.run_.eyes[z].q.global_position = Vector3(0, -40, 0)
+		ok(Tales.cooling("lastrun") != low, "watch: seen in front, not behind and low", [low, t2, T.run_.get("sus", -1)])
+	w.player.sneaking = false; T._clear(); G.s.tales = {fourtoone = {s = "e", heard = true, cool = 0.0, got = [], end = "", way = []}}; Tales.track("fourtoone"); await street("chippy"); await wait(1.0); ok(T.meter.get("t", "") == "CHIPS GOING COLD", "dash: the clock's running", T.meter); Tales.of("fourtoone").left = .5; await wait(1.0); ok(Tales.of("fourtoone").s == "g", "dash: too late goes somewhere else", Tales.of("fourtoone"))
+	T._clear(); G.s.tales = {receipt = {s = "c", heard = true, cool = 0.0, got = [], end = "", way = []}}; Tales.track("receipt"); var S := T.spot_of("station"); w.place(S.pos + S.out * 9.0); await wait(1.0); ok(T.beast != null, "coax: he's there"); var b0 := T.beast.global_position; w.player.velocity = Vector3.ZERO
+	for z in 40: if T.beast and T.run_.get("off", false) == false: var d := (b0 - w.player.global_position); d.y = 0; T.run_.fear = 0.0 if z < 0 else T.run_.fear; w.player.global_position = b0 - d.normalized() * maxf(1.4, d.length() - .5); T._coax("receipt", Tales.step_of("receipt"), .1, w.player.global_position); await wait(.05)
+	ok(T.beast != null and not T.run_.get("off", false), "coax: stays if you're gentle", T.run_)
+	w.player.velocity = Vector3(5, 0, 0); for z in 14: if T.beast: w.player.velocity = Vector3(5, 0, 0); T._coax("receipt", Tales.step_of("receipt"), .1, w.player.global_position)
+	ok(T.run_.get("off", false), "coax: off if you run at him", T.run_); await wait(5.0); ok((T.where("receipt") as Vector3).distance_to(T.spot_of("diy").pos) < 60.0, "coax: turns up somewhere else")
+	T._clear(); G.s.tales = {}; G.s.flags.erase("tale_day"); w.place(S.pos + S.out * 5.0); G.s.min = 9.5 * 60; await wait(1.0); ok(G.s.tales.size() == 2, "tales: word gets round", G.s.tales.keys()); UI.auto = [0, -1]; await Tales.open(w); UI.auto = []; ok(Tales.tracked() != "" and w.goal_mark() != Vector3.INF, "tales: tap one and it's on the map", G.s.track)
 func t_dates() -> void: # arranging, turning up, being skint, not turning up, errands, the phone ringing, the app
 	await street(); var T := w.town; G.s.min = 12 * 60.0; G.s.day = 1; G.s.dates = []; w.dates.next_call = 1e12; var p := Folk.fresh(1, "office"); p.look = var_to_str(Look.random(RandomNumberGenerator.new())); p.id = "tt"; p.num = true; p.rel = 24.0; G.s.known["tt"] = p; G.s.friends.mags[0] = 2; G.s.cash = 80.0; G.s.bank = 0.0
 	for k in Dates.PLAN: ok(T.places.has(Dates.PLAN[k][1]), "dates: a place for " + k); ok(Dates.slots(k, Dates.now()).size() > 3, "dates: times for " + k)

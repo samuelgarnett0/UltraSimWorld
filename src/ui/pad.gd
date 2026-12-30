@@ -187,7 +187,7 @@ func _draw() -> void:
 	var base := _line(); var tx := ""; var w := 0.0; var e := 0.0; var off := 0.0; if G.settings.get("compass", false) and not G.world.inside: Radar.line(self, G.world, s)
 	var g: Array = G.goal(G.s.track); e = up("goal")
 	if not g.is_empty() and e > .01:
-		var head := "WORK" if g[0] in ["shift1", "clockout"] or g[1] == "MONEY" else "NEXT"; var nm: String = str(g[2]) + (" (%s/hr)" % G.gbp(DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][1]) if g[0] in ["shift1", "clockout"] and G.s.job.id != "" else "")
+		var head := "WORK" if g[0] in ["shift1", "clockout"] or g[1] == "MONEY" else (str(Cast.P[Yarns.Y[g[0].substr(1)].who][0]).to_upper() if g[1] == "TALE" else "NEXT"); var nm: String = str(g[2]) + (" (%s/hr)" % G.gbp(DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][1]) if g[0] in ["shift1", "clockout"] and G.s.job.id != "" else "")
 		w = _w(UI.F_BOLD, nm, 20); var room := minf(330.0, s.x * .30); var ln := PackedStringArray(); var cur := ""
 		for wd in g[3].split(" "):
 			if cur != "" and _w(UI.F_BODY, cur + " " + wd, 17) > room: ln.append(cur); cur = wd
@@ -196,6 +196,11 @@ func _draw() -> void:
 		off = (1.0 - e) * (tl + maxf(w, lw) + 90.0); var dn := base + 12.0 - 76.0; var o := Vector2(-off, dn); UI.bar(self, Rect2(o + Vector2(0, 76), Vector2(tl + _w(UI.F_BOLD, head, 16) + 18, 23)), blk, 1); _text(UI.F_BOLD, o + Vector2(tl, 93), head, 16, UI.ACID)
 		UI.bar(self, Rect2(o + Vector2(0, 133), Vector2(tl + lw + 50, 14 + ln.size() * 21)), Color(.03, .04, .05, .60), 1, Color(0, 0, 0, 0), .22); UI.bar(self, Rect2(o + Vector2(0, 98), Vector2(tl + w + 22, 34)), blk, 1, UI.ACID); _text(UI.F_BOLD, o + Vector2(tl, 122), nm, 20)
 		draw_rect(Rect2(o + Vector2(tl + 1, 146), Vector2(11, 11)), UI.PAPER, false, 1.4); for i in ln.size(): _text(UI.F_BODY, o + Vector2(tl + 21, 158 + i * 21), ln[i], 17)
+	var mt: Dictionary = G.world.tales.meter if G.world.tales and not G.world.inside else {}
+	if not mt.is_empty(): # following somebody, keeping low, running out of time
+		var mw := 250.0; var mx := s.x * .5 - mw * .5; var hu: Color = UI.CORAL if mt.bad else Tales.GOLD; UI.bar(self, Rect2(mx, 20, mw, 50), blk, 1, hu); _text(UI.F_BOLD, Vector2(mx + 20, 41), mt.t, 17, hu if mt.bad and int(t * 5) % 2 == 0 else UI.PAPER)
+		if mt.s != "": _text(UI.F_BOLD, Vector2(mx + mw - 18 - _w(UI.F_BOLD, mt.s, 17), 41), mt.s, 17, UI.PAPER)
+		draw_rect(Rect2(mx + 18, 51, mw - 36, 7), Color(1, 1, 1, .16)); draw_rect(Rect2(mx + 18, 51, (mw - 36) * clampf(mt.v, 0, 1), 7), hu)
 	# right-hand side: money in a shop or as it changes, police interest, and anything that is going wrong
 	var x := s.x - m - 64.0; var ry := 26.0
 	e = up("stars")

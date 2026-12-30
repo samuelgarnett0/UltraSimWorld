@@ -7,7 +7,7 @@ static func open(a: Acts) -> void:
 	while true:
 		var smart: bool = int(G.s.phone) > 0; var kn := 0
 		for k in G.s.known: kn += int(G.s.known[k].look != "")
-		var it := [{t = "STATS", sub = "Mood: %s" % G.mood_word().capitalize()}, {t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "TAXI", sub = "Harbour Cars"}, {t = "BAG", sub = "What's in your pockets"}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "WORK", sub = "Job, course, and your record"}]
+		var it := [{t = "STATS", sub = "Mood: %s" % G.mood_word().capitalize()}, {t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "STORIES", sub = "%d on the go" % Tales.going().size() if not Tales.going().is_empty() else "Other people's"}, {t = "TAXI", sub = "Harbour Cars"}, {t = "BAG", sub = "What's in your pockets"}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "WORK", sub = "Job, course, and your record"}]
 		if not Dates.all().is_empty(): it.insert(3, {t = "PLANS", sub = "%d in the diary" % Dates.all().size()})
 		it.append({t = "FROM HOME", sub = "Start something at your kitchen table" if Side.all().is_empty() else "%d jobs waiting" % Side.jobs().size()})
 		if Row.can_claim(): it.insert(3, {t = "INJURY LINE", sub = "Been knocked down? Claim"})
@@ -27,6 +27,7 @@ static func open(a: Acts) -> void:
 			"INJURY LINE": await w.row.claim()
 			"TAXI": if await w.cabs.ring(): break
 			"GOALS": await goals()
+			"STORIES": await Tales.open(w)
 			"SKILLS": await skills()
 			"BAG": await bag(a)
 			"WORK": await record()

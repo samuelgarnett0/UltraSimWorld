@@ -117,6 +117,7 @@ static func chat(q, w: World) -> String: ## q is somebody in the street, or the 
 	if p.rel < -14:
 		o.mood = -1.0; await UI.talk(nm.call(), [["I've got nothing to say to you.", "You've got a nerve.", "Keep walking."].pick_random()], o); return "fight" if p.rel < -40 and randf() < .5 else "walk"
 	var hello: String = SmallTalk.pick(SmallTalk.AGAIN, "again") if known_ and p.rel >= 5 and randf() < .6 else SmallTalk.pick(kd.open, "open" + str(p.get("cast", p.kind))); if known_ and randf() < .2 and not cast: hello = Banter.hello(w)
+	var nw := Tales.news(); if not nw.is_empty() and randf() < .22: hello = SmallTalk.pick(nw, "tales")
 	if known_ and p.has("scene") and Gab.AGAIN.has(p.scene) and randf() < .6: hello = SmallTalk.pick(Gab.AGAIN[p.scene], "ag" + str(p.scene)); p.erase("scene")
 	if int(p.get("sour", -99)) > int(G.s.day) - 4 and int(p.get("sour", -99)) < int(G.s.day) and p.rel < 5: hello = Gab.SOUR.pick_random(); p.erase("sour"); o.feel = "angry"
 	if again > 0: hello = SmallTalk.pick(Gab.BACK if p.rel >= 0 else Gab.SOUR, "back"); p.last = maxi(int(p.last), 0) if p.last < 0 and p.rel >= 5 else p.last

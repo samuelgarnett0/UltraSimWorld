@@ -4,7 +4,7 @@ extends Node3D
 
 const IN := Vector3(0, 400, 0)
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
-var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var harm: Harm; var row: Row; var hunt := Hunt.new(self); var turf := Turf.new(self); var bust_by: Ped; var cam_hard := Callable(); var dazza: Ped
+var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var tales: Tales; var harm: Harm; var row: Row; var hunt := Hunt.new(self); var turf := Turf.new(self); var bust_by: Ped; var cam_hard := Callable(); var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var raid: Raid; var rides: Rides; var chained: Chained; var aim := Aim.new()
 var gulls: Gulls
 var life: Life
@@ -35,7 +35,7 @@ func populate(step := Callable()) -> void:
 	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 1.6, 0, fp.z - 6); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
 	for i in [6, 9, 12][G.settings.quality]:
 		var c := Car.make(["hatch", "city", "saloon", "estate", "suv", "van", "estate", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
-	parking = Parking.new(); add_child(parking); parking.setup(self); Dealers.scan(self); chained = Chained.new(); add_child(chained); chained.setup(self); trains = Trains.new(); add_child(trains); trains.setup(self); buses = Buses.new(); add_child(buses); buses.setup(self); cabs = Cabs.new(); add_child(cabs); cabs.setup(self); fixer = Fixer.new(); add_child(fixer); fixer.setup(self); dates = Dates.new(); add_child(dates); dates.setup(self); harm = Harm.new(); add_child(harm); harm.setup(self); row = Row.new(); add_child(row); row.setup(self)
+	parking = Parking.new(); add_child(parking); parking.setup(self); Dealers.scan(self); chained = Chained.new(); add_child(chained); chained.setup(self); trains = Trains.new(); add_child(trains); trains.setup(self); buses = Buses.new(); add_child(buses); buses.setup(self); cabs = Cabs.new(); add_child(cabs); cabs.setup(self); fixer = Fixer.new(); add_child(fixer); fixer.setup(self); dates = Dates.new(); add_child(dates); dates.setup(self); tales = Tales.new(); add_child(tales); tales.setup(self); harm = Harm.new(); add_child(harm); harm.setup(self); row = Row.new(); add_child(row); row.setup(self)
 	for i in 3: var c := Car.make("police"); add_child(c); pcars.append(c); c.town = town; c.mode = "off"; c.visible = false; c.global_position = Vector3(0, -160, i * 9)
 	refresh_car()
 
@@ -72,6 +72,7 @@ func own_mark() -> Vector3:
 func goal_mark() -> Vector3:
 	if not Row.today().is_empty(): return town.places.law.pos # court comes first
 	var dm := Dates.mark(self); if dm != Vector3.INF: return dm # somebody is waiting for him
+	var tm := Tales.mark(self); if tm != Vector3.INF: return tm
 	var g: Array = G.goal(G.s.track); if g.is_empty() or g[4] == "": return Vector3.INF
 	return nearest_shop("news") if g[4] == "news" else town.places[g[4]].pos
 func to_goal() -> bool: return G.s.flags.get("gps", "") == "goal" or not G.s.flags.has("wp") # which of the two the route line leads to
@@ -122,7 +123,7 @@ func _process(dt: float) -> void:
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
 	dn.follow(dt, G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
 	dates.beside(dt)
-	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); Dealers.tick(self, dt); chained.tick(dt, outside_pos()); Dealers.weekly(self); a = _took("parking", a); trains.tick(dt, outside_pos()); a = _took("trains", a); buses.tick(dt, outside_pos()); cabs.tick(dt, outside_pos()); fixer.tick(outside_pos()); dates.tick(dt); a = _took("buses", a)
+	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); Dealers.tick(self, dt); chained.tick(dt, outside_pos()); Dealers.weekly(self); a = _took("parking", a); trains.tick(dt, outside_pos()); a = _took("trains", a); buses.tick(dt, outside_pos()); cabs.tick(dt, outside_pos()); fixer.tick(outside_pos()); dates.tick(dt); tales.tick(dt); tales.clock(dt); a = _took("buses", a)
 	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)
@@ -546,7 +547,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; town.visible = false; dn.indoor = true
-	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, buses, cabs, fixer, dates]]: for q in a: if q: q.visible = false
+	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, buses, cabs, fixer, dates, tales]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	var sl: Dictionary = inside.sill() if burg and who >= 0 and town.buildings[who].has("back") else {}; in_place = pl.duplicate()
 	if not sl.is_empty(): inside.pts.append({pos = sl.stand, label = "CLIMB OUT", act = "exitwin", r = .85, room = sl.room}); in_place.sill = sl # both ways out always work
@@ -596,7 +597,7 @@ func go_out(win := false) -> void:
 	fill_streets()
 	for c in cars: c.visible = c.mode != "off"
 	for c in parked: c.visible = true
-	parking.visible = true; trains.visible = true; buses.visible = true; cabs.visible = true; fixer.visible = true; dates.visible = true
+	parking.visible = true; trains.visible = true; buses.visible = true; cabs.visible = true; fixer.visible = true; dates.visible = true; tales.visible = true
 	refresh(); var out_ := player.global_position; player.global_position = out_ - o * .5; UI.open_wipe(.34); await steps(out_, .36); busyact = false; G.save()
 func home_tier(id: int) -> int: return 0 if id < 0 else int(town.buildings[id].tier)
 func go_home(instant := false) -> void:
@@ -665,7 +666,7 @@ func _context() -> void:
 		if aim.on: o = aim.options() + o
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
-		o.append_array(_l(dates.ctx(pp))); o.append_array(_l(row.ctx(pp)))
+		o.append_array(_l(tales.ctx(pp))); o.append_array(_l(dates.ctx(pp))); o.append_array(_l(row.ctx(pp)))
 		if fixer.near(pp): o.append(["THE MAN WITH THE VAN", "fixer", null, UI.TEAL, "Phones, cheap"])
 		if cabs.can_board(pp): o.append(["GET IN", "cabin", null, UI.ACID, "To " + str(cabs.stops[1].nm)])
 		if buses.can_board(pp): o.append(["BOARD THE BUS", "busboard", null, UI.ACID, G.gbp(Buses.FARE)])

@@ -149,6 +149,7 @@ func _marks() -> void:
 	for id in G.s.props: var q := on(w.town.buildings[int(id)].door, 4.0); if has(q): TownMap.icon(o, "home", Vector2(q.x, q.y), 6.4, Color.WHITE, UI.BLUE)
 	for c in w.pcars + w.cops: if c.visible: var q := on(c.global_position); if has(q, 5.0): o.draw_circle(Vector2(q.x, q.y), 5, Color.WHITE); o.draw_circle(Vector2(q.x, q.y), 3.8, Color("2f6fe0") if int(t * 4) % 2 else UI.CORAL)
 	for e in Motors.keys(): var q := on(Vector3(e.x, 0, e.z)); if has(q, 9.0): var v := Vector2(q.x, q.y); o.draw_circle(v, 9.4, Color.WHITE, true, -1, true); o.draw_circle(v, 8.0, Color("20507a"), true, -1, true); Icons.put(o, "key", v, 5.6)
+	for c: Vector3 in w.tales.calls(): var q := on(c); if has(q, 7.0): Gps.diamond(o, Vector2(q.x, q.y), 5.2, Color("bfeaf2")) # somebody wants a word
 	var gm := w.goal_mark(); if gm != Vector3.INF: Gps.diamond(o, rim(gm), 6.6)
 	var wp := w.own_mark(); if wp != Vector3.INF: TownMap.pin(o, rim(wp), 7.0, UI.INK, UI.ACID)
 	var h: float = yaw - w.player_yaw(); var ar := PackedVector2Array(); for v in [Vector2(0, -12), Vector2(8.6, 9), Vector2(0, 4.6), Vector2(-8.6, 9)]: var r: Vector2 = v.rotated(h); ar.append(hub() + Vector2(r.x, r.y * .78))
