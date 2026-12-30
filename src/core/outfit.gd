@@ -1,14 +1,15 @@
 class_name Outfit
 extends RefCounted
 ## What the lead has on: their own clothes, the uniform or pyjamas. And how clean each of them is.
-## G.s.kit = {on, own = the parts of their own outfit, dirt = {own, work, pjs: 0 to 100}, wet = {set: when it is dry}}. What is worn now is always G.s.look.fit
+## G.s.worn = {on, own = the parts of their own outfit, dirt = {own, work, pjs: 0 to 100}, wet = {set: when it is dry}}. What is worn now is always G.s.look.fit
 const PARTS := ["jacket", "trim", "tee", "trousers", "trainers", "bag"]
 const WORK := {retail = ["Work tabard", "Your Fresh & Save tabard"], kitchen = ["Chip shop polo", "Your chip shop polo. It knows what you did"], health = ["Hospital polo", "Your hospital polo"], docks = ["Dockers' hi-vis", "Your hi-vis"], tech = ["", ""], law = ["Office blazer", "Your one good blazer"]}
 const NAMES := {own = "your clothes", work = "your uniform", pjs = "your pyjamas"}
 const SMELLS := 60.0
+static func up(t: String) -> String: return t.left(1).to_upper() + t.substr(1)
 static func kit() -> Dictionary:
-	if not G.s.has("kit"): G.s.kit = {on = "own", own = {}, dirt = {own = 12.0, work = 0.0, pjs = 0.0}, wet = {}}
-	return G.s.kit
+	if not G.s.has("worn"): G.s.worn = {on = "own", own = {}, dirt = {own = 12.0, work = 0.0, pjs = 0.0}, wet = {}}
+	return G.s.worn
 static func on() -> String: return kit().on
 static func dirt(k := "") -> float: return float(kit().dirt.get(on() if k == "" else k, 0.0))
 static func smelly() -> bool: return dirt() >= SMELLS
@@ -44,7 +45,7 @@ static func worn(hr: float) -> void: # a set lasts three or four days
 	soil(1.5 * hr)
 static func soil(n: float) -> void:
 	var q := kit(); var a := dirt(); q.dirt[q.on] = minf(100.0, a + n)
-	if a < SMELLS and a + n >= SMELLS: UI.toast("%s could do with a wash" % str(NAMES[q.on]).capitalize(), UI.CORAL)
+	if a < SMELLS and a + n >= SMELLS: UI.toast("%s could do with a wash" % up(NAMES[q.on]), UI.CORAL)
 static func now() -> float: return float(G.s.day) * 1440.0 + float(G.s.min)
 static func damp(k: String) -> bool: return now() < float(kit().wet.get(k, 0.0))
 static func owns(k: String) -> bool: return (G.s.furn.get(str(G.s.home if int(G.s.home) >= 0 else -2), []) as Array).any(func(i): return i[0] == k)
@@ -67,7 +68,7 @@ static func machine() -> void:
 	if not Bills.power(): await UI.note("Nothing happens", "The electric's off. The washing stays where it is, being washing."); return
 	var l := sets().filter(func(k): return k != on() and dirt(k) >= 15.0 and not damp(k)); var tumble := owns("td_new")
 	if l.is_empty(): await UI.note("Nothing to put in", "It's all clean, still wet, or you're wearing it. Get changed first and the rest can go in."); return
-	if UI.auto.is_empty() and await UI.menu("Washing machine", [{t = "PUT A WASH ON", sub = "%s. %s" % [", ".join(l.map(func(k): return NAMES[k])).capitalize(), "Two hours, washed and tumble dried" if tumble else "An hour's wash, then eight on the radiator"]}], {sub = _state(), hue = UI.TEAL}) < 0: return
+	if UI.auto.is_empty() and await UI.menu("Washing machine", [{t = "PUT A WASH ON", sub = "%s. %s" % [up(", ".join(l.map(func(k): return NAMES[k]))), "Two hours, washed and tumble dried" if tumble else "An hour's wash, then eight on the radiator"]}], {sub = _state(), hue = UI.TEAL}) < 0: return
 	Bills.use("e", .9 if tumble else .35); await UI.pass_time("Loading it up. Checking the pockets", 5)
 	for k in l: kit().dirt[k] = 0.0; kit().wet[k] = now() + (120.0 if tumble else 540.0)
 	Au.play("good"); UI.toast("It'll be dry at " + dry_at(l[0]), UI.TEAL); G.save()
@@ -79,8 +80,8 @@ static func change(w: World, title: String, sub: String) -> void:
 	for k in ["pjs", "own", "work"]:
 		if k == on() or k == "work" and (not has_uniform() or G.weekday() > 4): continue
 		o.append({t = {pjs = "GET INTO YOUR PYJAMAS", own = "PUT YOUR OWN CLOTHES ON", work = "PUT YOUR UNIFORM ON"}[k], sub = "Still wet. Dry at " + dry_at(k) if damp(k) else word(k), off = damp(k)}); ks.append(k)
-	o.append({t = "PICK SOMETHING OUT", sub = "Go through the wardrobe"}); ks.append("pick"); o.append({t = "STAY AS YOU ARE", sub = "%s: %s" % [str(NAMES[on()]).capitalize(), word(on()).to_lower()]}); ks.append("")
-	var i := await UI.menu(title, o, {sub = sub, hue = UI.TEAL})
+	o.append({t = "PICK SOMETHING OUT", sub = "Go through the wardrobe"}); ks.append("pick"); o.append({t = "STAY AS YOU ARE", sub = "%s: %s" % [up(NAMES[on()]), word(on()).to_lower()]}); ks.append("")
+	var i := await UI.menu(title, o, {sub = sub, hue = UI.TEAL, look = G.s.look.duplicate(true)})
 	if i < 0 or ks[i] == "": return
 	if ks[i] == "pick": await w.acts.style("home"); return
 	await swap(w, ks[i])

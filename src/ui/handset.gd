@@ -57,8 +57,8 @@ func _rig() -> void:
 	var key := str(int(G.s.phone), hash(G.s.look))
 	if rig == null or not is_instance_valid(rig) or rig_key != key:
 		if rig and is_instance_valid(rig): rig.queue_free()
-		rig = UI.Stage.new(G.s.look); rig_key = key; rig.stretch_mode = TextureRect.STRETCH_SCALE; rig.h.play("fp"); rig.h.hold("phone"); var m := rig.h.held as MeshInstance3D; m.mesh = _model(kind); if kind == 0: _print(m)
-		if kind == 0: rig.h.fing.grip = "brick"; m.transform = (Fingers.place("brick") as Transform3D).orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0, .018, 0)) # it has a grip of its own: narrower, thicker, held low down
+		rig = UI.Stage.new(G.s.look); rig_key = key; rig.stretch_mode = TextureRect.STRETCH_SCALE; rig.h.play("fp"); rig.h.hold("phone"); var m := rig.h.held as MeshInstance3D; m.mesh = _model(kind)
+		if kind == 0: rig.h.fing.grip = "brick"; m.transform = brick_at() # it has a grip of its own: narrower, thicker, held low down
 		else: rig.h.fing.grip = "flat" if wide else "glass"; m.transform = m.transform.orthonormalized() * Transform3D(Basis(Vector3.BACK, TILT[kind]), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, .012, 0)) # the arm comes up from the lower right
 	pic.add_child(rig); rig.show_behind_parent = true; rig.position = Vector2.ZERO
 static func _pill(w: float, h: float, r: float, at := Vector2.ZERO) -> PackedVector2Array: # the same way round as Props' one, with rounder corners
@@ -66,19 +66,31 @@ static func _pill(w: float, h: float, r: float, at := Vector2.ZERO) -> PackedVec
 	for q in 4:
 		var c := Vector2([1, -1, -1, 1][q] * (w - r), [1, 1, -1, -1][q] * (h - r)); for i in n + 1: o.append(at + c + Vector2.from_angle(PI * .5 * (q + float(i) / n)) * r)
 	return o
+static func _pebble(m: MK) -> PackedVector2Array: # the brick: ours, not anybody else's. Fat, blue, rounder at the bottom than the top, a stub of an aerial. Gives back the shape of its screen
+	var g := PackedVector2Array()
+	var A := _pill(.0245, .058, .0115, Vector2(0, 0)); var B := _pill(.0225, .056, .0100); var C := _pill(.0212, .0547, .0090); var body := Color("2f5470"); var plate := Color("3f6a88"); var edge := Color("223f57")
+	Props._band(m, B, -.0044, A, -.0015, edge); Props._band(m, A, -.0015, A, .0085, body); Props._band(m, A, .0085, B, .0120, body); Props._band(m, B, .0120, C, .0128, plate); Props._face(m, B, -.0044, edge, false); Props._face(m, C, .0128, plate)
+	m.cyl(Vector3(-.0165, .055, .004), Vector3(-.0165, .069, .004), .0052, .0042, 14, edge) # aerial
+	Props._face(m, _pill(.0204, .0178, .0050, Vector2(0, .0220)), .0131, Color("101820")); g = _pill(.0179, .0153, .0010, Vector2(0, .0220))
+	for i in 3: Props._face(m, _pill(.0014, .0014, .0013, Vector2(-.0050 + i * .0050, .0490)), .0131, Color("16242f")) # earpiece
+	var key := func(x: float, y: float, a: float, b: float, r: float, c: Color) -> void: var o := _pill(a, b, r, Vector2(x, y)); var q := _pill(a - .0009, b - .0009, r * .8, Vector2(x, y)); Props._band(m, o, .0128, q, .0146, c.darkened(.22)); Props._face(m, q, .0146, c)
+	key.call(0.0, -.0052, .0088, .0032, .0030, Color("6fb3c9")); key.call(-.0148, -.0052, .0042, .0028, .0024, Color("c9d3d8")); key.call(.0148, -.0052, .0042, .0028, .0024, Color("c9d3d8"))
+	for e in [-1.0, 1.0]: m.tri(Vector3(.0148 * e - .0016, -.0052 + e * .0010, .0148), Vector3(.0148 * e + .0016, -.0052 + e * .0010, .0148), Vector3(.0148 * e, -.0052 - e * .0014, .0148), Color("20323f"))
+	Props._face(m, _pill(.0040, .0005, .0004, Vector2(0, -.0052)), .0148, Color("dff3f8"))
+	for r in 4: for c in 3: key.call(-.0136 + c * .0136, -.0152 - r * .0096, .0056, .0033, .0028, Color("d5dde0"))
+	return g
+## The same phone in his hand out in the world: a dim green screen with something written on it
+static var _brickm: ArrayMesh
+static func pebble(says := "") -> MeshInstance3D:
+	if _brickm == null:
+		var m := MK.new(); var g := _pebble(m); Props._face(m, g, .0135, Color("9fc97a")); _brickm = m.commit(Mats.toon())
+	var o := MeshInstance3D.new(); o.mesh = _brickm; _print(o); if says != "": write(o, says)
+	return o
+static func write(o: Node3D, says: String) -> void: var l := Label3D.new(); l.text = says; l.font = UI.F_BOLD; l.font_size = 64; l.pixel_size = .00016; l.position = Vector3(0, .0220, .0139); l.modulate = Color("16240f"); l.outline_size = 0; l.shaded = false; o.add_child(l)
+static func brick_at() -> Transform3D: return (Fingers.place("brick") as Transform3D).orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0, .018, 0))
 func _model(n: int) -> ArrayMesh:
 	var m := MK.new(); var g := PackedVector2Array()
-	if n == 0: # the brick: ours, not anybody else's. Fat, blue, rounder at the bottom than the top, a stub of an aerial
-		var A := _pill(.0245, .058, .0115, Vector2(0, 0)); var B := _pill(.0225, .056, .0100); var C := _pill(.0212, .0547, .0090); var body := Color("2f5470"); var plate := Color("3f6a88"); var edge := Color("223f57")
-		Props._band(m, B, -.0044, A, -.0015, edge); Props._band(m, A, -.0015, A, .0085, body); Props._band(m, A, .0085, B, .0120, body); Props._band(m, B, .0120, C, .0128, plate); Props._face(m, B, -.0044, edge, false); Props._face(m, C, .0128, plate)
-		m.cyl(Vector3(-.0165, .055, .004), Vector3(-.0165, .069, .004), .0052, .0042, 14, edge) # aerial
-		Props._face(m, _pill(.0204, .0178, .0050, Vector2(0, .0220)), .0131, Color("101820")); g = _pill(.0179, .0153, .0010, Vector2(0, .0220))
-		for i in 3: Props._face(m, _pill(.0014, .0014, .0013, Vector2(-.0050 + i * .0050, .0490)), .0131, Color("16242f")) # earpiece
-		var key := func(x: float, y: float, a: float, b: float, r: float, c: Color) -> void: var o := _pill(a, b, r, Vector2(x, y)); var q := _pill(a - .0009, b - .0009, r * .8, Vector2(x, y)); Props._band(m, o, .0128, q, .0146, c.darkened(.22)); Props._face(m, q, .0146, c)
-		key.call(0.0, -.0052, .0088, .0032, .0030, Color("6fb3c9")); key.call(-.0148, -.0052, .0042, .0028, .0024, Color("c9d3d8")); key.call(.0148, -.0052, .0042, .0028, .0024, Color("c9d3d8"))
-		for e in [-1.0, 1.0]: m.tri(Vector3(.0148 * e - .0016, -.0052 + e * .0010, .0148), Vector3(.0148 * e + .0016, -.0052 + e * .0010, .0148), Vector3(.0148 * e, -.0052 - e * .0014, .0148), Color("20323f"))
-		Props._face(m, _pill(.0040, .0005, .0004, Vector2(0, -.0052)), .0148, Color("dff3f8"))
-		for r in 4: for c in 3: key.call(-.0136 + c * .0136, -.0152 - r * .0096, .0056, .0033, .0028, Color("d5dde0"))
+	if n == 0: g = _pebble(m)
 	else:
 		var ex := WIDE if wide else 0.0; var o0 := Vector2(-ex, 0); var chunk: bool = int(G.s.phone) == 2; var rd: float = .0010 if not chunk else -.0015
 		var A := _pill(.0355 + ex, .0735, .0100 + rd, o0); var B := _pill(.0347 + ex, .0727, .0092 + rd, o0); var C := _pill(.0337 + ex, .0717, .0082, o0); var rim := Color(Bills.phone()[5])
@@ -91,7 +103,7 @@ func _model(n: int) -> ArrayMesh:
 		if wide: for cy in [-1, 1]: m.box(Vector3(-ex, cy * .0738, -.0002), Vector3(.0110, .0014, .0080), rim.lightened(.35))
 		m.box(Vector3(.0361, .020, -.0002), Vector3(.0012, .014, .0030), rim.darkened(.1)); m.box(Vector3(.0361, .042, -.0002), Vector3(.0012, .008, .0030), rim.darkened(.1))
 	var o: ArrayMesh = m.commit(Mats.toon()); var q := MK.new(); Props._face(q, g, .0135 if n == 0 else .0045, Color.GREEN); var key := StandardMaterial3D.new(); key.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; key.albedo_color = Color(0, 1, 0); var a: ArrayMesh = q.commit(key); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a.surface_get_arrays(0)); o.surface_set_material(o.get_surface_count() - 1, key); return o
-func _print(on_: Node3D) -> void: # what is written on the brick's keys
+static func _print(on_: Node3D) -> void: # what is written on the brick's keys
 	var put := func(s: String, x: float, y: float, z: float, h: float, c: Color) -> void: var l := Label3D.new(); l.text = s; l.font = UI.F_BOLD; l.font_size = 96; l.pixel_size = h / 96.0; l.position = Vector3(x, y, z); l.modulate = c; l.outline_size = 0; l.shaded = false; l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC; on_.add_child(l)
 	for r in 4: for c in 3: put.call("123456789*0#"[r * 3 + c], -.0136 + c * .0136, -.0152 - r * .0096, .0149, .0056, Color("20323f"))
 	put.call("PEBBLE", 0.0, .0416, .0131, .0036, Color("cfe0ea"))

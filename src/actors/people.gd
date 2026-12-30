@@ -272,9 +272,36 @@ static func upper(top: int, sex: int) -> ArrayMesh:
 	var GV: PackedVector3Array = (g.V as PackedVector3Array).duplicate() # hangs clear of whatever the lead has on below
 	for i in GV.size():
 		var v := GV[i]; if v.y > 1.10 or absf(v.x) > .26: continue
-		var q: Vector3 = g.N[i]; q.y = 0.0; GV[i] = v + q.normalized() * smoothstep(1.10, .97, v.y) * ((.030 if v.z > 0.0 else .012) if sex == 0 else (.017 if v.z > 0.0 else .009))
-	_merge(am, [[g, GV, g.I, far(n.top + "0", PackedInt32Array(), 0)]], STEPS[0]); if not K.is_empty(): _merge(am, [[p, p.V, K, {}]], STEPS[0])
+		var q: Vector3 = g.N[i]; q.y = 0.0; GV[i] = v + q.normalized() * smoothstep(1.10, .97, v.y) * ((.030 if v.z > 0.0 else .012) if sex == 0 else (.028 if v.z > 0.0 else .011))
+	_merge(am, [[g, GV, g.I, far(n.top + "0", PackedInt32Array(), 0)]], STEPS[0])
+	if not K.is_empty(): var fitted := _wrist(p.V, K, sex); _merge(am, [[p, fitted[0], fitted[1], {}]], STEPS[0])
 	return am
+## The end of each bare arm drawn in to meet the lead's own wrist just inside the skin, and cut off past it. Measured along the forearm, in its own space, since the two were built on slightly different bones.
+static func _wrist(V0: PackedVector3Array, K: PackedInt32Array, sex: int) -> Array:
+	var V := V0.duplicate(); var mine := skin(sex, Vector4(1, .96, 1.02, .98) if sex == 1 else Vector4.ONE); var H: Dictionary = Hero.data(sex); var hv: PackedVector3Array = H.face.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]; var gone := PackedByteArray(); gone.resize(V.size())
+	for b: int in [6, 9]:
+		var A := mine.get_bind_pose(b); var Hb: Transform3D = (H.skin as Skin).get_bind_pose(b); var s := signf(A.affine_inverse().origin.x)
+		var W: Vector3 = A * mine.get_bind_pose(b + 1).affine_inverse().origin; var ax := W.normalized() # elbow to wrist
+		var ring := []; var k0 := 1e9
+		for v in hv: if v.x * s > .2 and v.y < 1.25: var q := Hb * v; var k := q.dot(ax); ring.append([k, q]); k0 = minf(k0, k)
+		var at := func(L: Array, lo: float, hi: float) -> Array:
+			var c := Vector3.ZERO; var m := 0; var r := 0.0
+			for e in L: if e[0] >= lo and e[0] < hi: c += e[1] - ax * e[0]; m += 1
+			c /= maxf(m, 1)
+			for e in L: if e[0] >= lo and e[0] < hi: r += (e[1] - ax * e[0] - c).length()
+			return [c, r / maxf(m, 1), m]
+		var arm := []; var seen := {}
+		for i in K: var v := V0[i]; if v.x * s > 0.0 and not seen.has(i): seen[i] = 1; var q := A * v; arm.append([q.dot(ax), q])
+		var to: Array = at.call(ring, k0, k0 + .022); var fr: Array = at.call(arm, k0 - .012, k0 + .026)
+		if to[2] < 6 or fr[2] < 6: continue
+		var g: float = clampf(to[1] / fr[1] * .955, .6, 1.3); var back := A.affine_inverse()
+		for i in seen:
+			var q: Vector3 = A * V0[i]; var k := q.dot(ax); if k > k0 + .020: gone[i] = 1
+			var t := smoothstep(k0 - .11, k0 - .004, k); if t <= 0.0: continue
+			var o: Vector3 = q - ax * k - fr[0]; V[i] = back * (ax * k + (fr[0] as Vector3).lerp(to[0], t) + o * lerpf(1.0, g, t))
+	var I := PackedInt32Array()
+	for i in range(0, K.size(), 3): if not (gone[K[i]] and gone[K[i + 1]] and gone[K[i + 2]]): I.append_array([K[i], K[i + 1], K[i + 2]])
+	return [V, I]
 
 static var _skinpen: Shader
 static func bare_shader() -> Shader: # as everyone is drawn, but marked as skin so ink_skin draws its outline

@@ -170,6 +170,8 @@ func hold(kind: String) -> void:
 	if kind == "": return
 	if kind == "novel": held = Tome.make(self); add_child(held); return
 	if kind == "mug": held = Brew.make(); hand.add_child(held); return
+	if kind == "phone" and look.get("hero", false) and int(G.s.phone) == 0: held = Handset.pebble(); hand.add_child(held); held.transform = Handset.brick_at(); if fing: fing.grip = "brick"
+	if held: return
 	held = Props.held(kind)
 	hand.add_child(held); var at: Variant = Fingers.place(kind); if at != null: held.transform = at if look.get("hero", false) else (at as Transform3D).scaled(Vector3.ONE * (.964 if look.sex == 0 else .88)); return
 	held.position = Vector3(-.027 if kind in ["bat", "crowbar", "knife", "baton", "spade", "axe"] else 0.0, -0.085, -0.01); held.rotation.x = {"handset": .55, "phone": .78}.get(kind, 0.0)

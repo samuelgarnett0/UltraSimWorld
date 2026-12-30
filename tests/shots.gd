@@ -1033,3 +1033,10 @@ func s_apps(w: World) -> void:
 func _tap(w: World, nm: String) -> void:
 	Phone.open(w.acts); for i in 90: await get_tree().process_frame
 	var h := Handset.on; for i in h.page.items.size(): if h.page.items[i].t == nm: h._tell(i)
+
+## The changing prompt at home. KEY: sex, what is on, 0 the front door or 1 out of the shower
+func s_change(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); await street(w); G.become(int(q[0])); await w.go_home(true); w.player.dress(); Outfit.put(q[1]); for i in 30: await get_tree().process_frame
+	if q[2] == "0": Outfit.change(w, "Home", "Shoes off. Do you want to get changed?")
+	elif q[2] == "1": Outfit.change(w, "Clean", "Dry, more or less. What are you putting on?")
+	for i in 50: await get_tree().process_frame

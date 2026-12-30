@@ -200,6 +200,7 @@ func menu(title: String, items: Array, o := {}) -> int:
 	if not auto.is_empty():
 		var a = auto.pop_front(); await get_tree().process_frame; return a if a is int else -1
 	if Handset.on and Handset.on.visible and Handset.on.up >= 1.0: return await Handset.on.menu(title, items, o) # he has his phone out: it opens on there
+	var held := not hush; if held: shush() # gossip can wait until this is closed
 	var root := Control.new(); _open(root); var bd := Backdrop.new(); bd.set_anchors_preset(Control.PRESET_FULL_RECT); bd.title = title; bd.sub = o.get("sub", ""); bd.hue = o.get("hue", BLUE); bd.plain = o.get("plain", false); root.add_child(bd)
 	var m := margin(); var sz := size(); var top := 136.0 if bd.sub != "" else 108.0
 	if o.has("look"): # character on the right
@@ -223,7 +224,8 @@ func menu(title: String, items: Array, o := {}) -> int:
 	if o.get("back", true): _back(root, func(): if not done[0]: Au.play("back"); done[0] = true)
 	Au.play("open")
 	while not done[0]: await get_tree().process_frame
-	_close(root); return done[1]
+	_close(root); if held: unhush()
+	return done[1]
 
 func _back(root: Control, f: Callable) -> void:
 	var b := Btn.new("BACK"); b.col = ACID; b.big = 24; b.size = Vector2(132, 50); b.position = Vector2(size().x - 132 - margin() * .7, 14); b.pressed.connect(f); root.add_child(b); root.set_meta("back", f)

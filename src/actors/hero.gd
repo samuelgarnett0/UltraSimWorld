@@ -104,7 +104,7 @@ func build(l: Dictionary) -> void:
 	mi.set_surface_override_material(0, cloth); locks.material_override = hair; mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
 	fit(); hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R; fing = Fingers.new(skel)
 	ap = AnimationPlayer.new(); add_child(ap); if not _lib: _lib = Anims.library()
-	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_h" if look.sex == 1 else "stand_g"; play("idle")
+	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_h" if look.sex == 1 else "stand_a" if _topped() else "stand_g"; play("idle")
 
 ## Put on whatever look.fit says: colours, patterns, bag, hair. Works on someone already standing there.
 func fit() -> void:
@@ -119,7 +119,9 @@ func fit() -> void:
 			if o[i] == "": pt[i] = Vector4(-1, 0, 0, 0)
 			else: cs[i] = Color(o[i])
 		if e.size() > 3 and not e[3].is_empty(): var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
-	_upper(ft, pt); _lower(ft, pt, cs); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
+	_upper(ft, pt); var sd := "stand_h" if look.sex == 1 else "stand_a" if _topped() else "stand_g"
+	if sd != stand and ap: stand = sd; if cur == "idle": play("idle", 1.0, true)
+	_lower(ft, pt, cs); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
 	cloth.set_shader_parameter("recolour", Vector3(1.0 if int(ft.get("trim", 0)) > 0 else 0.0, 1.0 if int(ft.get("trainers", 0)) > 0 else 0.0, 0.0 if int(ft.get("trim", 0)) == 7 else 1.0))
 	visage(int(look.get("visage", int(G.settings.get("visage", 1))))); trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
 	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
@@ -168,6 +170,7 @@ func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
 	var skin := Color(SKIN_LEG) if not L.has("tights") else Color(L.tights); var sh := Color(cs[5]) if shoes != "" else Color.WHITE; var leg := Color(cs[4]); var pr: Array = L.get("print", [0, 1.0, "ffffff"])
 	for bd: ShaderMaterial in lows: bd.set_shader_parameter("pal", PackedColorArray([leg, leg.lightened(.25), Color("f1ece0"), Color("20202e"), Color("a9afbd"), leg, sh, sh.lightened(.12), leg, skin, skin, Color("cfe6f2")])); bd.set_shader_parameter("leg_pat", Vector2(pr[0], pr[1])); bd.set_shader_parameter("leg_print", Color(pr[2]))
 ## The same for a work tabard or a pyjama top, over his own two hands and neck.
+func _topped() -> bool: return Look.FIT.jacket[int(look.get("fit", {}).get("jacket", 0)) % Look.FIT.jacket.size()].size() > 4 # nothing with a pocket in it for that hand
 var ups: Array[ShaderMaterial] = []; var up: MeshInstance3D; static var _upm := {}
 func _upper(ft: Dictionary, pt: Array) -> void:
 	var a: Array = Look.FIT.jacket[int(ft.get("jacket", 0)) % Look.FIT.jacket.size()]; var T: Dictionary = a[4] if a.size() > 4 else {}
@@ -180,7 +183,7 @@ func _upper(ft: Dictionary, pt: Array) -> void:
 	if not _upm.has(key): _upm[key] = People.upper(T.top, sex)
 	up.mesh = _upm[key]; for i in up.mesh.get_surface_count(): up.set_surface_override_material(i, ups[i])
 	up.skin = People.skin(sex, Vector4(1, .96, 1.02, .98) if sex == 1 else Vector4.ONE); up.visible = true
-	var c := Color(T.a); var d := Color(T.b); var skin := Color(SKIN_LEG); var pr: Array = T.get("print", [0, 1.0, "ffffff"])
+	var c := Color(T.a); var d := Color(T.b); var skin := Color(SKIN_LEG if sex == 1 else "efd4b8"); var pr: Array = T.get("print", [0, 1.0, "ffffff"])
 	for m: ShaderMaterial in ups: m.set_shader_parameter("pal", PackedColorArray([c, d, Color("f1ece0"), Color("20202e"), Color("a9afbd"), c, c, d, c, skin, skin, Color("cfe6f2")])); m.set_shader_parameter("top_pat", Vector2(pr[0], pr[1])); m.set_shader_parameter("top_print", Color(pr[2]))
 const SKIN_LEG := "f3cfae"
 
