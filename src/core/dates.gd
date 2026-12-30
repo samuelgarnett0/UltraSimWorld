@@ -25,9 +25,11 @@ static func has(id: String) -> bool: return all().any(func(q): return q.who == i
 
 ## Half hours when the place is open and he could get there
 static func slots(plan: String, from: float) -> Array:
-	var h: Array = World.hrs(PLAN[plan][1]); var o := []; var t := ceilf((from + 50.0) / 30.0) * 30.0
+	var o := []; var t := ceilf((from + 50.0) / 30.0) * 30.0
 	while o.size() < 60 and t < from + 1440.0 * 3:
-		var hh := fmod(t, 1440.0) / 60.0; var lo: float = h[0] if not h.is_empty() else 8.0; var hi: float = minf(h[1] if not h.is_empty() else 20.0, 25.0) - float(PLAN[plan][3]) / 60.0
+		var hh := fmod(t, 1440.0) / 60.0; var kk: String = PLAN[plan][1]; var h: Array = Hours.on(kk, {}, int(t / 1440.0)) if Hours.keeps(kk) else [8.0, 20.0]
+		if h.is_empty(): t += 30.0; continue
+		var lo: float = h[0]; var hi: float = minf(h[1], 25.0) - float(PLAN[plan][3]) / 60.0
 		if plan == "club": hi = 24.0
 		if hh >= maxf(lo, 8.0) and hh <= hi and not all().any(func(q): return absf(q.at - t) < 75.0): o.append(t)
 		t += 30.0

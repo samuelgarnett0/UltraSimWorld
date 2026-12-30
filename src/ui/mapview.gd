@@ -128,7 +128,7 @@ func _find() -> void:
 		for id in w.town.places: if TownMap.KIND.has(id) and TownMap.known(w.town.places[id].pos) and (id in SORT[i][1] or (SORT[i][1].is_empty() and not id in all)): l.append([id, w.town.places[id]])
 		for q in w.town.shops: if q.k != "empty" and TownMap.known(q.pos) and (q.k in SORT[i][1] or (SORT[i][1].is_empty() and not q.k in all)): l.append(["@" + str(q.uid), q])
 		l.sort_custom(func(a, b): return a[1].pos.distance_squared_to(me) < b[1].pos.distance_squared_to(me)); l = l.slice(0, 24)
-		var j := await UI.menu((SORT[i][0] as String).capitalize(), l.map(func(q): var kk: String = str(q[1].k) if q[1].has("k") else str(q[0]); return {t = q[1].name, sub = ("Open now" if w.open_now(kk) else "Shut just now") if not World.hrs(kk).is_empty() else "", right = "%d m" % int(q[1].pos.distance_to(me))}), {w = .5}); if j < 0: continue
+		var j := await UI.menu((SORT[i][0] as String).capitalize(), l.map(func(q): var kk: String = str(q[1].k) if q[1].has("k") else str(q[0]); return {t = q[1].name, sub = ("Open now" if w.open_now(kk, q[1]) else "Shut just now") if Hours.keeps(kk) else "", right = "%d m" % int(q[1].pos.distance_to(me))}), {w = .5}); if j < 0: continue
 		sel = l[j][0]; var p: Vector3 = l[j][1].pos; cw[TOWN] = Vector2(p.x, p.z); kw[TOWN] = maxf(kw[TOWN], 1.8); card = 0.0; _mark(); return
 func _where() -> Array: return [pin, w.town.street_at(pin)] if sel == "#pin" else ([w.goal_mark(), "your goal"] if sel == "#goal" else [_at(sel).pos, str(_at(sel).name)])
 func _mark() -> void:
@@ -224,7 +224,7 @@ func _card() -> void: # what you know about the place you tapped
 		var g: Array = G.goal(G.s.track); ti = str(g[2]).to_upper(); l1 = "YOUR GOAL"; l2 = str(g[3]); var dd := Dates.title(); if not dd.is_empty(): ti = str(dd[0]).to_upper(); l1 = str(dd[1]).to_upper(); l2 = w.town.places[Dates.soon().place].name
 	elif lv == TOWN:
 		var pl: Dictionary = _at(sel); var kk: String = str(pl.k) if pl.has("k") else sel; ti = str(pl.name).to_upper(); l2 = "%d m from you, %s" % [int(pl.pos.distance_to(w.outside_pos())), w.town.street_at(pl.pos)]
-		if not World.hrs(kk).is_empty(): var h: Array = World.hrs(kk); l1 = "%s   %02d:00 TO %02d:00" % ["OPEN" if w.open_now(kk) else "SHUT", h[0], int(h[1]) % 24]
+		if not Hours.always(kk, pl): l1 = Hours.say(kk, pl).to_upper()
 		else: l1 = "ALWAYS OPEN"
 	else: var T: Array = Nation.TOWNS[sel]; ti = T[0].to_upper(); l1 = KIND_UK[T[3]] + ("   YOU ARE HERE" if sel == "weymouth" else "   %d MILES" % Nation.miles("weymouth", sel)); l2 = T[5]
 	if cab: l1 = "JUST ROUND THE CORNER" if trip.is_empty() else ("%d MINUTES" % int(trip.mins) if free_ else "ABOUT %s, %d MINUTES" % [G.gbp(trip.fare), int(trip.mins)])

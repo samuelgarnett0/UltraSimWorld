@@ -25,6 +25,7 @@ const PLACE := {"super": ["costless", "Fresh & Save"], "pub": ["pub", "The Harbo
 const FILL := ["bakery", "charity", "shoes", "music", "hair", "toys", "antiques", "pizza", "optician", "travel", "sweets", "cycles", "flowers", "surf", "butcher", "phones", "tattoo", "chemist", "icecream", "empty", "curry", "news", "books", "gallery", "chandler", "kipper", "white", "secondhand", "brown", "pets", "bookies", "cards", "grocer"]
 var yards := {}        # car dealers' lots: id -> rectangle
 var stops := []       # bus shelters: [where, which way the road is]
+var fronts := []      # their windows and the card in the door: {k, n, nodes, card, c}
 var shops := []       # every shop with a door you can use: {k what kind, n which one of that kind, uid, name, pos, out, b}
 var _nth := {}
 var ch := {}          # chunk key -> {f, g, t, l}
@@ -630,13 +631,16 @@ static func nice(n: String) -> String: ## a painted sign, written down: capitals
 ## One of the modelled shops (assets/street/shops.bin). sx stretches it a touch so a row fills its plot exactly.
 func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String, o := {}) -> Dictionary:
 	var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", id); var inf: Dictionary = Street.info[id]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", id, 1); var box := far.get_aabb(); MK.rise = Hill.at(pos.x, pos.z); g = Hill.lift(g)
-	var key: String = PLACE[id][0] if PLACE.has(id) else id; var nth: int = _nth.get(key, 0); _nth[key] = nth + 1; var alt: Array = Street.names().get(id, []); var nm: String = o.get("name", nice(inf.name)); var ms := id
+	var key: String = PLACE[id][0] if PLACE.has(id) else id; var nth: int = _nth.get(key, 0)
+	if o.has("nth"): nth = o.nth
+	else: _nth[key] = nth + 1
+	var fr := {k = key, n = nth, nodes = [], c = 0.0}; var alt: Array = Street.names().get(id, []); var nm: String = o.get("name", nice(inf.name)); var ms := id
 	if nth > 0 and not alt.is_empty() and nth % (alt.size() + 1) > 0: var q: Dictionary = alt[nth % (alt.size() + 1) - 1]; nm = nice(q.n); ms = "%s~%d" % [id, nth % (alt.size() + 1)]; far = Street.mesh("shops", ms, 1)
 	for i in 3: # detailed close up, light far away, and the light one alone for the shadow
-		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("shops", ms) if i == 0 else far; mi.transform = g; add_child(mi)
+		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("shops", ms) if i == 0 else far; mi.transform = g; add_child(mi); if i < 2: fr.nodes.append(mi)
 		if i == 1: mi.visibility_range_begin = 66.0
 		else: mi.visibility_range_end = 66.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if i == 0 else GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	var ins := MeshInstance3D.new(); ins.mesh = Street.mesh("inside", id); ins.transform = g; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ins.visibility_range_end = 66.0; add_child(ins)
+	var ins := MeshInstance3D.new(); ins.mesh = Street.mesh("inside", id); ins.transform = g; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ins.visibility_range_end = 66.0; add_child(ins); fr.nodes.append(ins); fr.card = Hours.hang(self, id, xf, sx); fronts.append(fr)
 	var h := minf(box.end.y, 11.0); var d := 9.0; shade(xf, Vector3(0, .02, 0), w + .3, .9, .85); col_box(xf * Vector3(0, h * .5, d * .5), Vector3(w, h, d), xf.basis.get_euler().y)
 	num[street] = num.get(street, 0) + 1
 	var b := {id = buildings.size(), kind = "shop", addr = "%d %s" % [num[street], street], price = 0, pos = xf * Vector3(0, 0, d * .5), door = xf * Vector3(inf.door * sx, 0, -1.0), out = out, w = w, d = d, h = h, tier = 0, name = nm, place = o.get("place", ""), dodgy = false, trade = key, nth = nth}
@@ -852,7 +856,9 @@ func _blocks() -> void:
 				Vector2i(3, 3):
 					row(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.call("w"), ["cycles", "tattoo", "surf", "optician", "flowers", "pizza", "chemist", "icecream", "vape", "bakery", "music", "travel", "sweets", "antiques", "charity", "butcher"])
 					row(Vector3(16.4, 0, rc.end.y), Vector3(rc.end.x, 0, rc.end.y), Vector3.BACK, S.call("s"), [], FILL); front("e", rc, "terr", S.call("e"), {inset = 12.0})
-				Vector2i(3, 2): row(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.call("w"), [], FILL); front("e", rc, "terr", S.call("e"), {}); 
+				Vector2i(3, 2):
+					shopfront("super", Vector3(rc.position.x, 0, rc.position.y + 7.2), Vector3.LEFT, 1.0, S.call("w"), {nth = 1, name = "Night Owl"}); Hours.fascia(self, out_xf(Vector3(rc.position.x, 0, rc.position.y + 7.2), Vector3.LEFT), 1.0)
+					row(Vector3(rc.position.x, 0, rc.position.y + 14.4), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.call("w"), [], FILL); front("e", rc, "terr", S.call("e"), {}); 
 				Vector2i(0, 4): for s in "nse": front(s, rc, "semi", S.call(s), {inset = 0.0 if s in "ns" else 16.0}.merged({corner = "news"} if s == "n" else {}))
 				Vector2i(1, 4): for s in "nsew": front(s, rc, "terr", S.call(s), {inset = 0.0 if s in "ns" else 12.0}.merged({corner = "news"} if s == "s" else {}))
 				Vector2i(2, 4):

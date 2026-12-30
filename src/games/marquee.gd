@@ -22,15 +22,16 @@ static func stage(b: Booth) -> Marquee:
 ## For a machine with a screen: its own painting, lights and falling symbols over the whole of it
 static func screen(f: Fruity) -> Marquee:
 	var q := Marquee.new(); q.slot = true; q.logo = f.logo.get(f.id); q.art = f.bg.get(f.id); q.head = f.s.m.name; q.maker = f.s.m.maker; q.how = str(f.s.m.blurb).to_upper(); q.hue = Color(f.s.m.hue); q.hue2 = Color("ffd84a"); q.price = "FROM " + money(f.stakes()[0]); q._in(f); f.move_child(q, 2)
-	var p: Variant = f.s.m.get("pays", null); var ks := []
-	if p is Dictionary: ks = (p as Dictionary).keys(); ks.sort_custom(func(x, y): return (p[x].max() if p[x] is Array else p[x]) > (p[y].max() if p[y] is Array else p[y]))
-	for z in [f.s.m.get("wild", ""), f.s.m.get("scat", "")]: if str(z) != "" and not z in ks: ks.insert(1, z)
-	if not p is Dictionary or ks.is_empty(): ks = ["seven", "diamond", "bell", "bar", "cherry"]
-	q.cast = ks.filter(func(z): return Cab.ix.has(z)).slice(0, 5); if f is Digi and f.id == "vroul": q.wheel = f.wtex
+	q.cast = stars(f.s.m); if f is Digi and f.id == "vroul": q.wheel = f.wtex
 	var r := RandomNumberGenerator.new(); r.seed = hash(f.id)
 	for i in 26: q.rain.append([r.randf(), r.randf(), r.randf_range(.5, 1.0), r.randf() * TAU, r.randf_range(-2.0, 2.0)])
 	return q
 static func money(v: float) -> String: return "%dp" % roundi(v * 100.0) if v < 1.0 else G.gbp(v)
+static func stars(m: Dictionary) -> Array: ## the five pictures worth most on it, best first
+	var p: Variant = m.get("pays", null); var ks := []
+	if p is Dictionary: ks = (p as Dictionary).keys(); ks.sort_custom(func(x, y): return (p[x].max() if p[x] is Array else p[x]) > (p[y].max() if p[y] is Array else p[y]))
+	for z in [m.get("wild", ""), m.get("scat", "")]: if str(z) != "" and not z in ks: ks.insert(mini(1, ks.size()), z)
+	ks = ks.filter(func(z): return Cab.ix.has(z)); return ks.slice(0, 5) if ks.size() > 2 else ["seven", "diamond", "bell", "bar", "cherry"]
 func _in(p: Control) -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; p.add_child(self); set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); Au.play("whoosh", .8, -8.0); if slot: Au.play("chime", .8, -10.0)
 func refuse() -> void: no = 1.2
 func leave() -> void: ## the picture breaks up and he is at the machine

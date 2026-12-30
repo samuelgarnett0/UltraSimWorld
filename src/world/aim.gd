@@ -28,7 +28,7 @@ func doors(far: float) -> Array:
 	var pp := w.player.global_position
 	for j in w.town.places:
 		var p: Dictionary = w.town.places[j]; if p.has("out") and (j == "flat" or Interior.has(j)) and (p.pos as Vector3).distance_to(pp) < far: o.append([p.pos, p.out, p.name if j != "flat" else "Gull Court", w.hours(j) if j != "flat" else "", true])
-	for q in w.town.shops: if q.has("out") and (q.pos as Vector3).distance_to(pp) < far and Interior.has(q.k): o.append([q.pos, q.out, q.name, w.hours(q.k), true])
+	for q in w.town.shops: if q.has("out") and (q.pos as Vector3).distance_to(pp) < far and Interior.has(q.k): o.append([q.pos, q.out, q.name, w.hours(q.k, q), true])
 	for b in w.town.buildings: if b.tier > 0 and b.kind != "flat" and (b.door as Vector3).distance_to(pp) < far: o.append([b.door, b.out, b.addr, "Your place" if G.s.props.has(str(b.id)) else "", false])
 	return o
 func _spot(e: Array) -> Spot: var s := Spot.new(); w.add_child(s); s.global_position = e[0]; s.nm = e[2]; s.sub = e[3]; s.out = e[1]; s.public = e[4]; s.wide = w.town.buildings.any(func(b): return b.kind == "big" and (b.door as Vector3).distance_to(e[0]) < 1.0); return s

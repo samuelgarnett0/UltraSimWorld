@@ -119,6 +119,23 @@ func t_interiors() -> void:
 		await w.go_in("home", w.town.places.flat, t, -2 if t == 0 else t, false, false); await get_tree().process_frame
 		for need in ["sleep", "cook", "washself", "relax"]: ok(w.inside.pts.any(func(p): return p.act.begins_with(need) or (need == "relax" and p.act.begins_with("telly"))), "home tier %d has %s" % [t, need])
 	await w.go_out(); ok(w.inside == null and w.town.visible, "leaves")
+func _o(what: String, c: bool, info = "") -> void: ok(c, what, info)
+func t_hours() -> void: ## when things are open, and what a shut one looks like
+	var d0: int = G.s.day; var m0: float = G.s.min; var mon: int = d0 - G.weekday() + 7
+	var at := func(d: int, h: float) -> void: G.s.day = mon + d; G.s.min = h * 60.0; Hours.turn(w.town)
+	var owl: Array = w.town.shops.filter(func(q): return q.name == "Night Owl"); _o("there is a Night Owl", owl.size() == 1 and owl[0].k == "costless" and owl[0].n == 1); _o("Fresh & Save is still where he works", w.town.places.costless.name == "Fresh & Save")
+	_o("every shop front has a card in the door", w.town.fronts.all(func(f): return f.card != null and f.nodes.size() == 3), str(w.town.fronts.size()))
+	for d in 7: for h in [0.5, 3.0, 9.5, 14.0, 17.0, 22.5]: at.call(d, h); if not w.open_now("costless", owl[0]): _o("the Night Owl never shuts", false)
+	at.call(6, 9.5); _o("supermarket shut at half nine on a Sunday", not w.open_now("costless"), w.hours("costless")); _o("says when it opens", w.hours("costless") == "Shut. Opens 10:00", w.hours("costless"))
+	at.call(6, 15.0); _o("open on a Sunday afternoon", w.open_now("costless")); _o("bank shut on a Sunday", not w.open_now("bank")); _o("and back on Monday", w.hours("bank") == "Shut. Opens tomorrow 9:00", w.hours("bank"))
+	at.call(6, 16.5); _o("supermarket shut after four on a Sunday", not w.open_now("costless")); at.call(0, 16.5); _o("open late on a Monday", w.open_now("costless"))
+	at.call(5, 15.0); _o("bank shuts at one on a Saturday", w.hours("bank") == "Shut. Opens Monday 9:00", w.hours("bank")); at.call(6, 1.0); _o("Saturday's club runs into Sunday", w.open_now("club"), w.hours("club")); at.call(0, 1.0); _o("no club on a Sunday night", not w.open_now("club"))
+	for f in w.town.fronts: if f.k != "empty" and (fmod(f.c, 2.0) == 0.0) != Hours.open(f.k, f): _o("card and lights agree with the clock at the " + f.k, false)
+	at.call(6, 3.0); _o("nearly everything dark at three in the morning", w.town.fronts.filter(func(f): return fmod(f.c, 2.0) == 1.0).size() > w.town.fronts.size() * .9)
+	at.call(6, 15.9); await w.go_in("costless", w.town.places.costless); w.live = true; await _wait_f(30); _o("in there near closing", w.inside != null); G.s.min = 16.02 * 60.0; var t := 0.0
+	while w.inside and t < 300.0: await _wait_f(1); t += 1.0
+	_o("shown out at closing time", w.inside == null, str(t)); G.s.day = d0; G.s.min = m0; Hours.turn(w.town)
+
 func t_crowd() -> void: # people in shops go about things: walk, queue, pay, leave, come in, and never through anything
 	w.start(false); G.s.min = 13.0 * 60; G.s.day = 5
 	for k in OS.get_environment("ONLY").split(",") if OS.has_environment("ONLY") else ["costless", "offie", "casino", "pub"]:

@@ -70,6 +70,8 @@ func booth(k: String) -> Booth:
 	for i in n:
 		if f.has_method("demo") and q.size() > 1 and not q[1] in ["idle", "watch"]: f.call("demo", i)
 		await get_tree().process_frame
+	if OS.has_environment("TUBE"): RenderingServer.render_loop_enabled = true; for i in 3: await get_tree().process_frame
+	if OS.has_environment("TUBE"): await RenderingServer.frame_post_draw; DirAccess.make_dir_absolute("res://assets/retro"); f.tube.get_texture().get_image().save_png("res://assets/retro/%s_%s.png" % [f.kind, "a" if n < 400 else "b"])
 	if q.size() > 4: f.score = 700; f.on = false; f._their_go(); for i in int(q[4]): await get_tree().process_frame
 	return f
 

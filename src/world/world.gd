@@ -3,7 +3,6 @@ extends Node3D
 ## Runs the living town: player, camera, crowd, traffic, police, crime and context actions.
 
 const IN := Vector3(0, 400, 0)
-const HOURS := {costless = [6, 23], college = [8, 20], library = [8, 21], estate = [9, 18], bank = [9, 17], jobs = [9, 17], clothes = [9, 18], barber = [9, 19], furniture = [9, 18], law = [8, 18], tech = [8, 19], chippy = [11, 23], cafe = [7, 18], pawn = [9, 18], vape = [9, 21], offie = [9, 24], hardware = [8, 18], kebab = [11, 28], launderette = [6, 24], pub = [11, 25], club = [21, 28], gym = [5, 24], docks = [5, 20], dealer = [9, 18], phones = [9, 19], cycles = [9, 18], news = [6, 21]}
 var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var acts: Acts
 var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var trains: Trains; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var harm: Harm; var row: Row; var hunt := Hunt.new(self); var turf := Turf.new(self); var bust_by: Ped; var cam_hard := Callable(); var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var raid: Raid; var rides: Rides; var chained: Chained; var aim := Aim.new()
@@ -117,6 +116,7 @@ func _process(dt: float) -> void:
 	if not live: return
 	if Pace.me and Pace.me.covered: Au.scene(self); return # nobody can see any of the rest
 	_camera(dt); weather_t -= dt
+	shop_t -= dt; if shop_t < 0.0: shop_t = 1.0; Hours.turn(town); _closing()
 	if inside: inside.see(cam.global_position, player.global_position, dt)
 	if weather_t < 0: # maritime climate
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
@@ -516,16 +516,17 @@ func smack(p: Vector3, big: bool) -> void:
 	var l := Label3D.new(); l.text = ["WHACK", "THUD", "CRACK", "OOF", "SMACK"].pick_random() if not big else ["KA-BOSH", "NIGHT NIGHT", "GOOD NIGHT, IRENE"].pick_random(); l.font = UI.F_TITLE; l.font_size = 90; l.pixel_size = .0042 if not big else .0062; l.outline_size = 28; l.modulate = UI.ACID if not big else UI.CORAL; l.outline_modulate = UI.INK; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; add_child(l); l.global_position = p + Vector3(randf_range(-.3, .3), .35, 0); var tw := l.create_tween(); l.scale = Vector3.ONE * .4; tw.tween_property(l, "scale", Vector3.ONE, .08); tw.tween_property(l, "position:y", l.position.y + .5, .35); tw.tween_callback(l.queue_free)
 
 # ---------------------------------------------------------------- interiors
-static func hrs(k: String) -> Array: return HOURS[k] if HOURS.has(k) else (Trades.T[k].hrs if Trades.has(k) else [])
-func open_now(k: String) -> bool:
-	if hrs(k).is_empty(): return true
-	var a: Array = hrs(k); var hh := G.h(); return (hh >= a[0] and hh < a[1]) or hh + 24 < a[1]
-## Opening times the way a person would say them.
-func hours(k: String) -> String:
-	if hrs(k).is_empty(): return "Open all hours"
-	var a: Array = hrs(k); var h := G.h(); var say := func(x: float) -> String: x = fmod(x, 24.0); return "midnight" if x == 0.0 else "%d:%02d" % [int(x), int(x * 60) % 60]
-	if open_now(k): var left: float = (a[1] - h) if h >= a[0] else a[1] - 24 - h; return ("Shuts in %d min" % maxi(1, int(left * 60))) if left < 1.0 else "Open till " + say.call(a[1])
-	return "Shut. Opens %s%s" % ["tomorrow " if h >= a[0] else "", say.call(a[0])]
+## Closing time: a word ten minutes before, and then the lights go off and he is shown out.
+var shop_t := 0.0; var warned := ""
+func _closing() -> void:
+	if inside == null or busyact or in_home != -1 or not burgle.is_empty() or raid != null or not Hours.keeps(in_key) or Hours.always(in_key, in_place): return
+	var key: String = in_key if DB.BIZ.has(in_key) else str(in_place.get("uid", in_key)); if G.s.biz.has(key) or on_shift(): return # nobody throws the owner out
+	var m := Hours.left(in_key, in_place); var tag := "%s:%d" % [in_key, G.s.day]
+	if m <= 0.0: UI.toast("They're shutting. Out you go", UI.MUTE); if in_key == "costless": acts.trade.basket = {}
+	if m <= 0.0: await go_out()
+	elif m <= 10.0 and warned != tag: warned = tag; Au.play("tick"); UI.toast("Last orders. They shut in %d minutes" % maxi(1, int(m)) if in_key in ["pub", "club", "kipper"] else "\"We're shutting in %d minutes, everybody\"" % maxi(1, int(m)), UI.CORAL)
+func open_now(k: String, pl := {}) -> bool: return Hours.open(k, pl)
+func hours(k: String, pl := {}) -> String: return Hours.say(k, pl)
 const ICON := {catch = "cash", fish = "relax", touch = "relax", biketake = "bike", bikecut = "wrench", bikepick = "lock", bikelook = "lock", bikeback = "bike", bikelenny = "bike", lotcar = "car", swapcar = "car", sight = "people", exit = "exit", exitwin = "climb", cabin = "car", fixer = "wrench", petrol = "car", cab = "relax", prizes = "shop", hearing = "law", dosleep = "bed", dotune = "music", dorelax = "relax", dosit = "relax", dolie = "bed", getup = "exit", date = "people", stranded = "wrench", workshop = "wrench", enter = "enter", shut = "shut", flat = "home", myhouse = "home", openhouse = "enter", usekey = "key", burgle = "lockpick", knock = "knock", snatch = "phone", viewing = "key", backwin = "window", backdoor = "enter", climb = "climb", car = "car", cars = "car", chat = "talk", friend = "talk", viewtalk = "talk", supplier = "deal", deal = "deal", pick = "pick", rob = "rob", mug = "knife", holdup = "gun", pet = "pet", shiftend = "clock", bedsits = "home", shiftlog = "list",
 	telly = "relax", fridge = "cook", phoneshop = "shop", bikeshop = "shop", paper = "paper", geton = "bike", getoff = "exit", broken = "wrench", carboot = "boot", carwindow = "smash", bootown = "boot", chop = "cash", chatin = "talk", aboutbiz = "biz", keys = "key", shop = "shop", work = "work", library = "study", homestudy = "study", exam = "study", board = "trophy", sleep = "sleep", washself = "wash", wash = "wash", train = "gym", homegym = "gym", relax = "relax", cook = "cook", bank = "cash", pawn = "cash", caution = "cash", safe = "safe", style = "style", heal = "heal", jobs = "work", estate = "home", portfolio = "home", bizlist = "biz", biz = "biz", decorate = "deco", furnhelp = "deco", dance = "music", cage = "fight", barfight = "fight", poolbet = "cash", casino = "cards"}
 static func icon_for(act: String) -> String:
@@ -687,8 +688,8 @@ func _context() -> void:
 				if k == "flat": gate.append(["GO IN", "enter:lobby", pl, UI.ACID, "Gull Court" + ("  ·  home" if G.s.home < 0 else "")])
 				elif k == "clock": gate.append(["BURGER VAN PITCH", "biz:van", pl, UI.PAPER])
 				elif Sights.AT.has(k): gate.append([Sights.AT[k][0], "sight:" + k, pl, UI.ACID, pl.name + "  ·  " + Sights.when(k)])
-				elif open_now(k): gate.append(["ENTER", "enter:" + k, pl, UI.ACID, pl.name + "  ·  " + hours(k)])
-				else: gate.append(["SHUT", "shut", pl, UI.MUTE, pl.name + "  ·  " + hours(k).trim_prefix("Shut. ")])
+				elif open_now(k, pl): gate.append(["ENTER", "enter:" + k, pl, UI.ACID, pl.name + "  ·  " + hours(k, pl)])
+				else: gate.append(["SHUT", "shut", pl, UI.MUTE, pl.name + "  ·  " + hours(k, pl).trim_prefix("Shut. ")])
 		o = gate + o if aim.on == null or aim.on is Aim.Spot or not aim.by_hand else o + gate # a door you are standing at comes first, unless somebody has been chosen
 		if shift and not player.sneaking:
 			o = o.filter(func(e): return not str(e[1]).begins_with("enter")); o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID, "Your shift ends at 18:00"]); o.append(["VIEW HOUSING", "bedsits", null, UI.PAPER]); o.append(["SHIFT LOG", "shiftlog", null, UI.PAPER])

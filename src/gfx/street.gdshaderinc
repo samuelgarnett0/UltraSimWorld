@@ -16,6 +16,9 @@ instance uniform float glint = 0.0;     // worth taking
 uniform vec4 hero = vec4(0.0);          // indoors: where he stands, so that nothing hides him
 uniform vec3 eye = vec3(0.0);
 #endif
+#ifdef SHUT
+uniform float shut = 1.0; // 1 the front, 2 the shop inside
+#endif
 #ifdef RAIL
 uniform float west = -1000000.0;        // trains: gone once inside the tunnel
 #endif
@@ -144,6 +147,9 @@ void fragment() {
 	if (kind == 10.0) c += vec3(0.42, 0.50, 0.55) * smoothstep(0.35, 0.60, rv.y) * 0.22 * (1.0 - night);
 #ifndef INDOOR
 	veil = veil_at(surf, wp);
+#endif
+#ifdef SHUT
+	if (shut > 1.5) { c *= 0.32; em *= 0.05; } else if (shut > 0.5 && (kind == 11.0 || aux > 0.01)) em *= 0.05;
 #endif
 	ALBEDO = c; EMISSION = em; if (!FRONT_FACING) NORMAL = -NORMAL;
 }

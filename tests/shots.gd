@@ -896,3 +896,15 @@ func s_step(w: World) -> void: # standing outside a public door as the player se
 	w.live = true; G.running = true; if q.size() > 3: w.aim.by_hand = true; w.aim.on = w.aim._spot(w.aim.doors(16.0).filter(func(e): return e[2] == pl.name)[0])
 	for i in 40: await get_tree().process_frame
 	print("LOG ", pl.pos, " he is at ", w.player.global_position, " ", w.ctx_acts.map(func(c): return c[0]))
+func s_shut(w: World) -> void: # KEY: name of the shop, day of the week 0..6, hour, metres back, metres along; several with ; between -> strip_shut.png
+	w.start(false); var im := []; UI.hud.visible = false
+	for one in OS.get_environment("KEY").split(";"):
+		var K := one.split(","); var q: Dictionary = w.town.shops.filter(func(x): return x.name == K[0])[0]; var o: Vector3 = q.out; var s := Vector3(-o.z, 0, o.x); w.place(q.pos + o * (float(K[3]) - 1.0) + s * 6.0)
+		G.s.day = G.s.day - G.weekday() + 7 + int(K[1]); G.s.min = float(K[2]) * 60.0; Hours.turn(w.town); w.dn.apply(G.h(), w.player.global_position)
+		w.cam_hard = func(): return [Transform3D(Basis(), q.pos + o * float(K[3]) + s * float(K[4]) + Vector3(0, 1.7, 0)).looking_at(q.pos + s * float(K[4]) * .4 + Vector3(0, 1.9, 0)), 58.0]
+		RenderingServer.render_loop_enabled = false # nothing to see while it settles
+		for i in 40: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		for i in 4: await get_tree().process_frame
+		im.append(await _still())
+	_strip(im, 2, "shut")
