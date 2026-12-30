@@ -5,6 +5,7 @@ var h: Human; var w: World; var car: Car; var sneaking := false; var busy := 0.0
 func _init() -> void:
 	collision_layer = 2; collision_mask = 3; var c := CollisionShape3D.new(); var s := CapsuleShape3D.new(); s.radius = .28; s.height = 1.7; c.shape = s; c.position.y = .87; add_child(c); floor_snap_length = .4; floor_max_angle = .9; motion_mode = MOTION_MODE_GROUNDED
 func dress() -> void:
+	if h and int(h.look.get("sex", 0)) != int(G.s.look.get("sex", 0)): remove_child(h); h.queue_free(); h = null
 	if h: h.build(G.s.look)
 	else: h = Human.make(G.s.look); add_child(h)
 	h.loosen(); (h as Hero).mask(masked()) if h is Hero else null

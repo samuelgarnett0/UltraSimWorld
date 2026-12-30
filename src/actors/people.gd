@@ -217,6 +217,28 @@ static func _merge(am: ArrayMesh, parts: Array, steps: Array) -> void:
 		I.append_array(J); V.append_array(q[1]); N.append_array(p.N); U.append_array(p.UV); U2.append_array(p.UV2); C.append_array(p.C); B.append_array(p.B); W.append_array(p.W)
 	_surface(am, {N = N, UV = U, UV2 = U2, C = C, B = B, W = W}, V, I, lods)
 
+const SHORT := {shorts = .765, mini = .715, pleat = .705} # where hers end
+## Legs, what is on them and what is on the feet, for the woman in the lead. Either may be empty: then his trousers or trainers are still there.
+static func lower(legs: String, shoes: String) -> ArrayMesh:
+	if man.is_empty(): _open()
+	var am := ArrayMesh.new(); var parts := []; 
+	if legs != "":
+		var p := part("barelegs_f0"); var lo: float = INF; var g0 := part(legs + "_f0"); for v: Vector3 in g0.V: lo = minf(lo, v.y)
+		var was := lo; lo = SHORT.get(legs, lo)
+		var o := PackedInt32Array(); var u := PackedInt32Array(); var foot := .125 if shoes in ["boots", "heelboots", "hightops"] else 0.0
+		for i in range(0, p.I.size(), 3):
+			var hi := minf(p.V[p.I[i]].y, minf(p.V[p.I[i + 1]].y, p.V[p.I[i + 2]].y)); var y3 := [p.I[i], p.I[i + 1], p.I[i + 2]]; if hi < lo + .012 and hi >= foot: o.append_array(y3)
+			elif hi >= foot and legs != "shorts": u.append_array(y3)
+		parts.append([p, p.V, o, {}])
+		if not u.is_empty(): var q := p.duplicate(); var C: PackedColorArray = p.C.duplicate(); C.fill(Color(3 / 255.0, 3 / 255.0, 1, 3 / 255.0)); q.C = C; var U2: PackedVector2Array = p.UV2.duplicate(); U2.fill(Vector2(24, 0)); q.UV2 = U2; parts.append([q, p.V, u, {}]) # plain black shorts under any skirt
+		var g := part(legs + "_f0"); var GV: PackedVector3Array = g.V
+		if SHORT.has(legs): # taken up well above the knee
+			var k := (.90 - lo) / (.90 - was); GV = GV.duplicate()
+			for i in GV.size(): var v := GV[i]; if v.y < .90: GV[i].y = .90 - (.90 - v.y) * k
+		parts.append([g, _under(g, GV, .972 if legs in ["shorts", "leggings", "wide"] else .94), g.I, far(legs + "_f0", PackedInt32Array(), 0)])
+	if shoes != "": var s := part(shoes + "_f0"); parts.append([s, _boot(s.V, .10) if legs == "" and shoes in ["boots", "heelboots"] else s.V, s.I, far(shoes + "_f0", PackedInt32Array(), 0)])
+	_merge(am, parts, STEPS[0]); return am
+
 ## What throws the shadow: the same outline in a few hundred triangles. Nobody ever sees the thing itself.
 static var _shade: StandardMaterial3D
 static func shade_mesh(V: PackedVector3Array, B: PackedInt32Array, W: PackedFloat32Array, I: PackedInt32Array) -> ArrayMesh:

@@ -4,7 +4,7 @@ extends RefCounted
 
 const LIST := {
 	idle = [3.2, 1], lie = [5.0, 1], bedin = [3.0, 1], bedphone = [5.0, 1], sofaphone = [6.0, 1], sitphone = [5.0, 1], walk_limp = [1.16, 1], idle2 = [4.4, 1], sad = [4.0, 1], walk = [0.98, 1], walk_f = [0.98, 1], walk_old = [1.12, 1], walk_phone = [1.06, 1], walk_bag = [1.0, 1], walk_cold = [0.94, 1], walk_sad = [1.12, 1], walk_detect = [1.5, 1], walk_push = [1.0, 1], yoga = [16.0, 1], paint = [6.4, 1], fish = [7.0, 1], cast = [1.3, 0], reel = [.9, 1], holdup = [2.8, 1], holdball = [2.0, 1], slide = [1.6, 1], shoot = [.95, 0], pet = [2.2, 1], knock = [1.1, 0], listen = [6.0, 1], foldarms = [6.5, 1], push = [2.6667, 1], scale = [1.30, 0], vault = [.70, 0], guitar = [2.4, 1], browse = [7.4, 1], cycle = [1.0, 1], scootride = [3.0, 1], sofa = [6.4, 1], dine = [5.6, 1], chatsit = [7.0, 1], serve = [8.4, 1], preach = [6.0, 1], tea = [6.4, 1], waltz = [4.8, 1], lounge = [5.2, 1], jog = [.746, 1], run = [.660, 1], sprint = [.600, 1], sneak = [1.3, 1], sit = [3.0, 1], drive = [2.0, 1],
-	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1],
+	stand_a = [6.4, 1], stand_b = [7.0, 1], stand_c = [7.6, 1], stand_d = [6.0, 1], stand_e = [6.8, 1], stand_f = [7.2, 1], stand_g = [7.4, 1], stand_h = [7.0, 1], stand_i = [6.4, 1],
 	talk = [2.4, 1], talk2 = [6.6, 1], neck = [6.4, 1], phone = [3.0, 1], scan = [1.1, 1], type = [3.6, 1], read = [9.0, 1], dance = [1.9, 1], cheer = [1.0, 1], smoke = [4.5, 1], lean = [8.0, 1],
 	guard = [1.3, 1], guardw = [1.6, 1], jab = [.44, 0], cross = [.50, 0], hook = [.56, 0], kick = [.72, 0], swing = [.66, 0], stab = [.50, 0], hit = [.52, 0], hit2 = [.52, 0], block = [1.4, 1], dodge = [.50, 0],
 	trip = [.80, 0], trip_up = [1.15, 0], aim = [2.0, 1], fire = [0.25, 0], handsup = [2.6, 1], pick = [0.7, 0], use = [0.6, 0], jump = [0.7, 0], fall = [0.6, 1], sleep = [4.0, 1], swim = [1.4, 1], cuffed = [2.0, 1], lift = [2.4, 1], pray = [3.0, 1]}
@@ -129,16 +129,19 @@ static func limb(from: Vector3, to: Vector3, pole: Vector3, l1: float, l2: float
 	var w1 := d.normalized(); var w2 := (pole - w1 * pole.dot(w1)).normalized(); var A := Basis(e1, el, e1.cross(el)); var B := Basis(w1, w2, w1.cross(w2)); return [(B * A.transposed()).orthonormalized(), bend * s]
 ## Standing about, the way people do: weight on one leg, feet planted while the hips drift over them, hands somewhere.
 static func stance(k: String, t: float) -> Dictionary:
-	var w := t * TAU; var br := sin(w * 2.0); var dr := sin(w); var dc := cos(w + .6); var g: Array = {a = [.026, .050, 1.0], b = [-.022, -.040, -1.0], c = [.008, .012, 1.0], d = [.040, .085, 1.0], e = [-.020, -.045, -1.0], f = [.024, .040, 1.0], g = [-.030, -.055, -1.0]}[k]
-	var side: float = g[2]; var hx: float = g[0] + .007 * dr; var roll: float = g[1] + .010 * dr; var yaw := {a = .10, b = -.08, c = .0, d = .14, e = -.10, f = .05, g = -.13}[k] as float + .014 * dc
+	var w := t * TAU; var br := sin(w * 2.0); var dr := sin(w); var dc := cos(w + .6); var g: Array = {a = [.026, .050, 1.0], b = [-.022, -.040, -1.0], c = [.008, .012, 1.0], d = [.040, .085, 1.0], e = [-.020, -.045, -1.0], f = [.024, .040, 1.0], g = [-.030, -.055, -1.0], h = [.030, .070, 1.0], i = [.036, .085, 1.0]}[k]
+	var side: float = g[2]; var hx: float = g[0] + .007 * dr; var roll: float = g[1] + .010 * dr; var yaw := {a = .10, b = -.08, c = .0, d = .14, e = -.10, f = .05, g = -.13, h = .12, i = -.10}[k] as float + .014 * dc
 	var o := {"p": v(hx, -.012 - .003 * absf(dr), .006), 0: v(.015, yaw, roll), 1: v(-.02 + br * .006, -yaw * .35 + .010 * dc, -roll * .75), 2: v(-.035 + br * .012, -yaw * .45, -roll * .55 - .006 * dr), 3: v(.03, 0, roll * .10), 4: v(.015 - br * .004, -yaw * .3 + .055 * sin(w + 1.1), roll * .35 + .014 * dc)}
 	if k == "g": o[1].x -= .035; o[2].x -= .05; o[3].x -= .05; o[4].x += .035 # a bit of a slouch, chin down, eyes up
+	var tall := k == "h" or k == "i"
+	if tall: o.p.y = .004; o.p.z = -.004; o[0].x = -.02; o[1].x += .045; o[2].x += .055; o[3].x = -.02; o[4].x -= .035 # up straight: standing leg locked, chest open, chin level
 	if k == "c": o[1].x -= .05; o[2].x -= .02; o[4].x += .03
 	var H := Basis.from_euler(o[0]); var hp: Vector3 = Vector3(0, .95, 0) + o.p; var Q1 := H * Basis.from_euler(o[1]); var Q2 := Q1 * Basis.from_euler(o[2]); var cp := hp + H * Vector3(0, .13, 0) + Q1 * Vector3(0, .17, 0)
 	for i in 2:
 		var sx := 1.0 if i == 0 else -1.0; var busy := sx == side; var ft := Vector3(sx * (.078 if busy else .112), .088, .012 if busy else -.075) + (Vector3(0, 0, .02) if k == "c" else Vector3.ZERO); var out := sx * (-.12 if busy else -.36)
 		if k == "c": ft = Vector3(sx * .10, .088, .012); out = -sx * .22
-		var q := limb(Vector3(sx * .083, -.03, 0), H.transposed() * (ft - hp), Vector3(sx * (.12 if busy else .34), 0, -1), THIGH, SHIN, -1.0); var S: Basis = q[0] * Basis(Vector3.RIGHT, q[1]); o[11 + i * 3] = (q[0] as Basis).get_euler(); o[12 + i * 3] = v(q[1]); o[13 + i * 3] = ((H * S).transposed() * Basis(Vector3.UP, out)).orthonormalized().get_euler()
+		if tall: ft = Vector3(.062, .088, .010) if busy else Vector3(-.088, .088, -.040); out = sx * (-.10 if busy else -.26)
+		var q := limb(Vector3(sx * .083, -.03, 0), H.transposed() * (ft - hp), Vector3(sx * (.12 if busy else (-.05 if tall else .34)), 0, -1), THIGH, SHIN, -1.0); var S: Basis = q[0] * Basis(Vector3.RIGHT, q[1]); o[11 + i * 3] = (q[0] as Basis).get_euler(); o[12 + i * 3] = v(q[1]); o[13 + i * 3] = ((H * S).transposed() * Basis(Vector3.UP, out)).orthonormalized().get_euler()
 	for i in 2: # arms: hanging by default. F: where the fingers point, U: where the thumb points
 		var sx := 1.0 if i == 0 else -1.0; var at := Vector3(sx * .200, .912, -.030 - .006 * dr * sx); var pole := Vector3(sx * .45, 0, 1); var F := Vector3(-sx * .10, -1, -.16); var U := Vector3(-sx * .55, 0, -.85)
 		match k:
@@ -148,6 +151,8 @@ static func stance(k: String, t: float) -> Dictionary:
 			"e": at = Vector3(sx * .070, .965 + .012 * sx, -.165); pole = Vector3(sx, 0, .45); F = Vector3(-sx * .65, -.75, -.05); U = Vector3(-sx * .8, .6, 0)
 			"f": at = Vector3(-.010, 1.180, -.180) if i == 0 else Vector3(.012, 1.140, -.222); pole = Vector3(sx, -.5, .25); F = Vector3(-sx, .16, .16); U = Vector3(sx * .15, 1, 0)
 			"g": if i == 1: at = Vector3(-.178, .945, -.050); pole = Vector3(-.8, 0, .9); F = Vector3(.30, -1, -.30)
+			"h": at = Vector3(sx * .196, .925, -.020 - .006 * dr * sx); F = Vector3(-sx * .06, -1, -.10)
+			"i": if i == 0: at = Vector3(.186, 1.035, .010); pole = Vector3(1, 0, .75); F = Vector3(-.12, -.45, -.9); U = Vector3(0, .9, -.45)
 		var P := hp + H * (at - Vector3(0, .95, 0)); var cl := Basis.from_euler(v(0, 0, -sx * .09)); var sh := cl * Vector3(sx * .130, -.027, .014) + Vector3(sx * .026, .185, -.010); var q := limb(sh, Q2.transposed() * (P - cp), Q2.transposed() * (H * pole), .262, .250, 1.0)
 		var A: Basis = Q2 * (q[0] as Basis) * Basis(Vector3.RIGHT, q[1]); var Y := -F.normalized(); var Z := -(U - U.project(Y)).normalized(); var h := (A.transposed() * H * Basis(Y.cross(Z), Y, Z)).orthonormalized(); var hq := h.get_rotation_quaternion(); var tw := 2.0 * atan2(hq.y, hq.w); tw = wrapf(tw, -PI, PI) * .55 # the forearm takes half of any twist
 		o[5 + i * 3] = (cl.transposed() * (q[0] as Basis)).orthonormalized().get_euler() - v(0, 0, sx * .17); o[6 + i * 3] = (Basis(Vector3.RIGHT, q[1]) * Basis(Vector3.UP, tw)).get_euler(); o[7 + i * 3] = (Basis(Vector3.UP, -tw) * h).get_euler()
@@ -187,7 +192,7 @@ static func pose(n: String, t: float) -> Dictionary:
 	var s := sin(w); var c := cos(w)
 	match n:
 		"idle": return stance("a", t)
-		"stand_a", "stand_b", "stand_c", "stand_d", "stand_e", "stand_f", "stand_g": return stance(n.right(1), t)
+		"stand_a", "stand_b", "stand_c", "stand_d", "stand_e", "stand_f", "stand_g", "stand_h", "stand_i": return stance(n.right(1), t)
 		"idle2": return {"p": v(-.020, -.008 + s * .003, 0), 0: v(0, -.10, .045), 1: v(-.02 + s * .012, .03, -.03), 2: v(-.02 + s * .015, .05, -.03), 3: v(.02), 4: v(.02 - s * .01, .06 * sin(w * .5), 0), 5: v(.10 + s * .015, .2, .08), 6: v(.30), 8: v(-.06 + s * .015, 0, -.14), 9: v(.26), 11: v(.10, -.20, .09), 12: v(-.24), 13: v(.14), 14: v(.0, .10, -.02), 15: v(-.04), 16: v(.03)}
 		"walk", "walk_f", "jog", "run", "sprint": return gait(n, t)
 		"walk_old":

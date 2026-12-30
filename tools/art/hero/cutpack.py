@@ -62,7 +62,7 @@ def bind(o, H):
     s = W[:, 1:].sum(1); over = np.maximum(s, 1); W[:, 1:] /= over[:, None]; W[:, 0] = 1 - W[:, 1:].sum(1); i = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, i, 1); w /= w.sum(1, keepdims=True); return i.astype('i4'), w
 half = lambda a, q: (np.round(np.asarray(a, float) * q) / q).astype('<f2')
 def one(k):
-    c, l = [int(x) for x in k.split('_')]; z = np.load(SRC + k + '.npz'); o = {q: z[q] for q in z.files}; H = chains(c, l, o); F = fringe(o['V'].astype(float), o['T'] if 'L' not in o else o['T'][o['L'][o['T'][:, 0]] <= 0], (36, 42, 48) if c else 0)
+    c, l = [int(x) for x in k.split('_')]; z = np.load(SRC + k + '.npz'); o = {q: z[q] for q in z.files}; H = chains(c, l, o); F = fringe(o['V'].astype(float), o['T'] if 'L' not in o else o['T'][o['L'][o['T'][:, 0]] <= 0], (36, 42, 48) if c not in (0, 14, 15) else 0)
     if 'L' in o: # built in four thicknesses already (mould.py): nothing to simplify
         n0 = len(o['T']); v = o['L'][o['T'][:, 0]]; cap_ = o['C'][o['T'][:, 0], 3] < .01; T = o['T']; L = [T[(v == i) | ((v < 0) & ((i < 2) | ~cap_))] for i in range(4)]; B, W = bind(o, H); q = L[1:]; pk = np.unique(np.concatenate(q)); rr = np.zeros(len(o['V']), int); rr[pk] = np.arange(len(pk)); PL = [rr[x] for x in q]
         first, T2 = weld(o['V'], L[2], 3000); sel = np.unique(T2); r = np.zeros(len(first), int); r[sel] = np.arange(len(sel)); return write(k, o, H, F, B, W, L, PL, pk, first[sel], r[T2], n0)

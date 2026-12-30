@@ -255,9 +255,15 @@ func s_look(w: World) -> void:
 
 ## The lead, close up. KEY: yaw,height,span[,feel[,clip]]
 func s_hero(w: World) -> void:
+	if OS.get_environment("SEX") == "1":
+		G.s.look = Look.lead(1); G.s.hair = Groom.fresh(1)
+		for q in OS.get_environment("WEAR").split(",", false): G.s.look.fit[q.split(":")[0]] = int(q.split(":")[1])
+		w.player.dress()
 	await street(w, "chippy", 6); var q := OS.get_environment("KEY").split(","); var p := w.player; var yaw := deg_to_rad(float(q[0])); var ty := float(q[1]); var sp := float(q[2])
 	if q.size() > 3 and p.h is Hero: p.h.express(q[3])
 	if q.size() > 4: p.h.play(q[4])
+	if OS.has_environment("CUT") and OS.get_environment("CUT") != "": (p.h as Hero).trim(OS.get_environment("CUT"))
+	UI.toast_box.visible = false
 	for c in w.peds: c.visible = false
 	var tg := p.global_position + Vector3(0, ty, 0); var dir := Vector3(-sin(p.rotation.y + yaw), .06, -cos(p.rotation.y + yaw)).normalized(); var dist := sp * .5 / tan(deg_to_rad(14)); w.cam_over = [Transform3D(Basis(), tg + dir * dist).looking_at(tg), 28.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 28.0; UI.hud.visible = false
 	for i in 60: await get_tree().process_frame

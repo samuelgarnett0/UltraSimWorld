@@ -76,10 +76,40 @@ FRONT = [(150, 214), (172, 214), (188, 226), (199, 219), (206, 210), (211.5, 200
 SIDE = [(118, 209), (130, 215), (145, 219), (160, 220.5), (185, 221), (205, 222), (211, 229), (216, 244), (222, 258), (229, 273), (232, 262), (235, 266), (239, 287), (244, 312), (248, 301), (253, 323), (260, 314), (268, 330), (277, 318), (287, 334), (296, 322), (305, 336)] # and on over the ear and down his neck, panel 2
 HAIRLINE = [(112, 203), (125, 212.5), (140, 221), (134, 223), (150, 230), (144, 232), (156, 241), (161, 252), (164, 264), (166, 275), (171, 264), (174, 252), (178, 247), (184, 242.5), (192, 241.5), (199, 246), (203, 255), (202, 268), (198, 281), (194, 294), (209, 299), (228, 286), (238, 281), (250, 292)]
 TOPS = {178: 190, 184: 193, 192: 198, 199: 203, 203: 207, 202: 212, 198: 217, 194: 221, 209: 230, 228: 240, 238: 247, 250: 256}
-def whole(o, l, Cut):
-    c = Cut(41, BIG); s = Guide(c); s.RES = RG; keep = o['C'][:, 3] < .01; T_ = o['T'][keep[o['T'][:, 0]]]; low = (o['V'][:, 1] < .124) & (np.abs(np.degrees(np.arctan2(o['V'][:, 0], -(o['V'][:, 2] - .006)))) > 55); T_ = T_[~low[T_].any(1)]; u_ = np.unique(T_); r_ = np.zeros(len(keep), int); r_[u_] = np.arange(len(u_)); o = {q: (v[u_] if q != 'T' else r_[T_]) for q, v in o.items()}; o['U'] = o['U'] * 0
+def plumes(s, kind, l, Cut):
+    """Her long hair: broad moulded locks, each one plate with a rounded back that narrows to a point. They leave from inside the big shape, so no root shows, and hang clear of collar and shoulders."""
+    import cuts; from scipy.ndimage import maximum_filter1d, gaussian_filter1d; rg = np.random.default_rng(5 + l); u = rg.uniform; fA, G, NN = s.sf; NC = cuts.NC; J = []
+    def shell(a, y): # how far from the neck's middle the big shape stands at this height and direction
+        i = int(np.clip(round((a + 180) / 1.5), 0, len(fA) - 1)); P = G[i]; k = 20 + np.argmin(np.abs(P[20:, 1][:, None] - y), 0); return np.hypot(P[k, 0], P[k, 2] - NC)
+    def lock(P, face, w, tone, g=0, dome=.34, blend=.62, z=None, cut=.62): # P: the middle line; w: half-width
+        seg, m = RG[s.lv][:2]; m = max(3, m); s.id += 1; t = np.linspace(0, 1, len(P)); q = np.linspace(0, 1, seg); P = np.stack([np.interp(q, t, P[:, c]) for c in range(3)], -1); face = un(np.stack([np.interp(q, t, face[:, c]) for c in range(3)], -1)); tan = un(np.gradient(P, axis=0)); face = un(face - tan * (face * tan).sum(1, keepdims=True)); side = np.cross(tan, face)
+        W = w * PchipInterpolator([0, .18, cut, .86, 1], [.62, .92, 1., .58, 0.])(q); X = np.linspace(-1, 1, m); th = W * dome; V = P[:, None] + side[:, None] * (W[:, None] * X)[..., None] + face[:, None] * (th[:, None] * (1 - np.abs(X) ** 2.2) - th[:, None] * .5)[..., None]; own = un(face[:, None] + side[:, None] * (X * np.abs(X) ** .5 * .85)[None, :, None]); N = un(own * (1 - blend) + un(P - R(0, 0, NC) * 1. - R(0, 1, 0) * P[:, 1:2] + face * .02)[:, None] * blend); id_ = (s.id * .618) % 1
+        C = np.stack(np.broadcast_arrays(tone * (1 - .12 * np.abs(X) ** 4)[None] * (1 - .10 * q[:, None]), id_, q[:, None], .55 + .45 * X), -1).reshape(-1, 4); bk = P - face * (th * .75 + .0006)[:, None]; V = np.r_[V.reshape(-1, 3), bk]; N = np.r_[N.reshape(-1, 3), -face]; C = np.r_[C, np.c_[np.full(seg, tone * .50), np.full(seg, id_), q, np.full(seg, .55)]]; S = np.r_[np.repeat(P, m, 0), P]; T = []
+        for r in range(seg - 1):
+            for j in range(m - 1): k = r * m + j; T += [(k, k + 1, k + m + 1), (k, k + m + 1, k + m)]
+            u0 = seg * m + r; k, k2 = r * m, r * m + m - 1; T += [(k2, u0, u0 + 1), (k2, u0 + 1, k2 + m), (u0, k, k + m), (u0, k + m, u0 + 1)]
+        T = np.array(T); fn = np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]); T = T[:, [0, 2, 1]] if ((fn * N[T].sum(1)).sum(1) < 0).mean() > .5 else T
+        s.add(V, N, C, T, S, g, z, z); s.U[-1] = np.tile([0., -.28], (len(V), 1))
+    if kind == 'tail':
+        tie = s.c.at(dirv(180, 40), s.vol(dirv(180, 40))) * 1. + R(0, .002, .006); n = 40; t = np.linspace(0, 1, n); L_ = [.17, .27, .36][l]
+        for r, (m, sp, w, tone, ln) in enumerate(((7, .55, .030, .80, 1.), (6, .95, .027, .90, .86), (5, 1.25, .023, 1., .68))):
+            for i in range(m):
+                an = (i + .5 * (r % 2)) / m * 2 * np.pi + .3; o = R(np.sin(an) * 1.15, 0, np.cos(an) * .55); L = L_ * ln * u(.92, 1.06); y = tie[1] + .040 * np.sin(np.pi * np.clip(t * 2.6, 0, 1)) * (1 if r else .7) - L * t ** 1.35 * 1.; z = tie[2] + .062 * ss(0, .34, t) + .012 * t + o[2] * .030 * sp * ss(0, .4, t); x = o[0] * .030 * sp * ss(0, .45, t) * (1 - .35 * t) + .010 * np.sin(t * 4 + i) * t; P = np.c_[x, y, z]; lock(P, un(np.c_[P[:, 0] * 14 + o[0], np.zeros(n) + .1, np.full(n, .55 + o[2])]), w, tone, g=1, z=180.)
+        s.flick([tie + R(-.016, .004, .004), tie + R(0, .016, .012), tie + R(.016, .004, .012), tie + R(0, -.014, .010)], (.0100, .0110, .0110, .0100), flat=.8, tone=.55, pull=1., g=1); return
+    n = 48; y1 = [-.010, -.165, -.235][l]; k0 = [.45, 1., 1.][l]
+    def hang(a, y0, ye, w, tone, off, flip=0., a1=None, dome=.34, inn=0.):
+        t = np.linspace(0, 1, n); y = y0 + (ye - y0) * t; a_ = a + ((a if a1 is None else a1) - a) * ss(.10, .75, t); r = np.array([shell(x, np.array([max(v, .095)]))[0] for x, v in zip(a_, y)]); r = r * (1 - .13 * ss(.10, -.08, y)); Q = np.c_[np.sin(np.radians(a_)) * r, y, NC - np.cos(np.radians(a_)) * r]; need = np.maximum(cuts.clear(Q) + .007, 0); r = np.maximum(r, need); r = gaussian_filter1d(np.maximum(maximum_filter1d(r, 7), 0), 3.5, mode='nearest'); sink = -.013 * ss(.20, 0, t); r = r + off + sink + flip * np.clip((t - .72) / .28, 0, 1) ** 2 - inn * np.sin(np.pi * t)
+        o = np.c_[np.sin(np.radians(a_)), np.zeros(n), -np.cos(np.radians(a_))]; P = np.c_[o[:, 0] * r, y, NC + o[:, 2] * r]; lock(P, o + R(0, .12, 0) * (1 - t)[:, None], w, tone, z=a if a1 is None else a1, dome=dome)
+    arc = lambda a: .070 * k0 * (abs(180 - abs(a)) / 84) ** 2 # shorter towards the front
+    for (m, y0, up, w, tone, off) in ((9, .115, 0., .0290, .78, -.006), (8, .150, .045 * k0, .0275, .90, .0), (7, .185, .095 * k0, .0255, 1., .0055)):
+        for a in np.linspace(98 + 6 * (m % 2), 262 - 6 * (m % 2), m): a = a - 360 if a > 180 else a; hang(a + u(-2, 2), y0, y1 + up + arc(a) + u(-.014, .014), w * u(.94, 1.08), tone, off, a1=np.sign(a) * max(abs(a), (0, 134, 138)[l]) if l else None, flip=(.018 if l else -.020) * u(.4, 1.2))
+    for g in (1, -1): # in front of the shoulders, either side of her face
+        e = [.030, -.085, -.130][l]; hang(g * 80, .150, e + .012, .0165, .84, .0010, a1=g * [76, 50, 47][l], dome=.42, flip=[-.012, .004, .004][l]); hang(g * 71, .165, e + .050 + .010 * g, .0135, 1., .0050, a1=g * [68, 43, 40][l], dome=.44, flip=[-.010, .006, .006][l])
+def whole(o, l, Cut, kind=None):
+    l_ = l; l = 1 if kind else l; c = Cut(41, BIG); s = Guide(c); s.RES = RG; keep = o['C'][:, 3] < .01; T_ = o['T'][keep[o['T'][:, 0]]]; low = (o['V'][:, 1] < .124) & (np.abs(np.degrees(np.arctan2(o['V'][:, 0], -(o['V'][:, 2] - .006)))) > 55); T_ = T_[~low[T_].any(1)]; u_ = np.unique(T_); r_ = np.zeros(len(keep), int); r_[u_] = np.arange(len(u_)); o = {q: (v[u_] if q != 'T' else r_[T_]) for q, v in o.items()}; o['U'] = o['U'] * 0
     f = [.78, 1., 1.20][l]; s.yy = lambda y, f=f: np.where(np.asarray(y) > 190, 190 + (np.asarray(y) - 190) * f, y); s.sf = s.smooth(); s.skin = s.gap()
     P0 = np.array(FRONT, float); a0, y0, _ = s.hits(0, P0[:, 0], s.yy(P0[:, 1])); P2 = np.array(SIDE, float); a2, y2, _ = s.hits(2, P2[:, 0], s.yy(P2[:, 1])); k = np.isfinite(a2); a2, y2 = np.abs(a2[k]), y2[k]; a2 = np.maximum.accumulate(a2 + np.arange(len(a2)) * 1e-3); side = list(zip(a2, y2)); back = [(172, y2[-2]), (180, y2[-1])]; hem = [(-a, y) for a, y in (side + back)[::-1]] + sorted((a, y) for a, y in zip(a0, y0) if np.isfinite(a)) + side + back
+    if kind == 'long': hem = [(a, y if abs(a) < 92 else max(y, .070)) for a, y in hem]
     lip = .0100
     for s.lv in range(len(RG)):
         s.id = 0; s.mass(hem); b = s.band
@@ -98,8 +128,11 @@ def whole(o, l, Cut):
         for flip in (False, True): b(2, [(136, 184), (149, 205), (162, 226), (170, 246)], [(178, 184), (180, 206), (178, 227), (170, 246)], (.0014, .0018), flip=flip, drop=.32, hold=.64, plain=True); b(2, [(183, 190), (197, 215), (209, 239)], [(213, 190), (216, 216), (209, 239)], (.0014, .0018), flip=flip, drop=.26, hold=.64, plain=True)
         # ---- soft horns: two high, two half way down and two by the ears, one low at the back; then the tuft
         d = s.deep; Y = lambda y: float(s.yy(y))
-        s.flick([d(0, 343, 121, 188), d(0, 361, 133, 200), d(0, 383, 146, 221), d(0, 403, 149, 246), d(0, 420, 143, 269)], (.0130, .0135, .0094, .0046, 0), pull=.94); s.flick([d(0, 383, 168, 206), d(0, 391, 188, 212), d(0, 400, Y(204), 220), d(0, 411, Y(215.5), 231), d(0, 425, Y(219), 245)], (.0110, .0118, .0078, .0038, 0), flat=.75, pull=.94); s.flick([d(0, 382, 194, 219), d(0, 390, Y(222), 222), d(0, 392, Y(246), 226), d(0, 393, Y(269), 229)], (.0150, .0125, .0076, 0), flat=.8)
-        s.flick([d(0, 197, 121, z=.004), d(0, 178, 131, z=.002), d(0, 157, 141, z=-.003), d(0, 138, 141.5, z=-.0075), d(0, 120, 135, z=-.0116)], (.0130, .0135, .0092, .0046, 0), pull=.94); s.flick([d(0, 150, 186, z=-.026), d(0, 140, Y(209), z=-.030), d(0, 133, Y(229), z=-.033), d(0, 125, Y(246), z=-.0346)], (.0140, .0105, .0062, 0), flat=.8); s.flick([d(0, 156, 200, z=.034), d(0, 149, Y(230), z=.038), d(0, 146, Y(253), z=.041), d(0, 137, Y(274), z=.0428)], (.0150, .0120, .0076, 0), flat=.8)
+        s.flick([d(0, 343, 121, 188), d(0, 361, 133, 200), d(0, 383, 146, 221), d(0, 403, 149, 246), d(0, 420, 143, 269)], (.0130, .0135, .0094, .0046, 0), pull=.94); s.flick([d(0, 383, 168, 206), d(0, 391, 188, 212), d(0, 400, Y(204), 220), d(0, 411, Y(215.5), 231), d(0, 425, Y(219), 245)], (.0110, .0118, .0078, .0038, 0), flat=.75, pull=.94)
+        if kind: plumes(s, kind, l_, Cut)
+        if not kind: s.flick([d(0, 382, 194, 219), d(0, 390, Y(222), 222), d(0, 392, Y(246), 226), d(0, 393, Y(269), 229)], (.0150, .0125, .0076, 0), flat=.8)
+        s.flick([d(0, 197, 121, z=.004), d(0, 178, 131, z=.002), d(0, 157, 141, z=-.003), d(0, 138, 141.5, z=-.0075), d(0, 120, 135, z=-.0116)], (.0130, .0135, .0092, .0046, 0), pull=.94)
+        if not kind: s.flick([d(0, 150, 186, z=-.026), d(0, 140, Y(209), z=-.030), d(0, 133, Y(229), z=-.033), d(0, 125, Y(246), z=-.0346)], (.0140, .0105, .0062, 0), flat=.8); s.flick([d(0, 156, 200, z=.034), d(0, 149, Y(230), z=.038), d(0, 146, Y(253), z=.041), d(0, 137, Y(274), z=.0428)], (.0150, .0120, .0076, 0), flat=.8)
         z3 = lambda sx, y: (lambda o_, d_: o_[2] - d_[2] * o_[0] / d_[0])(*TG.ray(2, sx, y)); s.flick([d(3, 206, 176, z=z3(306, 178)), d(3, 210, 191, z=z3(317, 191)), d(3, 215, Y(202), z=z3(326, 201)), d(3, 221, Y(212), z=z3(336, 208))], (.0110, .0085, .0044, 0), flat=.45)
         s.flick(((-.029, .244, .036), (-.0345, .268, .034), (-.0240, .2865, .021), (.0130, .2955, -.004)), (.0090, .0088, .0070, 0), flat=.62, blend=.25); s.flick(((-.031, .246, .040), (-.0440, .2635, .048), (-.0610, .2670, .060), (-.0850, .2560, .080)), (.0080, .0080, .0062, 0), flat=.62, blend=.25)
     return s.done(o)

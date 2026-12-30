@@ -6,7 +6,8 @@ const FEEL := { # expression name -> morph weights
 	"rest": {frown = .42, narrow = .32, blink = .08}, "smirk": {frown = .5, narrow = .42, blink = .10, smirk = 1.0}, "smile": {smile = .7, narrow = .1, happy = .12}, "grin": {grin = .75, happy = .35},
 	"angry": {frown = 1.0, narrow = .5, grit = .55}, "rage": {frown = 1.1, narrow = .55, wide = .25, grit = .8}, "sad": {worry = .8, sad = .55, blink = .22}, "miserable": {worry = .55, sad = .7, blink = .34, narrow = .15},
 	"shock": {lift = .8, worry = .4, wide = .8, O = .35}, "tired": {blink = .42, worry = .25, sad = .25}, "think": {frown = .25, narrow = .25, lift = .25}, "hurt": {frown = .9, blink = .75, grit = .8}, "sleep": {blink = 1.0}}
-static var D := {}
+static var _both := [{}, {}] # what he is made of, and what she is
+var D := {}
 var mf: MeshInstance3D
 var cloth: ShaderMaterial
 var hair: ShaderMaterial
@@ -18,13 +19,16 @@ var _wince := 0.0
 var _t := 0.0
 var live := true # false for menu portraits, which stand in their own light
 
-static func data() -> Dictionary:
-	if not D.is_empty(): return D
+## her: the same surfaces with every corner stood where it belongs on a woman (tools/art/hero/girl.py)
+static func data(sex := 0) -> Dictionary:
+	if not _both[sex].is_empty(): return _both[sex]
+	var her := PackedByteArray(); var hp := 0
+	if sex == 1: var gf := FileAccess.open("res://assets/hero/girl.bin", FileAccess.READ); var gn := gf.get_32(); var gj: Dictionary = JSON.parse_string(gf.get_buffer(gn).get_string_from_utf8()); her = gf.get_buffer(gf.get_length() - gf.get_position()).decompress(int(gj.raw), FileAccess.COMPRESSION_DEFLATE)
 	var f := FileAccess.open("res://assets/hero/hero.bin", FileAccess.READ); var n := f.get_32(); var j: Dictionary = JSON.parse_string(f.get_buffer(n).get_string_from_utf8())
 	var raw := f.get_buffer(f.get_length() - f.get_position()).decompress(int(j.raw), FileAccess.COMPRESSION_DEFLATE); var p := 0; var body_m := ArrayMesh.new(); var face_m := ArrayMesh.new()
 	var play_b := ArrayMesh.new(); var play_f := ArrayMesh.new(); play_f.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
 	for m in j.morphs: face_m.add_blend_shape(m); play_f.add_blend_shape(m)
-	var lf := FileAccess.open("res://assets/hero/lite.bin", FileAccess.READ); var ln := lf.get_32(); var lj: Dictionary = JSON.parse_string(lf.get_buffer(ln).get_string_from_utf8()); var lr := lf.get_buffer(lf.get_length() - lf.get_position()).decompress(int(lj.raw), FileAccess.COMPRESSION_DEFLATE); var lt := {}
+	var lf := FileAccess.open("res://assets/hero/%s.bin" % ["lite", "lite_g"][sex], FileAccess.READ); var ln := lf.get_32(); var lj: Dictionary = JSON.parse_string(lf.get_buffer(ln).get_string_from_utf8()); var lr := lf.get_buffer(lf.get_length() - lf.get_position()).decompress(int(lj.raw), FileAccess.COMPRESSION_DEFLATE); var lt := {}
 	for k in lj: if k != "raw": lt[k] = lr.slice(int(lj[k][0]), int(lj[k][0]) + int(lj[k][1]))
 	var cm := People.shade_mesh(lt.V.to_vector3_array(), lt.B.to_int32_array(), lt.W.to_float32_array(), lt.I.to_int32_array())
 	face_m.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
@@ -34,6 +38,7 @@ static func data() -> Dictionary:
 		a[Mesh.ARRAY_TEX_UV] = raw.slice(p, p + nv * 8).to_vector2_array(); p += nv * 8; a[Mesh.ARRAY_TEX_UV2] = raw.slice(p, p + nv * 8).to_vector2_array(); p += nv * 8
 		a[Mesh.ARRAY_CUSTOM0] = raw.slice(p, p + nv * 16).to_float32_array(); p += nv * 16; a[Mesh.ARRAY_BONES] = raw.slice(p, p + nv * 16).to_int32_array(); p += nv * 16; a[Mesh.ARRAY_WEIGHTS] = raw.slice(p, p + nv * 16).to_float32_array(); p += nv * 16
 		a[Mesh.ARRAY_INDEX] = raw.slice(p, p + int(e.ni) * 4).to_int32_array(); p += int(e.ni) * 4
+		if sex == 1: a[Mesh.ARRAY_VERTEX] = her.slice(hp, hp + nv * 12).to_vector3_array(); hp += nv * 12; a[Mesh.ARRAY_NORMAL] = Locks._open(her.slice(hp, hp + nv * 6), nv, Image.FORMAT_RGBH, Image.FORMAT_RGBF).to_vector3_array(); hp += nv * 6
 		var bs := []
 		for i in int(e.nm): var b := []; b.resize(Mesh.ARRAY_MAX); b[Mesh.ARRAY_VERTEX] = raw.slice(p, p + nv * 12).to_vector3_array(); p += nv * 12; var z := PackedVector3Array(); z.resize(nv); b[Mesh.ARRAY_NORMAL] = z; bs.append(b.slice(0, 3))
 		var lods := {}; for i in 3: if lt.has("%s%d" % [e.name, i + 1]): lods[([.0010, .009, .022] if e.name != "skin" else [.0035, .010, .024])[i]] = (lt["%s%d" % [e.name, i + 1]] as PackedByteArray).to_int32_array() # thinner orders of the same corners, taken up by themselves as he gets smaller in the picture
@@ -41,7 +46,7 @@ static func data() -> Dictionary:
 		(face_m if bs.size() else body_m).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, bs, lods, Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
 	var s := Skin.new(); var k := 0
 	for m in j.bind: s.add_bind(k, Transform3D(Basis(Vector3(m[0], m[1], m[2]), Vector3(m[3], m[4], m[5]), Vector3(m[6], m[7], m[8])), Vector3(m[9], m[10], m[11])).affine_inverse()); k += 1
-	D = {body = body_m, face = face_m, body2 = play_b, face2 = play_f, cast = cm, skin = s, bones = j.bones, par = j.par, rest = j.rest, morphs = j.morphs}; return D
+	_both[sex] = {body = body_m, face = face_m, body2 = play_b, face2 = play_f, cast = cm, skin = s, bones = j.bones, par = j.par, rest = j.rest, morphs = j.morphs}; return _both[sex]
 
 ## Aethel as he is seen in play, a few metres off: the same surfaces with a sixth of the corners. `lt` says which corners to keep and how to join them.
 static func _play(nm: String, a: Array, bs: Array, lt: Dictionary, m: ArrayMesh) -> void:
@@ -77,10 +82,11 @@ static func colours() -> Array: # coat lining cyan tee trouser shoe sole tread l
 func build(l: Dictionary) -> void:
 	look = l.duplicate()
 	if skel: fit(); return
-	var d := data(); skel = Skeleton3D.new(); skel.name = "S"; add_child(skel)
+	D = data(int(l.get("sex", 0))); var d := D; skel = Skeleton3D.new(); skel.name = "S"; add_child(skel)
 	for i in d.bones.size():
 		skel.add_bone(d.bones[i]); _ix[d.bones[i]] = i; var pa := int(d.par[i]); if pa >= 0: skel.set_bone_parent(i, pa)
 		var p := Vector3(d.rest[i][0], d.rest[i][1], d.rest[i][2]); if pa >= 0: p -= Vector3(d.rest[pa][0], d.rest[pa][1], d.rest[pa][2])
+		if l.get("sex", 0) == 1 and d.bones[i] in ["ua_r", "ua_l"]: p.x *= .90
 		skel.set_bone_rest(i, Transform3D(Basis(), p)); skel.set_bone_pose_position(i, p)
 	mi = MeshInstance3D.new(); mi.name = "M"; mi.mesh = d.body; mi.skin = d.skin; mf = MeshInstance3D.new(); mf.name = "F"; mf.mesh = d.face; mf.skin = d.skin
 	for m in [mi, mf]: skel.add_child(m); m.skeleton = NodePath(".."); m.extra_cull_margin = 1.0; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -93,7 +99,7 @@ func build(l: Dictionary) -> void:
 	mi.set_surface_override_material(0, cloth); locks.material_override = hair; mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
 	fit(); hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R; fing = Fingers.new(skel)
 	ap = AnimationPlayer.new(); add_child(ap); if not _lib: _lib = Anims.library()
-	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_g"; play("idle")
+	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_h" if look.sex == 1 else "stand_g"; play("idle")
 
 ## Put on whatever look.fit says: colours, patterns, bag, hair. Works on someone already standing there.
 func fit() -> void:
@@ -107,8 +113,8 @@ func fit() -> void:
 		for i in o:
 			if o[i] == "": pt[i] = Vector4(-1, 0, 0, 0)
 			else: cs[i] = Color(o[i])
-		if e.size() > 3: var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
-	cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
+		if e.size() > 3 and not e[3].is_empty(): var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
+	_lower(ft, pt, cs); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
 	cloth.set_shader_parameter("recolour", Vector3(1.0 if int(ft.get("trim", 0)) > 0 else 0.0, 1.0 if int(ft.get("trainers", 0)) > 0 else 0.0, 0.0 if int(ft.get("trim", 0)) == 7 else 1.0))
 	visage(int(look.get("visage", int(G.settings.get("visage", 1))))); trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
 	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
@@ -122,9 +128,28 @@ func tousle(mess: float, wet: float) -> void:
 	_soak = wet; var hc: Array = Look.FIT.hair[int((look.get("fit", {}) as Dictionary).get("hair", 0)) % Look.FIT.hair.size()][1]; var b := Color(hc[0]) if hc.size() == 2 else Color(.205, .230, .315); var sh := Color(hc[1]) if hc.size() == 2 else Color(.42, .53, .70)
 	hair.set_shader_parameter("base", b.darkened(.42 * wet)); hair.set_shader_parameter("sheen", sh.lerp(Color(.80, .88, .96), .45 * wet))
 
+## Her skirts, shorts, tights and heels: cut from the townswomen's patterns, on the same bones. Whatever of the trousers and trainers they replace is not drawn.
+var low: MeshInstance3D; var lift := 0.0; var _lift := 0.0; static var _lows := {}
+func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
+	var a: Array = Look.FIT.trousers[int(ft.get("trousers", 0)) % Look.FIT.trousers.size()]; var b: Array = Look.FIT.trainers[int(ft.get("trainers", 0)) % Look.FIT.trainers.size()]; var L: Dictionary = a[4] if a.size() > 4 else {}; var S: Dictionary = b[4] if b.size() > 4 else {}
+	lift = 0.0 if S.is_empty() else {court = .056, heelboots = .046}.get(S.shoes, 0.0)
+	if L.is_empty() and S.is_empty():
+		if low: low.visible = false
+		return
+	var legs: String = People.LEGS[int(L.legs)] if not L.is_empty() else ""; var shoes: String = S.get("shoes", ""); var key := legs + "|" + shoes
+	if legs != "": pt[4] = Vector4(-1, 0, 0, 0)
+	if shoes != "": for i in [5, 6, 7, 8]: pt[i] = Vector4(-1, 0, 0, 0)
+	if low == null: low = MeshInstance3D.new(); low.name = "W"; skel.add_child(low); low.skeleton = NodePath(".."); low.extra_cull_margin = 1.0; low.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; var m := ShaderMaterial.new(); m.shader = Mats.shader("person"); m.set_shader_parameter("cloth", People.cloth()); m.set_shader_parameter("wear", People.wear_art()); low.material_override = m
+	if not _lows.has(key): _lows[key] = People.lower(legs, shoes)
+	low.mesh = _lows[key]; low.skin = People.skin(1, Vector4(1, .96, 1.02, .98)); low.visible = true
+	var skin := Color(SKIN_LEG) if not L.has("tights") else Color(L.tights); var sh := Color(cs[5]) if shoes != "" else Color.WHITE; var leg := Color(cs[4]); var pr: Array = L.get("print", [0, 1.0, "ffffff"]); var bd: ShaderMaterial = low.material_override
+	bd.set_shader_parameter("pal", PackedColorArray([leg, leg.lightened(.25), Color("f1ece0"), Color("20202e"), Color("a9afbd"), leg, sh, sh.lightened(.12), leg, skin, skin, Color("cfe6f2")])); bd.set_shader_parameter("leg_pat", Vector2(pr[0], pr[1])); bd.set_shader_parameter("leg_print", Color(pr[2]))
+const SKIN_LEG := "f3cfae"
+
 ## Which drawing of his face: 0 the first, 1 the one from the four-view polish picture (tools/art/hero/face_b.py).
 func visage(k: int) -> void:
-	var b := "_b" if k == 1 else ""; face.set_shader_parameter("tex", load("res://assets/hero/face%s.png" % b)); face.set_shader_parameter("shade_map", load("res://assets/hero/faceshade%s.png" % b)); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes%s.png" % b))
+	var her: bool = look.get("sex", 0) == 1; if her: k = 1
+	var b := "_b" if k == 1 else ""; face.set_shader_parameter("tex", load("res://assets/hero/face%s.png" % ("_g" if her else b))); face.set_shader_parameter("shade_map", load("res://assets/hero/faceshade%s.png" % b)); eyes.set_shader_parameter("tex", load("res://assets/hero/eyes%s.png" % ("_g" if her else b)))
 	for m in [face, eyes]: m.set_shader_parameter("second", float(k))
 	face.set_shader_parameter("skin", Color(1.034, .884, .757) if k == 1 else null); RenderingServer.global_shader_parameter_set("skin_pen", Vector4(.050, .016, .010, float(k)))
 
@@ -172,7 +197,7 @@ func mask(on: bool) -> void:
 ## A haircut by file name, <cut>_<length>: 0 short, 1 medium, 2 long.
 func trim(k: String) -> void:
 	var d := locks.wear(k); if d.is_empty(): d = locks.wear("0_1")
-	face.set_shader_parameter("fringe", d.fringe); hair.set_shader_parameter("painted", locks.cut.begins_with("0_"))
+	face.set_shader_parameter("fringe", d.fringe); hair.set_shader_parameter("painted", locks.cut.get_slice("_", 0) in ["0", "14", "15"])
 
 var mimed := {} # mouth shapes held by hand, for pictures and tests
 func emote(m: float) -> void: mood = m; feel = "rest" if absf(m) < .2 else ("smile" if m > 0 else "sad")
@@ -181,7 +206,9 @@ func express(k: String) -> void: feel = k if FEEL.has(k) else "rest"
 
 func _process(d: float) -> void:
 	_t += d; _blink -= d; if _blink < 0.0: _blink = rng.randf_range(1.6, 5.2) if rng.randf() > .16 else .30
-	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0; _wince -= d; var want: Dictionary = FEEL["hurt" if _wince > 0.0 else feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b)
+	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0; _wince -= d; var want: Dictionary = FEEL["hurt" if _wince > 0.0 else feel].duplicate()
+	if look.get("sex", 0) == 1 and feel in ["rest", "smirk"]: want.frown *= .30; want.narrow *= .45; want.blink *= .4 # her brows sit easier
+	want.blink = maxf(want.get("blink", 0.0), b)
 	want.merge(mimed, true)
 	if _talk > 0.0: # lips
 		_talk -= d; _vis += d * 9.5; var v := int(_vis) % 7; var amt := .35 + .35 * absf(sin(_vis * PI)); for k in ["smirk", "smile", "sad", "grit", "grin"]: if want.has(k): want[k] *= .45
@@ -189,6 +216,7 @@ func _process(d: float) -> void:
 	for i in D.morphs.size():
 		var k: String = D.morphs[i]; var fast := k == "blink"; _w[k] = lerpf(_w.get(k, 0.0), want.get(k, 0.0), 1.0 - exp(-d * (60.0 if fast else 13.0))); mf.set_blend_shape_value(i, _w[k])
 	_dt -= d; if _dt < 0.0: _dt = .12; _detail()
+	if lift > 0.0 or _lift > 0.0: _lift = lerpf(_lift, lift * smoothstep(.70, .86, skel.get_bone_pose_position(0).y), 1.0 - exp(-d * 14.0)); skel.position.y = _lift if _lift > .0005 else 0.0 # stood up on her heels; sat or lying down they lift nothing
 	_hands(d); fing.step(d); _sway(d); _shadow(d)
 	var hb := (skel.global_transform.basis * bone("head").basis).orthonormalized(); face.set_shader_parameter("hf", -hb.z); face.set_shader_parameter("hr", hb.x); eyes.set_shader_parameter("fwd", -hb.z); eyes.set_shader_parameter("upw", hb.y)
 

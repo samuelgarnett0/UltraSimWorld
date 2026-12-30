@@ -42,7 +42,7 @@ func _fill() -> void:
 	for c in grid.get_children(): c.queue_free()
 	tiles = []; scroll.scroll_vertical = 0
 	var pk: String = parts[tab][1]
-	if pk == "cut": for i in [0, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]: _tile("cut", i)
+	if pk == "cut": for i in ([14, 15] if int(G.s.look.get("sex", 0)) == 1 else []) + [0, 13, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]: _tile("cut", i)
 	elif pk == "beard": for i in Groom.BEARDS.size(): _tile("beard", i)
 	elif hairdo: for i in Look.FIT.hair.size(): _tile("hair", i)
 	elif tab == 0: # the shop sells; the wardrobe at home holds what is his, and what he could still earn
@@ -51,7 +51,7 @@ func _fill() -> void:
 	elif tab == 1:
 		var S: Array = G.s.get("outfits", [])
 		for i in S.size(): _tile("+", i)
-	else: for i in Look.FIT[pk].size(): if owned(pk, i) or (shop and Look.FIT[pk][i][2] > 0): _tile(pk, i)
+	else: for i in Look.FIT[pk].size(): if (int(G.s.look.get("sex", 0)) == 1 or not Look.hers(pk, i)) and (owned(pk, i) or (shop and Look.FIT[pk][i][2] > 0)): _tile(pk, i)
 	for i in lens.size(): lens[i].visible = pk == "cut"; lens[i].col = UI.ACID if i == len_ else UI.PAPER; lens[i].queue_redraw()
 	for i in tabs.size(): tabs[i].col = UI.ACID if i == tab else UI.PAPER; tabs[i].queue_redraw()
 func _tile(k: String, i: int) -> void:

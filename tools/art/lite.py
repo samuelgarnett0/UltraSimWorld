@@ -48,12 +48,15 @@ def people():
         for q, v in d.items(): y = v.astype('<i4').tobytes(); m['O' + q] = [len(b), len(y)]; b += y
         z = zlib.compress(b, 9); idx[k] = dict(o=off, z=len(z), n=len(b), a=m, t=0); blobs.append(z); off += len(z)
     j = json.dumps(dict(parts=idx), separators=(',', ':')).encode(); open(A + 'people/lite.bin', 'wb').write(struct.pack('<I', len(j)) + j + b''.join(blobs)); t = [e['t'] for e in idx.values()]; print('people', len(idx), 'parts', round((off + len(j)) / 1e6, 2), 'MB, triangles', min(t), int(np.mean(t)), max(t))
-def hero():
+def hero(her=False): # her: the same corners stood where they are on her, so what is left out never opens her jacket
     f = open(A + 'hero/hero.bin', 'rb'); n = struct.unpack('<I', f.read(4))[0]; J = json.loads(f.read(n)); r = zlib.decompress(f.read()); p = 0; P = {}
     for e in J['parts']:
         nv = e['nv']; o = {}
         for k, c in (('V', 3), ('N', 3), ('UV', 2), ('UV2', 2), ('C', 4), ('B', 4), ('W', 4)): o[k] = np.frombuffer(r, '<i4' if k == 'B' else '<f4', nv * c, p).reshape(-1, c); p += nv * c * 4
         o['T'] = np.frombuffer(r, '<i4', e['ni'], p).reshape(-1, 3); p += e['ni'] * 4 + e['nm'] * nv * 12; P[e['name']] = o
+    if her:
+        g_ = open(A + 'hero/girl.bin', 'rb'); m_ = struct.unpack('<I', g_.read(4))[0]; g_.read(m_); w_ = zlib.decompress(g_.read()); at_ = 0
+        for e in J['parts']: nv = e['nv']; P[e['name']]['V'] = np.frombuffer(w_, '<f4', nv * 3, at_).reshape(-1, 3); at_ += nv * 12; P[e['name']]['N'] = np.frombuffer(w_, '<f2', nv * 3, at_).reshape(-1, 3).astype('f4'); at_ += nv * 6
     b = b''; H = {}
     def put(k, v): nonlocal b; y = np.ascontiguousarray(v).astype('<i4' if v.dtype.kind in 'iu' else '<f4').tobytes(); H[k] = [len(b), len(y)]; b += y
     for nm, ts in (('cloth', (42000, 13000, 4500)), ('skin', (9000, 3600, 1500))):
@@ -70,6 +73,7 @@ def hero():
         if len(M[nm]): at = np.c_[q['N'] * .015, q['UV'] * .3, np.concatenate([M[nm][J['morphs'].index(k)] for k in ('blink', 'A', 'grin', 'lift') if k in J['morphs']], 1) * 1.5]
         T = thin(q['V'], q['T'], ts[0], .5, at, 0); print('play', nm, len(q['T']), '->', len(T), end=' '); T, pk = keep(T, np.arange(len(q['V']))); put(f'p_{nm}P', pk.astype(int)); put(f'p_{nm}0', T.astype(int)); print(len(pk), 'corners')
         for i, t in enumerate(ts[1:]): put(f'p_{nm}{i + 1}', thin(q['V'][pk], T, t, .5, at[pk], 8).astype(int))
-    z = zlib.compress(b, 9); H['raw'] = len(b); j = json.dumps(H).encode(); open(A + 'hero/lite.bin', 'wb').write(struct.pack('<I', len(j)) + j + z); print('hero lite', round(len(z) / 1e6, 2), 'MB')
-if 'hero' not in WHAT: people()
-if 'people' not in WHAT: hero()
+    z = zlib.compress(b, 9); H['raw'] = len(b); j = json.dumps(H).encode(); open(A + ('hero/lite_g.bin' if her else 'hero/lite.bin'), 'wb').write(struct.pack('<I', len(j)) + j + z); print('hero lite', round(len(z) / 1e6, 2), 'MB')
+if 'hero' not in WHAT and 'her' not in WHAT: people()
+if 'people' not in WHAT and 'her' not in WHAT: hero()
+if 'people' not in WHAT: hero(True)

@@ -1,11 +1,11 @@
 # The cuts themselves; read by cuts.py. cut(c, l): c which cut, l 0 short, 1 medium, 2 long. x is his right, the left of the picture.
 def pick(l, *v): return v[l]
 def wrapa(a): return a if a <= 180 else a - 360
-def original(l):
+def original(l, kind=None):
     import original as O; V, N, U, C, T = O.build(); V = V.astype(float); n = len(V)
     from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
     _, I = connected_components(coo_matrix((np.ones(len(T) * 2), (np.r_[T[:, 0], T[:, 1]], np.r_[T[:, 1], T[:, 2]])), (n, n)), False); cap_ = C[:, 3] < .01; t = np.where(cap_, 0, C[:, 2]); key = I * 1000 + np.round(t * 500).astype(int); _, inv = np.unique(key, return_inverse=True); inv = inv.ravel(); c = np.bincount(inv); S = np.c_[[np.bincount(inv, V[:, j]) / c for j in range(3)]].T[inv]; G = np.where(cap_, -1, 0); C = C.copy(); m_ = (~cap_) & (np.abs(t - .45) < .16); ni = I.max() + 1; cn = np.maximum(np.bincount(I[m_], minlength=ni), 1); Z = np.degrees(np.arctan2(np.bincount(I[m_], S[m_][:, 0], ni) / cn, -(np.bincount(I[m_], S[m_][:, 2], ni) / cn - .008)))[I]; rg = np.random.default_rng(5)
-    if l == 0: # trimmed: every lock keeps its point and its lie, and stops sooner
+    if l == 0 and not kind: # trimmed: every lock keeps its point and its lie, and stops sooner
         V2 = V.copy(); c0 = R(0, .140, .006) * 1.0333
         for i in np.unique(I[~cap_]):
             m = np.where(I == i)[0]; ts, k = np.unique(np.round(t[m] * 500).astype(int), return_inverse=True); k = k.ravel()
@@ -13,7 +13,7 @@ def original(l):
             sp = np.array([S[m[k == j]].mean(0) for j in range(len(ts))]); tv = ts / 500.; tip = sp[-1]; az, el = azel(un(tip - c0)); front = np.exp(-(az / 62) ** 2); a = .84 - .045 * front - .07 * (abs(az) > 75) * ss(5, -25, el) + .05 * ss(20, 50, el) + rg.uniform(-.07, .07) * (el < 30); q = tv[0] + (tv - tv[0]) * a; sq = np.c_[[np.interp(q, tv, sp[:, j]) for j in range(3)]].T; V2[m] = sq[k] + (V[m] - sp[k]) * (.94 if a < .85 else 1); S[m] = sq[k]
         V = V2
     o = dict(V=V, N=N, U=U, C=C, T=T, S=S, G=G, Z=Z)
-    import guide_hair; return guide_hair.whole(o, l, Cut)
+    import guide_hair; return guide_hair.whole(o, l, Cut, kind)
     if l == 2: # grown out: the same top, with long layers coming through underneath
         s = Cut(77, dict(ax=.116, ay=.130, zf=.142, zb=.116)); u = s.u
         for y, w, lay, up, m in ((-.150, .0195, .62, -.006, 9), (-.115, .0205, .74, -.003, 9), (-.070, .0195, .86, .000, 8)):
@@ -23,8 +23,8 @@ def original(l):
         e = s.finish(); k = len(V); o = {q: np.concatenate([o[q], e[q] + (k if q == 'T' else 0)]) for q in o}
     return o
 def cut(c, l):
-    if c == 14: o0 = original_raw(); import sheet_hair; return sheet_hair.whole(o0, l, Cut)
     if c == 0: return original(l)
+    if c in (14, 15): return original(l, {14: 'long', 15: 'tail'}[c]) # hers: the same fringe and crown, and length behind
     A = lambda big={}, line={}: Cut(900 + c * 10 + l, big, line); F0 = lambda s: s.face
     if c == 1: # a big messy mop, every end curling its own way
         s = A(dict(ax=pick(l, .120, .129, .131), ay=pick(l, .143, .151, .152), zf=pick(l, .150, .158, .158), zb=pick(l, .118, .126, .128))); u = s.u; F = s.face; s.cap(); d = pick(l, 11, 0, -4)

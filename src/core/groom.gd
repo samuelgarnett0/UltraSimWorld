@@ -18,11 +18,13 @@ const CUTS := [ # name, what the barber says, price, centimetres on top needed f
 	["Curtains", "They came back round in the end.", 22, [6.0, 11.0, 18.0]],
 	["Crop", "Can't go wrong with a crop.", 15, [.4, 3.0, 6.0]],
 	["Overgrown", "", 0, [32.0, 32.0, 32.0]], # what is left when nobody cuts it; never sold
-	["Feathered, classic", "The old version of it. Finer, lies closer.", 24, [4.0, 9.0, 17.0]]]
+	["Feathered, classic", "The old version of it. Finer, lies closer.", 24, [4.0, 9.0, 17.0]],
+	["Long layers", "Loads of life in this. Wouldn't touch the length.", 32, [13.0, 26.0, 36.0]],
+	["High ponytail", "Up and out of the way. Swings nicely.", 28, [24.0, 34.0, 44.0]]]
 const LONG := ["SHORT", "MEDIUM", "LONG"]
 const BEARDS := [["Clean shave", "Smooth as you like.", 7, 0.0], ["Stubble", "Just tidied the edges.", 6, 2.0], ["Goatee", "Bold. I like bold.", 9, 6.0], ["Full beard", "Shaped it up nicely for you.", 10, 9.0], ["Moustache", "It's a commitment, that.", 9, 6.0]] # name, line, price, millimetres needed
 
-static func fresh() -> Dictionary: return {c = 0, cm = 9.0, b = 0, mm = 0.0, rest = 0.0, cutday = -9}
+static func fresh(sex := 0) -> Dictionary: return {c = 14 if sex == 1 else 0, cm = 27.0 if sex == 1 else 9.0, b = 0, mm = 0.0, rest = 0.0, cutday = -9}
 static func level(c: int, cm: float) -> int: ## which length of a cut this much hair makes; -1 too short for any
 	var l := -1
 	for i in 3: if cm + .01 >= CUTS[c][3][i]: l = i
@@ -35,7 +37,8 @@ static func beard_days(g: Dictionary, b: int) -> int: return 0 if b == int(g.b) 
 
 ## What he looks like now, written into a look.
 static func wear(l: Dictionary, g: Dictionary) -> Dictionary:
-	l.cut = file(g); var b := int(g.b); l.hbeard = 3 if g.rest >= 9.0 or b == 3 else (1 if b < 2 and g.rest >= 2.0 else b); l.grown = clampf(g.rest / 6.0, 0.0, 1.0) if l.hbeard != 1 else clampf(.45 + g.rest / 9.0, 0.0, 1.0); return l
+	l.cut = file(g); if l.get("sex", 0) == 1: l.hbeard = 0; l.grown = 0.0; return l
+	var b := int(g.b); l.hbeard = 3 if g.rest >= 9.0 or b == 3 else (1 if b < 2 and g.rest >= 2.0 else b); l.grown = clampf(g.rest / 6.0, 0.0, 1.0) if l.hbeard != 1 else clampf(.45 + g.rest / 9.0, 0.0, 1.0); return l
 static func cut(g: Dictionary, c: int, l: int, day: int) -> void: g.c = c; g.cm = minf(g.cm, CUTS[c][3][l]); g.cutday = day
 static func shave(g: Dictionary, b: int) -> void:
 	var w := whiskers(g); g.b = b; g.mm = 0.0 if b == 0 else minf(w, [0.0, 2.0, 10.0, 14.0, 10.0][b]); g.rest = g.mm if b in [1, 3] else 0.0
@@ -44,7 +47,7 @@ static func grow(g: Dictionary) -> void:
 	if int(g.b) > 1: g.mm = minf(g.mm + BEARD_DAY * .3, 60.0) # he keeps a styled one in check himself
 ## 0 just out of the chair, 1 as if he sleeps outdoors
 static func scruff(g: Dictionary) -> float:
-	var h := clampf((g.cm - CUTS[int(g.c)][3][2] - 3.0) / 9.0, 0.0, 1.0); var b := clampf((g.rest - 12.0) / 18.0, 0.0, 1.0); return clampf(h * .7 + b * .5 + float(g.get("mess", 0.0)) * .62 + (.12 if float(g.get("wet", 0.0)) > .6 else 0.0), 0.0, 1.0)
+	var h := clampf((g.cm - CUTS[int(g.c)][3][2] - 3.0) / 9.0, 0.0, 1.0); var b := clampf((g.rest - 12.0) / 18.0, 0.0, 1.0) if int(G.s.look.get("sex", 0)) == 0 else 0.0; return clampf(h * .7 + b * .5 + float(g.get("mess", 0.0)) * .62 + (.12 if float(g.get("wet", 0.0)) > .6 else 0.0), 0.0, 1.0)
 # ---- how it is today: wet 0..1 (dries in about three quarters of an hour, and dries as it likes), mess 0..1 (slept on, sweated through, blown about)
 static func untidy(g: Dictionary) -> bool: return float(g.get("mess", 0.0)) > .15 or float(g.get("wet", 0.0)) > .15
 static func neat(g: Dictionary) -> bool: return int(g.get("combed", -9)) == int(G.s.day) and not untidy(g)

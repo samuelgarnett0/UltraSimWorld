@@ -20,6 +20,8 @@ const MAKEUP_N := ["None", "Lips", "Eyes", "Full glam", "Goth"]
 const VOICE_N := ["Low", "Mid", "High", "Gravelly"]
 const EYE_P := [[0.0235, 0.0172, 0.12, 1.0], [0.0245, 0.0132, 0.34, 1.0], [0.0235, 0.0118, -0.06, 0.6], [0.0250, 0.0145, 0.5, 1.5], [0.0230, 0.0182, -0.1, 1.2], [0.0235, 0.0125, 0.15, 0.9]]
 
+## Things cut only for her.
+static func hers(k: String, i: int) -> bool: var e: Array = FIT[k][i]; return e.size() > 4
 ## The lead has one face: his own.
 const FIT := { # what the shops will change on him: part -> [[name, colours for the numbered cloth slots, price, pattern [kind, size, colour]]]
 	# patterns: 1 check, 2 hoops, 3 pinstripe, 4 camouflage, 5 split panels, 6 speckle, 7 denim, 8 flannel
@@ -31,8 +33,12 @@ const FIT := { # what the shops will change on him: part -> [[name, colours for 
 		["Full Binder", {0: "3f63c9", 1: "ff9ecb"}, -1, [4, 9.0, "8f6be0"]], ["Well Travelled", {0: "b79a6a", 1: "5a4228"}, -1, [6, 30.0, "8a6f45"]], ["Time Served", {0: "8d939c", 1: "5d636c"}, -1, [2, 9.0, "6f757f"]], ["Sunday Best", {0: "f3f1ea", 1: "2c4a72"}, -1, [1, 26.0, "b9c8da"]]],
 	trim = [["Cyan", {}, 0], ["Ice", {2: "cfe8f2"}, 15], ["Electric blue", {2: "3f7fe0"}, 15], ["Violet", {2: "8f6be0"}, 15], ["Mint", {2: "58cfa0"}, 15], ["Signal red", {2: "d8485a"}, 15], ["Gold", {2: "e0b04a"}, 30], ["Blackout", {2: "15171c"}, 15]],
 	tee = [["White", {}, 0], ["Black", {3: "2a2b31"}, 12], ["Sky", {3: "a9cfe2"}, 12], ["Grey marl", {3: "b3b8c0"}, 12, [6, 90.0, "8d949e"]], ["Deckhand stripe", {3: "eef1f4"}, 18, [2, 26.0, "2c4a72"]], ["Mustard", {3: "d8a83c"}, 12], ["Coral", {3: "dc7a72"}, 12], ["Forest", {3: "3f6650"}, 12], ["Lilac", {3: "bba9d8"}, 12]],
-	trousers = [["Charcoal", {}, 0], ["Navy", {4: "2a3348"}, 35], ["Stone", {4: "a39a8a"}, 35], ["Washed denim", {4: "566f8c"}, 45, [7, 1.0, "9db4cc"]], ["Black denim", {4: "24262c"}, 45, [7, 1.0, "4d525d"]], ["Combat green", {4: "4c5644"}, 40], ["Camo", {4: "5f6652"}, 55, [4, 7.0, "363c30"]], ["Tartan", {4: "33404f"}, 70, [1, 11.0, "a8433f"]], ["Pinstripe", {4: "2b2f3a"}, 120, [3, 34.0, "8d97a8"]], ["Rust cord", {4: "7a4a32"}, 60, [3, 90.0, "93603f"]]],
-	trainers = [["White", {}, 0], ["Black", {5: "33353c", 6: "e4e7ec"}, 55], ["Blue", {5: "3f6fa8"}, 55], ["Teal", {5: "3fa0a8"}, 55], ["All black", {5: "24262c", 6: "2c2e35", 8: "3a3d45"}, 70], ["Red", {5: "b8404a"}, 65], ["Gum sole", {5: "e9e4d8", 6: "b98350"}, 80], ["Forest", {5: "3a5a48", 6: "e9e4d8"}, 65], ["Gold lace", {5: "2a2c33", 8: "e0b04a"}, 110]],
+	trousers = [["Charcoal", {}, 0], ["Navy", {4: "2a3348"}, 35], ["Stone", {4: "a39a8a"}, 35], ["Washed denim", {4: "566f8c"}, 45, [7, 1.0, "9db4cc"]], ["Black denim", {4: "24262c"}, 45, [7, 1.0, "4d525d"]], ["Combat green", {4: "4c5644"}, 40], ["Camo", {4: "5f6652"}, 55, [4, 7.0, "363c30"]], ["Tartan", {4: "33404f"}, 70, [1, 11.0, "a8433f"]], ["Pinstripe", {4: "2b2f3a"}, 120, [3, 34.0, "8d97a8"]], ["Rust cord", {4: "7a4a32"}, 60, [3, 90.0, "93603f"]],
+		# hers: [.., [], {legs which garment, tights, print}]
+		["Black shorts", {4: "26272d"}, 0, [], {legs = 3}], ["Denim shorts", {4: "4f6f95"}, 32, [], {legs = 3, print = [7, 1.0, "9db4cc"]}], ["Navy mini skirt", {4: "2b3450"}, 0, [], {legs = 12}], ["Denim skirt", {4: "566f8c"}, 40, [], {legs = 5, print = [7, 1.0, "9db4cc"]}], ["Check skirt", {4: "33404f"}, 55, [], {legs = 5, print = [1, 11.0, "a8433f"]}],
+		["Pencil skirt", {4: "2a3348"}, 48, [], {legs = 13}], ["Midi skirt", {4: "7a3d46"}, 52, [], {legs = 14}], ["Long skirt", {4: "3f5a52"}, 50, [], {legs = 6}], ["Leggings", {4: "24252b"}, 24, [], {legs = 8}], ["Wide trousers", {4: "a39a8a"}, 58, [], {legs = 11}]],
+	trainers = [["White", {}, 0], ["Black", {5: "33353c", 6: "e4e7ec"}, 55], ["Blue", {5: "3f6fa8"}, 55], ["Teal", {5: "3fa0a8"}, 55], ["All black", {5: "24262c", 6: "2c2e35", 8: "3a3d45"}, 70], ["Red", {5: "b8404a"}, 65], ["Gum sole", {5: "e9e4d8", 6: "b98350"}, 80], ["Forest", {5: "3a5a48", 6: "e9e4d8"}, 65], ["Gold lace", {5: "2a2c33", 8: "e0b04a"}, 110],
+		["Heeled boots", {5: "26272d"}, 0, [], {shoes = "heelboots"}], ["Tan heeled boots", {5: "96653f"}, 75, [], {shoes = "heelboots"}], ["Oxblood heeled boots", {5: "6a2832"}, 85, [], {shoes = "heelboots"}], ["Black heels", {5: "222329"}, 60, [], {shoes = "court"}], ["Red heels", {5: "b03540"}, 65, [], {shoes = "court"}], ["Nude heels", {5: "c79a7c"}, 60, [], {shoes = "court"}], ["Flat ankle boots", {5: "4a372f"}, 60, [], {shoes = "boots"}], ["Smart flats", {5: "26272d"}, 45, [], {shoes = "smart"}]],
 	bag = [["School satchel", {}, 0], ["No bag", {10: "", 11: ""}, 0], ["Black", {10: "2a2c33", 11: "4b4f58"}, 25], ["Tan leather", {10: "8a5a38", 11: "5f3d26"}, 90], ["Olive", {10: "55604a", 11: "3a4233"}, 40], ["Red", {10: "9c3a42", 11: "5a2228"}, 40]],
 	hair = [["Blue-black", [], 0], ["Black", ["1e2027", "59616f"], 18], ["Dark brown", ["4a372f", "a08370"], 18], ["Silver", ["b9c0ca", "f2f6fa"], 40], ["Royal blue", ["2f4f93", "7fb2ee"], 40], ["Violet", ["54407f", "b79be6"], 40], ["Honey blond", ["b88a4c", "f0d6a0"], 40], ["Copper", ["8c4326", "e09a68"], 40], ["Sea green", ["2f7a70", "8fe0cc"], 45], ["Ash", ["6a6f7a", "b8bec8"], 40]]}
 const OUTFITS := [ # name, what the assistant says about it, {part: which}
@@ -48,7 +54,10 @@ const OUTFITS := [ # name, what the assistant says about it, {part: which}
 	["Third violin", "Plum. It says culture. Quietly.", {jacket = 3, trim = 3, tee = 8, trousers = 0, trainers = 1, bag = 1}],
 	["Regatta", "For standing near boats you don't own.", {jacket = 12, trim = 2, tee = 0, trousers = 2, trainers = 2, bag = 1}],
 	["Bad influence", "Oxblood and gold. Lock up your fruit machines.", {jacket = 13, trim = 6, tee = 1, trousers = 8, trainers = 8, bag = 1}]]
-static func lead() -> Dictionary: var l := default(); l.hero = true; l.sex = 0; l.height = .62; return l
+static func lead(sex := 0) -> Dictionary: ## 0 him, 1 her
+	var l := default(); l.hero = true; l.sex = sex; l.height = .62
+	if sex == 1: l.height = .34; l.cut = "14_1"; l.voice = 2; l.fit = {trousers = 10, trainers = 9}
+	return l
 static func cloth(v) -> Color: return Color(v) if v is String else Color(CLOTH[int(v)])
 static func default() -> Dictionary:
 	return {sex = 0, height = 0.5, weight = 0.35, muscle = 0.35, skin = 1, jaw = 0.45, eyes = 0, eye_col = 3, brow = 0, mouth = 0.5,

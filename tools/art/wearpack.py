@@ -50,13 +50,18 @@ def covered(sk, d, F, top, h): # skin under a sleeve, a body or a trouser leg ne
         else: lim |= (V[:, 1] > hem + .03) & (V[:, 1] < 1.30) & (np.abs(V[:, 0]) < F.j[0])
     else: lim |= (V[:, 1] > Vg[:, 1].min() + .035) & (V[:, 1] < 1.0) & (np.abs(V[:, 0]) < .21)
     return h | lim[sk['T']].all(1)
+def barelegs(): # her legs from the hip to the ankle, for whatever is short: the townswomen's own stop where their trousers begin
+    from tailor import Garment, legs, sheet; F = Fig('female'); gm = Garment(F); legs(gm, None, (9, 9, 9), fit='skin', hem=.075, amp=0.); rc, _, _ = sheet(gm, 'barelegs'); d = gm.mesh(rc); d['N'], d['ao'] = calm(d); n = len(d['V'])
+    V = d['V'].copy(); sd = np.sign(V[:, 0]); ys = np.arange(.07, 1.03, .01); r_ = V[V[:, 0] > 0]; cz = np.array([(r_[np.abs(r_[:, 1] - y) < .012][:, 2].min(initial=9) + r_[np.abs(r_[:, 1] - y) < .012][:, 2].max(initial=-9)) / 2 if (np.abs(r_[:, 1] - y) < .012).any() else 0 for y in ys]); k = np.interp(V[:, 1], [.08, .13, .22, .36, .50, .70, .92], [.72, .74, .81, .86, .86, .885, .90]); c0 = np.interp(V[:, 1], ys, cz); V[:, 0] = sd * .088 + (V[:, 0] - sd * .088) * k; V[:, 2] = c0 + (V[:, 2] - c0) * k; d['V'] = V
+    keep = dict(V=d['V'], N=d['N'], UV=d['V'][:, :2].copy(), uv2=np.tile([88., 0.], (n, 1)), col=np.c_[np.full((n, 2), 9 / 255), np.ones(n), np.full(n, 9 / 255)], W=d['W'], D=np.zeros((n, 1, 3))); T = simpn(d['V'], d['T'], d['N'], d['UV'], 3600, .003, True); c = compact(dict(keep, T=T), T); o, w = bones4(c['W']); print('bare legs', len(T), c['V'].min(0), c['V'].max(0))
+    return dict(barelegs_f0=dict(V=(q_(c['V'], 8192), '<f4'), N=(q_(c['N'], 256), '<f4'), UV=(q_(c['UV'], 8192), '<f4'), UV2=(c['uv2'], '<f4'), C=(c['col'], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(c['T'][:, ::-1], '<i4')))
 def footwear(layer): # all five pairs share one sheet
     import shoes as SH; out = {}; SH.art().save(f'{OUT}/t_shoes.png')
-    for nm in SH.NAMES_:
-        for sex, s in (('male', 'm'), ('female', 'f')):
+    for nm in SH.NAMES_ + list(SH.HERS):
+        for sex, s in (('male', 'm'), ('female', 'f'))[nm in SH.HERS:]:
             for l in (0, 1):
-                d = SH.pair(nm, sex, l, simpn); o, w = bones4(d['W']); n = len(d['V']); out[f'{nm}_{s}{l}'] = dict(V=(q_(d['V'], 8192), '<f4'), N=(q_(d['N'], 256), '<f4'), UV=(q_(d['UV'], 8192), '<f4'), UV2=(q_(np.c_[np.full(n, float(layer)), d['cut']], 1024), '<f4'), C=(np.c_[d['a'] / 255, d['b'] / 255, q_(d['ao'], 128), d['c'] / 255], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(d['T'][:, ::-1], '<i4'))
-                sk = old(f'skin_{s}{l}'); top = dict(trainers=.110, hightops=.170, boots=.185, smart=.105, sliders=.185)[nm]; out[f'h_{nm}_{s}{l}'] = dict(H=((sk['V'][sk['T']][:, :, 1].max(1) < top) & (np.abs(sk['V'][sk['T']][:, :, 0]).max(1) < .25), 'u1')); print(nm, s, l, len(d['T']), end='; ')
+                d = SH.pair(nm, sex, l, simpn); o, w = bones4(d['W']); n = len(d['V']); out[f'{nm}_{s}{l}'] = dict(V=(q_(d['V'], 8192), '<f4'), N=(q_(d['N'], 256), '<f4'), UV=(q_(np.where(d['a'][:, None] == 9, d['V'][:, :2], d['UV']), 8192), '<f4'), UV2=(q_(np.c_[np.where(d['a'] == 9, 88., float(layer)), d['cut']], 1024), '<f4'), C=(np.c_[d['a'] / 255, d['b'] / 255, q_(d['ao'], 128), d['c'] / 255], '<f4'), B=(o, '<i4'), W=(q_(w, 1024), '<f4'), I=(d['T'][:, ::-1], '<i4'))
+                sk = old(f'skin_{s}{l}'); top = dict(trainers=.110, hightops=.170, boots=.185, smart=.105, sliders=.185, court=.110, heelboots=.185)[nm]; out[f'h_{nm}_{s}{l}'] = dict(H=((sk['V'][sk['T']][:, :, 1].max(1) < top) & (np.abs(sk['V'][sk['T']][:, :, 0]).max(1) < .25), 'u1')); print(nm, s, l, len(d['T']), end='; ')
     return out
 LONG = ('coat', 'trench', 'parka', 'raincoat', 'mini', 'long', 'pleat', 'midi', 'pencil')
 if __name__ == '__main__':
@@ -66,6 +71,6 @@ if __name__ == '__main__':
     man = dict(hem={}, parts=idx, tops=list(TOPS2), legs=list(LEGS2)); rows = (len(names) + COLS - 1) // COLS; sheet_ = Image.new('RGB', (SZ * COLS, SZ * rows), (0, 128, 0))
     for n in names:
         r = pickle.load(open(f'{OUT}/p_{n}.pkl', 'rb')); [man['hem'].__setitem__(f'{n}_{s}', r['hem_' + s]) for s in 'mf']; [put(k, **v) for k, v in r.items() if isinstance(v, dict)]; i = lay[n]; sheet_.paste(Image.open(f'{OUT}/t_{n}.png'), (SZ * (i % COLS), SZ * (i // COLS)))
-    FW = footwear(len(names)); [put(k, **v) for k, v in FW.items()]; i = len(names); sheet_.paste(Image.open(f'{OUT}/t_shoes.png'), (SZ * (i % COLS), SZ * (i // COLS))); sheet_.save(GP + 'wear.png'); j = json.dumps(man, separators=(',', ':')).encode()
+    FW = footwear(len(names)) | barelegs(); [put(k, **v) for k, v in FW.items()]; i = len(names); sheet_.paste(Image.open(f'{OUT}/t_shoes.png'), (SZ * (i % COLS), SZ * (i // COLS))); sheet_.save(GP + 'wear.png'); j = json.dumps(man, separators=(',', ':')).encode()
     with open(GP + 'wear.bin', 'wb') as f: f.write(struct.pack('<I', len(j))); f.write(j); [f.write(b) for b in blobs]
     print('OK', round((off + len(j)) / 1e6, 2), 'MB', len(idx), 'parts, sheet', sheet_.size, {k: idx[k]['a']['I'][1] // 12 for k in idx if k[0] != 'h' and '_m' in k})
