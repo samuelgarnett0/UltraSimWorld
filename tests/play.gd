@@ -2060,3 +2060,19 @@ func t_hc() -> void: # Hard Contact with a bot at every keyboard. MODE, MAP, SK
 		await get_tree().process_frame
 	print("LOG ms a step %.2f moved %s" % [(Time.get_ticks_msec() - t0) / float(maxi(1, steps)), moved.values().map(func(q): return int(q))]); ok(out_ == 0 and low > -.1, "hc: everybody stays on the map", [out_, low]); ok(not out[0].is_empty(), "hc: it ends"); print("LOG ", out[0]); if out[0].is_empty(): g.finish({win = false})
 	await wait(.2)
+func t_bb() -> void: # Boostball with nobody at the wheel. SIZE, SK (the other lot), MINE, MD
+	await street(); var E := func(k: String, d: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else d
+	var g := Boostball.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {auto = true, size = int(E.call("SIZE", "2")), skill = float(E.call("SK", ".5")), mine = float(E.call("MINE", ".5")), mode = E.call("MD", "match_")})
+	go.call(); await wait(.1); var t0 := Time.get_ticks_msec(); var steps := 0; var seen := 0; var far := 0.0; var fast := 0.0; var air := 0; var wall := 0; var still := 0; var n := 0; var bout := 0.0
+	while out[0].is_empty() and is_instance_valid(g) and g.clock < 900.0 and Time.get_ticks_msec() - t0 < 150000:
+		for i in 60:
+			if not g.over: g.tick(1.0 / 60.0); steps += 1
+			for c in g.cars:
+				if c.gone > 0.0: continue
+				far = maxf(far, g.sd(c.p)[0]); fast = maxf(fast, c.v.length()); n += 1; air += int(not c.on); wall += int(c.on and c.b.y.y < .7); still += int(c.v.length() < 2.0 and g.phase == "play")
+			bout = maxf(bout, g.sd(g.bp)[0])
+		if int(g.clock) / 60 != seen: seen = int(g.clock) / 60; print("LOG %4d score %s touches %s ball %s" % [int(g.clock), g.side, g.cars.map(func(q): return q.touch), g.bp.round()])
+		if OS.get_environment("DBG") != "" and still > 200 and seen < 9 and n % 7 == 0: for c in g.cars: if c.v.length() < 2.0: print("LOG z ", snappedf(g.clock, .1), " ", c.id, " p", c.p.snapped(Vector3.ONE * .01), " up", c.b.y.snapped(Vector3.ONE * .01), " on", c.on, " thr", c.thr, " st", snappedf(c.steer, .1), " stuck", snappedf(c.stuck, .1), " lie", snappedf(c.lie, .1), " aim", c.aim.round(), " sd", snappedf(g.sd(c.p)[0], .01), g.sd(c.p)[1].snapped(Vector3.ONE * .1), " j", c.jumps, " ball", g.bp.round())
+		await get_tree().process_frame
+	print("LOG ms a step %.2f air %d%% wall %d%% still %d%% fastest %.0f" % [(Time.get_ticks_msec() - t0) / float(maxi(1, steps)), air * 100 / n, wall * 100 / n, still * 100 / n, fast]); ok(far < .6 and bout < .3, "bb: nobody leaves the ground", [far, bout]); ok(not out[0].is_empty(), "bb: it ends"); print("LOG ", out[0]); if out[0].is_empty(): g.finish({win = false})
+	await wait(.2)
