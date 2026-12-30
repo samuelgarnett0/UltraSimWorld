@@ -977,3 +977,30 @@ func s_portraits(w: World) -> void: # the cast, head and shoulders. KEY: names
 		for k in 50: await get_tree().process_frame; w._camera(.02)
 		im.append(await _snap()); h.queue_free()
 	_strip(im, 6, "portraits")
+## His tent on the grass. KEY: hour, metres back, height, degrees round
+func s_tent(w: World) -> void:
+	await street(w); var q := Array(OS.get_environment("KEY").split(",")).map(func(e): return float(e)); w.live = false; UI.hud.visible = false; G.s.min = q[0] * 60.0; w.dn.apply(q[0], w.player.global_position); seed(int(OS.get_environment("SPOT")) if OS.has_environment("SPOT") else 4); draw(false)
+	for i in 600:
+		var p := Vector3(randf_range(-200, 90), 0, randf_range(-110, 150)); p.y = Town.height(p.x, p.z); w.place(p); await get_tree().physics_frame
+		if w.camp.no(w.player.global_position) == "": break
+	var pp := w.player.global_position; var c := pp - w.player.global_basis.z * 2.3; G.s.tent = [c.x, Town.height(c.x, c.z), c.z, w.player.rotation.y + PI]; w.camp.refresh(); print("LOG tent at ", c)
+	var d := Vector3(0, 0, -1).rotated(Vector3.UP, float(G.s.tent[3]) + deg_to_rad(q[3])); w.player.global_position = c + Vector3(-d.z, 0, d.x) * 1.7; w.player.rotation.y = float(G.s.tent[3]) + PI + .6; w.cam_over = [Transform3D(Basis(), c + d * q[1] + Vector3(0, q[2], 0)).looking_at(c + Vector3(0, .65, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 46.0; w.live = true; w.cam_hard = func(): return w.cam_over
+	for i in 30: await get_tree().process_frame
+	draw(true)
+## The phone he is holding, one after another. KEY: phone number, battery, saver
+func s_phones(w: World) -> void:
+	await street(w); var q := Array(OS.get_environment("KEY").split(",")).map(func(e): return int(e)); G.s.phone = q[0]; G.s.batt = float(q[1]); G.s.saver = q.size() > 2 and q[2] == 1; Phone.open(w.acts)
+	for i in 100: await get_tree().process_frame
+## A page of the phone, or the plain menu when it is dead. KEY: phone, battery, which: bills, battery, dead, shop
+func s_apps(w: World) -> void:
+	await street(w); var q := OS.get_environment("KEY").split(","); G.s.phone = int(q[0]); G.s.batt = float(q[1]); G.s.cash = 420.0; Bills.util().e = 1.4; Bills.flat().owed = 170.0; Bills.flat().weeks = 2
+	match q[2]:
+		"bills": _tap(w, "BILLS")
+		"battery": _tap(w, "BATTERY")
+		"dead": Phone.open(w.acts)
+		"shop": await w.go_in("phones", w.town.shops.filter(func(e): return e.k == "phones")[0], 0, -1, false, false); w.acts.run("phoneshop", null)
+		"camp": await w.go_in("camping", w.town.shops.filter(func(e): return e.k == "camping")[0], 0, -1, false, false); w.acts.run("buy:camping", null)
+	for i in 160: await get_tree().process_frame
+func _tap(w: World, nm: String) -> void:
+	Phone.open(w.acts); for i in 90: await get_tree().process_frame
+	var h := Handset.on; for i in h.page.items.size(): if h.page.items[i].t == nm: h._tell(i)

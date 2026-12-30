@@ -23,6 +23,9 @@ static func load_data() -> void:
 		var l := []; for a in D.axis: l.append(Vector3(a[0], a[1], a[2]).normalized() if s == 0 else Vector3(a[0], -a[1], -a[2]).normalized())
 		_ax.append(l)
 	for k in D.grips: var g: Dictionary = D.grips[k]; var m: Array = g.at; _grip[k] = {a = g.a, s = g.s, w = g.w, w2 = g.w2, at = Transform3D(Basis(Vector3(m[0], m[1], m[2]), Vector3(m[3], m[4], m[5]), Vector3(m[6], m[7], m[8])), Vector3(m[9], m[10], m[11]))}
+	var gl: Dictionary = _grip.phone.duplicate(true); gl.a[3] = .56; gl.a[4] = .22; gl.a[5] = .16; _grip.glass = gl; var fl: Dictionary = gl.duplicate(true); for i in range(3, 15): fl.a[i] = [.30, .10, .06][i % 3]
+	_grip.flat = fl # an open folding phone lies across the fingers.
+	# a smartphone seen close: the first finger stays round the edge and off the glass
 
 func _init(s: Skeleton3D) -> void: load_data(); skel = s; first = s.find_bone("h1_r")
 static func place(kind: String) -> Variant: load_data(); return _grip[kind].at if _grip.has(kind) else null

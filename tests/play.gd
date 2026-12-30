@@ -550,7 +550,7 @@ func t_perfin() -> void:
 	for q in [["home", 5], ["home", 1], ["costless", 0], ["library", 0]]:
 		var a := Time.get_ticks_usec(); await w.go_in(q[0], w.town.places.costless, q[1], -1, false, false, 40); print("LOG %s %d build %.0f ms" % [q[0], q[1], (Time.get_ticks_usec() - a) / 1000.0]); await wait(1.0); a = Time.get_ticks_usec()
 		for i in 120: await get_tree().process_frame
-		print("LOG frame %.2f ms" % ((Time.get_ticks_usec() - a) / 120000.0)); var js := {"see": func(): w.inside.see(w.cam.global_position, w.player.global_position, .016), "context": func(): w._context(), "camera": func(): w._camera(.016), "world": func(): w._process(.016), "phys": func(): w._physics_process(.016), "hero": func(): w.player.h._process(.016)}
+		print("LOG frame %.2f ms" % ((Time.get_ticks_usec() - a) / 120000.0)); var js := {"see": func(): w.inside.see(w.cam.global_position, w.player.global_position, .016), "context": func(): w._context(), "camera": func(): w._camera(.016), "world": func(): w._process(.016), "hero": func(): w.player.h._process(.016)}
 		for k in js:
 			a = Time.get_ticks_usec()
 			for i in 60: js[k].call()
@@ -1763,3 +1763,35 @@ func t_fronts() -> void: # no window across a doorway, anywhere in town
 			var c: Vector3 = b.pos + sd * q.x * (float(b.w) - .3) + b.out * (q.y * (dp - .3) - .15); if Town.on_road(c.x, c.z): inroad.append([b.id, b.kind, b.addr, c.snappedf(.1)]); break
 	ok(inroad.is_empty(), "no building in the road", inroad.slice(0, 12)); if not inroad.is_empty(): print("LOG in the road ", inroad.size())
 	print("LOG doors ", n, " windows ", W.size()); ok(n > 300, "doors looked at", n); ok(bad.is_empty(), "no window across a door", bad.keys())
+## Meters, rent, eviction, phones and tents
+func t_bills() -> void:
+	w.start(false); await wait(.3); G.s.cash = 500.0; G.s.bank = 0.0; G.s.phone = 1; G.s.batt = 100.0; Bills.passed(1.0); ok(Bills.batt() < 100.0 and Bills.batt() > 80.0, "an hour uses some battery", Bills.batt())
+	G.s.batt = 0.0; ok(Bills.flat_out(), "flat"); G.s.batt = 50.0; G.s.saver = true; ok(Bills.saver(), "saver"); G.s.saver = false
+	for n in Bills.PHONES.size(): G.s.phone = n; ok(Street.info != null and Bills.phone().size() >= 8, "phone %d" % n); var hs := 0.0; G.s.batt = 100.0; while not Bills.flat_out() and hs < 400.0: Bills.passed(1.0); hs += 1.0
+	G.s.phone = 1; G.s.batt = 100.0
+	var u := Bills.util(); u.dd = false; u.e = Bills.EMERGENCY - .1; u.g = Bills.EMERGENCY - .1; ok(not Bills.power() and not Bills.gas(), "both off")
+	G.s.min = 22 * 60.0; await w.go_home(true); await wait(.4); ok(w.inside.pts.any(func(p): return p.act == "meter"), "a meter to walk up to", w.inside.pts.map(func(p): return p.act)); ok(w.inside.lamps.size() > 0 and w.inside.lamps[0].light_energy < .2, "dark at home")
+	Pantry.add("milk", 1); G.s.batt = 10.0; w.inside.mains(true); u.e = 5.0; u.g = 5.0; ok(Bills.power() and Bills.gas(), "back on"); await w.acts.run("exit", null); await wait(.4)
+	for k in ["cafe", "library", "offie"]:
+		await w.go_in(k, w.town.places[k], 0, -1, false, false); await wait(.2); var want := "topup" if k == "offie" else "socket"; var q: Array = w.inside.pts.filter(func(p): return p.act == want); ok(q.size() == 1, k + " has " + want)
+		if q.size() == 1: ok(w.inside.plan.can_stand(Vector2(q[0].pos.x, q[0].pos.z)), k + " reachable", q[0].pos)
+		await w.acts.run("exit", null); await wait(.2)
+	# four Mondays without paying
+	G.s.cash = 0.0; G.s.bank = 0.0; G.s.home = -1; var f := Bills.flat(); f.owed = 0.0; f.weeks = 0; f.out = false
+	for n in 4: Bills.rent({lines = [], good = [], bad = [], news = []}); print("LOG week ", n + 1, " ", G.s.flat)
+	ok(Bills.homeless(), "evicted on the fourth", G.s.flat)
+	# a tent
+	G.s.inv.tent = 1; G.s.inv.sleepbag = 1; var spot := Vector3.INF; var why := {}
+	for i in 900:
+		var p := Vector3(randf_range(-200, 90), 0, randf_range(-110, 150)); p.y = Town.height(p.x, p.z); w.place(p); await get_tree().physics_frame; var no: String = w.camp.no(w.player.global_position); why[no] = why.get(no, 0) + 1
+		if no == "": spot = p; break
+	print("LOG tent ", why); ok(spot != Vector3.INF, "somewhere to camp", spot)
+	if spot != Vector3.INF:
+		await w.camp.run("pitch"); ok(w.camp.pitched(), "tent up"); var t: Array = G.s.tent; ok(absf(t[1] - Town.height(t[0], t[2])) < .6, "on the ground", t); ok(w.camp.ctx(w.player.global_position).size() == 2, "in or away")
+		UI.auto = [0]; var d0: int = G.s.day; G.s.min = 23 * 60.0; await w.camp.run("in"); ok(w.player.visible and G.h() > 6.5 and G.h() < 8.0, "slept to seven", G.h()); ok(w.player.collision_layer == 2, "solid again"); await w.camp.run("pack"); ok(not w.camp.pitched(), "packed")
+	G.s.cash = 1000.0; Bills.pay_rent(); print("LOG after paying ", G.s.flat, " ", G.s.cash)
+func t_shops() -> void: ## how many of each kind, and what they are called
+	w.start(false); var by := {}; for s in w.town.shops: by[s.name] = by.get(s.name, []) + [s.uid + " " + str(w.town.buildings[s.b].addr)]
+	var kinds := {}; for s in w.town.shops: kinds[s.k] = kinds.get(s.k, 0) + 1
+	print("LOG ", w.town.shops.size(), " shops, ", by.size(), " names"); print("LOG kinds ", kinds)
+	for n in by: ok(by[n].size() == 1 or n in ["Corner Stores", "Empty shop"], "only chains share a name: " + n, by[n])

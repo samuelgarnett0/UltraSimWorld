@@ -6,25 +6,26 @@ extends Control
 static var on: Handset
 static var rig: UI.Stage; static var rig_key := "" # the hand is kept between uses, it takes a moment to build
 signal done(i: int)
+const WIDE := .0170 # how much further each way the folding one opens, to his left
 const TILT := [.62, .62, .62]
 const NIGHT := Color("0b1424"); const CARD := Color("16263d"); const EDGE := Color("2a4568"); const SOFT := Color("9db4c9")
 const GREEN := Color("8fae3c"); const GREEN2 := Color("7d9b30"); const DARK := Color("1c2a0e")
-const APP := {"STATS": ["stats", "2f9fb4"], "MAP": ["map", "3b8f6b"], "PEOPLE": ["people", "4f7fd0"], "TAXI": ["car", "c9a227"], "INJURY LINE": ["people", "3f9f8c"], "PLANS": ["clock", "7a6fd0"], "FROM HOME": ["biz", "d98a3f"], "TWO'S COMPANY": ["people", "c25a82"], "GOALS": ["flag", "c9793c"], "STORIES": ["talk", "b0533f"], "SKILLS": ["star", "b8932f"], "BAG": ["pack", "7b62b8"], "WORK": ["work", "4a6a8c"], "SETTINGS": ["cog", "56657a"], "SWAPSHOP": ["swap", "2f9f7c"], "HOMEFINDER": ["home", "c25a62"], "TILLROLL": ["biz", "a8628f"], "SIDE GIG": ["laptop", "4b6fc4"], "APP STORE": ["store", "2a87d8"], "WORM": ["worm", "5f8a35"]}
+const APP := {"STATS": ["stats", "2f9fb4"], "MAP": ["map", "3b8f6b"], "PEOPLE": ["people", "4f7fd0"], "TAXI": ["car", "c9a227"], "INJURY LINE": ["people", "3f9f8c"], "PLANS": ["clock", "7a6fd0"], "FROM HOME": ["biz", "d98a3f"], "TWO'S COMPANY": ["people", "c25a82"], "BILLS": ["home", "4a7f6a"], "BATTERY": ["batt", "5d8f3a"], "GOALS": ["flag", "c9793c"], "STORIES": ["talk", "b0533f"], "SKILLS": ["star", "b8932f"], "BAG": ["pack", "7b62b8"], "WORK": ["work", "4a6a8c"], "SETTINGS": ["cog", "56657a"], "SWAPSHOP": ["swap", "2f9f7c"], "HOMEFINDER": ["home", "c25a62"], "TILLROLL": ["biz", "a8628f"], "SIDE GIG": ["laptop", "4b6fc4"], "APP STORE": ["store", "2a87d8"], "WORM": ["worm", "5f8a35"]}
 const DOCK := ["PEOPLE", "MAP", "GOALS", "BAG"]
-var w: World; var kind := 0; var pic: Control; var scr: Control; var thumb: TextureRect; var S := 1.0; var k := 1.0 # S picture dots in a metre, k size of the lettering
+var wide := false; var w: World; var kind := 0; var pic: Control; var scr: Control; var thumb: TextureRect; var S := 1.0; var k := 1.0 # S picture dots in a metre, k size of the lettering
 var page := {}; var prev := {}; var slide := 1.0; var way := 1; var trail := []; var going := false; var hands := false # hands: somebody is waiting for a tap
 var finger := -1; var p0 := Vector2.ZERO; var pl := Vector2.ZERO; var moved := 0.0; var drag := ""; var vel := 0.0; var hit := -1; var hx := 0.0; var hy := 0.0; var t := 0.0; var up := 0.0; var dive := false; var cam0 := []; var pit := 0.0; var key_t := {}; var portrait: UI.Stage; var lit := 0.0; var thumb_x := 1.0; var dab := 0.0; var bg: TextureRect; var over_ := 0.0; var below := 0.0; var aimed := false # over_: how much phone there is above the top of the screen, below: how far down it has to go to be out of sight
 
 static func open(ww: World) -> Handset:
 	if not UI.auto.is_empty() or on: return null
-	var h := Handset.new(); h.w = ww; h.kind = clampi(int(G.s.phone), 0, 2); on = h; await h._in(); return h
+	var h := Handset.new(); h.w = ww; h.kind = mini(1, int(G.s.phone)); h.wide = Bills.fold(); on = h; await h._in(); return h
 ## It went out of his pocket and across the pavement. The brick doesn't care
 static func drop(chance: float) -> void:
-	if int(G.s.phone) == 0 or randf() > chance or int(G.s.get("crack", 0)) >= 3: return
+	if Bills.tough() or randf() > chance or int(G.s.get("crack", 0)) >= 3: return
 	G.s.crack = int(G.s.get("crack", 0)) + 1; G.s.crack_at = randi() % 1000; Au.play("glass", 1.7, -12); UI.toast("Your phone hit the ground. The screen's cracked" if G.s.crack == 1 else "Your phone hit the ground again", UI.CORAL)
 func _in() -> void:
 	# down behind his eyes while he lifts it, then the street goes soft
-	var p := w.player; UI._open(self); set_meta("film", true); mouse_filter = Control.MOUSE_FILTER_STOP; Au.play("open"); dive = p.car == null and not w.rides.on and w.live and w.cam_over == null and p.visible and G.settings.get("dive", true)
+	UI.shush(); var p := w.player; UI._open(self); set_meta("film", true); mouse_filter = Control.MOUSE_FILTER_STOP; Au.play("open"); dive = p.car == null and not w.rides.on and w.live and w.cam_over == null and p.visible and G.settings.get("dive", true)
 	if dive:
 		pit = w.cam_pitch; var b := Basis(Vector3.UP, w.cam_yaw) * Basis(Vector3.RIGHT, -.38); var eye := p.global_position + Vector3(0, 1.60, 0) + Basis(Vector3.UP, w.cam_yaw) * Vector3(0, 0, -.10)
 		if Settle.on.is_empty(): p.h.play("phone")
@@ -43,6 +44,7 @@ func _in() -> void:
 	if not is_inside_tree() or on != self: return
 	var tw := create_tween(); tw.tween_method(func(v: float): up = v; pic.position.y = below * (1.0 - v), 0.0, 1.0, .36).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); create_tween().tween_property(self, "lit", 1.0, .22).set_delay(.20); create_tween().tween_callback(func(): if on == self: set_meta("covers", true)).set_delay(.22)
 func shut() -> void:
+	UI.hush = false; UI.unhush()
 	if not is_inside_tree(): on = null; return
 	Au.play("back"); hands = false; remove_meta("covers"); if is_instance_valid(w) and w.pace: w.pace._process(0.0)
 	if dive and is_instance_valid(w): # back out over his shoulder while the phone goes down
@@ -52,12 +54,12 @@ func shut() -> void:
 
 # ------------------------------------------------------------ the hand and the phone
 func _rig() -> void:
-	var key := str(kind, hash(G.s.look))
+	var key := str(int(G.s.phone), hash(G.s.look))
 	if rig == null or not is_instance_valid(rig) or rig_key != key:
 		if rig and is_instance_valid(rig): rig.queue_free()
 		rig = UI.Stage.new(G.s.look); rig_key = key; rig.stretch_mode = TextureRect.STRETCH_SCALE; rig.h.play("fp"); rig.h.hold("phone"); var m := rig.h.held as MeshInstance3D; m.mesh = _model(kind); if kind == 0: _print(m)
 		if kind == 0: rig.h.fing.grip = "brick"; m.transform = (Fingers.place("brick") as Transform3D).orthonormalized() * Transform3D(Basis.IDENTITY, Vector3(0, .018, 0)) # it has a grip of its own: narrower, thicker, held low down
-		else: m.transform = m.transform.orthonormalized() * Transform3D(Basis(Vector3.BACK, TILT[kind]), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, .012, 0)) # the arm comes up from the lower right
+		else: rig.h.fing.grip = "flat" if wide else "glass"; m.transform = m.transform.orthonormalized() * Transform3D(Basis(Vector3.BACK, TILT[kind]), Vector3.ZERO) * Transform3D(Basis.IDENTITY, Vector3(0, .012, 0)) # the arm comes up from the lower right
 	pic.add_child(rig); rig.show_behind_parent = true; rig.position = Vector2.ZERO
 static func _pill(w: float, h: float, r: float, at := Vector2.ZERO) -> PackedVector2Array: # the same way round as Props' one, with rounder corners
 	var o := PackedVector2Array(); var n := 9 if r > .003 else 4
@@ -78,8 +80,15 @@ func _model(n: int) -> ArrayMesh:
 		Props._face(m, _pill(.0040, .0005, .0004, Vector2(0, -.0052)), .0148, Color("dff3f8"))
 		for r in 4: for c in 3: key.call(-.0136 + c * .0136, -.0152 - r * .0096, .0056, .0033, .0028, Color("d5dde0"))
 	else:
-		var A := _pill(.0355, .0735, .0100); var B := _pill(.0347, .0727, .0092); var C := _pill(.0337, .0717, .0082); var rim := Color("9aa7b4") if n == 2 else Color("39414e")
-		Props._band(m, B, -.0044, A, -.0028, rim.darkened(.2)); Props._band(m, A, -.0028, A, .0026, rim); Props._band(m, A, .0026, B, .0038, rim.lightened(.12)); Props._band(m, B, .0038, C, .0043, Color("0a0c11")); Props._face(m, B, -.0044, Color("1b2230"), false); Props._face(m, C, .0043, Color("07080c")); g = _pill(.03205, .07005, .0064)
+		var ex := WIDE if wide else 0.0; var o0 := Vector2(-ex, 0); var chunk: bool = int(G.s.phone) == 2; var rd: float = .0010 if not chunk else -.0015
+		var A := _pill(.0355 + ex, .0735, .0100 + rd, o0); var B := _pill(.0347 + ex, .0727, .0092 + rd, o0); var C := _pill(.0337 + ex, .0717, .0082, o0); var rim := Color(Bills.phone()[5])
+		Props._band(m, B, -.0044, A, -.0028, rim.darkened(.2)); Props._band(m, A, -.0028, A, .0026, rim); Props._band(m, A, .0026, B, .0038, rim.lightened(.12)); Props._band(m, B, .0038, C, .0043, Color("0a0c11")); Props._face(m, B, -.0044, Color("1b2230"), false); Props._face(m, C, .0043, Color("07080c")); g = _pill(.03205 + ex, .07005, .0064, o0)
+		if chunk: # a rubber bumper all the way round, fatter at the corners, with grips down the sides
+			var J := _pill(.0368, .0748, .0112, o0); var rub := Color("23272b"); Props._band(m, A, -.0050, J, -.0040, rub); Props._band(m, J, -.0040, J, .0032, rub); Props._band(m, J, .0032, A, .0042, rub.lightened(.10))
+			for cx in [-1, 1]: for cy in [-1, 1]: m.cyl(Vector3(cx * .0262, cy * .0640, -.0056), Vector3(cx * .0262, cy * .0640, .0041), .0131, .0126, 22, rub)
+			for cx in [-1, 1]: for i in 7: m.box(Vector3(cx * .0370, -.030 + i * .0055, -.0004), Vector3(.0012, .0022, .0056), rim)
+		if int(G.s.phone) == 4: for cx in [-1, 1]: m.box(Vector3(cx * .0357, 0, -.0002), Vector3(.0014, .0110, .0080), rim.lightened(.3)) # the hinge
+		if wide: for cy in [-1, 1]: m.box(Vector3(-ex, cy * .0738, -.0002), Vector3(.0110, .0014, .0080), rim.lightened(.35))
 		m.box(Vector3(.0361, .020, -.0002), Vector3(.0012, .014, .0030), rim.darkened(.1)); m.box(Vector3(.0361, .042, -.0002), Vector3(.0012, .008, .0030), rim.darkened(.1))
 	var o: ArrayMesh = m.commit(Mats.toon()); var q := MK.new(); Props._face(q, g, .0135 if n == 0 else .0045, Color.GREEN); var key := StandardMaterial3D.new(); key.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; key.albedo_color = Color(0, 1, 0); var a: ArrayMesh = q.commit(key); o.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a.surface_get_arrays(0)); o.surface_set_material(o.get_surface_count() - 1, key); return o
 func _print(on_: Node3D) -> void: # what is written on the brick's keys
@@ -91,11 +100,12 @@ func _thumb() -> void: # his thumb, in front of the glass
 	var sh := Shader.new(); sh.code = KEYED; var mt := ShaderMaterial.new(); mt.shader = sh; thumb = TextureRect.new(); thumb.texture = AtlasTexture.new(); thumb.material = mt; thumb.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; thumb.mouse_filter = Control.MOUSE_FILTER_IGNORE; pic.add_child(thumb)
 func _place() -> void:
 	if scr == null: return
-	var s := size; var half: Vector2 = Vector2(.0322, .0702) if kind > 0 else Vector2(.0180, .0154); var mid := Vector2(0, 0) if kind > 0 else Vector2(0, .0220); var front: float = .0043 if kind > 0 else .0133
+	var s := size; var half: Vector2 = Vector2(.0322 + (WIDE if wide else 0.0), .0702) if kind > 0 else Vector2(.0180, .0154); var mid := Vector2(-WIDE if wide else 0.0, 0) if kind > 0 else Vector2(0, .0220); var front: float = .0043 if kind > 0 else .0133
 	var W := clampf(s.x * .40, 430.0, 500.0) if kind > 0 else clampf(s.x * .42, 470.0, 560.0); W = minf(W, s.y * .72)
+	if wide: W = minf(s.x * .62, W * half.x / .0322)
 	if kind > 0 and s.y > 900.0: W = minf(W, (s.y - 74.0) * half.x / .0735)
 	if kind == 0: W = floorf(W / 120.0) * 120.0 if W >= 480.0 else 480.0
-	S = W / (half.x * 2.0); k = W / 480.0; var H := half.y * 2.0 * S; var top := maxf(22.0 + (.0735 - half.y) * S, (s.y - H) * .5) if kind > 0 else maxf(46.0, (s.y - H) * .16)
+	S = W / (half.x * 2.0); k = W / (480.0 * (half.x / .0322 if wide else 1.0)); var H := half.y * 2.0 * S; var top := maxf(22.0 + (.0735 - half.y) * S, (s.y - H) * .5) if kind > 0 else maxf(46.0, (s.y - H) * .16)
 	pic.size = s; var tall := (.0735 if kind > 0 else .0705) - mid.y; var at_top := top + H * .5 - tall * S; over_ = ceilf(maxf(0.0, -at_top) + 10.0); below = s.y - at_top + 24.0; pic.position = Vector2(0, below * (1.0 - up)); scr.position = Vector2(roundf((s.x - W) * .5), roundf(top)); scr.size = Vector2(W, minf(H, s.y - top)); scr.queue_redraw(); pic.queue_redraw()
 	# the camera is put exactly in front of the glass, so the drawn screen and the modelled one are the same thing
 	var res := clampf(float(get_window().size.x) / s.x, 1.0, 2.2); var whole := s + Vector2(0, over_); rig.position = Vector2(0, -over_); rig.size = whole; rig.vp.size = Vector2i(whole * res); rig.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -200,17 +210,46 @@ func _paint() -> void:
 	if slide < 1.0 and not prev.is_empty(): scr.draw_set_transform(Vector2(-s.x * (e if way > 0 else -e) * (.35 if way > 0 else 1.0), 0)); if way > 0: _page(prev, false)
 	scr.draw_set_transform(Vector2(s.x * (1.0 - e) * (1.0 if way > 0 else -.35), 0) if slide < 1.0 else Vector2.ZERO); _page(page, true)
 	if slide < 1.0 and way < 0 and not prev.is_empty(): scr.draw_set_transform(Vector2(s.x * e, 0)); _page(prev, false)
-	scr.draw_set_transform(Vector2.ZERO); _bar(); scr.draw_rect(Rect2(s.x * .5 - 62 * k, s.y - 12 * k, 124 * k, 5 * k), Color(1, 1, 1, .7)); _cracks()
+	scr.draw_set_transform(Vector2.ZERO); _bar(); _crease(); scr.draw_rect(Rect2(s.x * .5 - 62 * k, s.y - 12 * k, 124 * k, 5 * k), Color(1, 1, 1, .7)); _cracks()
 	if lit < 1.0: scr.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, 1.0 - lit))
+func _crease() -> void: # where it folds
+	var s := scr.size
+	if wide: for i in 7: scr.draw_rect(Rect2(s.x * .5 - (7 - i) * 2.0 * k, 0, (7 - i) * 4.0 * k, s.y), Color(1, 1, 1, .010) if i % 2 else Color(0, 0, 0, .030))
+	elif int(G.s.phone) == 4: for i in 7: scr.draw_rect(Rect2(0, s.y * .5 - (7 - i) * 2.0 * k, s.x, (7 - i) * 4.0 * k), Color(1, 1, 1, .010) if i % 2 else Color(0, 0, 0, .035))
+	if Bills.saver(): scr.draw_rect(Rect2(Vector2.ZERO, s), Color(0, 0, 0, .28))
 func _txt(f: Font, p: Vector2, s: String, z: float, col := UI.PAPER, wd := -1.0, al := HORIZONTAL_ALIGNMENT_LEFT) -> void: scr.draw_string(f, p, s, al, wd, int(z * k), col)
 func _tw(f: Font, s: String, z: float) -> float: return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(z * k)).x
 func _card(r: Rect2, col: Color, rad := 14.0, edge := Color.TRANSPARENT) -> void:
 	var b := StyleBoxFlat.new(); b.bg_color = col; b.set_corner_radius_all(int(rad * k)); b.anti_aliasing = true; if edge.a > 0.0: b.border_color = edge; b.set_border_width_all(2)
 	scr.draw_style_box(b, r)
 func _bar() -> void: # time, signal, battery
-	var s := scr.size; var h := G.h(); _txt(UI.F_BOLD, Vector2(26 * k, 29 * k), G.clock(), 18); scr.draw_circle(Vector2(s.x * .5, 20 * k), 7.5 * k, Color.BLACK)
+	var s := scr.size; var h := G.h(); _txt(UI.F_BOLD, Vector2(26 * k, 29 * k), G.clock(), 18); _lens()
 	for i in 4: scr.draw_rect(Rect2(s.x - (92 - i * 7) * k, (27 - 4 - i * 3.4) * k, 4.6 * k, (4 + i * 3.4) * k), UI.PAPER if i < 3 else Color(1, 1, 1, .3))
-	var b := clampf(1.0 - fposmod(h - 7.0, 24.0) / 20.0, .08, 1.0); var r := Rect2(s.x - 54 * k, 14 * k, 26 * k, 13 * k); scr.draw_rect(r, UI.PAPER, false, 1.6); scr.draw_rect(Rect2(r.end.x + 1, r.position.y + 4 * k, 2.4 * k, 5 * k), UI.PAPER); scr.draw_rect(Rect2(r.position + Vector2(2.6, 2.6), Vector2((r.size.x - 5.2) * b, r.size.y - 5.2)), UI.PAPER if b > .2 else UI.CORAL)
+	var b := maxf(.04, Bills.bars()); var r := Rect2(s.x - 54 * k, 14 * k, 26 * k, 13 * k); scr.draw_rect(r, UI.PAPER, false, 1.6); scr.draw_rect(Rect2(r.end.x + 1, r.position.y + 4 * k, 2.4 * k, 5 * k), UI.PAPER); scr.draw_rect(Rect2(r.position + Vector2(2.6, 2.6), Vector2((r.size.x - 5.2) * b, r.size.y - 5.2)), UI.PAPER if b > .2 else UI.CORAL)
+func _lens() -> void: # every make cuts the camera out of the glass its own way
+	var s := scr.size; var c := Vector2(s.x * .5, 20 * k)
+	match int(G.s.phone):
+		1: scr.draw_colored_polygon(PackedVector2Array([Vector2(c.x - 26 * k, 0), Vector2(c.x + 26 * k, 0), Vector2(c.x + 15 * k, 9 * k), Vector2(c.x + 9 * k, 20 * k), Vector2(c.x, 24 * k), Vector2(c.x - 9 * k, 20 * k), Vector2(c.x - 15 * k, 9 * k)]), Color.BLACK); scr.draw_circle(Vector2(c.x, 13 * k), 4.5 * k, Color("16243a"), true, -1, true)
+		2: scr.draw_rect(Rect2(0, 0, s.x, 5 * k), Color.BLACK); _card(Rect2(c - Vector2(42, 20) * k, Vector2(84, 22) * k), Color.BLACK, 6); scr.draw_circle(c + Vector2(-26, -9) * k, 5 * k, Color("26364a"), true, -1, true); _card(Rect2(c + Vector2(-10, -11) * k, Vector2(38, 4) * k), Color("2c3138"), 2)
+		3: _card(Rect2(c - Vector2(46, 12) * k, Vector2(92, 25) * k), Color.BLACK, 13); scr.draw_circle(c + Vector2(32, 0) * k, 6 * k, Color("14263c"), true, -1, true); scr.draw_circle(c + Vector2(31, -1.5) * k, 2 * k, Color("4a7fa8"), true, -1, true)
+		5: scr.draw_circle(Vector2(s.x * .75, 20 * k), 7 * k, Color.BLACK, true, -1, true)
+		_: scr.draw_circle(c, 6 * k, Color.BLACK, true, -1, true)
+func _wall(s: Vector2) -> void: # and comes with its own wallpaper
+	var P: Array = Bills.phone()[6]; var hi := Color(P[1]).lightened(.22); var off := hx * 26.0
+	match int(G.s.phone):
+		2: # contour lines, like a walker's map
+			for i in 9: var pts := PackedVector2Array(); for j in 41: var a := TAU * j / 40.0; var r := (60.0 + i * 46.0) * k * (1.0 + .16 * sin(a * 3.0 + i * .35) + .09 * sin(a * 5.0 - i * .5)); pts.append(Vector2(s.x * .66 - off, s.y * .60) + Vector2(cos(a), sin(a) * 1.25) * r); if j == 40: scr.draw_polyline(pts, Color(hi, .30 - i * .022), 2.0 * k, true)
+		3: # rings of light coming up over the sea
+			for i in 6: scr.draw_circle(Vector2(s.x * .5 - off, s.y * .74), (330.0 - i * 52.0) * k, Color(hi, .055 + i * .012), true, -1, true)
+			scr.draw_rect(Rect2(0, s.y * .74, s.x, s.y * .26), Color(Color(P[2]), .82)); for i in 7: var ww := s.x * (.62 - i * .075); scr.draw_rect(Rect2(s.x * .5 - off - ww * .5, s.y * (.75 + i * .022), ww, 3.0 * k), Color(hi, .34 - i * .035))
+		4: # petals
+			var c := Vector2(s.x * .5 - off, s.y * .56); for i in 6: var a := i * TAU / 6.0 + .26; scr.draw_circle(c + Vector2(cos(a), sin(a)) * 104 * k, 108 * k, Color(hi, .09), true, -1, true); scr.draw_arc(c + Vector2(cos(a), sin(a)) * 104 * k, 108 * k, 0, TAU, 48, Color(hi, .16), 2.0 * k, true)
+			scr.draw_circle(c, 40 * k, Color(hi, .16), true, -1, true)
+		5: # long swells, right across both halves
+			for i in 6:
+				var pts := PackedVector2Array(); for j in 33: var x := s.x * j / 32.0; pts.append(Vector2(x, s.y * (.42 + i * .10) + sin(x / s.x * 5.2 + i * .9 + hx) * 46.0 * k))
+				pts.append(s); pts.append(Vector2(0, s.y)); scr.draw_colored_polygon(pts, Color(Color(P[1]).lerp(Color(P[2]), i / 6.0), .30))
+		_: for i in 4: var y := s.y * (.30 + i * .20) - off; scr.draw_colored_polygon(PackedVector2Array([Vector2(0, y + 150 * k), Vector2(s.x, y - 60 * k), Vector2(s.x, y - 60 * k + (22 + i * 16) * k), Vector2(0, y + (172 + i * 16) * k)]), Color(.36, .82, .95, .10 - i * .018))
 func _page(q: Dictionary, front: bool) -> void:
 	if q.k == "home": _home(q, front)
 	else: _list(q, front)
@@ -219,9 +258,8 @@ static func level(q: String) -> float: return clampf((float(G.s[q]) if q in ["hp
 func _home(q: Dictionary, front: bool) -> void:
 	var s := scr.size; var z := []; var x0 := -hx * s.x; var its: Array = q.items; var idx := {}; for i in its.size(): idx[its[i].t] = i
 	# wallpaper: blues, cut on the slant
-	scr.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]), PackedColorArray([Color("15335c"), Color("1d5a8a"), Color("0a1730"), Color("0c1d3a")]))
-	for i in 4: var y := s.y * (.30 + i * .20) - hx * 26.0; scr.draw_colored_polygon(PackedVector2Array([Vector2(0, y + 150 * k), Vector2(s.x, y - 60 * k), Vector2(s.x, y - 60 * k + (22 + i * 16) * k), Vector2(0, y + (172 + i * 16) * k)]), Color(.36, .82, .95, .10 - i * .018))
-	var m := 20.0 * k
+	scr.draw_polygon(PackedVector2Array([Vector2.ZERO, Vector2(s.x, 0), s, Vector2(0, s.y)]), PackedColorArray((Bills.phone()[6] as Array).map(func(c): return Color(c))))
+	_wall(s); var m := 20.0 * k
 	# how you are, on a card at the very top. Tap it for the whole page
 	var wd := Rect2(x0 + m, 46 * k, s.x - m * 2, 196 * k); var on_: bool = front and hit == idx.get("STATS", -9); _card(wd, Color(.03, .07, .13, .80 if not on_ else .95), 20, Color(.45, .85, .95, .35)); var d: Array = G.date()
 	_txt(UI.F_TITLE, wd.position + Vector2(18, 50) * k, G.clock(), 42); _txt(UI.F_BOLD, wd.position + Vector2(18, 74) * k, "%s %d %s" % [d[2], d[0], d[1]], 16, SOFT); var a := G.gbp(G.s.cash); var b := "%s in the bank" % G.gbp(G.s.bank)
@@ -231,20 +269,23 @@ func _home(q: Dictionary, front: bool) -> void:
 		_txt(UI.F_BOLD, c + Vector2(0, 9) * k, NEED[i][1], 13, SOFT); var n := "%d" % roundi(v * 100); _txt(UI.F_BOLD, c + Vector2(bw - _tw(UI.F_BOLD, n, 13), 9 * k), n, 13); _card(Rect2(c + Vector2(0, 14) * k, Vector2(bw, 7 * k)), Color(1, 1, 1, .13), 4); if v > .02: _card(Rect2(c + Vector2(0, 14) * k, Vector2(maxf(7 * k, bw * v), 7 * k)), col, 4)
 	if idx.has("STATS"): z.append([wd, idx.STATS])
 	# apps
-	var dock := s.y - 112 * k; var cell := (s.x - m * 2) / 4.0; var n := 0
+	var dock := s.y - 112 * k; var cols := 6 if wide else 4; var cell := (s.x - m * 2) / float(cols); var n := 0
 	for it in its:
 		if it.t in DOCK or it.t == "STATS": continue
-		var c := Vector2(x0 + m + cell * (n % 4 + .5), 300 * k + (n / 4) * 112 * k); n += 1; if c.y > dock - 60 * k: break
+		var c := Vector2(x0 + m + cell * (n % cols + .5), 300 * k + (n / cols) * 112 * k); n += 1; if c.y > dock - 60 * k: break
 		_icon(it, c, front, idx[it.t]); z.append([Rect2(c - Vector2(cell * .5, 44 * k), Vector2(cell, 104 * k)), idx[it.t]])
 	# today: the other page
 	_today(Vector2(x0 + s.x, 0), s)
 	_card(Rect2(m * .6, dock, s.x - m * 1.2, 92 * k), Color(1, 1, 1, .12), 26)
+	cell = (s.x - m * 2) / 4.0
 	for i in 4: if idx.has(DOCK[i]): var c := Vector2(m + cell * (i + .5), dock + 46 * k); _icon(its[idx[DOCK[i]]], c, front, idx[DOCK[i]], false); z.push_front([Rect2(c - Vector2(cell * .5, 46 * k), Vector2(cell, 92 * k)), idx[DOCK[i]]])
 	for i in 2: scr.draw_circle(Vector2(s.x * .5 + (i - .5) * 16 * k, dock - 14 * k), 4.0 * k, Color(1, 1, 1, .95 if roundi(hx) == i else .35), true, -1, true)
 	q.zones = z
 func _icon(it: Dictionary, c: Vector2, front: bool, i: int, label := true) -> void:
-	var A: Array = APP.get(it.t, ["list", "56657a"]); var r := 34.0 * k * (.92 if front and hit == i else 1.0); var col := Color(A[1]); _card(Rect2(c - Vector2(r, r - 3 * k), Vector2(r, r) * 2.0), col.darkened(.45), 18); _card(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), col, 18)
-	scr.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * .72, -r), c + Vector2(r * .5, -r), c + Vector2(-r, r * .5), c + Vector2(-r, -r * .72)]), Color(1, 1, 1, .13)); Icons.put(scr, A[0], c, r * .66, Color.WHITE)
+	var A: Array = APP.get(it.t, ["list", "56657a"]); var rd: float = [18.0, 18.0, 8.0, 20.0, 34.0, 24.0][int(G.s.phone)]; var r := 34.0 * k * (.92 if front and hit == i else 1.0); var col := Color(A[1]); _card(Rect2(c - Vector2(r, r - 3 * k), Vector2(r, r) * 2.0), col.darkened(.45), rd); _card(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), col, rd)
+	if rd < 30.0: var q := clampf(1.0 - rd / 34.0 * .52, .3, .9); scr.draw_colored_polygon(PackedVector2Array([c + Vector2(-r * q, -r), c + Vector2(r * .5, -r), c + Vector2(-r, r * .5), c + Vector2(-r, -r * q)]), Color(1, 1, 1, .13))
+	else: scr.draw_arc(c, r * .86, PI * 1.05, PI * 1.75, 18, Color(1, 1, 1, .22), 2.5 * k, true)
+	Icons.put(scr, A[0], c, r * .66, Color.WHITE)
 	if it.get("dot", 0) > 0: scr.draw_circle(c + Vector2(r * .82, -r * .82), 12 * k, UI.CORAL, true, -1, true); _txt(UI.F_BOLD, c + Vector2(r * .82 - 5 * k, -r * .82 + 6 * k), str(it.dot), 15)
 	if label: var nm: String = (it.t as String).capitalize(); _txt(UI.F_BOLD, c + Vector2(-_tw(UI.F_BOLD, nm, 14) * .5, r + 20 * k), nm, 14)
 func _today(o: Vector2, s: Vector2) -> void: # what is coming up
@@ -296,7 +337,7 @@ func _green() -> void:
 	var s := scr.size; var d := _dot(); var rows := int(s.y / d); scr.draw_rect(Rect2(Vector2.ZERO, s), GREEN); var h := G.h(); var z := []
 	if page.k != "worm": for i in 3: _b(2 + i * 3, 7 - i * 2, 2, 1 + i * 2)
 	var clock := G.clock(); if page.k != "worm": _g(60 - clock.length() * 3, 1, clock)
-	_b(105, 1, 12, 7); _b(106, 2, 10, 5, GREEN); _b(117, 3, 1, 3); var bt := ceilf(clampf(1.0 - fposmod(h - 7.0, 24.0) / 20.0, .1, 1.0) * 4.0); for i in int(bt): _b(107 + i * 2.25, 3, 1.5, 3)
+	_b(105, 1, 12, 7); _b(106, 2, 10, 5, GREEN); _b(117, 3, 1, 3); var bt := ceilf(Bills.bars() * 4.0); for i in int(bt): _b(107 + i * 2.25, 3, 1.5, 3)
 	_b(0, 9, 120, 1)
 	if page.k == "worm": _worm(); _b(0, rows - 9.0, 120, 9.5); _g(95, rows - 8.0, "BACK", GREEN); page.zones = [[Rect2(s.x * .55, s.y - 12 * d, s.x * .45, 12 * d), -2]]; return
 	var y := 12.0; var foot := rows - 9.0; var its: Array = page.items; var sel: int = page.sel; var info: PackedStringArray = []

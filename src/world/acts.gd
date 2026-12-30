@@ -24,7 +24,9 @@ func _do(act: String, d) -> void:
 		"enter": await w.go_in(a, d)
 		"shut": UI.toast("It's shut. Come back in opening hours."); Au.play("no")
 		"flat":
-			if G.s.home < 0: await w.go_home()
+			if Bills.homeless():
+				if await Bills.locked_out(): await w.go_home()
+			elif G.s.home < 0: await w.go_home()
 			else: await UI.note("Not yours any more", "Somebody else is crying in Flat 2B now. The circle of life.")
 		"myhouse":
 			if G.s.props[str(d.id)].let: await UI.note("Tenants in", "You're letting this one out. Evict them from the phone under Property if you want it back.")
@@ -140,9 +142,16 @@ func _do(act: String, d) -> void:
 					"hair": await UI.pass_time("Doing your hair", 8); Groom.comb(G.s.hair); Au.play("good"); w.player.h.flex.act("dust", .9); return
 					"patch": use_up("plasters"); G.s.hp = minf(100, G.s.hp + 18); Au.play("good"); await UI.pass_time("Dabbing, wincing", 5); return
 					"look": await UI.note("The cabinet", "Soap and toothpaste: %d washes left.\nShampoo: %d washes left.\nPlasters: %d goes left.\nOne sachet of something, expired 2011." % [bathroom("wash"), bathroom("shampoo"), bathroom("plasters")]); return
+			if not Bills.gas(): G.s.needs.energy = maxf(0.0, G.s.needs.energy - 6.0); G.s.needs.fun = maxf(0.0, G.s.needs.fun - 8.0); UI.toast("Cold. So cold. The gas is off.", UI.CORAL)
+			else: Bills.use("gas", .22)
 			var fine: float = DB.FURN[a][5]; Groom.soak(G.s.hair); G.s.needs.hygiene = 100.0 if use_up("wash") else maxf(G.s.needs.hygiene, 78.0); if use_up("shampoo"): G.s.needs.fun = minf(100, G.s.needs.fun + 5); UI.toast("Hair like an advert", UI.TEAL)
 			G.s.needs.fun = minf(100, G.s.needs.fun + fine * .4); Au.play("good"); await UI.pass_time("Having a wash" if fine < 10 else "A long, smug bath", 20 + fine * .6, {hygiene = 0.0})
 		"safe": await safe()
+		"camp": await w.camp.run(a)
+		"meter": await Bills.open(true)
+		"topup": await topup()
+		"socket": await Bills.socket()
+		"roughsleep": await Bills.rough(w, "bench"); await Settle.up(w)
 		"decorate": await Deco.open(w)
 		"map": await MapView.open(w)
 		"telly": await telly()
@@ -343,7 +352,16 @@ func sleep(item: String) -> void:
 	if i != 2 and m < 60: m += 1440.0
 	m = minf(m, 1080.0)
 	for f in w.inside.get("layout"): cosy += DB.FURN[f[0]][5]
-	await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()])
+	if not Bills.power() and Bills.cold(): cosy *= .4
+	Bills.asleep = true; Bills.night(); await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); Bills.asleep = false; if i != 2 and Bills.power(): G.s.batt = 100.0
+	G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()]); await evicted()
+## The morning the locks get changed
+func evicted() -> void:
+	if not Bills.homeless() or w.inside == null or w.in_key != "home" or w.in_home != -2: return
+	if not Settle.on.is_empty(): await Settle.up(w)
+	await UI.talk("LANDLORD", ["Four weeks. I sent letters. I knocked. I even did the friendly one with the smiley face.", "I've got a man here with a drill and a lock. Get your coat.", "Your things'll be in my garage. Pay what you owe and a deposit, and you can have them back."], {col = UI.CORAL}); await w.go_out(); UI.toast("You've been evicted. Benches, a tent, or find the money.", UI.CORAL)
+func topup() -> void: ## over a shop counter
+	var i := await UI.menu("Top up", [{t = "ELECTRIC KEY", right = G.gbp(Bills.util().e)}, {t = "GAS CARD", right = G.gbp(Bills.util().g)}], {hue = UI.TEAL, sub = "\"Which one, love?\""}); if i >= 0: await Bills.top_up("electric" if i == 0 else "gas")
 func feet_up(what: String) -> void:
 	var f: Array = DB.FURN.get(Settle.on.get("item", ""), DB.FURN.sofa)
 	if what == "nap": await UI.pass_time("Twenty minutes. Honest", 60, {energy = 9.0}); return
@@ -376,6 +394,7 @@ func coin(k: String, games := "") -> void: ## stands at it properly, then the sc
 	else: await Cabinet.play(k, w.in_home != -1)
 	p.h.play("idle")
 func relax(item: String) -> void:
+	if item in ["console", "pinball", "tv1", "tv2", "tvstage", "tv_unit", "hifi", "record"] and not Bills.power(): UI.toast("The electric's off.", UI.CORAL); return
 	var f: Array = DB.FURN[item]; if Folk.perk("artist"): G.s.needs.fun = minf(100, G.s.needs.fun + 6)
 	if item in ["console", "pinball"]: await coin("pin" if item == "pinball" else "video"); return
 	if item == "pool": await coin("pool"); return
@@ -603,7 +622,9 @@ func portfolio() -> void:
 	while true:
 		var ids: Array = G.s.props.keys(); var it := []
 		for id in ids: var p: Dictionary = G.s.props[id]; it.append({t = p.addr.to_upper(), sub = ("Home" if str(G.s.home) == str(id) else ("Let out" if p.let else "Empty")) + ("   Mortgage left: " + G.gbp(p.mort) if p.mort > 0 else "   Owned outright"), right = G.gbp(p.price), tick = str(G.s.home) == str(id)})
-		if it.is_empty(): await UI.note("Property", "You rent Flat 2B, Gull Court. %s a week, damp included. Hartley & Crumb on the St. Mary Street will sell you any house in town." % G.gbp(G.s.rent_due)); return
+		if it.is_empty():
+			var rents := "You rent Flat 2B, Gull Court. %s a week, damp included. Hartley & Crumb on the St. Mary Street will sell you any house in town." % G.gbp(G.s.rent_due)
+			await UI.note("Property", "You haven't got one. The locks on Flat 2B have been changed." if Bills.homeless() else rents); return
 		var i := await UI.menu("Property", it, {hue = UI.TEAL, w = .62})
 		if i < 0: return
 		var id: String = ids[i]; var p: Dictionary = G.s.props[id]; var here: bool = str(G.s.home) == str(id)

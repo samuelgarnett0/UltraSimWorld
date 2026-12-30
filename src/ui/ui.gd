@@ -24,7 +24,7 @@ func _ready() -> void:
 	toast_box = VBoxContainer.new(); toasts.add_child(toast_box); toast_box.set_anchors_preset(Control.PRESET_CENTER_TOP); toast_box.position = Vector2(0, 86); toast_box.add_theme_constant_override("separation", 6); toast_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	wipe = Wipe.new(); wipe.set_anchors_preset(Control.PRESET_FULL_RECT); wipe.mouse_filter = Control.MOUSE_FILTER_IGNORE; fx.add_child(wipe)
 	xp = XpBar.new(); xp.set_anchors_preset(Control.PRESET_FULL_RECT); toasts.add_child(xp)
-	G.toast.connect(toast); G.xp_gain.connect(_xp)
+	G.toast.connect(news); G.xp_gain.connect(_xp)
 
 func _layer(n: int) -> CanvasLayer: var l := CanvasLayer.new(); l.layer = n; add_child(l); return l
 func size() -> Vector2: return get_viewport().get_visible_rect().size
@@ -103,7 +103,7 @@ class Btn extends Button:
 		var f := UI.PAPER.lerp(UI.INK, k if ac.get_luminance() > .2 else 0.0)
 		if off: bg = Color(.07, .09, .12, .80); f = UI.MUTE; ac = Color(UI.MUTE, .5)
 		UI.bar(self, r, bg, 1, Color(ac, 1.0 if strong or lit or k > .05 else .0), .26); draw_rect(Rect2(r.position, Vector2(5, r.size.y)), ac if k < .5 else UI.INK)
-		var ix := 22.0
+		var ix := 22.0 if not tick or not face.is_empty() else 46.0
 		if not face.is_empty(): ix = 84.0; Faces.disc(self, Vector2(r.position.x + 44, r.get_center().y), 27.0, face, t, hot if hot is Color else UI.ACID, 1.0 if not off else .5); if Faces.of(face) == null: queue_redraw()
 		if bar >= 0.0: draw_rect(Rect2(r.position + Vector2(5, r.size.y - 5), Vector2((r.size.x - 20) * clampf(bar, .02, 1), 5)), ac if k < .5 else UI.INK)
 		var fs := mini(big, 27); var room := r.size.x - 22 - ix; var rw := UI.F_TITLE.get_string_size(right, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x if right != "" else 0.0
@@ -116,7 +116,7 @@ class Btn extends Button:
 			while ss > 11 and UI.F_BODY.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss).x > room: ss -= 1
 			draw_string(UI.F_BODY, Vector2(r.position.x + ix, r.end.y - 11), sub, HORIZONTAL_ALIGNMENT_LEFT, -1, ss, Color(f, .80))
 		if right != "": draw_string(UI.F_TITLE, Vector2(r.end.x - rw - 24, r.position.y + (r.size.y * .5 + 8 if sub == "" else 31)), right, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, (UI.CORAL if poor else (UI.ACID if col == UI.PAPER else col).lerp(UI.INK, k)) if not off else UI.MUTE)
-		if tick: var c := Vector2(r.position.x + 5, r.position.y + 1); draw_circle(c, 9, UI.ACID); draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-1, 4), c + Vector2(5, -4)]), UI.INK, 2.5, true)
+		if tick: var c := Vector2(r.position.x + (26.0 if face.is_empty() else 66.0), r.position.y + (r.size.y * .5 if face.is_empty() else 12.0)); draw_circle(c, 9, UI.ACID, true, -1, true); draw_polyline(PackedVector2Array([c + Vector2(-4, 0), c + Vector2(-1, 4), c + Vector2(5, -4)]), UI.INK, 2.5, true)
 
 class Backdrop extends Control:
 	var hue := UI.BLUE; var t := 0.0; var title := ""; var sub := ""; var dim := .0; var plain := false
@@ -309,6 +309,18 @@ class ToastSlab extends Control:
 	func _draw() -> void:
 		var k := 1.0 - pow(1.0 - clampf(t * 5, 0, 1), 3); var a := clampf((3.2 - t) * 4, 0, 1); draw_set_transform(Vector2((1 - k) * 160, 0), 0, Vector2.ONE); UI.bar(self, Rect2(Vector2(0, 2), Vector2(size.x - 10, 34)), Color(UI.INK, .94 * a), 1, Color(col, a)); draw_string(UI.F_BOLD, Vector2(22, 27), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(UI.PAPER, a))
 
+## News of the world, as opposed to what he has just done: it waits until the phone is back in his pocket
+var hush := false; var waiting := []
+func news(t: String, c := ACID) -> void:
+	if not hush: toast(t, c); return
+	waiting.append([t, c]); if waiting.size() > 3: waiting.pop_front()
+func shush() -> void: # what is already up steps aside too
+	hush = true
+	for q in toast_box.get_children():
+		if q.t < 2.4: waiting.append([q.txt, q.col])
+		q.queue_free()
+func unhush() -> void:
+	var l := waiting; waiting = []; for q in l: toast(q[0], q[1])
 func toast(t: String, c := ACID) -> void:
 	while toast_box.get_child_count() > 3: var q := toast_box.get_child(0); toast_box.remove_child(q); q.queue_free()
 	toast_box.add_child(ToastSlab.new(t, c)); toast_box.reset_size(); toast_box.position.x = (size().x - toast_box.size.x) * .5

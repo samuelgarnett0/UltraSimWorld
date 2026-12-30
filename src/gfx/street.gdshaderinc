@@ -10,6 +10,7 @@ varying float dab;
 uniform vec3 pal[6] : source_color; // this home's own colours (kinds 40 to 45)
 #endif
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
+uniform float foot = 1.0; // the sign sheet has grown at the bottom since the pieces were built
 #ifdef INDOOR
 instance uniform float lop = 1000000.0; // cut off above this height (walls that get out of the way indoors)
 instance uniform float glint = 0.0;     // worth taking
@@ -111,7 +112,7 @@ void fragment() {
 	} else if (kind == 3.0) {
 		vec3 b = bond(UV, vec2(0.30, 0.24), 0.016, 0.01, a); c *= 0.88 + 0.24 * b.y; c = mix(c, c * 0.5, b.x * 0.8); c *= 1.0 + big * 0.3;
 	} else if (kind == 9.0) { c *= 1.0 + br * 0.16 + big * 0.20; c = mix(c, c * vec3(0.78, 0.76, 0.74), smoothstep(0.62, 0.30, sh) * 0.5);
-	} else if (kind == 6.0) { c = texture(signs, UV).rgb; c *= 1.0 + big * 0.08;
+	} else if (kind == 6.0) { c = texture(signs, vec2(UV.x, UV.y * foot)).rgb; c *= 1.0 + big * 0.08;
 	} else if (kind == 8.0) { c *= 1.0 + (texture(surf, vec3(tp * vec2(3.0, 0.4), 1.0)).r - 0.5) * 0.3;
 #ifdef LEAVES
 	} else if (kind == 7.0) {

@@ -59,6 +59,7 @@ static func sit(w: World, q: Array) -> void:
 static func seated() -> Array:
 	var o := [["WATCH THE WORLD GO BY", "touch:watch", null, UI.ACID, "Twenty minutes"]]
 	if int(Pantry.box().get("bread", 0)) > 0 or int(G.s.flags.get("crumbs", -1)) == int(G.s.day): o.append(["FEED THE PIGEONS", "touch:birds", null, UI.PAPER])
+	if G.is_night() or Bills.homeless() or G.s.needs.energy < 20.0: o.append(["SLEEP HERE", "roughsleep", null, UI.PAPER, "Rough, but free" if not Bills.homeless() else ""])
 	o.append(["GET UP", "getup", null, UI.PAPER]); return o
 const SEEN := [["A man goes past with a kite and no string. He seems to know.", "social"], ["Two gulls argue over one chip for four minutes. Neither of them wins.", "energy"], ["Somebody's nan nods at you like you've always been here.", "social"], ["A boat comes in. Nobody waves at it, so you do.", "social"], ["A dog sits on your foot, thinks about it, and moves on.", "social"], ["The clouds are doing the thing where they all go the same way.", "energy"], ["You count nine people looking at their phones and one looking at the sea.", "energy"], ["A courier stops, eats half a sandwich, puts the other half back and is gone.", "energy"], ["A girl on roller skates holds on to every lamp post in turn.", "social"], ["Someone two benches down is learning the ukulele. It's going to be a long summer.", "social"], ["A couple stop, decide something, and hold hands.", "social"], ["It's just nice, for a bit. Nothing needs doing.", "energy"]]
 static func watch(w: World) -> void:

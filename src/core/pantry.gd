@@ -43,9 +43,10 @@ static func furn() -> Array: ## what stands in the kitchen of the place you are 
 static func has(tool: String, f: Array) -> bool:
 	var cooker: bool = f.any(func(k): return k in ["ck_new", "kitchen", "kitchen_s", "kitchen_m", "kitchen2"])
 	match tool:
-		"hob": return cooker or "stove" in kit()
-		"oven": return cooker
-		"heat": return "microwave" in kit() or "kettle" in kit() or cooker
+		"hob": return cooker and Bills.gas() or "stove" in kit()
+		"oven": return cooker and Bills.gas()
+		"heat": return ("microwave" in kit() or "kettle" in kit()) and Bills.power() or cooker and Bills.gas()
+		"microwave", "toaster", "kettle", "slowc", "ricec", "airf", "blender", "mixer": return tool in kit() and Bills.power()
 	return tool in kit()
 static func tool_name(t: String) -> String: return TOOL.get(t, (KIT[t][0] as String).to_lower() if KIT.has(t) else t)
 ## What stops you making it right now, in words. Empty when nothing does.
@@ -54,6 +55,11 @@ static func lack(id: String, f: Array) -> Array:
 	for t in R[id][2]: if not has(t, f): o.append(tool_name(t))
 	for k in R[id][1]: if int(b.get(k, 0)) < int(R[id][1][k]): o.append((ING[k][0] as String).to_lower())
 	return o
+## A fridge with no electric: the milk goes first
+static func spoil() -> void:
+	var b := box(); var n := 0
+	for k in b: if ING.has(k) and ING[k][3] in ["dairy", "meat", "frozen"] and int(b[k]) > 0: b[k] = 0; n += 1
+	if n > 0: G.say("The fridge is off. %d thing%s went bad." % [n, "" if n == 1 else "s"], Color("d9535b"))
 static func stocked() -> int: return box().values().filter(func(v): return int(v) > 0).size()
 ## Turns "a weekly shop" from an older save, or a gift of food, into things in the cupboard
 static func basics(n := 1) -> void: for i in n: give({bread = 4, beans = 2, eggs = 3, potato = 2, cheese = 2, milk = 2, spag = 1, tomtin = 1})

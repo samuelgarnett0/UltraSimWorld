@@ -277,6 +277,19 @@ def _(s, id): s.shell('cdd2cc', '8a8d8a', 4.4, lit=.70, tile=('7d807d', .60), da
 def _(s, id):
     m = s.m; s.shell('d6e6e4', 'cbb084', 4.4, lit=.72, tile=('bda276', .14), dado='3b7f93'); [board_(m, s.X(t), Y0, .62 + .1 * (i % 2), h, c, c2, [8, -6, 10, -8][i], 7) for i, (t, h, c, c2) in enumerate(((.07, 2.15, 'e4643c', 'f3efe4'), (.21, 1.95, 'f0e6cf', '3f9aa8'), (.79, 2.2, '3f86ae', 'f0c14a'), (.93, 1.98, 'f0c14a', 'c9594a'))) if abs(s.X(t) - s.dx) > .85]
     s.back(['rail', 'rail', 'mirror_3', 'rail']); s.side(['rail', 'shoesh'], True, 1.6); s.side(['rail', 'rail'], False, 1.6); s.wall('bagsw', .5, .3); s.at('dummy', s.X(.36), 1.1, 10); s.q('shelf_t', .6, 2.5); s.lights('striplight', (.3, .7), (1.3, 3.0)); s.who(.68, 3.2, 20, 'idle', 'staff')
+def tent_(m, x, y, z, ry, c, c2, s=1.): # a little ridge tent, door to the street
+    m.push(x, y, z, ry, 0, 0, s); W_, L_, H_ = .62, .70, .92
+    for q in (-1, 1):
+        a, b, c0, d = (0, H_, -L_), (0, H_ * .95, L_), (q * W_, .01, L_), (q * W_, .01, -L_); m.quad(*((a, b, c0, d) if q > 0 else (b, a, d, c0)), rgb(c)); m.quad(*((b, a, d, c0) if q > 0 else (a, b, c0, d)), rgb(sh(c, .6)))
+        e = (q * W_ * .50, .01, -L_ - .015); m.quad(*((a, d, e, a) if q > 0 else (a, e, d, a)), rgb(c2)); tb(m, [(q * W_ * .7, H_ * .34, -L_), (q * (W_ + .22), 0, -L_ - .10)], .004, 'ece6d4', 1., 4)
+    m.quad((-W_, .01, L_), (0, H_ * .95, L_), (0, H_ * .95, L_), (W_, .01, L_), rgb(c2)); tb(m, [(0, 0, -L_), (0, H_ + .03, -L_)], .012, CH, 1., 6, 10); bx(m, (0, .05, -.05), (.42, .08, 1.1), '3f6d9a', 1., .02); bx(m, (0, .10, -.50), (.36, .06, .24), 'a9c4d6', 1., .02); m.pop()
+def ruck_(m, x, y, z, c, c2, ry=0): m.push(x, y, z, ry); bx(m, (0, .27, 0), (.32, .52, .20), c, 1., .05); bx(m, (0, .55, -.01), (.33, .10, .23), c2, 1., .03); bx(m, (0, .20, -.12), (.24, .20, .07), c2, 1., .02); [bx(m, (t * .19, .20, 0), (.07, .24, .13), c2, 1., .02) for t in (-1, 1)]; [bx(m, (t * .08, .40, -.105), (.02, .30, .008), BK, 1., 0) for t in (-1, 1)]; la(m, [(0, -.17), (.06, -.17), (.065, 0), (.06, .17), (0, .17)], 'd9a441', (0, .66, 0), 12, 1., 0, 0); m.pop()
+def lamp_(m, x, y, z): la(m, [(0, 0), (.06, 0), (.06, .05), (.045, .06)], 'c9423a', (x, y, z), 12); glow(m, (x, y + .11, z), (.07, .10, .07), 'ffe2a0', .8) if False else la(m, [(.045, .06), (.05, .11), (.045, .16)], 'ffe6b0', (x, y, z), 12, 1., 11); la(m, [(.055, .16), (.03, .21), (0, .215)], 'c9423a', (x, y, z), 12); tb(m, [(x - .05, y + .16, z), (x - .05, y + .27, z), (x + .05, y + .27, z), (x + .05, y + .16, z)], .004, CH, 1., 5, 10)
+@theme('camping')
+def _(s, id):
+    m = s.m; s.shell('dfe3d2', 'b3976c', 4.4, lit=.72, tile=('a58a60', .14), dado='4d6240'); s.back(['rail', 'shelf_cu', 'hoodry', 'shelfr']); s.side(['rail', 'shoesh'], True, 1.6); s.side(['shelfr', 'rail'], False, 1.6); a, b = s.bays[0]; tent_(m, (a + b) / 2, .30, .88, 24, 'd9782f', '2f5d6e', min(1., (b - a) / 1.55)); bx(m, ((a + b) / 2, .20, .80), (b - a - .06, .20, 1.3), '6f8f56', 1., .01)
+    a, b = s.bays[-1]; bx(m, ((a + b) / 2, .20, .55), (b - a - .06, .20, .80), '6f8f56', 1., .01); w = b - a; ruck_(m, a + w * .20, .30, .50, '3f7f8f', '26323c', 12); ruck_(m, a + w * .46, .30, .66, 'c9503c', '3a2a2a', -8); s.at('dummy', a + w * .80, .60, 10, .30 - Y0); lamp_(m, a + w * .33, .30, .30); lamp_(m, a + w * .62, .30, .30)
+    s.q('shelf_t', .6, 2.6); s.lights('striplight', (.3, .7), (1.3, 3.0)); s.who(.68, 3.2, 20, 'idle', 'staff')
 @theme('gallery')
 def _(s, id):
     m = s.m; s.shell('eeeae2', 'b9a88e', 4.4, 'f6f4ee', .78, ('ad9c82', .14)); s.wall('pic_abs', .14); s.wall('pic_sea', .38, .05); s.wall('pic_3', .62); s.wall('pic_por', .86); s.at('easel', (s.bays[0][0] + s.bays[0][1]) / 2, .70, 10); a, b = s.bays[-1]; c = (a + b) / 2; block(m, c, Y0, .70, .42, .92, 'f3f1ea'); t = Y0 + .92; la(m, [(0, 0), (.10, 0), (.05, .10), (.13, .22), (.10, .36), (.03, .44), (.09, .52), (.06, .60), (0, .61)], '2f8fa3', (c, t, .70), 22); s.q('bench', .5, 2.3, 180); s.q('bust', .82, 2.9, 10); s.side(['pic_sea', 'pic_abs'], True, 1.4, .3); s.side(['pic_3', 'pic_por'], False, 1.4, .3); s.lights('lamp_c', (.25, .75), (1.0, 3.0)); s.who(.40, 3.3, 170, 'idle').who(.7, 2.3, 30, 'phone', 'staff')
@@ -432,7 +445,7 @@ def _(s, id):
     [s.at('stand', s.x1 - .7 - i * 1.22, 1.15, 0) for i in range(4)]; [s.at('till', x, 1.95, 90) for x in (s.x0 + 1.1, s.x0 + 2.9)]; s.at('dumpbin', s.x1 - 5.9, 1.1); s.at('flowers', s.x0 + 4.3, 1.0); s.at('crates_b', s.x1 - 6.8, 1.2)
     [s.q('hang_a%d' % (i + 1), .15 + i * .19, 3.3, 0, .35) for i in range(4)]; s.lights('striplight', (.12, .37, .62, .87), (1.6, 4.0, 6.2), .62)
     s.who(.905, 1.9, 90, 'scan', 'staff').who(.70, 2.6, 60, 'phone').who(.18, 2.2, 180, 'browse').who(.42, 2.9, 200, 'browse')
-WHICH = dict(chippy='cool', arcade='dark', kebab='warm', cafe='warm', curry='rich', pizza='green', clothes='cool', shoes='warm', barber='navy', hair='rose', estate='green', travel='cool', bank='navy', law='rich', furniture='warm', tech='white', phones='white', hardware='green', chandler='navy', antiques='rich', pawn='green', toys='warm', music='dark', books='rich', library='navy', charity='rose', cycles='cool', surf='warm', gallery='white', optician='white', vape='dark', tattoo='dark', offie='rich', news='cool', sweets='rose', bakery='warm', butcher='white', grocer='green', icecream='rose', chemist='white', launderette='cool', flowers='green', gym='dark', jobs='cool', club='dark', empty='cool', white='cool', brown='navy', secondhand='warm', bookies='green', pets='green', cards='dark', super='green', pub='pub', kipper='pub')
+WHICH = dict(chippy='cool', arcade='dark', kebab='warm', cafe='warm', curry='rich', pizza='green', clothes='cool', shoes='warm', barber='navy', hair='rose', estate='green', travel='cool', bank='navy', law='rich', furniture='warm', tech='white', phones='white', hardware='green', chandler='navy', antiques='rich', pawn='green', toys='warm', music='dark', books='rich', library='navy', charity='rose', cycles='cool', surf='warm', camping='green', gallery='white', optician='white', vape='dark', tattoo='dark', offie='rich', news='cool', sweets='rose', bakery='warm', butcher='white', grocer='green', icecream='rose', chemist='white', launderette='cool', flowers='green', gym='dark', jobs='cool', club='dark', empty='cool', white='cool', brown='navy', secondhand='warm', bookies='green', pets='green', cards='dark', super='green', pub='pub', kipper='pub')
 def seen(V, F, s, rays=56): # only what can be seen from outside, looking in through the glass, is kept
     import trimesh; from trimesh.ray.ray_pyembree import RayMeshIntersector
     P = V[F]; c = P.mean(1); n = np.cross(P[:, 2] - P[:, 0], P[:, 1] - P[:, 0]); ar = np.linalg.norm(n, axis=1) / 2; n /= np.maximum(ar[:, None] * 2, 1e-12); x0, x1, lo, hi = s.x0, s.x1, .30, s.high; q = np.array([(x, y, .05) for x in (x0, x1) for y in (lo, hi)])
@@ -445,7 +458,7 @@ def make(k):
     if 'wm_new' not in R.K: import trade_kit; R.K.update(trade_kit.K); BB.update(json.load(open(H + '/../../../assets/street/rooms.box.json')))
     if k == 'super': fw = 14.4 - 1.28; s = Room({}, -fw / 2 + .06, fw / 2 - .06, -1.84, .06, .40, 77); th = 'super'; s.high = 3.12
     else:
-        sp = dict(next(q for q in S.S_ if q['id'] == k)); hw = sp['w'] / 2; L, R_ = -hw + .36, hw - .36; d = sp.get('door', 'c'); dw = .98; dx = 0. if d == 'c' else (R_ - dw / 2 - .10 if d == 'l' else L + dw / 2 + .10); rec = .55 if d == 'c' and R_ - L > 3.6 and not sp.get('flush') else .06
+        sp = dict(next(q for q in S.S_ if q['id'] == {'camping': 'surf'}.get(k, k))); hw = sp['w'] / 2; L, R_ = -hw + .36, hw - .36; d = sp.get('door', 'c'); dw = .98; dx = 0. if d == 'c' else (R_ - dw / 2 - .10 if d == 'l' else L + dw / 2 + .10); rec = .55 if d == 'c' and R_ - L > 3.6 and not sp.get('flush') else .06
         s = Room(sp, L + .02, R_ - .02, dx, rec, sp.get('riser', .55), sum(map(ord, k)) * 5 + 1); th = {'library': 'books', 'club': 'club', 'hair': 'hair'}.get(k, sp.get('theme', k))
     T[th](s, k); V, N, C, U, K, F = s.m.arrays(); pal = np.array([rgb(c) for c in PAL[WHICH[k]]]); i = K[:, 0] >= 40; q = (K[i, 0] - 40).astype(int); C = C.copy(); C[i] = np.clip(pal[q] * (C[i][:, :1] / .8), 0, 1); K = K.copy(); K[i, 0] = np.where((q == 2) | (q == 5), 8, 0); K[(K[:, 0] == 7), 0] = 0
     lit = (K[:, 1] < .01) & (K[:, 0] != 11); K[lit, 1] = s.lit; Ao = shade(V, N, F, None, 32, 1.1); Ao = np.where(K[:, 0] == 11, 1., .16 + .84 * Ao)
@@ -456,7 +469,11 @@ def make(k):
     return k, o, s.people, dict(x0=round(s.x0, 3), x1=round(s.x1, 3), dep=s.dep)
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
-    names = sys.argv[1:] or ['super'] + [q['id'] for q in S.S_]
+    names = sys.argv[1:] or ['super'] + [q['id'] for q in S.S_] + ['camping']
     with ProcessPoolExecutor(4) as ex: R_ = list(ex.map(make, names))
     out = H + '/../../../assets/street/inside.bin' if len(sys.argv) < 2 else '/home/user/art/out/inside_part.bin'
     pack({k: o for k, o, _, _ in R_}, out); json.dump({k: dict(p=p, **b) for k, _, p, b in R_}, open(out.replace('.bin', '.json'), 'w')); print({k: len(o['a0'][6]) for k, o, _, _ in R_})
+    if sys.argv[1:] and 'merge' in __import__('os').environ: # put just these into the real file, thinned like the rest
+        import struct; sys.path.insert(0, H + '/..'); import thinner; thinner.PIC[0] = .25; thinner.patch(out); real = H + '/../../../assets/street/inside'; rd = lambda p: (lambda f, n: (json.loads(f[4:4 + n]), f[4 + n:]))(open(p, 'rb').read(), struct.unpack('<I', open(p, 'rb').read(4))[0]); (J, B), (j, b) = rd(real + '.bin'), rd(out); L = [(k, e, B) for k, e in J.items() if k not in j] + [(k, e, b) for k, e in j.items()]; off = 0; N = {}; parts = []
+        for k, e, src in L: z = src[e['o']:e['o'] + e['z']]; N[k] = dict(e, o=off); off += len(z); parts.append(z)
+        t = json.dumps(N, separators=(',', ':')).encode(); open(real + '.bin', 'wb').write(struct.pack('<I', len(t)) + t + b''.join(parts)); q = json.load(open(real + '.json')); q.update(json.load(open(out.replace('.bin', '.json')))); json.dump(q, open(real + '.json', 'w')); print('merged', len(N))

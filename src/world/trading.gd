@@ -58,7 +58,7 @@ func have(e: Dictionary, nm: String, model: String) -> bool: ## true if it was e
 	if e.has("flag"):
 		G.s.flags[e.flag] = 1
 		if e.flag == "roadmap": for id in w.town.places: TownMap.mark(w.town.places[id].pos, 70.0)
-	if e.has("inv"): G.s.inv[e.inv] = 1
+	if e.has("inv"): G.s.inv[e.inv] = 1; if e.inv == "pbank": G.s.pbank = 160.0
 	if e.has("gift"): var g: Dictionary = G.s.get("gifts", {}); g[e.gift] = int(g.get(e.gift, 0)) + 1; G.s.gifts = g
 	if e.has("flip"): G.s.flips = G.s.get("flips", []) + [[nm, snappedf(e.flip * randf_range(.55, 1.5), 1)]]
 	return now
@@ -324,21 +324,22 @@ func sellfurn() -> void:
 		G.earn(snappedf(DB.FURN[ks[i]][1] * .38, 1)); G.s.boxed[ks[i]] -= 1; if G.s.boxed[ks[i]] <= 0: G.s.boxed.erase(ks[i])
 		G.add_xp("business", 20)
 func phones() -> void:
-	const P := [["Pebble 1", "Calls, texts, a map, and a battery that lasts a week", 0, "phone1"], ["Gull 5, refurbished", "App store, SwapShop, HomeFinder", 95, "phone2"], ["Gull 12 Pro", "Twice the small ads, better pay from gigs", 540, "phone3"]]
-	var s := Store.open("Phone Home", "New, used, and dropped in a toilet once", UI.BLUE)
+	var P := Bills.PHONES; var s := Store.open("Phone Home", "New, used, and dropped in a toilet once", UI.BLUE)
 	while true:
-		var it := []
-		for n in 3: it.append({t = P[n][0], sub = P[n][1], m = P[n][3], right = "YOURS" if n == int(G.s.phone) else (G.gbp(P[n][2]) if n > int(G.s.phone) else ""), off = n <= int(G.s.phone), tick = n == int(G.s.phone), tags = ["smartphone"] if n > 0 else ["brick"]})
-		var ck: int = G.s.get("crack", 0); if int(G.s.phone) > 0: it.append({t = "New screen", sub = "Twenty minutes while you wait" if ck > 0 else "Yours hasn't got a mark on it", m = "phone%d" % (int(G.s.phone) + 1), right = G.gbp(35.0 + 20.0 * int(G.s.phone)) if ck > 0 else "", off = ck == 0, tags = ["repair"]})
-		var lk := int(G.s.loot.get("phone", 0)); var un := it.size(); if lk > 0: it.append({t = "Take a lock off", sub = "%d to do. Done properly, and nobody rings anybody" % lk, m = "phone2", right = G.gbp(60), tags = ["safe", "twenty minutes"]})
-		var i := await s.pick(it, {buy = true, at = 3 if ck > 0 else mini(int(G.s.phone) + 1, 2)}); if i < 0: break
-		if i == un:
-			if G.pay(60): Goods.opened(); Au.play("good"); G.advance(20); UI.toast("\"Forgot your PIN, did you? Happens a lot.\"", UI.TEAL); await Goods.keep()
-			continue
-		if i == 3:
-			if G.pay(35.0 + 20.0 * int(G.s.phone)): G.s.crack = 0; Au.play("good"); G.advance(20); UI.toast("Good as new. Don't drop it on the way out", UI.TEAL)
-			continue
-		if i > int(G.s.phone) and G.pay(P[i][2]): G.s.phone = i; G.s.crack = 0; Au.play("good"); s.shut(); await UI.splash("New phone", "Open it and look in the app store", UI.TEAL, 2.0); return
+		var it := []; var ks := []; var mine: Array = G.s.get("phones", [int(G.s.phone)])
+		for n in P.size():
+			var got := n in mine or n == 0; it.append({t = P[n][0], sub = P[n][1], m = P[n][3], right = ("IN YOUR HAND" if n == int(G.s.phone) else "YOURS") if got else G.gbp(P[n][2]), off = n == int(G.s.phone), tick = n == int(G.s.phone), tags = ["%d hours" % int(P[n][4]) if P[n][4] < 100 else "a week's battery"] + ([["brick"], ["smartphone"], ["smartphone", "good camera"], ["smartphone", "folds open"]][P[n][7]] as Array)}); ks.append(n)
+		var ck: int = G.s.get("crack", 0); var fx := 30.0 + float(Bills.phone()[2]) * .08; if Bills.smart(): it.append({t = "New screen", sub = "Twenty minutes while you wait" if ck > 0 else "Yours hasn't got a mark on it", m = Bills.phone()[3], right = G.gbp(snappedf(fx, 1)) if ck > 0 else "", off = ck == 0, tags = ["repair"]}); ks.append(-1)
+		var lk := int(G.s.loot.get("phone", 0)); if lk > 0: it.append({t = "Take a lock off", sub = "%d to do. Done properly, and nobody rings anybody" % lk, m = "phone2", right = G.gbp(60), tags = ["safe", "twenty minutes"]}); ks.append(-2)
+		var i := await s.pick(it, {buy = true, at = ks.find(-1) if ck > 0 else mini(int(G.s.phone) + 1, P.size() - 1)}); if i < 0: break
+		match ks[i]:
+			-2: if G.pay(60): Goods.opened(); Au.play("good"); G.advance(20); UI.toast("\"Forgot your PIN, did you? Happens a lot.\"", UI.TEAL); await Goods.keep()
+			-1: if G.pay(snappedf(fx, 1)): G.s.crack = 0; Au.play("good"); G.advance(20); UI.toast("Good as new. Don't drop it on the way out", UI.TEAL)
+			_:
+				var n: int = ks[i]; var had: bool = n in mine or n == 0; if not had and not G.pay(P[n][2]): continue
+				if not had: mine.append(n)
+				if not int(G.s.phone) in mine: mine.append(int(G.s.phone))
+				G.s.phones = mine; G.s.phone = n; G.s.crack = 0; G.s.batt = 100.0; Au.play("good"); s.shut(); await UI.splash("New phone" if not had else "Swapped over", P[n][0], UI.TEAL, 2.0); return
 	s.shut()
 func bikes() -> void:
 	const P := [["bike", 125, "Steady, quiet, never needs charging"], ["scoot", 330, "No pedalling. Quick off the mark"], ["bike2", 480, "The fastest thing here without a number plate"]]
@@ -490,6 +491,7 @@ func cook(id: String, f: Array, first := false) -> void:
 	var easy: bool = r[3] <= 6 or (r[2] as Array).is_empty(); var good := 0.0
 	for k in f: if DB.FURN.has(k) and DB.FURN[k][4] == "cook": good = maxf(good, DB.FURN[k][5])
 	var sc := 1.0 if easy else await Mini.play("fry", {rounds = 2 + int(r[6] > 10) + int(r[6] > 25), title = r[0], zone = clampf(.30 + good * .003 + (G.lvl("cooking") - r[6]) * .004, .16, .5)}); var k := .55 + sc * .5
+	Bills.use("gas" if (r[2] as Array).any(func(q): return q in ["hob", "oven"]) else "electric", .05 + r[3] * .006)
 	if not easy: await UI.pass_time("Cooking " + (r[0] as String).to_lower(), r[3])
 	else: G.advance(r[3])
 	G.add_xp("cooking", (12 + r[6] * 3 + r[1].size() * 6) * (.5 + sc * .8) * (1.6 if first else 1.0))

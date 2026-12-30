@@ -81,7 +81,7 @@ var plan: Plan
 var sides := []     # {n, at, v, nodes, cut}: one side of one room, which can drop out of the way
 var mat: ShaderMaterial
 var hi := 2.7
-var stage = null; var whose := -1
+var stage = null; var whose := -1; var robbing := false
 var front: MeshInstance3D # the front door's leaf, which swings
 var lid: MeshInstance3D # the ceiling: only there when the camera is under it
 var shades := []    # ceiling lights, put away when they would hang in front of the camera
@@ -109,7 +109,7 @@ func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 		_floor(R.r, fl, R.hole)
 		for s in 4: if R.k != "studio" or R.ext[s]: _side(i, R, s, wl)
 	if tier == 0: _carve()
-	_boxes(); _things(burg); _hangings(night)
+	robbing = burg; _boxes(); _things(burg); _hangings(night)
 	if burg: _loot(tier)
 
 func _shop(k: String) -> void:
@@ -154,6 +154,8 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
 	if k == "costless" and at > 0: pts = pts.filter(func(q): return q.act != "work:retail") # his job is at the other one
 	if k == "costless": _aisles()
+	if k in ["offie", "news"]: pts.append({pos = Vector3(-1.6, 0, -.4), label = "TOP UP GAS OR ELECTRIC", act = "topup", r = .9})
+	if k in SOCKET: _fixture("socket")
 	if true: # anything with a coin slot can be played
 		var nth := 0; var nr := 0; var pn := 0
 		for it in layout:
@@ -312,6 +314,32 @@ func _aisles() -> void:
 		if big: n = mid.find(q) + 1; m.box(p + Vector3(-wide * .5 + .21, 0, .012), Vector3(.42, tall, .030), Color("a9c94d")); _letters(hold, str(n), p + Vector3(-wide * .5 + .21, 0, .030), .36, Color("22303e")); x = .21
 		_letters(hold, a[0], p + Vector3(x, .07 if big else .005, .022), .17 if big else .20, Color("f6f9fb")); if a[1] != "": _letters(hold, a[1], p + Vector3(x, -.13, .022), .092, Color("c9d5dd"))
 		var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.006)); hold.add_child(mi); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shades.append([hold, p, 1.9])
+const SOCKET := ["cafe", "library", "station", "launderette", "pub", "kipper", "hosp", "college"]
+## A small thing on a clear bit of outside wall, somewhere he can stand in front of it: a pair of sockets, or the meters
+func _fixture(what: String) -> void:
+	if plan.reach.is_empty(): plan._walkable(layout)
+	var best := []; var from := spawn if spawn != Vector3.ZERO else Vector3(0, 0, size.y * .5 - 1.2); var bd := 1e9
+	for s: float in [-1.0, 1.0]:
+		for i in 60:
+			var z := -size.y * .5 + .5 + i * (size.y - 1.0) / 59.0; var p := Vector3(s * (size.x * .5 - .42), 0, z); if not plan.can_stand(Vector2(p.x, p.z)) or not plan.can_stand(Vector2(p.x - s * .3, z)): continue
+			var wide := true
+			for it in layout: # nothing standing against that bit of wall, and nothing hung on it
+				if Plan.flat(it[0]) or not Plan.box.has(Plan.mesh_of(it[0])): continue
+				if Plan.rect_of(it[0], it[1], it[2], it[3]).grow(.22).has_point(Vector2(s * (size.x * .5 - .12), z)): wide = false; break
+			for q in plan.hang: if wide and int(q[1]) == (3 if s > 0 else 1) and absf(float(q[2]) - z) < .9: wide = false
+			var d := absf(p.distance_to(from) - (3.0 if what == "socket" else 1.4)); if wide and d < bd: bd = d; best = [s, z, p]
+	if best.is_empty(): return
+	var m := MK.new(); var sx: float = best[0]; var x0 := sx * (size.x * .5 - Plan.T); var z0: float = best[1]
+	if what == "socket":
+		m.box(Vector3(x0 - sx * .010, .44, z0), Vector3(.020, .090, .150), Color("f2f1ea"))
+		for e: float in [-.035, .035]: for h in [[0, .018], [-.011, -.004], [.011, -.004]]: m.box(Vector3(x0 - sx * .021, .44 + h[1], z0 + e + h[0]), Vector3(.002, .010, .004), Color("2a2d33"))
+		m.box(Vector3(x0 - sx * .012, .60, z0), Vector3(.004, .10, .10), Color("3f93bd")); m.box(Vector3(x0 - sx * .015, .60, z0), Vector3(.004, .060, .034), Color("f6f9fb"))
+	else:
+		for e in [[-.17, Color("5c666f"), Color("d8403c")], [.17, Color("7d766a"), Color("e0a93a")]]:
+			m.box(Vector3(x0 - sx * .06, 1.42, z0 + e[0]), Vector3(.12, .34, .27), e[1]); m.box(Vector3(x0 - sx * .122, 1.47, z0 + e[0]), Vector3(.006, .085, .17), Color("20262c")); m.box(Vector3(x0 - sx * .126, 1.47, z0 + e[0]), Vector3(.003, .045, .13), Color("a8c06a")); m.box(Vector3(x0 - sx * .124, 1.35, z0 + e[0] - .05), Vector3(.008, .035, .055), e[2])
+			m.cyl(Vector3(x0 - sx * .05, 1.25, z0 + e[0]), Vector3(x0 - sx * .05, 0, z0 + e[0]), .012, .012, 8, e[1].lightened(.15))
+	var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.0022)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	pts.append({pos = best[2], label = "CHARGE YOUR PHONE" if what == "socket" else "THE METERS", act = "socket" if what == "socket" else "meter", r = .85, room = room_at(best[2])})
 func _letters(on: Node3D, s: String, p: Vector3, tall: float, c: Color) -> void: var l := Label3D.new(); l.text = s; l.font = UI.F_TITLE; l.font_size = 72; l.outline_size = 0; l.pixel_size = tall / 72.0; l.modulate = c; l.position = p; l.double_sided = false; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; on.add_child(l)
 func quilt(at: Vector3) -> Quilt: ## the covers on the bed nearest to here
 	var o: Quilt = null; for q: Quilt in quilts: if o == null or q.position.distance_squared_to(at) < o.position.distance_squared_to(at): o = q
@@ -324,6 +352,7 @@ func _things(burg: bool) -> void:
 			var q0: Dictionary = sides[0]; for q in sides: if absf((Vector3(it[1], 0, it[2]) - q.at).dot(q.n)) < absf((Vector3(it[1], 0, it[2]) - q0.at).dot(q0.n)): q0 = q
 			q0.list.append_array(bits(k, Plan.xf(it[1], it[2], it[3]))); continue
 		if k.begins_with("ride:"): var rd := Rides.new(); add_child(rd); rd.make(k.substr(5)); rd.position = Vector3(it[1], .0, it[2]); rd.rotation = Vector3(0, .5, .14); rd.set_process(false); _col(Vector3(it[1], .5, it[2]), Vector3(.5, 1.0, 1.2)); continue
+		if k == "tent": var tn := MeshInstance3D.new(); tn.mesh = Camp.mesh(); add_child(tn); tn.position = Vector3(it[1], 0, it[2]); tn.rotation.y = deg_to_rad(it[3]); _col(Vector3(it[1], .5, it[2]), Vector3(1.6, 1.0, 2.2)); continue
 		if k.begins_with("car:"):
 			var cq := k.split(":"); var car := Car.make(cq[1], cq[2]); add_child(car); car.position = Vector3(it[1], .02, it[2]); car.rotation.y = deg_to_rad(it[3]); car.process_mode = Node.PROCESS_MODE_DISABLED; continue
 		if Plan.mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight", "dball", "hang_a1", "hang_a2", "hang_a3", "hang_a4"]: var mi := _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))); shades.append([mi, Vector3(it[1], 2.3, it[2])]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue
@@ -341,6 +370,7 @@ func _things(burg: bool) -> void:
 			if whose != -1 and DB.FURN[k][4] == "cook": var fr := Plan.xf(it[1], it[2], it[3]) * Vector3(-.81 if k in ["kitchen_s", "kitchen_f"] else -1.12, 0, 0); pts.append({pos = Vector3(fr.x, 0, fr.z), label = "OPEN THE FRIDGE", act = "fridge", r = .95, room = room_at(fr), first = true})
 			var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
 		if key == "home" and not burg and k in ["wardrobe", "wardrobe_b", "rail"]: var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = "GET CHANGED", act = "style:home", r = foot(k).x * .5 + .8, room = room_at(p)})
+	if key == "home" and not burg and whose != -1: _fixture("meter")
 	if key == "home": for q in plan.clutter(layout): l.append([Street.raw("rooms", q[0]), q[1]])
 	if not l.is_empty(): _mesh(l)
 func _side_of(i: int, s: int) -> Dictionary:
@@ -384,7 +414,12 @@ var dark := false
 func _lamps() -> void:
 	if dark: return
 	var n := 0
-	for R in plan.rooms: if n < 5 and R.k != "nook": var o := OmniLight3D.new(); var c: Vector2 = (R.r as Rect2).get_center(); o.position = Vector3(c.x, 2.0, c.y + (1.6 if R.k == "studio" else 0.0)); o.omni_range = 3.2 + maxf(R.r.size.x, R.r.size.y) * .55; o.light_energy = .62 if hi < 3 else .5; o.light_color = Color("ffcf94") if key == "home" or hi < 3 else Color("fff0da"); o.omni_attenuation = 1.1; add_child(o); n += 1
+	for R in plan.rooms: if n < 5 and R.k != "nook": var o := OmniLight3D.new(); var c: Vector2 = (R.r as Rect2).get_center(); o.position = Vector3(c.x, 2.0, c.y + (1.6 if R.k == "studio" else 0.0)); o.omni_range = 3.2 + maxf(R.r.size.x, R.r.size.y) * .55; o.light_energy = .62 if hi < 3 else .5; o.light_color = Color("ffcf94") if key == "home" or hi < 3 else Color("fff0da"); o.omni_attenuation = 1.1; add_child(o); lamps.append(o); n += 1
+	if key == "home" and whose != -1 and not robbing and not Bills.power(): mains(false)
+var lamps := []
+## The electric: lamps out, and the room goes blue and dim
+func mains(on: bool) -> void:
+	for o in lamps: if is_instance_valid(o): o.light_energy = (.62 if hi < 3 else .5) if on else .10; o.light_color = Color("ffcf94") if on else Color("7fa2d8")
 
 ## Every frame: walls between the camera and the player go down, and nothing tall hides him.
 func see(cam: Vector3, who: Vector3, dt: float) -> void:

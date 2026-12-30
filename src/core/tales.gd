@@ -439,7 +439,7 @@ func _coax(i: String, st: Dictionary, dt: float, me: Vector3) -> void:
 func _word_round() -> void: ## two more people with something on their minds each day
 	if int(G.s.flags.get("tale_day", -1)) == int(G.s.day) or G.h() < 9.0: return
 	G.s.flags.tale_day = int(G.s.day); var l := Yarns.Y.keys().filter(func(i): return ready(i) and not of(i).get("heard", false)); var r := RandomNumberGenerator.new(); r.seed = hash([G.s.day, "tales"])
-	for k in (3 if int(G.s.day) <= 1 else 2): if not l.is_empty(): var i: String = l.pop_at(r.randi() % l.size()); all()[i] = {s = "", heard = true, got = [], end = ""}; if k == 0: UI.toast("Heard in passing: " + str(Yarns.Y[i].hook), GOLD)
+	for k in (3 if int(G.s.day) <= 1 else 2): if not l.is_empty(): var i: String = l.pop_at(r.randi() % l.size()); all()[i] = {s = "", heard = true, got = [], end = ""}; if k == 0: UI.news("Heard in passing: " + str(Yarns.Y[i].hook), GOLD)
 func _post() -> void: ## some of them write
 	for i in all(): var q := of(i); if q.has("post") and Dates.now() >= float(q.post): q.erase("post"); var p: Array = Yarns.Y[i].steps[q.end].post; Au.play("beep"); UI.toast(p[1], UI.TEAL); fx(p[2] if p.size() > 2 else {}); return
 static func news() -> Array: ## what people are saying about how it all came out

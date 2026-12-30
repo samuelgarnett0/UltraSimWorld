@@ -22,9 +22,9 @@ var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true, fp
 var _last_h := -1
 
 func fresh() -> Dictionary:
-	return {v = SAVE_V, xpv = 2, crack = 0, crack_at = 0, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
+	return {v = SAVE_V, xpv = 2, phonev = 1, crack = 0, crack_at = 0, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 70.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
-		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 0, beer = 1, snacks = {wash = 1}, feats = [], phone = 0, apps = [], ride = {}, known = {}, boxed = {}, flips = [], ads_app = {}, ads_paper = {}, weapon = "",
+		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 0, beer = 1, snacks = {wash = 1}, feats = [], phone = 0, batt = 100.0, apps = [], ride = {}, known = {}, boxed = {}, flips = [], ads_app = {}, ads_paper = {}, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
 		stats = {shifts = 0, meals = 0, study = 0, picks = 0, burgles = 0, deals = 0, holdups = 0, laundered = 0.0, fights = 0, arrests = 0, earned = 0.0, casino = 0.0, days_inside = 0}, path = "", ledger = [], seen = "", been = {}, trips = {}, town = "weymouth", views = [], outfits = [], hair = Groom.fresh()}
 
@@ -62,7 +62,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		var hr := st / 60.0; if s.has("units"): s.units = maxf(0.0, float(s.units) - hr) # a unit an hour
 		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, social = -2.2}
 		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
-		rate.hunger *= Feats.with("chef", .85); Groom.pass_(s.hair, st)
+		rate.hunger *= Feats.with("chef", .85); Groom.pass_(s.hair, st); Bills.passed(hr)
 		for k in rate: s.needs[k] = clampf(s.needs[k] + float(rest.get(k, rate[k])) * hr, 0, 100)
 		if s.needs.hunger <= 0.0: s.hp = maxf(5.0, s.hp - 5.0 * hr)
 		elif s.hp < 100.0: s.hp = minf(100.0, s.hp + 7.0 * hr)
@@ -75,6 +75,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 
 func _new_day() -> void:
 	Goods.expire(); s.bins = {}
+	if not Bills.power() and not Bills.homeless(): Pantry.spoil()
 	s.day += 1
 	if int(s.day) % 3 == 0 and Folk.perk("fisher"): Pantry.give({fish = 1}); say("Fresh fish left on your doorstep")
 	Groom.grow(s.hair); Groom.wear(s.look, s.hair)
@@ -89,7 +90,8 @@ func _new_day() -> void:
 		if r.clean > 0: rep.lines.append(["Laundered through " + Trades.deal(k).get("name", k), r.clean]); s.bank += r.clean; s.dirty -= r.clean; s.stats.laundered += r.clean
 	Side.day(rep)
 	if weekday() == 0: # weekly bills on Monday
-		if s.home < 0: _bill(rep, "Rent, Flat 2B", s.rent_due)
+		if s.home < 0: Bills.rent(rep)
+		Bills.run(rep)
 		for id in s.props:
 			var p: Dictionary = s.props[id]
 			if p.let: var inc: float = snappedf(p.price * .015 * (1.2 if s.friends.tobias[0] >= 4 else 1.0) * Feats.with("owner", 1.1), 1); s.bank += inc; rep.lines.append(["Rent in: " + p.addr, inc])
@@ -211,7 +213,7 @@ func serve(days: int) -> void:
 		s.day += 1; s.stats.days_inside += 1
 		for k in s.biz: s.bank += biz_day(k).profit * .5
 		if weekday() == 0:
-			var r := {lines = []}; if s.home < 0: _bill(r, "", s.rent_due)
+			var r := {lines = []}; if s.home < 0: Bills.rent(r)
 			for id in s.props: if s.props[id].mort > 0: _bill(r, "", s.props[id].price * .011)
 		for j in s.rivals.size(): s.rivals[j] += randf_range(.5, 3.0)
 	s.needs = {hunger = 60.0, energy = 70.0, hygiene = 45.0, fun = 70.0, social = 20.0}; s.min = 9 * 60.0
@@ -324,6 +326,8 @@ func load_save() -> bool:
 	var fit: Dictionary = d.look.get("fit", {}) if d.get("look") is Dictionary else {}; b.look = Look.lead(); if not fit.is_empty(): b.look.fit = fit
 	b.hair = Groom.fresh().merged(d.hair, true) if d.get("hair") is Dictionary else Groom.fresh(); Groom.wear(b.look, b.hair)
 	b.name = "Aethel" # one lead character: older saves carry on as him
+	if int(b.get("phonev", 0)) < 1: b.phone = int(Bills.OLD.get(int(b.phone), int(b.phone))) # three more phones went on sale
+	b.phonev = 1
 	for k in ["day", "home", "food"]: b[k] = int(b[k])
 	for k in b.stash: b.stash[k] = int(b.stash[k])
 	for k in b.friends: b.friends[k][0] = int(b.friends[k][0]); b.friends[k][2] = int(b.friends[k][2])

@@ -3,18 +3,22 @@ extends RefCounted
 ## The phone doubles as the pause menu.
 const STORE := [["swap", "SWAPSHOP", "Second-hand anything. Cheaper than the paper, less careful"], ["home", "HOMEFINDER", "Your properties, rent and tenants"], ["biz", "TILLROLL", "Run a business from your pocket"], ["two", "TWO'S COMPANY", "Meet somebody. Properly, in a place, at a time"], ["gigs", "SIDE GIG", "Freelance work by the hour"]]
 static func open(a: Acts) -> void:
-	var w := a.w; var h := await Handset.open(w)
+	var w := a.w
+	if Bills.flat_out(): await dead(w); return
+	var h := await Handset.open(w)
 	while true:
 		var smart: bool = int(G.s.phone) > 0; var kn := 0
 		for k in G.s.known: kn += int(G.s.known[k].look != "")
 		var it := [{t = "STATS", sub = "Mood: %s" % G.mood_word().capitalize()}, {t = "MAP", sub = "Set a marker"}, {t = "PEOPLE", sub = "%d you know" % (kn + G.s.friends.values().filter(func(f): return f[0] > 0).size())}, {t = "GOALS", sub = "%d of %d done" % [G.s.goals.size(), DB.GOALS.size()]}, {t = "STORIES", sub = "%d on the go" % Tales.going().size() if not Tales.going().is_empty() else "Other people's"}, {t = "TAXI", sub = "Harbour Cars"}, {t = "BAG", sub = "What's in your pockets"}, {t = "SKILLS", sub = "Total level %d" % G.total_level()}, {t = "WORK", sub = "Job, course, and your record"}]
 		if not Dates.all().is_empty(): it.insert(3, {t = "PLANS", sub = "%d in the diary" % Dates.all().size()})
+		it.append({t = "BILLS", sub = "Rent %s. %s" % [G.gbp(Bills.flat().owed), "Overdue"] if Bills.flat().owed > 0 else ("Rent, gas, electric" if not Bills.util().dd else "Paid by the bank")})
 		it.append({t = "FROM HOME", sub = "Start something at your kitchen table" if Side.all().is_empty() else "%d jobs waiting" % Side.jobs().size()})
 		if Row.can_claim(): it.insert(3, {t = "INJURY LINE", sub = "Been knocked down? Claim"})
 		if smart:
 			for q in STORE: if q[0] in G.s.apps: it.append({t = q[1], sub = {swap = "Second-hand, near you", home = "%d owned" % G.s.props.size(), biz = "%d running" % G.s.biz.size(), gigs = "One a day"}[q[0]], col = Color("bfeaf2")})
 			it.append({t = "APP STORE", sub = "%d apps to get" % (STORE.size() - G.s.apps.size()), col = Color("bfeaf2")})
 		else: it.append({t = "WORM", sub = "Best: %d" % int(G.s.flags.get("worm", 0))})
+		it.append({t = "BATTERY", sub = Bills.charge_note() + (", saver on" if Bills.saver() else "")})
 		it.append({t = "SETTINGS", sub = "Save, sound, picture"})
 		var i: int
 		if h: i = await h.home(it)
@@ -29,7 +33,8 @@ static func open(a: Acts) -> void:
 			"GOALS": await goals()
 			"STORIES": await Tales.open(w)
 			"SKILLS": await skills()
-			"BAG": await bag(a)
+			"BAG":
+				await bag(a); if bagged == "tent": break
 			"WORK": await record()
 			"SWAPSHOP": await swapshop(w)
 			"HOMEFINDER": await a.portfolio()
@@ -38,10 +43,29 @@ static func open(a: Acts) -> void:
 			"TWO'S COMPANY": await Dates.company(w)
 			"PLANS": await Dates.diary(w)
 			"FROM HOME": await Side.open(w)
+			"BILLS": await Bills.open()
+			"BATTERY": await battery()
 			"APP STORE": await store()
 			"WORM": if h: await h.worm()
 			"SETTINGS": if await settings(w): break
 	if h: await h.shut()
+	if bagged == "tent": bagged = ""; await w.camp.pitch()
+## A black screen: no map, no apps, only the things that belong to you and not to the phone
+static func dead(w: World) -> void:
+	while true:
+		var pb: float = G.s.get("pbank", 0.0); var it := [{t = "SETTINGS", sub = "Save, sound, picture"}, {t = "PLUG IN THE POWER BANK", sub = "%d%% left in it" % int(pb) if G.s.inv.has("pbank") else "You haven't got one. The camping shop sells them", off = not G.s.inv.has("pbank") or pb < 1.0}]
+		var i := await UI.menu("No battery", it, {hue = UI.NAVY.lightened(.2), w = .5, sub = "Charge it by the bed, or at a cafe, library or station."}); if i < 0: return
+		if i == 0:
+			if await settings(w): return
+		else: Bills.bank_use(); if not Bills.flat_out(): return
+static func battery() -> void:
+	while true:
+		var P := Bills.phone(); var left: float = Bills.batt() / 100.0 * float(P[4]) / (.42 if Bills.saver() else 1.0); var it := [{t = "BATTERY", right = Bills.charge_note(), bar = Bills.bars(), hot = UI.CORAL if Bills.batt() < 20 else Color("7fe0a0"), sub = "About %s left" % ("%d hours" % int(left) if left < 60 else "%d days" % int(left / 24.0)), off = true}]
+		if Bills.smart(): it.append({t = "BATTERY SAVER", sub = "Lasts more than twice as long. The map in the corner goes away and the screen dims", tick = Bills.saver()})
+		if G.s.inv.has("pbank"): it.append({t = "PLUG IN THE POWER BANK", sub = "%d%% left in it" % int(G.s.get("pbank", 0.0)), off = float(G.s.get("pbank", 0.0)) < 1.0})
+		var i := await UI.menu("Battery", it, {hue = UI.TEAL, sub = "%s. It charges by the bed while you sleep, if the electric's on." % P[0]}); if i < 0: return
+		if it[i].t == "BATTERY SAVER": G.s.saver = not Bills.saver(); Au.play("tick")
+		elif it[i].t != "BATTERY": Bills.bank_use()
 ## How you are, in full
 static func stats() -> void:
 	var it := []; const SAY := {hp = ["Get to a hospital", "Sore", "Fine"], hunger = ["Eat something, soon", "Peckish", "Full"], energy = ["Go to bed", "Flagging", "Rested"], hygiene = ["People have noticed", "Could do with a wash", "Clean"], social = ["Lonely. Go and talk to somebody", "Quiet lately", "Good company"], stam = ["Out of breath", "Catching your breath", "Ready to run"]}
@@ -63,7 +87,9 @@ static func today() -> Array:
 	for v in G.s.get("due", []): if v is Dictionary and v.has("nm"): l.append(["HOMEFINDER", "Delivery", str(v.nm)])
 	if Pantry.stocked() == 0: l.append(["BAG", "Nothing to eat at home", "The fridge is empty. Fresh & Save has the basics."])
 	if Rides.has() and G.world.rides.cond() < .5: l.append(["SETTINGS", "Your bike", "It needs looking at." if G.s.ride.k != "wreck" else "It won't last much longer. Try the small ads in the paper."])
-	if G.s.furn.is_empty() and G.s.props.is_empty(): l.append(["HOMEFINDER", "Rent", "%s, taken on Mondays." % G.gbp(G.s.rent_due)])
+	if int(G.s.home) < 0 and not Bills.homeless(): l.append(["BILLS", "Rent", "%s, taken on Mondays." % G.gbp(G.s.rent_due) if Bills.flat().owed <= 0 else "You owe %s, %d weeks behind." % [G.gbp(Bills.flat().owed), Bills.flat().weeks]])
+	if Bills.homeless(): l.append(["BILLS", "No fixed address", "%s gets you back into Flat 2B." % G.gbp(Bills.flat().owed + Bills.deposit())])
+	elif not Bills.power() or not Bills.gas(): l.append(["BILLS", "Cut off", "The %s has gone off at home." % ("gas and electric" if not Bills.power() and not Bills.gas() else ("gas" if Bills.power() else "electric"))])
 	return l
 ## Everybody you know, nearest friends first
 static func contacts(w: World) -> bool:
@@ -138,10 +164,11 @@ static func business(a: Acts) -> void:
 	for k in ks: it.append({t = str(Trades.deal(k).get("name", k)).to_upper(), right = G.gbp(G.s.biz[k].last), sub = "Yesterday's profit"})
 	var i := await UI.menu("Business", it, {hue = UI.ACID})
 	if i >= 0: await a.biz(ks[i])
+static var bagged := ""
 static func bag(a: Acts) -> void:
 	while true:
 		var it := [{t = "WEAPON: " + (DB.GEAR[G.s.weapon][0].to_upper() if G.s.weapon != "" else "FISTS"), sub = "Tap to swap"}, {t = "DIRTY CASH", right = G.gbp(G.s.dirty), sub = "Spends with Dazza. Wash it to buy anything real."}]
-		for k in G.s.inv: it.append({t = (DB.GEAR[k][0] if DB.GEAR.has(k) else {rod = "Fishing rod"}.get(k, str(k))).to_upper()})
+		for k in G.s.inv: it.append({t = (DB.GEAR[k][0] if DB.GEAR.has(k) else {rod = "Fishing rod", tent = "Tent", sleepbag = "Sleeping bag", pbank = "Power bank", stool = "Folding stool"}.get(k, str(k))).to_upper()})
 		if not Angling.mine().is_empty(): it.append({t = "COOL BAG", right = "%d fish" % Angling.mine().size(), sub = "Worth about " + G.gbp(Angling.total()), col = Color("bfe6f2")})
 		if G.s.has("fishbook"): it.append({t = "FISH BOOK", right = "%d of %d" % [G.s.fishbook.size(), Angling.SEA.size()], col = Color("bfe6f2")})
 		for k in G.s.stash: if G.s.stash[k] > 0: it.append({t = DB.DRUGS[k][0].to_upper(), right = "x%d" % G.s.stash[k], col = Color("bff0bf")})
@@ -151,6 +178,10 @@ static func bag(a: Acts) -> void:
 		var i := await UI.menu("Bag", it)
 		if i < 0: return
 		if i == 0: a.swap()
+		elif it[i].t == "TENT": 
+			if G.world.camp.pitched(): UI.toast("It's already up, somewhere else.")
+			else: bagged = "tent"; return
+		elif it[i].t == "POWER BANK": Bills.bank_use()
 		elif it[i].t == "CARD ALBUM": await Album.open()
 		elif it[i].t == "COOL BAG": await Angling.bag()
 		elif it[i].t == "FISH BOOK": await Angling.book()
@@ -162,5 +193,5 @@ static func record() -> void:
 	var st: Dictionary = G.s.stats; r.append_array([["College ranking", "#%d" % G.college_rank()], ["Criminal record", "%.1f" % G.s.record], ["Arrests", str(int(st.arrests))], ["Days inside", str(int(st.days_inside))], ["Shifts worked", str(int(st.shifts))], ["Deals", str(int(st.deals))], ["Burglaries", str(int(st.burgles))], ["Lifetime earnings", G.gbp(st.earned)]]); await UI.report("Your life so far", r, UI.TEAL)
 static func freelance() -> void:
 	if G.s.flags.get("free_day", -1) == G.s.day: await UI.note("No more tickets", "You've cleared the queue. New gigs tomorrow."); return
-	var sc := await Mini.play("memory", {title = "Freelance"}); G.s.flags.free_day = G.s.day; await UI.pass_time("Fixing somebody's website", 150, {energy = -5.0, fun = -3.0}); G.earn(snappedf((40 + G.lvl("tech") * 3.2) * (.4 + sc * .7) * (1.2 if int(G.s.phone) > 1 else 1.0), .01), false, true); G.add_xp("tech", 90 + sc * 90)
+	var sc := await Mini.play("memory", {title = "Freelance"}); G.s.flags.free_day = G.s.day; await UI.pass_time("Fixing somebody's website", 150, {energy = -5.0, fun = -3.0}); G.earn(snappedf((40 + G.lvl("tech") * 3.2) * (.4 + sc * .7) * (1.2 if Bills.grade() > 1 else 1.0), .01), false, true); G.add_xp("tech", 90 + sc * 90)
 static func settings(w: World) -> bool: return await Prefs.run(w)

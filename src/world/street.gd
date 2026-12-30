@@ -15,7 +15,7 @@ static func mesh(file: String, nm: String, lod := 0) -> ArrayMesh:
 	var key := "%s/%s/%d" % [file, nm, lod]
 	if _m.has(key): return _m[key]
 	var swap := []; var id := nm.get_slice("~", 0)
-	if id != nm: swap = names()[id][int(nm.get_slice("~", 1)) - 1].m
+	if id != nm: var alt: Dictionary = names()[id][int(nm.get_slice("~", 1)) - 1]; swap = [alt.m, [alt.col, alt.wall]]
 	var ix := _index(file); var e: Dictionary = ix.man[id]; var f := FileAccess.open("res://assets/street/%s.bin" % file, FileAccess.READ); f.seek(ix.base + int(e.o)); var raw := f.get_buffer(int(e.z)).decompress(int(e.n), FileAccess.COMPRESSION_DEFLATE)
 	for l in 1 if file == "inside" else 2: _m["%s/%s/%d" % [file, nm, l]] = _build(raw, e.a, str(l), file == "shops", file == "inside", swap)
 	if file == "goods": for l in 2: _print(_m["%s/%s/%d" % [file, nm, l]], nm)
@@ -44,6 +44,17 @@ static func _resign(U: PackedVector2Array, K: PackedByteArray, swap: Array) -> P
 			var a: Rect2 = from[j]
 			if a.grow(.0004).has_point(U[i]): var b: Rect2 = to[j]; U[i] = b.position + (U[i] - a.position) / a.size * b.size; break
 	return U
+## Another shop of the same build in other paint: whatever is a shade of the first one's woodwork or wall becomes the same shade of the new one
+static func _repaint(C: PackedByteArray, K: PackedByteArray, to: Array) -> PackedByteArray:
+	var a := Color(to[0][0]); var b := Color(to[0][1]); var wa := Color(to[1][0]); var wb := Color(to[1][1]); var seen := {}
+	for i in range(0, C.size(), 4):
+		var wall: bool = K[i] == 1 or K[i] == 2; if not wall and K[i] != 0 and K[i] != 8: continue
+		var key := C[i] | C[i + 1] << 8 | C[i + 2] << 16 | (1 << 24 if wall else 0)
+		if not seen.has(key):
+			var o: Color = wa if wall else a; var n: Color = wb if wall else b; var k := Vector3(C[i] / 255.0 / maxf(o.r, .01), C[i + 1] / 255.0 / maxf(o.g, .01), C[i + 2] / 255.0 / maxf(o.b, .01)); var m := (k.x + k.y + k.z) / 3.0
+			seen[key] = null if maxf(maxf(absf(k.x - m), absf(k.y - m)), absf(k.z - m)) > .05 * m + .012 or m > 1.45 or m < .3 else [int(clampf(n.r * k.x, 0, 1) * 255), int(clampf(n.g * k.y, 0, 1) * 255), int(clampf(n.b * k.z, 0, 1) * 255)]
+		var v = seen[key]; if v != null: C[i] = v[0]; C[i + 1] = v[1]; C[i + 2] = v[2]
+	return C
 static func cut(K: PackedByteArray) -> String: ## which version of the shader a piece needs, from the kinds of surface in it
 	for i in range(0, K.size(), 4):
 		if K[i] == 7: return "street_leaf"
@@ -67,7 +78,7 @@ static func _build(raw: PackedByteArray, a: Dictionary, l: String, split := fals
 		if not a.has(p + "V"): continue
 		var g := func(k: String) -> PackedByteArray: return raw.slice(int(a[p + k][0]), int(a[p + k][0]) + int(a[p + k][1]))
 		var r := []; r.resize(Mesh.ARRAY_MAX); r[Mesh.ARRAY_VERTEX] = g.call("V").to_vector3_array(); r[Mesh.ARRAY_NORMAL] = g.call("N").to_vector3_array(); r[Mesh.ARRAY_TEX_UV] = g.call("U").to_vector2_array(); r[Mesh.ARRAY_CUSTOM0] = g.call("C"); r[Mesh.ARRAY_CUSTOM1] = g.call("K"); r[Mesh.ARRAY_INDEX] = g.call("I").to_int32_array()
-		if not swap.is_empty() and sf == "a": r[Mesh.ARRAY_TEX_UV] = _resign(r[Mesh.ARRAY_TEX_UV], r[Mesh.ARRAY_CUSTOM1], swap)
+		if not swap.is_empty() and sf == "a": r[Mesh.ARRAY_TEX_UV] = _resign(r[Mesh.ARRAY_TEX_UV], r[Mesh.ARRAY_CUSTOM1], swap[0]); r[Mesh.ARRAY_CUSTOM0] = _repaint(r[Mesh.ARRAY_CUSTOM0], r[Mesh.ARRAY_CUSTOM1], swap[1])
 		var far := orders(a, p, g); if sf == "a": m.set_meta("far", far.duplicate())
 		var sets := [[r[Mesh.ARRAY_INDEX], ("street_shop" if shop else cut(r[Mesh.ARRAY_CUSTOM1])) if sf == "a" else ("glass" if sf == "g" else "street"), far]]
 		if split and sets[0][1] == "street_leaf": # a shop front with a few hanging baskets: only the baskets need the slower leaf drawing
