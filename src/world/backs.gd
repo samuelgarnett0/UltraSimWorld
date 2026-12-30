@@ -47,7 +47,12 @@ func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, tur
 	cells[k].list.append([nm, Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO))])
 func _leaf(p: Vector3, face: Vector3, deg: float, s: float) -> MeshInstance3D: ## the part of a back window that swings, hung on its hinge
 	var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("backs", "backleaf" if s > 0 else "backleaf_m"); var x := Hill.lift(T.out_xf(p, face)); mi.set_meta("shut", x * Transform3D(Basis(), Vector3(-.24 * s, 0, -.085))); mi.set_meta("s", s); swing(mi, deg)
-	mi.visibility_range_end = 60.0; add_child(mi); return mi
+	mi.visibility_range_end = 60.0; add_child(mi); var dk := MeshInstance3D.new(); dk.mesh = Street.mesh("backs", "backdark"); dk.transform = x * Transform3D(Basis(), Vector3(.24 * s, 0, -.045)); dk.visibility_range_end = 60.0; add_child(dk); mi.set_meta("dark", dk); return mi
+## Which side the back window is on and which way it opens, worked out before the wall goes up so that the wall can have a hole there: [across, hinge side]
+static func opening(id: int, kind: String, w: float, tier: int, dod: bool) -> Array:
+	var q := RandomNumberGenerator.new(); q.seed = hash(id * 7919 + 13); var fl := 1.0 if q.randf() < .5 else -1.0; var wx := -fl * (w * .5 - (1.15 if w < 9 else .95)); q.randf()
+	if not q.randf() < [.2, .82, .62, .5, .34, .15, 0][clampi(tier, 0, 6)]: q.randf()
+	q.randf(); var ext := kind == "semi" and q.randf() < .34; return [wx, (1.0 if wx < 0 else -1.0) * (-1.0 if ext else 1.0)]
 static func swing(mi: MeshInstance3D, deg: float) -> void: var x: Transform3D = mi.get_meta("shut"); mi.transform = x * Transform3D(Basis(Vector3.UP, deg_to_rad(deg) * float(mi.get_meta("s"))), Vector3.ZERO); mi.set_meta("deg", deg)
 func solid(p: Vector3, sz: Vector3, face := Vector3.FORWARD, turn := 0.0) -> void: T.col_box(p + Vector3(0, sz.y * .5, 0), sz, atan2(-face.x, -face.z) + turn)
 func soft(p: Vector3, w: float, d := 0.0) -> void: T.shade(Transform3D.IDENTITY, p + Vector3(0, .046, 0), w, d if d > 0 else w, .8, true)
@@ -195,6 +200,7 @@ func _behind(b: Dictionary, want: float) -> void:
 	var hs := (1.0 if wx < 0 else -1.0) * (-1.0 if kind == "ext" else 1.0); put("b:backframe" if hs > 0 else "b:backframe_m", bk + side * wx + Vector3(0, 1.62, 0), back); var leaf := _leaf(bk + side * wx + Vector3(0, 1.62, 0), back, 34.0 if open else 0.0, hs)
 	if alarm > 0: put("b:bell" if alarm == 2 else "b:bell_old", bk + side * wx * .55 + Vector3(0, 3.35 if b.h > 5 else 2.8, 0), back)
 	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, leaf = leaf, hs = hs, wx = wx, face = out, open = open, unlocked = unlocked, alarm = alarm}
+	if opening(b.id, b.kind, w, rich, dod) != [wx, hs]: push_error("window and hole apart: %s" % b.addr)
 	# how deep can the garden be?
 	var d := want; var ok := false
 	while d >= 3.4:

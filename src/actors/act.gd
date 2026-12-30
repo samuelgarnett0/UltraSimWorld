@@ -317,8 +317,28 @@ static func _hop(T: float, E: float, D: float) -> Dictionary:
 	var z1 := -D; var soak: float = clampf((T - E) * .20, .10, .36) + .10; K.append([land, {hp = v(0, E + .89, z1 + .06), hr = v(-.05), sp = v(-.12), ch = v(-.10), hd = v(-.40), rt = v(.12, E + .088, z1 - .06), ro = v(0, -.12, 0), lt = v(-.12, E + .088, z1 + .10), lo = v(0, .12, 0), rk = v(.25, 0, -1), lk = v(-.25, 0, -1), ra = v(.44, E + 1.10, z1 - .20), rp = v(.7, -.2, .8), rf = v(.3, -.1, -.9), rn = v(-.4, -1, 0), rc = OPEN, la = v(-.42, E + 1.08, z1 - .14), lp = v(-.7, -.2, .8), lf = v(-.3, -.1, -.9), ln = v(.4, -1, 0), lc = OPEN}])
 	K.append([land + .13, {hp = v(0, E + .92 - soak, z1 + .05), hr = v(-.22), sp = v(-.30 - soak * .3), ch = v(-.20), hd = v(-.12), ra = v(.28, E + .86 - soak * .8, z1 - .26), rf = v(-.1, -.7, -.7), rn = v(-1, 0, .2), rc = LOOSE, la = v(-.28, E + .84 - soak * .8, z1 - .22), lf = v(.1, -.7, -.7), ln = v(1, 0, .2), lc = LOOSE}])
 	K.append([land + .34, {hp = v(.0, E + .88, z1 + .01), hr = v(-.08), sp = v(-.14), ch = v(-.10), hd = v(.03), ra = v(.23, E + .90, z1 - .10), la = v(-.23, E + .88, z1 - .08), rt = v(.12, E + .088, z1 - .06), ro = v(0, -.12, 0), lt = v(-.12, E + .088, z1 + .10), lo = v(0, .12, 0)}]); K.append([land + .52, {hp = v(.008, E + .938, z1), hr = v(.0), sp = v(-.02), ch = v(-.035), hd = v(.0), ra = v(.205, E + .915, z1 - .034), rp = v(.45, 0, 1), rf = v(-.1, -1, -.16), rn = v(-1, .08, .45), rc = LOOSE, la = v(-.205, E + .912, z1 - .022), lp = v(-.45, 0, 1), lf = v(.1, -1, -.16), ln = v(1, .08, .45), lc = LOOSE}])
+	return _bake(K, T, E, land, land + .52)
+
+## In through a window. T is the sill, E the floor inside, everything measured from the foot of the wall: hands on the sill, up on straight arms with
+## the head already through, a foot on the sill, a crouch under the frame, then one foot down on the other side and the other after it.
+static func window_in(T: float, E: float) -> Dictionary:
+	var k := "in %.2f %.2f" % [T, E]; if _hops.has(k): return _hops[k]
+	var GR := {ra = v(.20, T + .030, .000), rf = v(-.12, -.25, -1), rn = v(0, -1, .22), rc = v(.45, .75, .25)}; var GL := {la = v(-.20, T + .030, .000), lf = v(.12, -.25, -1), ln = v(0, -1, .22), lc = v(.45, .75, .25)}
+	var K := [
+		[.0, {hp = v(0, .95, .50), hr = v(), sp = v(-.02), ch = v(-.03), hd = v(.0), rt = v(.10, .088, .46), lt = v(-.10, .088, .56), ro = v(0, -.10, 0), lo = v(0, .10, 0), rk = v(.12, 0, -1), lk = v(-.12, 0, -1), ra = v(.215, .92, .44), rp = v(.4, 0, 1), rf = v(-.10, -1, -.2), rn = v(-1, 0, .3), rc = LOOSE, la = v(-.215, .92, .44), lp = v(-.4, 0, 1), lf = v(.10, -1, -.2), ln = v(1, 0, .3), lc = LOOSE}],
+		[.24, also(also({hp = v(0, .83, .46), hr = v(-.10), sp = v(-.20), ch = v(-.14), hd = v(.05), rp = v(.7, -.1, .8), lp = v(-.7, -.1, .8), rt = v(.10, .088, .46), ro = v(0, -.10, 0), lt = v(-.10, .10, .57), lo = v(-.12, .10, 0)}, GR), GL)],
+		[.50, {hp = v(0, T + .20, .37), hr = v(-.34), sp = v(-.28), ch = v(-.24), hd = v(-.12), rp = v(.5, .2, 1), lp = v(-.5, .2, 1), rt = v(.12, T - .46, .24), ro = v(.35, -.10, 0), rk = v(.25, .1, -1), lt = v(-.11, T - .60, .46), lo = v(-.8, .10, 0)}],
+		[.76, {hp = v(-.03, T + .29, .27), hr = v(-.50, .06, .05), sp = v(-.38), ch = v(-.36), hd = v(-.45), rp = v(.8, .3, .8), lp = v(-.8, .3, .8), rt = v(.17, T + .110, .02), ro = v(-.05, -.25, 0), rk = v(.62, .55, -1), lt = v(-.10, T - .42, .42), lo = v(-.95, .06, 0), lk = v(-.12, -.1, -1), ra = v(.20, T + .030, .000)}],
+		[1.00, {hp = v(-.02, T + .30, .02), hr = v(-.50, .04, .03), sp = v(-.40), ch = v(-.42), hd = v(-.55), ra = v(.27, T + .10, -.50), rp = v(.8, .1, .8), rf = v(.1, -.55, -.85), rn = v(-.2, -1, .2), rc = OPEN, la = v(-.24, T + .030, -.05), rt = v(.17, T + .110, -.02), ro = v(-.12, -.25, 0), rk = v(.62, .60, -1), lt = v(-.13, T + .17, .24), lo = v(-.75, .10, 0), lk = v(-.45, .6, -1)}],
+		[1.24, {hp = v(.02, T + .22, -.30), hr = v(-.42, 0, .0), sp = v(-.36), ch = v(-.34), hd = v(-.45), ra = v(.36, T - .02, -.66), rf = v(.2, -.6, -.8), la = v(-.25, T + .035, -.10), lp = v(-.6, .3, 1), lf = v(.10, -.4, -1), rt = v(.17, T + .112, -.06), ro = v(-.40, -.20, 0), lt = v(-.13, T - .26, -.60), lo = v(-.25, .06, 0), lk = v(-.2, .4, -1)}],
+		[1.46, {hp = v(-.05, E + .81, -.54), hr = v(-.28, -.05, -.05), sp = v(-.20), ch = v(-.16), hd = v(-.14), ra = v(.36, E + .96, -.86), rf = v(.1, -.5, -.9), rn = v(-.8, -.5, .1), rc = LOOSE, la = v(-.34, E + 1.00, -.62), lp = v(-.7, 0, .8), lf = v(.0, -.7, -.7), ln = v(1, 0, .2), lc = LOOSE, lt = v(-.11, E + .088, -.70), lo = v(0, .12, 0), lk = v(-.2, 0, -1), rt = v(.16, T + .15, -.20), ro = v(-.95, -.15, 0), rk = v(.7, .5, -.8)}],
+		[1.66, {hp = v(-.05, E + .78, -.64), hr = v(-.24, 0, -.03), sp = v(-.20), ch = v(-.16), rt = v(.15, E + .44, -.60), ro = v(-.45, -.12, 0), rk = v(.3, .2, -1), hd = v(-.02, .22, 0)}],
+		[1.88, {hp = v(.0, E + .74, -.76), hr = v(-.22), sp = v(-.24), ch = v(-.18), hd = v(.02, .30, 0), ra = v(.28, E + .86, -1.02), la = v(-.28, E + .84, -.98), rt = v(.12, E + .088, -.90), ro = v(0, -.12, 0), lt = v(-.11, E + .088, -.70)}],
+		[2.20, {hp = v(.0, E + .82, -.80), hr = v(-.16), sp = v(-.16), ch = v(-.12), hd = v(.02, -.20, 0), ra = v(.25, E + .92, -.96), la = v(-.25, E + .90, -.92)}]]
+	_hops[k] = _bake(K, T, E, 1.88, 2.20, true); return _hops[k]
+static func _bake(K: Array, T: float, E: float, land: float, len: float, window := false) -> Dictionary:
 	# bake: the body's own node follows the hips, everything else is measured back from it
-	var N := tracks(K); var len: float = land + .52; var n := int(ceil(len * 30.0)); var root := []; var a := Animation.new(); a.length = len; var tr2 := []; var last := []
+	var N := tracks(K); var n := int(ceil(len * 30.0)); var root := []; var a := Animation.new(); a.length = len; var tr2 := []; var last := []
 	for b in 29: var q := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(q, "S:" + Human.BN[b]); tr2.append(q)
 	var pt := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(pt, "S:hips")
 	var F := []
@@ -330,6 +350,7 @@ static func _hop(T: float, E: float, D: float) -> Dictionary:
 	for i in n + 1:
 		var t := minf(len, i / 30.0); var P: Dictionary = F[i]
 		var h: Vector3 = P.hp; var r := v(0, maxf(h.y - .95, 0.0 if t < land else E), h.z); if t < land and E < 0.0 and h.z < 0.0: r.y = maxf(h.y - .95, E)
+		if window: r = v(0, lerpf(0.0, E, smoothstep(.2, -.5, h.z)), h.z)
 		root.append(r); P.hp = h - r - v(0, .95, 0); for c in ["ra", "la", "rt", "lt"]: P[c] -= r
 		var o := solve(P, true); a.position_track_insert_key(pt, t, v(0, .95, 0) + o.p)
 		for b in 29:

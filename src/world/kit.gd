@@ -33,7 +33,7 @@ var town: Town; static var tell = null # tests listen in here
 func put(nm: String, xf: Transform3D, tint := Color.WHITE, sd := .5) -> void:
 	if Town.mouth(xf.origin): return
 	if FIRM.has(nm): var z: Vector3 = FIRM[nm] * xf.basis.get_scale(); town.col_box(xf.origin + Vector3(0, z.y * .5, 0), z, xf.basis.orthonormalized().get_euler().y)
-	if tell != null and (nm.begins_with("win_") or nm.begins_with("door_") or nm.begins_with("bay")): tell.append([nm, xf])
+	if tell != null and (nm.begins_with("win_") or nm.begins_with("door_") or nm.begins_with("bay") or nm in ["b:backdoor", "b:patiodoor", "b:ext", "b:conserv", "b:backframe", "b:backframe_m"]): tell.append([nm, xf])
 	xf = Hill.lift(xf); Touch.note(nm, xf); var k := [Vector2i(floori(xf.origin.x / CELL), floori(xf.origin.z / CELL)), nm]
 	if not q.has(k): q[k] = []
 	q[k].append([xf, tint, sd])

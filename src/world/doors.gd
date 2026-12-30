@@ -246,33 +246,46 @@ func enter(b: Dictionary, how: String) -> void:
 	if b.has("back"):
 		if how in ["window", "smash"]:
 			from = b.back.win; o = -b.out; via = "window"
-			if how == "window": await _through(b)
+			await _through(b)
 		elif how in ["back", "kick", "backkey"]: from = b.back.door; o = -b.out
-	var loud: bool = how in ["smash", "kick"]; await w.go_in("home", {pos = from, out = o, name = b.addr, via = via}, b.tier, -1, true, true, b.id); if w.inside == null: return
+	var loud: bool = how in ["smash", "kick"]; await w.go_in("home", {pos = from, out = o, name = b.addr, via = via}, b.tier, -1, true, true, b.id); if is_instance_valid(gap): gap.queue_free(); b.back.leaf.get_meta("dark").visible = true
+	if w.inside == null: return
 	# an empty house is an empty house until somebody comes home. A live alarm, or a door going in, is another matter
 	var home: bool = s.home or how in ["con", "force"]; var why := "alarm" if live else ("heard" if how == "force" or (loud and randf() < .6) else "back"); var secs := 32.0 + G.lvl("tech") * .3 if live else (48.0 if how == "force" else (85.0 if why == "heard" else (INF if home else randf_range(230.0, 340.0) + G.lvl("burglary"))))
 	w.burgle = {t = secs, max = secs, tier = b.tier, got = 0, alarm = live, id = b.id, why = why}; w.raid = Raid.make(w, b, s, how); w.player.sneaking = not how in ["force", "con"]
 	if loud: w.raid.noise(w.player.global_position - World.IN, 9.0)
 	UI.pad.tip({con = "\"Two sugars?\" shouts the kitchen. Don't let them see you touch anything.", force = "They're terrified, and next door heard all of it. Be quick.", key = "You have a key. That almost makes it worse.", backkey = "You have a key. That almost makes it worse."}.get(how, "The alarm box was real. Grab something and go." if live else ("Somebody's asleep. Go slowly: a fast crawl makes noise." if s.home and s.asleep else ("Somebody's home. Stay out of their sight, and go slowly past them." if s.home else "Nobody home. Take your time, but not all night."))), 5.0)
-func _through(b: Dictionary) -> void: # round to the handle side, swing it right back, then one leg and the other
-	var pl := w.player; w.busyact = true; pl.velocity = Vector3.ZERO; var f: Vector3 = b.out; var a: Vector3 = pl.global_position; var m := Act.hop(1.18, .4, .85); var y0 := pl.rotation.y; var y1 := atan2(-f.x, -f.z); var bs := Basis(Vector3.UP, y1); var hs: float = b.back.hs
-	var o := Vector3(b.back.sill.x, a.y - .08, b.back.sill.z) - f * .02 + bs * Vector3(-.24 * hs, 0, 0); var at: Vector3 = o + bs * (m.root[0] as Vector3); at.y = a.y; var lf: MeshInstance3D = b.back.leaf; var d0: float = lf.get_meta("deg"); var t := 0.0
+const SILL := 1.105
+func _through(b: Dictionary) -> void: # round to the handle side, a hand on the frame, swing it right back, then up on the sill and in
+	var pl := w.player; w.busyact = true; pl.velocity = Vector3.ZERO; var f: Vector3 = b.out; var a: Vector3 = pl.global_position; var m := Act.window_in(SILL, .15); var y0 := pl.rotation.y; var y1 := atan2(-f.x, -f.z); var bs := Basis(Vector3.UP, y1); var hs: float = b.back.hs
+	var o := Vector3(b.back.sill.x, a.y, b.back.sill.z) - f * .075 + bs * Vector3(-.24 * hs, 0, 0); var at: Vector3 = o + bs * (m.root[0] as Vector3); at.y = a.y; var lf: MeshInstance3D = b.back.leaf; var d0: float = lf.get_meta("deg"); var t := 0.0; var sc: float = lf.get_meta("s"); var hd := 0 if hs > 0.0 else 1
 	if d0 < 90.0:
-		var by: Vector3 = Vector3(b.back.sill.x, a.y, b.back.sill.z) + bs * Vector3(-1.02 * hs, 0, .62); var far := Vector2(by.x - a.x, by.z - a.z).length(); var T := clampf(far / 1.5, .15, 1.1); pl.h.play("walk", clampf(far / T / 1.4, .5, 1.2)); var yw := atan2(-(by.x - a.x), -(by.z - a.z))
-		while t < T: t += get_process_delta_time(); pl.global_position = a.lerp(by, smoothstep(0, T, t)); pl.rotation.y = lerp_angle(lerp_angle(y0, yw, smoothstep(0, .2, t)), y1 - .55 * hs, smoothstep(T - .25, T, t)); await get_tree().process_frame
-		pl.h.play("use"); t = 0.0; var rang := false
-		while t < 1.15: # the hand goes out, the frame sticks for a moment, then it comes
-			t += get_process_delta_time(); Backs.swing(lf, lerpf(d0, d0 + 7.0, smoothstep(.22, .36, t)) if t < .46 else lerpf(d0 + 7.0, 104.0, smoothstep(.44, 1.05, t)) + sin(clampf((t - .95) / .2, 0, 1) * PI) * 3.0)
-			if t > .24 and not rang: rang = true; Au.play("wood", 1.35, -14); Au.play("slide", 1.15, -7)
+		var by: Vector3 = Vector3(b.back.sill.x, a.y, b.back.sill.z) + bs * Vector3(-.92 * hs, 0, .60); var far := Vector2(by.x - a.x, by.z - a.z).length(); var T := clampf(far / 1.5, .15, 1.1); pl.h.play("walk", clampf(far / T / 1.4, .5, 1.2)); var yw := atan2(-(by.x - a.x), -(by.z - a.z))
+		while t < T: t += get_process_delta_time(); pl.global_position = a.lerp(by, smoothstep(0, T, t)); pl.rotation.y = lerp_angle(lerp_angle(y0, yw, smoothstep(0, .2, t)), y1 - .35 * hs, smoothstep(T - .25, T, t)); await get_tree().process_frame
+		pl.h.play("idle"); t = 0.0; var rang := false; var gone := false
+		while t < 1.45: # the hand goes out, the frame sticks for a moment, then it comes, and he leans back out of its way
+			t += get_process_delta_time(); var dg := lerpf(d0, d0 + 7.0, smoothstep(.34, .48, t)) if t < .58 else lerpf(d0 + 7.0, 104.0, smoothstep(.56, 1.30, t)) + sin(clampf((t - 1.18) / .24, 0, 1) * PI) * 3.0
+			Backs.swing(lf, dg); pl.h.grasp(hd, lf, Vector3(.945 * sc, -.12, -.01), Vector3(0, 0, -1) if dg < 40.0 else Vector3(sc, 0, -.4).normalized(), smoothstep(0, .30, t) * (1.0 - smoothstep(52.0, 84.0, dg)))
+			var lean := sin(clampf((t - .5) / .9, 0, 1) * PI); pl.global_position = by + bs * Vector3(-.10 * hs, 0, .16) * lean; pl.rotation.y = y1 - .35 * hs + .5 * hs * lean
+			if t > .36 and not rang: rang = true; Au.play("wood", 1.35, -14); Au.play("slide", 1.15, -7)
+			if dg > 20.0 and not gone: gone = true; _gap(b, y1, hs)
 			await get_tree().process_frame
-		pl.h.play("walk", .8); t = 0.0; a = pl.global_position; y0 = pl.rotation.y
+		pl.h.grasp(hd, lf, Vector3.ZERO, Vector3.FORWARD, 0.0); pl.h.play("walk", .8); t = 0.0; a = pl.global_position; y0 = pl.rotation.y
 		while t < .55: t += get_process_delta_time(); var g := smoothstep(0, .55, t); pl.global_position = a.lerp(at, g) + bs * Vector3(0, 0, .16) * sin(g * PI); pl.rotation.y = lerp_angle(y0, y1, g); await get_tree().process_frame
 	else:
+		_gap(b, y1, hs)
 		while t < .3: t += get_process_delta_time(); pl.rotation.y = lerp_angle(y0, y1, smoothstep(0, .3, t)); await get_tree().process_frame
-	a = pl.global_position; pl.h.flex.stop(); pl.h.flex.feet = false; pl.h.once("over", m.anim); t = 0.0; var d: Vector3 = a - (o + bs * (m.root[0] as Vector3)); Au.play("step", .8, -8)
-	while t < 1.02: t += get_process_delta_time(); var g: float = t * 30.0; var i := mini(int(g), m.root.size() - 2); pl.global_position = o + bs * (m.root[i] as Vector3).lerp(m.root[i + 1], g - i) + d * (1.0 - smoothstep(0, .26, t)); await get_tree().process_frame
-	pl.h.flex.feet = true
+	a = pl.global_position; pl.h.flex.stop(); pl.h.flex.feet = false; pl.h.once("over", m.anim); t = 0.0; var d: Vector3 = a - (o + bs * (m.root[0] as Vector3)); var up := false
+	while t < 1.80:
+		t += get_process_delta_time(); var g: float = t * 30.0; var i := mini(int(g), m.root.size() - 2); pl.global_position = o + bs * (m.root[i] as Vector3).lerp(m.root[i + 1], g - i) + d * (1.0 - smoothstep(0, .26, t))
+		if t > .30 and not up: up = true; Au.play("step", .8, -8)
+		await get_tree().process_frame
+	Au.play("step", .8, -6); pl.h.flex.feet = true
 	w.busyact = false
+var gap: Gap
+func _gap(b: Dictionary, y1: float, hs: float) -> void:
+	if is_instance_valid(gap): gap.queue_free()
+	var bs := Basis(Vector3.UP, y1 + PI); gap = Gap.open(w, Transform3D(bs, b.back.sill + Vector3(0, b.back.leaf.global_position.y - b.back.sill.y, 0) + bs * Vector3(.24 * hs, 0, -.074)), Vector2(.92, 1.03), SILL - .15, int(b.id)); b.back.leaf.get_meta("dark").visible = false
 func _ease(b: Dictionary, deg: float, secs := .6) -> void: ## the window gives a little when it turns out to be open
 	var lf: MeshInstance3D = b.back.leaf; var d0: float = lf.get_meta("deg"); var tw := lf.create_tween(); tw.tween_method(func(v: float): Backs.swing(lf, v), d0, deg, secs).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 

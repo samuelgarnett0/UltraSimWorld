@@ -116,7 +116,12 @@ func _hands(d: float) -> void:
 	elif flex and pock.get_index() < flex.get_index(): skel.move_child(pock, -1)
 	for i in 2:
 		var was := pock.p[i]; pock.p[i] = move_toward(was, 1.0 if want[i] else 0.0, d / (.62 if want[i] else .36))
-	pock.active = pock.p != Vector2.ZERO or _pk == Vector2.ZERO; _pk = Vector2.ZERO if pock.p != Vector2.ZERO else Vector2.ONE
+	if pock.hold != Vector2.ZERO: _pk = Vector2.ZERO
+	pock.active = pock.hold != Vector2.ZERO or pock.p != Vector2.ZERO or _pk == Vector2.ZERO; _pk = Vector2.ZERO if pock.p != Vector2.ZERO else Vector2.ONE
+## Put a hand on something and keep it there: grasp(0, leaf, local point, local normal, 1.0). k 0 lets go.
+func grasp(i: int, n: Node3D, at := Vector3.ZERO, nor := Vector3.FORWARD, k := 1.0) -> void:
+	if pock == null: pock = Pockets.of(self)
+	pock.grab[i] = [n, at, nor]; pock.hold[i] = k; pock.active = true
 func _restand() -> void: if cur == "idle" and ap.current_animation != _clip("idle"): play("idle", ap.speed_scale, true)
 ## A one-off movement worked out for this very spot. It lives in this person's own shelf, not the shared one.
 func once(n: String, a: Animation) -> void:

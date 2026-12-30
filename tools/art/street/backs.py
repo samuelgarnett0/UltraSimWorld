@@ -119,10 +119,12 @@ def backwin(m): bwin(m, 1.5, 1.15)
 @part
 def backwin_o(m): bwin(m, 1.5, 1.15, 34)
 def _frame(m, s): # the window you can climb through: one fixed pane, one dark gap where the opener (backleaf) hangs. s 1: opener towards +x
-    m.box((0, 0, -.02), (1.5, 1.15, .08), 'e8e6de', 0); m.box((-.49 * s, 0, -.065), (.40, 1.01, .01), '43525e', 0); m.box((0, -.605, -.08), (1.66, .07, .18), 'c9c2b3', 0, '', 9); m.box((.24 * s, 0, -.062), (.92, 1.03, .012), '15181c', 0)
+    [m.box((0, y, 0), (1.5, .06, .12), 'e8e6de', 0) for y in (-.545, .545)]; m.box((-.485 * s, 0, 0), (.53, 1.03, .12), 'e8e6de', 0); m.box((.725 * s, 0, 0), (.05, 1.03, .12), 'e8e6de', 0); m.box((-.49 * s, 0, -.065), (.40, 1.01, .01), '43525e', 0); m.box((0, -.605, -.08), (1.66, .07, .18), 'c9c2b3', 0, '', 9) # a real hole: backdark fills it until somebody climbs in
 def _leaf(m, s): # hinge at x 0, .96 wide, handle on the far side
     m.box((.48 * s, .47, 0), (.96, .09, .04), 'efede5', .006); m.box((.48 * s, -.47, 0), (.96, .09, .04), 'efede5', .006); m.box((.045 * s, 0, 0), (.09, .86, .04), 'efede5', .006); m.box((.915 * s, 0, 0), (.09, .86, .04), 'efede5', .006)
     m.box((.48 * s, 0, 0), (.80, .86, .012), '5a6d7a', 0); m.box((.90 * s, -.10, .035), (.03, .13, .03), GAL, 0, '', 10); m.box((.90 * s, -.06, .055), (.10, .025, .02), GAL, 0, '', 10)
+@part
+def backdark(m): m.box((0, 0, 0), (.94, 1.05, .012), '15181c', 0)
 @part
 def backframe(m): _frame(m, 1)
 @part
@@ -649,4 +651,7 @@ if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
     names = sys.argv[1:] or list(K)
     with ProcessPoolExecutor(3) as ex: R = dict(ex.map(make, names))
-    pack(R, H + '/../../../assets/street/backs.bin'); T = {k: len(o['a0'][6]) for k, o in R.items()}; print(sum(T.values()), dict(sorted(T.items(), key=lambda q: -q[1])[:24]))
+    P = H + '/../../../assets/street/backs.bin'
+    if sys.argv[1:]: import repack; repack.swap(P, R)
+    else: pack(R, P)
+    T = {k: len(o['a0'][6]) for k, o in R.items()}; print(sum(T.values()), dict(sorted(T.items(), key=lambda q: -q[1])[:24]))

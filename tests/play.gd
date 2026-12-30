@@ -1564,7 +1564,7 @@ func t_target() -> void: # tap a door or a person from afar, press INTERACT, and
 
 func t_fronts() -> void: # no window across a doorway, anywhere in town
 	var D := []; var W := []; var bad := {}; var n := 0
-	for e in Kit.tell: (D if (e[0] as String).begins_with("door_") else W).append(e)
+	for e in Kit.tell: (D if (e[0] as String).begins_with("door_") or e[0] in ["b:backdoor", "b:patiodoor", "b:ext", "b:conserv", "b:backframe", "b:backframe_m"] else W).append(e)
 	var g := {}
 	for e in W: var c := Vector2i(floori(e[1].origin.x / 6.0), floori(e[1].origin.z / 6.0)); (g.get_or_add(c, []) as Array).append(e)
 	for d in D:

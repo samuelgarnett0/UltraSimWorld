@@ -253,7 +253,11 @@ func wall(m: MK, a: Vector3, b: Vector3, h: float, style: int, col: Color, sd: f
 	m.kind = style + clampf(sd, .01, .98); m.noline = -L if seam else L
 	var hb := h if h2 < 0 else h2
 	var cc := col; cc.a = (minf(roundf(h * 2.0), 62.0) * 4.0 + mini(nowin, 3)) / 255.0
-	if not ghost: m.quad(a, b, b + Vector3(0, hb, 0), a + Vector3(0, h, 0), cc, [Vector2(0, 0), Vector2(L, 0), Vector2(L, hb), Vector2(0, h)])
+	if cut.size.x > 0.0 and h2 < 0: # a hole in it, left square and the pattern running on round it
+		var r := cut; var up := (b - a) / L
+		for e: Rect2 in [Rect2(0, 0, r.position.x, h), Rect2(r.end.x, 0, L - r.end.x, h), Rect2(r.position.x, 0, r.size.x, r.position.y), Rect2(r.position.x, r.end.y, r.size.x, h - r.end.y)]:
+			var p := e.position; var z := e.end; m.quad(a + up * p.x + Vector3(0, p.y, 0), a + up * z.x + Vector3(0, p.y, 0), a + up * z.x + Vector3(0, z.y, 0), a + up * p.x + Vector3(0, z.y, 0), cc, [p, Vector2(z.x, p.y), z, Vector2(p.x, z.y)])
+	elif not ghost: m.quad(a, b, b + Vector3(0, hb, 0), a + Vector3(0, h, 0), cc, [Vector2(0, 0), Vector2(L, 0), Vector2(L, hb), Vector2(0, h)])
 	_wins(m.xf, a, b, L, h, style, col)
 
 ## Modelled windows, on exactly the grid the wall shader draws for the distance.
@@ -471,7 +475,7 @@ func roof(m: MK, w: float, d: float, h: float, z0: float, rh: float, kind: Strin
 		m.kind = 11 + sd; m.noline = 999
 		m.quad(Vector3(-x, h, z0 + d), Vector3(x, h, z0 + d), Vector3(x, h, z0), Vector3(-x, h, z0), Color("6d7080"), [Vector2(0, 0), Vector2(w, 0), Vector2(w, d), Vector2(0, d)])
 
-var way_side := 0; var ghost := false # only counting: so that moving a window never reshuffles the rest of the town
+var hole := []; var cut := Rect2(); var way_side := 0; var ghost := false # only counting: so that moving a window never reshuffles the rest of the town
 var way_in := 0.0 # half the width of a grand entrance, while its front is being built
 func shell(m: MK, w: float, d: float, h: float, z0: float, style: int, side: int, col: Color, sd: float, split := 0.0, f_l := 0, f_r := 0) -> void:
 	var x := w * .5
@@ -483,7 +487,8 @@ func shell(m: MK, w: float, d: float, h: float, z0: float, style: int, side: int
 		wall(m, Vector3(x, 0, z0), Vector3(way_in, 0, z0), h, style, col, sd, -1.0, true); nowin = 1; wall(m, Vector3(way_in, 0, z0), Vector3(-way_in, 0, z0), h, style, col, sd, -1.0, true); nowin = 0; wall(m, Vector3(-way_in, 0, z0), Vector3(-x, 0, z0), h, style, col, sd, -1.0, true); r2.state = q1
 	else: wall(m, Vector3(x, 0, z0), Vector3(-x, 0, z0), h, style, col, sd)
 	shade(kx, Vector3(0, .02, z0), w + .5, 1.3, .9)
-	wall(m, Vector3(-x, 0, z0 + d), Vector3(x, 0, z0 + d), h, 1 if style == 4 else style, col, fmod(sd + .37, 1.0))
+	if hole.size() > 0: cut = Rect2(-float(hole[0]) - .24 * float(hole[1]) + x - .50, 1.62 - .545, 1.0, 1.09)
+	wall(m, Vector3(-x, 0, z0 + d), Vector3(x, 0, z0 + d), h, 1 if style == 4 else style, col, fmod(sd + .37, 1.0)); cut = Rect2()
 	wall(m, Vector3(-x, 0, z0), Vector3(-x, 0, z0 + d), h, side, col, fmod(sd + .61, 1.0))
 	wall(m, Vector3(x, 0, z0 + d), Vector3(x, 0, z0), h, side, col, fmod(sd + .83, 1.0))
 
@@ -498,6 +503,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	var door := Vector3(w * .5 - 1.1, 0, 0); var dc := Color(([ "b3202f", "2a3560", "2d6f5a", "15151f", "ffd23f", "19808a", "6b2350"] if not dodgy else ["7a3f3c", "3a4256", "3f5a50", "2b2b33", "7a6a48", "4a5f68", "54405a"])[rng.randi() % 7])
 	grot = 0
 	if dodgy and kind in ["terr", "semi"]: var g0 := r2.randf(); grot = 4 if g0 < .08 else (3 if g0 < .19 else (2 if g0 < .38 else 1)) # 1 shabby, 2 a window or two boarded, 3 boarded up, 4 screened off
+	hole = Backs.opening(buildings.size(), kind, w, {terr = 1, semi = 2, cott = 3, villa = 5}[kind], dodgy) if kind in ["terr", "semi", "cott", "villa"] else []
 	match kind:
 		"terr":
 			z0 = 2.2; d = 8.5; h = 5.8

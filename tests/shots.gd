@@ -777,9 +777,9 @@ func s_sash(w: World) -> void: # KEY: which house: opening the back window and g
 	await street(w); G.running = false; UI.hud.visible = false; var D := w.acts.doors; var hs := w.town.buildings.filter(func(b): return b.has("back") and not b.back.open and not b.get("shut", false)); var b: Dictionary = hs[int(OS.get_environment("KEY"))]; w.place(b.back.win - b.out * .7); w.player.rotation.y = atan2(-b.out.x, -b.out.z)
 	for i in 50: await get_tree().process_frame
 	var bs := Basis(Vector3.UP, atan2(-b.out.x, -b.out.z)); var e: Vector3 = w.player.global_position + bs * Vector3(-2.3 * b.back.hs, 1.75, 1.5); w.cam_over = [Transform3D(Basis(), e).looking_at(b.back.sill + Vector3(-0, w.player.global_position.y - b.back.sill.y + 1.25, 0)), 62.0]; for i in 10: await get_tree().process_frame
-	RenderingServer.render_loop_enabled = false; var im := []; D._through(b); var t := 0.0; var want := [.5, 1.15, 1.5, 1.75, 2.1, 2.5, 2.9, 3.2]
-	while w.busyact and im.size() < 8: await get_tree().process_frame; t += get_process_delta_time(); if t >= want[im.size()]: im.append(await _snap())
-	_strip(im, 4, "sash")
+	RenderingServer.render_loop_enabled = false; var im := []; D._through(b); var t := 0.0; var want := [.55, .85, 1.1, 1.4, 1.9, 2.15, 2.4, 2.65, 2.9, 3.15, 3.4, 3.6]
+	while w.busyact and im.size() < 12: await get_tree().process_frame; t += get_process_delta_time(); if t >= want[im.size()]: im.append(await _snap())
+	_strip(im.slice(8), 4, "sash")
 func s_props(w: World) -> void: # KEY: names joined by commas, metres apart, height looked at, metres back[,hour]
 	var q := OS.get_environment("KEY").split(","); await street(w); UI.hud.visible = false; w.player.visible = false; var nums := []; var nm := []; for a in q: (nums if a.is_valid_float() else nm).append(float(a) if a.is_valid_float() else a)
 	if nums.size() > 3: G.s.min = nums[3] * 60
