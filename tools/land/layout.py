@@ -5,7 +5,7 @@ from collections import Counter
 from scipy.spatial import cKDTree
 from scipy.ndimage import map_coordinates
 sys.path.insert(0, os.path.dirname(__file__)); from county import *
-L = json.load(open('assets/land/land.json')); nx, nz = L['nx'], L['nz']; raw = zlib.decompress(open('assets/land/land.bin', 'rb').read()); H = np.frombuffer(raw[:nx * nz * 2], '<u2').reshape(nz, nx) * .01 - 20
+L = json.load(open('assets/land/land.json')); nx, nz = L['nx'], L['nz']; raw = zlib.decompress(open('tools/land/ground.bin', 'rb').read()); H = np.frombuffer(raw[:nx * nz * 2], '<u2').reshape(nz, nx) * .01 - 20
 info = json.load(open('assets/street/shops.json')); rng = np.random.default_rng(7); soil = lambda p: map_coordinates(H, [(p[:, 1] - Z0) / S, (p[:, 0] - X0) / S], order=1, mode='nearest')
 def fine(p, st=1.0): p = np.asarray(p, float); d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; q = np.arange(0, d[-1], st); return np.c_[np.interp(q, d, p[:, 0]), np.interp(q, d, p[:, 1])], q
 R = []

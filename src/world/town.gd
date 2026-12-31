@@ -195,8 +195,8 @@ static func height(x: float, z: float) -> float:
 	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.height(x, z)
 	if z < -410.0 and Bend.live: var o := hillway(x, z); if not is_nan(o): return o
 	if not Bend.live: return _flat(x, z)
-	if z < Bend.END: var q := Bend.back(x, z); var g := _flat(q.x, q.y) + Hill.at(q.x, q.y); return g if deck.is_empty() else _up(x, z, g)
-	return _flat(x, z) + Hill.at(x, z)
+	if z < Bend.END: var q := Bend.back(x, z); var g := maxf(_flat(q.x, q.y) + Hill.at(q.x, q.y), Hill.slab(q.x, q.y)); return g if deck.is_empty() else _up(x, z, g)
+	return maxf(_flat(x, z) + Hill.at(x, z), Hill.slab(x, z))
 static func flat(x: float, z: float) -> float:
 	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.height(x, z)
 	if Bend.live and z < Bend.END: var q := Bend.back(x, z); return _flat(q.x, q.y)
@@ -245,7 +245,7 @@ func build() -> void:
 			lm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; lm.visibility_range_end = 260.0
 		if e.s.V.size() > 0:
 			var sm := MeshInstance3D.new(); sm.mesh = e.s.commit(Mats.named("shadow")); add_child(sm); sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sm.visibility_range_end = 170.0
-	ch.clear(); kit.flush(); MK.laying = false; _raise()
+	ch.clear(); kit.flush(); MK.laying = false; _raise(); _near.clear() # asked about while building, when half the houses were not up yet
 	var co := PackedFloat32Array(); var zp := -700.0; for i in 128:
 		var z := -640.0 + i * 7.0; while Bend.w(esp(zp), zp).y < z and zp < 300.0: zp += 1.0
 		co.append(Bend.w(esp(zp), zp).x)
@@ -605,7 +605,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	var door := Vector3(w * .5 - 1.1, 0, 0); var dc := Color(([ "b3202f", "2a3560", "2d6f5a", "15151f", "ffd23f", "19808a", "6b2350"] if not dodgy else ["7a3f3c", "3a4256", "3f5a50", "2b2b33", "7a6a48", "4a5f68", "54405a"])[rng.randi() % 7])
 	grot = 0
 	if dodgy and kind in ["terr", "semi"]: var g0 := r2.randf(); grot = 4 if g0 < .08 else (3 if g0 < .19 else (2 if g0 < .38 else 1)) # 1 shabby, 2 a window or two boarded, 3 boarded up, 4 screened off
-	hole = Backs.opening(buildings.size(), kind, w, {terr = 1, semi = 2, cott = 3, villa = 5}[kind], dodgy) if kind in ["terr", "semi", "cott", "villa"] else []
+	hole = Backs.opening(buildings.size(), kind, w, {terr = 1, semi = 2, cott = 3, geo = 4, villa = 5}[kind], dodgy) if kind in ["terr", "semi", "cott", "villa", "geo"] else []
 	match kind:
 		"terr":
 			z0 = 2.2; d = 8.5; h = 5.8
@@ -728,7 +728,7 @@ func _footing(t: MK, w: float, z0: float, d: float, big := false) -> float:
 	for q in [[-.5, 0.0], [.5, 0.0], [-.5, 1.0], [.5, 1.0], [0.0, .5]]: var p := Bend.un(MK.stands[MK.rid] * (kx * Vector3(w * q[0], 0, z0 + d * q[1]))); var g := Hill.at(p.x, p.z); lo = minf(lo, g); hi = maxf(hi, g); a = a.min(Vector2(p.x, p.z)); b = b.max(Vector2(p.x, p.z))
 	if hi - lo < .03: return h
 	if big: Hill.pad(Rect2(a, b - a).grow(5.0), h); return h
-	var k := t.kind; t.kind = 9 if false else 0; t.box(Vector3(0, (lo - h - .4) * .5, z0 + d * .5 + .02), Vector3(w - .03, h - lo + .4, d - .03), Color("a39c8e")); t.kind = k; return h
+	var k := t.kind; t.kind = 9 if false else 0; t.box(Vector3(0, (lo - h - 1.2) * .5, z0 + d * .5 + .02), Vector3(w - .03, h - lo + 1.2, d - .03), Color("a39c8e")); t.kind = k; return h
 static func nice(n: String) -> String: ## a painted sign, written down: capitals only where they belong
 	if n != n.to_upper(): return n
 	var o := []; for w in n.split(" "): o.append(w.to_lower() if w in ["OF", "AND", "TO", "THE", "IN"] and not o.is_empty() else w.left(1) + w.substr(1).to_lower())

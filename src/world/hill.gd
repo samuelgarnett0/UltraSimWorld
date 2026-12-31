@@ -30,7 +30,7 @@ static func shape(x: float, z: float) -> float:
 	return h
 static var BLOCK := []
 static func make() -> void:
-	BLOCK.clear(); for r in 5: for k in 5: BLOCK.append([Town.XS[k] + 7.3, Town.ZS[r] + 7.3, (Town.XS[k + 1] if k < 4 else 178.0) - 7.3, Town.ZS[r + 1] - 7.3])
+	slabs.clear(); pads.clear(); mine.clear(); BLOCK.clear(); for r in 5: for k in 5: BLOCK.append([Town.XS[k] + 7.3, Town.ZS[r] + 7.3, (Town.XS[k + 1] if k < 4 else 178.0) - 7.3, Town.ZS[r + 1] - 7.3])
 	for k in range(1, 4): BLOCK.append([Town.XS[k] + 7.3, Town.SZ[0] + 7.3, Town.XS[k + 1] - 7.3, Town.SZ[1] - 7.3])
 	g.resize(NX * NZ)
 	for j in NZ: for i in NX: g[j * NX + i] = shape(X0 + i * S, Z0 + j * S)
@@ -51,10 +51,63 @@ static func tilt(x: float, z: float) -> Vector2: return Vector2(here(x + .6, z) 
 ## How far something of this half length tips up, going that way
 static func nose(p: Vector3, h: Vector3, half: float) -> float: return atan2(here(p.x + h.x * half, p.z + h.z * half) - here(p.x - h.x * half, p.z - h.z * half), half * 2.0)
 ## A level place cut into the slope for something big to stand on. Never touches a road or a pavement.
+static var pads: Array[Rect2] = []; static var mine := {} # corners that somebody's back door depends on
 static func pad(r: Rect2, h: float) -> void:
+	pads.append(r.grow(-4.0))
 	for j in NZ:
 		var z := Z0 + j * S; if z < r.position.y or z > r.end.y or (Portland.PZ if z > 396.0 else Town.ZS).any(func(q): return absf(z - q) < 7.6): continue
-		for i in NX: var x := X0 + i * S; if x >= r.position.x and x <= r.end.x and not (Portland.PX if z > 396.0 else Town.XS).any(func(q): return absf(x - q) < 7.6): g[j * NX + i] = h
+		for i in NX: var x := X0 + i * S; if x >= r.position.x and x <= r.end.x and not (Portland.PX if z > 396.0 else Town.XS).any(func(q): return absf(x - q) < 7.6) and not (mine.has(j * NX + i) and not r.grow(-4.0).has_point(Vector2(x, z))): g[j * NX + i] = h
+## Ground behind and beside a house brought to that house's own floor, so that no back door hangs in the air or lies buried; the far end of the garden runs out to the lie of the land. Never touches a road or a pavement.
+static func terrace(homes: Array) -> void:
+	var sum := {}; var wt := {}
+	for b in homes:
+		if not b.has("rid"): continue
+		var h: float = MK.stands[b.rid].origin.y; var o: Vector3 = b.out; var s := Vector3(o.z, 0, -o.x); var c := Bend.un(MK.stands[b.rid] * b.pos); c.y = 0.0; var hw: float = b.w * .5 + 2.6; var z0: float = -b.d * .5 + 1.5; var z1: float = b.d * .5 + 4.6; var R: float = hw + z1
+		for i in range(maxi(0, floori((c.x - R - X0) / S)), mini(NX - 1, ceili((c.x + R - X0) / S)) + 1): for j in range(maxi(0, floori((c.z - R - Z0) / S)), mini(NZ - 1, ceili((c.z + R - Z0) / S)) + 1):
+			var x := X0 + i * S; var z := Z0 + j * S; var d := Vector3(x, 0, z) - c; var a := absf(d.dot(s)); var e := -d.dot(o); if a > hw or e < z0 or e > z1 or off(x, z): continue
+			if _way(x, z): continue
+			var k := j * NX + i; var w := 1.0 / pow(.4 + maxf(0.0, a - b.w * .5) + maxf(0.0, e - b.d * .5) * .5, 3.0); sum[k] = sum.get(k, 0.0) + h * w; wt[k] = wt.get(k, 0.0) + w
+	var edge := {}
+	for k in sum: g[k] = sum[k] / wt[k]
+	for k in sum: for q in [1, -1, NX, -NX]: if not sum.has(k + q) and k + q >= NX and k + q < NX * (NZ - 1): edge[k + q] = true
+	for k in edge: # and the step beyond it eased
+		var x: float = X0 + (k % NX) * S; var z: float = Z0 + (k / NX) * S; if off(x, z) or _way(x, z): continue
+		edge[k] = lerpf(g[k], (g[k + 1] + g[k - 1] + g[k + NX] + g[k - NX]) * .25, .6)
+	for k in edge: if edge[k] is float: g[k] = edge[k]
+	var held := {}; var pts := [] # then nudged until the ground just outside each back door is at the height of its floor
+	for b in homes:
+		if not b.has("rid"): continue
+		var h: float = MK.stands[b.rid].origin.y; var o: Vector3 = b.out; var s := Vector3(o.z, 0, -o.x)
+		for q: Array in [[-.36, .8], [0.0, .8], [.36, .8], [0.0, 2.2], [9.0, .4], [9.0, 1.6], [-.4, -b.d - .6], [0.0, -b.d - 2.5]]:
+			var p: Vector3 = b.door + o * q[1] if q[0] == 9.0 else b.pos + s * b.w * q[0] - o * (b.d * .5 + q[1])
+			p = Bend.un(MK.stands[b.rid] * p) # where it really stands
+			if off(p.x, p.z): continue
+			var u := (p.x - X0) / S; var v := (p.z - Z0) / S; var i := int(u); var j := int(v); u -= i; v -= j; var k := j * NX + i; var l := [[k, 1.0 - u - v], [k + 1, u], [k + NX, v]] if u + v <= 1.0 else [[k + NX + 1, u + v - 1.0], [k + NX, 1.0 - u], [k + 1, 1.0 - v]]
+			for c: Array in l:
+				if not held.has(c[0]): var x: float = X0 + (c[0] % NX) * S; var z: float = Z0 + (c[0] / NX) * S; held[c[0]] = _way(x, z)
+			var m := 0.0
+			for c: Array in l: m += 0.0 if held[c[0]] else c[1] * c[1]
+			if m > .02:
+				pts.append([l, h, m])
+				for c: Array in l: mine[c[0]] = true
+	for n in 40: # a floor below its garden is worse than one above it: that can have a terrace and steps
+		for q: Array in pts:
+			var e: float = q[1]
+			for c: Array in q[0]: e -= g[c[0]] * c[1]
+			if e < -.02 or e > .02 and n < 26: for c: Array in q[0]: if not held[c[0]]: g[c[0]] += (.8 if e < 0.0 else .25) * e * c[1] / q[2]
+static var slabs := {} ## ten-metre square, on paper -> [where it is, how high its top is, which way the steps run down, where]
+static func slab(x: float, z: float) -> float: ## the top of a terrace behind a house, or a long way down
+	var y := -99.0
+	for q: Array in slabs.get(Vector2i(floori(x / 10.0), floori(z / 10.0)), []):
+		var r: Rect2 = q[0]
+		if r.has_point(Vector2(x, z)): y = maxf(y, q[1]); continue
+		var s: Rect2 = q[2]
+		if s.has_point(Vector2(x, z)): var d: Vector2 = q[3]; var c := r.get_center(); var f := ((Vector2(x, z) - c).dot(d) - absf(r.size.dot(d)) * .5) / float(q[4]); y = maxf(y, lerpf(q[1], q[5], clampf(f, 0.0, 1.0)))
+	return y
+static func _way(x: float, z: float) -> bool: ## a road or its pavement, or something big standing there
+	for r in pads: if r.has_point(Vector2(x, z)): return true
+	for d: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]: if Town._on_road(x + d.x, z + d.y): return true
+	return false
 ## Where a loose thing goes: up to the ground, and raked with it. Things that belong to a building go up with the building.
 static func lift(xf: Transform3D, rake := true) -> Transform3D:
 	if MK.rid >= 0: return MK.stands[MK.rid] * xf

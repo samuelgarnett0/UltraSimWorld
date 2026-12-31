@@ -30,7 +30,7 @@ static func open() -> void:
 		for i in p.size() - 1:
 			var m := (p[i] + p[i + 1]) * .5; _rd.get_or_add(Vector2i(floori(m.x / SQ), floori(m.z / SQ)), []).append(Vector2i(ri, i))
 			for a in range(floori((minf(p[i].x, p[i + 1].x) - g) / 20.0), floori((maxf(p[i].x, p[i + 1].x) + g) / 20.0) + 1): for b in range(floori((minf(p[i].z, p[i + 1].z) - g) / 20.0), floori((maxf(p[i].z, p[i + 1].z) + g) / 20.0) + 1): _seg.get_or_add(Vector2i(a, b), []).append(Vector2i(ri, i))
-	var t0 := Time.get_ticks_msec(); _meet(); _flare(); if OS.has_environment("TIMES"): print("LOG meet ", Time.get_ticks_msec() - t0)
+	var t0 := Time.get_ticks_msec(); _stops(); _meet(); _flare(); if OS.has_environment("TIMES"): print("LOG meet ", Time.get_ticks_msec() - t0)
 	for r in d.rivers:
 		var p := PackedVector3Array(); for i in range(0, r.p.size(), 3): p.append(Vector3(r.p[i], r.p[i + 1], r.p[i + 2]))
 		rivers.append({n = r.n, w = float(r.w), p = p}); for i in p.size() - 1: _riv.get_or_add(Vector2i(floori(p[i].x / SQ), floori(p[i].z / SQ)), []).append(Vector2i(rivers.size() - 1, i))
@@ -54,6 +54,12 @@ static func soil(x: float, z: float) -> float: ## the ground itself, under any r
 	var u := (x - X0) / S; var v := (z - Z0) / S; var i := floori(u); var j := floori(v); u -= i; v -= j; var b := _g(i + 1, j); var c := _g(i, j + 1)
 	if u + v <= 1.0: var a := _g(i, j); return a + (b - a) * u + (c - a) * v
 	var d := _g(i + 1, j + 1); return d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
+static func _stops() -> void: # a street that meets nothing is a dead end, and has to look like one
+	for me in roads.size():
+		var o: Dictionary = roads[me]
+		if o.k != "s" or o.end: continue
+		var v: Vector3 = o.p[-1]
+		if not over(v.x, v.z, me, 6.0) and not rounds.any(func(c): return Vector2(c.x - v.x, c.z - v.z).length() < c.r + 12.0): o.end = 1
 ## Every way in and out of a roundabout opens out like a trumpet
 static var flares := []; const FL := 11.0; const FI := 3.2; const FW := 4.2
 static func _flare() -> void:
@@ -156,9 +162,19 @@ static func crossing(i: int) -> bool: ## whether a road goes over the line at th
 	for c in cross: if absf(line.L[i] + .8 - line.L[int(c[5])]) < c[4] + 1.0: return true
 	return false
 static func on_road(x: float, z: float) -> bool: return not road(x, z).is_empty() or not is_nan(flare(x, z))
+## The top of whatever yard or garden is here, or a long way down
+static func pad(x: float, z: float, bins: Dictionary) -> float:
+	var l: PackedFloat32Array = bins.get(Vector2i(floori(x / 10.0), floori(z / 10.0)), _NONE); var y := -99.0
+	for i in range(0, l.size(), 9):
+		var ax := l[i]; var az := l[i + 2]; var bx := l[i + 3] - ax; var bz := l[i + 5] - az; var cx := l[i + 6] - ax; var cz := l[i + 8] - az; var px := x - ax; var pz := z - az; var d := bx * cz - cx * bz; if absf(d) < 1e-6: continue
+		var u := (px * cz - cx * pz) / d; var v := (bx * pz - px * bz) / d; if u >= -.0005 and v >= -.0005 and u + v <= 1.001: y = maxf(y, l[i + 1] + (l[i + 4] - l[i + 1]) * u + (l[i + 7] - l[i + 1]) * v)
+	return y
+static var _NONE := PackedFloat32Array()
 static func height(x: float, z: float) -> float:
+	var h := _lay(x, z); return h if bare else maxf(h, pad(x, z, _packed().get("pads", {})))
+static func _lay(x: float, z: float) -> float:
 	var pf := plat(x, z); if pf > -90.0: return pf
-	var r := road(x, z, 3.0); if r.is_empty() or r[0] > 0.0: var fy := flare(x, z); if not is_nan(fy): return fy
+	var r := road(x, z, 3.7); if r.is_empty() or r[0] > 0.0: var fy := flare(x, z); if not is_nan(fy): return fy
 	if not r.is_empty() and roads[r[2]].k == "t" and not crossing(r[3]): return r[1] - .14 if r[0] <= 0.0 else lerpf(r[1] - .14, soil(x, z), clampf(r[0], 0.0, 1.0))
 	if r.is_empty():
 		var g := soil(x, z)
@@ -167,10 +183,10 @@ static func height(x: float, z: float) -> float:
 	if r[0] <= 0.0: return r[1]
 	var o: Dictionary = roads[r[2]]
 	if o.ring: var c: Dictionary = rounds.filter(func(q): return q.n == o.n)[0]; var d := Vector2(c.x - x, c.z - z).length(); if d < c.r: return c.y + .16 + .9 * smoothstep(c.r - c.hw, 0.0, d)
-	if o.k in ["w", "d"]: return r[1]
-	if o.k == "s": var kb := kerb(x, z); return r[1] + kb if r[0] < 2.7 else lerpf(r[1] + kb, soil(x, z), clampf((r[0] - 2.7) / .3, 0, 1))
-	if o.deck.has(r[3]) and r[0] < 1.0: return r[1] + .1
-	return lerpf(r[1], soil(x, z), clampf(r[0], 0.0, 1.0))
+	if o.k in ["w", "d"]: return r[1] if r[0] <= 3.0 else soil(x, z)
+	if o.k == "s": var kb := kerb(x, z); return r[1] + kb if r[0] < 2.7 or o.deck.has(r[3]) and r[0] < 3.1 else maxf(soil(x, z), r[1] + (lerpf(.13, -.2, (r[0] - 2.7) / .5) if r[0] < 3.2 else lerpf(-.2, -1.9, (r[0] - 3.2) / .4)))
+	if o.deck.has(r[3]): return r[1] + .1 if r[0] < .52 else soil(x, z)
+	return maxf(soil(x, z), r[1] - .18 * r[0] / 1.1 if r[0] < 1.1 else lerpf(r[1] - .18, r[1] - 1.9, (r[0] - 1.1) / .8)) # the bank, just as it is drawn
 ## For slopes and wheels: the lie of it without the kerbs
 static func level(x: float, z: float) -> float: var r := road(x, z, 3.0); return (soil(x, z) if r.is_empty() else float(r[1])) + .12
 static func name_at(p: Vector3) -> String:
@@ -191,7 +207,8 @@ static func _packed() -> Dictionary:
 func _homes(T: Town) -> void: # everybody else is on the books from the start, whether or not their street has been drawn
 	var d := _packed(); var off: int = T.buildings.size() - int(d.n0); if off != 0: push_warning("the county was built for %d buildings in town and there are %d: run tools/land/raise.tscn again" % [d.n0, T.buildings.size()])
 	for b: Dictionary in d.homes: var q := b.duplicate(); q.id = int(b.id) + off; T.buildings.append(q)
-	T.lamps.append_array(d.lamps)
+	for i in range(T.buildings.size() - d.homes.size(), T.buildings.size()): var b: Dictionary = T.buildings[i]; if b.has("back"): b.back = b.back.duplicate(); _rears.get_or_add(Vector2i(floori(b.back.sill.x / 100.0), floori(b.back.sill.z / 100.0)), []).append(b)
+	T._near.clear(); T.lamps.append_array(d.lamps)
 	for q in d.get("fuels", []):
 		T.pumps.append_array(q.pumps); T.chargers.append_array(q.ev); var n := T.places.keys().filter(func(k): return str(k).begins_with("fuel")).size(); TownMap.KIND["fuel%d" % n] = "car"; T.places["fuel%d" % n] = {name = q.nm, pos = q.at, out = q.out, kind = "fuel", b = -1}; T.shops.append({k = "forecourt", n = n, uid = "forecourt#%d" % n, name = q.nm + " shop", pos = q.door, out = q.out, b = -1})
 	for s in d.signs: var l := Label3D.new(); l.text = s[0]; l.font = UI.F_TITLE; l.font_size = 64; l.outline_size = 0; l.modulate = s[3]; l.pixel_size = s[2]; l.transform = s[1]; l.double_sided = false; l.visibility_range_end = 130.0; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; l.shaded = false; T.signs.add_child(l)
@@ -213,7 +230,10 @@ static func _open(k: Vector2i) -> Dictionary: ## a square's houses, unpacked. On
 		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = r[0]; a[Mesh.ARRAY_NORMAL] = r[1]; var B: PackedByteArray = r[2]; var C := PackedColorArray(); C.resize(r[0].size()); for i in C.size(): C[i] = Color8(B[i * 4], B[i * 4 + 1], B[i * 4 + 2], B[i * 4 + 3])
 		a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_TEX_UV] = r[3]; a[Mesh.ARRAY_TEX_UV2] = r[4]; a[Mesh.ARRAY_INDEX] = r[5]; to.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); to.surface_set_material(to.get_surface_count() - 1, {g = Mats.named("ground"), f = Mats.named("facade"), t = Mats.toon(0.0), l = Mats.named("glow"), s = Mats.named("shadow")}[q])
 	return {m = m, l = glow, s = sh, kit = e.kit, col = e.col}
+var _rears := {} ## square -> its houses with a window round the back
 func _stand(n: Node3D, e: Dictionary, body: StaticBody3D) -> void:
+	for b in _rears.get(Vector2i(roundi(n.position.x / 100.0), roundi(n.position.z / 100.0)), []):
+		var x := town.out_xf(b.back.sill + Vector3(0, 1.62, 0), -b.back.face); b.back.leaf = Backs.hang(n, x, 34.0 if b.back.open else 0.0, b.back.hs)
 	if e.is_empty(): return
 	for q in ["m", "l", "s"]:
 		if e[q] == null or e[q].get_surface_count() == 0: continue
@@ -264,8 +284,14 @@ func link(T: Town) -> void:
 			var me: int = o.l[-1] if e else o.l[0]; var b := -1
 			for m in roads: if m.k == "m": for i in m.l: if T.nodes[i].distance_to(T.nodes[me]) < 2.5: b = i
 			if b >= 0: way.call(me if e else b, b if e else me, true)
-	for o in roads: if o.open and o.b != Vector2.ZERO and not rounds.any(func(c): return absf(c.x - o.b.x) < 1.5 and absf(c.z - o.b.y) < 1.5): # past the barrier they turn and come back
-		for q in roads: if q != o and q.open and q.l[0] != o.l[0] and T.nodes[q.l[0]].distance_to(T.nodes[o.l[-1]]) < 40.0: way.call(o.l[-1], q.l[0], true)
+	for o in roads: if o.open and _going(o): # the gap before the barrier, where they turn and come back
+		for q in roads: if q.open and not _going(q):
+			var N: int = o.p.size(); var x := 0; var y := 9999
+			for n in o.nd: if int(n) <= N - 17: x = maxi(x, n)
+			for n in q.nd: if int(n) >= 18: y = mini(y, n)
+			for n in o.nd: if int(n) >= x: T.tadj[o.nd[n]].clear()
+			for n in q.nd: if int(n) < y: T.tadj[q.nd[n]].clear()
+			way.call(o.nd[x], q.nd[y], true)
 	var foot := Bend.at(Vector3(-300, 0, -340)); foot.y = Town.way_out[0].y; var last := 0; for i in n0: if T.nodes[i].distance_squared_to(foot) < T.nodes[last].distance_squared_to(foot): last = i
 	var on_ := last; var gone := 0.0
 	for i in range(2, Town.way_out.size() - 3): # up over the hill
@@ -360,10 +386,18 @@ static func _make(k: Vector2i) -> Array:
 	return [[V, N, C, U, K, I], g, t, w, plants, solid, _open(k)]
 static func _strip(g: MK, a: Vector3, sa: Vector3, b: Vector3, sb: Vector3, x0: float, x1: float, y0: float, y1: float, kind: float, wide: float, col: Color, l0 := 0.0, l1 := 0.0, uvk := 1.0) -> void:
 	g.kind = kind; g.noline = wide; g.quad(a + sa * x0 + Vector3(0, y0, 0), a + sa * x1 + Vector3(0, y1, 0), b + sb * x1 + Vector3(0, y1, 0), b + sb * x0 + Vector3(0, y0, 0), col, [Vector2(x0 * uvk, l0), Vector2(x1 * uvk, l0), Vector2(x1 * uvk, l1), Vector2(x0 * uvk, l1)], Vector3.UP)
+## The end of the motorway, as far as they have got: which carriageway heads there, where the gap to turn round in is, and the heap of earth
+static func _going(o: Dictionary) -> bool: return rounds.any(func(c): return absf(c.x - o.a.x) < 1.5 and absf(c.z - o.a.y) < 1.5)
+static func _turning(o: Dictionary, i: int) -> bool: var e: int = o.p.size() - 1 - i if _going(o) else i; return bool(o.open) and e > 14 and e < 22
+static func _works(t: MK, solid: Array, o: Dictionary, at: Vector3, O: Vector3) -> void:
+	var n: int = o.p.size() - 4; var f: Vector3 = o.p[n + 1] - o.p[n]; f.y = 0; f = f.normalized(); var s: Vector3 = o.s[n]; var c: Vector3 = at + s * (o.hw + 2.4); var rr := []
+	for a: Array in [[-19.0, .3, .2], [-15.0, 3.6, 2.6], [-8.0, 5.2, 4.6], [0.0, 6.4, 5.8], [7.0, 5.4, 4.4], [14.0, 4.2, 3.2], [20.0, .4, .2]]: rr.append({c = c + s * a[0] + f * (5.0 + .8 * sin(a[0])) + Vector3(0, -.6, 0), rx = a[1], rz = a[2], u = f, v = Vector3.UP, e = .9})
+	t.xf = Transform3D.IDENTITY; t.kind = 0; t.loft(rr, 14, func(i, j): return Color("8a6a4a") if (i + j) % 3 else Color("7b5d41"))
+	solid.append([c + f * 5.0 + O + Vector3(0, 1.5, 0), Vector3(38.0, 6.0, 5.0), Basis.looking_at(f, Vector3.UP).get_euler().y])
 static func _side(g: MK, a: Vector3, sa: Vector3, b: Vector3, sb: Vector3, hw: float, q: float, l0: float, l1: float) -> void: # a length of pavement and its kerb
 	var x0 := hw * q; var x1 := (hw + 2.7) * q; var k0 := (hw + .16) * q
-	if q > 0: _strip(g, a, sa, b, sb, k0, x1, .13, .13, 20, 1, Color("c4baab"), l0, l1); _strip(g, a, sa, b, sb, x0, k0, .13, .13, 14, 1, Color("bdb6aa"), l0, l1); _strip(g, a, sa, b, sb, x1, x1 + .5, .13, -.2, 0, 1, Color("6ea850"))
-	else: _strip(g, a, sa, b, sb, x1, k0, .13, .13, 20, 1, Color("c4baab"), l0, l1); _strip(g, a, sa, b, sb, k0, x0, .13, .13, 14, 1, Color("bdb6aa"), l0, l1); _strip(g, a, sa, b, sb, x1 - .5, x1, -.2, .13, 0, 1, Color("6ea850"))
+	if q > 0: _strip(g, a, sa, b, sb, k0, x1, .13, .13, 20, 1, Color("c4baab"), l0, l1); _strip(g, a, sa, b, sb, x0, k0, .13, .13, 14, 1, Color("bdb6aa"), l0, l1); _strip(g, a, sa, b, sb, x1, x1 + .5, .13, -.2, 0, 1, Color("6ea850")); _strip(g, a, sa, b, sb, x1 + .5, x1 + .9, -.2, -1.9, 0, 1, Color("6ea850"))
+	else: _strip(g, a, sa, b, sb, x1, k0, .13, .13, 20, 1, Color("c4baab"), l0, l1); _strip(g, a, sa, b, sb, k0, x0, .13, .13, 14, 1, Color("bdb6aa"), l0, l1); _strip(g, a, sa, b, sb, x1 - .5, x1, -.2, .13, 0, 1, Color("6ea850")); _strip(g, a, sa, b, sb, x1 - .9, x1 - .5, -1.9, -.2, 0, 1, Color("6ea850"))
 	g.kind = 14; g.noline = 1; var u := Vector3(0, .13, 0); var A := a + sa * x0; var B := b + sb * x0
 	if q > 0: g.quad(B, A, A + u, B + u, Color("aaa396"), [], -sa)
 	else: g.quad(A, B, B + u, A + u, Color("aaa396"), [], sa)
@@ -389,16 +423,18 @@ static func _piece(g: MK, t: MK, solid: Array, e: Vector2i, O: Vector3) -> void:
 				if cut: var M := (A0 + B0) * .5; var V := M + s0 * mid; var W2 := M + s0 * out; if over(V.x + O.x, V.z + O.z, e.x) or over(W2.x + O.x, W2.z + O.z, e.x): continue
 				_side(g, A0, s0, B0, s1, hw, q, m0, m1)
 	elif not deck:
-		_strip(g, a, sa, b, sb, hw, hw + 1.1, 0, -.18, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, -hw - 1.1, -hw, -.18, 0, 0, 1, Color("709c4c"))
+		_strip(g, a, sa, b, sb, hw, hw + 1.1, 0, -.18, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, -hw - 1.1, -hw, -.18, 0, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, hw + 1.1, hw + 1.9, -.18, -1.9, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, -hw - 1.9, -hw - 1.1, -1.9, -.18, 0, 1, Color("709c4c"))
 	if deck: # over the river: parapets, and the thickness of the bridge
 		var x := hw + (2.7 if o.k == "s" else .1); var L := a.distance_to(b); var stone := Color("b8ad98") if o.k != "m" else Color("b4b8bc")
 		for q: float in [-1.0, 1.0]:
 			var A := a + sa * (x + .2) * q; var B := b + sb * (x + .2) * q; var m := (A + B) * .5; var f := (B - A).normalized(); var bs := Basis(f.cross(Vector3.UP).normalized(), Vector3.UP, -f) if false else Basis.looking_at(f, Vector3.UP); t.xf = Transform3D(bs, m); t.box(Vector3(0, .1, 0), Vector3(.42, 1.9, L + .1), stone); t.box(Vector3(0, 1.1, 0), Vector3(.56, .16, L + .1), stone.lightened(.12)); t.xf = Transform3D.IDENTITY
 			solid.append([m + O + Vector3(0, .5, 0), Vector3(.42, 2.2, L + .1), bs.get_euler().y])
 		t.xf = Transform3D(Basis.looking_at((b - a).normalized(), Vector3.UP), (a + b) * .5); t.box(Vector3(0, -.62, 0), Vector3(x * 2, 1.1, L + .1), stone.darkened(.18)); t.xf = Transform3D.IDENTITY
-	if o.k == "m":
-		var x := -hw - .75 # the barrier down the middle is on the driver's right; posts and a rail
-		x = hw + .8; var A := a + sa * x; var B := b + sb * x; var f := (B - A).normalized(); var L := A.distance_to(B); t.xf = Transform3D(Basis.looking_at(f, Vector3.UP), (A + B) * .5); t.box(Vector3(0, .62, 0), Vector3(.07, .30, L + .02), Color("aeb6bd")); t.box(Vector3(.06, .30, 0), Vector3(.10, .7, .10), Color("8b939b")); t.xf = Transform3D.IDENTITY; solid.append([(A + B) * .5 + O + Vector3(0, .5, 0), Vector3(.2, 1.1, L), Basis.looking_at(f, Vector3.UP).get_euler().y])
+	if o.k == "m": # rails down both sides, open where the slip roads leave and join, and where the road ahead is shut and everybody has to turn
+		for x: float in [hw + .8, -hw - .8]:
+			var A := a + sa * x; var B := b + sb * x; var w := (A + B) * .5 + O; if _turning(o, i) and x > 0.0 or over(A.x + O.x, A.z + O.z, e.x, 1.2 if x < 0.0 else -.3) or over(B.x + O.x, B.z + O.z, e.x, 1.2 if x < 0.0 else -.3) or not is_nan(flare(w.x, w.z)): continue
+			var f := (B - A).normalized(); var L := A.distance_to(B); var q := signf(x); t.xf = Transform3D(Basis.looking_at(f, Vector3.UP), (A + B) * .5); t.box(Vector3(0, .62, 0), Vector3(.07, .30, L + .02), Color("aeb6bd")); t.box(Vector3(.06 * q, .30, 0), Vector3(.10, .7, .10), Color("8b939b")); t.xf = Transform3D.IDENTITY; solid.append([w + Vector3(0, .5, 0), Vector3(.2, 1.1, L), Basis.looking_at(f, Vector3.UP).get_euler().y])
+	if o.open and _going(o) and i == o.p.size() - 4: _works(t, solid, o, a, O)
 	if (o.open and i in [o.p.size() - 8, 6] or o.end and i == o.p.size() - 2): # as far as it goes, for now
 		if o.open and (i == 6) == (o.a != Vector2.ZERO and rounds.any(func(c): return absf(c.x - o.a.x) < 1.5 and absf(c.z - o.a.y) < 1.5)): return
 		if o.open and i != 6 and rounds.any(func(c): return absf(c.x - o.b.x) < 1.5 and absf(c.z - o.b.y) < 1.5): return

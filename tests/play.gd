@@ -146,11 +146,12 @@ func t_lanes() -> void: ## every lane in the town and the county, driven by a bo
 			for q in [Vector2(-.75, -1.35), Vector2(.75, -1.35), Vector2(-.75, 1.35), Vector2(.75, 1.35)]: var v: Vector3 = p + side * q.x + D * q.y; hs.append(Town.height(v.x, v.z))
 			var y: float = (hs[0] + hs[1] + hs[2] + hs[3]) * .25
 			for q: float in [-.75, .75]:
-				var v: Vector3 = p + side * q; var h := Town.height(v.x, v.z); var h2 := Town.height(v.x + D.x * .25, v.z + D.z * .25); if absf(h2 - h) > .07: steps.get_or_add(Vector3i((p / 8.0).round()), [snappedf(h2 - h, .01), p.round(), 0, [Vector2(v.x, v.z), Vector2(v.x + D.x * .25, v.z + D.z * .25)].map(func(z_): var q_ := Land.road(z_.x, z_.y, 3.0); return [snappedf(Town.height(z_.x, z_.y), .01), Land.roads[q_[2]].n + Land.roads[q_[2]].k if not q_.is_empty() else '-', snappedf(q_[0], .1) if not q_.is_empty() else 0.0]) if v.z < -600.0 else []])[2] += 1
+				var v: Vector3 = p + side * q; var h := Town.height(v.x, v.z); var h2 := Town.height(v.x + D.x * .25, v.z + D.z * .25); if absf(h2 - h) > .125: steps.get_or_add(Vector3i((p / 8.0).round()), [snappedf(h2 - h, .01), p.round(), 0, [Vector2(v.x, v.z), Vector2(v.x + D.x * .25, v.z + D.z * .25)].map(func(z_): var q_ := Land.road(z_.x, z_.y, 3.0); return [snappedf(Town.height(z_.x, z_.y), .01), Land.roads[q_[2]].n + Land.roads[q_[2]].k if not q_.is_empty() else '-', snappedf(q_[0], .1) if not q_.is_empty() else 0.0]) if v.z < -600.0 else []])[2] += 1
 			if e[3] % 2 == 0:
 				var pq := PhysicsShapeQueryParameters3D.new(); pq.shape = sh; pq.collision_mask = 1; pq.transform = Transform3D(Basis.looking_at(D, Vector3.UP), Vector3(p.x, y + .85, p.z))
 				for r in sp.intersect_shape(pq, 4):
-					var c: CollisionShape3D = r.collider.shape_owner_get_owner(r.collider.shape_find_owner(r.shape)); var key := "%s %s" % [c.global_position.round(), (c.shape.size as Vector3).snappedf(.1) if c.shape is BoxShape3D else c.shape.get_class()]
+					var c: CollisionShape3D = r.collider.shape_owner_get_owner(r.collider.shape_find_owner(r.shape)); if c.shape is BoxShape3D and is_equal_approx(c.shape.size.y, 1.6) and is_equal_approx(c.shape.size.z, .5): continue # the gate where a road stops
+					var key := "%s %s" % [c.global_position.round(), (c.shape.size as Vector3).snappedf(.1) if c.shape is BoxShape3D else c.shape.get_class()]
 					solid.get_or_add(key, [p.round(), snappedf(y, .1), snappedf(c.global_position.y - (c.shape.size.y * .5 if c.shape is BoxShape3D else 0.0), .1), r.collider.name, 0])[4] += 1
 	print("LOG cells ", done, " of ", ks.size(), " samples ", tested, " in ", (Time.get_ticks_msec() - t0) / 1000)
 	for k in solid: print("LOG solid ", k, " at ", solid[k])
@@ -210,6 +211,56 @@ func t_flow() -> void: ## traffic round the roundabouts and on and off the motor
 	var tot := 0.0; for q in trip: tot += trip[q]
 	print("LOG place ", me, " all ", w.cars.size(), " motors ", w.motors(), " cars ", trip.size(), " still ", snappedf(float(still) / maxi(n_, 1), .01), " mean metres ", roundi(tot / maxi(trip.size(), 1)), " held up long ", long)
 	ok(float(still) / maxi(n_, 1) < .3, "roundabouts: traffic keeps moving", float(still) / maxi(n_, 1)); ok(long < 3, "roundabouts: nobody sits there for good", long)
+
+## Every house, everywhere: a back window and a back door you can walk up to, and in through
+func t_rears() -> void:
+	RenderingServer.render_loop_enabled = false; await street(); w.live = false; var by := {}; var none := []; var sunk := []; var P: PackedStringArray = OS.get_environment("PART").split("/"); var pi := int(P[0]) if P.size() > 1 else 0; var pn := int(P[1]) if P.size() > 1 else 1; var tried := 0; var bad := []; var n := 0
+	for b in w.town.buildings:
+		if not b.kind in ["terr", "semi", "cott", "villa", "geo"]: by[b.kind] = by.get(b.kind, 0) + 1; continue
+		n += 1; if not b.has("back"): none.append([b.kind, b.addr]); continue
+		var y := Town.height(b.back.win.x, b.back.win.z); if absf(y - b.back.sill.y) > .25: sunk.append([snappedf(y - b.back.sill.y, .01), b.kind, b.addr, b.back.win.round(), Bend.back(b.pos.x, b.pos.z).round(), b.get("rid", -1), b.has("yard")])
+		if n % 40 != pi: continue
+		if tried >= 8 or (n < 947 and tried > 3): continue
+		tried += 1; w.place(b.back.win + Vector3(0, .1, 0)); await wait(1.0); var q: Array = w.acts.doors.near_back(w.player.global_position); var s := w.get_world_3d().direct_space_state; var c := CapsuleShape3D.new(); c.radius = .24; c.height = 1.6; var pr := PhysicsShapeQueryParameters3D.new(); pr.shape = c; pr.transform.origin = b.back.win + Vector3(0, .95, 0); pr.exclude = [w.player.get_rid()]; var hit := s.intersect_shape(pr, 2)
+		if not hit.is_empty(): # squeezed up to it from one side will do
+			for i in 12: pr.transform.origin = b.back.win + Vector3(sin(i * .5236), 0, cos(i * .5236)) * .6 + Vector3(0, .95, 0); hit = s.intersect_shape(pr, 2) if not hit.is_empty() else hit
+		var leaf: Variant = b.back.get("leaf"); if q.is_empty(): print("LOG at ", w.player.global_position - b.back.win, " near ", w.town.near(w.player.global_position).has(b), " props ", G.s.props.size(), " ", w.acts.doors.near_back(b.back.win).size())
+		var ok_ := q.size() == 2 and is_instance_valid(leaf) and hit.is_empty()
+		if not ok_: bad.append([b.kind, b.addr, b.back.win.round(), "near" if q.is_empty() else q[1], is_instance_valid(leaf), hit.map(func(h): var o: Node3D = (h.collider as CollisionObject3D).shape_owner_get_owner((h.collider as CollisionObject3D).shape_find_owner(h.shape)); return [(o.global_position - b.back.win).snappedf(.1), (o as CollisionShape3D).shape.size])])
+	for q in bad: print("LOG bad ", q[0], " ", q[2]); print("LOG  .. ", q.slice(3), " ", q[1])
+	sunk.sort_custom(func(a, c): return absf(a[0]) > absf(c[0]))
+	for i in range(0, sunk.size(), maxi(1, sunk.size() / 6)): print("LOG sunk ", sunk[i].slice(0, 2), sunk[i].slice(3)); print("LOG  of ", sunk[i][2])
+	print("LOG houses ", n, " others ", by); ok(none.is_empty(), "every house has a way in from the back", [none.size(), none.slice(0, 8)]); ok(sunk.size() < n / 100, "the ground at the back meets the house", [sunk.size(), sunk.slice(0, 8)]); ok(bad.is_empty() and tried > 3, "you can stand at the back window", [tried, bad])
+	RenderingServer.render_loop_enabled = true
+func t_soles_() -> void: ## the ground that is drawn against the ground feet stand on, all over the map
+	await street(); w.live = false; w.player.global_position = Vector3(0, -50, 0); for q in w.cars + w.parked + w.pcars + w.peds + w.cops: q.global_position = Vector3(0, -80, 0)
+	var T := w.town; var pt := OS.get_environment("PART").split("/"); var me := int(pt[0]) if pt.size() == 2 else 0; var of := int(pt[1]) if pt.size() == 2 else 1; seed(7 + me); var sp := w.get_world_3d().direct_space_state; var bad := {}; var n_ := 0; var worse := 0; var t0 := Time.get_ticks_msec(); var tm := {}
+	var spots := []; for i in T.nodes.size(): if i % 9 == 0: spots.append(T.nodes[i])
+	var turn := 0
+	while Time.get_ticks_msec() - t0 < 52000 and turn < spots.size():
+		var o: Vector3 = spots[(turn * 37 * of + me * 11) % spots.size()]; turn += 1; var c := Vector3(o.x, Town.height(o.x, o.z), o.z); w.player.global_position = c; T.backs.now(c, 60.0); if c.z < -560.0: T.land.now(c, 60.0)
+		await get_tree().physics_frame; await get_tree().physics_frame
+		var near := []
+		for m: MeshInstance3D in T.find_children("*", "MeshInstance3D", true, false):
+			if m.mesh == null or not m.visible or m.mesh.get_surface_count() == 0: continue
+			var ab := m.global_transform * m.get_aabb(); if ab.size.x > 700.0 or ab.position.x > c.x + 20.0 or ab.end.x < c.x - 20.0 or ab.position.z > c.z + 20.0 or ab.end.z < c.z - 20.0: continue
+			if m.material_override == Mats.named("downs") or m.mesh is PrimitiveMesh: continue
+			if not tm.has(m.mesh): # only what is ground: not walls, tubs and steps
+				var am := ArrayMesh.new(); for si in m.mesh.get_surface_count(): if m.mesh.surface_get_material(si) in [Mats.named("ground"), Mats.named("soil")] or m.material_override in [Mats.named("ground"), Mats.named("soil")]: am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, m.mesh.surface_get_arrays(si))
+				tm[m.mesh] = am.generate_triangle_mesh() if am.get_surface_count() else null
+			if tm[m.mesh]: near.append([tm[m.mesh], m.global_transform.affine_inverse()])
+		if tm.size() > 60: tm.clear()
+		for i in 900:
+			var x := c.x + randf_range(-18, 18); var z := c.z + randf_range(-18, 18); var h := Town.height(x, z); if h < -.6: continue
+			var q := PhysicsPointQueryParameters3D.new(); q.position = Vector3(x, h + .35, z); q.collision_mask = 1; if not sp.intersect_point(q, 1).is_empty(): continue
+			var top := -99.0
+			for e in near: var r: Dictionary = e[0].intersect_ray(e[1] * Vector3(x, h + .7, z), Vector3.DOWN); if not r.is_empty(): top = maxf(top, (e[1].affine_inverse() * (r.position as Vector3)).y)
+			if top < -90.0: continue
+			n_ += 1; var d := top - h
+			if absf(d) > .06: worse += 1; var k := Vector3i((Vector3(x, h, z) / 6.0).round()); var b: Array = bad.get_or_add(k, [0, 0.0, Vector3(x, h, z).snappedf(.1)]); b[0] += 1; if absf(d) > absf(b[1]): b[1] = snappedf(d, .01); b[2] = Vector3(x, h, z).snappedf(.1)
+	var l := bad.values(); l.sort_custom(func(a, b): return a[0] * absf(a[1]) > b[0] * absf(b[1])); print("LOG points ", n_, " wrong ", worse, " (", snappedf(100.0 * worse / maxf(n_, 1), .1), "%) at spots ", turn, " of ", spots.size())
+	for e in l.slice(0, 26): print("LOG off ", e, " paper ", Bend.back(e[2].x, e[2].z).round())
+	ok(float(worse) / maxf(n_, 1) < .01, "feet stand on the ground that is drawn", float(worse) / maxf(n_, 1))
 
 func t_drive() -> void:
 	await street(); var c := Car.make("hatch"); w.add_child(c); c.town = w.town

@@ -237,7 +237,7 @@ for o in out:
             if j - i > 2: hedges.append(np.round(l[i:j], 1).tolist())
             i = j
 # ---- out it goes
-q = np.round((h + 20) * 100).clip(0, 65535).astype('<u2'); raw = q.tobytes() + pal.astype(np.uint8).tobytes(); open('assets/land/land.bin', 'wb').write(zlib.compress(raw, 9))
+q = np.round((h + 20) * 100).clip(0, 65535).astype('<u2'); raw = q.tobytes() + pal.astype(np.uint8).tobytes(); open('assets/land/land.bin', 'wb').write(zlib.compress(raw, 9)); open('tools/land/ground.bin', 'wb').write(zlib.compress(raw, 9)) # the second is the land before raise.gd cuts the plots into it
 r2 = lambda a: np.round(np.asarray(a, float), 2).tolist()
 js = dict(services=[[round(float(v), 3) for v in (*s['p'], *s['o'])] for s in services], cross=[[round(float(L['xz'][i][0]), 2), round(float(L['y'][i]), 2), round(float(L['xz'][i][1]), 2), L['n'], HW[L["kind"]], int(j)] for L, i, j in cross], stations=[list(q) for q in STATIONS], aprons=aprons, coast=[list(p) for p in COAST], x0=X0, z0=Z0, s=S, nx=nx, nz=nz, roads=[dict(n=o['n'], k=o['kind'], hw=o['hw'], way=o['way'], open=o['open'], end=o.get('end', 0), ring=o.get('ring', 0), a=list(o['ends'][0]), b=list(o['ends'][1]), p=np.round(np.c_[o['xz'][:, 0], o['y'], o['xz'][:, 1]], 2).ravel().tolist(), deck=np.flatnonzero(o['deck']).tolist(), hide=np.flatnonzero(o['hide']).tolist()) for o in out],
     rounds=[dict(n=r['n'], x=r['c'][0], z=r['c'][1], r=r['r'], hw=r['hw'], y=round(r['y'], 2)) for r in ROUND], rivers=[dict(n=r['n'], w=r['w'], p=np.round(np.c_[r['xz'][:, 0], r['y'], r['xz'][:, 1]], 2).ravel().tolist()) for r in rivers], hedges=[np.ravel(l).tolist() for l in hedges], places=[dict(n=p['n'], x=p['c'][0], z=p['c'][1], rx=p['r'][0], rz=p['r'][1]) for p in PLACES])

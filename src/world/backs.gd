@@ -5,7 +5,7 @@ extends Node3D
 const CELL := 25.0
 const NEAR := 88.0
 const GRASS := ["5f9a4c", "6a9d50", "578f49", "73a25a", "7f9a5a"]
-const DEEP := {terr = 9.0, semi = 11.5, cott = 7.5, villa = 13.0}
+const DEEP := {geo = 9.0, terr = 9.0, semi = 11.5, cott = 7.5, villa = 13.0}
 ## what fills the middle of each block, by column and row
 const MIDDLE := {Vector2i(0, 10): "allot", Vector2i(1, 10): "garages", Vector2i(1, 11): "church", Vector2i(1, 0): "cage", Vector2i(2, 0): "close", Vector2i(3, 0): "close", Vector2i(4, 0): "church", Vector2i(0, 1): "works", Vector2i(1, 1): "play", Vector2i(3, 1): "scout", Vector2i(4, 1): "courts", Vector2i(0, 2): "close", Vector2i(1, 2): "works", Vector2i(2, 2): "skate", Vector2i(3, 2): "market", Vector2i(4, 2): "garages", Vector2i(0, 3): "cars", Vector2i(2, 3): "cars", Vector2i(3, 3): "square", Vector2i(4, 3): "orchard", Vector2i(0, 4): "close", Vector2i(1, 4): "close", Vector2i(2, 4): "delivery", Vector2i(3, 4): "beer", Vector2i(4, 4): "play", Vector2i(1, 9): "orchard", Vector2i(2, 9): "boats", Vector2i(3, 9): "allot"}
 var T: Town
@@ -27,18 +27,22 @@ func build(t: Town) -> void:
 			if Vector2i(k, q) in [Vector2i(1, 3), Vector2i(0, 0)]: continue
 			_fill(Vector2i(k, q), T.lots[Vector2i(k, q)])
 	for k in range(1, 4): _fill(Vector2i(k, 9), T.lots[Vector2i(k, 9)])
-	_beyond(); var pl := Places.new(); pl.lay(self); var r_ := r.state; Portland.lay(T); r.state = r_; var by := {}
+	_beyond(); var pl := Places.new(); pl.lay(self); var r_ := r.state; Portland.lay(T); r.state = r_; var by := {}; Hill.terrace(T.buildings.filter(func(b): return b.kind in DEEP))
 	for b in T.buildings: if b.kind in DEEP: by[b.id] = b
 	occ.clear(); for b in T.buildings: occ.append(_foot(b))
 	occ.append_array(keep)
 	for l in T.lots: if MIDDLE.has(l): _block(l, T.lots[l])
 	for b in T.buildings: if b.kind in ["terr", "semi", "cott", "villa"] and not b.has("back"): _behind(b, 9.0 if b.kind != "villa" else 12.0)
+	r_ = r.state
+	for b in T.buildings: if b.kind == "geo" and not b.has("back"): _behind(b, 9.0)
+	r.state = r_
 	_industry(T.lots[Vector2i(0, 0)]); _headland(); _docks(); _shopbacks(); _scenes(); pl.finish()
 	print_verbose("houses %d + %d, cells %d" % [n0, T.buildings.size() - n0, cells.size()])
 
 # ------------------------------------------------------------------ placing
 func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, turn := 0.0) -> void:
-	var X := Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO)); var k := Vector2i(floori(X.origin.x / CELL), floori(X.origin.z / CELL))
+	var X := Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO)); if MK.rid < 0: X.origin.y += maxf(0.0, Hill.slab(p.x, p.z) - Hill.at(p.x, p.z))
+	var k := Vector2i(floori(X.origin.x / CELL), floori(X.origin.z / CELL))
 	if not cells.has(k): cells[k] = {list = [], mi = null, mid = Vector3((k.x + .5) * CELL, 0, (k.y + .5) * CELL)}
 	if nm in ["b:bike", "b:trike", "r:bikerow", "r:bikeshed"]: T.racks.append([p, {"b:bike": "one", "b:trike": "trike"}.get(nm, "row")])
 	if nm.begins_with("r:truck_"): spots.append([T.out_xf(p, face) * Vector3(.1, .55, -.42), face, "serve"])
@@ -47,8 +51,10 @@ func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, tur
 	if Touch.KIND.has(nm): Touch.note(nm, Hill.lift(T.out_xf(p, face)))
 	cells[k].list.append([nm, X])
 func _leaf(p: Vector3, face: Vector3, deg: float, s: float) -> MeshInstance3D: ## the part of a back window that swings, hung on its hinge
-	var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("backs", "backleaf" if s > 0 else "backleaf_m"); var x := Hill.lift(T.out_xf(p, face)); mi.set_meta("shut", x * Transform3D(Basis(), Vector3(-.24 * s, 0, -.085))); mi.set_meta("s", s); swing(mi, deg)
-	mi.visibility_range_end = 60.0; add_child(mi); var dk := MeshInstance3D.new(); dk.set_meta("pane", true); dk.mesh = Street.mesh("backs", "backdark"); dk.transform = x * Transform3D(Basis(), Vector3(.24 * s, 0, -.045)); dk.visibility_range_end = 60.0; add_child(dk); mi.set_meta("dark", dk); return mi
+	var x := Hill.lift(T.out_xf(p, face)); return hang(self, x, deg, s)
+static func hang(on: Node, x: Transform3D, deg: float, s: float) -> MeshInstance3D:
+	var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("backs", "backleaf" if s > 0 else "backleaf_m"); mi.top_level = true; mi.set_meta("shut", x * Transform3D(Basis(), Vector3(-.24 * s, 0, -.085))); mi.set_meta("s", s); swing(mi, deg)
+	mi.visibility_range_end = 60.0; on.add_child(mi); var dk := MeshInstance3D.new(); dk.top_level = true; dk.set_meta("pane", true); dk.mesh = Street.mesh("backs", "backdark"); dk.transform = x * Transform3D(Basis(), Vector3(.24 * s, 0, -.045)); dk.visibility_range_end = 60.0; on.add_child(dk); mi.set_meta("dark", dk); return mi
 ## Which side the back window is on and which way it opens, worked out before the wall goes up so that the wall can have a hole there: [across, hinge side]
 static func opening(id: int, kind: String, w: float, tier: int, dod: bool) -> Array:
 	var q := RandomNumberGenerator.new(); q.seed = hash(id * 7919 + 13); var fl := 1.0 if q.randf() < .5 else -1.0; var wx := -fl * (w * .5 - (1.15 if w < 9 else .95)); q.randf()
@@ -199,24 +205,8 @@ func _court(q: Rect2) -> void:
 
 # ------------------------------------------------------------------ the back of a house
 func _behind(b: Dictionary, want: float) -> void:
-	var out: Vector3 = b.out; var back := -out; var side := Vector3(out.z, 0, -out.x); var B: Vector3 = b.pos + back * b.d * .5; var w: float = b.w; var h := hash(b.id * 7919 + 13); var q := RandomNumberGenerator.new(); q.seed = h; r.seed = h + 5
-	var fl := 1.0 if q.randf() < .5 else -1.0; var rich: int = b.tier; var dod: bool = b.get("dodgy", false)
-	var dx := fl * (w * .5 - .95) if b.kind != "semi" and b.kind != "villa" else 0.0; var wx := -fl * (w * .5 - (1.15 if w < 9 else .95)); var bk := B + back * .02
-	if b.has("rid"): MK.rid = b.rid # what hangs on the back wall goes with the house
-	var unlocked := q.randf() < (.34 if dod else .24); var alarm := 0 if q.randf() < [.2, .82, .62, .5, .34, .15, 0][clampi(rich, 0, 6)] else (1 if q.randf() < .34 else 2) # 0 none, 1 dead or dummy, 2 live
-	var open := q.randf() < .30
-	var kind := "door"
-	if b.kind == "semi" and q.randf() < .34: put("b:ext", bk, back); solid(bk + back * 1.3, Vector3(2.9, 2.5, 2.6), back); kind = "ext"
-	elif b.kind == "semi" and q.randf() < .45: put("b:conserv", bk, back); solid(bk + back * 1.25, Vector3(3.2, 2.5, 2.5), back); kind = "conserv"
-	elif b.kind == "semi" and q.randf() < .6: put("b:patiodoor", bk, back)
-	else: put("b:backdoor", bk + side * dx, back)
-	if b.kind == "villa": open = false
-	if r.randf() < .6: T.kit.put("s:wallvent", T.out_xf(bk + side * (dx + wx) * .5 + Vector3(0, -.45 if r.randf() < .5 else 1.55, 0), back))
-	var hs := (1.0 if wx < 0 else -1.0) * (-1.0 if kind == "ext" else 1.0); put("b:backframe" if hs > 0 else "b:backframe_m", bk + side * wx + Vector3(0, 1.62, 0), back); var leaf := _leaf(bk + side * wx + Vector3(0, 1.62, 0), back, 34.0 if open else 0.0, hs)
-	if alarm > 0: put("b:bell" if alarm == 2 else "b:bell_old", bk + side * wx * .55 + Vector3(0, 3.35 if b.h > 5 else 2.8, 0), back)
-	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, leaf = leaf, hs = hs, wx = wx, face = out, open = open, unlocked = unlocked, alarm = alarm}
-	if opening(b.id, b.kind, w, rich, dod) != [wx, hs]: push_error("window and hole apart: %s" % b.addr)
-	MK.rid = -1; var F := frame(b); var wall := Bend.un(F * B); B = Vector3(wall.x, 0, wall.z); w /= Bend.wide(B, out) # from here on it is laid out on the ground again
+	var e := rear(b); var out: Vector3 = b.out; var back := -out; var side := Vector3(out.z, 0, -out.x); var B: Vector3 = b.pos + back * b.d * .5; var w: float = b.w; var F := frame(b); var wall := Bend.un(F * B); B = Vector3(wall.x, 0, wall.z); w /= Bend.wide(B, out) # laid out on the ground, not on the house
+	_terrace(b, B, back, side, w, e.dx)
 	# how deep can the garden be?
 	var d := want; var ok := false
 	while d >= 3.4:
@@ -224,13 +214,46 @@ func _behind(b: Dictionary, want: float) -> void:
 		if clear(g.grow(-.12)): b.yard = g; ok = true; break
 		d -= .8
 	if not ok: return
-	occ.append(b.yard); _garden(b, B, back, side, w, d, dx, kind, q)
-
+	occ.append(b.yard); _garden(b, B, back, side, w, d, e.dx, e.kind, e.q)
+## Where the ground falls away behind a house: a paved terrace at the level of its floor, held up by a wall, with steps down
+func _terrace(b: Dictionary, B: Vector3, back: Vector3, side: Vector3, w: float, dx: float) -> void:
+	if not b.has("rid"): return
+	var top: float = MK.stands[b.rid].origin.y + .02; var lo := top
+	for q: Array in [[-.45, .3], [0.0, .3], [.45, .3], [-.45, 1.5], [0.0, 1.5], [.45, 1.5]]: var p: Vector3 = B + side * w * q[0] + back * q[1]; lo = minf(lo, Hill.at(p.x, p.z))
+	if top - lo < .17: return
+	var D := 1.5; var foot: Vector3 = B + side * dx + back * (D + .5); var fy := Hill.at(foot.x, foot.z); var drop := top - fy; var n := maxi(0, ceili(drop / .2) - 1); var L := maxf(.1, n * .28); var a := B + side * w * .5; var c := B - side * w * .5 + back * D; var R := Rect2(minf(a.x, c.x), minf(a.z, c.z), absf(a.x - c.x), absf(a.z - c.z))
+	a = B + side * (dx + .65) + back * D; c = B + side * (dx - .65) + back * (D + L); var S := Rect2(minf(a.x, c.x), minf(a.z, c.z), absf(a.x - c.x), absf(a.z - c.z)); var e := [R, top, S, Vector2(back.x, back.z), L, fy]; var u := R.merge(S)
+	for i in range(floori(u.position.x / 10.0), floori(u.end.x / 10.0) + 1): for j in range(floori(u.position.y / 10.0), floori(u.end.y / 10.0) + 1): Hill.slabs.get_or_add(Vector2i(i, j), []).append(e)
+	MK.rid = b.rid; var t: MK = T.c(b.pos).t; var col := Color(["b5aca0", "a89f92", "bdb09c"][int(b.id) % 3]); t.xf = T.out_xf(b.pos - b.out * b.d * .5, back); t.kind = 0; var h := top - lo + .3
+	t.box(Vector3(0, .02 - h * .5, -D * .5), Vector3(b.w, h, D), col.darkened(.12)); t.box(Vector3(0, .0, -D * .5), Vector3(b.w + .06, .05, D + .08), col.lightened(.1))
+	var sx := signf(t.xf.basis.x.dot(side)) * dx
+	for i in n: var y := drop * (1.0 - (i + 1.0) / (n + 1.0)); t.box(Vector3(sx, y - drop + .02 - .15, -D - (i + .5) * .28), Vector3(1.3, .3, .30), col.lightened(.04 if i % 2 else .1))
+	t.xf = Transform3D.IDENTITY; MK.rid = -1
+## What hangs on the back wall of a house: a way in, a window that opens, sometimes an alarm. The same for every house there is
+func rear(b: Dictionary, room := 99.0) -> Dictionary:
+	var out: Vector3 = b.out; var back := -out; var side := Vector3(out.z, 0, -out.x); var B: Vector3 = b.pos + back * b.d * .5; var w: float = b.w; var h := hash(b.id * 7919 + 13); var q := RandomNumberGenerator.new(); q.seed = h; r.seed = h + 5
+	var fl := 1.0 if q.randf() < .5 else -1.0; var rich: int = b.tier; var dod: bool = b.get("dodgy", false)
+	var dx := fl * (w * .5 - .95) if b.kind != "semi" and b.kind != "villa" else 0.0; var wx := -fl * (w * .5 - (1.15 if w < 9 else .95)); var bk := B + back * .02
+	if b.has("rid"): MK.rid = b.rid # what hangs on the back wall goes with the house
+	var unlocked := q.randf() < (.34 if dod else .24); var alarm := 0 if q.randf() < [.2, .82, .62, .5, .34, .15, 0][clampi(rich, 0, 6)] else (1 if q.randf() < .34 else 2) # 0 none, 1 dead or dummy, 2 live
+	var open := q.randf() < .30
+	var kind := "door"
+	if b.kind == "semi" and q.randf() < .34 and room > 3.4: put("b:ext", bk, back); solid(bk + back * 1.3, Vector3(2.9, 2.5, 2.6), back); kind = "ext"
+	elif b.kind == "semi" and q.randf() < .45 and room > 3.4: put("b:conserv", bk, back); solid(bk + back * 1.25, Vector3(3.2, 2.5, 2.5), back); kind = "conserv"
+	elif b.kind == "semi" and q.randf() < .6: put("b:patiodoor", bk, back)
+	else: put("b:backdoor", bk + side * dx, back)
+	if b.kind == "villa": open = false
+	if r.randf() < .6: T.kit.put("s:wallvent", T.out_xf(bk + side * (dx + wx) * .5 + Vector3(0, -.45 if r.randf() < .5 else 1.55, 0), back))
+	var hs: float = opening(b.id, b.kind, w, rich, dod)[1]; put("b:backframe" if hs > 0 else "b:backframe_m", bk + side * wx + Vector3(0, 1.62, 0), back); var leaf := _leaf(bk + side * wx + Vector3(0, 1.62, 0), back, 34.0 if open else 0.0, hs)
+	if alarm > 0: put("b:bell" if alarm == 2 else "b:bell_old", bk + side * wx * .55 + Vector3(0, 3.35 if b.h > 5 else 2.8, 0), back)
+	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, leaf = leaf, hs = hs, wx = wx, face = out, open = open, unlocked = unlocked, alarm = alarm}
+	if opening(b.id, b.kind, w, rich, dod)[0] != wx: push_error("window and hole apart: %s" % b.addr)
+	MK.rid = -1; return {dx = dx, kind = kind, q = q}
 func _garden(b: Dictionary, B: Vector3, back: Vector3, side: Vector3, w: float, d: float, dx: float, kind: String, q: RandomNumberGenerator) -> void:
 	var rich: int = b.tier; var dod: bool = b.get("dodgy", false); var g: Rect2 = b.yard; var P := func(x: float, z: float) -> Vector3: return B + side * x + back * z
 	var paved: bool = dod and q.randf() < .45 or b.kind == "cott"; ground(g, .024, 9 if paved else 0, "b7afa2" if paved else GRASS[q.randi() % 5])
 	var pd := minf(2.6, d * .4); var a: Vector3 = P.call(-w * .5, 0); var e: Vector3 = P.call(w * .5, pd); ground(Rect2(minf(a.x, e.x), minf(a.z, e.z), absf(a.x - e.x), absf(a.z - e.z)), .034, 9, ["c2b8a8", "b5aca0", "cbbfae"][q.randi() % 3])
-	var fen: String = {terr = ["b:wall_b", "b:fence", "b:wall_b", "b:fence_old"], semi = ["b:fence", "b:fence_b", "b:fence"], cott = ["b:wall_f", "b:wall_b"], villa = ["b:wall_f", "b:fence_b"]}[b.kind][q.randi() % {terr = 4, semi = 3, cott = 2, villa = 2}[b.kind]]
+	var fen: String = {terr = ["b:wall_b", "b:fence", "b:wall_b", "b:fence_old"], semi = ["b:fence", "b:fence_b", "b:fence"], cott = ["b:wall_f", "b:wall_b"], villa = ["b:wall_f", "b:fence_b"], geo = ["b:wall_f", "b:wall_b"]}[b.kind][q.randi() % {terr = 4, semi = 3, cott = 2, villa = 2, geo = 2}[b.kind]]
 	if dod and q.randf() < .5: fen = "b:fence_old"
 	var gx := q.randf_range(-w * .5 + 1.0, w * .5 - 1.0); if absf(gx - dx) < 1.0 and q.randf() < .5: gx = -gx
 	var gopen := q.randf() < .25; var h := 1.8

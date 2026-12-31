@@ -136,3 +136,22 @@
 - [ ] Seasons for people: beaches fill up in the hotter months (sunbathing, swimming, surfing, paddleboards, ice creams, windbreaks), near empty in winter; what everybody does and wears changes with the month (user, 31 December)
 - [ ] Make-up shops, a make-up skill, basic nails at home, nails that chip and grow
 - [ ] (with it) razor, shaver and scissors, tied to the barber skill
+
+## 0.0.29 (from playing 0.0.28)
+- [x] Invisible wall on the Esplanade, and another west of town
+- [x] Bumping over nothing on every hill
+- [x] The road to the motorway squashed and piled with cars; roundabouts open out properly; no steps where roads meet
+- [x] Clipping through floors; houses floating; back gardens broken
+- [x] Every house can be broken into from the back as well
+- [ ] An "I'm stuck" button
+- [ ] Limps heal much quicker, and it is clear how to get rid of one
+- [ ] Stairs when not walking straight: legs wobble and float
+- [ ] The hood looks like a big hat: make it part of the jacket, smaller
+- [ ] Hood and coat: a small symbol near the top, always there. A hood makes you harder to pick out and easier to shake off, never invisible
+- [ ] A missions button beside the phone button
+- [ ] Pebble minimap hard to see
+- [x] Some roads stop at nothing: every road leads somewhere or ends properly
+- [x] The motorway has no rails along the sides
+- [ ] The city feels dead: the mall and other big buildings can be gone into
+- [ ] A massive casino in the city: far bigger than Weymouth's, high-roller tables and rooms, more games
+- [ ] Later: two players over the same Wi-Fi (plan in ROADMAP)
