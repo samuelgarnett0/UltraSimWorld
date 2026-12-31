@@ -26,6 +26,7 @@ static func parts(k: String) -> Dictionary:
 		"foot": return _kit("Anchors shirt", "Anchors shorts", "Black")
 		"rug": return _kit("Breakers shirt", "Breakers shorts", "Black")
 		"cric": return _kit("Cricket whites", "Cricket trousers", "White")
+		"gym": return _kit("Gym top", "Gym shorts", "Blue")
 		"golf": return _kit("Golf polo", "Cricket trousers", "White")
 	return kit().own.duplicate()
 static func _kit(a: String, b: String, c: String) -> Dictionary: return {jacket = find("jacket", a), bag = 1, trousers = find("trousers", b), trainers = find("trainers", c)}

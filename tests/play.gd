@@ -2547,3 +2547,21 @@ func t_dogs() -> void: ## every race finishes, the prices are honest with a slic
 		var hit: bool = b.last[0] == b.pick or (b.two and b.last[1] == b.pick); ok(b.phase == "done", "dogs: finished", i); ok((G.s.cash > 490.0) == hit, "dogs: paid out if it won", [G.s.cash, b.last, b.pick]); ok(is_equal_approx(G.s.cash, 490.0 + b.bet_.got), "dogs: the right amount")
 		for x in b.bt: ok(x.jacket_ok if "jacket_ok" in x else true, "dogs: dressed")
 		b._again(); ok(b.phase == "form" and b.bt.size() == 6, "dogs: another race"); var eye0 := b.old_eye; b.leave(); ok(Beast.eye == eye0, "dogs: street dogs left as they were"); UI._close(b); await wait(.1)
+func t_gym() -> void: ## each workout played well, badly, and walked away from
+	w.start(false); await wait(.1); UI.auto = []
+	for k in ["bag", "bar", "run"]:
+		var got := []
+		for how in ["well", "badly"]:
+			var b := Gym.new(); b.kind = k; b.w = w; b.free = true; UI._open(b); b.setup(); b.R.seed = 5; b.set_process(false); ok(b.after == "", k + ": waits to be started"); b._go(); ok(b.on, k + ": starts"); var i := 0; var nxt := 0.0
+			while b.on and i < 12000:
+				if k == "bag":
+					for n in b.notes: if n.hit == 0 and b.T > n.t - (.02 if how == "well" else .30): b._strike("S" if n.k == "S" else "tap", b.at(b.spot_(n.k))); break
+				elif k == "bar":
+					var m: float = (b.hh[0] + b.hh[1]) * .5; b.on_side = {}
+					if b.way_up: for s in 2: if how == "badly" and s == 0 or how == "well" and b.hh[s] <= b.hh[1 - s] + .03: b.on_side[s] = s
+				elif b.T > nxt: nxt = b.T + (.17 if how == "well" else .8); b._stamp(b.foot if how == "well" else 0)
+				b._process(1.0 / 60.0); i += 1
+				if i % 300 == 0: await get_tree().process_frame
+			ok(not b.on and b.after != "", "%s %s: ends" % [k, how], [i, b.T]); got.append(b.sc); print("LOG %s %s: %.2f in %.0fs, %s" % [k, how, b.sc, b.T, b.after]); UI._close(b); await wait(.1)
+		ok(got[0] > .7 and got[1] < got[0] - .25, k + ": skill counts", got)
+	var c0: float = G.s.cash; G.s.needs.energy = 90.0; await act("train:brawling", null, [.8]); ok(G.s.cash == c0 or G.lvl("brawling") >= 1, "gym: trained at the bag")

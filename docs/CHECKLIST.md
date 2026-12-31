@@ -24,7 +24,7 @@
 - [x] Big casino, VIP · [x] roulette, blackjack, poker, craps, baccarat · [x] video versions, keno · [x] multi-game machines by brand · [x] quiz machine · [x] bingo · [x] change machine
 - [x] 2p and 10p pushers, ticket machines, prize counter, claw, pool, darts, air hockey, linked racers, hoops, pinball, punch bag, lane roller, VR darts, VR sword, shooter, dance, guitar, whack-a-mole, retro cabinets
 ## 9 Mini-games
-- [ ] In the game's own 3D · [x] hotwiring minimal · [ ] workouts · [~] painting: guided and freehand, gallery, online, stall, car boot
+- [ ] In the game's own 3D · [x] hotwiring minimal · [x] workouts (heavy bag, barbell, treadmill) · [~] painting: guided and freehand, gallery, online, stall, car boot
 ## 10 Sport
 - [x] Football, rugby, cricket, golf, played as him (user, 30 Dec: rugby and cricket, no American football) · [x] eSports, five console games on three consoles · [x] player or manager · [x] teammates and fans · [x] watching and ball knowledge
 ## 11 Skills and work

@@ -1350,3 +1350,17 @@ func s_dogrun(w: World) -> void:
 	if k == "done": while b.phase != "done": b._process(.034)
 	var n := int(float(k) / .034) if k != "done" else 50
 	for i in n: b._process(.034)
+
+## Working out. KEY: kind,seconds in[,done]
+func s_gym(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); await street(w); draw(true); for i in 3: await RenderingServer.frame_post_draw
+	var b := Gym.new(); b.kind = q[0]; b.w = w; b.free = true; UI._open(b); b.setup(); b.set_process(false); b.R.seed = 5
+	for i in 30: b._process(.033); await get_tree().process_frame
+	if float(q[1]) <= 0.0: return
+	b._go(); var nxt := 0.0
+	while b.on and (b.T < float(q[1]) or q.size() > 2):
+		if q[0] == "bag": for n in b.notes: if n.hit == 0 and b.T > n.t - .03: b._strike("S" if n.k == "S" else "tap", b.at(b.spot_(n.k))); break
+		if q[0] == "bar": b.on_side = {}; if b.way_up: for s in 2: if b.hh[s] <= b.hh[1 - s] + .1: b.on_side[s] = s
+		if q[0] == "run" and b.T > nxt: nxt = b.T + .19; b._stamp(b.foot)
+		b._process(.033); await get_tree().process_frame
+	if q.size() > 2: for i in 30: b._process(.033); await get_tree().process_frame

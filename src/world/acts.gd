@@ -409,8 +409,10 @@ func safe() -> void:
 	elif i == 1: G.s.dirty += st; G.s.flags.safe = 0.0; Au.play("cash")
 func train(k: String, gym: bool) -> void:
 	if G.s.needs.energy < 12: await UI.note("Knackered", "You'd drop it on your own face. Rest first."); return
-	if gym and not G.s.get("biz", {}).has("gym") and not G.pay(3.5): return
-	w.player.h.play({strength = "lift", fitness = "run", brawling = "guard"}[k]); var sc := await Mini.play("lift", {rounds = 5, title = DB.SKILLS[k][0], sub = "Tap in the zone"}); await UI.pass_time("Training: " + DB.SKILLS[k][0], 60, {energy = -11.0, hunger = -8.0, hygiene = -14.0, fun = 1.0}); G.add_xp(k, 60 + 85 * sc)
+	if gym and not G.s.get("biz", {}).has("gym") and not G.can_pay(3.5): UI.toast("It's £3.50 a session.", UI.CORAL); return
+	var sc := await Gym.session({strength = "bar", fitness = "run", brawling = "bag"}[k], w); if sc < 0.0: return
+	if gym and not G.s.get("biz", {}).has("gym"): G.pay(3.5)
+	await UI.pass_time("Training: " + DB.SKILLS[k][0], 60, {energy = -11.0, hunger = -8.0, hygiene = -14.0, fun = 1.0}); G.add_xp(k, 60 + 95 * sc)
 func dance() -> void: var sc := await Mini.play("memory", {title = "Dance floor", sub = "Copy the steps"}); G.s.needs.fun = minf(100, G.s.needs.fun + 20 + sc * 30); G.s.needs.social = minf(100, G.s.needs.social + 22); await UI.pass_time("Losing it to a remix", 90, {energy = -9.0, fun = 6.0, social = 8.0}); G.add_xp("charisma", 20 + sc * 40)
 func poolbet() -> void: await coin("pool") ## the bet is made at the table
 func barfight() -> void:
