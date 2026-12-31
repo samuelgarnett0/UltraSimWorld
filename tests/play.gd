@@ -2133,6 +2133,25 @@ func t_table() -> void: # the card table with both seats taken by the machine, a
 				h._tap("min", 0, q); var l := h._needs(); h._tap("hero" if l[0][1] < 0 else "min", l[0][0], l[0][1]); did = true; break
 		if not did: h._tap("done", 0, 0)
 	ok(played > 5, "table: cards can be played by hand", played); ok(h.phase == "end", "table: played to the end by tapping", h.phase); var r := CardTable.rec(); r.coins = 100; var tins: int = r.tins; h.phase = "menu"; h._open(); ok(h.tin.size() == 5 and r.tins == tins + 1, "table: a tin has five cards"); h.finish({}); await wait(.2)
+func t_rigs() -> void: # consoles: what's needed to play, the ladder, a ranked match and a cup, start to finish
+	await street(); var r := Rigs.rec(); ok(Rigs.own("tl") and not Rigs.own("hc"), "rigs: free ones are free, the rest aren't")
+	for k in Rigs.BOX: ok(DB.FURN.has(k) and Plan.box.has(k) or Plan.bb(k)[2] > .3, "rigs: %s can stand in a room" % k, Plan.bb(k))
+	for g in Rigs.GAME: ok(ResourceLoader.exists("res://assets/games/t/box_%s.webp" % g) and Rigs.BOX.values().any(func(b): return g in b.games), "rigs: %s has a box and something to play it on" % g); var c := Turn.build("box:" + g); ok(c.get_child_count() == 2, "rigs: %s stands on a shelf" % g); c.free()
+	var up := 0.0; for i in 60: up += Rigs.score("bb", 1 if i % 3 else -1)
+	ok(Rigs.tier(Rigs.lad("bb").e) > 1 and Rigs.lad("bb").n == 60, "rigs: two wins in three climbs", Rigs.place(Rigs.lad("bb").e)); for i in 90: Rigs.score("bb", -1)
+	ok(Rigs.lad("bb").e >= 600.0 and Rigs.tier(Rigs.lad("bb").e) == 0, "rigs: losing goes back down, and stops", Rigs.lad("bb").e)
+	var L := {}; for e in range(600, 2000, 25): L[Rigs.place(e)] = 1
+	ok(L.has("PEWTER III") and L.has("GOLD I") and L.has("CROWN 100"), "rigs: every rank has a name", L.keys()); Rigs.tests = {auto = true, mins = 1}
+	for g in (OS.get_environment("GAMES").split(",") if OS.has_environment("GAMES") else ["cc", "bb"]):
+		var out := [false]; var n0: int = Rigs.lad(g).n; var d0 := float(G.s.min) + 1440.0 * int(G.s.day); var go := func(): await Rigs._ranked(g); out[0] = true
+		UI.auto = [0, 0, 0, 0]; go.call(); await _through(out); ok(out[0] and int(Rigs.lad(g).n) == n0 + 1, "rigs: a ranked match of %s counts" % g, Rigs.lad(g)); ok(float(G.s.min) + 1440.0 * int(G.s.day) - d0 >= 14.0, "rigs: and took some of the day")
+	G.s.xp.esports = 0.0; var b0: float = G.s.bank; var done := [false]; UI.auto = [0, 0, 0, 0, 0, 0]; var cu := func(): await Rigs._cup("cc", 0); done[0] = true
+	cu.call(); await _through(done); ok(done[0] and not Rigs.cup_open("cc", 0) and Rigs.cup_open("cc", 1), "rigs: a cup is played once a week", [r.won, G.s.bank - b0]); ok((r.won.size() == 1) == (G.s.bank - b0 >= 25.0), "rigs: and pays the winner"); Rigs.tests = {}
+func _through(out: Array) -> void: # play whatever is on as fast as it goes
+	var n := 0
+	while not out[0] and n < 40000:
+		n += 1; if Vg.on != null and not Vg.on.over: for i in 60: if Vg.on != null and not Vg.on.over: Vg.on.tick(1.0 / 30.0)
+		await get_tree().process_frame
 func t_tc() -> void: # Top Corner: whole matches with nobody on the pad, then a season and a cup
 	await street()
 	for j in 2:

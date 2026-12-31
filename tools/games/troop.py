@@ -45,7 +45,7 @@ clip('Death', 30, death); clip('HitReact', 10, lambda p: pose(hips=(0, -.1 * sn(
 zed = clips; pose(); vl.update(); tp = T(GP.matrix_world.translation) @ GP.matrix_world.to_quaternion().to_matrix().to_4x4(); hand = A.matrix_world @ grab()['HAND.R']; toRest = A.matrix_world @ rest['HAND.R'] @ hand.inverted() @ tp
 guns = {'Assault_Rifle': 'AK', 'Submachinegun': 'SMG', 'Shotgun': 'Shotgun', 'Sniper_Rifle': 'Sniper'}; keep = [A, me]
 for o, n in guns.items(): # welded to the hand
-    g = D[o]; g.parent = None; g.animation_data_clear(); g.matrix_world = toRest @ T((0, 0, 0)); g.name = n; vl.update(); g.data.transform(A.matrix_world.inverted() @ g.matrix_world); g.parent = A; g.matrix_parent_inverse = M(); g.matrix_basis = M(); vg = g.vertex_groups.new(name='HAND.R'); vg.add(list(range(len(g.data.vertices))), 1.0, 'REPLACE'); g.modifiers.clear(); md = g.modifiers.new('a', 'ARMATURE'); md.object = A; keep.append(g)
+    g = D[o]; g.parent = None; g.animation_data_clear(); g.matrix_world = toRest @ M.Scale(1.38, 4); g.name = n; vl.update(); g.data.transform(A.matrix_world.inverted() @ g.matrix_world); g.parent = A; g.matrix_parent_inverse = M(); g.matrix_basis = M(); vg = g.vertex_groups.new(name='HAND.R'); vg.add(list(range(len(g.data.vertices))), 1.0, 'REPLACE'); g.modifiers.clear(); md = g.modifiers.new('a', 'ARMATURE'); md.object = A; keep.append(g)
 for o in list(D):
     if o not in keep: bpy.data.objects.remove(o)
 for p in A.pose.bones:

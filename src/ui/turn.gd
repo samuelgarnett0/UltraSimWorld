@@ -31,6 +31,7 @@ static func build(m: String) -> Node3D:
 	var n := Node3D.new(); var k := m.get_slice(":", 1); var l := []
 	if m.begins_with("bike:"): var r := Rides.new(); r.make(k); n.add_child(r); r.set_process(false); return n
 	if m.begins_with("car:"): var c := Car.make(k, m.get_slice(":", 2)); c.process_mode = Node.PROCESS_MODE_DISABLED; n.add_child(c); return n
+	if m.begins_with("box:"): return _case(k)
 	if m.begins_with("card:"): return Album.model([int(k), int(m.get_slice(":", 2)), 9.0, int(m.get_slice(":", 3)) if m.count(":") > 2 else 0])
 	if m.begins_with("f:"):
 		var q := Plan.mesh_of(k)
@@ -43,6 +44,9 @@ static func build(m: String) -> Node3D:
 		var i := MeshInstance3D.new(); i.mesh = Street.mesh(q[0], q[1]); i.position.x = q[2]; n.add_child(i); i.rotation.y = PI / 2 if q[1] == "bread" else 0.0 # a loaf is read from the side
 		if q[0] == "rooms": for s in i.mesh.get_surface_count(): if i.mesh.surface_get_material(s) == Mats.named("street"): i.set_surface_override_material(s, paint())
 	return n
+static func _case(g: String) -> Node3D: ## a game in its case, cover to the front
+	var n := Node3D.new(); var b := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(.140, .180, .014); b.mesh = bm; b.position.y = .09; b.material_override = _flat(Color({hc = "1f3f78", tc = "1f3f78", bb = "e8604a"}.get(g, "2b2440"))); n.add_child(b)
+	var f := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2(.129, .172); f.mesh = q; f.position = Vector3(0, .09, -.0073); f.rotation.y = PI; var m := StandardMaterial3D.new(); m.albedo_texture = load("res://assets/games/t/box_%s.webp" % g); m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; f.material_override = m; n.add_child(f); return n
 static func box(n: Node3D) -> AABB: ## of everything inside, in n's own space
 	var o := AABB(); var first := true
 	for i: Node in n.find_children("*", "MeshInstance3D", true, false):

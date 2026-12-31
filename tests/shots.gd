@@ -1133,6 +1133,16 @@ func s_joy(w: World) -> void: # KEY: world | menu | phone | map, with a controll
 		"menu": UI.menu("Kitchen", range(6).map(func(i): return {t = ["Fridge", "Hob", "Kettle", "Sink", "Cupboard", "Bin"][i], sub = "Something to do here"}), {}); for i in 70: await get_tree().process_frame
 		"phone": G.s.phone = 3; Phone.open(w.acts); for i in 90: await get_tree().process_frame
 	Gamepad.on = true; for i in 12: await get_tree().process_frame
+func s_righome(w: World) -> void: # the consoles in a flat of his own
+	await street(w); w.live = true
+	await w.go_in("home", w.town.places.flat, 5, -1, false, false, 9); var I := w.inside; print("LOG ", I.layout.size(), " ", I.plan.rooms.map(func(r): return r.r)); for q in OS.get_environment("KEY").split(";"): var e := q.split(","); I._mesh(I.bits(e[0], Plan.xf(float(e[1]), float(e[2]), float(e[3]))))
+	for n in 40: await get_tree().process_frame
+func s_rig(w: World) -> void: # a console switched on. KEY: which, page, game[,lots]
+	await street(w); var K := OS.get_environment("KEY").split(","); draw(false); G.s.bank = 640.0; var r := Rigs.rec()
+	if K.size() > 3: r.games = ["hc", "tc", "bb"]; for g in Rigs.GAME: r.r[g] = {e = 820.0 + (hash(g) % 80) * 9.0, best = 1610.0, w = 31, l = 22, d = 2, run = 3, n = 55, last = [1, 1, 1, -1, 1, 0, -1, -1, 1, 1]}
+	if K.size() > 3: r.won = [["tl", 0, 3], ["bb", 1, 5]]; G.s.xp.esports = G.xp_for(24) + 30
+	var g := Rigs.new(); g.box = K[0]; g.page = K[1]; g.pick = K[2] if K.size() > 2 else ""; g.intro = 1.1 if K[1] == "intro" else 0.0; Vg.boot(g, {}); draw(true); for i in 14: await get_tree().process_frame
+	if K[1] == "intro": g.intro = 1.0; g.set_process(false); g.hud.queue_redraw(); for i in 4: await get_tree().process_frame
 func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs), then anything it wants (hero, "shop", "aim0")
 	await street(w); var K := OS.get_environment("KEY").split(","); draw(false); var g: Vg; var op := {skill = .5}
 	match K[0]:
@@ -1196,5 +1206,6 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 			g.tick(1.0 / 60.0); if g.clock > float(K[1]) and g.phase == "play" and (g.bp.distance_to(g.me.p) < 6.0 if K.size() < 5 else (g.bp.y > 4.0 and g.bp.distance_to(g.me.p) < 12.0 if K[4] == "air" else true)): break
 		g.me.bot = false; if K.size() > 4 and K[4] == "end": g.left = 0.0; g.side = [3, 2]; g._whistle(); g.end_t = 2.0
 		if K.size() > 4 and K[4] == "top": g.set_process(false); g.cam.fov = 50; g.cam.transform = Transform3D(Basis(), Vector3(48, 40, 30)).looking_at(Vector3(0, 0, 2))
+	if OS.has_environment("NOHUD"): g.hud.visible = false; if K[0] == "hc" and g.vm: g.vm.visible = true
 	draw(true); for i in 14: await get_tree().process_frame
 	if K[0] == "tower" and K.size() > 4: for i in int(K[4]): await get_tree().process_frame

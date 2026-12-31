@@ -102,6 +102,7 @@ func sell(title: String, sub: String, h: Color, make: Callable, o := {}) -> void
 	s.shut()
 	if not ks.is_empty(): await Haul.take(w, ks)
 func take(r: Dictionary) -> bool:
+	if r.has("game"): Rigs.rec().games.append(r.game); UI.toast("%s: goes in the box at home" % r.t, UI.TEAL); return false
 	if r.has("gear"): G.s.inv[r.gear] = 1; UI.toast("Bought: " + str(r.t)); return false
 	if r.has("kit"): Pantry.kit().append(r.kit); UI.toast("%s: straight into the kitchen" % r.t, UI.TEAL); return false
 	if r.has("book"): var b: Array = G.s.get("books", []); b.append(r.book); G.s.books = b; UI.toast("New recipes for your kitchen", UI.TEAL); G.add_xp("cooking", 30); return false
@@ -114,7 +115,9 @@ func _good(g: Array) -> Dictionary: ## a line from Trades
 	if e.has("inv") and G.s.inv.has(e.inv): r.own = true
 	return r
 static func _kit(k: String, mul := 1.0) -> Dictionary: var q: Array = Pantry.KIT[k]; return {t = q[0], price = snappedf(q[1] * mul, .5), sub = q[3], m = q[2], kit = k, own = k in Pantry.kit(), tags = ["for the kitchen"]}
-static func _furn(k: String, mul := 1.0, note := "") -> Dictionary: return {t = DB.FURN[k][0], price = snappedf(DB.FURN[k][1] * mul, 1), sub = note, m = "f:" + k, furn = k, tags = Wares.ftags(k)}
+static func _furn(k: String, mul := 1.0, note := "") -> Dictionary: return {t = DB.FURN[k][0], price = snappedf(DB.FURN[k][1] * mul, 1), sub = Rigs.plays(k) + ("" if note == "" else ". " + note) if Rigs.BOX.has(k) else note, m = "f:" + k, furn = k, tags = Wares.ftags(k)}
+static func _disc(g: String, mul: float) -> Dictionary: ## a game in a box
+	var on: Array = Rigs.BOX.keys().filter(func(q): return g in Rigs.BOX[q].games).map(func(q): return str(Rigs.BOX[q].n)); return {t = Rigs.GAME[g][0], price = snappedf(Rigs.GAME[g][1] * mul, 1), sub = "For the %s. %s" % [" and the ".join(on), Rigs.GAME[g][2]], m = "box:" + g, game = g, own = Rigs.own(g), tags = on}
 static func _book(k: String) -> Dictionary: var q: Array = Pantry.BOOKS[k]; var n := Pantry.R.values().filter(func(r): return r[8] == k).size(); return {t = q[0], price = q[1], sub = q[3], m = q[2], book = k, own = k in G.s.get("books", []), tags = ["%d recipes" % n]}
 func _here(k: String) -> String: return str(w.in_place.get("name", k.capitalize()))
 func buy(k: String) -> void:
@@ -270,8 +273,8 @@ func at_door() -> bool:
 	return false
 
 # ---------------------------------------------------------------- big things for the house
-const STOCK := {white = [["ck_new", "wm_new", "td_new", "dw_new", "ff_new", "ff_us"], "Cookers, washers, fridges, and small things with plugs"], brown = [["tv_unit", "tvstage", "tv2", "hifi", "record", "console"], "Tellies, sound, and leads for all of it"], diy = [["shelf_cu", "ladders", "airer", "ironb", "coffee_c", "table_s", "lamp", "lamp_c", "shelf", "hoover"], "Flat-packed. The missing screw is extra"]}
-const USED := ["sofa", "sofa_3", "arm", "arm_w", "bean", "bed1", "bed2", "bed_iron", "coffee_w", "table", "table_s", "drawers", "wardrobe", "shelf", "tv1", "tv_unit", "record", "guitar", "desk", "rug", "rug_r", "lamp", "hallt", "trunk", "ck_new", "wm_new", "td_new", "ff_new", "sidet", "pouffe", "hoover"]
+const STOCK := {white = [["ck_new", "wm_new", "td_new", "dw_new", "ff_new", "ff_us"], "Cookers, washers, fridges, and small things with plugs"], brown = [["tv_unit", "tvstage", "tv2", "gb_pip", "gb_tide", "gb_loom", "hifi", "record", "console"], "Tellies, sound, and leads for all of it"], diy = [["shelf_cu", "ladders", "airer", "ironb", "coffee_c", "table_s", "lamp", "lamp_c", "shelf", "hoover"], "Flat-packed. The missing screw is extra"]}
+const USED := ["gb_pip", "gb_tide", "sofa", "sofa_3", "arm", "arm_w", "bean", "bed1", "bed2", "bed_iron", "coffee_w", "table", "table_s", "drawers", "wardrobe", "shelf", "tv1", "tv_unit", "record", "guitar", "desk", "rug", "rug_r", "lamp", "hallt", "trunk", "ck_new", "wm_new", "td_new", "ff_new", "sidet", "pouffe", "hoover"]
 const WORN := ["One owner, no pets", "Bit of a wobble", "Smells faintly of toast", "Scratch on the back, nobody will see", "Works, we plugged it in", "Barely used", "Older than you are", "Somebody loved this"]
 func goods(k: String) -> void:
 	if k == "furniture": await showroom(); return
@@ -286,11 +289,13 @@ func goods(k: String) -> void:
 			for i in 3: l.append(["k", ck.pop_at(r.randi() % ck.size()), .4, ""])
 			var bk: Array = Pantry.BOOKS.keys(); l.append(["b", bk[r.randi() % bk.size()], .3, ""])
 			for q in [["Jigsaw, one piece missing", 2.0, "jigsaw", {mins = 60, so = 1, e = 4}], ["Box of odds and ends", 6.0, "odds", {flip = 9}], ["Paperback, creased", 1.0, "book7", {mins = 60, e = 4, xp = {academics = 15}}], ["Somebody's old records", 4.0, "lp5", {flip = 7}]]: l.append(["g", q])
+		if k == "secondhand": for q in Rigs.GAME: if int(Rigs.GAME[q][1]) > 0 and r.randf() < .5: l.append(["d", q, r.randf_range(.35, .6)])
 		await sell(_here(k), "New in today. Gone tomorrow." if k == "secondhand" else "Every penny helps somebody.", UI.TEAL, func() -> Array:
 			var o := []
 			for q in l:
 				match q[0]:
 					"f": o.append(_furn(q[1], q[2], q[3]))
+					"d": var x := _disc(q[1], q[2]); x.sub = "Second-hand. " + x.sub; o.append(x)
 					"k": var x := _kit(q[1], q[2]); x.sub = "Second-hand. Washed, twice"; o.append(x)
 					"b": var x := _book(q[1]); x.price = snappedf(x.price * q[2], .5); x.sub = "A few gravy stains on the good pages"; o.append(x)
 					"g": o.append({t = q[1][0], price = q[1][1], sub = "", m = q[1][2], e = q[1][3]})
@@ -301,6 +306,7 @@ func goods(k: String) -> void:
 		var o: Array = (st[0] as Array).map(func(q): return _furn(q, 1.0, ""))
 		if Pantry.SOLD.has(k):
 			for q in Pantry.SOLD[k]: o.append(_kit(q))
+		if k == "brown": for q in Rigs.GAME: if int(Rigs.GAME[q][1]) > 0: o.append(_disc(q, 1.0))
 		if k == "brown": o.append({t = "Headphones", price = 45.0, sub = "The world goes quiet", m = "headphones", e = {inv = "headphones"}, own = G.s.inv.has("headphones")})
 		if k == "diy": o.append({t = DB.GEAR.crowbar[0], price = DB.GEAR.crowbar[1], sub = "For crates. Mostly crates", m = "crowbar", gear = "crowbar", own = G.s.inv.has("crowbar"), tags = ["to keep"]})
 		if k == "diy": o.append({t = "Toolbox", price = 32.0, sub = "Repairs go better with the right spanner", m = "toolbox", e = {inv = "toolbox"}, own = G.s.inv.has("toolbox")}); o.append({t = "Tin of paint", price = 18.0, sub = "Harbour blue. Goes on grey, dries blue", m = "paintt", e = {xp = {repair = 25}, mins = 40}})

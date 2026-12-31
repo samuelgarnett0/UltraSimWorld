@@ -98,6 +98,7 @@ def cog(c): [c.line([(50, 50), (50 + 42 * math.cos(a * math.pi / 4), 50 + 42 * m
 def pack2(c): c.arc(50, 22, 14, 180, 360, 8); c.box(20, 20, 80, 92, 16); c.box(30, 52, 70, 80, 5, 0); c.box(36, 58, 64, 74, 2); return c.box(34, 32, 66, 39, 3, 0)
 def flag(c): c.line([(22, 10), (22, 92)], 9); c.poly([(28, 12), (88, 22), (66, 38), (86, 56), (28, 58)], 255, 2); return c
 def star(c): return c.poly([(50 + (44 if i % 2 == 0 else 19) * math.sin(i * math.pi / 5), 54 - (44 if i % 2 == 0 else 19) * math.cos(i * math.pi / 5)) for i in range(10)], 255, 2)
+def joypad(c): c.poly([(27, 32), (73, 32), (88, 52), (90, 74), (80, 80), (66, 66), (34, 66), (20, 80), (10, 74), (12, 52)], 255, 5); c.line([(24, 48), (40, 48)], 6, 0); c.line([(32, 40), (32, 56)], 6, 0); c.dot(62, 52, 4.4, 0); c.dot(73, 44, 4.4, 0); c.dot(73, 58, 0.1, 0); return c
 def laptop(c): c.box(16, 18, 84, 68, 6); c.box(24, 26, 76, 60, 2, 0); c.line([(40, 34), (32, 43), (40, 52)], 5); c.line([(60, 34), (68, 43), (60, 52)], 5); return c.box(4, 74, 96, 86, 5)
 def bagshop(c): c.arc(50, 34, 16, 180, 360, 8); c.box(16, 32, 84, 92, 8); return c.poly([(42, 48), (42, 78), (68, 63)], 0, 2)
 def sun(c): [c.line([(50 + 32 * math.cos(a * math.pi / 4), 50 + 32 * math.sin(a * math.pi / 4)), (50 + 42 * math.cos(a * math.pi / 4), 50 + 42 * math.sin(a * math.pi / 4))], 9) for a in range(8)]; return c.dot(50, 50, 23)
@@ -115,7 +116,7 @@ F = {
  'map': mapi, 'person': person, 'people': people2, 'cog': cog, 'pack': pack2, 'flag': flag, 'star': star, 'laptop': laptop, 'store': bagshop, 'today': sun, 'worm': worm,
  'bolt': lambda c: c.poly([(58, 4), (18, 56), (46, 56), (38, 96), (82, 40), (54, 40)], 255, 2), 'batt': lambda c: c.box(8, 28, 84, 72, 8).box(16, 36, 76, 64, 3, 0).box(84, 40, 94, 60, 3).box(20, 40, 58, 60, 2), 'tent': lambda c: c.poly([(50, 12), (96, 86), (4, 86)], 255, 2).poly([(50, 40), (66, 86), (34, 86)], 0, 1).line([(50, 14), (42, 4)], 5).line([(50, 14), (58, 4)], 5),
  'mic': lambda c: c.line([(20, 84), (54, 50)], 13).dot(66, 36, 22).line([(47, 40), (62, 55)], 5, 0), 'laugh': lambda c: c.dot(50, 50, 44).arc(33, 42, 8, 180, 360, 6, 0).arc(67, 42, 8, 180, 360, 6, 0).poly([(26, 56), (74, 56), (66, 74), (50, 80), (34, 74)], 0, 2),
- 'hands': lambda c: c.figure((50, 24), [(50, 42), (50, 68)], [], [[(50, 44), (28, 44), (22, 16)], [(50, 44), (72, 44), (78, 16)], [(50, 68), (40, 96)], [(50, 68), (60, 96)]]),
+ 'hands': lambda c: c.figure((50, 24), [(50, 42), (50, 68)], [], [[(50, 44), (28, 44), (22, 16)], [(50, 44), (72, 44), (78, 16)], [(50, 68), (40, 96)], [(50, 68), (60, 96)]]), 'pad': joypad,
 }
 S = 128; cols = 8; rows = -(-len(F) // cols); sheet = Image.new('L', (cols * S, rows * S), 0)
 for i, (n, f) in enumerate(F.items()):

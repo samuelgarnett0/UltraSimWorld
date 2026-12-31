@@ -133,6 +133,7 @@ static func ctx(w: World) -> Array:
 	elif k == "guitar": o.append(["PRACTISE FOR AN HOUR", "dotune", null, UI.ACID])
 	else:
 		if has(w, ["tv1", "tv2", "tv_unit", "tvstage"]) and (w.in_home != -1 or not has(w, ["tv1"]) or int(G.s.flags.get("telly", 0)) > 0): o.append(["WATCH TELLY", "dorelax", "telly", UI.ACID])
+		for q in Rigs.BOX: if w.in_home != -1 and has(w, [q]): o.append(["PLAY THE " + str(Rigs.BOX[q].n), "relax", q, UI.PAPER])
 		o.append(["PUT YOUR FEET UP FOR AN HOUR", "dorelax", "", UI.ACID if o.is_empty() else UI.PAPER])
 		if k == "lie": o.append(["HAVE A NAP", "dorelax", "nap", UI.PAPER]); o.append(["SIT UP", "dosit", null, UI.PAPER])
 		elif can_lie(): o.append(["LIE DOWN", "dolie", null, UI.PAPER])
