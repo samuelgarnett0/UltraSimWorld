@@ -1303,3 +1303,12 @@ func s_career(w: World) -> void: # KEY: ladder|jobs|ask|side|wear|trouble,job,ra
 		"side": Career.choose()
 		"wear": Outfit.put("work"); await w.go_in(DB.CAREERS[k[1]].place, w.town.places[DB.CAREERS[k[1]].place]); var p: Dictionary = w.inside.pts.filter(func(q): return q.act == "work:" + k[1])[0]; w.player.global_position = w.inside.global_position + p.pos if w.inside.global_position.distance_to(w.player.global_position) < 40.0 else w.player.global_position
 	await get_tree().create_timer(2.5).timeout
+func s_backroom(w: World) -> void: # KEY: place,out|in|open|menu|night|cams
+	await street(w); var k := OS.get_environment("KEY").split(","); w.live = true; G.s.min = 780.0 if k[1] != "night" else 1410.0; var pl: Dictionary = w.town.places[k[0]] if w.town.places.has(k[0]) else w.town.shops.filter(func(q): return q.k == k[0])[0]
+	await w.go_in(k[0], pl, 0, -1, k[1] == "night"); var B: Backroom = w.inside.back; if B == null: return
+	if k[1] == "night": w.burgle = {t = 50.0, max = 62.0, tier = 2, got = 0, alarm = true, id = -1, why = "alarm"}
+	if k[1] == "cams": w.player.global_position = World.IN + Vector3(B.cam_at().x, 0, B.cam_at().z); w.player.rotation.y = 0.0; w.cam_yaw = 0.0; await get_tree().create_timer(2.5).timeout; return
+	w.player.global_position = World.IN + (B.pt_out.pos + Vector3(0, 0, .3) if k[1] in ["out", "menu", "open"] else Vector3(B.r.get_center().x, 0, B.r.get_center().y + .3)); w.player.rotation.y = 0.0; w.cam_yaw = 0.0
+	if k[1] in ["open"]: B.swing(true)
+	if k[1] == "menu": B._menu(w.inside.people[0])
+	await get_tree().create_timer(2.5).timeout

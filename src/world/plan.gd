@@ -425,7 +425,8 @@ func _walkable(l := []) -> bool:
 	reach = g; gx = nx
 	for R in rooms: # a decent share of every room has to be reachable
 		var n := 0; var rr: Rect2 = R.r
-		for z in range(int((rr.position.y - o.y) / c), mini(nz, int((rr.end.y - o.y) / c))): for x in range(int((rr.position.x - o.x) / c), mini(nx, int((rr.end.x - o.x) / c))): if g[z * nx + x] == 2: n += 1
+		if rr.position.y >= o.y - .01: for z in range(int((rr.position.y - o.y) / c), mini(nz, int((rr.end.y - o.y) / c))): for x in range(int((rr.position.x - o.x) / c), mini(nx, int((rr.end.x - o.x) / c))): if g[z * nx + x] == 2: n += 1
+		if rr.position.y < o.y - .01: continue # behind the shop
 		if n * c * c < minf(1.1, rr.get_area() * .12): stuck = rooms.find(R); return false
 	return true
 var reach := PackedByteArray(); var gx := 0; var stuck := 0

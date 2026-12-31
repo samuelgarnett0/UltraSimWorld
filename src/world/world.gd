@@ -593,6 +593,7 @@ func go_out(win := false) -> void:
 	if sl.is_empty() and (inside.front == null or inside.front.rotation.y > -.01): Au.play("door")
 	if in_key == "home" and in_home == -2 and G.stars() <= 0: Lobby.top = true; await go_in("lobby", town.places.flat); return # out of the flat is the landing, not the street
 	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); if win and burgle.has("id"): var bb: Dictionary = town.buildings[int(burgle.id)]; p = bb.back.win; o = -bb.out
+	if inside.back: inside.back.left()
 	_drop_inside(); _away(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2; hunt.came_out(p, in_place.pos, in_place.get("out", o), win)
 	if my_car: my_car.visible = true
 	fill_streets()
@@ -696,7 +697,9 @@ func _context() -> void:
 				elif k == "clock": gate.append(["BURGER VAN PITCH", "biz:van", pl, UI.PAPER])
 				elif Sights.AT.has(k): gate.append([Sights.AT[k][0], "sight:" + k, pl, UI.ACID, pl.name + "  ·  " + Sights.when(k)])
 				elif open_now(k, pl): gate.append(["ENTER", "enter:" + k, pl, UI.ACID, pl.name + "  ·  " + hours(k, pl)])
-				else: gate.append(["SHUT", "shut", pl, UI.MUTE, pl.name + "  ·  " + hours(k, pl).trim_prefix("Shut. ")])
+				else:
+					gate.append(["SHUT", "shut", pl, UI.MUTE, pl.name + "  ·  " + hours(k, pl).trim_prefix("Shut. ")])
+					if Backroom.can(k, pl): gate.append(["BREAK IN", "shopbreak:" + k, pl, UI.CORAL])
 		o = gate + o if aim.on == null or aim.on is Aim.Spot or not aim.by_hand else o + gate # a door you are standing at comes first, unless somebody has been chosen
 		if shift and not player.sneaking:
 			o = o.filter(func(e): return not str(e[1]).begins_with("enter")); o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID, "Your shift ends at 18:00"]); o.append(["VIEW HOUSING", "bedsits", null, UI.PAPER]); o.append(["SHIFT LOG", "shiftlog", null, UI.PAPER])

@@ -94,7 +94,7 @@ static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.det
 static func foot(k: String) -> Vector2: return Plan.foot(k)
 
 func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
-	key = k; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png"))
+	key = k; robbing = burgle; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png"))
 	whose = who
 	if k == "home": _home(tier, lay, burgle, who)
 	else: _shop(k); crowd = Crowd.make(self)
@@ -147,13 +147,20 @@ func _regulars(k: String, l: Array) -> Array:
 
 func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Array, hang: Array) -> void:
 	var hw := size * .5; plan = Plan.new(); plan.size = size; var R := plan._room(k, Rect2(-hw, size)); R.ext = [true, true, true, true]; plan.rooms = [R]; R.gaps[2].append([-.62, .62]); _floor(R.r, D[1])
+	if robbing: ppl.clear()
+	var bs := Backroom.site(self, k, fur, points, wins, hang); var bh := []
+	if not bs.is_empty():
+		var B := plan._room("back", bs.r); B.ext = [true, true, false, true]; plan.rooms.append(B); plan._door(0, 1, Plan.N, bs.t, -hw.y); R.ext[0] = false; _floor(B.r, [25, "8d9298", "7c8187"]); var bd := Backroom.dress(k, bs, hash([k, at])); fur.append_array(bd[0]); bh = bd[1]
+		for s in 4: _side(1, B, s, [0, "c9cdc6", "000000"])
 	for s in 4: _side(0, R, s, D[0])
 	for s: float in [-1.0, 1.0]: if hw.x > 3.4: plan.win.append([0, 2, "shopwin", s * minf(hw.x * .5 + .5, 4.4)])
 	for q in wins: plan.win.append([0, q[0], "window_f" if k in ["library", "bank", "law"] else "window_b", float(q[1])])
 	for q in hang: plan.hang.append([0, q[0], q[2], float(q[1])])
 	var nx := maxi(1, int(size.x / 4.2)); var nz := maxi(1, int(size.y / 4.2))
 	if D[3] != "": for i in nx: for j in nz: fur.append([D[3], -hw.x + (i + .5) * size.x / nx, -hw.y + (j + .5) * size.y / nz, 0])
+	for q in bh: plan.hang.append([1, q[1], q[0], bs.r.position.y + 1.7])
 	layout = fur; _boxes(); _things(false); _hangings(G.is_night()); Round.dress(self)
+	if not bs.is_empty(): back = Backroom.new(); back.setup(self, k, bs); add_child(back)
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
 	if k == "costless" and at > 0: pts = pts.filter(func(q): return q.act != "work:retail") # his job is at the other one
 	if k == "costless": _aisles()
@@ -255,6 +262,7 @@ func swing(open: bool, secs := .34) -> void:
 	var tw := front.create_tween(); tw.tween_property(front, "rotation:y", -1.45 if open else 0.0, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN); await tw.finished
 	if not open and is_inside_tree(): Au.play("door", .82, -8)
 var crowd: Crowd
+var back: Backroom ## the staff room behind the shop, if there is one
 var shut := false # came in by the window: the front door stays shut
 ## The window he can get in and out by, and the floor under it: {p, n, stand, room}. Looks out of the back if there is a choice.
 func sill() -> Dictionary:
@@ -278,6 +286,13 @@ func sill() -> Dictionary:
 			var c := p + n * (j * .18) + n.cross(Vector3.UP) * (i * .18); if room_at(c) != q[0] or not plan.can_stand(Vector2(c.x, c.z)): continue
 			var sc := c.distance_to(p); if sc < bs: bs = sc; o = {p = p, n = n, stand = c, room = q[0]}
 	return o
+## However hard he's pushed, he stays inside the walls: the shop's, or the back room's, or the doorway between them
+func keep(p: Vector3) -> Vector3:
+	var h := size * .5 - Vector2.ONE * .2
+	if back and p.z < -h.y:
+		if absf(p.x - back.t) < .36 and p.z > back.r.end.y - .3: return p
+		if p.z < back.r.end.y - .02: return Vector3(clampf(p.x, back.r.position.x + .2, back.r.end.x - .2), p.y, clampf(p.z, back.r.position.y + .2, back.r.end.y - .2))
+	return Vector3(clampf(p.x, -h.x, h.x), p.y, clampf(p.z, -h.y, h.y))
 func at_door(p: Vector3, v: Vector3) -> bool: return not shut and absf(p.x) < .62 and p.z > size.y * .5 - .60 and v.z > .25 # walking into it
 
 func _boxes() -> void:

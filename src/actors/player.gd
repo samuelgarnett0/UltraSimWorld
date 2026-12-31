@@ -55,7 +55,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 		var g := Town.height(global_position.x, global_position.z)
 		if global_position.y <= g + (.12 if vy <= 0 else 0.0): global_position.y = lerpf(global_position.y, g, 1.0 - exp(-dt * 22)) if global_position.y > g - .4 else g; grounded = true; vy = 0.0
 	else: # whatever happens, he stays in the room
-		var hs := w.inside.size * .5 - Vector2.ONE * .2; var was := global_position; global_position.x = clampf(global_position.x, w.IN.x - hs.x, w.IN.x + hs.x); global_position.z = clampf(global_position.z, w.IN.z - hs.y, w.IN.z + hs.y)
+		var was := global_position; global_position = w.IN + w.inside.keep(was - w.IN)
 		if global_position.y < w.IN.y - .3: global_position.y = w.IN.y; vy = 0.0
 		if global_position.distance_to(was) > .02: caught += 1; if caught < 3 and OS.has_environment("DBG"): print("LOG caught ", w.in_key, " ", was - w.IN, " -> ", global_position - w.IN, " half ", w.inside.size * .5, " busy ", w.busyact)
 	if air and grounded and fell > 3.0: h.flex.land(fell); Au.play("step", .7, -4 + fell)

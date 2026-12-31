@@ -4,7 +4,7 @@ extends Node
 ## word, queue, pay and leave, and somebody else comes in. Floor staff fill shelves; whoever is behind the counter turns to see to things.
 class Who:
 	var h: Human; var st := "do"; var t := 0.0; var job := {}; var path := PackedVector2Array(); var left := 3; var wait := 0.0; var worker := false; var clerk := false; var box: CollisionShape3D; var pace := 1.1; var gait := "walk"
-	var home := Vector3.ZERO; var turn := 0.0; var tap := 0.0; var got := 0; var till := -1; var spot := -1; var with: Who; var said := false; var line := 0.0
+	var home := Vector3.ZERO; var turn := 0.0; var tap := 0.0; var got := 0; var till := -1; var spot := -1; var with: Who; var said := false; var line := 0.0; var lure := 0.0; var lure_do := ""; var lure_rot := 0.0
 var I: Interior; var w: World; var g: Raid; var all: Array[Who] = []; var jobs := []; var tills := []; var free := PackedVector2Array(); var r := RandomNumberGenerator.new(); var still := false; var door_t := 0.0; var open := false; var paid := 0; var trips := 0
 const SHELF := ["aisle", "shelfr", "fridge", "drinkf", "gond", "stand", "dumpbin", "magrack", "rail", "shelf_t", "vapecab", "bookw", "shelf_bk", "pawncase", "salebin", "paintst", "icebox", "shelf_cu", "cabinet_g", "recbin", "vegstall", "curios", "rockstand", "newsr", "shoes", "crates_b", "flowers", "bakery", "cardcat"]
 const PLAY := ["slotm", "arcade", "claw", "pinball", "quizm", "changem", "juke", "vending", "cooler", "selfco", "bacct"]
@@ -81,9 +81,24 @@ func _process(dt: float) -> void:
 	still = false; if door_t > 0.0: door_t -= dt; if door_t <= 0.0 and open: open = false; I.swing(false, .4)
 	for q in all:
 		if not is_instance_valid(q.h): continue
-		if q.clerk: _clerk(q, dt)
+		if q.lure > 0.0: _lured(q, dt)
+		elif q.clerk: _clerk(q, dt)
 		else: _one(q, dt)
 		if q.box and q.box.position.distance_squared_to(q.h.position + Vector3(0, .9, 0)) > .0004: q.box.position = q.h.position + Vector3(0, .9, 0)
+## Somebody has given them something else to look at. When it's over they go back to what they were doing
+func _lured(q: Who, dt: float) -> void:
+	q.lure -= dt
+	if q.lure <= 0.0:
+		q.lure = 0.0; q.h.hold(""); q.job = {}; q.path = g.way(q.h.position, q.home) if q.h.position.distance_to(q.home) > .4 else PackedVector2Array()
+		if q.path.is_empty(): _now(q, "do", 6.0); q.h.play("idle")
+		else: _now(q, "back"); if not q.clerk: q.job = {k = "stand", at = q.home, rot = q.turn}; _now(q, "walk")
+		return
+	if not q.path.is_empty() and not _walk(q, dt): return
+	q.h.rotation.y = lerp_angle(q.h.rotation.y, q.lure_rot, 1.0 - exp(-dt * 7.0)); var want: String = {look = "browse", lift = "lift", phone = "phone"}.get(q.lure_do, "idle")
+	if q.h.cur != want: q.h.play(want); q.h.hold("phone" if want == "phone" else "")
+func spot_near(p: Vector3) -> Vector3: ## the nearest bit of floor somebody can stand on
+	var b := Vector3.INF; for f in free: var c := Vector3(f.x, 0, f.y); if b == Vector3.INF or c.distance_to(p) < b.distance_to(p): b = c
+	return b
 func here(q: Who) -> bool: return q.h.visible
 func _taken(p: Vector3, me: Who, gap := .72) -> bool:
 	for q in all: if q != me and here(q) and ((q.job.has("at") and (q.job.at as Vector3).distance_to(p) < gap) or q.h.position.distance_to(p) < gap): return true
@@ -222,6 +237,9 @@ func _clerk(q: Who, dt: float) -> void:
 	q.t -= dt; var T = null; for e in tills: if e.h == q.h: T = e
 	var wanted: bool = T != null and (T.q.size() > 0 or _body(T.line[0], q))
 	if wanted and q.st != "do": _now(q, "do", r.randf_range(4.0, 9.0)); q.job = {}
+	if q.st == "back":
+		if not _walk(q, dt): return
+		_now(q, "do", 6.0)
 	if q.st == "do":
 		q.h.rotation.y = lerp_angle(q.h.rotation.y, q.turn, 1.0 - exp(-dt * 6.0)); var d := q.home - q.h.position; d.y = 0.0
 		if d.length() > .03: q.h.position += d.normalized() * minf(d.length(), .7 * dt); q.h.go(.7, q.gait); return

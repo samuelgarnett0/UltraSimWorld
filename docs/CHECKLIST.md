@@ -15,7 +15,7 @@
 - [ ] 500+ named, none alike, saved by seed · [ ] police are named people with homes and shifts · [ ] uniforms on shift, own clothes off · [ ] stories, families, routines · [ ] faces and expressions · [~] conversations that react and never assume a past · [ ] local reputation and gossip
 ## 6 World and shops
 - [x] Flats: lobby and staircase · [ ] country lanes, alleyways, bridges, underground, roundabouts, Weymouth layout
-- [ ] Only chains repeat · [x] somebody always on the till · [ ] supermarket layout · [ ] back rooms, offices, upstairs · [ ] distractions · [ ] open doors and windows look open · [x] gardens: they notice; not in two places at once
+- [ ] Only chains repeat · [x] somebody always on the till · [ ] supermarket layout · [x] back rooms and offices in nearly every shop, break-ins after hours · [ ] shop upstairs and cellars · [x] distractions · [ ] open doors and windows look open · [x] gardens: they notice; not in two places at once
 - [x] Shampoo is not food · [ ] baskets, carrying, stealing anywhere · [x] shopping bags · [x] muggings · [ ] weather matters · [x] timetables · [ ] bookmaker, launderette, pawn shop, car boot sale
 ## 7 Crime
 - [ ] Easier tutorial, obvious fences · [x] face coverings · [x] police travel, climb, follow indoors, fair chases · [ ] dirty money loop

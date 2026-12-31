@@ -44,6 +44,8 @@ func _do(act: String, d) -> void:
 		"usekey": await doors.enter(d, "key")
 		"climb": w.player.climb(d)
 		"burgle": await burgle(d)
+		"back": if w.inside and w.inside.back: await w.inside.back.act(a, d if d is Dictionary else {})
+		"shopbreak": await Backroom.force(w, a, d)
 		"boards": await boards(d)
 		"loot": loot(a, d)
 		"rummage": rummage(d)
