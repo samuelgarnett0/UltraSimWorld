@@ -2222,3 +2222,33 @@ func t_foot() -> void: # real football at the Rec: a kickabout, his own controls
 	ok(int(m.n) == c0 + 2, "foot: two played", [m.trust, m.fans]); Pro.sign_(k, 3, "boss"); m = Pro.me(k); var d := 0
 	for i in 10: var r := League.next(k); G.s.day = League.when(k, r) / 1440; G.s.min = float(League.when(k, r) % 1440 - 20); UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; await Pro.take_charge(w, k, r); if Pro.got(k): var q := League.result(k, r, Pro.fixture(k, r, 3)[0]); d += int(q.h == q.a)
 	ok(true, "foot: ten in charge", [Pro.me(k).get("w", -1), d]); Pro.tests = {}
+func t_footbal() -> void: # is a match fair with somebody ordinary on the stick? BOT: idle | fair
+	await street(); var bot := OS.get_environment("BOT") if OS.has_environment("BOT") else "fair"; var pt := OS.get_environment("POS") if OS.has_environment("POS") else "f"; G.s.foot_pos = pt; G.s.xp.football = G.xp_for(20); G.s.needs.energy = 90.0; var tot := [0, 0, 0, 0, 0, 0.0]; var R0 := RandomNumberGenerator.new(); w.place(Grounds.C + Vector3(14, .1, -26))
+	for i in 8:
+		var gd := Gameday.new(); var done := [false]; var f := func(): await Vg.boot(gd, {foe = 3, skill = .5, ours = .5, mates = []}); done[0] = true
+		f.call(); await get_tree().process_frame; var n := 0; var m: Pitch.P = gd.g.me; var hold_ := 0; var sh := [0, 0]
+		if bot == "auto": gd.g.human = -1; gd.g.locked = false
+		if bot == "swap": gd.g.human = -1; gd.g.locked = false; for q: Pitch.P in gd.g.T[0]: if q == m: for a in ["pac", "pas", "sho", "dri", "def"]: q.set(a, 64.0)
+		while gd.phase == "play" and n < 9000:
+			n += 1
+			if bot == "fair":
+				var h := gd._has(); var fw := Vector3(gd.g.D(0), 0, 0); var g1 := gd.g.goal(1); var go := Vector3.ZERO
+				if h == 2:
+					hold_ += 1; go = (g1 - m.pos).normalized(); var near := 99.0; var nq: Pitch.P = null
+					for q: Pitch.P in gd.g.T[1]: var x := Pitch.flat(q.pos, m.pos); if x < near and q.role != "k": near = x; nq = q
+					if nq and near < 5.0: var aw := m.pos - nq.pos; aw.y = 0; go = (go + aw.normalized() * .7).normalized()
+					go *= 3.0
+					if Pitch.flat(g1, m.pos) < 17.0 and hold_ > 5: gd.down("s"); gd.up("s", Vector2.ZERO, .3)
+					elif near < 3.0 and hold_ > 8:
+						var bq: Pitch.P = null; var bs := -99.0
+						for q: Pitch.P in gd.g.T[0]: if q != m and q.role != "k": var sc: float = gd.g.up(0, q.pos) * 5.0 - gd.g._near(q.pos, 1, 5.0) * 1.2 - gd.g._shut(m.pos, q.pos, 0) * 1.5 + R0.randf(); if sc > bs: bs = sc; bq = q
+						var pd := bq.pos - m.pos; go = pd; gd.stick = Vector2(pd.x, pd.z).normalized().rotated(gd.yaw); gd.g.ctl.stick = Vector2(pd.x, pd.z).normalized(); gd.down("p"); gd.up("p", Vector2.ZERO, .1); hold_ = 0
+				elif h == 1: hold_ = 0; go = m.to - m.pos; if n % 90 == 0: gd.down("p"); gd.up("p", Vector2.ZERO, .1)
+				else:
+					hold_ = 0; go = m.to - m.pos; var dd := Pitch.flat(gd.g.bp, m.pos); if dd < 9.0: go = gd.g.bp - m.pos
+					if dd < 1.7 and n % 15 == 0: gd.down("s"); gd.up("s", Vector2.ZERO, .1)
+				gd.held = {run = [0, Vector2.ZERO, Vector2.ZERO, 0.0]} if go.length() > 8.0 and m.stam > 30.0 else {}
+				go.y = 0; var v := Vector2(go.x, go.z); gd.stick = (v.normalized() if v.length() > 1.0 else Vector2.ZERO).rotated(gd.yaw)
+			gd.tick(1.0 / 30.0); if n % 200 == 0: await get_tree().process_frame
+		tot[0] += gd.g.score[0]; tot[1] += gd.g.score[1]; tot[2 if gd.g.score[0] > gd.g.score[1] else (3 if gd.g.score[0] == gd.g.score[1] else 4)] += 1; gd.g.rates(); gd.res = {win = gd.g.winner(), best = m}; tot[5] += m.rate / 8.0; print("LOG ", bot, " ", gd.g.score, " his ", m.g, " a ", m.a, " passes ", m.pc, "/", m.pt, " rate ", m.rate, " shots ", gd.g.stat[0].sh, "-", gd.g.stat[1].sh, " on ", gd.g.stat[0].on, "-", gd.g.stat[1].on, " poss ", gd.g.poss.map(func(v): return int(v))); gd._after(); var z := 0; while not done[0] and z < 99: z += 1; await get_tree().process_frame
+	print("LOG total for/against w/d/l marks ", tot); ok(true, "done")

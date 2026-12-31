@@ -6,6 +6,7 @@ const TEAMS := [["Weymouth Anchors", "WEY", ["1f8f9c", "f2f5f7", "f2f5f7", "1f8f
 	["Lyme Fossils", "LYM", ["c9b48c", "5a4632", "5a4632", "c9b48c", 2]], ["Bournemouth Pines", "BOU", ["b3262e", "1b1c21", "1b1c21", "b3262e", 3]], ["Wareham Walls", "WAR", ["a8502f", "f2e6d0", "f2e6d0", "a8502f", 0]], ["Blandford Bells", "BLA", ["e8c23a", "2f4f8a", "2f4f8a", "e8c23a", 0]], ["Sherborne Abbey", "SHE", ["f2f2ee", "8a2a3a", "8a2a3a", "f2f2ee", 0]], ["Southampton Cranes", "SOU", ["d8323a", "f2f5f7", "1b1c21", "f2f5f7", 3]]]
 const POS := {f = ["UP FRONT", "Goals. Glory. Getting shouted at for not passing", 6], m = ["IN THE MIDDLE", "Everything goes through you, including the blame", 4], w = ["OUT WIDE", "Chalk on your boots and a long way to run", 5], d = ["AT THE BACK", "Nobody notices till you're not there", 1]}
 const BIBS := [["f0a02a", "2a2d33", "2a2d33", "f2f2ee", 0], ["8fd84a", "2a2d33", "2a2d33", "f2f2ee", 0]]
+static var EASE_ := float(OS.get_environment("EZ")) if OS.has_environment("EZ") else .20 # one person on a phone is not worth one of them, so the rest of his side quietly make it up
 var yaw := 0.0; var wide := false; var rail := []; var fan_mm: MultiMeshInstance3D; var was_call := false
 static func pos_() -> String: return str(G.s.get("foot_pos", "f"))
 static func him(r := 0.0) -> Dictionary: ## what he brings to it, out of what he's really like
@@ -25,12 +26,12 @@ func _stage() -> void: # the real ground, seen through this screen's own camera
 	cam.environment = null; cam.far = 500.0; vp.own_world_3d = false; vp.world_3d = w.get_world_3d()
 func _light() -> void: pass
 func kick_off() -> void:
-	stage = Node3D.new(); vp.add_child(stage); stage.position = Grounds.C + Vector3(0, .034, 0); phase = "play"; modal = false; R.randomize(); g = Pitch.new(); g.R.randomize(); g.small(7); g.dur = mins; g.human = 0; g.locked = true; g.skill = [clampf(o.get("ours", sk), .05, 1.0), sk]
+	stage = Node3D.new(); vp.add_child(stage); stage.position = Grounds.C + Vector3(0, .034, 0); phase = "play"; modal = false; R.randomize(); g = Pitch.new(); g.R.randomize(); g.small(7); g.dur = mins; g.human = 0; g.locked = true; var ez: float = 0.0 if o.get("auto", false) else EASE_; g.skill = [clampf(float(o.get("ours", sk)) + ez, .05, 1.0), clampf(sk - ez, .02, 1.0)]
 	var F: Array = Pitch.FORM["2-3-1"]; var at_: int = POS[pos_()][2]; var used := {}; var mt: Array = o.get("mates", []).duplicate(); var a := []; var b_ := []; var N := [1, 2, 5, 7, 8, 11, 9]
 	for i in 7:
-		var ro: String = "k" if i == 0 else F[i - 1][2]; var e := TcData.person(R, ro, 44.0 + 40.0 * sk + R.randf_range(-4, 4), used); e.num = N[i]; b_.append(e)
+		var ro: String = "k" if i == 0 else F[i - 1][2]; var e := TcData.person(R, ro, 44.0 + 40.0 * (sk - ez) + R.randf_range(-4, 4), used); e.num = N[i]; b_.append(e)
 		if i == at_: a.append(him()); continue
-		var m: Dictionary = mt.pop_front() if not mt.is_empty() else {}; var x := TcData.person(R, ro, 44.0 + 40.0 * float(m.get("sk", o.get("ours", sk))) + R.randf_range(-3, 3), used); if not m.is_empty(): x.nm = m.n
+		var m: Dictionary = mt.pop_front() if not mt.is_empty() else {}; var x := TcData.person(R, ro, 44.0 + 40.0 * (float(m.get("sk", o.get("ours", sk))) + ez) + R.randf_range(-3, 3), used); if not m.is_empty(): x.nm = m.n
 		x.num = N[i]; a.append(x)
 	g.team(0, a, "2-3-1"); g.team(1, b_, "2-3-1"); g.me = g.T[0][at_]; kits = [TcData.kit("me"), TcData.kit("foe", false, 1)]; if TcData.clash(kits[0], kits[1]): kits[1] = {a = "f2f2ee", b = kits[1].b, c = kits[1].b, s = "f2f2ee", pat = 0, size = 14.0, k = TcData.KEEP[1]}
 	g.start(R.randi() % 2); if o.get("auto", false): g.human = -1; g.locked = false
@@ -83,6 +84,12 @@ func tick(d: float) -> void:
 		if st.joy > .9 and q.cur != "cheer" and i % 2 == 0: q.play("cheer")
 		elif st.joy < .3 and q.cur == "cheer": q.play("stand_a")
 var _drift := Vector2.ZERO
+func paint(c: Control) -> void:
+	if phase == "play" and g and g.me and g.phase == "play" and st.play < 0.0 and _has() < 2 and G.lvl("football") < 40: # a faint cross on the grass: a good one would be standing there
+		var to: Vector3 = g.me.to
+		if Pitch.flat(to, g.me.pos) > 2.5 and seen(to):
+			var a := at(to + Vector3(-.4, .05, -.4)); var b_ := at(to + Vector3(.4, .05, .4)); var e := at(to + Vector3(.4, .05, -.4)); var f := at(to + Vector3(-.4, .05, .4)); var col := Color(UI.ACID, .55); c.draw_line(a, b_, col, 4.0 * K(), true); c.draw_line(e, f, col, 4.0 * K(), true)
+	super(c)
 func at(v: Vector3) -> Vector2: return super(v + stage.position)
 func seen(v: Vector3) -> bool: return super(v + stage.position)
 func pauses() -> Array: return [["CAMERA: " + ("FROM THE STAND" if wide else "BEHIND YOU"), func(): wide = not wide; G.s.foot_wide = wide; made.erase("cp"); say("FROM THE STAND" if wide else "BEHIND YOU", UI.ACID, 1.0)]] if g and phase == "play" else []

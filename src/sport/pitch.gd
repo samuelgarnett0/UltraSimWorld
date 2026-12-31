@@ -142,7 +142,10 @@ func cmd(k: String, pow_ := .5, aim := Vector2.ZERO) -> void: ## the person play
 		return
 	if phase != "play" or p.st != "": return
 	if k in ["pass", "thru", "lob", "shoot"]:
-		if own == p: _swing(p, k, a.normalized(), pow_)
+		if own == p:
+			_swing(p, k, a.normalized(), pow_)
+			if k == "shoot" and aim.length() < .2 and not p.kick.is_empty() and p.kick.k == k: # just a tap: he picks a corner himself, the stick only has to lean
+				var kp := keeper(1 - p.side); var sd: float = signf(a.z) if absf(a.z) > .55 else (-1.0 if kp.pos.z > 0.0 else 1.0); p.kick.z = (gw - .5) * sd * (1.0 if R.randf() < .55 + p.sho * .0042 else R.randf_range(-.5, .8)); p.kick.p = maxf(p.kick.p, clampf(.30 + flat(p.pos, goal(1 - p.side)) * .021, .3, .85))
 		elif own == null or own.side != p.side: p.want = {k = k, a = a.normalized(), p = pow_, t = .8} # first time, when it gets here
 		return
 	match k:
@@ -436,12 +439,12 @@ func _minds(d: float) -> void:
 			if p.off or p.st in ["down", "slide", "dive", "beat"]: continue
 			var sp := top(p, true) * .93; p.it = 9.0; for j in path.size(): var q: Vector3 = path[j]; if q.y < 2.0 and flat(q, p.pos) < sp * j * .1 + .5: p.it = j * .1; break
 			if p.role == "k" and not inbox(p.side, path[mini(int(p.it * 10), path.size() - 1)], 1.0): p.it += 1.2
-			if p.it < ct[p.side] and not (p in offs): ct[p.side] = p.it; chase[p.side] = p
+			if p.it < ct[p.side] and not (p in offs) and not (locked and human >= 0 and p == me and hot.get("to") != p): ct[p.side] = p.it; chase[p.side] = p
 	var pr := [null, null]; var pd := [1e9, 1e9]; var cv := [null, null]; var cd := [1e9, 1e9]
 	if own:
 		var s := 1 - own.side; var g := goal(s)
 		for p: P in T[s]:
-			if p.role == "k" or p.off or p.st == "down": continue
+			if p.role == "k" or p.off or p.st == "down" or (locked and human >= 0 and p == me): continue # the others never leave a job to him: he might be admiring the view
 			var l := flat(p.pos, bp) + (3.0 if flat(p.pos, g) > flat(bp, g) + 1.0 else 0.0)
 			if l < pd[s]: cd[s] = pd[s]; cv[s] = pr[s]; pd[s] = l; pr[s] = p
 			elif l < cd[s]: cd[s] = l; cv[s] = p
@@ -449,6 +452,8 @@ func _minds(d: float) -> void:
 		if p.off or p.st != "": continue
 		if p == me and human >= 0:
 			if hot.get("to") == p and own == null: p.to = path[mini(int(p.it * 10) , path.size() - 1)]
+			elif locked and own != p and p.next <= 0.0: # where a good one would be standing
+				p.next = .3; _place(p); if own and own.side == p.side: _offer(p)
 			continue
 		if own == p: _carry(p, d); continue
 		var s := p.side; var foe: bool = own != null and own.side != s
