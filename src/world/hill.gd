@@ -104,9 +104,9 @@ static func slab(x: float, z: float) -> float: ## the top of a terrace behind a 
 		var s: Rect2 = q[2]
 		if s.has_point(Vector2(x, z)): var d: Vector2 = q[3]; var c := r.get_center(); var f := ((Vector2(x, z) - c).dot(d) - absf(r.size.dot(d)) * .5) / float(q[4]); y = maxf(y, lerpf(q[1], q[5], clampf(f, 0.0, 1.0)))
 	return y
-static func _way(x: float, z: float) -> bool: ## a road or its pavement, or something big standing there
+static func _way(x: float, z: float) -> bool: ## any corner of a square with road in it (it moves the road), or its pavement, or something big standing there
 	for r in pads: if r.has_point(Vector2(x, z)): return true
-	for d: Vector2 in [Vector2.ZERO, Vector2(3, 0), Vector2(-3, 0), Vector2(0, 3), Vector2(0, -3)]: if Town._on_road(x + d.x, z + d.y): return true
+	for d: Vector2 in [Vector2.ZERO, Vector2(5, 0), Vector2(-5, 0), Vector2(0, 5), Vector2(0, -5), Vector2(5, 5), Vector2(-5, 5), Vector2(5, -5), Vector2(-5, -5)]: if Town._on_road(x + d.x, z + d.y): return true
 	return false
 ## Where a loose thing goes: up to the ground, and raked with it. Things that belong to a building go up with the building.
 static func lift(xf: Transform3D, rake := true) -> Transform3D:

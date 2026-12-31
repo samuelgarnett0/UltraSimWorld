@@ -143,15 +143,19 @@
 - [x] The road to the motorway squashed and piled with cars; roundabouts open out properly; no steps where roads meet
 - [x] Clipping through floors; houses floating; back gardens broken
 - [x] Every house can be broken into from the back as well
-- [ ] An "I'm stuck" button
-- [ ] Limps heal much quicker, and it is clear how to get rid of one
-- [ ] Stairs when not walking straight: legs wobble and float
-- [ ] The hood looks like a big hat: make it part of the jacket, smaller
-- [ ] Hood and coat: a small symbol near the top, always there. A hood makes you harder to pick out and easier to shake off, never invisible
-- [ ] A missions button beside the phone button
-- [ ] Pebble minimap hard to see
+- [x] An "I'm stuck" button
+- [x] Limps heal much quicker, and it is clear how to get rid of one
+- [x] Stairs when not walking straight: legs wobble and float
+- [x] The hood looks like a big hat: make it part of the jacket, smaller
+- [x] Hood and coat: a small symbol near the top, always there. A hood makes you harder to pick out and easier to shake off, never invisible
+- [x] A missions button beside the phone button
+- [x] Pebble minimap hard to see
 - [x] Some roads stop at nothing: every road leads somewhere or ends properly
 - [x] The motorway has no rails along the sides
 - [ ] The city feels dead: the mall and other big buildings can be gone into
 - [ ] A massive casino in the city: far bigger than Weymouth's, high-roller tables and rooms, more games
 - [ ] Later: two players over the same Wi-Fi (plan in ROADMAP)
+- [x] Only the game's own music while gaming; hold an ability to read it
+- [x] Console games easier by default, difficulty in the pause menu, team-mates who help, point-to-steer, stronger aim help
+- [x] Shops in Havenbourne up off the soil
+- [ ] Then through the ideas list with the user

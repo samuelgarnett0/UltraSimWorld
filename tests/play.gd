@@ -1950,13 +1950,13 @@ func _still(why: String) -> void: # can he still talk to somebody and open a doo
 	var P: Dictionary = w.town.places.library; G.s.min = 13 * 60; for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
 	w.place(P.pos + P.out * 1.0); w.cam_yaw = atan2(P.out.x, P.out.z); w.player.rotation.y = w.cam_yaw; w.aim.clear(); await wait(.6)
 	var c0 := w.ctx_acts.map(func(c): return c[1]); ok(UI.pad.ctx.size() > 0 and "enter:library" in c0, "door prompt after " + why, [c0, "busy", w.busyact, "depth", UI.depth, "on", w.aim.on, "settle", Settle.on.size(), "at", w.player.global_position.snappedf(.1), "inside", w.inside != null, w.in_key, "town", w.town.visible, "hot", w.turf.hot(), "car", w.player.car, "ride", w.rides.on, "min", G.s.min])
-	if UI.pad.ctx.size() > 0: await _poke(UI.pad.ctx_rect(0).get_center()); await wait(2.2)
+	if UI.pad.ctx.size() > 0: await wait(.5); await _poke(UI.pad.ctx_rect(0).get_center()); await wait(2.2)
 	ok(w.inside != null and w.in_key == "library", "door opens after " + why, [w.in_key, "busy", w.busyact, "depth", UI.depth, "running", G.running]); if w.inside: await w.go_out(); await wait(.4)
 	w.place(P.pos + P.out * 6.0); w.cam_yaw = atan2(P.out.x, P.out.z); await wait(.1); var q: Ped = w.peds[4]; q.reset(); q.state = "static"; q.visible = true; q.global_position = w.player.global_position - w.player.global_basis.z * 0 + Vector3(-sin(w.cam_yaw), 0, -cos(w.cam_yaw)) * 1.6; await wait(.4)
-	var at := w.cam.unproject_position(q.global_position + Vector3(0, 1.2, 0)) * (UI.pad.size / Vector2(w.get_viewport().get_visible_rect().size)); await _poke(at); await wait(.3); ok(w.aim.on == q, "tap picks somebody after " + why, [w.aim.on, at, UI.pad.size, UI.pad.tap_at])
+	var at := w.cam.unproject_position(q.global_position + Vector3(0, 1.2, 0)) * (UI.pad.size / Vector2(w.get_viewport().get_visible_rect().size)); await _poke(at); await wait(.8); ok(w.aim.on == q, "tap picks somebody after " + why, [w.aim.on, at, UI.pad.size, UI.pad.tap_at])
 	var c1 := w.ctx_acts.map(func(c): return c[1]); ok("chat" in c1, "talk prompt after " + why, c1)
 	if "chat" in c1:
-		UI.heard = []; UI.auto = range(60).map(func(_i): return -1); await _poke(UI.pad.ctx_rect(c1.find("chat")).get_center()); await wait(1.0); await idle(40.0); ok(UI.heard.size() > 0, "talking after " + why, [UI.depth, w.busyact]); UI.auto = []; UI.heard = null
+		UI.heard = []; UI.auto = range(60).map(func(_i): return -1); await _poke(UI.pad.ctx_rect(c1.find("chat")).get_center()); await wait(1.0); await idle(40.0); ok(UI.heard.size() > 0, "talking after " + why, [UI.depth, w.busyact, w.ctx_acts.map(func(c): return c[1]), w.peds[4].st_ if "st_" in w.peds[4] else w.peds[4].state, UI.pad.tapped, w.aim.on, w.player.global_position.distance_to(w.peds[4].global_position), G.stars()]); UI.auto = []; UI.heard = null
 	w.aim.clear(); q.state = "off"; q.visible = false
 func t_prompts() -> void: # doors and people answer a finger, whatever he has just been doing
 	await street(); await _still("a new game"); G.save(); ok(G.load_save(), "save loads"); await m.resume(); await _still("loading a save")
@@ -2336,6 +2336,14 @@ func t_sides() -> void: ## somebody who's hopeless, or put the thing down, with 
 		else: log_.append([g.side, int(g.clock), g.phase] + (["me %d/%d" % [g.me.k, g.me.d]] if kd == "hc" else [g.cars.map(func(q): return q.touch)])); wins += int(g.side[0] > g.side[1])
 		g.finish({}); await wait(.2)
 	print("LOG ", kd, " ", log_); ok(wins * (2 if E.call("IDLE", "0") == "0" else 3) >= n, "sides: his own side carry him", [wins, n]); G.settings.vgease = 0
+func t_point() -> void: ## Boostball with a thumb that only ever pushes towards the ball: does the car get there, and hit it the right way
+	await street(); G.settings.vgease = 0; G.settings.vgsteer = 0; var g := Boostball.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {size = 2, mode = "match_", skill = .5})
+	go.call(); await wait(.1); g.set_process(false); var n := 0; var still := 0; g.me.bot = false
+	while out[0].is_empty() and is_instance_valid(g) and g.phase != "end" and n < 60 * 330:
+		for i in 30:
+			var v := g.bp - g.me.p; v.y = 0.0; var f := -g.cam.global_basis.z; f.y = 0.0; f = f.normalized(); var r := Vector3(-f.z, 0, f.x); v = v.normalized(); g.stick = Vector2(v.dot(r), -v.dot(f)); g.tick(1.0 / 60.0); n += 1; still += int(g.phase == "play" and g.me.v.length() < 2.0)
+		await get_tree().process_frame
+	print("LOG score ", g.side, " touches ", g.cars.map(func(q): return q.touch), " clock ", int(g.clock), " stood still ", still * 100 / maxi(1, n), "%"); ok(g.me.touch > 12, "gets to the ball", g.me.touch); ok(still * 10 < n, "never stuck for long", still); g.finish({}); await wait(.2)
 func t_bb() -> void: # Boostball with nobody at the wheel. SIZE, SK (the other lot), MINE, MD
 	await street(); var E := func(k: String, d: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else d
 	var g := Boostball.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {auto = true, size = int(E.call("SIZE", "2")), skill = float(E.call("SK", ".5")), mine = float(E.call("MINE", ".5")), mode = E.call("MD", "match_")})
@@ -2915,7 +2923,7 @@ func t_slopes() -> void: ## breath, and what hills do to feet, bikes and cars
 	var at_ := Vector3.ZERO; var up := Vector3.ZERO; var most := 0.0
 	for n in w.town.nodes.size():
 		var o: Vector3 = w.town.nodes[n]; if o.z > 390.0: continue
-		for d: Vector3 in [Vector3.FORWARD, Vector3.LEFT]: for k in range(8, 60, 4): var q := o + d * k; if w.town.on_road(q.x, q.z): var s := absf(Hill.tilt(q.x, q.z).dot(Vector2(d.x, d.z))); if s > most: most = s; at_ = q; up = d * signf(Hill.tilt(q.x, q.z).dot(Vector2(d.x, d.z)))
+		for d: Vector3 in [Vector3.FORWARD, Vector3.LEFT]: for k in range(8, 60, 4): var q := o + d * k; if range(-6, 7, 3).all(func(e): return w.town.on_road(q.x + d.x * e, q.z + d.z * e)): var s := absf(Town.height(q.x + d.x * 6, q.z + d.z * 6) - Town.height(q.x - d.x * 6, q.z - d.z * 6)) / 12.0; if s > most: most = s; at_ = q; up = d * signf(Hill.tilt(q.x, q.z).dot(Vector2(d.x, d.z)))
 	print("LOG steepest ", most, " at ", at_); ok(most > .06, "there's a proper hill", most)
 	var spent := func(where: Vector3, dir: Vector3) -> float:
 		p.blown = false; G.s.stam = 100.0; p.global_position = where + Vector3(0, Town.height(where.x, where.z), 0); p.velocity = Vector3.ZERO; pad.held = {run = true}

@@ -736,7 +736,9 @@ static func nice(n: String) -> String: ## a painted sign, written down: capitals
 const STAND := {camping = "surf", nails = "hair"} # trades that borrow another's front, with a board of their own
 ## One of the modelled shops (assets/street/shops.bin). sx stretches it a touch so a row fills its plot exactly.
 func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String, o := {}) -> Dictionary:
-	var art: String = STAND.get(id, id); sx *= Bend.wide(pos, out); var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", art); var inf: Dictionary = Street.info[art]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", art, 1); var box := far.get_aabb(); MK.rise = _sill(xf, inf.door * sx, -.8); MK.seat(pos, out); g = Hill.lift(g)
+	var art: String = STAND.get(id, id); sx *= Bend.wide(pos, out); var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", art); var inf: Dictionary = Street.info[art]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", art, 1); var box := far.get_aabb(); MK.rise = _sill(xf, inf.door * sx, -.8); var dp := xf * Vector3(inf.door * sx, 0, -1.0)
+	if dp.z < Land.EDGE and Land.mine(dp.x, dp.z): MK.rise = maxf(MK.rise, Land._lay(dp.x, dp.z) - .13) # out of town: level with the pavement, not with the soil under it
+	MK.seat(pos, out); g = Hill.lift(g)
 	var key: String = PLACE[id][0] if PLACE.has(id) else id; var nth: int = _nth.get(key, 0)
 	if o.has("nth"): nth = o.nth
 	else: _nth[key] = nth + 1
