@@ -125,6 +125,7 @@ func enter_traffic(tw: Town, a: int, b: int, tt: float) -> void:
 func _let_go() -> void:
 	for k in [node_b, out_of]: if claims.has(k): claims[k].erase(self)
 	out_of = -1
+var far := 99.0
 func _plan(from: Vector3) -> void: ## from here to the end of this road, round the corner and a little way up the next
 	var A: Vector3 = town.nodes[node_a]; var B: Vector3 = town.nodes[node_b]; var opts: Array = town.tadj[node_b].filter(func(x): return x != node_a); node_c = node_a if opts.is_empty() else opts.pick_random()
 	var C: Vector3 = town.nodes[node_c]; var d1 := B - A; d1.y = 0; d1 = d1.normalized(); var d2 := C - B; d2.y = 0; d2 = d2.normalized(); var l1 := Vector3(d1.z, 0, -d1.x) * LANE; var l2 := Vector3(d2.z, 0, -d2.x) * LANE; turn = d1.x * d2.z - d1.z * d2.x; var P := PackedVector3Array([from]); var n0 := 0
@@ -136,6 +137,13 @@ func _plan(from: Vector3) -> void: ## from here to the end of this road, round t
 		for q in range(1, 11): var u := q / 10.0; P.append((X - d1 * R).lerp(X, u).lerp(X.lerp(X + d2 * R, u), u))
 	var n1 := P.size() - 1; P.append(P[n1] + d2 * 24.0); trk = P; tcum = PackedFloat32Array([0.0]); for q in range(1, P.size()): tcum.append(tcum[-1] + P[q].distance_to(P[q - 1]))
 	bend = [tcum[n0], tcum[n1]]; own = town.fork[node_b] == 0; queue = 0.0
+	look_t = 0.0; far = 99.0
+	if own and node_c != node_a: # the road is made of short pieces: how much further to the next real junction?
+		var i := node_b; var j := node_c; var L := 0.0
+		while L < 45.0:
+			L += town.nodes[i].distance_to(town.nodes[j]); if town.fork[j] == 1: far = maxf(0.0, L - 9.0); break
+			var nx: Array = town.tadj[j].filter(func(x): return x != i); if nx.is_empty(): break
+			i = j; j = nx[0]
 func _pt(x: float) -> Vector3:
 	if trk.size() < 2: return global_position
 	x = clampf(x, 0.0, tcum[-1]); var i := clampi(tcum.bsearch(x), 1, trk.size() - 1); return trk[i - 1].lerp(trk[i], (x - tcum[i - 1]) / maxf(.001, tcum[i] - tcum[i - 1]))
@@ -181,6 +189,7 @@ func traffic_step(dt: float, blockers: Array) -> void:
 	else: gap = maxf(0.0, gap - (speed - lead) * dt)
 	var want := cruise; var vc := cruise * .9 if absf(turn) < .12 else (lerpf(cruise * .9, 5.6, clampf(absf(turn) * 1.4 - .1, 0, 1)) if curve else (4.7 if turn < 0.0 else 5.6))
 	if ts < bend[1]: want = minf(want, sqrt(vc * vc + 3.4 * maxf(0.0, bend[0] - ts)))
+	if far < 90.0: want = minf(want, sqrt(27.0 + 3.4 * (maxf(0.0, bend[1] - ts) + far))) # easing off for the junction ahead
 	if side_to > 0.0 or side > .5: want = minf(want, 5.0)
 	var g := gap; var v1 := lead; var s0 := 3.4 if idle_thing(ahead) else 1.8
 	if not own and ts < bend[0] + .4 and bend[0] - ts - .7 + s0 < g: g = bend[0] - ts - .7 + s0; v1 = 0.0 # waits just short of the line
