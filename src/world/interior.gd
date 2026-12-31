@@ -94,7 +94,7 @@ static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.det
 static func foot(k: String) -> Vector2: return Plan.foot(k)
 
 func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
-	key = k; robbing = burgle; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png"))
+	key = k; robbing = burgle; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png")); mat.set_shader_parameter("foot", 1.0)
 	whose = who
 	if k == "home": _home(tier, lay, burgle, who)
 	else: _shop(k); crowd = Crowd.make(self)

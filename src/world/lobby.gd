@@ -8,7 +8,7 @@ var land: MeshInstance3D; var over: MeshInstance3D; var pane: MeshInstance3D; va
 
 func _part(n: String) -> MeshInstance3D: var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("lobby", n); mi.material_override = mat; add_child(mi); return mi
 func build(k: String, _tier := 0, _lay := [], _burgle := false, _who := -1) -> void:
-	key = k; hi = 5.86; size = Vector2(5.2, 9.0); body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png"))
+	key = k; hi = 5.86; size = Vector2(5.2, 9.0); body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png")); mat.set_shader_parameter("foot", 1.0)
 	plan = Plan.new(); plan.size = size; plan.rooms = [plan._room("hall", Rect2(-size * .5, size)), plan._room("landing", Rect2(-size * .5, size))]
 	_part("low"); land = _part("land"); over = _part("top"); pane = _part("pane"); lids = _part("lights"); for q in ["left", "right", "door_a", "door_b", "door_c"]: hung[q] = _part(q)
 	front = _part("door"); front.position = Vector3(-.52, 0, 4.5)

@@ -31,7 +31,7 @@ static func site(i: Interior, k: String, fur: Array, points: Array, wins: Array,
 		if not pl.can_stand(Vector2(q[1], -hw.y + 1.15)) and not pl.can_stand(Vector2(q[1] - .45, -hw.y + .7)) and not pl.can_stand(Vector2(q[1] + .45, -hw.y + .7)): continue # room to get to it, not just to be stood at it
 		for e in q[2]: fur.erase(e)
 		var wd := minf(i.size.x, 4.6); var x0: float = clampf(q[1] - wd * .5, -hw.x, hw.x - wd); var o := {t = q[1], r = Rect2(x0, -hw.y - DEEP, wd, DEEP), n = q[2].size()}
-		for l in [wins, hang]: for e in l.duplicate(): if int(e[0]) == 0 and (absf(float(e[1]) - q[1]) < 1.1 or l == wins and float(e[1]) > x0 - 1.0 and float(e[1]) < x0 + wd + 1.0): l.erase(e)
+		for l in [wins, hang]: for e in l.duplicate(): if int(e[0]) == 0 and (absf(float(e[1]) - q[1]) < 1.45 or l == wins and float(e[1]) > x0 - 1.0 and float(e[1]) < x0 + wd + 1.0): l.erase(e)
 		return o
 	return {}
 ## What is in there: [furniture, things on the walls]
