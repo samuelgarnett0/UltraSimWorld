@@ -1383,3 +1383,11 @@ func s_tapped(w: World) -> void: ## KEY: place. Something across the room has ju
 			var p := Vector2(w.get_viewport().get_visible_rect().size) * Vector2((x + .5) / 12.0, (7.5 - y) / 9.0); var u: Dictionary = w.aim.under(p); if not u.is_empty() and u.pt == b: w.aim._thing(p)
 	await wait_(.5); draw(true); await wait_(.1)
 func wait_(t: float) -> void: await get_tree().create_timer(t).timeout
+func s_help(w: World) -> void: ## KEY: list, sell, map, street
+	var k := OS.get_environment("KEY"); await street(w); G.s.min = 19.0 * 60.0; G.s.loot = {phone = 1, telly = 2}; UI.auto = []
+	if k == "list": Guide.open(w)
+	elif k == "sell": Guide.sell(w)
+	elif k == "map": MapView.open(w)
+	else: Guide._t = 0.0; w.live = true; G.s.flags.erase("told"); await get_tree().create_timer(2.0).timeout
+	for i in 40: await get_tree().process_frame
+	draw(true)

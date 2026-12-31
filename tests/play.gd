@@ -2623,3 +2623,13 @@ func t_tapping() -> void: ## a finger on a shelf, a till, a bed: he goes round t
 		if w.inside: UI.auto = []; await w.go_out()
 		await wait(.2)
 	ok(none <= tot / 6, "nearly everything can be tapped", [none, tot])
+func t_guide() -> void:
+	w.start(false); await wait(.2); G.s.min = 19 * 60.0; w.clear_heat()
+	for q in Guide.Q: ok(q[3] in ["", "sell", "wash"] or Guide.at(w, q[3]) != Vector3.INF, "help knows where: " + q[1], q[3]); ok(q[2] != "" or q[3] in ["sell", "wash"], "help says something: " + q[1])
+	for i in Guide.Q.size():
+		var q: Array = Guide.Q[i]; if q[3] in ["", "sell", "wash"]: continue
+		G.s.flags.erase("wp"); UI.auto = [i, 0]; await Guide.open(w); ok(G.s.flags.has("wp"), "marks it: " + q[1])
+	G.s.loot = {}; G.s.dirty = 0.0; ok(Guide.pounds(w).is_empty(), "no pound signs with nothing to sell"); G.s.loot = {phone = 1}; ok(Guide.pounds(w).size() == 3, "Dazza, Cash Cow and the van, for a phone in the evening", Guide.pounds(w).size())
+	for i in Guide.buyers().size(): UI.auto = [i]; G.s.flags.erase("wp"); await Guide.sell(w); ok(G.s.flags.has("wp"), "buyer on the map: " + Guide.buyers()[i][0])
+	UI.auto = []; UI.pad.hint = ""; Guide._t = 0.0; G.s.flags.erase("told"); w.busyact = false; Guide.tick(w, .1); ok(UI.pad.hint != "" and G.s.flags.told.has("loot"), "says so, once", UI.pad.hint); UI.pad.hint = ""; Guide._t = 0.0; G.s.dirty = 0.0; for k in ["hunger", "energy", "hygiene", "social"]: G.s.needs[k] = 90.0
+	G.s.cash = 100.0; Guide.tick(w, .1); ok(UI.pad.hint == "", "and not again", UI.pad.hint)

@@ -69,6 +69,7 @@ func _marks_old(w: World) -> void:
 	if int(t * 4.0) % 2:
 		for c in w.pcars + w.cops: if c.visible: var v := _old_at(c.global_position); if b.has_point(v): _bits(o, v, ["ooooo", "o#o#o", "oo#oo", "o#o#o", "ooooo"])
 	var home: Dictionary = w.town.places.get("flat", {}); if not home.is_empty(): var v := _old_at(home.pos); if b.grow(-10).has_point(v): _bits(o, v, ["...o...", "..o#o..", ".o###o.", "o#####o", "o##o##o", "o##o##o", "ooooooo"])
+	for p: Vector3 in Guide.pounds(w): _bits(o, _old_rim(p), ["ooooooo", "oo###oo", "oo#oooo", "o####oo", "oo#oooo", "o#####o", "ooooooo"])
 	var gm := w.goal_mark(); if gm != Vector3.INF and fmod(t, 1.0) < .68: _bits(o, _old_rim(gm), ["ooooooo", "o#####o", "o#ooo#o", "o#o#o#o", "o#ooo#o", "o#####o", "ooooooo"])
 	var wp := w.own_mark(); if wp != Vector3.INF and fmod(t + .5, 1.0) < .68: _bits(o, _old_rim(wp), ["ooooooo", "o#ooo#o", "oo#o#oo", "ooo#ooo", "oo#o#oo", "o#ooo#o", "ooooooo"])
 	var dir := posmod(roundi(-w.player_yaw() / (PI * .5)), 4); var rows: Array = ARROW # up, right, down, left
@@ -149,6 +150,8 @@ func _marks() -> void:
 	for id in G.s.props: var q := on(w.town.buildings[int(id)].door, 4.0); if has(q): TownMap.icon(o, "home", Vector2(q.x, q.y), 6.4, Color.WHITE, UI.BLUE)
 	for c in w.pcars + w.cops: if c.visible: var q := on(c.global_position); if has(q, 5.0): o.draw_circle(Vector2(q.x, q.y), 5, Color.WHITE); o.draw_circle(Vector2(q.x, q.y), 3.8, Color("2f6fe0") if int(t * 4) % 2 else UI.CORAL)
 	for e in Motors.keys(): var q := on(Vector3(e.x, 0, e.z)); if has(q, 9.0): var v := Vector2(q.x, q.y); o.draw_circle(v, 9.4, Color.WHITE, true, -1, true); o.draw_circle(v, 8.0, Color("20507a"), true, -1, true); Icons.put(o, "key", v, 5.6)
+	for p: Vector3 in Guide.pounds(w):
+		var q := on(p); var v := Vector2(q.x, q.y) if has(q, 9.0) else rim(p); Guide.pound(o, v, 8.0)
 	for c: Vector3 in w.tales.calls(): var q := on(c); if has(q, 7.0): Gps.diamond(o, Vector2(q.x, q.y), 5.2, Color("bfeaf2")) # somebody wants a word
 	var gm := w.goal_mark(); if gm != Vector3.INF: Gps.diamond(o, rim(gm), 6.6)
 	var wp := w.own_mark(); if wp != Vector3.INF: TownMap.pin(o, rim(wp), 7.0, UI.INK, UI.ACID)
