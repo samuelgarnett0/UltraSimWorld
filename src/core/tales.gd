@@ -148,7 +148,7 @@ func ctx(pp: Vector3) -> Array:
 	for i in going():
 		var st := step_of(i); if cooling(i) or not about(st): continue
 		match st.k:
-			"do": if _pos(st.at).distance_to(pp) < 3.4: o.append([st.b, "tale", ["do", i], GOLD, str(Yarns.Y[i].t)])
+			"do": if _pos(st.at).distance_to(pp) < 4.0: o.append([st.b, "tale", ["do", i], GOLD, str(Yarns.Y[i].t)])
 			"drop": for k in st.to: if not k in of(i).got and _pos(k).distance_to(pp) < 3.2: o.append([st.b, "tale", ["drop", i, k], GOLD, str(spot_of(k).name)])
 			"sneak": if _live == key(i) and run_.has("at") and (run_.at as Vector3).distance_to(pp) < 1.9: o.append([st.b, "tale", ["took", i], GOLD, str(st.thing).capitalize()])
 			"find": if _live == key(i): for b in bits: if not b.n in of(i).got and (b.p as Vector3).distance_to(pp) < 1.9: o.append([st.b, "tale", ["bit", i, b.n], GOLD])
@@ -336,10 +336,11 @@ func lane(a: String, b: String) -> PackedVector3Array: ## along the pavement fro
 	var A := spot_of(a); var B := spot_of(b); var s: Vector3 = A.pos + A.out * 1.8; var e: Vector3 = B.pos + B.out * 1.8; var l := Gps.find(w.town, s, e); if l.size() < 4: return PackedVector3Array([s, e])
 	var c := PackedVector3Array(); for k in range(1, l.size() - 1): if c.is_empty() or c[-1].distance_to(l[k]) > 1.0: c.append(l[k])
 	if c.size() < 2: return PackedVector3Array([s, e])
-	var o := PackedVector3Array([s]); var d0 := (c[1] - c[0]).normalized(); var side := signf((s - c[0]).dot(d0.cross(Vector3.UP))); if side == 0.0: side = 1.0
+	for k in c.size(): c[k] = Bend.un(c[k]) # kept to the pavement on the drawing, whatever the bend does to its width
+	var s0 := s; s = Bend.un(s); var o := PackedVector3Array([s0]); var d0 := (c[1] - c[0]).normalized(); var side := signf((s - c[0]).dot(d0.cross(Vector3.UP))); if side == 0.0: side = 1.0
 	var wide := clampf(absf((s - c[0]).dot(d0.cross(Vector3.UP))), 1.5, 5.0)
 	for k in c.size():
-		var u := (c[k] - c[k - 1]).normalized() if k > 0 else d0; var v := (c[k + 1] - c[k]).normalized() if k < c.size() - 1 else u; var n1 := u.cross(Vector3.UP) * side; var n2 := v.cross(Vector3.UP) * side; var m := (n1 + n2); m = n1 if m.length() < .3 else m.normalized() / maxf(.45, m.normalized().dot(n1)); o.append(c[k] + m * wide)
+		var u := (c[k] - c[k - 1]).normalized() if k > 0 else d0; var v := (c[k + 1] - c[k]).normalized() if k < c.size() - 1 else u; var n1 := u.cross(Vector3.UP) * side; var n2 := v.cross(Vector3.UP) * side; var m := (n1 + n2); m = n1 if m.length() < .3 else m.normalized() / maxf(.45, m.normalized().dot(n1)); o.append(Bend.at(c[k] + m * wide))
 	o.append(e); return o
 func _tail_on(i: String, st: Dictionary) -> void:
 	var l := lane(st.at, st.to); var q := _spawn(st.who, l[0], (l[1] - l[0]).normalized(), "phone"); run_ = {q = q, l = l, k = 1, go = false, sus = 0.0, far = 0.0, age = 0.0, stop = 9.0, look = 0.0, stuck = 0.0}

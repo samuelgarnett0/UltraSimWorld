@@ -402,9 +402,11 @@ func t_garden() -> void: ## somebody out in their own garden sees you on the law
 	ok(at >= 0, "there are people in gardens", at); if at < 0: return
 	var p: Ped = w.life.folk[0]; w.life._free(p); w.life.used[at] = true; p.take_spot(at, S[at][0], S[at][1], S[at][2]); p.nerve = .1; ok(T.out(hit) == p, "that is whose garden it is"); G.s.flags["k%d" % hit.id] = 0.0
 	ok(w.acts.doors.state(hit).home == Turf.two(hit), "not indoors as well"); ok(w.acts.doors.state(hit).get("back", false), "the house knows")
-	G.s.home = -1; G.s.props.erase(hit.id); var y: Rect2 = hit.yard; var c := y.get_center(); w.place(S[at][0] + S[at][1] * 2.4 if y.has_point(Vector2(S[at][0].x + S[at][1].x * 2.4, S[at][0].z + S[at][1].z * 2.4)) else Vector3(c.x, 0, c.y))
+	G.s.home = -1; G.s.props.erase(hit.id); var y: Rect2 = hit.yard; var c := y.get_center(); var infront := Bend.at(Vector3(c.x, 0, c.y))
+	for k: float in [.9, 1.5, 2.4]: var q3: Vector3 = S[at][0] + S[at][1] * k; if y.has_point(Bend.back(q3.x, q3.z)): infront = q3 # where they are looking
+	w.place(infront)
 	var t0 := 0.0; while T.step < 1 and t0 < 6.0: await wait(.2); t0 += .2
-	ok(T.step >= 1, "they ask what you want", t0); ok(w.turf.hot() and not w.turf.ctx().is_empty(), "and you can answer"); await T.run("sorry"); ok(T.calm > 5.0 and T.step == 1, "sorry buys a moment", [T.calm, T.step]); T.calm = 0.0; t0 = 0.0
+	ok(T.step >= 1, "they ask what you want", [t0, T.garden(P.global_position).get("id", -1), hit.id, P.global_position, S[at], p.state, p.global_position, w.eyes(p, P.global_position, 16.0), T.sus, w.inside == null, T.quiet, G.stars()]); ok(w.turf.hot() and not w.turf.ctx().is_empty(), "and you can answer"); await T.run("sorry"); ok(T.calm > 5.0 and T.step == 1, "sorry buys a moment", [T.calm, T.step]); T.calm = 0.0; t0 = 0.0
 	while T.step < 2 and t0 < 9.0: await wait(.2); t0 += .2
 	ok(T.step == 2, "then out you go", t0); t0 = 0.0; while T.step < 3 and t0 < 12.0: await wait(.2); t0 += .2
 	ok(T.step == 3 and p.state == "tell", "then the phone comes out", [T.step, p.state, t0]); w.place(Bend.at(Vector3(14, 0, 60))); await wait(.6); ok(T.b.is_empty(), "off the lawn"); w.clear_heat()
