@@ -2600,3 +2600,26 @@ func t_wash() -> void:
 	G.s.flags.erase("bookie_no"); G.s.flags.erase("bookie"); G.s.dirty = 100.0; var c0: float = G.s.cash; UI.auto = []; var b := Dogs.new(); b.kind = "dogs"; b.w = w; UI._open(b); b.setup()
 	while not b.ready_(): await get_tree().process_frame
 	b.pick = 0; b.mud = true; b._words(); b._off(); ok(G.s.dirty < 100.0 and G.s.cash == c0, "dirty stake down, clean cash untouched", [G.s.dirty, b.phase]); UI._close(b)
+func t_tapping() -> void: ## a finger on a shelf, a till, a bed: he goes round the furniture to it
+	w.start(false); await wait(.2); G.s.min = 13 * 60.0; w.player.set_process_mode(Node.PROCESS_MODE_INHERIT); G.settings.autoaim = false; var tot := 0; var none := 0
+	for k in ["costless", "library", "arcade", "chippy", "home"]:
+		if k == "home": await w.go_in("home", w.town.places.flat, 0, -2, false, false)
+		else: await w.go_in(k, w.town.places[k], 0, -1, false, false)
+		await wait(.5); var names := {}; var done := 0; var L: Array = w.inside.pts.duplicate(); L.shuffle()
+		for q in L:
+			if done >= 5 or names.has(q.label) or q.act.begins_with("back:") and q.get("room", 0) == 1: continue
+			w.aim.clear(); w.live = true; w.busyact = false; UI.auto = range(40).map(func(_i): return -1); var c := Vector3.INF
+			for it in w.inside.layout: # the furniture it belongs to
+				if Plan.flat(it[0]): continue
+				var r := Plan.rect_of(it[0], it[1], it[2], it[3]); var v := Vector2(q.pos.x, q.pos.z); if v.clamp(r.position, r.end).distance_to(v) < .8: c = World.IN + Vector3(r.get_center().x, minf(float(Plan.bb(it[0])[2]) * .6, 1.1), r.get_center().y); break
+			if c == Vector3.INF: continue
+			w.cam_over = [Transform3D(Basis(), World.IN + Vector3(q.pos.x * .8, 7.0, q.pos.z + 4.0)).looking_at(c), 50.0]; await wait(.12); names[q.label] = 1; tot += 1
+			var u: Dictionary = w.aim.under(w.cam.unproject_position(c)); if u.is_empty(): none += 1; print("LOG nothing under the finger: ", k, " ", q.label); continue
+			w.aim._thing(w.cam.unproject_position(c)); w.cam_over = null; if w.aim.going.is_empty(): none += 1; print("LOG no way to it: ", k, " ", q.label); continue
+			var pt: Dictionary = u.pt; var t := 0.0
+			while not w.aim.going.is_empty() and t < 15.0: await wait(.1); t += .1; if int(t * 10) % 15 == 0 and t > 7.0 and not w.aim.going.is_empty(): print("LOG at ", w.player.global_position - World.IN, " next ", w.aim.going.path[mini(w.aim.going.i, w.aim.going.path.size() - 1)], " v ", w.player.velocity.length(), " hit ", w.player.get_slide_collision(0).get_collider().get_parent().name if w.player.get_slide_collision_count() > 0 else "-")
+			var d := Vector2(w.player.global_position.x - World.IN.x - pt.pos.x, w.player.global_position.z - World.IN.z - pt.pos.z).length(); done += 1; ok(w.inside == null or d < pt.r + .35, "%s: walks to %s" % [k, pt.label], [d, pt.r, t]); await wait(.2); await idle()
+			if w.inside == null: break
+		if w.inside: UI.auto = []; await w.go_out()
+		await wait(.2)
+	ok(none <= tot / 6, "nearly everything can be tapped", [none, tot])

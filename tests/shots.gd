@@ -1372,3 +1372,14 @@ func s_famous(w: World) -> void:
 	var q: Ped = null; var n := 0
 	for z in w.peds: if z.state == "walk" and not z.cop and z != w.dazza: q = z; n += 1; if n > int(OS.get_environment("KEY")): break
 	UI.auto = []; w.live = true; w.acts.run("selfie", q); await get_tree().create_timer(.85).timeout; draw(true)
+func s_tapped(w: World) -> void: ## KEY: place. Something across the room has just been tapped
+	await street(w); G.s.min = 13.0 * 60.0; var k := OS.get_environment("KEY"); await w.go_in(k, w.town.places[k], 0, -1, false, false); await wait_(.8)
+	w.player.set_process_mode(Node.PROCESS_MODE_INHERIT); w.live = true; var b: Dictionary = {}; var bd := 0.0
+	for q in w.inside.pts:
+		var d: float = (q.pos + World.IN).distance_to(w.player.global_position); if d > bd and d < 7.0 and q.get("room", 0) != 1: bd = d; b = q
+	for x in 12:
+		for y in 8:
+			if not w.aim.going.is_empty(): break
+			var p := Vector2(w.get_viewport().get_visible_rect().size) * Vector2((x + .5) / 12.0, (7.5 - y) / 9.0); var u: Dictionary = w.aim.under(p); if not u.is_empty() and u.pt == b: w.aim._thing(p)
+	await wait_(.5); draw(true); await wait_(.1)
+func wait_(t: float) -> void: await get_tree().create_timer(t).timeout

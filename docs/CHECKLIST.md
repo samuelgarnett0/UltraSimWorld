@@ -6,7 +6,7 @@
 - [~] No clipping: [x] chairs, sofas, benches, bed edge, carried things · [ ] hand through brick phone, phone in bed, climbing, windows
 ## 2 Movement and controls
 - [x] Brick phone grip low on the phone · [x] into bed, phone in bed, then sleep · [x] bike: button name, faster, steering before leaning · [x] garden jobs differ
-- [ ] Full control in shops, tap people and shelves · [x] controller support with automatic targets · [x] crouch anywhere · [x] leave by door or window whichever way in · [x] carried things seen on him
+- [x] Full control in shops: tap people, shelves, tills and machines, and he walks round the furniture to them · [x] controller support with automatic targets · [x] crouch anywhere · [x] leave by door or window whichever way in · [x] carried things seen on him
 ## 3 Screen and phones
 - [x] Minimap top left, tilted 3D, zoomed out, long press zoom, cash and date line, compass option, matches the phone · [x] shop menus · [x] six phones, battery, saver mode, plain settings · [x] bus times, job board, scores and tables, art shop when flat
 ## 4 Look of things

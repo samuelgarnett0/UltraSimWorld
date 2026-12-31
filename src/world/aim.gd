@@ -14,6 +14,11 @@ class Spot extends Node3D:
 	var out := Vector3.FORWARD
 	var public := false
 	var wide := false # double doors
+## Something indoors: a shelf, a till, a machine, a bed. What it does is one of the room's own points
+class Thing extends Spot:
+	var pt := {}
+	var c := Vector3.ZERO # the middle of it, to turn towards
+const ASK := ["back:", "rummage", "loot:", "exit", "work:", "sleep", "steal"] ## these wait to be pressed: he only walks over
 var going := {}             # walking over to do something: {act, d, t}
 const FAR := 16.0
 
@@ -65,6 +70,7 @@ func tap(p: Vector2, sz: Vector2) -> bool:
 		var b := w.cam.unproject_position(q.global_position + Vector3(0, hi, 0)) * k; var tall := absf(a.y - b.y); var near := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p); var room := maxf(tall * (.30 if person(q) else 1.15), 34.0)
 		if near > room or w.wall_between(w.cam.global_position, _mid(q)) and w.wall_between(pp + Vector3(0, 1.4, 0), _mid(q)): continue
 		var sc := near / room + d * .05 + (0.0 if person(q) else .35); if sc < bs: bs = sc; best = q
+	if best and bs > .55 and w.inside and _thing(p / k): return true # a shelf with somebody stood near it
 	if best == null or bs > .55: # a door, unless a finger was plainly on somebody
 		var de := []; var ds := bs - .25 if best else 1e9
 		for e in doors(FAR):
@@ -78,9 +84,63 @@ func tap(p: Vector2, sz: Vector2) -> bool:
 			else: _pick(_spot(de))
 			by_hand = true; Au.play("tick"); w.ctx_t = 0.0; w._context(); G.s.flags.tapped = 1; return true
 	if best == null:
+		if w.inside and _thing(p / k): return true
 		if on: clear(); w.ctx_t = 0.0
 		return false
 	going = {}; _pick(null if best == on else best); by_hand = true; Au.play("tick"); w.ctx_t = 0.0; w._context(); G.s.flags.tapped = 1; return true
+## What a finger landed on indoors: down the line of sight until it meets a piece of furniture or the floor, then whatever that is for
+func under(p: Vector2) -> Dictionary: ## {pt, c} or {}
+	var I := w.inside; var o := w.cam.project_ray_origin(p) - World.IN; var n := w.cam.project_ray_normal(p); var L := []; var half := I.size * .5 + Vector2(.05, .05)
+	for it in I.layout: if not Plan.flat(it[0]): L.append([Plan.rect_of(it[0], it[1], it[2], it[3]).grow(.03), float(Plan.bb(it[0])[2])])
+	var at := Vector3.INF; var hit := []; var s := 0.0
+	while s < 22.0 and at == Vector3.INF:
+		s += .06; var q := o + n * s; if absf(q.x) > half.x or absf(q.z) > half.y or q.y > 3.2: continue
+		if q.y <= 0.0: at = q; break
+		for e in L: if q.y < e[1] and (e[0] as Rect2).has_point(Vector2(q.x, q.z)): at = q; hit = e; break
+	if at == Vector3.INF: return {}
+	var b := {}; var bd := 1e9; var h := Vector2(at.x, at.z)
+	for q in I.pts:
+		var v := Vector2(q.pos.x, q.pos.z); var d := v.distance_to(h); if hit.is_empty() and d > .75: continue
+		if not hit.is_empty(): var r: Rect2 = hit[0]; var e := v.clamp(r.position, r.end).distance_to(v); if e > 1.45: continue; d = d * .6 + e
+		if d < bd: bd = d; b = q
+	if b.is_empty(): return {}
+	return {pt = b, c = Vector3((hit[0] as Rect2).get_center().x, 0, (hit[0] as Rect2).get_center().y) if not hit.is_empty() and minf((hit[0] as Rect2).size.x, (hit[0] as Rect2).size.y) * 2.5 > maxf((hit[0] as Rect2).size.x, (hit[0] as Rect2).size.y) else at}
+var _g: Raid; var _of: Interior
+func _way(to: Vector3) -> PackedVector2Array: ## round the furniture, not through it
+	var I := w.inside; var g: Raid = I.crowd.g if I.crowd else null
+	if g == null:
+		if _of != I or _g == null: I.plan._walkable(I.layout); _g = Raid.new(); _g.w = w; _g.I = I; _g._grid(); _of = I; I.tree_exiting.connect(func(): if _of == I: _g.free(); _g = null; _of = null)
+		g = _g
+	return g.way(w.player.global_position - World.IN, to)
+func _round(to: Vector3, me: Vector2) -> PackedVector2Array: ## somebody is stood in the way
+	var I := w.inside; var g: Raid = I.crowd.g if I.crowd else _g; var shut := []; if g == null: return PackedVector2Array()
+	for h in I.people:
+		if not is_instance_valid(h) or not h.visible: continue
+		var c := Vector2(h.position.x, h.position.z); if c.distance_to(me) > 2.4: continue
+		var m := g._cell(c); for x in range(-3, 4): for y in range(-3, 4):
+			var q := m + Vector2i(x, y); if Vector2(x, y).length() > 2.6 or not g.g.is_in_boundsv(q) or g.g.is_point_solid(q) or q == g._cell(me): continue
+			g.g.set_point_solid(q, true); shut.append(q)
+	var o := g.way(Vector3(me.x, 0, me.y), to); for q in shut: g.g.set_point_solid(q, false)
+	return o if not o.is_empty() else g.way(Vector3(me.x, 0, me.y), to)
+func _thing(p: Vector2) -> bool:
+	var u := under(p); if u.is_empty(): return false
+	var path := _way(u.pt.pos); if path.is_empty(): return false
+	going = {}; var s := Thing.new(); w.add_child(s); s.pt = u.pt; s.c = u.c; s.nm = str(u.pt.label).capitalize(); s.global_position = World.IN + (u.c as Vector3) * .35 + (u.pt.pos as Vector3) * .65; _pick(s); by_hand = true; going = {act = u.pt.act, d = s, t = 0.0, path = path, i = 0}
+	Au.play("tick"); w.ctx_t = 0.0; w._context(); G.s.flags.tapped = 1; return true
+func _to_thing(mv: Vector2) -> Vector2:
+	var s: Thing = going.d; var pp := w.player.global_position - World.IN; pp.y = 0
+	if w.inside == null or mv.length() > .25 or going.t > 14.0 or w.busyact: going = {}; _pick(null); return mv
+	var P: PackedVector2Array = going.path; var me := Vector2(pp.x, pp.z)
+	while going.i < P.size() and P[going.i].distance_to(me) < (.16 if going.i == P.size() - 1 else .24): going.i += 1
+	if going.i >= P.size():
+		var a: String = going.act; var pt: Dictionary = s.pt; var f := s.c - pp; f.y = 0; going = {}; w.player.velocity = Vector3.ZERO
+		if f.length() > .2: w.player.rotation.y = atan2(-f.x, -f.z)
+		_pick(null); w.ctx_t = 0.0; w._context()
+		if not ASK.any(func(q): return a.begins_with(q)) and w.burgle.is_empty() and w.inside.pts.has(pt): w.acts.run(a, pt)
+		return Vector2.ZERO
+	var dt: float = going.t - float(going.get("lt", 0.0)); going.lt = going.t; going.slow = float(going.get("slow", 0.0)) + dt if w.player.velocity.length() < .3 and going.t > .5 else 0.0
+	if going.slow > .35: going.slow = -.6; going.path = _round(s.pt.pos, me); going.i = 0; P = going.path; if P.is_empty(): return Vector2.ZERO
+	return (P[going.i] - me).normalized().rotated(w.cam_yaw) * .72
 ## Every few hundredths of a second: is the choice still any good, and who else is close enough to be worth a mark?
 func tick() -> void:
 	if on and (not ok(on) or on.global_position.distance_to(w.player.global_position) > FAR + 4.0 or (on is Ped and on.state == "off")): _pick(null); going = {}
@@ -104,6 +164,7 @@ func act(a: String, d) -> bool: ## true if he has to walk there first
 func steer(dt: float, mv: Vector2) -> Vector2: ## the thumbstick, or his own feet when he has been told to walk over
 	if going.is_empty(): return mv
 	going.t += dt; var q = going.d
+	if q is Thing and ok(q): return _to_thing(mv)
 	if mv.length() > .25 or going.t > 9.0 or not ok(q): going = {}; return mv
 	var to: Vector3 = q.global_position - w.player.global_position; to.y = 0
 	if q is Ped and to.length() < 7.0 and q.state in ["walk", "spot"]: q.wait = maxf(q.wait, .6); q.minding = w.player # they see him coming
@@ -131,6 +192,7 @@ func title(q: Node3D) -> Array: ## the name over their head, and a line under it
 ## What can be done with whoever is chosen
 func options() -> Array:
 	var o := []; if not ok(on): return o
+	if on is Thing: return []
 	if on is Spot:
 		if on.global_position.distance_to(w.player.global_position) > 2.0: return [["GO IN" if on.public else "GO TO THE DOOR", "walkup", on, UI.ACID, on.nm]]
 		return []
