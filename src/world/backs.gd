@@ -117,16 +117,19 @@ func _fill(bk: Vector2i, rc: Rect2) -> void:
 				"e": strip = Rect2(rc.end.x - deep, rc.position.y + t - .3, deep + 2, .6)
 			var hit := false
 			for o in have: if o.intersects(strip): hit = true; break
+			if not hit: # a house here stands square to the street, so it leans across the plan
+				var ou: Vector3 = {n = Vector3.FORWARD, s = Vector3.BACK, w = Vector3.LEFT, e = Vector3.RIGHT}[s]; var fp := Vector3(rc.position.x + t, 0, rc.position.y if s == "n" else rc.end.y) if s in "ns" else Vector3(rc.position.x if s == "w" else rc.end.x, 0, rc.position.y + t); var fr := Bend.frame(fp, ou)
+				for z in 5: var pt := Bend.un(fr * (fp - ou * deep * (z + 1) / 5.0)); if have.any(func(o): return o.grow(.3).has_point(Vector2(pt.x, pt.z))): hit = true; break
 			bad.append(hit)
 		var i := 0
 		while i < 200:
 			if bad[i]: i += 1; continue
 			var j := i; while j < 200 and not bad[j]: j += 1
 			var a := i * L / 200.0 + .4; var b := j * L / 200.0 - .4; i = j
-			if b - a < 13.0: continue
+			if b - a < (9.4 if kind == "terr" else 13.0): continue
 			if a > 1.0: a += 3.4 # a way through to the back
 			else: b -= 3.4
-			if b - a < 9.0: continue
+			if b - a < (5.6 if kind == "terr" else 9.0): continue
 			var n1 := T.buildings.size(); T.front(s, rc, kind, T.EW_N[mini(7, (bk.y if bk.y < 9 else 6) + (1 if s == "s" else 0))] if s in "ns" else T.NS_N[bk.x + (1 if s == "e" else 0)], {from = a / L, to = b / L, dodgy = bk.x < 2 and bk.y < 2})
 			for b2 in T.buildings.slice(n1): have.append(_foot(b2))
 

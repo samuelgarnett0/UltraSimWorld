@@ -718,7 +718,7 @@ const WHARF := {a = 8.6, b = 10.4, c = 8.0, d = 9.6, e = 9.0}
 func wharves(a: Vector3, b: Vector3, out: Vector3, street: String, sh: int) -> void:
 	var L := a.distance_to(b); var d := (b - a) / L; var list := []; var sum := 0.0; var i := sh
 	while sum + 4.5 < L: var id: String = ["d", "c", "a", "e", "b", "a", "c", "b", "d", "e", "a"][i % 11]; i += 1; list.append(id); sum += WHARF[id]
-	var sx := L / sum; var t := 0.0
+	var sx := L / sum; var le := lean(a, d, out, L, 0.0, L, WHARF[list[0]] * sx * .5, 10.0) + Vector2(.9, 0); var t := le.x; sx = (L - le.x - le.y) / sum
 	for id: String in list:
 		var w: float = WHARF[id] * sx; var pos := a + d * (t + w * .5); t += w; var xf := out_xf(pos, out); var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("bits", "wharf_" + id, 1); var h := far.get_aabb().end.y; var bay := 4 if id == "b" else 3
 		for q in 2:
@@ -734,7 +734,7 @@ func row(a: Vector3, b: Vector3, out: Vector3, street: String, ids: Array, pool 
 	Street.mesh("shops", "pub"); var L := a.distance_to(b); var d := (b - a) / L; var list := ids.duplicate(); var sum := 0.0; var i := 0
 	for id in list: sum += Street.info[STAND.get(id, id)].w
 	while not pool.is_empty() and sum + 2.6 < L: var id: String = pool[(_fi + i) % pool.size()]; i += 1; list.append(id); sum += Street.info[STAND.get(id, id)].w
-	_fi += i; var sx := L / sum; var t := 0.0
+	_fi += i; var sx := L / sum; var t := 0.0; var le := Vector2.ZERO if a.z > Bend.END or list.is_empty() else lean(a, d, out, L, 0.0, L, Street.info[STAND.get(list[0], list[0])].w * sx * .5, 9.0); t = le.x; sx = (L - le.x - le.y) / sum
 	for id in list:
 		var w: float = Street.info[STAND.get(id, id)].w * sx; var p: Array = PLACE.get(id, []); var o := {}
 		if p.size() > 0 and not places.has(p[0]): o = {place = p[0], name = p[1]}
@@ -849,6 +849,16 @@ func _street(side: String, k: int, r: int) -> String:
 		"w": return NS_N[k]
 	return NS_N[k + 1]
 
+## Buildings are square and the streets here are not: how far in from each end a row has to start so that no corner of it stands in the side street
+static func lean(a: Vector3, d: Vector3, out: Vector3, tot: float, t0: float, t1: float, hw: float, deep: float) -> Vector2:
+	var o := Vector2.ZERO
+	for pass_ in 3:
+		for e in 2:
+			var p := a + d * (t0 + o.x + hw if e == 0 else t1 - o.y - hw); var f := Bend.frame(p, out); var ex := 0.0; var wd := hw * maxf(1.0, Bend.wide(p, out))
+			for z: float in [0.0, deep * .5, deep]:
+				var s := (Bend.un(f * (p + d * (wd if e else -wd) - out * z)) - a).dot(d); ex = maxf(ex, s - tot if e else -s)
+			if ex > .3: o[e] += ex
+	return Vector2(minf(o.x, 9.0), minf(o.y, 9.0))
 func front(side: String, rc: Rect2, kind: String, street: String, o := {}) -> void:
 	var W: float = {terr = 5.4, semi = 11.0, geo = 7.4, cott = 6.2, villa = 12.0, shop = 7.0}[kind]
 	var gap: float = {terr = 0.0, semi = 4.0, geo = 0.0, cott = 0.0, villa = 9.5, shop = 0.0}[kind]
@@ -862,11 +872,13 @@ func front(side: String, rc: Rect2, kind: String, street: String, o := {}) -> vo
 	var d := (b - a).normalized(); var L := a.distance_to(b) - ins * 2.0
 	var from: float = o.get("from", 0.0); var to: float = o.get("to", 1.0)
 	var L0 := ins + L * from; L = L * (to - from)
+	var le := lean(a, d, out, a.distance_to(b), L0, L0 + L, minf(W, L) * .5, {terr = 10.7, semi = 14.2, geo = 12.0, cott = 10.7, villa = 15.0, shop = 9.0}[kind]) if a.z < Bend.END else Vector2.ZERO
+	if o.has("corner"): L0 += le.x; L -= le.x; le.x = 0.0
 	if o.has("corner"): # a shop on the end of the terrace, where the two streets meet
 		Street.mesh("shops", "pub"); var cw: float = Street.info[o.corner].w; shopfront(o.corner, a + d * (L0 + cw * .5), out, 1.0, street, {}); L0 += cw; L -= cw; o = o.duplicate(); o.erase("corner")
-	var n := int((L + gap) / (W + gap))
-	if n < 1: return
-	var cut := {}; if not o.has("from") and ins == 0.0 and Closes.way_in(self, rc, side) >= 0.0: cut = Closes.split(W, gap, L0, L, Closes.way_in(self, rc, side)); W = cut.W
+	var n := int((L + gap) / (W + gap)); if n < 1: return
+	L0 += le.x; L -= le.x + le.y; if n > 1 and gap > 0.0: gap = minf(gap, (L - n * W) / (n - 1))
+	var cut := {}; if not o.has("from") and ins == 0.0 and Closes.way_in(self, rc, side) >= 0.0: cut = Closes.split(W, gap, L0, L, Closes.way_in(self, rc, side), n); W = cut.W
 	elif gap == 0.0: W = L / n
 	var nm: Array = o.get("names", [])
 	for i in n:
@@ -933,7 +945,7 @@ func _blocks() -> void:
 					row(Vector3(rc.end.x, 0, rc.position.y), Vector3(rc.end.x, 0, 80), Vector3.RIGHT, S.call("e"), ["jobs", "estate"])
 					shopfront("super", Vector3(rc.end.x, 0, 87.2), Vector3.RIGHT, 1.0, S.call("e"), {place = "costless", name = "Fresh & Save"})
 					row(Vector3(rc.end.x, 0, 94.4), Vector3(rc.end.x, 0, rc.end.y), Vector3.RIGHT, S.call("e"), ["grocer", "gallery", "curry", "clothes", "barber", "bank", "tech", "law"])
-					front("w", rc, "terr", S.call("w"), {}); front("s", rc, "cott", S.call("s"), {from = .12, to = .82})
+					front("w", rc, "terr", S.call("w"), {}); front("s", rc, "cott", S.call("s"), {from = .16, to = .82})
 				Vector2i(3, 4):
 					row(Vector3(rc.position.x, 0, rc.position.y), Vector3(rc.position.x, 0, 90.2), Vector3.LEFT, S.call("w"), ["hardware", "kebab", "launderette", "phones"])
 					row(Vector3(rc.position.x, 0, 94.4), Vector3(rc.position.x, 0, rc.end.y), Vector3.LEFT, S.call("w"), ["pub", "chippy", "news", "kipper", "chandler", "cafe", "pawn", "offie"])

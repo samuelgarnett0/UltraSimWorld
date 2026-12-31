@@ -22,7 +22,7 @@ var settings := {music = .7, sfx = .9, sens = 1.0, quality = 1, shake = true, fp
 var _last_h := -1
 
 func fresh() -> Dictionary:
-	return {v = SAVE_V, xpv = 2, phonev = 1, crack = 0, crack_at = 0, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
+	return {v = SAVE_V, streets = 2, xpv = 2, phonev = 1, crack = 0, crack_at = 0, name = "Aethel", look = Look.lead(), origin = "grafter", day = 0, min = 8.0 * 60, cash = 43.17, dirty = 0.0, bank = 0.0, hp = 100.0, stam = 100.0,
 		needs = {hunger = 62.0, energy = 74.0, hygiene = 70.0, fun = 70.0, social = 38.0}, xp = {}, quals = [], course = {id = "", done = 0, score = 0.0}, study = 0.0, rivals = [],
 		job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}, props = {}, home = -1, furn = {}, rent_due = 85.0, biz = {}, stash = {green = 0, pills = 0, powder = 0}, inv = {}, loot = {}, food = 0, beer = 1, snacks = {wash = 1}, feats = [], phone = 0, batt = 100.0, apps = [], ride = {}, known = {}, boxed = {}, flips = [], ads_app = {}, ads_paper = {}, weapon = "",
 		record = 0.0, friends = {priya = [0, 0.0, -1], dazza = [0, 0.0, -1], mags = [0, 0.0, -1], vinny = [0, 0.0, -1], okafor = [0, 0.0, -1], tobias = [0, 0.0, -1]}, goals = [], track = "shift1", flags = {}, pos = [0, 0, 0], car = {},
@@ -360,7 +360,15 @@ func load_save() -> bool:
 		for id in b.furn.keys(): if id != "-2": for it in b.furn[id]: if DB.FURN.has(it[0]): b.bank += float(DB.FURN[it[0]][1])
 		for id in b.furn.keys(): if id != "-2": b.furn.erase(id)
 		b.props = {}; b.home = -1
-	elif d.get("doors") is Dictionary and world and world.town: _renumber(b, d.doors)
+	elif d.get("doors") is Dictionary and world and world.town:
+		if int(d.get("streets", 1)) < 2: for id in d.doors: var q := Bend.at(Vector3(d.doors[id][0], 0, d.doors[id][1])); d.doors[id] = [q.x, q.z] # saved when the streets were straight
+		_renumber(b, d.doors)
+	if int(d.get("streets", 1)) < 2 and world and world.town: # everything else that was somewhere is carried round the bends with the town
+		if b.pos is Array and b.pos.size() == 3 and Vector3(b.pos[0], 0, b.pos[2]) != Vector3.ZERO and b.pos[2] < Bend.END: var q := Bend.at(Vector3(b.pos[0], 0, b.pos[2])); b.pos = [q.x, Town.height(q.x, q.z) + .1, q.z]
+		var wp = b.flags.get("wp"); if wp is Array and wp.size() == 2: var q := Bend.at(Vector3(wp[0], 0, wp[1])); b.flags.wp = [q.x, q.z]
+		b.views = []; if b.get("van") is Dictionary and b.van.has("id"): b.van.id = Seaspray.empty(world)
+		for k in b.flags.keys(): if str(k).length() > 1 and str(k)[0] == "b" and str(k).substr(1).is_valid_int(): b.flags.erase(k)
+	b.streets = 2
 	if d.has("food") and int(d.food) > 0 and not d.has("larder"): b.larder = {}; b.larder_from = int(d.food); b.food = 0
 	for k in ["larder", "tubs", "snacks", "gifts"]: if b.get(k) is Dictionary: for q in b[k]: b[k][q] = int(b[k][q])
 	if b.furn.get("-2") is Array: for it in b.furn["-2"]: if it[0] == "kitchen_s": it[0] = "kitchen_f"

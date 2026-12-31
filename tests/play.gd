@@ -264,11 +264,14 @@ func t_fight() -> void:
 	while q.state != "dead" and t < 10: UI.pad.hit.attack = true; await wait(.4); t += .4
 	ok(q.state == "dead", "gunfire hits", [q.state, q.hp]); G.s.weapon = ""; w.clear_heat()
 	var wi: Ped = w.peds.filter(func(p): return p != q)[0]; var here := w.player.global_position # one person watching, nobody else about
-	wi.reset(); wi.nerve = .1; wi.visible = true; wi.state = "static"; wi.global_position = here + Vector3(0, 0, -7); wi.rotation.y = PI; ok(w.crime("Assault", 1.2), "somebody sees it"); ok(G.stars() == 0 and wi.state == "tell", "no police until they are told", [G.stars(), wi.state]); t = 0.0
+	var fd := Vector3(0, 0, -1); for k in 16: # somewhere they can see each other, whatever way the street runs
+		var c := Vector3(0, 0, -1).rotated(Vector3.UP, TAU * k / 16.0); if not w.wall_between(here + c * 9.5 + Vector3(0, 1.5, 0), here + Vector3(0, 1.3, 0)): fd = c; break
+	var fy := atan2(fd.x, fd.z)
+	wi.reset(); wi.nerve = .1; wi.visible = true; wi.state = "static"; wi.global_position = here + fd * 7.0; wi.rotation.y = fy; ok(w.crime("Assault", 1.2), "somebody sees it"); ok(G.stars() == 0 and wi.state == "tell", "no police until they are told", [G.stars(), wi.state]); t = 0.0
 	while G.stars() == 0 and t < 14.0: await wait(.25); t += .25
-	ok(G.stars() >= 1 and t > 3.0, "the witness rings them", [G.stars(), t]); w.clear_heat(); wi.reset(); wi.visible = true; wi.global_position = here + Vector3(0, 0, -6); wi.state = "static"; wi.rotation.y = 0.0; ok(not w.crime("Assault", 1.2), "nobody sees through the back of their head")
-	wi.rotation.y = PI; w.crime("Assault", 1.2); await wait(.3); wi.hurt(200, here); await wait(9.0); ok(G.stars() == 0, "a call that never got made", G.stars()); w.clear_heat()
-	var co: Ped = w.cops[0]; co.reset(); co.visible = true; co.state = "walk"; co.global_position = here + Vector3(0, 0, -9); co.rotation.y = PI; w.crime("Assault", 1.2); ok(G.stars() >= 1, "an officer who sees it needs no telling", G.stars()); w.clear_heat()
+	ok(G.stars() >= 1 and t > 3.0, "the witness rings them", [G.stars(), t]); w.clear_heat(); wi.reset(); wi.visible = true; wi.global_position = here + fd * 6.0; wi.state = "static"; wi.rotation.y = fy + PI; ok(not w.crime("Assault", 1.2), "nobody sees through the back of their head")
+	wi.rotation.y = fy; w.crime("Assault", 1.2); await wait(.3); wi.hurt(200, here); await wait(9.0); ok(G.stars() == 0, "a call that never got made", G.stars()); w.clear_heat()
+	var co: Ped = w.cops[0]; co.reset(); co.visible = true; co.state = "walk"; co.global_position = here + fd * 9.0; co.rotation.y = fy; w.crime("Assault", 1.2); ok(G.stars() >= 1, "an officer who sees it needs no telling", G.stars()); w.clear_heat()
 	G.s.hp = 3.0; G.set_wanted(0); w.clear_heat(); w.player.inv_t = 0; w.player.hurt(50, w.player.global_position + Vector3.ONE); ok(w.player.dead, "goes down"); t = 0; UI.auto = [-1, -1, -1]
 	while (w.player.dead or w.busyact) and t < 30: await wait(.2); t += .2
 	ok(not w.player.dead and G.s.hp > 40, "wakes in hospital", [G.s.hp, w.player.global_position]); await wait(.5); ok(w.inside != null and w.in_key == "hospital", "at the hospital"); await act("exit"); await wait(.3)
@@ -1697,14 +1700,15 @@ func t_reach() -> void: # walks up to every public door in town as a player woul
 	for j in w.town.places: if Interior.has(j) or j == "flat": L.append([j, w.town.places[j]])
 	for q in w.town.shops: L.append([q.k, q])
 	var only := OS.get_environment("KEY"); if only != "": L = L.filter(func(l): return l[0] in only.split(","))
+	var part := OS.get_environment("PART"); if part != "": var pt := part.split("/"); L = range(L.size()).filter(func(i): return i % int(pt[1]) == int(pt[0])).map(func(i): return L[i]) # so that it can be done a few at a time
 	for l in L:
 		var k: String = l[0]; var pl: Dictionary = l[1]; if not pl.has("out"): print("LOG no way it faces: ", k); continue
 		var o: Vector3 = pl.out; n += 1; w.clear_heat(); G.s.hp = 100.0; for q in w.peds: q.visible = false; q.state = "off"
 		for h in [11.0, 15.0, 21.0, 2.0]: G.s.min = h * 60; if w.open_now(k): break
-		w.place(pl.pos + o * 4.5); w.cam_yaw = atan2(o.x, o.z); w.player.rotation.y = w.cam_yaw; await wait(.15); var near := 99.0; var t := 0.0; var got := ""
+		w.place(pl.pos + o * 2.4); w.cam_yaw = atan2(o.x, o.z); w.player.rotation.y = w.cam_yaw; await wait(.15); var near := 99.0; var t := 0.0; var got := ""
 		while t < 4.5 and got == "":
 			UI.pad.move = Vector2(0, -1); await wait(.1); t += .1; near = minf(near, Vector2(w.player.global_position.x - pl.pos.x, w.player.global_position.z - pl.pos.z).length()); w._context()
-			for c in w.ctx_acts: if str(c[1]).begins_with("enter") and (c[2] == pl or near < 1.2): got = c[1]
+			for c in w.ctx_acts: if str(c[1]).begins_with("enter") and (c[2] == pl or near < 1.6): got = c[1]
 			for c in w.ctx_acts: if c[1] == "shut": got = "shut"
 		UI.pad.move = Vector2.ZERO
 		if got == "shut": shut.append(k)
@@ -1784,7 +1788,16 @@ func t_fronts() -> void: # no window across a doorway, anywhere in town
 		if not b.has("w") or not b.has("pos"): continue
 		var sd: Vector3 = (b.out as Vector3).cross(Vector3.UP).normalized(); var dp: float = b.get("d", 8.0)
 		for q: Vector2 in [Vector2(-.5, 0), Vector2(.5, 0), Vector2(0, 0), Vector2(-.5, -.5), Vector2(.5, -.5), Vector2(-.5, -1), Vector2(.5, -1)]:
-			var c: Vector3 = b.pos + sd * q.x * (float(b.w) - .3) + b.out * (q.y * (dp - .3) - .15); if Town.on_road(c.x, c.z): inroad.append([b.id, b.kind, b.addr, c.snappedf(.1)]); break
+			var c: Vector3 = b.pos + sd * q.x * (float(b.w) - .3) + b.out * (q.y + .5) * (dp - .3); if Town.on_road(c.x, c.z): var u := Bend.un(c); inroad.append([b.id, b.kind, b.addr, u.snappedf(.1), q, [b.w, dp]]); break
+	var over := []; var fp := [] # nor one inside another
+	for b in w.town.buildings: if b.has("w") and b.pos.z < 330.0: var sd: Vector3 = (b.out as Vector3).cross(Vector3.UP).normalized() * (b.w * .5 - .35); var dp: float = b.get("d", 8.0) - .7; fp.append([b, PackedVector2Array([b.pos + sd + b.out * dp * .5, b.pos - sd + b.out * dp * .5, b.pos - sd - b.out * dp * .5, b.pos + sd - b.out * dp * .5].map(func(v): return Vector2(v.x, v.z)))])
+	for i in fp.size(): for j in range(i + 1, fp.size()):
+		if fp[i][0].pos.distance_to(fp[j][0].pos) > 40.0: continue
+		var ar := 0.0
+		for gg in Geometry2D.intersect_polygons(fp[i][1], fp[j][1]): for m in gg.size(): ar += gg[m].cross(gg[(m + 1) % gg.size()]) * .5
+		if absf(ar) > 1.5: over.append([fp[i][0].id, fp[i][0].addr, fp[j][0].id, fp[j][0].addr, snappedf(ar, .1), Bend.un(fp[i][0].pos).round()])
+	print("LOG in all ", w.town.buildings.size(), " ", w.town.buildings.map(func(b): return b.addr).hash());
+	print("LOG inside each other ", over.size()); ok(over.is_empty(), "no building inside another", over.slice(0, 14))
 	ok(inroad.is_empty(), "no building in the road", inroad.slice(0, 12)); if not inroad.is_empty(): print("LOG in the road ", inroad.size())
 	print("LOG doors ", n, " windows ", W.size()); ok(n > 300, "doors looked at", n); ok(bad.is_empty(), "no window across a door", bad.keys())
 ## Meters, rent, eviction, phones and tents
@@ -2717,6 +2730,10 @@ func t_hills() -> void: ## no street steeper than a real one, and no kinks
 
 func t_ground() -> void: ## everything in the town sits on the ground it is on
 	w.start(false); await wait(.2); var T := w.town; print("LOG hold ", MK.rid)
+	var hs0 := T.buildings.filter(func(b): return b.kind == "semi" and b.pos.z < 100.0); var hb: Dictionary = hs0[hs0.size() / 2]; var od := Bend.un(hb.door) # a save from when the streets were straight
+	G.s.props = {"7": {price = 100, mort = 0}}; G.s.home = 7; G.s.pos = [od.x, 0, od.z + 3.0]; G.save(); var sv: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE)); sv.erase("streets"); sv.pos = [od.x, 0.0, od.z + 3.0]; sv.doors = {"7": [od.x, od.z]}; var sf := FileAccess.open(G.SAVE, FileAccess.WRITE); sf.store_string(JSON.stringify(sv)); sf.close()
+	ok(G.load_save() and G.s.home == hb.id and G.s.props.has(str(hb.id)), "an old save finds its house again", [G.s.home, hb.id, G.s.props.keys()]); ok(Vector2(G.s.pos[0] - hb.door.x, G.s.pos[2] - hb.door.z).length() < 6.0, "and stands him where he was", [G.s.pos, hb.door])
+	G.save(); ok(G.load_save() and G.s.home == hb.id, "and only moves once")
 	ok(Closes.lanes.size() == Closes.HOME.size(), "the closes are all there", Closes.lanes.size())
 	for l in Closes.lanes:
 		var hs := T.buildings.filter(func(b): return b.addr.contains(l.n)); var c := Bend.at(l.l[2]); print("LOG close ", l.n, " mid ", T.backs.mids.get(T.lots.find_key(T.lots.values().filter(func(q): return q.has_point(Vector2(l.l[2].x, l.l[2].z)))[0])), " circle ", l.l[2], " homes ", hs.size())

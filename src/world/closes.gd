@@ -18,8 +18,10 @@ static var mouths: Array[Rect2] = []; static var greens: Array[Rect2] = []; stat
 static func open() -> void:
 	mouths.clear(); greens.clear(); at.clear(); lanes.clear()
 	for k in HOME:
-		var h: Dictionary = HOME[k]; var a := Town.XS[k.x] + Town.HW + Town.PW as float; var L: float = Town.XS[k.x + 1] - Town.HW - Town.PW - a
-		var x: float = a + split({cott = 11.0, terr = 11.0}[h.kind] if k != Vector2i(1, 4) else 5.4, 4.0 if k != Vector2i(1, 4) else 0.0, 0.0, L, h.u).gate; var n: bool = h.side == "n"
+		var h: Dictionary = HOME[k]; var a := Town.XS[k.x] + Town.HW + Town.PW as float; var L: float = Town.XS[k.x + 1] - Town.HW - Town.PW - a; var terr: bool = k == Vector2i(1, 4); var W := 5.4 if terr else 11.0; var gap := 0.0 if terr else 4.0; var up: bool = h.side == "n"
+		var A := Vector3(a, 0, Town.ZS[k.y] + Town.HW + Town.PW if up else Town.ZS[k.y + 1] - Town.HW - Town.PW); var le := Town.lean(A, Vector3.RIGHT, Vector3(0, 0, -1 if up else 1), L, 0.0, L, W * .5, 10.7 if terr else 14.2); var m := int((L + gap) / (W + gap)); var L1 := L - le.x - le.y
+		if gap > 0.0: gap = minf(gap, (L1 - m * W) / (m - 1))
+		var x: float = a + split(W, gap, le.x, L1, h.u, m).gate; var n: bool = h.side == "n"
 		var z: float = Town.ZS[k.y] + Town.HW if n else Town.ZS[k.y + 1] - Town.HW; at[k] = Vector3(x, 0, z); mouths.append(Rect2(x - 3.7, z - (1.1 if n else 4.5), 7.4, 5.6))
 	for s in STOP:
 		var a: float = Town.XS[s[2]] if s[0] == "h" else Town.ZS[s[1]]; var b: float
@@ -34,8 +36,8 @@ static func mouth(p: Vector3, by := 0.0) -> bool:
 	for m in mouths: if m.grow(by).has_point(Vector2(p.x, p.z)): return true
 	return false
 ## A row of houses with a way through it: as many as there would have been, stood a little closer together
-static func split(W: float, gap: float, L0: float, L: float, u: float) -> Dictionary:
-	var n := int((L + gap) / (W + gap)); if gap == 0.0: W = (L - GATE) / n
+static func split(W: float, gap: float, L0: float, L: float, u: float, n: int) -> Dictionary:
+	if gap == 0.0: W = (L - GATE) / n
 	var gp := 0.0 if gap == 0.0 else minf(gap, (L - GATE - n * W) / maxf(1.0, n - 2)); var g := clampi(roundi((u * L - GATE * .5 + gp) / (W + gp)), 1, n - 1); var o := []
 	for i in n: o.append(L0 + (W + gp) * i + W * .5 if i < g else L0 + L - (W + gp) * (n - 1 - i) - W * .5)
 	return {W = W, at = o, gate = (o[g - 1] + o[g]) * .5}
