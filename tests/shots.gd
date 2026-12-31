@@ -1417,3 +1417,9 @@ func s_cmap(w: World) -> void: ## the county on the maps. KEY: x,z,zoom (nothing
 		var m := MapView.new(); m.w = w; m.set_meta("covers", true); UI._open(m); m.kw[0] = float(q[2]); m.k[0] = float(q[2]); await wait_(1.8)
 	else: w.live = true; UI.pad.set("map_t", 99.0); await wait_(2.0)
 	draw(true)
+func s_stay(w: World) -> void: ## KEY: door,n | room,n | app
+	var q := OS.get_environment("KEY").split(","); await street(w); UI.auto = []; G.s.bank = 5000.0; G.s.phone = 2; Stays.setup(w)
+	if q[0] == "app": Stays.open.call_deferred(w); await wait_(1.5); draw(true); return
+	var P: Dictionary = w.town.places["stay" + q[1]]; var b: Dictionary = w.town.buildings[int(P.b)]
+	if q[0] == "door": w.live = true; w.place(P.pos + P.out * 2.2); w.cam_yaw = atan2(P.out.x, P.out.z); w.player.rotation.y = w.cam_yaw; await wait_(4.0); draw(true); return
+	G.s.stay = {x = b.pos.x, z = b.pos.z, nm = P.name, kind = "hotel" if Stays.HOTEL.has(P.name) else "bnb", till = int(G.s.day) + 1, ate = -1}; w.live = true; await Stays.enter(w, b); await wait_(1.5); draw(true)

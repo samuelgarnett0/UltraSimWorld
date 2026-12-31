@@ -104,6 +104,7 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, r: float, fg := Color
 		"cart": ci.draw_polyline(P.call([[-6, -4.5], [-4, -4.5], [-2, 2], [4.4, 2], [5.6, -2.6], [-3.4, -2.6]]), fg, w, true); ci.draw_circle(c + Vector2(-1.4, 4.2) * u, u * 1.1, fg); ci.draw_circle(c + Vector2(3.6, 4.2) * u, u * 1.1, fg)
 		"food":
 			for x in [-3.4, -2.2, -1.0]: ci.draw_line(c + Vector2(x, -5) * u, c + Vector2(x, -1.5) * u, fg, w * .7, true)
+		"bed": ci.draw_polyline(P.call([[-5.4, -4.0], [-5.4, 4.0]]), fg, w, true); ci.draw_polyline(P.call([[5.4, .6], [5.4, 4.0]]), fg, w, true); ci.draw_colored_polygon(P.call([[-5.4, .2], [5.4, .2], [5.4, 2.4], [-5.4, 2.4]]), fg); ci.draw_colored_polygon(P.call([[-4.2, -2.2], [-1.0, -2.2], [-1.0, -.4], [-4.2, -.4]]), fg)
 		"home": ci.draw_colored_polygon(P.call([[0, -5.4], [5.6, -.6], [4, -.6], [4, 4.6], [-4, 4.6], [-4, -.6], [-5.6, -.6]]), fg); ci.draw_rect(Rect2(c + Vector2(-1.1, 1) * u, Vector2(2.2, 3.6) * u), bg)
 		"book": ci.draw_polyline(P.call([[0, -3], [-5, -4.2], [-5, 3.2], [0, 4.4], [5, 3.2], [5, -4.2], [0, -3], [0, 4.4]]), fg, w, true)
 		"cash": ci.draw_string(UI.F_TITLE, c + Vector2(-3.2, 4.0) * u, "£", HORIZONTAL_ALIGNMENT_LEFT, -1, int(r * 1.15), fg)

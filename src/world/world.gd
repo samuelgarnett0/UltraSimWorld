@@ -551,9 +551,9 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	raid = null; if inside: inside.queue_free()
 	if key == "home" and (who if who >= 0 else home) >= 0 and town.buildings[who if who >= 0 else home].kind == "static": tier = 0 # one room and a bathroom you can touch both sides of
-	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = acts.doors.who(town.buildings[who]).k
+	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = pl.style if str(pl.get("style", "")) != "" else acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
-	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.set("own", home if key == "home" and not burg else -1); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; Bills.van = home == -3; town.visible = false; dn.indoor = true
+	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.set("own", home if key == "home" and not burg else -1); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; Bills.van = home == -3 or pl.has("stay"); town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, rail, buses, cabs, fixer, dates, tales, camp, boot]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	var sl: Dictionary = inside.sill() if burg and who >= 0 and town.buildings[who].has("back") else {}; in_place = pl.duplicate()
@@ -708,6 +708,7 @@ func _context() -> void:
 				else:
 					gate.append(["SHUT", "shut", pl, UI.MUTE, pl.name + "  ·  " + hours(k, pl).trim_prefix("Shut. ")])
 					if Backroom.can(k, pl): gate.append(["BREAK IN", "shopbreak:" + k, pl, UI.CORAL])
+		gate.append_array(Stays.ctx(self, pp))
 		o = gate + o if aim.on == null or aim.on is Aim.Spot or not aim.by_hand else o + gate # a door you are standing at comes first, unless somebody has been chosen
 		if shift and not player.sneaking:
 			o = o.filter(func(e): return not str(e[1]).begins_with("enter")); o.append(["CLOCK OUT / WORK", "shiftend", null, UI.ACID, "Your shift ends at 18:00"]); o.append(["VIEW HOUSING", "bedsits", null, UI.PAPER]); o.append(["SHIFT LOG", "shiftlog", null, UI.PAPER])
@@ -721,7 +722,8 @@ func _context() -> void:
 			for b in town.buildings: if (b.tier > 0 or G.s.props.has(str(b.id))) and b.kind != "flat": var d: float = b.door.distance_to(pp); if d < bd: bd = d; bb = b
 			if bb:
 				var own: bool = G.s.props.has(str(bb.id))
-				if Seaspray.mine(int(bb.id)): o.append(["GO IN", "myhouse", bb, UI.ACID, "%s. Yours %s" % [bb.addr, "tonight" if Seaspray.left() < 1 else "for %d nights" % (Seaspray.left() + 1)]])
+				if Stays.at(bb): o.append(["LET YOURSELF IN", "stayin", bb, UI.ACID, "The code's on your phone. " + Stays.left()])
+				elif Seaspray.mine(int(bb.id)): o.append(["GO IN", "myhouse", bb, UI.ACID, "%s. Yours %s" % [bb.addr, "tonight" if Seaspray.left() < 1 else "for %d nights" % (Seaspray.left() + 1)]])
 				elif own: o.append(["GO IN" if not G.s.props[str(bb.id)].let else "LET TO TENANTS", "myhouse", bb, UI.ACID, bb.addr])
 				else:
 					if not acts.views.at_door(bb).is_empty(): o.append(["VIEW IT WITH TOBIAS", "viewing", bb, UI.ACID, bb.addr])

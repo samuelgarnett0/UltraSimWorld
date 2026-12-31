@@ -168,6 +168,11 @@ for n, x, hl in STATIONS:
     bed = (d < 4.6) & (np.abs(al) < hl + 12) & (al < hl + (3 if end else 12)); h = np.where(bed.reshape(h.shape), np.minimum(h, (ln['y'][np.minimum(j, len(ln['xz']) - 1)] - .7).reshape(h.shape)), h); k = (1 - sm(0, 16, out_)) * sm(1, 9, oth) * lip; h = (h.ravel() * (1 - k) + (ln['y'][np.minimum(j, len(ln['xz']) - 1)] + .78) * k).reshape(h.shape)
 for s in services: # a level piece of ground for all of it
     q = pts - s['p']; b = -s['o']; al = np.abs(q @ np.array([-b[1], b[0]])); de = q @ b; far_ = np.maximum(np.maximum(al - 60, 0), np.maximum(np.maximum(-4 - de, de - 66), 0)); k = (1 - sm(0, 30, far_)) * (de > -7); h = (h.ravel() * (1 - k) + (s['y'] - .12) * k).reshape(h.shape)
+import os
+if os.path.exists('tools/land/fuels.json'): # and one for each filling station in town, where the last layout put them. Moved one? Run the lot twice
+    for f in json.load(open('tools/land/fuels.json')):
+        if f.get('lot'): continue
+        p0 = np.array([f['x'], f['z']]); b = -np.array([f['ox'], f['oz']]); q = pts - p0; al = np.abs(q @ np.array([-b[1], b[0]])); de = q @ b; far_ = np.maximum(np.maximum(al - 16, 0), np.maximum(np.maximum(-de - 1, de - 26), 0)); y0 = float(h[int(round((p0[1] - Z0) / S)), int(round((p0[0] - X0) / S))]); k = (1 - sm(0, 14, far_)) * sm(.5, 5, oth); h = (h.ravel() * (1 - k) + y0 * k).reshape(h.shape)
 # ---- where one road runs into another only the bigger one is drawn
 rank = dict(r=5, m=4, a=3, b=2, s=1.5, c=1, w=.5, d=.4, p=.3)
 def segd(q, p):

@@ -401,7 +401,7 @@ func _things(burg: bool) -> void:
 			if whose != -1 and DB.FURN[k][4] == "cook": var fr := Plan.xf(it[1], it[2], it[3]) * Vector3(-.24 if k == "kitchen_c" else -.81 if k in ["kitchen_s", "kitchen_f"] else -1.12, 0, 0); pts.append({pos = Vector3(fr.x, 0, fr.z), label = "OPEN THE FRIDGE", act = "fridge", r = .95, room = room_at(fr), first = true})
 			var s := foot(k); var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = u[0] + (" (" + DB.FURN[k][0].to_upper() + ")" if u[0] in ["RELAX", "STUDY"] else ""), act = u[1] + ":" + k, r = maxf(s.x, s.y) * .5 + .8, room = room_at(p), rot = it[3]})
 		if key == "home" and not burg and k in ["wardrobe", "wardrobe_b", "rail"]: var c := Plan.rect_of(k, it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = "GET CHANGED", act = "style:home", r = foot(k).x * .5 + .8, room = room_at(p)})
-	if key == "home" and not burg and whose != -1 and whose != -3: _fixture("meter")
+	if key == "home" and not burg and whose != -1 and whose != -3 and not style in Plan.INNS: _fixture("meter")
 	if key == "home": for q in plan.clutter(layout): l.append([Street.raw("rooms", q[0]), q[1]])
 	if not l.is_empty(): _mesh(l)
 func _side_of(i: int, s: int) -> Dictionary:

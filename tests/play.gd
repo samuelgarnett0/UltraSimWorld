@@ -1581,6 +1581,46 @@ func t_audit() -> void: ## can every building be gone into?
 	for j in w.town.places: if not (j in ["flat", "clock"] or Sights.AT.has(j) or Interior.has(j)): shut[j] = w.town.places[j].pos.round()
 	print("LOG no way in %d " % pts.size(), pts.slice(0, 40)); print("LOG places with nothing ", shut); ok(true, "audit")
 
+func t_county() -> void: ## everything north of the hill: stations, crossings, doors, fuel, beds, the map
+	w.start(false); await wait(.4); var T: Town = w.town; var L: Land = T.land
+	for i in L.halts.size():
+		var h: Dictionary = L.halts[i]; var p: Vector3 = w.rail.spot(i + 1).origin if i + 1 < 3 else h.p; ok(absf(T.height(p.x, p.z) - p.y) < .3, "%s: the platform is where it says" % h.nm, [p, T.height(p.x, p.z)])
+	# trains: there and back
+	G.s.cash = 100.0; var had: float = G.s.cash; UI.auto = [1]; w.place(w.rail.spot(0).origin); await wait(.3); await w.rail.tickets(0); await wait(.5); var me := w.player.global_position; ok(me.distance_to(w.rail.spot(2).origin) < 40.0 or me.distance_to(w.rail.spot(1).origin) < 40.0, "a ticket takes him up the line", me); ok(G.s.cash < had, "and costs money", G.s.cash)
+	# fuel
+	var fu := T.places.keys().filter(func(k): return str(k).begins_with("fuel")); ok(fu.size() >= 8, "filling stations about", fu.size()); ok(T.chargers.size() >= 12, "chargers about", T.chargers.size())
+	for q in T.pumps + T.chargers: if absf(T.height(q.x, q.z) - q.y) > .45: ok(false, "a pump off the ground", [q, T.height(q.x, q.z)])
+	var made := []; for ty in ["saloon", "estate", "suv", "hatch"]: for cl in ["b3202f", "2f4f6f", "e9ecee", "15151f", "3f8f8a"]: var mk := Car.make(ty, cl); w.add_child(mk); mk.global_position = Vector3(0, -200, 0); made.append(mk)
+	var js := {}; for c in w.cars + w.parked + made: js[Motors.juice(c)] = int(js.get(Motors.juice(c), 0)) + 1
+	ok(js.size() == 3, "petrol, diesel and electric are all on the road", js)
+	var pc: Car = null; var ec: Car = null; for c in w.cars + w.parked: var j := Motors.juice(c); if j == "petrol" and pc == null: pc = c
+	for c in w.cars + w.parked + made: if Motors.juice(c) == "electric" and ec == null: ec = c
+	if pc: w.player.car = pc; Motors.put_fuel(w, pc, .3); G.s.cash = 500.0; UI.auto = [0, 0]; await Motors.fill(w); ok(Motors.fuel(w, pc) > .95 and Motors.wrong(w, pc) == 0.0, "fills up with the right one", Motors.fuel(w, pc)); Motors.put_fuel(w, pc, .3); UI.auto = [1, 0]; await Motors.fill(w); ok(Motors.wrong(w, pc) > 0.0, "the wrong one is noticed", Motors.wrong(w, pc)); w.player.car = null
+	if ec: w.player.car = ec; Motors.put_fuel(w, ec, .2); UI.auto = [1]; await Motors.plug(w); ok(absf(Motors.fuel(w, ec) - .8) < .02, "charges to eighty", Motors.fuel(w, ec)); w.player.car = null
+	# doors
+	var bad := []; var n := 0
+	for b in T.buildings.slice(1253): n += 1; if n % 7 == 0 and absf(T.height(b.door.x, b.door.z) - b.door.y) > .5: bad.append([b.get("addr", b.name), snappedf(b.door.y - T.height(b.door.x, b.door.z), .1)])
+	ok(bad.is_empty(), "front doors meet the ground", bad.slice(0, 6)); bad = []
+	for s in T.shops: if s.pos.z < -620.0 and absf(T.height(s.pos.x, s.pos.z) - s.pos.y) > .5: bad.append([s.name, s.pos])
+	ok(bad.is_empty(), "shop doors meet the ground", bad.slice(0, 6))
+	for k in [["fuel1", "forecourt"]]: var sh: Dictionary = T.shops.filter(func(q): return q.k == "forecourt")[0]; w.place(sh.pos + sh.out * .8); await wait(.4); var o := labels(); ok(o.has("ENTER"), "the filling station shop has a door", o); await w.go_in("forecourt", sh, 0, -1, false, false); await wait(.2); ok(w.inside != null, "and an inside"); await w.go_out(); await wait(.2); ok(w.player.global_position.distance_to(sh.pos) < 3.0, "and lets you out again", w.player.global_position)
+	# the map
+	TownMap.mark(Vector3(2080, 0, -1500), 60.0); ok(TownMap.known(Vector3(2080, 0, -1500)) and not TownMap.known(Vector3(100, 0, -2400)), "the county uncovers as you see it"); TownMap.store_seen(); TownMap.load_seen(); ok(TownMap.known(Vector3(2080, 0, -1500)), "and is remembered")
+	var way := Gps.find(T, T.places.flat.pos, Vector3(2080, 0, -1440), true); ok(way.size() > 20 and Gps.length(way) < 5200.0, "there is a way to the city by road", [way.size(), Gps.length(way)])
+
+func t_stays() -> void: ## hotels, B&Bs and spare rooms
+	w.start(false); await wait(.4); Stays.setup(w); G.s.bank = 5000.0; G.s.cash = 0.0; var ks := w.town.places.keys().filter(func(k): return str(k).begins_with("stay")); ok(ks.size() == Stays.BNB.size() + 6, "all of them found a building", ks.size())
+	for k in ks: var P: Dictionary = w.town.places[k]; ok(absf(Town.height(P.pos.x, P.pos.z) - P.pos.y) < .5, "%s: door on the ground" % P.name, [P.pos, Town.height(P.pos.x, P.pos.z)])
+	var P: Dictionary = w.town.places[ks[0]]; var b: Dictionary = w.town.buildings[int(P.b)]; w.place(P.pos + P.out * .8); await wait(.5); ok(labels().has("RECEPTION"), "a way to ask for a room", labels())
+	G.s.min = 20.0 * 60.0; var had: float = G.s.bank; UI.auto = [0]; await Stays.desk(w, b); ok(Stays.at(b) and G.s.bank < had, "booked and paid for", [G.s.stay, G.s.bank]); await wait(.4); ok(labels().has("GO UP TO YOUR ROOM"), "the door knows him", labels())
+	await Stays.enter(w, b); await wait(.3); var bd = null; for q in w.inside.pts: if q.act.begins_with("sleep"): bd = q
+	ok(bd != null, "there is a bed", w.inside.pts.map(func(q): return q.act)); if bd: G.s.needs.hunger = 20.0; UI.auto = [0, 0]; await w.acts.sleep(str(bd.act).get_slice(":", 1)); ok(G.h() > 6.9 and G.h() < 9.5 and G.s.needs.hunger > 60.0, "up at seven with a breakfast in him", [G.h(), G.s.needs.hunger])
+	await w.go_out(); await wait(.3); ok(w.inside == null and w.player.global_position.distance_to(b.door) < 4.0, "and out by the same door", w.player.global_position)
+	G.s.min = 12.0 * 60.0; ok(Stays.mine().is_empty(), "nobody stays past eleven")
+	for a in 4: ok(Stays.rooms(w, a).size() >= 4, "rooms to let in area %d" % a, Stays.rooms(w, a).size())
+	G.s.min = 15.0 * 60.0; UI.auto = [0, 0, 0]; await Stays.open(w); ok(not Stays.mine().is_empty() and G.s.stay.kind == "room", "a spare room booked on the phone", G.s.stay)
+	for x in w.town.buildings: if Stays.at(x): w.place(x.door + x.out * .7); await wait(.5); ok(labels().has("LET YOURSELF IN"), "the key safe works", labels()); break
+
 func t_forecourt() -> void: ## the petrol station shop: door, till, map
 	w.start(false); await wait(.4); var p: Dictionary = w.town.places.forecourt; w.place(p.pos + p.out * .8); await wait(.4); var o := labels(); ok(o.has("ENTER"), "a door you can use", o)
 	await w.go_in("forecourt", p, 0, -1, false, false); await wait(.2); ok(w.inside != null and w.inside.people.size() >= 1, "somebody at the till"); G.s.cash = 50.0; await w.go_out(); await wait(.2); ok(w.player.global_position.distance_to(p.pos) < 3.0, "back out by the pumps", w.player.global_position)

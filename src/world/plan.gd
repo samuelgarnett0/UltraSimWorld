@@ -52,6 +52,7 @@ static func flat(k: String) -> bool: return bb(k)[2] < .16 or mesh_of(k) in ["la
 var size := Vector2(7, 6); var rooms := []; var doors := []; var lay := []; var hang := []; var win := []; var pal := {}; var cls := 1; var bad := false
 var r := RandomNumberGenerator.new(); var folk := ""; var like := ""; var like2 := ""; var fussy := true
 
+const INNS := ["inn", "lodge", "suite"] # rooms by the night: a bed, a desk, a telly, a bathroom, and nothing of anybody's
 static func home(tier: int, id: int, who := "") -> Plan:
 	if id == -3: var c := Plan.new(); c._camper(); return c
 	var best: Plan = null
@@ -82,12 +83,14 @@ func _camper() -> void:
 func _whole() -> bool: # somewhere to sleep, wash, cook and sit about
 	var n := {}
 	for it in lay: if DB.FURN.has(it[0]): n[DB.FURN[it[0]][4]] = 1
+	if folk in INNS: return n.has("energy") and n.has("hygiene")
 	return n.has("energy") and n.has("cook") and n.has("hygiene") and n.has("fun")
 
 func _home(tier: int, id: int, who: String, go: int) -> void:
 	folk = who; fussy = go < 16; r.seed = hash([id, tier, 41]); cls = [[0, 0, 1], [0, 1, 1], [1, 2, 2], [2, 2, 3], [3, 3, 4], [4, 4, 4], [3, 4, 3]][tier][r.randi() % 3]
 	if id == -2: cls = 0
 	if who == "posh": cls = mini(4, cls + 1)
+	if who in INNS: cls = {inn = 1 + int(r.randf() < .5), lodge = 1, suite = 3}[who]
 	var ls: Array = FANCY.get(who, LIKES.keys()); like = ls[r.randi() % ls.size()]; like2 = LIKES.keys()[r.randi() % LIKES.size()]
 	if id == -2: like = "stars"; like2 = "books"
 	var ok := []
@@ -95,6 +98,7 @@ func _home(tier: int, id: int, who: String, go: int) -> void:
 	var P: Array = ok[r.randi() % ok.size()] if id != -2 else DAMP; pal = {c = P[2], living = P[3], bed = P[4], kitchen = P[5], bath = P[6], f_living = P[7], f_bed = P[8], f_kitchen = P[9], f_bath = P[10]}
 	size = Vector2(snappedf(SIZE[tier][0] + r.randf_range(-.4, .6), .1), snappedf(SIZE[tier][1] + r.randf_range(-.3, .4), .1)); var flip := r.randf() < .5
 	if id == -2: size = Vector2(7.4, 6.6); flip = false
+	if who in INNS: size = Vector2(6.0, 5.2) if who != "suite" else Vector2(7.2, 6.0)
 	r.seed = hash([id, tier, 41, go]); var hw := size.x * .5; var hd := size.y * .5
 	var back := []; var front := [] # [kind, share]
 	match tier:
@@ -128,8 +132,8 @@ func _home(tier: int, id: int, who: String, go: int) -> void:
 			var q: Rect2 = rooms[j].r; var left := q.position.x < lr.position.x; _door(li, j, W if left else E, lerpf(q.position.y + .8, q.end.y - .8, r.randf_range(.0, .22)), q.end.x if left else q.position.x)
 	for R in rooms: R.ext = [absf(R.r.position.y + hd) < .01, absf(R.r.end.x - hw) < .01, absf(R.r.end.y - hd) < .01, absf(R.r.position.x + hw) < .01]
 	for R in rooms: if R.k in ["living", "studio"]: R.used.append(Rect2(-.8, hd - 1.9, 1.6, 1.9)); R.hi[S].append([-.8, .8]); R.gaps[S].append([-.62, .62]) # the front door, and room to come in
-	for R in rooms: call("_r_" + R.k, R)
-	if fussy: for R in rooms: _lived(R, go) # an awkward shape of a flat goes without
+	for R in rooms: call("_r_" + (R.k if not (who in INNS and R.k == "studio") else "inn"), R)
+	if fussy and not who in INNS: for R in rooms: _lived(R, go) # an awkward shape of a flat goes without
 	for R in rooms: _finish(R)
 
 func _room(k: String, q: Rect2) -> Dictionary: return {k = k, r = q, used = [], hi = [[], [], [], []], gaps = [[], [], [], []], ext = [false, false, false, false], hole = null}
@@ -297,6 +301,13 @@ func _r_bed(R: Dictionary) -> void:
 	pic(R, "mirror", [W, E, S]); _green(R, 1); _art(R, 2); pic(R, "radiator", [W, E, N]); at(R, "lamp_c", R.r.get_center(), 0)
 func _r_bed2(R: Dictionary) -> void:
 	_bed(R, "bed1" if chance(.7) else "bed2"); put(R, one(["desk", "desk_pc", "desk"]), [W, E, N, S], "", .4); put(R, "shelf_cu" if chance(.6) else "wardrobe", [E, W, N, S], "", .4); put(R, one(["guitar", "bean", "weights", "bike_x", "laundry"]), [S, W, E, N], "", .1); pic(R, "poster_a", [N, W, E, S]); pic(R, "poster_b", [W, E, N, S]); pic(R, "radiator", [N, E, W]); at(R, "lamp_c", R.r.get_center(), 0)
+func _r_inn(R: Dictionary) -> void: ## made up by somebody with four more to do before twelve
+	var fine := folk == "suite"; var b := put(R, "bed3" if fine and chance(.4) else "bed2", [N, E, W], "mid", .6); if b.is_empty(): b = put(R, "bed1", [N, E, W, S], "", .4)
+	if not b.is_empty(): var q: Vector2 = b.q.get_center(); var v: Vector2 = [Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT, Vector2.UP][b.s]; var back: Vector2 = [Vector2.UP, Vector2.RIGHT, Vector2.DOWN, Vector2.LEFT][b.s]; for s: float in [-1.0, 1.0]: at(R, "sidet", q + v * s * (absf(v.dot(b.q.size)) * .5 + .30) + back * (absf(back.dot(b.q.size)) * .5 - .32), int(b.rot), .0)
+	put(R, "tv2" if fine else "tv1", [W, E, N], "", .5); put(R, "desk", [E, W], "", .5); put(R, "wardrobe", [N, W, E], "end", .5); if fine: put(R, "sofa_ch", [W, E], "", .3); put(R, "table_s", [E, W], "", .3)
+	put(R, "radiator", [W, E, N], "", 0); glass(R, "window", 2); glass(R, "", 1); pic(R, "pic_sea", [N, W, E]); pic(R, "pic_3" if fine else "mirror", [W, E, N]); if folk == "inn": put(R, "plant_s", [E, W, N], "end", 0); pic(R, "photos", [E, W])
+	if fine: mid(R, "rug", [0, 90], 0)
+	at(R, "pendant" if fine else "lamp_c", R.r.get_center(), 0)
 func _r_bath(R: Dictionary) -> void:
 	var big: bool = R.r.size.x > 2.3
 	put(R, "bath" if cls >= 3 and big else ("bath_p" if big and chance(.65) else "shower"), [N, W, E], "end", .3); put(R, "vanity" if cls >= 3 and big else "basin", [W, E, N, S], "", .4); put(R, "toilet", [N, E, W, S], "", .35)

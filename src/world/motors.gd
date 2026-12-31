@@ -112,7 +112,7 @@ static func juice(c: Node3D) -> String:
 	var ty := str(c.get("type")); var h := absi(hash([ty, str(c.get("col"))])) % 10
 	if ty in ["van", "pickup", "taxi", "camper", "ambulance"]: return "diesel" if h < 9 or ty == "camper" else "electric"
 	if ty in ["suv", "estate"]: return "diesel" if h < 6 else ("petrol" if h < 8 else "electric")
-	return "electric" if h < 2 and ty != "hatch" else ("diesel" if h == 9 and ty == "saloon" else "petrol")
+	return "electric" if h < (1 if ty == "hatch" else 3) else ("diesel" if h == 9 and ty == "saloon" else "petrol")
 static func at_charger(w: World, c: Car) -> bool: return absf(c.speed) < 1.2 and w.town.chargers.any(func(p): return Vector2(p.x - c.global_position.x, p.z - c.global_position.z).length() < 4.6)
 static func size(c: Car) -> float: return float(LITRES.get(c.type, 50)) * (1.1 if juice(c) == "electric" else 1.0) ## litres, or units of electricity
 static func fill_cost(w: World, c: Car) -> float: return snappedf((1.0 - fuel(w, c)) * size(c) * PRICE[juice(c)], .01)
