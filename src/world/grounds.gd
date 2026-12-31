@@ -1,8 +1,9 @@
 class_name Grounds
 extends RefCounted
 ## The Rec: Weymouth Anchors' ground, in the last fields before the shingle. A pitch, a stand that lets the rain in, two dugouts, lights, and a pavilion with a kettle.
-const F := Rect2(47.0, 337.0, 128.0, 63.0); const C := Vector3(104.0, 0, 372.0); const PITCH := Rect2(62.0, 342.0, 90.0, 54.0); const HL := 31.0; const HW := 21.0
+const F := Rect2(47.0, 337.0, 128.0, 63.0); const C := Vector3(104.0, 0, 372.0); const OV := Vector3(-88.0, 0, 372.4); const OVAL := Rect2(-137, 346, 94, 54); const PITCH := Rect2(62.0, 342.0, 90.0, 54.0); const HL := 31.0; const HW := 21.0
 static func lay(T: Town) -> void:
+	_oval(T)
 	var B := T.backs; T.gquad(F.position.x, F.position.y, F.end.x, F.end.y, .012, 0, "6d9a4c")
 	for i in 10: T.gquad(C.x - HL + i * HL * .2, C.z - HW, C.x - HL + (i + 1) * HL * .2, C.z + HW, .026, 0, "639250" if i % 2 else "72a457")
 	for s: float in [-1.0, 1.0]: # where the keepers stand
@@ -26,11 +27,29 @@ static func lay(T: Town) -> void:
 	_stand(T, Vector3(x1 + 4.4, 0, C.z)); for q in [[x0 - 1.4, z0 - 1.4], [x1 + 1.2, z0 - 1.4], [x0 - 1.4, z1 + 1.0], [x1 + 1.2, z1 + 1.0]]: _light(T, Vector3(q[0], 0, q[1]))
 	# the pavilion, the path to it and the car park
 	T.gquad(92.0, 325.0, 110.4, 336.6, .020, 4, "8f8b85"); T.gquad(92.0, 336.6, 128.0, 342.2, .020, 2, "b9b4ac"); T.gquad(C.x - 1.4, 342.2, C.x + 1.4, z0, .020, 2, "b9b4ac")
-	T.plot("big", Vector3(118.0, 0, 338.2), Vector3.BACK, 14, {d = 8.4, h = 3.5, style = 5, side = 5, col = "dfe5ea", roof = "gable", rh = 1.7, rs = 9, rc = "4a6a8a", name = "Weymouth Anchors", place = "rec", scol = "1f4f8a", ink = "ffffff", street = "The Rec", sy = 2.95, sz = .62})
+	T.plot("big", Vector3(118.0, 0, 338.2), Vector3.BACK, 14, {d = 8.4, h = 4.1, style = 5, side = 5, col = "dfe5ea", roof = "gable", rh = 1.7, rs = 9, rc = "4a6a8a", name = "Weymouth Anchors", place = "rec", scol = "1f4f8a", ink = "ffffff", street = "The Rec", sy = 3.66, sz = .62})
 	Portland.board(T, Vector3(112.6, 0, 327.4), Vector3.FORWARD, "THE REC", "1f4f8a", "ffffff"); B.put("b:noticeboard", Vector3(108.6, 0, 339.0), Vector3.BACK); B.put("b:picnic", Vector3(131.6, 0, 342.6), Vector3.BACK); B.solid(Vector3(131.6, 0, 342.6), Vector3(1.7, .8, 1.5)); B.put("b:football", C + Vector3(6.0, .03, 3.4))
 	for i in 3: B.parks.append([Vector3(96.4 + i * 4.8, 0, 332.8), Vector3(0, 0, 1)])
 	for i in 9: B.tree(Vector3(50.0 + i * 15.0 + 3.0 * sin(i * 2.3), 0, 398.4 - (i % 3) * .7), 1.0 + .25 * sin(i * 1.7))
 	for q in [[C + Vector3(-7.0, 0, -HW + 2.0), Vector3.BACK, "talk"], [C + Vector3(-5.6, 0, -HW + 2.4), Vector3.LEFT, "talk"], [Vector3(x1 + 1.0, 0, C.z + 3.0), Vector3.LEFT, "idle"], [Vector3(111.0, 0, 340.6), Vector3.RIGHT, "phone"]]: B.spots.append(q)
+## The oval behind Hope Road: a square cut short, a rope, a scoreboard and a pavilion with a clock.
+static func _oval(T: Town) -> void:
+	var B: Backs = T.backs; var o := OV; var rx := Wicket.RX; var rz := Wicket.RZ
+	for i in 24: # mown in rings of stripes, in strips so the edge is round
+		var z0 := -rz + i * rz / 12.0; var z1 := z0 + rz / 12.0; var zz := (z0 + z1) * .5; var hw := rx * sqrt(maxf(0.0, 1.0 - zz * zz / (rz * rz))); T.gquad(o.x - hw, o.z + z0, o.x + hw, o.z + z1, .016, 0, "82b45a" if i % 2 else "76a852")
+	T.gquad(o.x - 11.6, o.z - 5.4, o.x + 11.6, o.z + 5.4, .022, 0, "9cb868"); T.gquad(o.x - 11.2, o.z - 1.5, o.x + 11.2, o.z + 1.5, .026, 0, "d6c794"); T.gquad(o.x - 8.6, o.z - .55, o.x - 3.4, o.z + .55, .028, 0, "c9b884"); T.gquad(o.x + 3.4, o.z - .55, o.x + 8.6, o.z + .55, .028, 0, "c9b884")
+	for s: float in [-1.0, 1.0]:
+		for q in [[8.84, -1.83, 1.83], [10.06, -1.32, 1.32]]: T.gquad(o.x + s * q[0] - .03, o.z + q[1], o.x + s * q[0] + .03, o.z + q[2], .036, 2, "f6f6f0")
+		for z: float in [-1.32, 1.32]: T.gquad(minf(o.x + s * 8.84, o.x + s * 11.2), o.z + z - .03, maxf(o.x + s * 8.84, o.x + s * 11.2), o.z + z + .03, .036, 2, "f6f6f0")
+	var t: MK = T.c(o).t; for i in 72: var a := TAU * i / 72.0; var b_ := TAU * (i + 1) / 72.0; t.cyl(o + Vector3(cos(a) * rx, .05, sin(a) * rz), o + Vector3(cos(b_) * rx, .05, sin(b_) * rz), .055, .055, 5, Color("f2f0e6"))
+	# sight screens, scoreboard, roller, the bench everybody's grandad sits on
+	for s: float in [-1.0, 1.0]: var c := o + Vector3(s * (rx + 2.2), 0, 0); if s > 0: t.box(c + Vector3(0, 1.9, 0), Vector3(.12, 3.0, 5.4), Color("f4f4ee")); for z in [-2.2, 0.0, 2.2]: t.box(c + Vector3(.1, .95, z), Vector3(.10, 1.9, .10), Color("c9ced6")); t.box(c + Vector3(0, .18, z), Vector3(1.1, .10, .10), Color("c9ced6"))
+	var sb := o + Vector3(17.0, 0, rz + 1.2 - 2.2); T.col_box(sb + Vector3(0, 1.4, 0), Vector3(4.2, 2.8, .5)); t.box(sb + Vector3(0, 1.75, 0), Vector3(4.2, 1.9, .24), Color("20342c")); for x in [-1.8, 1.8]: t.box(sb + Vector3(x, .45, 0), Vector3(.14, .9, .14), Color("5a4632")); for i in 3: for j in 2: t.box(sb + Vector3(-1.2 + i * 1.2, 2.05 - j * .75, -.13), Vector3(.8, .52, .03), Color("0e1512")); t.box(sb + Vector3(-1.2 + i * 1.2, 2.05 - j * .75, -.15), Vector3(.10, .34, .02), Color("f2efe2"))
+	t.cyl(o + Vector3(-30.0, .42, -rz - 1.0 + 2.6), o + Vector3(-28.6, .42, -rz - 1.0 + 2.6), .42, .42, 16, Color("8d5a3a")); t.box(o + Vector3(-29.3, .75, -rz + 2.9), Vector3(.10, .10, 1.9), Color("4a5160"))
+	# the club: cricket out of one door, rugby out of the other
+	T.plot("big", Vector3(-139.0, 0, 372.4), Vector3.RIGHT, 13, {d = 8.6, h = 4.1, style = 5, side = 5, col = "f1ece0", roof = "gable", rh = 2.1, rs = 9, rc = "8a4a3a", name = "Hope Road Sports Club", place = "hope", scol = "2f6650", ink = "ffffff", street = "Hope Road", sy = 3.66, sz = .62})
+	T.gquad(-137.0, 364.0, -129.2, 381.0, .020, 2, "b9b4ac"); for q in [[Vector3(-131.4, 0, 366.4), Vector3.RIGHT], [Vector3(-131.4, 0, 378.6), Vector3.RIGHT]]: B.put("b:picnic", q[0], q[1]); B.solid(q[0], Vector3(1.7, .8, 1.5))
+	for q in [[Vector3(-131.0, 0, 370.6), Vector3.RIGHT, "talk"], [Vector3(-130.6, 0, 373.6), Vector3.RIGHT, "idle"], [o + Vector3(3.0, 0, -rz + .2), Vector3.BACK, "phone"]]: B.spots.append(q)
 static func _goal(T: Town, p: Vector3, s: float) -> void:
 	var t: MK = T.c(p).t; t.kind = 0; var w := Color("f6f6f2"); var n := Color("cfd6dc"); for z: float in [-3.0, 3.0]: t.cyl(p + Vector3(0, 0, z), p + Vector3(0, 2.2, z), .06, .06, 7, w); t.cyl(p + Vector3(s * 1.0, 2.12, z), p + Vector3(0, 2.2, z), .025, .025, 4, w); t.cyl(p + Vector3(s * 1.8, 0, z), p + Vector3(s * 1.0, 2.12, z), .025, .025, 4, w); T.col_box(p + Vector3(s * .9, 1.0, z), Vector3(1.8, 2.0, .12))
 	t.cyl(p + Vector3(0, 2.2, -3.06), p + Vector3(0, 2.2, 3.06), .06, .06, 7, w); t.cyl(p + Vector3(s * 1.0, 2.12, -3), p + Vector3(s * 1.0, 2.12, 3), .025, .025, 4, w); T.col_box(p + Vector3(s * 1.7, 1.0, 0), Vector3(.12, 2.0, 6.0))

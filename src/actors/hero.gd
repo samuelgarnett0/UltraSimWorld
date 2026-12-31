@@ -104,7 +104,7 @@ func build(l: Dictionary) -> void:
 	mi.set_surface_override_material(0, cloth); locks.material_override = hair; mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
 	fit(); hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R; fing = Fingers.new(skel)
 	ap = AnimationPlayer.new(); add_child(ap); if not _lib: _lib = Anims.library()
-	ap.add_animation_library("", _lib); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_h" if look.sex == 1 else "stand_a" if _topped() else "stand_g"; play("idle")
+	ap.add_animation_library("", _lib); ap.add_animation_library("own", own_()); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_h" if look.sex == 1 else "stand_a" if _topped() else "stand_g"; play("idle")
 
 ## Put on whatever look.fit says: colours, patterns, bag, hair. Works on someone already standing there.
 func fit() -> void:

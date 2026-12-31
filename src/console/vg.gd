@@ -235,6 +235,11 @@ func pic(c: CanvasItem, n: String, o0: Vector2, r: float, col := Color.WHITE) ->
 			c.draw_polyline(P.call([Vector2(-.62, -.46), Vector2(0, .02), Vector2(.62, -.46)]), col, w * 1.4, true); c.draw_polyline(P.call([Vector2(-.62, .14), Vector2(0, .62), Vector2(.62, .14)]), col, w * 1.4, true)
 		"g_boost":
 			c.draw_colored_polygon(P.call([Vector2(0, -.92), Vector2(.30, -.36), Vector2(.56, .10), Vector2(.46, .60), Vector2(0, .88), Vector2(-.46, .60), Vector2(-.56, .10), Vector2(-.22, -.18)]), col); c.draw_circle(o0 + Vector2(.02, .42) * r, r * .22, Color(.05, .05, .08, col.a * .8), true, -1, true)
+		"g_seam": # a cricket ball
+			c.draw_circle(o0, r * .74, Color(col, .28)); c.draw_arc(o0, r * .74, 0, TAU, 32, col, w, true)
+			for s: float in [-1.0, 1.0]:
+				c.draw_arc(o0 + Vector2(s * r * .86, 0), r * .78, PI * .5 + (.62 if s > 0 else PI + .62), PI * 1.5 - (.62 if s > 0 else -PI + .62), 16, col, w * .8, true)
+				for i in 5: var a := (0.0 if s < 0 else PI) + (i - 2) * .28; var q := o0 + Vector2(s * r * .86, 0) + Vector2.from_angle(a) * r * .78; c.draw_line(q - Vector2.from_angle(a) * r * .09, q + Vector2.from_angle(a) * r * .09, col, w * .7, true)
 		"g_ball":
 			c.draw_arc(o0, r * .74, 0, TAU, 32, col, w, true); c.draw_colored_polygon(P.call([Vector2(0, -.30), Vector2(.29, -.09), Vector2(.18, .24), Vector2(-.18, .24), Vector2(-.29, -.09)]), col)
 			for i in 5: var v := Vector2.from_angle(-PI * .5 + i * TAU / 5.0); c.draw_line(o0 + v * r * .30, o0 + v * r * .74, col, w * .7, true)

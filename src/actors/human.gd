@@ -58,7 +58,7 @@ func build(l: Dictionary) -> void:
 	hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R
 	ap = AnimationPlayer.new(); add_child(ap)
 	if not _lib: _lib = Anims.library()
-	ap.add_animation_library("", _lib)
+	ap.add_animation_library("", _lib); ap.add_animation_library("own", own_())
 	ap.playback_default_blend_time = 0.18
 	rng.randomize()
 	play("idle")
@@ -131,10 +131,11 @@ func grasp(i: int, n: Node3D, at := Vector3.ZERO, nor := Vector3.FORWARD, k := 1
 	pock.grab[i] = [n, at, nor]; pock.hold[i] = k; pock.active = true
 func _restand() -> void: if cur == "idle" and ap.current_animation != _clip("idle"): play("idle", ap.speed_scale, true)
 ## A one-off movement worked out for this very spot. It lives in this person's own shelf, not the shared one.
-func once(n: String, a: Animation) -> void:
-	if not ap.has_animation_library("own"): ap.add_animation_library("own", AnimationLibrary.new())
-	var L := ap.get_animation_library("own"); if L.has_animation(n): L.remove_animation(n)
-	L.add_animation(n, a); cur = "own/" + n; ap.play(cur, .10); ap.speed_scale = 1.0
+## Two pages, used turn about and written over: a shelf that grows while somebody's using it leaves the engine reading memory that has moved.
+static func own_() -> AnimationLibrary: var L := AnimationLibrary.new(); L.add_animation("over", Animation.new()); L.add_animation("over2", Animation.new()); return L
+func once(_n: String, a: Animation) -> void:
+	var n := "over2" if ap.current_animation == &"own/over" else "over"; var o := ap.get_animation("own/" + n); o.clear(); o.length = a.length; o.loop_mode = a.loop_mode; o.step = a.step; for i in a.get_track_count(): a.copy_track(i, o)
+	cur = "own/" + n; ap.play(cur, .10); ap.seek(0.0); ap.speed_scale = 1.0
 func hand_size() -> float: return 1.0
 func play(a: String, speed := 1.0, restart := false) -> void:
 	if a == "guard" and fing and fing.grip in ["bat", "crowbar", "baton"]: a = "guardw"

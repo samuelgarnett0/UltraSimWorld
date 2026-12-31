@@ -2252,3 +2252,35 @@ func t_footbal() -> void: # is a match fair with somebody ordinary on the stick?
 			gd.tick(1.0 / 30.0); if n % 200 == 0: await get_tree().process_frame
 		tot[0] += gd.g.score[0]; tot[1] += gd.g.score[1]; tot[2 if gd.g.score[0] > gd.g.score[1] else (3 if gd.g.score[0] == gd.g.score[1] else 4)] += 1; gd.g.rates(); gd.res = {win = gd.g.winner(), best = m}; tot[5] += m.rate / 8.0; print("LOG ", bot, " ", gd.g.score, " his ", m.g, " a ", m.a, " passes ", m.pc, "/", m.pt, " rate ", m.rate, " shots ", gd.g.stat[0].sh, "-", gd.g.stat[1].sh, " on ", gd.g.stat[0].on, "-", gd.g.stat[1].on, " poss ", gd.g.poss.map(func(v): return int(v))); gd._after(); var z := 0; while not done[0] and z < 99: z += 1; await get_tree().process_frame
 	print("LOG total for/against w/d/l marks ", tot); ok(true, "done")
+
+func t_cric() -> void: # cricket: the nets, a whole match with a thumb on it, a trial, a season, a clipboard
+	await street(); var out := [false]; Pro.tests = {auto = true}; G.s.min = 11.0 * 60; G.s.needs.energy = 90.0; w.place(Grounds.OV + Vector3(-43, .1, 0)); await wait(.3); await w.go_in("hope", w.town.places.hope, 0, -1, false, false); ok(w.inside != null and w.inside.pts.any(func(p): return str(p.act).begins_with("hope")), "cric: a scorebook on the table")
+	var was := Outfit.on()
+	for j in 2:
+		var x0: float = G.s.xp.get("cricket", 0.0); if w.inside == null: await w.go_in("hope", w.town.places.hope, 0, -1, false, false)
+		out[0] = false; UI.auto = [j]; var go := func(): await Wicket.room(w); out[0] = true
+		go.call(); await _through(out); ok(out[0] and w.inside == null and Outfit.on() == was and w.player.visible, "cric: nets, and home in his own clothes", [j, Outfit.on()]); ok(float(G.s.xp.get("cricket", 0.0)) > x0 + 20, "cric: learnt something", float(G.s.xp.get("cricket", 0.0)) - x0)
+	Pro.tests = {}
+	for z in 2:
+		out[0] = false; var res := [{}]; var pl := func(): res[0] = await Wicket.play(w, {foe = 3, us = 0, skill = .4, ours = .4, auto = true, shaky = .05}); out[0] = true
+		pl.call(); await _through(out); var q: Dictionary = res[0]; ok(out[0] and q.has("rate") and q.score[0] != q.score[1], "cric: a match finishes with a winner", q)
+	Pro.tests = {auto = true}; var k := "cric"; G.s.xp.cricket = G.xp_for(4); UI.auto = [0, 0]; await Pro._look(w, k); ok(not Pro.got(k), "cric: nobody signs a beginner"); G.s.xp.cricket = G.xp_for(30); G.s.needs.energy = 90.0; out[0] = false; var tr := func(): await Pro._look(w, k); out[0] = true
+	UI.auto = [0, 0, 0, 0, 0]; tr.call(); await _through(out); ok(out[0], "cric: a trial finishes", Pro.got(k)); if not Pro.got(k): Pro.sign_(k, 0)
+	var m := Pro.me(k); ok(m.mates.size() == 10, "cric: ten others"); var c0 := int(m.n)
+	for rd in 2:
+		var r := League.next(k); var f := Pro.fixture(k, r, int(m.team)); var t0 := League.when(k, r); G.s.day = t0 / 1440; G.s.min = float(t0 % 1440 - 40); G.s.needs.energy = 90.0; out[0] = false; var pp := func(): await Pro.play(w, k, r); out[0] = true
+		UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; pp.call(); await _through(out); var q := League.result(k, r, f[0]); ok(out[0] and Pro.wrote(k, r, f[0]) == [q.h, q.a], "cric: the score goes in the table", q)
+	ok(int(m.n) == c0 + 2, "cric: two played", [m.trust, m.fans]); Pro.sign_(k, 3, "boss"); m = Pro.me(k)
+	for i in 5: var r := League.next(k); G.s.day = League.when(k, r) / 1440; G.s.min = float(League.when(k, r) % 1440 - 20); UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; await Pro.take_charge(w, k, r); if Pro.got(k): var q := League.result(k, r, Pro.fixture(k, r, 3)[0]); ok(q.h > 60 and q.a > 60 and q.h != q.a, "cric: a proper score with him in charge", q)
+	Pro.tests = {}
+func t_cricbal() -> void: # what an ordinary thumb gets. SH = how shaky (seconds), LV = his level
+	await street(); G.s.xp.cricket = G.xp_for(int(OS.get_environment("LV")) if OS.has_environment("LV") else 20); G.s.needs.energy = 90.0; w.place(Grounds.OV + Vector3(-43, .1, 0)); var n := [0, 0, 0, 0, 0, 0]; var sh := float(OS.get_environment("SH")) if OS.has_environment("SH") else .07; var sk := float(OS.get_environment("SK")) if OS.has_environment("SK") else .5
+	for i in 24:
+		var out := [false]; var res := [{}]; var pl := func(): res[0] = await Vg.boot(Wicket.new(), {foe = 3, us = 0, skill = sk, ours = sk, auto = true, shaky = sh}); out[0] = true
+		pl.call(); await _through(out); var q: Dictionary = res[0]; n[0] += int(q.win); n[1] += int(q.runs); n[2] += int(q.k); print("LOG ", q.score, " ", q.line, "  ", q.rate)
+	print("LOG won ", n[0], " of 24, runs each ", n[1] / 24.0, ", wickets each ", n[2] / 24.0); ok(true, "cricbal")
+	for b_ in [true, false]:
+		var c := {}
+		for q in Wicket.log_: if q[0] == b_: c[q[1]] = int(c.get(q[1], 0)) + 1
+		print("LOG ", "batting " if b_ else "bowling ", c)
+	for q in Wicket.log_.slice(0, 40): print("LOG ", q)

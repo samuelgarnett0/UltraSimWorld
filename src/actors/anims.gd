@@ -68,7 +68,7 @@ static func library() -> AnimationLibrary:
 				a.rotation_track_insert_key(tr[b], t * len, Quaternion.from_euler(p.get(b, Vector3.ZERO) + (v(0, 0, .17) if b == 5 else (v(0, 0, -.17) if b == 8 else Vector3.ZERO))))
 			a.position_track_insert_key(pt, t * len, Vector3(0, .95, 0) + p.get("p", Vector3.ZERO))
 		lib.add_animation(nm, a)
-	_moves(lib); Act.into(lib)
+	_moves(lib); Act.into(lib); PitchMoves.book(lib)
 	return lib
 
 ## Movement carried over from real performers (tools/art/moves.py). These replace anything of the same name above.

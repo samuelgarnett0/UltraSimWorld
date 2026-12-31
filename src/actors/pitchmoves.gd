@@ -56,6 +56,7 @@ static func K(n: String) -> Array:
 		"f_wing", "f_wall": return [[0, "s", {}]]
 		"f_step": return [[0, "s", {}], [.34, "s", {p = v(.05, -.12, 0), r0 = v(-.12, .22, -.05), look = v(-.30, 0, 0), FR = v(-.06, .22, -.34), tR = v(-.3, 0, .5), HL = v(-.44, 1.10, -.10), HR = v(.44, 1.14, -.10)}], [.62, "s", {p = v(.12, -.15, 0), r0 = v(-.12, -.10, -.14), look = v(-.26, 0, 0), FR = v(.36, 0, -.16), tR = v(0, -.2, 0), FL = v(-.12, .02, .06), tL = v(-.5, 0, 0), HL = v(-.46, 1.18, -.20), HR = v(.42, 1.04, .06)}], [1, "s", {}]]
 		"f_up": return [[0, "s", {p = v(.10, -.42, 0), r0 = v(-.40, .1, -.30), r1 = v(-.20, 0, .1), FL = v(-.12, .05, -.16), FR = v(.20, .07, .16), tR = v(-1.1, 0, .6), HL = v(-.10, .72, -.36), HR = v(.54, .34, -.30)}], [.5, "s", {p = v(0, -.26, 0), r0 = v(-.34, 0, 0), HL = v(-.28, .90, -.30), HR = v(.32, .84, -.24)}], [1, "s", {}]]
+	if CricMoves.LEN.has(n): return CricMoves.K(n)
 	return [[0, "s", {}]]
 
 static func ctrl(n: String, t: float) -> Dictionary:
@@ -72,11 +73,15 @@ static func ctrl(n: String, t: float) -> Dictionary:
 	for q: String in G0: o[q] = (a.get(q, G0[q]) as Vector3).lerp(b.get(q, G0[q]), u)
 	if n == "f_wall": o.HL = v(-.06, .84, -.20); o.HR = v(.06, .86, -.21); o.PL = v(-1, 0, .3); o.PR = v(1, 0, .3); o.FL = v(-.10, 0, 0); o.FR = v(.10, 0, 0); o.tR = Vector3.ZERO; o.p.y = -.03 - .006 * sin(t * TAU)
 	return o
-static func lend() -> void: ## make sure everybody knows them
+static var done := {}
+static func book(lib: AnimationLibrary) -> void: ## a blank page for every movement before anybody starts moving: a library that grows while people are using it takes the game down with it
+	for L: Dictionary in [LEN, CricMoves.LEN]: for nm: String in L: if not lib.has_animation(nm): lib.add_animation(nm, Animation.new())
+static func lend(L := LEN) -> void: ## make sure everybody knows them
 	var lib := Human._lib; if lib == null: lib = Anims.library(); Human._lib = lib
-	if lib.has_animation("f_pass"): return
-	for nm: String in LEN:
-		var len_: float = LEN[nm]; var a := Animation.new(); a.length = len_; a.loop_mode = Animation.LOOP_LINEAR if nm in LOOP else Animation.LOOP_NONE; var tr := {}; var fg := Anims.fingers(nm)
+	if done.has(L.keys()[0]): return
+	done[L.keys()[0]] = true; book(lib)
+	for nm: String in L:
+		var len_: float = L[nm]; var a := lib.get_animation(nm); a.length = len_; a.loop_mode = Animation.LOOP_LINEAR if nm in LOOP or nm in CricMoves.LOOP else Animation.LOOP_NONE; var tr := {}; var fg := Anims.fingers(nm)
 		for b in range(17, 27): var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b]); a.rotation_track_insert_key(t, 0, Quaternion.from_euler(fg.get(b, Vector3.ZERO)))
 		for b in Anims.BODY: var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b]); tr[b] = t
 		var pt := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(pt, "S:hips"); var n := maxi(8, int(len_ * 40))
@@ -96,4 +101,3 @@ static func lend() -> void: ## make sure everybody knows them
 				var t := float(i) / n; var p := Brawl.solve(ctrl(nm, t))
 				for b in Anims.BODY: a.rotation_track_insert_key(tr[b], t * len_, Quaternion.from_euler(p.get(b, Vector3.ZERO) + (v(0, 0, .17) if b == 5 else (v(0, 0, -.17) if b == 8 else Vector3.ZERO))))
 				a.position_track_insert_key(pt, t * len_, Vector3(0, .95, 0) + p.get("p", Vector3.ZERO))
-		lib.add_animation(nm, a)

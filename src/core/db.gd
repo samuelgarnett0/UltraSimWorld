@@ -4,7 +4,7 @@ extends RefCounted
 
 const SKILLS := {
 	academics = ["Academics", "mind", "19d3c5"], tech = ["Tech", "mind", "3f9bff"], business = ["Business", "mind", "ffe11a"], law = ["Law", "mind", "c9a0ff"], charisma = ["Charisma", "mind", "ff9ecb"], medicine = ["Medicine", "mind", "7bffd0"], art = ["Art", "mind", "c25a82"], ball = ["Ball Knowledge", "mind", "6fae4b"], music = ["Instruments", "mind", "3f8fd0"], singing = ["Singing", "mind", "c2508a"], comedy = ["Comedy", "mind", "e0a030"], stage = ["Performance", "mind", "7f7ae0"], esports = ["eSports", "mind", "5b7dff"],
-	football = ["Football", "body", "3b8f6b"], repair = ["Repair", "body", "d9a35c"], fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], fishing = ["Fishing", "body", "4fb3d9"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
+	football = ["Football", "body", "3b8f6b"], cricket = ["Cricket", "body", "c9a227"], repair = ["Repair", "body", "d9a35c"], fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], fishing = ["Fishing", "body", "4fb3d9"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
 	brawling = ["Brawling", "street", "ff4f5e"], weapons = ["Weapons", "street", "ff2f6d"], pickpocket = ["Pickpocketing", "street", "ff7ab0"], burglary = ["Burglary", "street", "9a6bff"], dealing = ["Dealing", "street", "5fd35f"], holdups = ["Hold-ups", "street", "ff3b3b"], stealth = ["Stealth", "street", "7a86c8"]}
 
 const UNLOCKS := {
@@ -16,6 +16,7 @@ const UNLOCKS := {
 	medicine = [[1, "Porter at Weymouth General"], [15, "Nurse"], [40, "Doctor"], [65, "Consultant"]],
 	art = [[1, "Easel: the seafront"], [3, "Cordelia will look at your work"], [10, "A fourth place in your online shop"], [16, "Every view in town"], [30, "Collectors know your name"]],
 	music = [[1, "Two old tunes"], [3, "Amazing Grace"], [6, "Greensleeves"], [10, "Last Bus Home, the island's own"]],
+	cricket = [[1, "The nets at Hope Road"], [6, "The first club gives you a trial"], [15, "A wider middle to your bat"], [25, "The ball does more off the pitch"], [45, "Captain the lot of them from a deckchair"], [60, "You see it early. Everything slows down"]],
 	football = [[1, "Kickabouts at the Rec"], [6, "The first club gives you a trial"], [15, "Your passes go where you meant"], [25, "Better clubs, better wages"], [45, "Run a team instead of playing for one"], [60, "Anybody on the coast would have you"]],
 	esports = [[1, "Ranked matches, and the Weymouth Wednesday Cup"], [8, "South Coast Open: £120 to win"], [14, "Teams start to notice you"], [20, "The Wessex Ladder Final: £450"], [32, "Bigger teams, bigger wages"], [40, "Signal Invitational: £2,600"], [50, "Run a team from the other side of the desk"]],
 	singing = [[1, "Two songs you half know"], [3, "Amazing Grace"], [6, "Greensleeves"], [10, "Last Bus Home"]],

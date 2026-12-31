@@ -771,7 +771,7 @@ func _junk(t: MK, p: Vector3) -> void:
 		2: t.box(p + Vector3(0, .42, 0), Vector3(.6, .85, .6), Color("e9e4d2"))
 
 func _tree(t: MK, p: Vector3, s := 1.0) -> void:
-	var gp := t.xf * p; var bare := Grounds.PITCH.has_point(Vector2(gp.x, gp.z)); if not bare: trees.append(gp) # nothing grows on the football pitch
+	var gp := t.xf * p; var bare := (Grounds.PITCH.has_point(Vector2(gp.x, gp.z)) or Grounds.OVAL.has_point(Vector2(gp.x, gp.z))); if not bare: trees.append(gp) # nothing grows on the football pitch
 	var g := Color(["3f8a50", "57994a", "2f7550", "7aa845"][rng.randi() % 4])
 	var nm: String = ["tree_a", "tree_a", "tree_b", "tree_d"][["3f8a50", "57994a", "2f7550", "7aa845"].find(g.to_html(false))]
 	if nm == "tree_a" and r2.randf() < .22: nm = "tree_c"

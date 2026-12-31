@@ -1238,3 +1238,18 @@ func s_rec(w: World) -> void: # real football. KEY: room | <secs>,<any|have|def|
 	if want == "goal": for i in 40: gd.tick(1.0 / 30.0)
 	if gd.phase == "end": for i in 40: gd.tick(1.0 / 30.0)
 	gd.stick = Vector2.ZERO; await get_tree().create_timer(.25).timeout
+
+func s_cri(w: World) -> void: # cricket. KEY: menu | room | <bat|bowl|match>,<moment>[,hour]  moments: wait run fly play dead end, with .1 to .9 of a second into it after a colon
+	var k := (OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "bat,fly").split(","); G.s.min = 60.0 * (float(k[2]) if k.size() > 2 else 15.0); G.s.needs.energy = 90.0; G.s.xp.cricket = G.xp_for(20)
+	w.start(false); w.place(Grounds.OV + Vector3(-43, .1, 0)); w.player.rotation.y = PI * .5; w.cam_yaw = PI * .5; await get_tree().create_timer(.5).timeout
+	if k[0] == "out": return
+	if k[0] in ["room", "menu"]:
+		await w.go_in("hope", w.town.places.hope, 0, -1, false, false); await get_tree().create_timer(.8).timeout; if k[0] == "menu": Wicket.room(w); await get_tree().create_timer(.8).timeout
+		return
+	Wicket.play(w, {foe = 3, us = 0, skill = .45, ours = .5, gate = 60, bodies = true, auto = true, shaky = .02, mode = k[0], balls = 40}); while Vg.on == null or not (Vg.on is Wicket) or Vg.on.ump == null: await get_tree().process_frame
+	var g: Wicket = Vg.on; var q := (k[1] as String).split(":"); var at_ := float(q[1]) if q.size() > 1 else .2; var t := 0.0; var nth := int(k[3]) if k.size() > 3 else 1; var was := ""; var seen_ := 0
+	while t < 400.0:
+		if g.st != was: was = g.st; seen_ += int(was == q[0] or was + "!" == q[0] and g.plan.has("bd"))
+		var into: float = g.pt if g.st == "play" else (g.ft if g.st == "fly" else (g.end_t if g.st == "end" else (g.stt if g.st != "dead" else 9.0))); if (g.st == q[0] or (q[0] == "play!" and g.st == "play" and g.plan.has("bd"))) and seen_ >= nth and into >= at_: break
+		g.tick(1.0 / 60.0); t += 1.0 / 60.0; if int(t * 60) % 3 == 0: await get_tree().process_frame
+	g.set_process(false); g.shake = 0; await get_tree().create_timer(.25).timeout
