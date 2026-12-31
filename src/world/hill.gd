@@ -17,7 +17,7 @@ static func _lie(x: float, z: float) -> float:
 	var west := 7.0 * swell((-232.0 - x) / 66.0) * swell((z + 262.0) / 60.0) * (1.0 - swell((z - 60.0) / 74.0))
 	var north := 11.0 * swell((-128.0 - z) / 165.0) * (1.0 - swell((x + 60.0) / 185.0))
 	var south := 9.0 * swell((z - 234.0) / 84.0) * (1.0 - swell((z - 322.0) / 68.0)) * (1.0 - .5 * swell((x - 20.0) / 80.0))
-	return maxf(wild, maxf(maxf(west, north) if x > -312.0 else maxf(west, north) * (1.0 - swell((-312.0 - x) / 44.0)), south))
+	return maxf(wild, maxf(maxf(west, north) if x > -312.0 else maxf(west, north) * (1.0 - swell((-312.0 - 44.0 * swell((-346.0 - z) / 24.0) - x) / 44.0)), south))
 static func shape(x: float, z: float) -> float:
 	if z > 396.0: return Portland.rise(x, z)
 	if off(x, z): return 0.0

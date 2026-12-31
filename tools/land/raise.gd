@@ -31,6 +31,7 @@ func _ready() -> void:
 			T._lamp(p, -o.s[j] * s, o.n in ["Westover Parade", "Undercliff Drive", "Old Priory Road", "Dorchester Road", "Princes Street"])
 	for q in JSON.parse_string(FileAccess.get_file_as_string("res://tools/land/bits.json")):
 		var p := Vector3(q[1], 0, q[2]); if q[5] != null: p.y = float(q[5]) - Hill.at(p.x, p.z)
+		if q[5] == null and Land.over(p.x, p.z, -1, .3): continue # never in the road
 		var nm: String = q[0]; var bs := Basis(Vector3.UP, q[3]); if nm == "lamp_vic": T._lamp(p, -bs.z, true); continue
 		if not Kit.man.has(nm): Kit.mesh("bench"); 
 		if nm[1] != ":" and not Kit.man.has(nm): print("LOG no ", nm); continue

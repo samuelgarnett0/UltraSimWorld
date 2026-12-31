@@ -48,7 +48,7 @@ static func _slab(T: Town, a: Vector3, b: Vector3, c: Vector3, d: Vector3, style
 	var g: MK = T.c((a + c) * .5).g; g.kind = style; g.noline = 1; if (b - a).cross(d - a).y > 0.0: g.quad(a, b, c, d, Color(col), [], Vector3.UP)
 	else: g.quad(d, c, b, a, Color(col), [], Vector3.UP)
 static func lay(T: Town) -> void:
-	var B: Backs = T.backs; T.gquad(AREA.position.x - 60, AREA.position.y - 60, AREA.end.x + 40, AREA.end.y + 6, .004, 0, "629647")
+	var B: Backs = T.backs; T.gquad(AREA.position.x - 5, AREA.position.y - 60, AREA.end.x + 40, AREA.end.y + 6, .004, 0, "629647")
 	for n in H.size():
 		var h: Dictionary = H[n]; var a := 1 if h.get("ns", false) else 0; var W: Array = h.way; var s0: float = minf(W[0][a], W[-1][a]); var s1: float = maxf(W[0][a], W[-1][a]); var st := 2.0
 		for i in int((s1 - s0) / st): # mown up and down, in slices so it can bend

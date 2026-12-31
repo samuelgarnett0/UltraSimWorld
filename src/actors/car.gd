@@ -39,7 +39,7 @@ var sway := Vector2.ZERO; var sway_v := Vector2.ZERO; var alarm := 0.0; var honk
 
 var L := {}                  # measurements from the modeller
 var lamps := Vector4.ZERO; var shells := []; var rolls := []; var lat := 0.0; var yawr := 0.0; var skid := 0.0; var bump := 0.0
-var wy := [0.0, 0.0, 0.0, 0.0]; var wv := [0.0, 0.0, 0.0, 0.0]; var ride := Vector3.ZERO; var ride_v := Vector3.ZERO; var acc := Vector2.ZERO; var was_v := 0.0
+var wy := [0.0, 0.0, 0.0, 0.0]; var wv := [0.0, 0.0, 0.0, 0.0]; var wh := [0.0, 0.0, 0.0, 0.0]; var wg := [0.0, 0.0, 0.0, 0.0]; var ride := Vector3.ZERO; var ride_v := Vector3.ZERO; var acc := Vector2.ZERO; var was_v := 0.0
 static var info := {}; static var _mats := {}
 const RIMS := {hatch = "steel", city = "steel", saloon = "alloy", estate = "alloy", sport = "sport", suv = "tall", van = "van", camper = "van", police = "alloy", taxi = "steel"}
 
@@ -262,9 +262,11 @@ static var damp := 0.0; var firm := false
 func _springs(dt: float, hard := false) -> void:
 	var b := global_basis; var o := global_position; var base := 0.0; bump = 0.0; dt = minf(dt, .034)
 	for i in 4:
-		var q: Vector3 = o + b * Vector3(float(L.tw) * (1.0 if i % 2 == 0 else -1.0), 0, float(L.f) if i < 2 else float(L.b)); var g := Town.height(q.x, q.z); var d: float = g - wy[i]
+		var q: Vector3 = o + b * Vector3(float(L.tw) * (1.0 if i % 2 == 0 else -1.0), 0, float(L.f) if i < 2 else float(L.b)); var g := Town.height(q.x, q.z); var h := Hill.here(q.x, q.z); var rise: float = h - wh[i]; var step: float = g - wg[i] - rise; wh[i] = h; wg[i] = g
+		if absf(rise) < .02 + absf(speed) * dt * .5: wy[i] += rise # the lie of the land carries it along: only a kerb is a bump, never a hill
+		var d: float = g - wy[i]
 		if absf(d) > 1.5: wy[i] = g; wv[i] = 0.0; continue
-		if hard and d > .06: bump = maxf(bump, d * clampf(absf(speed) / 7.0, .15, 1.6)); ride_v.x += d * 3.0; ride_v.y += (1.0 if i < 2 else -1.0) * d * 1.7; ride_v.z += (1.0 if i % 2 == 0 else -1.0) * d * 1.7
+		if hard and step > .06 and d > .06: bump = maxf(bump, d * clampf(absf(speed) / 7.0, .15, 1.6)); ride_v.x += d * 3.0; ride_v.y += (1.0 if i < 2 else -1.0) * d * 1.7; ride_v.z += (1.0 if i % 2 == 0 else -1.0) * d * 1.7
 		wy[i] += d * (1.0 - exp(-dt * (34.0 if d > 0 else 22.0)))
 	for i in 4: base += wy[i] * .25
 	if absf(o.y - base) > 1.5: ride = Vector3.ZERO; ride_v = Vector3.ZERO

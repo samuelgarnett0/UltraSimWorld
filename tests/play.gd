@@ -125,6 +125,92 @@ func t_birds() -> void:
 	ok(w.birds.b.filter(func(q): return q.st == "ground").all(func(q): return absf(q.p.y - Town.height(q.p.x, q.p.z)) < .2), "feet on the floor"); ok(w.drift.b.filter(func(q): return q.m.visible).size() > 10, "leaves about", w.drift.b.filter(func(q): return q.m.visible).size())
 	var p0: Array = w.drift.b.map(func(q): return q.p); await wait(14.0); var mv := 0; for i in p0.size(): mv += int(p0[i].distance_to(w.drift.b[i].p) > .4)
 	ok(mv > 5, "wind moves them", mv)
+func t_lanes() -> void: ## every lane in the town and the county, driven by a box the size of a car: nothing solid in the way, and no steps in the road
+	await street(); w.live = false; for q in w.cars + w.parked + w.pcars + w.peds + w.cops: q.global_position = Vector3(0, -80, 0); q.set_process(false); q.set_physics_process(false)
+	var T := w.town; var L: Land = T.land; var pt := OS.get_environment("PART").split("/"); var me := int(pt[0]) if pt.size() == 2 else 0; var of := int(pt[1]) if pt.size() == 2 else 1; var only := OS.get_environment("AREA")
+	var cells := {}; var seen := {}
+	for a in T.nodes.size():
+		for b: int in T.adj[a]:
+			if not (T.tadj[a].has(b) or T.tadj[b].has(a)): continue
+			var A: Vector3 = T.nodes[a]; var B: Vector3 = T.nodes[b]; var D := B - A; D.y = 0; var n := D.length(); if n < .5: continue
+			D /= n; var one: bool = not (T.tadj[a].has(b) and T.tadj[b].has(a)); if not T.tadj[a].has(b): continue
+			for s in ceili(n / .5): cells.get_or_add(Vector2i(floori((A.x + D.x * s * .5) / 70.0), floori((A.z + D.z * s * .5) / 70.0)), []).append([A + D * s * .5, D, one, s])
+	var ks := cells.keys(); ks.sort(); var sh := BoxShape3D.new(); sh.size = Vector3(1.75, 1.2, 4.1); var sp := w.get_world_3d().direct_space_state; var solid := {}; var steps := {}; var tested := 0; var t0 := Time.get_ticks_msec(); var done := 0
+	for ki in ks.size():
+		if ki % of != me: continue
+		var k: Vector2i = ks[ki]; var mid := Vector3(k.x * 70.0 + 35.0, 0, k.y * 70.0 + 35.0); if only == "town" and mid.z < -600.0 or only == "land" and mid.z > -530.0: continue
+		done += 1; w.player.global_position = mid; T.backs.now(mid, 90.0); if mid.z < -500.0: L.now(mid, 90.0)
+		await get_tree().physics_frame; await get_tree().physics_frame
+		for e in cells[k]:
+			var D: Vector3 = e[1]; var side := Vector3(D.z, 0, -D.x); var p: Vector3 = e[0] + side * Car.LANE; var hs := []; tested += 1 # keeping left
+			for q in [Vector2(-.75, -1.35), Vector2(.75, -1.35), Vector2(-.75, 1.35), Vector2(.75, 1.35)]: var v: Vector3 = p + side * q.x + D * q.y; hs.append(Town.height(v.x, v.z))
+			var y: float = (hs[0] + hs[1] + hs[2] + hs[3]) * .25
+			for q: float in [-.75, .75]:
+				var v: Vector3 = p + side * q; var h := Town.height(v.x, v.z); var h2 := Town.height(v.x + D.x * .25, v.z + D.z * .25); if absf(h2 - h) > .07: steps.get_or_add(Vector3i((p / 8.0).round()), [snappedf(h2 - h, .01), p.round(), 0, [Vector2(v.x, v.z), Vector2(v.x + D.x * .25, v.z + D.z * .25)].map(func(z_): var q_ := Land.road(z_.x, z_.y, 3.0); return [snappedf(Town.height(z_.x, z_.y), .01), Land.roads[q_[2]].n + Land.roads[q_[2]].k if not q_.is_empty() else '-', snappedf(q_[0], .1) if not q_.is_empty() else 0.0]) if v.z < -600.0 else []])[2] += 1
+			if e[3] % 2 == 0:
+				var pq := PhysicsShapeQueryParameters3D.new(); pq.shape = sh; pq.collision_mask = 1; pq.transform = Transform3D(Basis.looking_at(D, Vector3.UP), Vector3(p.x, y + .85, p.z))
+				for r in sp.intersect_shape(pq, 4):
+					var c: CollisionShape3D = r.collider.shape_owner_get_owner(r.collider.shape_find_owner(r.shape)); var key := "%s %s" % [c.global_position.round(), (c.shape.size as Vector3).snappedf(.1) if c.shape is BoxShape3D else c.shape.get_class()]
+					solid.get_or_add(key, [p.round(), snappedf(y, .1), snappedf(c.global_position.y - (c.shape.size.y * .5 if c.shape is BoxShape3D else 0.0), .1), r.collider.name, 0])[4] += 1
+	print("LOG cells ", done, " of ", ks.size(), " samples ", tested, " in ", (Time.get_ticks_msec() - t0) / 1000)
+	for k in solid: print("LOG solid ", k, " at ", solid[k])
+	for k in steps: print("LOG step ", steps[k])
+	ok(solid.is_empty(), "nothing solid in any lane", solid.size()); ok(steps.is_empty(), "no steps in any road", steps.size())
+
+func t_motoring() -> void: ## really driven, by the road, from places all over: every knock is written down, with what it was and whether anybody could have seen it
+	await street(); w.live = true; w.dn.rainy = 0.0; G.s.min = 700.0; RenderingServer.render_loop_enabled = false; var T := w.town; var pt := OS.get_environment("PART").split("/"); var me := int(pt[0]) if pt.size() == 2 else 0
+	var c := Car.make("hatch", "2f6fe0"); w.add_child(c); c.global_position = w.player.global_position; w.my_car = c; w.enter(c, true); var ghosts := {}; var knocks := 0; var bumps := 0; var far := 0.0; var on_hill := 0; seed(100 + me)
+	var starts := [Bend.at(Vector3(180, 0, 60)), Bend.at(Vector3(-300, 0, -300)), Vector3(-330, 0, -790), Vector3(2080, 0, -1500), Bend.at(Vector3(-100, 0, 320)), Vector3(20, 0, -2060), Bend.at(Vector3(0, 0, -240)), Vector3(700, 0, -1010)]
+	for run in 2:
+		var a := T.nearest_node(starts[(me * 2 + run) % starts.size()]); while T.tadj[a].is_empty(): a += 1
+		var b: int = T.tadj[a].pick_random(); var A: Vector3 = T.nodes[a]; var B: Vector3 = T.nodes[b]; var D := (B - A).normalized(); c.global_position = A + D * 2.0 + Vector3(D.z, 0, -D.x) * Car.LANE; c.global_position.y = Town.height(c.global_position.x, c.global_position.z); c.rotation = Vector3(0, atan2(-D.x, -D.z), 0); c.speed = 0.0; c.lat = 0.0; c.yawr = 0.0; c.hp = 100.0
+		if T.land: T.land.now(c.global_position, 200.0)
+		for q in 5: await get_tree().process_frame
+		var slow := 0.0
+		for step in 60 * 40:
+			A = T.nodes[a]; B = T.nodes[b]; D = B - A; D.y = 0; var len_ := D.length(); D /= maxf(len_, .01); var o := c.global_position - A; o.y = 0; var u := o.dot(D)
+			if u > len_ - 3.0:
+				var l: Array = T.tadj[b].filter(func(x): return x != a); if l.is_empty(): l = [a]
+				var n: int = l.pick_random(); a = b; b = n; continue
+			var lookA := u + 4.5 + absf(c.speed) * .35; var aim := A + D * lookA + Vector3(D.z, 0, -D.x) * Car.LANE
+			if lookA > len_:
+				var l: Array = T.tadj[b].filter(func(x): return x != a); if l.size() == 1: var D2: Vector3 = T.nodes[l[0]] - B; D2.y = 0; D2 = D2.normalized(); aim = B + D2 * (lookA - len_) + Vector3(D2.z, 0, -D2.x) * Car.LANE
+			var loc := c.global_transform.affine_inverse() * aim; var turn := atan2(loc.x, -loc.z); var ahead := 99.0
+			for q in w.cars + w.parked + w.buses.blockers() + w.cabs.blockers(): if is_instance_valid(q) and q != c and q.visible: var r: Vector3 = c.global_transform.affine_inverse() * q.global_position; if r.z < 0.0 and absf(r.x) < 2.2: ahead = minf(ahead, -r.z)
+			for q in w.peds: if q.visible: var r: Vector3 = c.global_transform.affine_inverse() * q.global_position; if r.z < 0.0 and absf(r.x) < 1.6: ahead = minf(ahead, -r.z)
+			var want := minf(lerpf(15.0, 4.0, clampf(absf(turn) * 1.6, 0, 1)), maxf(0.0, (ahead - 6.5) * .8)); c.steer_in = clampf(turn * 2.2, -1, 1); c.throttle = 1.0 if c.speed < want else 0.0; c.brake = 1.0 if c.speed > want + 1.5 else 0.0; c.hand = false
+			var before := c.global_position; var v0 := c.speed; w.live = false; var imp := c.drive_step(1.0 / 60.0, 1); w.player.global_position = c.global_position; w._traffic(1.0 / 60.0); await get_tree().physics_frame
+			far += c.global_position.distance_to(before); if absf(Hill.tilt(c.global_position.x, c.global_position.z).length()) > .04: on_hill += 1
+			if c.bump > .05 and absf(o.cross(D).y) < 2.2: bumps += 1; if bumps < 25: print("LOG bump ", snappedf(c.bump, .01), " v ", snappedf(v0, .1), " at ", c.global_position.round(), " off centre ", snappedf(o.cross(D).y, .1))
+			for i in c.get_slide_collision_count():
+				var k := c.get_slide_collision(i); if absf(k.get_normal().y) > .7 or (absf(o.cross(D).y) > 2.2 and k.get_collider().is_visible_in_tree()): continue # off the road and into something plain to see: that is only bad steering
+				var q: Node3D = k.get_collider(); var sh: Object = k.get_collider_shape(); var seen: bool = q.is_visible_in_tree(); knocks += 1; var key := str(q.get_script().get_global_name() if q.get_script() else q.name) + ("" if seen else " UNSEEN") + " " + str((k.get_position() / 6.0).round())
+				if not ghosts.has(key): ghosts[key] = [k.get_position().round(), snappedf(v0, .1), (sh.shape.size as Vector3).snappedf(.1) if sh is CollisionShape3D and sh.shape is BoxShape3D else "", q.get_parent().name, "car y ", snappedf(c.global_position.y, .1), "box y", snappedf(sh.global_position.y, .1) if sh is Node3D else "", "off", snappedf(o.cross(D).y, .1)]
+			slow = slow + 1.0 / 60.0 if absf(c.speed) < .3 else 0.0
+			if slow > 6.0: # turn it round and carry on
+				slow = 0.0; print("LOG held up at ", c.global_position.round(), " ahead ", snappedf(ahead, .1)); c.global_position = T.nodes[b] + Vector3(0, .05, 0); var l: Array = T.tadj[b].filter(func(x): return x != a); if not l.is_empty(): a = b; b = l.pick_random(); D = (T.nodes[b] - T.nodes[a]).normalized(); c.rotation.y = atan2(-D.x, -D.z)
+	for k in ghosts: print("LOG hit ", k, " ", ghosts[k])
+	print("LOG drove ", roundi(far), " m, frames on hills ", on_hill, ", bumps ", bumps, ", knocks ", knocks)
+	ok(bumps < far / 400.0 + 2.0, "driving: no bumps on plain road", bumps); ok(ghosts.size() < 4, "driving: nothing unseen in the way", ghosts.size())
+
+func t_flow() -> void: ## traffic round the roundabouts and on and off the motorway keeps moving
+	await street(); w.live = true; RenderingServer.render_loop_enabled = false; w.dn.rainy = 0.0; G.s.min = 1020.0; G.s.day = 2; var me := int(OS.get_environment("PART").split("/")[0]) if OS.has_environment("PART") else 0
+	var at: Vector3 = [Vector3(-300, 0, -770), Vector3(2060, 0, -1840), Vector3(2080, 0, -1475), Vector3(20, 0, -2035), Vector3(-240, 0, -470), Vector3(646, 0, -1310), Vector3(2300, 0, -1290), Vector3(-190, 0, -400)][me]; w.place(at + Vector3(12, 0, 8)); w.town.land.now(at, 200.0); w.live = false; for q in w.peds: q.visible = false
+	for q in w.cars: w._respawn_car(q, true)
+	var still := 0; var n_ := 0; var trip := {}; var was := {}; var worst := {}; var long := 0
+	for step in 60 * 70:
+		w._traffic(1.0 / 60.0); if step % 4 == 0: await get_tree().process_frame
+		for q: Car in w.cars:
+			if q.mode != "traffic" or q.global_position.distance_to(at) > 120.0: was.erase(q); continue
+			n_ += 1; if q.speed < .3: still += 1
+			if q.stuck > 12.0 and not worst.has(q): worst[q] = true; long += 1; if long < 14: print("LOG stuck ", q.type, " ", q.global_position.round(), " gap ", snappedf(q.gap, .1), " for ", q.ahead.name if q.ahead else "-", (" " + q.ahead.mode + " " + str((q.ahead as Car).global_position.round())) if q.ahead is Car else "", " own ", q.own, " ts ", snappedf(q.ts, .1), " bend ", q.bend, " queue ", snappedf(q.queue, .1), " claims ", Car.claims.get(q.node_b, []).map(func(o): return o.global_position.round()))
+			if q.stuck < .1: worst.erase(q)
+			if was.has(q): trip[q] = float(trip.get(q, 0.0)) + minf(3.0, was[q].distance_to(q.global_position))
+			was[q] = q.global_position
+	var tot := 0.0; for q in trip: tot += trip[q]
+	print("LOG place ", me, " all ", w.cars.size(), " motors ", w.motors(), " cars ", trip.size(), " still ", snappedf(float(still) / maxi(n_, 1), .01), " mean metres ", roundi(tot / maxi(trip.size(), 1)), " held up long ", long)
+	ok(float(still) / maxi(n_, 1) < .3, "roundabouts: traffic keeps moving", float(still) / maxi(n_, 1)); ok(long < 3, "roundabouts: nobody sits there for good", long)
+
 func t_drive() -> void:
 	await street(); var c := Car.make("hatch"); w.add_child(c); c.town = w.town
 	for q in w.cars: q.global_position = Vector3(0, -80, 0); q.mode = "off"

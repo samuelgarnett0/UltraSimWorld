@@ -131,11 +131,12 @@ const ALLEY := [91.0, 93.6, 40.0] # Swan Yard, beside the pub: z from, z to, x w
 
 static func on_road(x: float, z: float) -> bool:
 	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.on_road(x, z)
+	if z < -410.0 and Bend.live and not is_nan(hillway(x, z)): return true
 	if Bend.live and z < Bend.END: var q := Bend.back(x, z); return _on_road(q.x, q.y)
 	return _on_road(x, z)
 static func _on_road(x: float, z: float) -> bool:
 	if z > 324.9: return Portland.on_road(x, z)
-	if z > 155.0 and z < 224.0: return absf(x) < HW and (z < 156.0 or z > 223.0)
+	if z > 155.0 and z < 224.0: return absf(x) < HW
 	if z < 155.0 and z > -345.0:
 		if absf(x - esp(z)) < HW: return true
 		if x < esp(z) and x > -305.0:
@@ -150,15 +151,49 @@ static func _on_road(x: float, z: float) -> bool:
 				return true
 			if kz < HW + 2.0 and kx2 < HW + 2.0: var u := 2.0 - (kz - HW); var v := 2.0 - (kx2 - HW); return u * u + v * v > 4.0 # rounded corners
 			if x > 0.0 and x < ALLEY[2] and z > ALLEY[0] and z < ALLEY[1]: return true
-	elif z <= -345.0: return absf(x + 300.0) < HW and z > -612.0 # Ridgeway Hill, the way out
 	elif z >= 224.0 and z < 325.0 and x > -205.0 and x < 95.0:
 		for r in 2: if absf(z - SZ[r]) < HW: return true
 		for r in range(1, 5): if absf(x - XS[r]) < HW: return true
 	return false
 
 const PIT := [-91.6, -24.6, -175.4, -172.0, -182.9, -179.5] # the two railway tracks: west end, east end, then each one's sides
+## Ridgeway Hill, the way out of town: laid in real metres and not on the paper, which is squeezed up small out here
+static var way_out := PackedVector3Array(); const OUT_W := 4.6
+static func _way_out() -> void:
+	way_out.clear(); var a := Bend.at(Vector3(-300, 0, -344.2)); var l := [a + Vector3(0, 0, 6), a, Vector3(-211, 0, -446), Vector3(-300, 0, -503), Vector3(-300, 0, -600.6)]; var o := [l[0]]
+	for i in range(1, 4): # corners rounded off
+		var u: Vector3 = (l[i - 1] - l[i]).normalized(); var v: Vector3 = (l[i + 1] - l[i]).normalized(); var r: float = [0.0, 1.0, 15.0, 30.0][i]
+		for q in 11: var k := q / 10.0; o.append((l[i] + u * r).lerp(l[i], k).lerp((l[i] as Vector3).lerp(l[i] + v * r, k), k))
+	o.append(l[4]); var L := 0.0
+	for i in o.size() - 1: # every three metres
+		var n := maxi(1, ceili((o[i] as Vector3).distance_to(o[i + 1]) / 3.0))
+		for q in n: way_out.append((o[i] as Vector3).lerp(o[i + 1], float(q) / n))
+	way_out.append(l[4]); for i in way_out.size():
+		if i > 0: L += Vector2(way_out[i].x - way_out[i - 1].x, way_out[i].z - way_out[i - 1].z).length()
+		way_out[i].y = Hill.here(way_out[i].x, way_out[i].z) + lerpf(-.115, .03, clampf((L - 5.0) / 5.0, 0.0, 1.0))
+	var last := way_out[-1]; for i in way_out.size(): var d := way_out[i].distance_to(last); if d < 30.0: way_out[i].y = lerpf(Land.height(-300, -600.7), way_out[i].y, d / 30.0)
+static func hillway(x: float, z: float) -> float: ## the height of it here, or not a number at all if this is off it
+	if z > -418.0 or z < -601.0 or x < -306.0 or x > -205.0: return NAN
+	var q := Vector2(x, z); var bd := OUT_W * OUT_W; var h := NAN
+	for i in way_out.size() - 1:
+		var a := way_out[i]; var A := Vector2(a.x, a.z); if A.distance_squared_to(q) > 40.0: continue
+		var b := way_out[i + 1]; var D := Vector2(b.x, b.z) - A; var k := clampf((q - A).dot(D) / D.length_squared(), 0.0, 1.0); var d := q.distance_squared_to(A + D * k)
+		if d < bd: bd = d; h = lerpf(a.y, b.y, k)
+	return h
+func _lay_out() -> void:
+	var g := MK.new(); var O := way_out[way_out.size() / 2]; var hw := OUT_W; var L := 0.0; var W := Color("e6e8ea"); var tar := Color(TAR); var green := Color("6aa04e")
+	var side := func(i: int) -> Vector3: var t := way_out[mini(i + 1, way_out.size() - 1)] - way_out[maxi(i - 1, 0)]; t.y = 0; t = t.normalized(); return Vector3(-t.z, 0, t.x)
+	for i in way_out.size() - 1:
+		var a := way_out[i] - O; var b := way_out[i + 1] - O; var sa: Vector3 = side.call(i); var sb: Vector3 = side.call(i + 1); var l0 := L; L += a.distance_to(b)
+		Land._strip(g, a, sa, b, sb, -hw, hw, 0, 0, 1.02, 3.95, tar, l0, L, 3.95 / hw)
+		if l0 < 5.0: continue
+		for x: float in [-hw + .42, hw - .30]: Land._strip(g, a, sa, b, sb, x - .07, x + .07, .012, .012, 9, 1, W)
+		Land._strip(g, a, sa, b, sb, hw, hw + 1.1, 0, -.18, 0, 1, green); Land._strip(g, a, sa, b, sb, -hw - 1.1, -hw, -.18, 0, 0, 1, green)
+	var m := MeshInstance3D.new(); m.mesh = g.commit(Mats.named("ground")); m.position = O; m.name = "HillRoad"; add_child(m)
+
 static func height(x: float, z: float) -> float:
 	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.height(x, z)
+	if z < -410.0 and Bend.live: var o := hillway(x, z); if not is_nan(o): return o
 	if not Bend.live: return _flat(x, z)
 	if z < Bend.END: var q := Bend.back(x, z); var g := _flat(q.x, q.y) + Hill.at(q.x, q.y); return g if deck.is_empty() else _up(x, z, g)
 	return _flat(x, z) + Hill.at(x, z)
@@ -183,7 +218,7 @@ static func _flat(x: float, z: float) -> float:
 			if d < 52.0: return -0.7 - (d - 13.0) / 39.0 * 0.8
 			return -1.5 - (d - 52.0) * 0.07
 	elif z > 165.0 and z < 215.0:
-		return 0.0 if absf(x) < 7.4 else -5.0
+		return (-.12 if absf(x) < HW else 0.0) if absf(x) < 7.4 else -5.0
 	elif z >= 215.0 and x > 176.0: return -5.0
 	return -0.12 if _on_road(x, z) else 0.0
 
@@ -198,7 +233,7 @@ func build() -> void:
 	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
-	_roads(); _blocks(); Closes.stops_(self); Closes.minis(self); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); Land.shops(self); _floors()
+	_way_out(); _lay_out(); _roads(); _blocks(); Closes.stops_(self); Closes.minis(self); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); Land.shops(self); _floors()
 	for b in JSON.parse_string(FileAccess.get_file_as_string("res://assets/town/firm.json")): col_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5])) # odds and ends found by tools/art/solidcheck.py
 	for k in ch:
 		var e: Dictionary = ch[k]
@@ -1051,6 +1086,7 @@ func _rare(k: String, p: Vector3, gap: float) -> bool: ## only one of these to a
 	rares[k] = rares.get(k, []) + [p]; return true
 func _prop(nm: String, p: Vector3, face: Vector3, rad: float, sc := Vector3.ONE) -> void:
 	if p.x < -188.0 and p.x > -200.0 and absf(p.z + 90.0) < 15.5: return # the way in to the petrol station
+	if nm == "bollard" and _on_road(p.x, p.z): return
 	nm = SWAP.get(nm, nm)
 	var xf := out_xf(p, face); kit.put(nm, xf * Transform3D(Basis.from_scale(sc), Vector3.ZERO), Color.WHITE, r2.randf() if nm != "phonebox" else .02)
 	var w := maxf(rad * 2.2, .5); shade(xf, Vector3(0, .016, 0), w + .35, minf(w + .35, 1.3), .85, true)
@@ -1368,21 +1404,22 @@ func _boat(p: Vector3, s: float, q: int) -> void:
 	t.xf = Transform3D.IDENTITY
 
 # ------------------------------------------------------------- outskirts
+static func _clear(p: Vector3) -> bool: # nothing grows in the road over the hill
+	var q := Bend.at(p); for v in way_out: if Vector2(v.x - q.x, v.z - q.z).length_squared() < 90.0: return false
+	return true
 func _outskirts() -> void:
-	for q in 12:
-		var x0 := -900.0 + q * 95; var x1 := x0 + 95.0
-		for e in [[x0, minf(x1, -307.0)], [maxf(x0, -293.0), x1]]: if e[1] > e[0]: gquad(e[0], -600, e[1], -344.2, -.03, 0, "6aa04e")
-	for q in 5: _road(Vector3(-300, 0, -340 - q * 52), Vector3(-300, 0, -392 - q * 52), HW, HW if q == 0 else 0.0, 0.0); _link(Vector3(-300, 0, -340 - q * 52), Vector3(-300, 0, -392 - q * 52))
+	for q in 12: var x0 := -900.0 + q * 95; gquad(x0, -600, x0 + 95.0, -350.0, -.03, 0, "6aa04e"); for e in [[x0, minf(x0 + 95.0, -304.8)], [maxf(x0, -295.2), x0 + 95.0]]: gquad(e[0], -350.0, e[1], -344.2, -.03, 0, "6aa04e")
+	for q in 14: var x0 := -345.0 + q * 42.0; var m: MK = c(Vector3(x0 + 21.0, 0, -503)).g; m.kind = 0; m.noline = 1; m.quad(Vector3(x0, -.16, -512), Vector3(x0, -.16, -494), Vector3(x0 + 42.2, -.16, -494), Vector3(x0 + 42.2, -.16, -512), Color("629647"), [], Vector3.UP) # under the join between the links and the fields, so no light gets through
 	for q in 6: gquad(-900, -344.2 + q * 85.0, -304.2, -259.2 + q * 85.0, -.03, 0, "6aa04e")
 	for q in 9: if q != 7: gquad(-900 + q * 120, 324.2, -780 + q * 120, 404, -.03, 0, "6aa04e")
 	gquad(-60, 324.2, -4.2, 404, -.03, 0, "6aa04e"); gquad(4.2, 324.2, 60, 404, -.03, 0, "6aa04e")
 	gquad(-900, 225.8, -340, 330, -.03, 0, "6aa04e")
-	for w in [[Vector3(-340, 2, -90), Vector3(.5, 5, 600)], [Vector3(-340, 2, 302), Vector3(.5, 5, 206)], [Vector3(175.6, 2, 302), Vector3(.5, 5, 206)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
+	for w in [[Vector3(-340, 2, -31), Vector3(.5, 5, 482)], [Vector3(-340, 2, 302), Vector3(.5, 5, 206)], [Vector3(175.6, 2, 302), Vector3(.5, 5, 206)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
 	var zz := -350.0
 	while zz < 158: col_box(Vector3(esp(zz) + 56, 1, zz + 10), Vector3(.5, 8, 20.5)) if absf(zz + 60) > 11 else null; zz += 20.0
 	for q in 90:
 		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -388 - rng.randf() * 110) if side == 0 else (Vector3(-344 - rng.randf() * 60, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 352 + rng.randf() * 46))
-		var ts := rng.randf_range(1.3, 2.4); if (side != 2 or absf(p.x) > 34.0) and not Links.AREA.has_point(Vector2(p.x, p.z)): _tree(c(p).t, p, ts)
+		var ts := rng.randf_range(1.3, 2.4); if (side != 2 or absf(p.x) > 34.0) and _clear(p) and not Links.AREA.has_point(Vector2(p.x, p.z)): _tree(c(p).t, p, ts)
 	# rolling hills with a chalk gull, and an island over the water
 	Downs.build(self); var hm := MK.new()
 	var isl := []
