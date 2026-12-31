@@ -35,6 +35,7 @@ static func make() -> void:
 	g.resize(NX * NZ)
 	for j in NZ: for i in NX: g[j * NX + i] = shape(X0 + i * S, Z0 + j * S)
 static func at(x: float, z: float) -> float:
+	if z < Land.EDGE and Land.mine(x, z): return Land.soil(x, z) + .25
 	if off(x, z) or g.is_empty(): return 0.0
 	var u := clampf((x - X0) / S, 0.0, NX - 1.001); var v := clampf((z - Z0) / S, 0.0, NZ - 1.001); var i := int(u); var j := int(v); u -= i; v -= j; var k := j * NX + i
 	var a := g[k]; var b := g[k + 1]; var c := g[k + NX]; var d := g[k + NX + 1]
@@ -42,7 +43,9 @@ static func at(x: float, z: float) -> float:
 	return a + (b - a) * u + (c - a) * v if u + v <= 1.0 else d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
 static func grad(x: float, z: float) -> Vector2: return Vector2(at(x + .6, z) - at(x - .6, z), at(x, z + .6) - at(x, z - .6)) / 1.2
 ## The same, for somebody standing out there
-static func here(x: float, z: float) -> float: var q := Bend.back(x, z); return at(q.x, q.y)
+static func here(x: float, z: float) -> float:
+	if z < Land.EDGE and Land.mine(x, z): return Land.level(x, z)
+	var q := Bend.back(x, z); return at(q.x, q.y)
 static func tilt(x: float, z: float) -> Vector2: return Vector2(here(x + .6, z) - here(x - .6, z), here(x, z + .6) - here(x, z - .6)) / 1.2
 ## How far something of this half length tips up, going that way
 static func nose(p: Vector3, h: Vector3, half: float) -> float: return atan2(here(p.x + h.x * half, p.z + h.z * half) - here(p.x - h.x * half, p.z - h.z * half), half * 2.0)

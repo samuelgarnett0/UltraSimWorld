@@ -58,7 +58,7 @@ func place(p: Vector3) -> void:
 	if rides.on: rides.hop_off()
 	if not Settle.on.is_empty(): Settle.drop(self)
 	ctx_t = 0.0; player.letgo(); aim.clear()
-	town.backs.now(p)
+	town.backs.now(p); town.land.now(p)
 	if parking and not inside and p.y > -20.0: parking.tick(0.0, p, true)
 	player.global_position = p + Vector3(0, .05, 0); player.velocity = Vector3.ZERO; player.vy = 0
 func outside_pos() -> Vector3: return in_place.get("pos", Vector3.ZERO) if inside else (player.car.global_position if player.car else player.global_position)
@@ -123,7 +123,7 @@ func _process(dt: float) -> void:
 		weather_t = randf_range(70, 160); var rn := randf() < .34; var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", 1.0 if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
 	dn.follow(dt, G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
 	dates.beside(dt)
-	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); boot.tick(dt, outside_pos()); Dealers.tick(self, dt); chained.tick(dt, outside_pos()); Dealers.weekly(self); a = _took("parking", a); trains.tick(dt, outside_pos()); a = _took("trains", a); buses.tick(dt, outside_pos()); cabs.tick(dt, outside_pos()); fixer.tick(outside_pos()); dates.tick(dt); tales.tick(dt); tales.clock(dt); a = _took("buses", a)
+	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); town.land.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); boot.tick(dt, outside_pos()); Dealers.tick(self, dt); chained.tick(dt, outside_pos()); Dealers.weekly(self); a = _took("parking", a); trains.tick(dt, outside_pos()); a = _took("trains", a); buses.tick(dt, outside_pos()); cabs.tick(dt, outside_pos()); fixer.tick(outside_pos()); dates.tick(dt); tales.tick(dt); tales.clock(dt); a = _took("buses", a)
 	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)

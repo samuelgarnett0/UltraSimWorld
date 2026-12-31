@@ -18,7 +18,7 @@ def spline(p, step=5.0):
     L = np.r_[0, np.cumsum(np.hypot(*np.diff(f, axis=0).T))]; n = max(2, int(round(L[-1] / step)) + 1); q = np.linspace(0, L[-1], n); return np.c_[np.interp(q, L, f[:, 0]), np.interp(q, L, f[:, 1])]
 # ---- the lie of the land
 base = 16 + 13 * noise(420, 1) + 7 * noise(190, 2) + 2.2 * noise(80, 3)
-base += 34 * np.exp(-((gz + 1130 + 60 * np.sin(gx / 330)) / 130) ** 2) * (1 - sm(350, 900, gx)) * sm(-1000, -700, gx)     # the chalk ridge behind the town
+base += 62 * np.exp(-((gz + 1155 + 30 * np.sin(gx / 330)) / 105) ** 2) * (1 - sm(350, 900, gx)) * sm(-1000, -700, gx)     # the chalk ridge behind the town
 base += 30 * np.exp(-((gx + 620) / 260) ** 2 - ((gz + 1700) / 500) ** 2) + 26 * np.exp(-((gx - 420) / 240) ** 2 - ((gz + 2520) / 260) ** 2) + 22 * np.exp(-((gx - 1350) / 330) ** 2 - ((gz + 2460) / 260) ** 2)
 riv = [spline(r['p']) for r in RIVERS]; rt = cKDTree(np.vstack(riv)); rd = rt.query(np.c_[gx.ravel(), gz.ravel()])[0].reshape(gx.shape)
 base = base * (.30 + .70 * sm(20, 260, rd)) + 2.5 * (1 - sm(20, 260, rd))                                            # a wide valley for it to run down
@@ -124,7 +124,7 @@ def carve(h, xz, y, inner, slope, floor=None, drop=.12):
     d, j = cKDTree(X).query(pts[sel], distance_upper_bound=85); ok = np.isfinite(d); sel = sel[ok]; d = d[ok]; yy = Y[j[ok]] - drop; H = h.ravel(); dh = H[sel] - yy; reach = inner + 6 + np.abs(dh) * slope; k = 1 - sm(0, 1, (d - inner) / (reach - inner)); H[sel] = H[sel] * (1 - k) + yy * k; return H.reshape(h.shape)
 rd = cKDTree(np.vstack([r['xz'] for r in rivers])).query(pts)[0].reshape(h.shape)
 order = sorted(out, key=lambda o: 'csbamr'.index(o['kind'])); dry = h.copy()
-for o in order: h = carve(h, o['xz'], o['y'], o['hw'] + (3.6 if o['kind'] != 's' else 7.5), 2.2)
+for o in order: h = carve(h, o['xz'], o['y'], o['hw'] + (3.6 if o['kind'] != 's' else 20), 2.2)
 for r in ROUND: d = np.hypot(gx - r['c'][0], gz - r['c'][1]); h = np.where(d < r['r'] + r['hw'] + 4, r['y'] - .12, h)
 for r in rivers: h = carve(h, r['xz'], r['y'] - 1.3, r['w'] * .5, 1.6, drop=0)
 # ---- which bits of road are bridges
@@ -139,6 +139,20 @@ for o in out:
         i = np.flatnonzero(o['deck']); a = max(0, i[0] - 24); b = min(len(o['y']), i[-1] + 25)
         for q0, q1 in ((a, i[0] + 1), (i[-1], b)):
             if q1 - q0 > 1: t = carve(h.copy(), o['xz'][q0:q1], o['y'][q0:q1], o['hw'] + 2.6, 1.8); h = np.where(rd > 9, t, h)
+# ---- where one road runs into another only the bigger one is drawn
+rank = dict(r=5, m=4, a=3, b=2, s=1.5, c=1)
+def segd(q, p):
+    a, b = p[:-1], p[1:]; d = b - a; k = np.clip(((q[:, None] - a) * d).sum(2) / (d * d).sum(1), 0, 1); return np.hypot(*np.moveaxis(q[:, None] - a - d * k[..., None], 2, 0)).min(1)
+for i, o in enumerate(out):
+    m = (o['xz'][:-1] + o['xz'][1:]) * .5; o['hide'] = np.zeros(len(m), bool)
+    for j, u in enumerate(out):
+        if j != i and not (o['kind'] == 'm' and u['kind'] == 'm') and (rank[u['kind']], -j) > (rank[o['kind']], -i):
+            lo = u['xz'].min(0) - 12; hi = u['xz'].max(0) + 12
+            if ((m > lo) & (m < hi)).all(1).any(): o['hide'] |= segd(m, u['xz']) < u['hw'] - 1.6
+aprons = []
+for k, l in fix.items():
+    if k in rounds or len(l) < 2: continue
+    aprons.append([k[0], round(float(l[0][0]['y'][l[0][1]]), 2), k[1], max(HW[L['kind']] for L, _ in l) + 1.6, int(any(L['kind'] == 's' for L, _ in l))])
 # ---- fields
 site = []; 
 for a in np.arange(X0 - 200, X1 + 200, 118):
@@ -148,7 +162,10 @@ site = np.array(site); wx = gx + 14 * noise(150, 21); wz = gz + 14 * noise(150, 
 kind = rng.choice(9, len(site), p=[.17, .17, .13, .11, .12, .07, .06, .07, .10]); kind[np.hypot((site[:, 0] - 1250) / 260, (site[:, 1] + 1230) / 140) < 1] = 9; pal = kind[fid].astype(np.uint8)
 allp = np.vstack([o['xz'] for o in out]); allw = np.concatenate([np.full(len(o['xz']), o['hw']) for o in out]); D, I = cKDTree(allp).query(pts); D = (D - allw[I]).reshape(h.shape)
 built = np.min([ell(q['c'], q['r']) for q in PLACES], 0); gy, gxx = np.gradient(h, S); steep = np.hypot(gy, gxx)
-pal[built < 1.0] = 10; pal[(gz > -650) | (np.hypot(gx + 330, gz + 700) < 60)] = 1; pal[(D < 5.5)] = 13; pal[rd < 11] = 13; pal[(h < 2.6) & (off > -48) & (gx > 200)] = 11; pal[(steep > .62)] = 12; pal[(h < -.8)] = 11
+pal[built < 1.0] = 10; pal[(gz > -650) | (np.hypot(gx + 330, gz + 700) < 60)] = 1; pal[(D < 5.5)] = 13
+for r in ROUND: pal[np.hypot(gx - r['c'][0], gz - r['c'][1]) < r['r'] + 9] = 13
+for r in ROUND: D = np.where(np.hypot(gx - r['c'][0], gz - r['c'][1]) < r['r'], 0, D)
+pal[rd < 11] = 13; pal[(h < 2.6) & (off > -48) & (gx > 200)] = 11; pal[(steep > .62)] = 12; pal[(h < -.8)] = 11
 # hedges along the field edges
 v = Voronoi(site); hedges = []; N1, N2 = noise(150, 21), noise(150, 22); FL = {}; T = lambda q: q - 14 * np.c_[map_coordinates(N1, [(q[:, 1] - Z0) / S, (q[:, 0] - X0) / S], order=1, mode='nearest'), map_coordinates(N2, [(q[:, 1] - Z0) / S, (q[:, 0] - X0) / S], order=1, mode='nearest')]
 at = lambda M, q: map_coordinates(FL.setdefault(id(M), M.astype(np.float32)), [(q[:, 1] - Z0) / S, (q[:, 0] - X0) / S], order=1, mode='nearest')
@@ -179,10 +196,10 @@ for o in out:
 # ---- out it goes
 q = np.round((h + 20) * 100).clip(0, 65535).astype('<u2'); raw = q.tobytes() + pal.astype(np.uint8).tobytes(); open('assets/land/land.bin', 'wb').write(zlib.compress(raw, 9))
 r2 = lambda a: np.round(np.asarray(a, float), 2).tolist()
-js = dict(x0=X0, z0=Z0, s=S, nx=nx, nz=nz, roads=[dict(n=o['n'], k=o['kind'], hw=o['hw'], way=o['way'], open=o['open'], end=o.get('end', 0), ring=o.get('ring', 0), a=list(o['ends'][0]), b=list(o['ends'][1]), p=np.round(np.c_[o['xz'][:, 0], o['y'], o['xz'][:, 1]], 2).ravel().tolist(), deck=np.flatnonzero(o['deck']).tolist()) for o in out],
+js = dict(aprons=aprons, coast=[list(p) for p in COAST], x0=X0, z0=Z0, s=S, nx=nx, nz=nz, roads=[dict(n=o['n'], k=o['kind'], hw=o['hw'], way=o['way'], open=o['open'], end=o.get('end', 0), ring=o.get('ring', 0), a=list(o['ends'][0]), b=list(o['ends'][1]), p=np.round(np.c_[o['xz'][:, 0], o['y'], o['xz'][:, 1]], 2).ravel().tolist(), deck=np.flatnonzero(o['deck']).tolist(), hide=np.flatnonzero(o['hide']).tolist()) for o in out],
     rounds=[dict(n=r['n'], x=r['c'][0], z=r['c'][1], r=r['r'], hw=r['hw'], y=round(r['y'], 2)) for r in ROUND], rivers=[dict(n=r['n'], w=r['w'], p=np.round(np.c_[r['xz'][:, 0], r['y'], r['xz'][:, 1]], 2).ravel().tolist()) for r in rivers], hedges=[np.ravel(l).tolist() for l in hedges], places=[dict(n=p['n'], x=p['c'][0], z=p['c'][1], rx=p['r'][0], rz=p['r'][1]) for p in PLACES])
 json.dump(js, open('assets/land/land.json', 'w'), separators=(',', ':')); print('bin', os.path.getsize('assets/land/land.bin'), 'json', os.path.getsize('assets/land/land.json'), 'hedges', len(hedges), 'high', h.max())
-for o in out: s = np.abs(np.diff(o['y'])) / np.hypot(*np.diff(o['xz'], axis=0).T); print(o['n'], o['kind'], len(o['y']) * 5, 'm  steepest %.3f' % s.max(), 'y', o['y'].min().round(1), o['y'].max().round(1), 'bridge' if o['deck'].any() else '')
+for o in out: s = np.abs(np.diff(o['y'])) / np.hypot(*np.diff(o['xz'], axis=0).T); len(sys.argv) > 1 and print(o['n'], o['kind'], len(o['y']) * 5, 'm  steepest %.3f' % s.max(), 'y', o['y'].min().round(1), o['y'].max().round(1), 'bridge' if o['deck'].any() else '')
 if len(sys.argv) > 1:
     from PIL import Image; C = np.array([[106,160,78],[118,168,84],[96,150,72],[130,172,92],[222,196,102],[232,214,60],[146,108,78],[202,180,124],[70,116,62],[150,130,90],[120,170,92],[238,220,170],[232,230,220],[112,158,80],[90,170,190]], np.uint8); im = C[pal].astype(float); lit = np.clip(1 + (gxx - gy) * 1.2, .55, 1.4); im *= lit[..., None]; im[h < -1.5] = (70, 130, 170); I_ = Image.fromarray(im.clip(0, 255).astype(np.uint8)).resize((nx * 2, nz * 2)); from PIL import ImageDraw; d = ImageDraw.Draw(I_); f = lambda p: [((x - X0) / S * 2, (z - Z0) / S * 2) for x, z in p]
     for l in hedges: d.line(f(l), fill=(50, 90, 45))

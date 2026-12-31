@@ -1,0 +1,315 @@
+class_name Land extends Node3D
+## The county beyond the town: hills, fields, rivers, country roads and the motorway. Shaped by tools/land/bake.py and drawn a square at a time, only round wherever the player is.
+const EDGE := -600.0 # north of this line it is all the county's
+const SQ := 100.0; const NEAR := 330.0; const DROP := 430.0; const FARSQ := 400.0
+const PAL := ["6aa04e", "76a854", "609648", "82ac5c", "dec466", "e8d63c", "926c4e", "cab47c", "4c7a40", "96825a", "6ea850", "ecdaa8", "e8e6dc", "709c4c", "b8b184"]
+static var on := false; static var raw := PackedByteArray(); static var X0 := 0.0; static var Z0 := 0.0; static var S := 5.0; static var NX := 0; static var NZ := 0
+static var roads := []; static var rounds := []; static var rivers := []; static var hedges := []; static var places := []; static var coast := []; static var aprons := []
+static var _seg := {} # 20 m square -> [road, segment]
+static var _hed := {}; static var _riv := {}; static var _rd := {}; static var _ap := {} # 100 m square -> what is in it
+static var _lin := PackedColorArray()
+
+static func open() -> void:
+	if on: return
+	var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/land/land.json")); X0 = d.x0; Z0 = d.z0; S = d.s; NX = int(d.nx); NZ = int(d.nz)
+	raw = FileAccess.get_file_as_bytes("res://assets/land/land.bin").decompress(NX * NZ * 3, FileAccess.COMPRESSION_DEFLATE)
+	for q in PAL: _lin.append(Color(q))
+	rounds = d.rounds; places = d.places; coast = d.coast; aprons = d.aprons
+	for r in d.roads:
+		var p := PackedVector3Array(); for i in range(0, r.p.size(), 3): p.append(Vector3(r.p[i], r.p[i + 1], r.p[i + 2]))
+		var o := {n = r.n, k = r.k, hw = float(r.hw), way = int(r.way), open = int(r.open), end = int(r.end), ring = int(r.ring), a = Vector2(r.a[0], r.a[1]), b = Vector2(r.b[0], r.b[1]), p = p, deck = {}, hide = {}, s = PackedVector3Array(), L = PackedFloat32Array([0.0])}
+		for i in r.deck: o.deck[int(i)] = true
+		for i in r.hide: o.hide[int(i)] = true
+		for i in p.size(): # across the road at each point, to the right of the way it runs
+			var t := p[mini(i + 1, p.size() - 1)] - p[maxi(i - 1, 0)]
+			if o.ring and (i == 0 or i == p.size() - 1): t = p[1] - p[p.size() - 2]
+			t.y = 0; t = t.normalized(); o.s.append(Vector3(-t.z, 0, t.x)); if i > 0: o.L.append(o.L[i - 1] + p[i].distance_to(p[i - 1]))
+		var ri := roads.size(); roads.append(o)
+		for i in p.size() - 1:
+			var m := (p[i] + p[i + 1]) * .5; _rd.get_or_add(Vector2i(floori(m.x / SQ), floori(m.z / SQ)), []).append(Vector2i(ri, i)); var g: float = o.hw + 4.0
+			for a in range(floori((minf(p[i].x, p[i + 1].x) - g) / 20.0), floori((maxf(p[i].x, p[i + 1].x) + g) / 20.0) + 1): for b in range(floori((minf(p[i].z, p[i + 1].z) - g) / 20.0), floori((maxf(p[i].z, p[i + 1].z) + g) / 20.0) + 1): _seg.get_or_add(Vector2i(a, b), []).append(Vector2i(ri, i))
+	for r in d.rivers:
+		var p := PackedVector3Array(); for i in range(0, r.p.size(), 3): p.append(Vector3(r.p[i], r.p[i + 1], r.p[i + 2]))
+		rivers.append({n = r.n, w = float(r.w), p = p}); for i in p.size() - 1: _riv.get_or_add(Vector2i(floori(p[i].x / SQ), floori(p[i].z / SQ)), []).append(Vector2i(rivers.size() - 1, i))
+	for h in d.hedges: for i in range(0, h.size() - 2, 2): var a := Vector2(h[i], h[i + 1]); _hed.get_or_add(Vector2i(floori(a.x / SQ), floori(a.y / SQ)), []).append([a, Vector2(h[i + 2], h[i + 3])])
+	for a in aprons: _ap.get_or_add(Vector2i(floori(a[0] / SQ), floori(a[2] / SQ)), []).append(a)
+	on = true
+
+static func mine(x: float, z: float) -> bool: return z < EDGE and on and not (z > -607.0 and x > -283.0 and x < 208.0) # the end of the golf course sticks out over the line
+static func _g(i: int, j: int) -> float: return raw.decode_u16((clampi(j, 0, NZ - 1) * NX + clampi(i, 0, NX - 1)) * 2) * .01 - 20.0
+static func pal(x: float, z: float) -> int: return raw[NX * NZ * 2 + clampi(roundi((z - Z0) / S), 0, NZ - 1) * NX + clampi(roundi((x - X0) / S), 0, NX - 1)]
+static func soil(x: float, z: float) -> float: ## the ground itself, under any road
+	var u := (x - X0) / S; var v := (z - Z0) / S; var i := floori(u); var j := floori(v); u -= i; v -= j; var b := _g(i + 1, j); var c := _g(i, j + 1)
+	if u + v <= 1.0: var a := _g(i, j); return a + (b - a) * u + (c - a) * v
+	var d := _g(i + 1, j + 1); return d + (c - d) * (1.0 - u) + (b - d) * (1.0 - v)
+## The nearest road that reaches this spot: [how far past its edge (minus is on it), height of its surface there, which road, segment], or nothing
+static func road(x: float, z: float, by := 0.0) -> Array:
+	var l: Array = _seg.get(Vector2i(floori(x / 20.0), floori(z / 20.0)), []); var best := []; var bd := by + .0001; var q := Vector2(x, z)
+	for e: Vector2i in l:
+		var o: Dictionary = roads[e.x]; var a: Vector3 = o.p[e.y]; var b: Vector3 = o.p[e.y + 1]; var A := Vector2(a.x, a.z); var D := Vector2(b.x - a.x, b.z - a.z); var t := clampf((q - A).dot(D) / D.length_squared(), 0.0, 1.0); var d: float = q.distance_to(A + D * t) - o.hw
+		if d < bd: bd = d; best = [d, lerpf(a.y, b.y, t), e.x, e.y]
+	return best
+static func on_road(x: float, z: float) -> bool: return not road(x, z).is_empty()
+static func height(x: float, z: float) -> float:
+	var r := road(x, z, 3.0)
+	if r.is_empty(): 
+		var g := soil(x, z)
+		for c in rounds: if absf(c.x - x) < c.r and absf(c.z - z) < c.r: var d := Vector2(c.x - x, c.z - z).length(); if d < c.r - c.hw: return c.y + .16 + .9 * smoothstep(c.r - c.hw, 0.0, d)
+		return g
+	if r[0] <= 0.0: return r[1]
+	var o: Dictionary = roads[r[2]]
+	if o.ring: var c: Dictionary = rounds.filter(func(q): return q.n == o.n)[0]; var d := Vector2(c.x - x, c.z - z).length(); if d < c.r: return c.y + .16 + .9 * smoothstep(c.r - c.hw, 0.0, d)
+	if o.k == "s": return r[1] + .13 if r[0] < 2.7 else lerpf(r[1] + .13, soil(x, z), clampf((r[0] - 2.7) / .3, 0, 1))
+	if o.deck.has(r[3]) and r[0] < 1.0: return r[1] + .1
+	return lerpf(r[1], soil(x, z), clampf(r[0], 0.0, 1.0))
+## For slopes and wheels: the lie of it without the kerbs
+static func level(x: float, z: float) -> float: var r := road(x, z, 3.0); return (soil(x, z) if r.is_empty() else float(r[1])) + .12
+static func name_at(p: Vector3) -> String:
+	var bd := 1e9; var best := ""
+	for a in 5: for b in 5: for e: Vector2i in _seg.get(Vector2i(floori(p.x / 20.0) + a - 2, floori(p.z / 20.0) + b - 2), []): var d: float = roads[e.x].p[e.y].distance_squared_to(p); if d < bd: bd = d; best = roads[e.x].n
+	if best != "": return best
+	for q in places: if pow((p.x - q.x) / q.rx, 2) + pow((p.z - q.z) / q.rz, 2) < 1.2: return q.n
+	return "open country"
+
+# ------------------------------------------------------------------ what stands in it
+static var bare := false # while tools/land/raise.gd is building the houses, there are none to load
+static var _pack := {}; static var _base := 0
+static func shops(T: Town) -> void: # the shops go up with the town's own
+	for q in JSON.parse_string(FileAccess.get_file_as_string("res://assets/land/lots.json")): T.shopfront(q.id, Vector3(q.x, 0, q.z), Vector3(q.ox, 0, q.oz), 1.0, q.st, {})
+static func _packed() -> Dictionary:
+	if _pack.is_empty(): var f := FileAccess.open("res://assets/land/homes.bin", FileAccess.READ); _pack = f.get_var(); _base = f.get_position()
+	return _pack
+func _homes(T: Town) -> void: # everybody else is on the books from the start, whether or not their street has been drawn
+	var d := _packed(); var off: int = T.buildings.size() - int(d.n0); if off != 0: push_warning("the county was built for %d buildings in town and there are %d: run tools/land/raise.tscn again" % [d.n0, T.buildings.size()])
+	for b: Dictionary in d.homes: var q := b.duplicate(); q.id = int(b.id) + off; T.buildings.append(q)
+	T.lamps.append_array(d.lamps)
+	for s in d.signs: var l := Label3D.new(); l.text = s[0]; l.font = UI.F_TITLE; l.font_size = 64; l.outline_size = 0; l.modulate = s[3]; l.pixel_size = s[2]; l.transform = s[1]; l.double_sided = false; l.visibility_range_end = 130.0; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; l.shaded = false; T.signs.add_child(l)
+	var box := BoxMesh.new(); box.size = Vector3.ONE; box.material = Mats.named("county_box"); var by := {}
+	for b in d.homes: by.get_or_add(Vector2i(floori(b.pos.x / 800.0), floori(b.pos.z / 800.0)), []).append(b)
+	for k in by:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = box; mm.instance_count = by[k].size(); var i := 0
+		for b in by[k]: var h: float = b.h + (1.6 if b.kind != "big" else .5); mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, atan2(-b.out.x, -b.out.z)) * Basis.from_scale(Vector3(b.w, h, b.d)), Vector3(b.pos.x, b.rise + h * .5, b.pos.z))); mm.set_instance_color(i, Color({terr = "a0705a", semi = "cdbfae", geo = "eee6d4", cott = "e9e2cf", villa = "f2eee2"}.get(b.kind, "c9d2da"))); i += 1
+		var q := MultiMeshInstance3D.new(); q.multimesh = mm; q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(q)
+static var _m := Mutex.new()
+static func _open(k: Vector2i) -> Dictionary: ## a square's houses, unpacked. On another thread
+	if bare or not _packed().cells.has(k): return {}
+	var c: Array = _pack.cells[k]; var f := FileAccess.open("res://assets/land/homes.bin", FileAccess.READ); f.seek(_base + int(c[0])); var e: Dictionary = bytes_to_var(f.get_buffer(int(c[1])).decompress(int(c[2]), FileAccess.COMPRESSION_ZSTD)); var m := ArrayMesh.new(); var glow: ArrayMesh; var sh: ArrayMesh
+	for q in ["g", "f", "t", "l", "s"]:
+		if not e.m.has(q): continue
+		var r: Array = e.m[q]; var to := m; if q == "l": to = ArrayMesh.new(); glow = to
+		elif q == "s": to = ArrayMesh.new(); sh = to
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = r[0]; a[Mesh.ARRAY_NORMAL] = r[1]; var B: PackedByteArray = r[2]; var C := PackedColorArray(); C.resize(r[0].size()); for i in C.size(): C[i] = Color8(B[i * 4], B[i * 4 + 1], B[i * 4 + 2], B[i * 4 + 3])
+		a[Mesh.ARRAY_COLOR] = C; a[Mesh.ARRAY_TEX_UV] = r[3]; a[Mesh.ARRAY_TEX_UV2] = r[4]; a[Mesh.ARRAY_INDEX] = r[5]; to.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); to.surface_set_material(to.get_surface_count() - 1, {g = Mats.named("ground"), f = Mats.named("facade"), t = Mats.toon(0.0), l = Mats.named("glow"), s = Mats.named("shadow")}[q])
+	return {m = m, l = glow, s = sh, kit = e.kit, col = e.col}
+func _stand(n: Node3D, e: Dictionary, body: StaticBody3D) -> void:
+	if e.is_empty(): return
+	for q in ["m", "l", "s"]:
+		if e[q] == null or e[q].get_surface_count() == 0: continue
+		var mi := MeshInstance3D.new(); mi.mesh = e[q]; n.add_child(mi); if q != "m": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.visibility_range_end = 260.0 if q == "l" else 170.0
+	for nm: String in e.kit:
+		var far: float = 0.0 if nm.begins_with("tree_") else float(Kit.FAR.get(nm, 72.0)); var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.reaching(nm, far); mm.instance_count = e.kit[nm].size() / 16; mm.buffer = e.kit[nm]
+		var q := MultiMeshInstance3D.new(); q.multimesh = mm; n.add_child(q); if far > 0.0: q.visibility_range_end = far + 75.0
+		if not (nm in Kit.SHADOW or nm.begins_with("s:")): q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var c: PackedFloat32Array = e.col
+	for i in range(0, c.size(), 7): var s := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = Vector3(c[i + 4], c[i + 5], c[i + 6]); s.shape = b; s.position = Vector3(c[i], c[i + 1], c[i + 2]) - n.position; s.rotation.y = c[i + 3]; body.add_child(s)
+
+# ------------------------------------------------------------------ the roads join the map
+func link(T: Town) -> void:
+	var ends := {}; var rings := {} # name of roundabout -> its nodes
+	var add := func(p: Vector3) -> int: T.nodes.append(p); T.adj.append([]); T.tadj.append([]); return T.nodes.size() - 1
+	var way := func(a: int, b: int, one: bool) -> void:
+		if a == b: return
+		if not T.adj[a].has(b): T.adj[a].append(b); T.adj[b].append(a)
+		if not T.tadj[a].has(b): T.tadj[a].append(b)
+		if not one and not T.tadj[b].has(a): T.tadj[b].append(a)
+	var n0 := T.nodes.size(); var cuts := {} # where some other road starts, partway along this one
+	for ri in roads.size():
+		var o: Dictionary = roads[ri]; var l := []; var N: int = o.p.size(); o.nd = {}
+		var must := {}; for q in roads: for e in [q.a, q.b]: if q != o and not o.ring: for i in N: if absf(o.p[i].x - e.x) < 1.1 and absf(o.p[i].z - e.y) < 1.1: must[i] = true
+		for i in N:
+			if not (i == 0 or i == N - 1 or must.has(i) or (i % 3 == 0 and not must.has(i - 1) and not must.has(i + 1) and i < N - 2)): continue
+			if o.ring and i == N - 1: l.append(l[0]); continue
+			var p: Vector3 = o.p[i]; var k := Vector2i(roundi(p.x), roundi(p.z)); var at := -1
+			if o.k != "m" and not o.ring and ends.has(k): at = ends[k]
+			if at < 0: at = add.call(p); if o.k != "m" and not o.ring: ends[k] = at
+			l.append(at); o.nd[i] = at
+		for i in l.size() - 1: way.call(l[i], l[i + 1], o.way == 1)
+		o.l = l; if o.ring: rings[o.n] = l
+	for o in roads: # and in and out of the roundabouts
+		if o.ring: continue
+		for e in 2:
+			var k: Vector2 = o.b if e else o.a
+			for c in rounds:
+				if absf(c.x - k.x) > 1.5 or absf(c.z - k.y) > 1.5: continue
+				var R: Array = rings[c.n]; var me: int = o.l[-1] if e else o.l[0]; var p: Vector3 = T.nodes[me]; var b := 0; for i in R.size() - 1: if T.nodes[R[i]].distance_squared_to(p) < T.nodes[R[b]].distance_squared_to(p): b = i
+				var n := R.size() - 1; var into: int = R[(b + 1) % n]; var from: int = R[(b - 1 + n) % n]
+				if o.k == "m": way.call(me if e else R[b], R[b] if e else me, true)
+				else: way.call(me, into, true); way.call(from, me, true)
+	for o in roads: if o.open and o.b != Vector2.ZERO and not rounds.any(func(c): return absf(c.x - o.b.x) < 1.5 and absf(c.z - o.b.y) < 1.5): # past the barrier they turn and come back
+		for q in roads: if q != o and q.open and q.l[0] != o.l[0] and T.nodes[q.l[0]].distance_to(T.nodes[o.l[-1]]) < 40.0: way.call(o.l[-1], q.l[0], true)
+	var last := 0; for i in n0: if T.nodes[i].distance_squared_to(Vector3(-300, 11, EDGE)) < T.nodes[last].distance_squared_to(Vector3(-300, 11, EDGE)): last = i
+	way.call(last, ends[Vector2i(-300, -600)], false)
+	T.fork.resize(T.nodes.size()); for i in range(n0, T.nodes.size()): T.fork[i] = int(T.adj[i].size() > 2)
+	T.fork[last] = int(T.adj[last].size() > 2)
+
+# ------------------------------------------------------------------ drawing it
+var sq := {}; var _jobs := {}; var _t := 0.0; var town: Town
+func build(T: Town) -> void:
+	town = T; name = "Land"; var im := Image.create_from_data(NX, NZ, false, Image.FORMAT_L8, raw.slice(NX * NZ * 2)); var tx := ImageTexture.create_from_image(im); var sh := PackedVector3Array(); for q in _lin: sh.append(Vector3(q.r, q.g, q.b))
+	for q in ["county", "soil"]: var far: ShaderMaterial = Mats.named(q); far.set_shader_parameter("fields", tx); far.set_shader_parameter("area", Vector4(X0, Z0, NX * S, NZ * S)); far.set_shader_parameter("pal", sh)
+	for a in range(floori(X0 / FARSQ), ceili((X0 + NX * S) / FARSQ)): for b in range(floori(Z0 / FARSQ), ceili(EDGE / FARSQ)): # what you see in the distance: always there, and cheap
+		var m := _far(a * FARSQ, b * FARSQ); if m: var mi := MeshInstance3D.new(); mi.mesh = m; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.position = Vector3(a * FARSQ, 0, b * FARSQ); mi.extra_cull_margin = 16.0; add_child(mi)
+	_woods()
+	var body := StaticBody3D.new(); body.collision_layer = 1; add_child(body)
+	var wall := func(a: Vector2, b: Vector2) -> void: var s := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(.6, 160, a.distance_to(b) + .6); s.shape = x; s.position = Vector3((a.x + b.x) * .5, 30, (a.y + b.y) * .5); s.rotation.y = atan2(b.x - a.x, b.y - a.y); body.add_child(s)
+	var x1 := X0 + (NX - 1) * S - 12.0; wall.call(Vector2(X0 + 12, Z0 + 12), Vector2(x1, Z0 + 12)); wall.call(Vector2(X0 + 12, Z0 + 12), Vector2(X0 + 12, EDGE)); wall.call(Vector2(x1, Z0 + 12), Vector2(x1, -1400)); wall.call(Vector2(X0 + 12, -870), Vector2(-420, -830)); wall.call(Vector2(-420, -830), Vector2(-341, EDGE)); wall.call(Vector2(-341, EDGE), Vector2(-341, -390)); wall.call(Vector2(265, -350), Vector2(330, -500))
+	var c: Array = [[330, -540]] + coast.slice(2); for i in c.size() - 1: wall.call(Vector2(c[i][0] + 14, c[i][1] + 40), Vector2(c[i + 1][0] + 14, c[i + 1][1] + 40)) # as far out as anybody wades
+	link(T); if not bare: _homes(T)
+func _far(x0: float, z0: float) -> ArrayMesh:
+	var st := 25.0; var n := int(FARSQ / st); var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var K := PackedVector2Array(); var U := PackedVector2Array(); var I := PackedInt32Array(); var top := -99.0
+	for j in n + 1: for i in n + 1:
+		var x := x0 + i * st; var z := z0 + j * st; var h := soil(x, z) if z < EDGE + 1.0 else -30.0; top = maxf(top, h); V.append(Vector3(i * st, h, j * st)); N.append(Vector3(soil(x - 12, z) - soil(x + 12, z), 24, soil(x, z - 12) - soil(x, z + 12)).normalized()); C.append(_lin[pal(x, z)].srgb_to_linear()); K.append(Vector2.ZERO); U.append(Vector2(i, j))
+	if top < -1.8: return null
+	for j in n:
+		for i in n:
+			var a := j * (n + 1) + i; if z0 + (j + 1) * st < EDGE + 1.0 and x0 + i * st >= X0 and x0 + (i + 1) * st <= X0 + NX * S: I.append_array([a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1])
+	if I.is_empty(): return null
+	return _mesh([[V, N, C, U, K, I]], [Mats.named("county")])
+func _woods() -> void: # the trees on far hills, as round heads; they fold away where the real ones stand
+	var r := RandomNumberGenerator.new(); r.seed = 88; var xs := {}; var x := X0 + 10.0
+	while x < X0 + NX * S - 10:
+		var z := Z0 + 10.0
+		while z < EDGE - 20:
+			var q := pal(x, z); if q == 8 or q < 8 and r.randf() < .012: var h := soil(x, z); var s := r.randf_range(4.2, 6.6); if h > 3.0: xs.get_or_add(Vector2i(floori(x / 800.0), floori(z / 800.0)), []).append(Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3(s, s * r.randf_range(.8, 1.1), s)), Vector3(x + r.randf() * 9, h + s * .5, z + r.randf() * 9)))
+			z += 11.0
+		x += 11.0
+	var ball := SphereMesh.new(); ball.radius = 1.0; ball.height = 1.7; ball.radial_segments = 6; ball.rings = 3; ball.material = Mats.named("county_tree")
+	for k in xs:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = ball; mm.instance_count = xs[k].size()
+		for i in xs[k].size(): mm.set_instance_transform(i, xs[k][i]); mm.set_instance_color(i, Color(["3c6b3a", "4a7a40", "35603a", "567f3e"][r.randi() % 4]))
+		var t := MultiMeshInstance3D.new(); t.multimesh = mm; t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(t)
+static func _mesh(l: Array, mats: Array) -> ArrayMesh:
+	var m := ArrayMesh.new()
+	for i in l.size():
+		if l[i][5].is_empty(): continue
+		var a := []; a.resize(Mesh.ARRAY_MAX); a[Mesh.ARRAY_VERTEX] = l[i][0]; a[Mesh.ARRAY_NORMAL] = l[i][1]; a[Mesh.ARRAY_COLOR] = l[i][2]; a[Mesh.ARRAY_TEX_UV] = l[i][3]; a[Mesh.ARRAY_TEX_UV2] = l[i][4]; a[Mesh.ARRAY_INDEX] = l[i][5]
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a); m.surface_set_material(m.get_surface_count() - 1, mats[i])
+	return m
+func tick(dt: float, p: Vector3) -> void:
+	for k in _jobs.keys(): if WorkerThreadPool.is_task_completed(_jobs[k][0]): WorkerThreadPool.wait_for_task_completion(_jobs[k][0]); _show(k, _jobs[k][1].out); _jobs.erase(k); break
+	_t -= dt; if _t > 0.0: return
+	_t = .1; if p.z > EDGE + DROP and sq.is_empty(): return
+	var best = null; var bd := NEAR * NEAR
+	for k in sq.keys():
+		if _d2(k, p) <= DROP * DROP: continue
+		if sq[k]: sq[k].queue_free()
+		sq.erase(k)
+	if _jobs.size() > 1: return
+	for a in range(floori((p.x - NEAR) / SQ), floori((p.x + NEAR) / SQ) + 1): for b in range(floori((p.z - NEAR) / SQ), mini(floori((p.z + NEAR) / SQ), floori(EDGE / SQ) - 1) + 1):
+		var k := Vector2i(a, b); if sq.has(k) or _jobs.has(k) or not _in(k): continue
+		var d := _d2(k, p); if d < bd: bd = d; best = k
+	if best != null: var box := {out = []}; _jobs[best] = [WorkerThreadPool.add_task(func(): box.out = _make(best)), box]
+static func _in(k: Vector2i) -> bool: return k.x * SQ >= X0 and (k.x + 1) * SQ <= X0 + (NX - 1) * S and k.y * SQ >= Z0 and k.y * SQ < EDGE
+static func _d2(k: Vector2i, p: Vector3) -> float: return Vector2((k.x + .5) * SQ - p.x, (k.y + .5) * SQ - p.z).length_squared()
+func now(p: Vector3, reach := 160.0) -> void: ## at once, for when you arrive somewhere
+	for a in range(floori((p.x - reach) / SQ), floori((p.x + reach) / SQ) + 1): for b in range(floori((p.z - reach) / SQ), mini(floori((p.z + reach) / SQ), floori(EDGE / SQ) - 1) + 1):
+		var k := Vector2i(a, b); if not sq.has(k) and not _jobs.has(k) and _in(k) and _d2(k, p) < pow(reach + 71.0, 2): _show(k, _make(k))
+func _exit_tree() -> void: for k in _jobs: WorkerThreadPool.wait_for_task_completion(_jobs[k][0])
+
+## One square: [ground arrays, made things, water, plants, solid boxes]. Runs on another thread, so it touches nothing but the numbers.
+static func _make(k: Vector2i) -> Array:
+	var x0 := k.x * SQ; var z0 := k.y * SQ; var O := Vector3(x0, 0, z0); var n := int(SQ / S); var top := -99.0; var solid := []; var plants := {}
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var K := PackedVector2Array(); var U := PackedVector2Array(); var I := PackedInt32Array(); var i0 := roundi((x0 - X0) / S); var j0 := roundi((z0 - Z0) / S)
+	for j in n + 1: for i in n + 1:
+		var h := _g(i0 + i, j0 + j); top = maxf(top, h); var y := h; if z0 + j * S > -608.0 and x0 + i * S > -284.0 and x0 + i * S < 209.0: y -= .25
+		V.append(Vector3(i * S, y, j * S)); N.append(Vector3(_g(i0 + i - 1, j0 + j) - _g(i0 + i + 1, j0 + j), S * 2, _g(i0 + i, j0 + j - 1) - _g(i0 + i, j0 + j + 1)).normalized()); C.append(_lin[raw[NX * NZ * 2 + mini(j0 + j, NZ - 1) * NX + mini(i0 + i, NX - 1)]].srgb_to_linear()); K.append(Vector2.ZERO); U.append(Vector2(i, j))
+	if top < -1.8: return []
+	for j in n: for i in n: var a := j * (n + 1) + i; I.append_array([a, a + 1, a + n + 1, a + 1, a + n + 2, a + n + 1])
+	var g := MK.new(); var t := MK.new(); var w := MK.new()
+	for e: Vector2i in _rd.get(k, []): _piece(g, t, solid, e, O)
+	for a in _ap.get(k, []): _disc(g, Vector3(a[0], a[1] - .012, a[2]) - O, a[3], 4, Color(Town.TAR))
+	for c in rounds: if floori(c.x / SQ) == k.x and floori(c.z / SQ) == k.y: _island(g, t, solid, c, O)
+	for e: Vector2i in _riv.get(k, []):
+		var r: Dictionary = rivers[e.x]; var a: Vector3 = r.p[e.y]; var b: Vector3 = r.p[e.y + 1]; var c: Vector3 = r.p[mini(e.y + 2, r.p.size() - 1)]; var p: Vector3 = r.p[maxi(0, e.y - 1)]; var s0: Vector3 = (b - p).cross(Vector3.UP).normalized() * (r.w * .5 + 2.4); var s1: Vector3 = (c - a).cross(Vector3.UP).normalized() * (r.w * .5 + 2.4) if c != b else s0
+		w.quad(a - s0 - O, a + s0 - O, b + s1 - O, b - s1 - O, Color("4f8fa8"), [Vector2(-1, e.y * 5.0), Vector2(1, e.y * 5.0), Vector2(1, e.y * 5.0 + 5.0), Vector2(-1, e.y * 5.0 + 5.0)], Vector3.UP)
+	_plant(k, plants, solid)
+	return [[V, N, C, U, K, I], g, t, w, plants, solid, _open(k)]
+static func _strip(g: MK, a: Vector3, sa: Vector3, b: Vector3, sb: Vector3, x0: float, x1: float, y0: float, y1: float, kind: float, wide: float, col: Color, l0 := 0.0, l1 := 0.0, uvk := 1.0) -> void:
+	g.kind = kind; g.noline = wide; g.quad(a + sa * x0 + Vector3(0, y0, 0), a + sa * x1 + Vector3(0, y1, 0), b + sb * x1 + Vector3(0, y1, 0), b + sb * x0 + Vector3(0, y0, 0), col, [Vector2(x0 * uvk, l0), Vector2(x1 * uvk, l0), Vector2(x1 * uvk, l1), Vector2(x0 * uvk, l1)], Vector3.UP)
+static func _piece(g: MK, t: MK, solid: Array, e: Vector2i, O: Vector3) -> void:
+	var o: Dictionary = roads[e.x]; var i := e.y; var a: Vector3 = o.p[i] - O; var b: Vector3 = o.p[i + 1] - O; var sa: Vector3 = o.s[i]; var sb: Vector3 = o.s[i + 1]; var hw: float = o.hw; var l0: float = o.L[i]; var l1: float = o.L[i + 1]; if o.hide.has(i): return
+	var tar := Color(Town.TAR); var W := Color("e6e8ea"); var worn := {m = .0, a = .02, b = .09, c = .17, s = .06, r = .02}[o.k] as float
+	if o.k == "c" or o.k == "r": _strip(g, a, sa, b, sb, -hw, hw, 0, 0, 4, hw, tar.lightened(.05) if o.k == "c" else tar, l0, l1)
+	else: _strip(g, a, sa, b, sb, -hw, hw, 0, 0, 1.0 + worn, 3.95 if o.k != "s" else hw, tar, l0, l1, 3.95 / hw if o.k != "s" else 1.0)
+	if o.k in ["m", "a"]: for x: float in [-hw + .42, hw - .30]: _strip(g, a, sa, b, sb, x - .07, x + .07, .012, .012, 9, 1, W)
+	elif o.k == "b" and i % 2 == 0: for x: float in [-hw + .28, hw - .18]: _strip(g, a, sa, b, sb, x - .05, x + .05, .012, .012, 9, 1, W.darkened(.1))
+	elif o.k == "c" and i % 5 < 3: _strip(g, a, sa, b, sb, -.38, .38, .010, .010, 0, 1, Color("7f9a5c")) # grass down the middle, where nobody's wheels go
+	var deck: bool = o.deck.has(i) or o.deck.has(i + 1)
+	if o.k == "s":
+		for q: float in [-1.0, 1.0]:
+			var x0 := hw * q; var x1 := (hw + 2.7) * q; var k0 := (hw + .16) * q
+			if q > 0: _strip(g, a, sa, b, sb, k0, x1, .13, .13, 20, 1, Color("c4baab"), l0, l1); _strip(g, a, sa, b, sb, x0, k0, .13, .13, 14, 1, Color("bdb6aa"), l0, l1); _strip(g, a, sa, b, sb, x1, x1 + .5, .13, -.2, 0, 1, Color("6ea850"))
+			else: _strip(g, a, sa, b, sb, x1, k0, .13, .13, 20, 1, Color("c4baab"), l0, l1); _strip(g, a, sa, b, sb, k0, x0, .13, .13, 14, 1, Color("bdb6aa"), l0, l1); _strip(g, a, sa, b, sb, x1 - .5, x1, -.2, .13, 0, 1, Color("6ea850"))
+			g.kind = 14; g.noline = 1; var u := Vector3(0, .13, 0); var A := a + sa * x0; var B := b + sb * x0; if q > 0: g.quad(B, A, A + u, B + u, Color("aaa396"), [], -sa)
+			else: g.quad(A, B, B + u, A + u, Color("aaa396"), [], sa)
+	elif not deck:
+		_strip(g, a, sa, b, sb, hw, hw + 1.1, 0, -.18, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, -hw - 1.1, -hw, -.18, 0, 0, 1, Color("709c4c"))
+	if deck: # over the river: parapets, and the thickness of the bridge
+		var x := hw + (2.7 if o.k == "s" else .1); var L := a.distance_to(b); var stone := Color("b8ad98") if o.k != "m" else Color("b4b8bc")
+		for q: float in [-1.0, 1.0]:
+			var A := a + sa * (x + .2) * q; var B := b + sb * (x + .2) * q; var m := (A + B) * .5; var f := (B - A).normalized(); var bs := Basis(f.cross(Vector3.UP).normalized(), Vector3.UP, -f) if false else Basis.looking_at(f, Vector3.UP); t.xf = Transform3D(bs, m); t.box(Vector3(0, .1, 0), Vector3(.42, 1.9, L + .1), stone); t.box(Vector3(0, 1.1, 0), Vector3(.56, .16, L + .1), stone.lightened(.12)); t.xf = Transform3D.IDENTITY
+			solid.append([m + O + Vector3(0, .5, 0), Vector3(.42, 2.2, L + .1), bs.get_euler().y])
+		t.xf = Transform3D(Basis.looking_at((b - a).normalized(), Vector3.UP), (a + b) * .5); t.box(Vector3(0, -.62, 0), Vector3(x * 2, 1.1, L + .1), stone.darkened(.18)); t.xf = Transform3D.IDENTITY
+	if o.k == "m":
+		var x := -hw - .75 # the barrier down the middle is on the driver's right; posts and a rail
+		x = hw + .8; var A := a + sa * x; var B := b + sb * x; var f := (B - A).normalized(); var L := A.distance_to(B); t.xf = Transform3D(Basis.looking_at(f, Vector3.UP), (A + B) * .5); t.box(Vector3(0, .62, 0), Vector3(.07, .30, L + .02), Color("aeb6bd")); t.box(Vector3(.06, .30, 0), Vector3(.10, .7, .10), Color("8b939b")); t.xf = Transform3D.IDENTITY; solid.append([(A + B) * .5 + O + Vector3(0, .5, 0), Vector3(.2, 1.1, L), Basis.looking_at(f, Vector3.UP).get_euler().y])
+	if (o.open and i in [o.p.size() - 8, 6] or o.end and i == o.p.size() - 2): # as far as it goes, for now
+		if o.open and (i == 6) == (o.a != Vector2.ZERO and rounds.any(func(c): return absf(c.x - o.a.x) < 1.5 and absf(c.z - o.a.y) < 1.5)): return
+		if o.open and i != 6 and rounds.any(func(c): return absf(c.x - o.b.x) < 1.5 and absf(c.z - o.b.y) < 1.5): return
+		var f := (b - a).normalized(); var bs := Basis.looking_at(f, Vector3.UP); t.xf = Transform3D(bs, a); var n := ceili(hw * 2 / 1.5)
+		for q in n:
+			var x := (q + .5) / n * hw * 2 - hw
+			if o.open: t.box(Vector3(x, .42, 0), Vector3(1.4, .84, .5), Color("c8242c") if q % 2 else Color("f1f2f3"), Vector2(1, .55))
+			else: t.box(Vector3(x, .95, 0), Vector3(1.5, .14, .08), Color("7a5c42")); t.box(Vector3(x, .55, 0), Vector3(1.5, .12, .07), Color("7a5c42")); t.box(Vector3(x, .5, 0), Vector3(.12, 1.1, .12), Color("6a4e38"))
+		t.xf = Transform3D.IDENTITY; solid.append([a + O + Vector3(0, .6, 0), Vector3(hw * 2, 1.6, .5), bs.get_euler().y])
+static func _disc(g: MK, c: Vector3, r: float, kind: float, col: Color, rim := 0.0) -> void:
+	g.kind = kind; g.noline = 1; for i in 28: var a := TAU * i / 28.0; var b := TAU * (i + 1) / 28.0; g.quad(c, c + Vector3(cos(b) * r, -rim, sin(b) * r), c + Vector3(cos(a) * r, -rim, sin(a) * r), c, col, [], Vector3.UP)
+static func _island(g: MK, t: MK, solid: Array, c: Dictionary, O: Vector3) -> void:
+	var p := Vector3(c.x, c.y, c.z) - O; var r: float = c.r - c.hw; var N := 48; g.noline = 1
+	for i in N:
+		var a := TAU * i / N; var b := TAU * (i + 1) / N; var A := Vector3(cos(a), 0, sin(a)); var B := Vector3(cos(b), 0, sin(b)); var u := Vector3(0, .16, 0)
+		g.kind = 14; g.quad(p + B * r, p + A * r, p + A * r + u, p + B * r + u, Color("aaa396"), [], A); g.quad(p + A * r + u, p + B * r + u, p + B * (r - .2) + u, p + A * (r - .2) + u, Color("bdb6aa"), [], Vector3.UP); g.kind = 0
+		var l := r - .2
+		for q in 5: var h := l * (1.0 - (q + 1) / 5.0); var y0 := .16 + .9 * smoothstep(r, 0.0, l * (1.0 - q / 5.0)); var y1 := .16 + .9 * smoothstep(r, 0.0, h); var l0 := l * (1.0 - q / 5.0); g.quad(p + A * l0 + Vector3(0, y0, 0), p + B * l0 + Vector3(0, y0, 0), p + B * h + Vector3(0, y1, 0), p + A * h + Vector3(0, y1, 0), Color("76a854"), [], Vector3.UP)
+	for i in 6: # black and white chevrons, facing whoever comes at it
+		var a := TAU * i / 6.0; var d := Vector3(cos(a), 0, sin(a)); t.xf = Transform3D(Basis.looking_at(-d, Vector3.UP), p + d * (r - 1.6) + Vector3(0, .2, 0)); t.box(Vector3(0, .75, 0), Vector3(1.7, .55, .06), Color("16181c")); for x in 3: t.box(Vector3((x - 1) * .52, .75, .035), Vector3(.24, .46, .02), Color("f2f3f4"))
+		t.box(Vector3(0, .3, -.05), Vector3(.08, .8, .06), Color("7d858f")); t.xf = Transform3D.IDENTITY
+static func _plant(k: Vector2i, plants: Dictionary, solid: Array) -> void:
+	var r := RandomNumberGenerator.new(); r.seed = hash(k) + 5; var x0 := k.x * SQ; var z0 := k.y * SQ
+	var put := func(nm: String, xf: Transform3D, tint: Color) -> void: plants.get_or_add(nm, []).append([xf, tint, r.randf()])
+	var tree := func(p: Vector2, s: float) -> void:
+		var h := soil(p.x, p.y); if h < 2.2 or not road(p.x, p.y, 2.4).is_empty(): return
+		put.call(["tree_a", "tree_b", "tree_a", "tree_e", "tree_d", "tree_c"][r.randi() % 6], Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3(s, s * r.randf_range(.9, 1.15), s)), Vector3(p.x, h - .1, p.y)), Color.WHITE); solid.append([Vector3(p.x, h + 1.5, p.y), Vector3(.5 * s, 3.4, .5 * s), 0.0])
+	for e in _hed.get(k, []):
+		var a: Vector2 = e[0]; var b: Vector2 = e[1]; var L := a.distance_to(b); var n := maxi(1, roundi(L / 2.0)); var d := (b - a) / L; var tall := 1.25 + .25 * sin(a.x * .05) + .2 * sin(a.y * .083)
+		for i in n:
+			var p := a.lerp(b, (i + .5) / n); var h := soil(p.x, p.y); var s := (L / n) * 1.22; var up := (soil(p.x + d.x, p.y + d.y) - soil(p.x - d.x, p.y - d.y)) * .5; var bs := Basis(Vector3.UP, r.randf_range(-.09, .09)) * Basis(Vector3(d.x, up, d.y) * s, Vector3(0, tall * r.randf_range(.84, 1.16), 0), Vector3(-d.y, 0, d.x) * r.randf_range(2.0, 2.9)); put.call("hedge", Transform3D(bs, Vector3(p.x, h - .12, p.y)), Color.WHITE)
+		var m := (a + b) * .5; solid.append([Vector3(m.x, soil(m.x, m.y) + .6, m.y), Vector3(L, 1.5, .9), -atan2(d.y, d.x)]); if r.randf() < .085: tree.call(m, r.randf_range(1.15, 1.75))
+	for i in 16: for j in 16:
+		var p := Vector2(x0 + (i + r.randf()) * SQ / 16.0, z0 + (j + r.randf()) * SQ / 16.0); var q := pal(p.x, p.y)
+		if q == 8 and r.randf() < .62: tree.call(p, r.randf_range(1.0, 1.7))
+		elif q == 8 and r.randf() < .4 or q == 9 and r.randf() < .30 or q == 13 and r.randf() < .04: var h := soil(p.x, p.y); if h > 2.0 and road(p.x, p.y, 1.5).is_empty(): put.call("shrub" if r.randf() < .6 else "lavender", Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3.ONE * r.randf_range(.7, 1.5)), Vector3(p.x, h, p.y)), Color.WHITE)
+		elif q == 9 and r.randf() < .02: tree.call(p, r.randf_range(.7, 1.1))
+		elif q < 4 and r.randf() < .006: tree.call(p, r.randf_range(1.4, 2.0))
+const REACH := {hedge = 0.0, shrub = 130.0, lavender = 70.0}
+func _show(k: Vector2i, o: Array) -> void:
+	if o.is_empty(): sq[k] = null; return
+	var n := Node3D.new(); n.position = Vector3(k.x * SQ, 0, k.y * SQ); add_child(n); sq[k] = n; var l := [o[0]]; for m: MK in [o[1], o[2], o[3]]: l.append([m.V, m.N, m.C, m.U, m.U2, m.I])
+	var mi := MeshInstance3D.new(); mi.mesh = _mesh(l, [Mats.named("soil"), Mats.named("ground"), Mats.toon(0.0), Mats.named("brook")]); n.add_child(mi)
+	for nm in o[4]:
+		var rows: Array = o[4][nm]; var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Kit.reaching(nm, REACH.get(nm, 0.0)); mm.instance_count = rows.size()
+		for i in rows.size(): var x: Transform3D = rows[i][0]; x.origin -= n.position; mm.set_instance_transform(i, x); mm.set_instance_custom_data(i, Color(1, 1, 1, rows[i][2]))
+		var q := MultiMeshInstance3D.new(); q.multimesh = mm; n.add_child(q); if nm != "tree_a" and nm != "tree_b": q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var body := StaticBody3D.new(); body.collision_layer = 1; n.add_child(body)
+	for s in o[5]: var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s[1]; c.shape = b; c.position = s[0] - n.position; c.rotation.y = s[2]; body.add_child(c)
+	_stand(n, o[6], body)

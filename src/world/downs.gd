@@ -1,6 +1,6 @@
 class_name Downs extends RefCounted
 ## The hills beyond the edge of town: shape, and the trees that break the skyline. The paint is in downs.gdshader.
-const H := [[-640, -560, 440, 88], [-250, -790, 480, 102], [150, -720, 350, 70], [-770, -120, 350, 88], [-750, 330, 380, 76]] # x, z, across, high
+const H := [[-820, -520, 440, 88], [-770, -120, 350, 88], [-750, 330, 380, 76]] # x, z, across, high
 static var _n: FastNoiseLite
 static func at(h: Array, x: float, z: float) -> float:
 	if _n == null: _n = FastNoiseLite.new(); _n.seed = 11; _n.frequency = .0062; _n.fractal_octaves = 3
@@ -18,7 +18,7 @@ static func build(to: Node3D) -> void:
 	st.generate_normals(); var m := MeshInstance3D.new(); m.mesh = st.commit(); m.material_override = Mats.named("downs"); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; to.add_child(m)
 	var r := RandomNumberGenerator.new(); r.seed = 88; var xs: Array[Transform3D] = []; var cs := []
 	for q in 74: # copses, mostly on the side the town can see
-		var h: Array = H[q % 5]; var a := r.randf() * TAU; var d := sqrt(r.randf()) * .74; var c := Vector2(h[0] + cos(a) * d * h[2], h[1] + sin(a) * d * h[2] * .72); var line := r.randf() < .5; var way := Vector2.from_angle(r.randf() * TAU)
+		var h: Array = H[q % 3]; var a := r.randf() * TAU; var d := sqrt(r.randf()) * .74; var c := Vector2(h[0] + cos(a) * d * h[2], h[1] + sin(a) * d * h[2] * .72); var line := r.randf() < .5; var way := Vector2.from_angle(r.randf() * TAU)
 		for e in r.randi_range(4, 9):
 			var p := c + (way * e * r.randf_range(7.0, 10.0) if line else Vector2(r.randf_range(-16, 16), r.randf_range(-12, 12))); var y := -8.0
 			for g: Array in H: y = maxf(y, at(g, p.x, p.y))
@@ -29,4 +29,4 @@ static func build(to: Node3D) -> void:
 	for i in xs.size(): mm.set_instance_transform(i, xs[i]); mm.set_instance_color(i, cs[i])
 	var t := MultiMeshInstance3D.new(); t.multimesh = mm; t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; to.add_child(t)
 static func air(c: Color, thick: float) -> void:
-	for k in ["downs", "downs_tree"]: Mats.named(k).set_shader_parameter("haze", Color(c.r, c.g, c.b, clampf(thick, 0.0, .97)))
+	for k in ["downs", "downs_tree", "county", "county_tree", "county_box"]: Mats.named(k).set_shader_parameter("haze", Color(c.r, c.g, c.b, clampf(thick, 0.0, .97)))

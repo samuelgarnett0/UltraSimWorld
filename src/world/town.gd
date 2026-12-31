@@ -107,6 +107,7 @@ func near(p: Vector3) -> Array:
 static func esp(z: float) -> float: return 180.0 + 0.00035 * (z + 60.0) * (z + 60.0)
 
 func street_at(p: Vector3) -> String: ## name of the road you are on or nearest to
+	if p.z < Land.EDGE and Bend.live and Land.mine(p.x, p.z): return Land.name_at(p)
 	if Bend.live: p = Bend.un(p)
 	var cl := Closes.name_at(p); if cl != "": return cl
 	var best := "The Beach" if p.x > esp(p.z) + 9 and p.z < 155 else "The Esplanade"; var bd := absf(p.x - esp(p.z)); if p.z > 340.0: return Portland.street_at(p)
@@ -129,6 +130,7 @@ static func mouth(p: Vector3) -> bool:
 const ALLEY := [91.0, 93.6, 40.0] # Swan Yard, beside the pub: z from, z to, x where it ends
 
 static func on_road(x: float, z: float) -> bool:
+	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.on_road(x, z)
 	if Bend.live and z < Bend.END: var q := Bend.back(x, z); return _on_road(q.x, q.y)
 	return _on_road(x, z)
 static func _on_road(x: float, z: float) -> bool:
@@ -148,6 +150,7 @@ static func _on_road(x: float, z: float) -> bool:
 				return true
 			if kz < HW + 2.0 and kx2 < HW + 2.0: var u := 2.0 - (kz - HW); var v := 2.0 - (kx2 - HW); return u * u + v * v > 4.0 # rounded corners
 			if x > 0.0 and x < ALLEY[2] and z > ALLEY[0] and z < ALLEY[1]: return true
+	elif z <= -345.0: return absf(x + 300.0) < HW and z > -612.0 # Ridgeway Hill, the way out
 	elif z >= 224.0 and z < 325.0 and x > -205.0 and x < 95.0:
 		for r in 2: if absf(z - SZ[r]) < HW: return true
 		for r in range(1, 5): if absf(x - XS[r]) < HW: return true
@@ -155,10 +158,12 @@ static func _on_road(x: float, z: float) -> bool:
 
 const PIT := [-91.6, -24.6, -175.4, -172.0, -182.9, -179.5] # the two railway tracks: west end, east end, then each one's sides
 static func height(x: float, z: float) -> float:
+	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.height(x, z)
 	if not Bend.live: return _flat(x, z)
 	if z < Bend.END: var q := Bend.back(x, z); return _flat(q.x, q.y) + Hill.at(q.x, q.y)
 	return _flat(x, z) + Hill.at(x, z)
 static func flat(x: float, z: float) -> float:
+	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.height(x, z)
 	if Bend.live and z < Bend.END: var q := Bend.back(x, z); return _flat(q.x, q.y)
 	return _flat(x, z)
 ## How far past the kerb of the Esplanade this is, towards the sea
@@ -187,12 +192,13 @@ func c(p: Vector3) -> Dictionary:
 	if not ch.has(k): ch[k] = {f = MK.new(), g = MK.new(), t = MK.new(), l = MK.new(), s = MK.new()}; ch[k].f.metres = true
 	return ch[k]
 
+var land: Land
 func build() -> void:
-	Touch.wipe(); Clatter.wipe(); rng.seed = 1953; r2.seed = 77; Bend.open(); Closes.open(); MK.stands.clear(); MK.rise = NAN; Hill.make(); MK.laying = true
+	Touch.wipe(); Land.open(); Clatter.wipe(); rng.seed = 1953; r2.seed = 77; Bend.open(); Closes.open(); MK.stands.clear(); MK.rise = NAN; Hill.make(); MK.laying = true
 	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
-	_roads(); _blocks(); Closes.stops_(self); Closes.minis(self); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); _floors()
+	_roads(); _blocks(); Closes.stops_(self); Closes.minis(self); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); Land.shops(self); _floors()
 	for b in JSON.parse_string(FileAccess.get_file_as_string("res://assets/town/firm.json")): col_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5])) # odds and ends found by tools/art/solidcheck.py
 	for k in ch:
 		var e: Dictionary = ch[k]
@@ -234,7 +240,7 @@ func _raise() -> void:
 	for i in backs.cats.size(): backs.cats[i] = up.call(backs.cats[i])
 	for i in backs.trees.size(): backs.trees[i] = up.call(backs.trees[i])
 	for b: Walk in blocks: b.bend()
-	_streets(); Bend.live = true
+	_streets(); Bend.live = true; land = Land.new(); add_child(land); land.build(self)
 ## The same roads as on paper, in lengths short enough to follow every curve
 var grid := [] # the crossings on paper, for whoever still lays things out along a street
 var gadj := []; var gtadj := []; var _mid := {}; var fork := PackedByteArray() # is it a junction, or only a bend?
@@ -568,6 +574,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 			z0 = 2.2; d = 8.5; h = 5.8
 			var col := Color(BRICK[rng.randi() % 5]) if rng.randf() < .7 else Color((DRAB if dodgy else PASTEL)[rng.randi() % 5])
 			var st := 1 if col.r < .75 and not (col.to_html(false) in DRAB) else 0
+			if o.has("stone"): col = Color(["c9ab72", "c0a068", "d2b684", "b8a07a"][int(sd * 40) % 4]); st = 1
 			if dodgy and st == 1: col = col.lerp(Color("7d6a5e"), .38)
 			shell(f, w, d, h, z0, 1 if st == 1 else (3 if dodgy else 2), 8 if st == 1 else 0, col, sd, 2.2, 0 if dodgy else 1, 1)
 			_trim(w, h, z0, col, sd, dodgy); if st == 1: k("band", Vector3(0, 3.0, z0), Color("d9cdb6"), .5, Vector3(w, 1, 1))
@@ -606,7 +613,8 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 		"cott":
 			z0 = .9; d = 7.5; h = 5.4; var col := Color(PASTEL[int(sd * 131) % 9])
 			shell(f, w, d, h, z0, 7, 0, col, sd, 2.3, 0, 1); _trim(w, h, z0, col, sd, false)
-			roof(f, w, d, h, z0, 2.6, "gable", 9, Color("4f5468"), sd, col, 0)
+			if o.has("th"): roof(f, w, d, h - .15, z0, 3.5, "gable", 11, Color("b59660"), sd, col, 0); f.kind = 11 + sd; f.box(Vector3(0, h + 3.36, z0 + d * .5), Vector3(w + .3, .34, .9), Color("a38450"), Vector2(1, .5)); f.box(Vector3(0, h - .32, z0 - .16), Vector3(w + .1, .36, .34), Color("a88a56")) # thatch, with a ridge along the top and thick eaves
+			else: roof(f, w, d, h, z0, 2.6, "gable", 9, Color("4f5468"), sd, col, 0)
 			_chimney(t, Vector3(-w * .5 + .4, h + 2.2, z0 + d * .5), Color("97604a")); tier = 3
 			k("basket", Vector3(w * .5 - 2.0, 2.35, z0)); k("planter", Vector3(-w * .5 + 1.6, 0, z0 - .42), Color.WHITE, .5, Vector3(.9, .9, .9))
 			price = int(lerpf(52000, 78000, sd))
@@ -756,7 +764,8 @@ func _bay(f: MK, t: MK, x: float, z: float, w: float, h: float, col: Color, sd: 
 	for q in [[a, b], [b, c2], [c2, d]]: t.tri(q[0] + up, q[1] + up, ap, Color("4f5468") if style == 1 else col.lightened(.25))
 
 func _garden(t: MK, f: MK, w: float, z0: float, sd: float, dodgy: bool) -> void:
-	var ga := kx * Vector3(-w * .5, 0, 0); var gb := kx * Vector3(w * .5 - 1.75, 0, z0); gquad(minf(ga.x, gb.x), minf(ga.z, gb.z), maxf(ga.x, gb.x), maxf(ga.z, gb.z), .02, 0, "5f9a4c" if not dodgy else "7a9a55")
+	if kx.origin.z < Land.EDGE: var g: MK = c(kx.origin).g; g.xf = kx; g.kind = 0; g.noline = 1; g.quad(Vector3(-w * .5, .02, 0), Vector3(-w * .5, .02, z0), Vector3(w * .5, .02, z0), Vector3(w * .5, .02, 0), Color("5f9a4c"), [], Vector3.UP); g.xf = Transform3D.IDENTITY
+	var ga := kx * Vector3(-w * .5, 0, 0); var gb := kx * Vector3(w * .5 - 1.75, 0, z0); if kx.origin.z >= Land.EDGE: gquad(minf(ga.x, gb.x), minf(ga.z, gb.z), maxf(ga.x, gb.x), maxf(ga.z, gb.z), .02, 0, "5f9a4c" if not dodgy else "7a9a55")
 	var hc := Color("3f7d4a") if not dodgy else Color("6a7a45")
 	if sd < .5 or not dodgy:
 		for s: float in [-1.0, 1.0]:
@@ -1319,12 +1328,15 @@ func _boat(p: Vector3, s: float, q: int) -> void:
 
 # ------------------------------------------------------------- outskirts
 func _outskirts() -> void:
-	for q in 12: gquad(-900 + q * 95, -900, -805 + q * 95, -344.2, -.03, 0, "6aa04e")
+	for q in 12:
+		var x0 := -900.0 + q * 95; var x1 := x0 + 95.0
+		for e in [[x0, minf(x1, -307.0)], [maxf(x0, -293.0), x1]]: if e[1] > e[0]: gquad(e[0], -600, e[1], -344.2, -.03, 0, "6aa04e")
+	for q in 5: _road(Vector3(-300, 0, -340 - q * 52), Vector3(-300, 0, -392 - q * 52), HW, HW if q == 0 else 0.0, 0.0); _link(Vector3(-300, 0, -340 - q * 52), Vector3(-300, 0, -392 - q * 52))
 	for q in 6: gquad(-900, -344.2 + q * 85.0, -304.2, -259.2 + q * 85.0, -.03, 0, "6aa04e")
 	for q in 9: if q != 7: gquad(-900 + q * 120, 324.2, -780 + q * 120, 404, -.03, 0, "6aa04e")
 	gquad(-60, 324.2, -4.2, 404, -.03, 0, "6aa04e"); gquad(4.2, 324.2, 60, 404, -.03, 0, "6aa04e")
 	gquad(-900, 225.8, -340, 330, -.03, 0, "6aa04e")
-	for w in [[Vector3(-60, 2, -620), Vector3(700, 5, .5)], [Vector3(-340, 2, -90), Vector3(.5, 5, 600)], [Vector3(-340, 2, 302), Vector3(.5, 5, 206)], [Vector3(175.6, 2, 302), Vector3(.5, 5, 206)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
+	for w in [[Vector3(-340, 2, -90), Vector3(.5, 5, 600)], [Vector3(-340, 2, 302), Vector3(.5, 5, 206)], [Vector3(175.6, 2, 302), Vector3(.5, 5, 206)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
 	var zz := -350.0
 	while zz < 158: col_box(Vector3(esp(zz) + 56, 1, zz + 10), Vector3(.5, 8, 20.5)) if absf(zz + 60) > 11 else null; zz += 20.0
 	for q in 90:

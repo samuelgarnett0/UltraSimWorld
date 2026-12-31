@@ -1392,6 +1392,12 @@ func s_help(w: World) -> void: ## KEY: list, sell, map, street
 	for i in 40: await get_tree().process_frame
 	draw(true)
 
+func s_land(w: World) -> void: # out in the county. KEY: x,z,height,way(deg),dip(deg),hour,lens
+	await street(w); w.live = true; var K := OS.get_environment("KEY").split_floats(","); var c := Vector3(K[0], Town.height(K[0], K[1]), K[1]); w.place(c); w.town.land.now(c, 330.0); w.town.land.now(c - Vector3(sin(deg_to_rad(K[3])), 0, cos(deg_to_rad(K[3]))) * 150.0, 330.0); w.player.visible = false; UI.hud.visible = false
+	if K.size() > 5: G.s.min = K[5] * 60.0; w.refresh()
+	c.y += K[2]; var d := Vector3(0, -sin(deg_to_rad(K[4])), -cos(deg_to_rad(K[4]))).rotated(Vector3.UP, deg_to_rad(K[3])); w.cam_over = [Transform3D(Basis(), c).looking_at(c + d, Vector3.UP), K[6] if K.size() > 6 else 58.0]; for i in 40: await get_tree().process_frame
+	w.process_mode = Node.PROCESS_MODE_DISABLED; UI.hud.visible = false; UI.menus.visible = false
+	for q in UI.get_children(): if "visible" in q: q.visible = false
 func s_over(w: World) -> void: # KEY: x,z,height,tilt(deg from straight down),yaw(deg),metres across
 	await street(w); w.live = true; var K := OS.get_environment("KEY").split(","); if K[0].begins_with("c"): var q: Vector3 = Closes.lanes[int(K[0].substr(1))].l[int(K[1])]; K[0] = str(q.x); K[1] = str(q.z)
 	var c := Bend.at(Vector3(float(K[0]), 0, float(K[1]))); c.y = Town.height(c.x, c.z); var tl := deg_to_rad(float(K[3]) if K.size() > 3 else 0.0); var yw := deg_to_rad(float(K[4]) if K.size() > 4 else 0.0)
