@@ -75,13 +75,14 @@ func have(e: Dictionary, nm: String, model: String) -> bool: ## true if it was e
 func eat(model: String, nm: String, mins := 8) -> void:
 	Au.play("good" if randf() < .3 else "tick"); await Bite.play(w, model); G.advance(maxf(4, mins))
 
+const HATCH := ["chippy", "cafe", "kebab", "pub", "kiosk", "takeaway", "restaurant", "hotel", "club", "links", "hope"] # handed over the counter: nothing to pocket
 ## One shop's shelves. items: {t, sub, m, price, e effects, info, own already have it, gear key, book key, kit key, furn key}
 func sell(title: String, sub: String, h: Color, make: Callable, o := {}) -> void:
 	var s := Store.open(title, sub, h); var at := 0; var ks := []
 	while true:
 		var raw: Array = make.call(); var it := []
 		for r in raw:
-			var p: float = r.price; it.append({t = r.t, sub = r.get("sub", ""), info = r.get("info", r.get("sub", "")), m = r.m, right = "YOURS" if r.get("own", false) else ("FREE" if p <= 0 else G.gbp(p)), tags = r.get("tags", Wares.tags(r.get("e", {}))), off = r.get("own", false) or r.get("off", false), tick = r.get("own", false), cost = 0.0 if r.get("own", false) else p, verb = r.get("verb", "BUY" if p > 0 else "GO ON, THEN")})
+			var p: float = r.price; it.append({open = r.has("furn") or r.has("ov") or (r.m as String).contains(":") or p <= 0 or (r.get("e", {}).has("h") and w.in_key.get_slice(":", 0) in HATCH), t = r.t, sub = r.get("sub", ""), info = r.get("info", r.get("sub", "")), m = r.m, right = "YOURS" if r.get("own", false) else ("FREE" if p <= 0 else G.gbp(p)), tags = r.get("tags", Wares.tags(r.get("e", {}))), off = r.get("own", false) or r.get("off", false), tick = r.get("own", false), cost = 0.0 if r.get("own", false) else p, verb = r.get("verb", "BUY" if p > 0 else "GO ON, THEN")})
 		var more: Array = ["SLIP IT IN YOUR COAT"] if o.get("nick", true) and raw.any(func(r): return not (r.m as String).contains(":")) else []
 		var i := await s.pick(it, {at = at, more = more})
 		if i == -1: break

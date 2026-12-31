@@ -66,9 +66,9 @@ func _go(a: float, e: float) -> void: ## power as a fraction, and how badly it w
 	pw = a; err = e; ph = "swing"; pt = 0.0; hit_t = 0.0; made = -1; var nm := "g_ptap" if club == 7 else ("g_chip" if soft() else "g_swing"); hit_t = GolfMoves.HIT[nm] * GolfMoves.LEN[nm]; if me: me.play(nm, 1.0, true)
 func _strike() -> void:
 	str_ += 1; from = bp; trail = [bp]; roll = false; ph = "fly"; pt = 0.0; dry = bp; knocked = 0.0; var d := _dir()
-	if club == 7: bv = d.rotated(Vector3.UP, -err * .075 + R.randfn(0.0, .007) * (1.0 - lv_())) * sqrt(2.0 * DEC.green * range_ * pw * R.randf_range(.96 + lv_() * .03, 1.04 - lv_() * .03)); side = 0.0; roll = true; snd("ui", .7, -4.0); Au.play("click"); return
+	if club == 7: bv = d.rotated(Vector3.UP, -err * .075 + R.randfn(0.0, .007) * (1.0 - lv_())) * sqrt(2.0 * DEC.green * range_ * pw * R.randf_range(.96 + lv_() * .03, 1.04 - lv_() * .03)); side = 0.0; roll = true; Au.play("tap", 1.0, -3.0); return
 	var th := deg_to_rad(CL[club][2]); var c: float = CL[club][1] * _mult(club) * clampf(pw, .03, 1.1) * (1.0 - absf(err) * .10) * (1.0 + R.randfn(0.0, .030) * (1.0 - lv_() * .7)); var v := sqrt(c * GR / sin(2.0 * th)); d = d.rotated(Vector3.UP, -err * .06 + R.randfn(0.0, .016) * (1.0 - lv_() * .7)); bv = d * v * cos(th) + Vector3(0, v * sin(th), 0); side = err * 4.6 * clampf(c / 120.0, .15, 1.0); spin_ = clampf((CL[club][2] - 14.0) / 40.0, 0.0, 1.0)
-	snd("hit", 1.5 if club > 1 else 1.1, -2.0); Au.play("thud")
+	Au.play("drive" if club < 2 else "iron", 1.0 if club < 5 else 1.12, -1.0)
 	if absf(err) < .01 and pw > .5: cue_("PERFECT", UI.ACID)
 	elif absf(err) > .7: cue_("OH, THAT'S OFF TO THE " + ("RIGHT" if err > 0 else "LEFT"), UI.CORAL)
 func _step(d: float) -> void: ## one small slice of the ball's life
@@ -77,11 +77,11 @@ func _step(d: float) -> void: ## one small slice of the ball's life
 		if _flat(bp, from) > 4.5: for q: Array in Links.TREES:
 			var x: float = bp.x - q[0]; var z: float = bp.z - q[1]; var l := x * x + z * z; if l > 16.0: continue
 			var y := bp.y - Links.up(bp); var s: float = q[2]; var in_ := l < .12 * s if y < s * 1.6 else l + pow(y - s * 2.4, 2.0) < pow(s * 1.15, 2.0)
-			if in_ and knocked <= 0.0: knocked = .6; bv = Vector3(-bv.x * .12, minf(bv.y, 0.0) * .3, -bv.z * .12).rotated(Vector3.UP, R.randf_range(-1.2, 1.2)); side = 0.0; cue_("TREE", UI.CORAL); snd("step", .6, 0.0)
+			if in_ and knocked <= 0.0: knocked = .6; bv = Vector3(-bv.x * .12, minf(bv.y, 0.0) * .3, -bv.z * .12).rotated(Vector3.UP, R.randf_range(-1.2, 1.2)); side = 0.0; cue_("TREE", UI.CORAL); Au.play("wood", 1.3, -2.0)
 		knocked -= d; var g := Links.up(bp) + .036; if bp.y > g: return
 		bp.y = g; var on := Links.lie(bp, n); if on in ["water", "out"]: _lost(on, was); return
 		dry = bp; var hard: float = {green = .32, fringe = .32, fairway = .36, tee = .36, rough = .20, sand = 0.0}[on]; var keep: float = {green = lerpf(.62, .24, spin_), fringe = .5, fairway = lerpf(.70, .40, spin_), tee = .6, rough = .40, sand = .05}[on]; side = 0.0
-		if on == "sand": snd("land", .7, -6.0)
+		if on == "sand": Au.play("thud", 1.5, -9.0)
 		if on == "green" and _flat(bp, pin) < .12: _in(); return
 		bv = Vector3(bv.x * keep, -bv.y * hard, bv.z * keep); if bv.y < 1.0: bv.y = 0.0; roll = true
 		return
@@ -114,7 +114,7 @@ func _rest() -> void:
 	elif club == 7 and d < .8: cue_("JUST MISSED", Color.WHITE)
 func _far(d: float) -> String: return "%d feet" % int(round(d * 3.28)) if d < 18.0 else "%d yards" % yd(d)
 func _in() -> void:
-	bp = Vector3(pin.x, pin.y + .03, pin.z); bv = Vector3.ZERO; ph = "holed"; pt = 0.0; drop_ = 1.0; Au.play("coin"); snd("gem", .9, -4.0)
+	bp = Vector3(pin.x, pin.y + .03, pin.z); bv = Vector3.ZERO; ph = "holed"; pt = 0.0; drop_ = 1.0; Au.play("cup")
 	if o.get("mode", "") == "pin": best = 0.0; shots.append(0.0); say("HOLE IN ONE", UI.ACID, 2.2); return
 	_score(str_)
 static func word(s: int, par: int) -> String:
@@ -225,7 +225,7 @@ func _foe(d: float) -> void:
 	if pt > .7 + a + .08 and foe.ap.assigned_animation == "g_up": foe.play("g_swing", 1.0, true)
 	var t0 := .78 + a + GolfMoves.HIT.g_swing * GolfMoves.LEN.g_swing
 	if pt > t0:
-		if fp == fball.position: snd("hit", 1.1, -4.0); Au.play("thud")
+		if fp == fball.position: Au.play("drive", .95, -5.0)
 		if fv.length() > .1: fv.y -= GR * d; fball.position += fv * d; var g := Links.up(fball.position) + .036; if fball.position.y < g: fball.position.y = g; fv = Vector3(fv.x * .5, -fv.y * .3, fv.z * .5) if fv.y < -1.5 else fv * .0
 		fball.scale = Vector3.ONE * clampf(cam.position.distance_to(fball.position) * .045, 1.0, 8.0)
 	if pt > t0 + 2.6: ph = "aim"; pt = 0.0; made = -1; ball.visible = true; look = Vector2.ZERO; foe.position = Links.tee(n) + _dir().cross(Vector3.UP) * 3.6 - _dir() * 2.2; foe.position.y = Links.up(foe.position) - .01; foe.play("g_lean"); fball.visible = false; _stand()

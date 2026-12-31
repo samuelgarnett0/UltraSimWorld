@@ -315,12 +315,20 @@ func talk(nm: String, lines: Array, o := {}) -> int:
 # ------------------------------------------------------------ feedback
 class ToastSlab extends Control:
 	var txt := ""; var col := UI.ACID; var t := 0.0; var icon := ""
-	func _init(s: String, c: Color) -> void: txt = s; col = c; var w := UI.F_BOLD.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 56; custom_minimum_size = Vector2(w, 42); mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var rows := []; var life := 3.2
+	func _init(s: String, c: Color) -> void: # long ones fold, so they never run under the map or the job
+		txt = s; col = c; var w := 0.0; var l := ""; life = 3.2 + maxf(0.0, s.length() - 45) * .035
+		for x in s.split(" "):
+			var n := x if l == "" else l + " " + x; if l != "" and UI.F_BOLD.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > 560.0: rows.append(l); l = x
+			else: l = n
+		rows.append(l); for r in rows: w = maxf(w, UI.F_BOLD.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x)
+		custom_minimum_size = Vector2(w + 58, 14 + 28 * rows.size()); mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	func _process(d: float) -> void: 
 		t += d; queue_redraw()
-		if t > 3.2: queue_free()
+		if t > life: queue_free()
 	func _draw() -> void:
-		var k := 1.0 - pow(1.0 - clampf(t * 5, 0, 1), 3); var a := clampf((3.2 - t) * 4, 0, 1); draw_set_transform(Vector2((1 - k) * 160, 0), 0, Vector2.ONE); UI.bar(self, Rect2(Vector2(0, 2), Vector2(size.x - 10, 34)), Color(UI.INK, .94 * a), 1, Color(col, a)); draw_string(UI.F_BOLD, Vector2(22, 27), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(UI.PAPER, a))
+		var k := 1.0 - pow(1.0 - clampf(t * 5, 0, 1), 3); var a := clampf((life - t) * 4, 0, 1); draw_set_transform(Vector2((1 - k) * 160, 0), 0, Vector2.ONE); UI.bar(self, Rect2(Vector2(0, 2), Vector2(size.x - 10, size.y - 8)), Color(UI.INK, .94 * a), 1, Color(col, a))
+		for i in rows.size(): draw_string(UI.F_BOLD, Vector2(24, 27 + 28 * i), rows[i], HORIZONTAL_ALIGNMENT_LEFT, -1, 22, Color(UI.PAPER, a))
 
 ## News of the world, as opposed to what he has just done: it waits until the phone is back in his pocket
 var hush := false; var waiting := []
@@ -333,7 +341,7 @@ func shush() -> void: # what is already up steps aside too
 		if q.t < 2.4: waiting.append([q.txt, q.col])
 		q.queue_free()
 func unhush() -> void:
-	var l := waiting; waiting = []; for q in l: toast(q[0], q[1])
+	hush = false; var l := waiting; waiting = []; for q in l: toast(q[0], q[1])
 func toast(t: String, c := ACID) -> void:
 	while toast_box.get_child_count() > 3: var q := toast_box.get_child(0); toast_box.remove_child(q); q.queue_free()
 	toast_box.add_child(ToastSlab.new(to_you(t), c)); toast_box.reset_size(); toast_box.position.x = (size().x - toast_box.size.x) * .5

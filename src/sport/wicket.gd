@@ -178,7 +178,7 @@ func _let_go() -> void: ## his thumb decides where it goes: too soon and it's sh
 func _fly() -> void: ## out of the hand
 	if dl.is_empty(): dl = {len = 9.5, line = R.randf_range(-.5, .8), sp = 17.0, sw = 0.0, turn = 0.0, best = false, nb = false}; cue_("TOO LATE", UI.CORAL)
 	st = "fly"; ft = 0.0; stt = 0.0; var xb: float = S0 + 1.2 + dl.len; var x0 := S1 - 1.5; dl.x0 = x0; dl.xb = maxf(xb, REACH + .5); dl.ta = (x0 - dl.xb) / dl.sp; dl.zr = -.62; dl.vy = (.06 - 2.02 + .5 * G_ * dl.ta * dl.ta) / dl.ta; dl.vz = (dl.line - dl.zr) / dl.ta
-	var vb: float = absf(dl.vy - G_ * dl.ta) * (.62 if not _spin() else .56); dl.vb = vb; dl.sb = dl.sp * .87; dl.vz2 = dl.vz * .45 + dl.turn; dl.tc = dl.ta + (dl.xb - REACH) / dl.sb; dl.ts = dl.ta + (dl.xb - S0) / dl.sb; snd("whip", 1.1, -14.0)
+	var vb: float = absf(dl.vy - G_ * dl.ta) * (.62 if not _spin() else .56); dl.vb = vb; dl.sb = dl.sp * .87; dl.vz2 = dl.vz * .45 + dl.turn; dl.tc = dl.ta + (dl.xb - REACH) / dl.sb; dl.ts = dl.ta + (dl.xb - S0) / dl.sb; Au.play("whoosh", 1.4, -14.0)
 	if not me_bat: _ai_shot()
 func _at(t_: float) -> Vector3: ## where a delivery is, t_ after it was let go
 	if t_ <= dl.ta: var u: float = t_ / dl.ta; return Vector3(dl.x0 - dl.sp * t_, 2.02 + dl.vy * t_ - .5 * G_ * t_ * t_, dl.zr + dl.vz * t_ + dl.sw * (u * u - u) * -1.0)
@@ -212,12 +212,12 @@ func _meet() -> void: ## bat and ball, or not
 	sw.best = q
 	if q < .14: return
 	if q < .30 and sw.k != "block": # a nick
-		var fine := R.randf_range(-.5, .5) if R.randf() < .7 else R.randf_range(-1.4, 1.4); _struck(PI + fine, R.randf_range(.05, .42), dl.sp * .62, false); snd("tick", 1.5, -2.0); return
-	if sw.k == "block": _struck(sw.a * .4 + R.randfn(0, .3), .02 if q > .3 else .35, R.randf_range(2.0, 5.5), false); snd("knock", 1.3, -6.0); return
+		var fine := R.randf_range(-.5, .5) if R.randf() < .7 else R.randf_range(-1.4, 1.4); _struck(PI + fine, R.randf_range(.05, .42), dl.sp * .62, false); Au.play("willow", 1.5, -8.0); return
+	if sw.k == "block": _struck(sw.a * .4 + R.randfn(0, .3), .02 if q > .3 else .35, R.randf_range(2.0, 5.5), false); Au.play("willow", 1.2, -7.0); return
 	var pw := lerpf(13.0, 31.0, clampf((q - .3) / .7, 0, 1)) * (.94 + G.lvl("strength") * .0012 if me_bat else 1.0); var up_ := 0.0
 	if sw.k == "loft": up_ = R.randf_range(.50, .68) if q > .55 else R.randf_range(.8, 1.15); pw *= .93
 	else: up_ = R.randf_range(-.20, -.06) if q > .42 or R.randf() < .6 else R.randf_range(.05, .55)
-	_struck(sw.a + e * 1.8 * float(me_bat) + R.randfn(0, .16 * (1.2 - q)), up_, pw, true); snd("knock", .9 + q * .3, 0.0)
+	_struck(sw.a + e * 1.8 * float(me_bat) + R.randfn(0, .16 * (1.2 - q)), up_, pw, true); Au.play("willow", .85 + q * .2, -4.0 + q * 4.0)
 	if q > .85: shake = .35
 var shake := 0.0
 func _struck(a: float, el: float, v: float, clean: bool) -> void: ## off the bat: which way (0 is back past the bowler, plus is the off side), how steep, how hard
@@ -283,7 +283,7 @@ func _result(r: int, how := "", at_ := "") -> void: ## the ball is dead. how: ""
 	_do(F[1], "cheer", 1.0) if wk and not me_bat and how != "run" else null; _keys()
 func _bowled_(how: String) -> void:
 	if how in ["bowled", "run"]: var e: Array = stumps[0 if how == "bowled" else int(plan.get("end", 0))]; for i in e[1].size(): var q: Node3D = e[1][i]; q.position += Vector3(-.1 - R.randf() * .3 if i < 3 else -.3 - R.randf() * .5, 0 if i < 3 else -.70, R.randf_range(-.1, .1)) if i != 1 else Vector3.ZERO; q.rotation.z = R.randf_range(.2, .7) if i != 1 else .15; q.rotation.x = R.randf_range(-.3, .3)
-	if how == "bowled": snd("clatter", 1.2, 0.0)
+	if how == "bowled": Au.play("rattle", 1.4)
 func _next() -> void:
 	if nets():
 		if S_().b >= int(o.get("balls", 12)): _end(); return
@@ -320,6 +320,7 @@ func _do(m: M, n: String, s := 1.0) -> void:
 func tick(d: float) -> void:
 	stt += d if st != "dead" and st != "end" else 0.0; cue_t -= d; tl -= d; shake = maxf(0.0, shake - d); glee = maxf(0.0, glee - d * .3); if fan_mat: fan_mat.set_shader_parameter("joy", clampf(glee, 0, 1))
 	if not headless(): w.dn.follow(d, G.h(), Grounds.OV)
+	hum(.05 + glee * .35)
 	if o.get("auto", false): _robot()
 	match st:
 		"wait": if not me_bat: aimp.x = clampf(aimp.x + stick.y * d * 5.0, .6, 10.0); aimp.y = clampf(aimp.y - stick.x * d * .9, -.6, .8)
@@ -344,7 +345,7 @@ func _running(_d: float) -> void:
 func _flying(d: float) -> void:
 	var was := ft; ft += d; bp = _at(ft); var b0: M = F[1]; if b0.act == "": b0.to = Vector3(S1 - 3.4, 0, -1.2)
 	else: b0.pos.x -= d * 2.4; b0.to = b0.pos
-	if was <= dl.ta and ft > dl.ta: snd("step", 1.4, -8.0)
+	if was <= dl.ta and ft > dl.ta: Au.play("thud", 1.7, -10.0)
 	if sw.has("wait") and ft >= sw.wait: sw.erase("wait"); _play_shot(striker(), sw.k, sw.a, _at(dl.tc))
 	if was < dl.tc and ft >= dl.tc: _meet(); if st != "fly": if me_bat == false and dl.get("nb", false): plan.nb = true
 	if st != "fly": return
@@ -354,7 +355,7 @@ func _flying(d: float) -> void:
 			else: _result(0, "bowled" if not dl.get("nb", false) else "nb")
 			return
 	if bp.x < F[0].pos.x + .4 or ft > dl.ts + 1.2:
-		plan.held = true; _do(F[0], "f_grab", 1.2); snd("pick", .8, -10.0); var wide := absf(dl.line) > .82 and sw.is_empty(); _result(0, "nb" if dl.get("nb", false) else ("wide" if wide else ""), ""); if not wide and me_bat and sw.is_empty() and R.randf() < .5: say("LEFT ALONE", Color("c9d3e2"), .8)
+		plan.held = true; _do(F[0], "f_grab", 1.2); Au.play("tick", .8, -10.0); var wide := absf(dl.line) > .82 and sw.is_empty(); _result(0, "nb" if dl.get("nb", false) else ("wide" if wide else ""), ""); if not wide and me_bat and sw.is_empty() and R.randf() < .5: say("LEFT ALONE", Color("c9d3e2"), .8)
 func _on(t_: float) -> Vector3: var i := clampi(int(t_ * 10.0), 0, path.size() - 2); return (path[i][0] as Vector3).lerp(path[i + 1][0], clampf(t_ * 10.0 - i, 0, 1))
 func _playing(d: float) -> void:
 	var was := pt; pt += d
@@ -366,7 +367,7 @@ func _playing(d: float) -> void:
 		plan.erase("ct"); plan.t = pt + .9; plan.gp = Vector3(plan.cp.x, .06, plan.cp.z); plan.who = m; plan.back = plan.t + .55 + _near(plan.gp) / 21.0 + .15; plan.erase("bd"); m.to = Vector3(plan.cp.x, 0, plan.cp.z); var keep := pt; pt = keep
 	if plan.has("bd") and pt >= plan.bd: _result(6 if plan.six else 4, "six" if plan.six else "four"); return
 	if not plan.has("thr") and pt >= plan.t and not plan.has("bd"): # got it
-		if not plan.has("got"): plan.got = pt; var m: M = plan.who; _do(m, "c_miss", 1.6); snd("pick", 1.0, -12.0)
+		if not plan.has("got"): plan.got = pt; var m: M = plan.who; _do(m, "c_miss", 1.6); Au.play("tick", .8, -12.0)
 		bp = plan.gp; if pt >= plan.got + .32:
 			plan.thr = pt; plan.end = 0; if going: var far: M = other() if ends[bats.find(other())] == 0 else striker(); plan.end = 0 if plan.gp.distance_to(Vector3(S0, 0, 0)) < plan.gp.distance_to(Vector3(S1, 0, 0)) * 1.4 or far == null else 1
 			_do(plan.who, "f_throw", 1.5); plan.tt = plan.gp.distance_to(Vector3([S0, S1][plan.end], 0, 0)) / 21.0 + .12

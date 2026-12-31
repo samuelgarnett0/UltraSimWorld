@@ -31,13 +31,15 @@ func paint(_c: Control) -> void: pass
 func back() -> void: pass ## B, or a tap on BACK
 func pauses() -> Array: return []  ## anything extra for the pause menu: [[words, what to call], ...]
 func quit_() -> void: finish({quit = true})
+func hum(v: float) -> void: if not headless(): Au.lend("crowd", v) ## people watching, 0 to 1
 func finish(r: Dictionary) -> void:
 	if over: return
-	over = true; done.emit(r)
+	hum(0.0); over = true; done.emit(r)
 # ------------------------------------------------------------ noises
 var _ears := []; var _tune: AudioStreamPlayer
 func snd(n: String, p := 1.0, v := 0.0) -> void: ## one of the games' own noises, a few at a time
-	if headless() or not ResourceLoader.exists("res://assets/games/s/%s.ogg" % n): return
+	if headless(): return
+	if not ResourceLoader.exists("res://assets/games/s/%s.ogg" % n): Au.play(n, p, v); return # out on real grass: the world's own noises
 	var a: AudioStreamPlayer = null; for q in _ears: if not q.playing: a = q; break
 	if a == null:
 		if _ears.size() >= 12: return

@@ -7,10 +7,10 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for n in ["Music", "Sfx"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), AudioEffectLowPassFilter.new()); AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0, false)
-	for k in ["tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "pluck", "aah", "clap", "claplet", "laugh", "titter", "groan", "cough", "step", "alarm", "horn", "crash", "chime", "whistle", "hiss", "cuffs", "gull", "flap", "coo", "bark", "purr", "hiss", "pant", "meow", "knock", "glass", "slide", "wood", "clang", "rattle", "clunk"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
+	for k in ["tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "pluck", "aah", "clap", "claplet", "laugh", "titter", "groan", "cough", "step", "alarm", "horn", "crash", "chime", "whistle", "hiss", "cuffs", "gull", "flap", "coo", "bark", "purr", "hiss", "pant", "meow", "knock", "glass", "slide", "wood", "clang", "rattle", "clunk", "thud", "punt", "willow", "drive", "iron", "tap", "cup", "click", "coin", "ding", "drop", "cheer", "ooh"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Sfx"; add_child(p); pool.append(p)
 	ma = _mp("Music"); mb = _mp("Music")
-	for k in ["sea", "rain", "engine", "siren", "train"]:
+	for k in ["sea", "rain", "engine", "siren", "train", "crowd"]:
 		var p := _mp("Sfx"); var s: AudioStreamOggVorbis = load("res://assets/audio/l_%s.ogg" % k); s.loop = true; p.stream = s; p.volume_db = -80; loops[k] = p
 	vol.call_deferred()
 func _mp(b: String) -> AudioStreamPlayer: var p := AudioStreamPlayer.new(); p.bus = b; add_child(p); return p
@@ -22,6 +22,7 @@ func vol() -> void:
 var last_ := {}
 func play(n: String, pitch := 1.0, v := 0.0) -> void:
 	if not fx.has(n): return
+	if pitch <= 0.0: pitch = 1.0
 	var now := Time.get_ticks_msec()
 	if now - int(last_.get(n, -99)) < 28: return # the same noise twice in a blink is one noise
 	last_[n] = now
@@ -35,6 +36,10 @@ func music(n: String) -> void:
 	if n == "": return
 	var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; ma.stream = s; ma.volume_db = -30; ma.play(); create_tween().tween_property(ma, "volume_db", -5.0 if n != "chase" else -3.0, 1.0)
 
+var claim := {}
+func lend(k: String, v: float, pitch := 1.0) -> void: ## something else has the loop for now: scene() leaves it be until it stops asking
+	claim[k] = Engine.get_process_frames(); _loop(k, v, pitch)
+func _lent(k: String) -> bool: return Engine.get_process_frames() - int(claim.get(k, -99)) < 4
 func _loop(k: String, v: float, pitch := 1.0) -> void:
 	var p: AudioStreamPlayer = loops[k]
 	if v < .01:
@@ -50,7 +55,8 @@ func scene(w: World) -> void: ## called every frame while the world is live
 	elif g.is_night(): music("night")
 	else: music("day")
 	var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(Town.esp(p.z) + 30 - p.x) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
-	var c := w.player.car; _loop("engine", .34 + clampf(absf(c.speed) / 60.0, 0, .3) if c else 0.0, .55 + (fmod(absf(c.speed), 11.0) * .075 + absf(c.speed) * .018 if c else 0.0))
+	if loops.crowd.playing and not _lent("crowd"): loops.crowd.stop()
+	var c := w.player.car; if not _lent("engine"): _loop("engine", .34 + clampf(absf(c.speed) / 60.0, 0, .3) if c else 0.0, .55 + (fmod(absf(c.speed), 11.0) * .075 + absf(c.speed) * .018 if c else 0.0))
 	var near := 999.0
 	for q in w.pcars: if q.visible and out: near = minf(near, q.global_position.distance_to(p))
 	_loop("siren", clampf(1.0 - near / 95.0, 0, 1) * .5); var tr: Array = w.trains.heard(p) if out and w.trains else [0.0, 1.0]; var bs: Array = w.buses.heard(p) if out and w.buses else [0.0, 1.0]; if bs[0] > tr[0]: tr = bs

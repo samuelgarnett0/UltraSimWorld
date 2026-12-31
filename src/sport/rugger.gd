@@ -63,7 +63,7 @@ func _take(p: P) -> void:
 	if p == me: snd("ui", 1.3, -8.0)
 func _pass(a: P, b: P) -> void:
 	var lead := b.pos + b.vel * .35; var dist := a.pos.distance_to(lead); var tm := maxf(.22, dist / 15.0); lead = b.pos + b.vel * tm * .9; lead.x = a.pos.x + minf((lead.x - a.pos.x) * D(a.s), -.2) * D(a.s); fly = {k = "pass", a = a, b = b, f = a.pos + Vector3(0, 1.1, 0), to = lead + Vector3(0, 1.15, 0), t = 0.0, d = tm, s = a.s}; own = null; ph = "air"; a.ps += 1; a.quick = false
-	var right := (b.pos - a.pos).dot(Vector3(0, 0, 1).rotated(Vector3.UP, 0.0) * D(a.s)) > 0.0; a.yaw = atan2(-D(a.s), 0.0); _do(a, "r_pass" if right else "r_pass_l", 1.25); snd("whip", 1.2, -14.0); made = -1
+	var right := (b.pos - a.pos).dot(Vector3(0, 0, 1).rotated(Vector3.UP, 0.0) * D(a.s)) > 0.0; a.yaw = atan2(-D(a.s), 0.0); _do(a, "r_pass" if right else "r_pass_l", 1.25); Au.play("whoosh", 1.5, -14.0); made = -1
 func _mate(a: P, sg: float) -> P: ## the best one to give it to on that side (0: either). plus is his right
 	var best: P = null; var bs := -9.0
 	for q: P in T[a.s]:
@@ -77,14 +77,14 @@ func _space(q: P) -> float: ## how far off their nearest one is, minding which w
 	var m := 20.0; for e: P in T[1 - q.s]: if e.down <= 0.0 and not e.bound: m = minf(m, e.pos.distance_to(q.pos + Vector3(D(q.s) * 1.5, 0, 0)))
 	return m
 func _kick(a: P, dir: Vector3, hard := 1.0) -> void:
-	own = null; ph = "air"; fly = {k = "kick", a = a, s = a.s, t = 0.0}; bp = a.pos + Vector3(D(a.s) * .5, .6, 0); bv = dir.normalized() * (12.5 + 5.0 * hard) + Vector3(0, 10.0 + 2.5 * hard, 0); _do(a, "f_shoot", 1.2); snd("knock", .7, 0.0); made = -1
+	own = null; ph = "air"; fly = {k = "kick", a = a, s = a.s, t = 0.0}; bp = a.pos + Vector3(D(a.s) * .5, .6, 0); bv = dir.normalized() * (12.5 + 5.0 * hard) + Vector3(0, 10.0 + 2.5 * hard, 0); _do(a, "f_shoot", 1.2); Au.play("punt"); made = -1
 # ------------------------------------------------------------ bringing them down
 func _hit_(t_: P, c: P, sure := 0.0) -> bool: ## a tackle. true if he goes down
 	t_.cd = 1.3; var p := .60 + (t_.sk - c.sk) * .32 + sure - (.42 if c.step > 0.0 else 0.0) - (.34 + (G.lvl("strength") * .002 if c == me else 0.0) if c.fend > 0.0 else 0.0) - (.10 if c.vel.length() > 6.4 else 0.0) + (.10 if c.slow > 0.0 else 0.0)
 	if not o.get("auto", false): p += -.13 if c == me else (.08 if t_ == me else 0.0)
 	var v := (c.pos - t_.pos); v.y = 0; t_.yaw = atan2(-v.x, -v.z); _do(t_, "r_tackle", 1.15); t_.down = 1.0
 	if R.randf() < p:
-		t_.down = 1.5; t_.tk += 1; t_.pos = t_.pos.lerp(c.pos - v.normalized() * .85, .8); snd("land", .8, 0.0); shake = .4 if me in [t_, c] else .12
+		t_.down = 1.5; t_.tk += 1; t_.pos = t_.pos.lerp(c.pos - v.normalized() * .85, .8); Au.play("thud"); shake = .4 if me in [t_, c] else .12
 		if t_ == me: cue_("GOT THEM", UI.ACID)
 		_ruck(c, t_); return true
 	c.slow = .45; c.vel *= .75; if c == me: cue_("THROUGH THEM" if c.fend > 0.0 else ("LEFT THEM FOR DEAD" if c.step > 0.0 else "STILL GOING"), UI.ACID)
@@ -118,7 +118,7 @@ func _rucking(d: float) -> void:
 func _mash() -> void: ruck.mash = minf(.42, float(ruck.mash) + .055 * (1.0 + G.lvl("strength") * .006)); snd("step", .8, -8.0); if me.act != "r_ruck" and me.act != "r_jackal": _do(me, "r_ruck" if ruck.s == 0 else "r_jackal"); me.at = 9.0
 # ------------------------------------------------------------ over the line
 func _try(p: P) -> void:
-	ph = "try"; pt = 0.0; _do(p, "r_try", 1.1); p.down = 2.4; p.tries += 1; pts[p.s] += 5; try_x = p.pos.z; last_side = p.s; own = p; glee = 1.0 if p.s == 0 else .2; say("TRY!", UI.ACID if p.s == 0 else UI.CORAL, 2.2, p.nm); Au.play("cheer" if p.s == 0 else "clap", 1.0, -3.0); snd("land", .7, 0.0); made = -1
+	ph = "try"; pt = 0.0; _do(p, "r_try", 1.1); p.down = 2.4; p.tries += 1; pts[p.s] += 5; try_x = p.pos.z; last_side = p.s; own = p; glee = 1.0 if p.s == 0 else .2; say("TRY!", UI.ACID if p.s == 0 else UI.CORAL, 2.2, p.nm); Au.play("cheer" if p.s == 0 else "clap", 1.0, -3.0); Au.play("thud", .8); made = -1
 	for q: P in T[p.s]: if q != p and q.down <= 0.0: _do(q, "cheer", 1.0)
 func _conversion() -> void:
 	ph = "conv"; pt = 0.0; own = null; var d := D(0) if last_side == 0 else D(1); conv = {s = last_side, z = clampf(try_x, -13.0, 13.0), d = d, step = 0, aim = 0.0, pow = 0.0}; conv.pos = Vector3(d * (HL - 15.0), .14, conv.z); bp = conv.pos
@@ -183,7 +183,7 @@ func down(id: String) -> void:
 				var q := _mate(me, -1.0 if id == "pl" else 1.0)
 				if q: _pass(me, q)
 				else: cue_("NOBODY THERE", UI.CORAL)
-			"x": if me.cd <= 0.0: me.fend = .75; me.cd = 1.4; snd("whip", .8, -12.0)
+			"x": if me.cd <= 0.0: me.fend = .75; me.cd = 1.4; Au.play("whoosh", 1.2, -12.0)
 			"k": _kick(me, _w(stick) if stick.length() > .3 else Vector3(D(0), 0, 0), .8)
 func _dive() -> void:
 	if me.cd > 0.0 or me.down > 0.0: return
@@ -200,6 +200,7 @@ func _do(p: P, n: String, s := 1.0) -> void: p.act = n; p.at = float(RugMoves.LE
 func tick(d: float) -> void:
 	if not headless(): w.dn.follow(d, G.h(), Grounds.RG)
 	cue_t -= d; shake = maxf(0.0, shake - d); glee = maxf(0.0, glee - d * .25); called -= d; pt += d; tut += d; run_ = held.has("run"); if fan_mat: fan_mat.set_shader_parameter("joy", glee)
+	hum(.10 + glee * .5)
 	if ph == "end": end_t += d; _cam(d); return
 	if ph in ["play", "air", "ruck"]: clock += d
 	if not made == mode_(): btn.clear(); lay()
@@ -215,7 +216,7 @@ func tick(d: float) -> void:
 	_apart(); ref_.to = bp + Vector3(-3.5, 0, -4.0 * signf(bp.z + .1)); ref_.to.y = 0; _move(ref_, d); _ball(); _cam(d)
 func _go() -> void:
 	if after == "kick":
-		var k: P = T[last_side][3] if last_side == 1 else T[0][2]; bp = Vector3(0, .3, 0); k.pos = Vector3(-D(k.s) * .5, 0, 0); ph = "air"; fly = {k = "kick", a = k, s = k.s, t = 0.0}; bv = Vector3(D(k.s) * R.randf_range(8.5, 10.5), 12.5, R.randf_range(-3.5, 3.5)); _do(k, "f_shoot", 1.2); snd("knock", .7, 0.0); made = -1; return
+		var k: P = T[last_side][3] if last_side == 1 else T[0][2]; bp = Vector3(0, .3, 0); k.pos = Vector3(-D(k.s) * .5, 0, 0); ph = "air"; fly = {k = "kick", a = k, s = k.s, t = 0.0}; bv = Vector3(D(k.s) * R.randf_range(8.5, 10.5), 12.5, R.randf_range(-3.5, 3.5)); _do(k, "f_shoot", 1.2); Au.play("punt"); made = -1; return
 	var l: Array = T[last_side].filter(func(q): return q != me and q.down <= 0.0); l.sort_custom(func(a, b): return a.pos.distance_to(bp) < b.pos.distance_to(bp)); var h: P = l[0]; h.pos = Vector3(bp.x, 0, bp.z); _take(h); h.quick = true
 func _playing(d: float) -> void:
 	var c := own; c.got += d; if c == me: me.m += maxf(0.0, c.vel.x * D(0)) * d

@@ -197,5 +197,42 @@ def gig(): # a plucked string and a sung note at A3, and a room full of people
     for _ in range(12): f0 = R.uniform(95, 210); w = 2 * np.pi * np.cumsum(f0 * (1.05 - .18 * t / L)) / SR; x += flt(sum(np.sin(w * h + R.uniform(0, 6)) / h for h in range(1, 12)), 220, 760) * np.exp(-((t - R.uniform(.5, .8)) / .5) ** 2) * R.uniform(.4, 1)
     S['groan'] = x / np.abs(x).max() * .6; t = T(.7); S['cough'] = sum(np.where(t > d, flt(R.randn(len(t)), 350, 1900) * np.exp(-np.maximum(0, t - d) * 26), 0) for d in (.02, .26)) * .9
     for k, x in S.items(): wr('s_' + k, np.clip(x, -1, 1), .4)
-A = dict(gig=gig, bumps=bumps, rail=rail, menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
+def sport(): # out on the grass
+    S = {}; t = T(.30); n = lambda lo, hi: flt(R.randn(len(t)), lo, hi)
+    thump = lambda f0, f1, d: np.sin(2 * np.pi * (f1 * t + (f0 - f1) * (1 - np.exp(-t * 40)) / 40)) * np.exp(-t * d)
+    S['thud'] = thump(150, 62, 17) * .85 + n(120, 900) * np.exp(-t * 45) * .5
+    S['punt'] = thump(230, 88, 24) * .8 + n(500, 2600) * np.exp(-t * 85) * .45 # a boot through a ball
+    S['willow'] = sum(a * np.sin(2 * np.pi * q * t) * np.exp(-t * d) for q, a, d in ((410, .55, 44), (930, .5, 62), (1720, .32, 95), (2900, .16, 130))) + n(1200, 7000) * np.exp(-t * 210) * .7
+    S['drive'] = sum(a * np.sin(2 * np.pi * q * t) * np.exp(-t * d) for q, a, d in ((1180, .5, 46), (2430, .42, 58), (3900, .3, 75), (5600, .14, 100))) + n(1800, 11000) * np.exp(-t * 260) * .9 + thump(260, 130, 60) * .3
+    S['iron'] = n(900, 7000) * np.exp(-t * 170) * .8 + thump(240, 95, 38) * .5 + n(300, 2200) * np.exp(-((t - .035) / .03) ** 2) * .22 # ball, then turf
+    S['tap'] = sum(a * np.sin(2 * np.pi * q * t) * np.exp(-t * d) for q, a, d in ((1450, .4, 90), (2600, .25, 120))) + n(1500, 6000) * np.exp(-t * 300) * .3
+    x = np.zeros(int(.75 * SR)); at = 0.0; g = 1.0
+    for k in range(6): # rattles round the cup and settles
+        c = T(.12); q = sum(a * np.sin(2 * np.pi * h * c) * np.exp(-c * d) for h, a, d in ((620 + 25 * k, .6, 48), (1390, .3, 70))) + flt(R.randn(len(c)), 900, 4000) * np.exp(-c * 200) * .3; j = int(at * SR); x[j:j + len(c)] += q * g; at += .125 * .74 ** k; g *= .74
+    S['cup'] = x * .9
+    S['click'] = (np.sin(2 * np.pi * 1900 * t) * np.exp(-t * 170) * .5 + n(2500, 9000) * np.exp(-t * 330) * .5)[:int(.08 * SR)]
+    c = T(.6); S['coin'] = sum(np.where(c > d, np.sin(2 * np.pi * q * c) * np.exp(-np.maximum(0, c - d) * 11) * a, 0) for d, q, a in ((0, 2480, .3), (0, 3950, .18), (.075, 3310, .34), (.075, 5270, .16)))
+    c = T(1.1); S['ding'] = sum(np.sin(2 * np.pi * q * c) * np.exp(-c * d) * a for q, d, a in ((1760, 4.2, .42), (3540, 6.5, .2), (5320, 10, .1)))
+    S['drop'] = thump(330, 120, 30) * .5 + n(700, 4000) * np.exp(-t * 120) * .35 + np.where(t > .09, n(700, 4200) * np.exp(-np.maximum(0, t - .09) * 130), 0) * .16
+    def cheer(L, m, lift): # a lot of people pleased at slightly different moments
+        c = T(L); x = np.zeros(len(c))
+        for _ in range(m):
+            f0 = R.uniform(125, 340); s = R.uniform(0, .32); u = np.clip((c - s) / (L - s), 0, 1); g = np.minimum(1, np.maximum(0, c - s) / .10) * np.exp(-u * R.uniform(1.4, 3.6)) * (1 - u ** 4); w = 2 * np.pi * np.cumsum(f0 * (1 + lift * np.sin(np.pi * np.minimum(1, u * 1.7))) * (1 + .012 * np.sin(2 * np.pi * R.uniform(4, 6.5) * c + s * 40))) / SR
+            v = sum(np.sin(w * h + s * h) / h ** .8 for h in range(1, 16)); a = R.uniform(480, 760); x += (flt(v, a * .8, a * 1.35) + .5 * flt(v, 1050, 1700) + .16 * flt(R.randn(len(c)), 1500, 5000)) * g * R.uniform(.35, 1)
+        return x / np.abs(x).max()
+    q = cheer(2.7, 30, .22); k = claps0(2.6, 22, 1.2); q[:len(k)] += k[:len(q)] * .32; S['cheer'] = q / np.abs(q).max() * .8
+    S['ooh'] = cheer(1.5, 22, -.16) * .6 # nearly
+    for k, x in S.items(): wr('s_' + k, np.clip(x * np.minimum(1, (len(x) - np.arange(len(x))) / 400), -1, 1), .4)
+    c = np.arange(SR * 8) / SR; x = np.zeros(len(c)) # a ground full of people with nothing much happening
+    for _ in range(46):
+        f0 = R.uniform(100, 260); ph = R.uniform(0, 6); r = R.randint(1, 6); w = 2 * np.pi * np.round(f0 * 8) / 8 * c + .8 * np.sin(2 * np.pi * r / 8 * c + ph); v = sum(np.sin(w * h) / h for h in range(1, 9)); x += v * np.maximum(0, np.sin(2 * np.pi * (r + 3) / 8 * c + ph)) ** 2
+    m = np.concatenate([x, x, x]); z = flt(m, 260, 1100) + .02 * flt(R.randn(len(m)), 300, 2400) * np.abs(m).max(); n8 = len(c); y = z[n8:2 * n8].copy(); fd = SR // 2; r = np.linspace(0, 1, fd); y[-fd:] = y[-fd:] * (1 - r) + z[n8 - fd:n8] * r
+    wr('l_crowd', y / np.abs(y).max() * .5, .3)
+def claps0(L, m, fade):
+    x = np.zeros(int((L + .3) * SR))
+    for _ in range(m):
+        at = R.uniform(0, .5); st = R.uniform(.17, .27); g = R.uniform(.3, 1.0); end = R.uniform(L * .55, L)
+        while at < end: c = T(.10); c = flt(R.randn(len(c)), R.uniform(700, 1100), R.uniform(2400, 4200)) * np.exp(-c * R.uniform(45, 80)) * g * min(1, (L - at) / fade); j = int(at * SR); x[j:j + len(c)] += c; at += st * R.uniform(.9, 1.1)
+    return x / np.abs(x).max()
+A = dict(sport=sport, gig=gig, bumps=bumps, rail=rail, menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
 for k in (sys.argv[1:] or A): A[k]()

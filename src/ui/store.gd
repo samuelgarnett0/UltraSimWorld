@@ -26,6 +26,7 @@ static func soft(im: Image) -> ImageTexture: ## the same picture, out of focus
 	im.resize(maxi(8, 44 * w / maxi(w, h)), maxi(8, 44 * h / maxi(w, h)), Image.INTERPOLATE_BILINEAR); im.resize(im.get_width() * 6, im.get_height() * 6, Image.INTERPOLATE_CUBIC); return ImageTexture.create_from_image(im)
 func _ready_now() -> void:
 	set_meta("covers", true); modulate.a = 1.0
+	if not UI.hush: UI.shush(); set_meta("held", true)
 	bg = TextureRect.new(); bg.texture = last; bg.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bg.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bg.show_behind_parent = true; bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bg); bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	turn = Turn.new(); add_child(turn); turn.chose.connect(_from_shelf); shelf = UI.Btn.new("THE SHELF"); shelf.visible = false; shelf.pressed.connect(_to_shelf); add_child(shelf)
 	sc = ScrollContainer.new(); sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.scroll_deadzone = 14; sc.get_v_scroll_bar().modulate.a = 0; add_child(sc); list = VBoxContainer.new(); list.size_flags_horizontal = Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation", 4); sc.add_child(list)
@@ -102,7 +103,8 @@ func _look() -> void:
 func _fits(w: String) -> bool: ## is this extra button any use for what he's looking at?
 	if not w in ["SLIP", "PUT", "UP"]: return true
 	if racked: return false
-	var it: Dictionary = items[at]; return int(it.get("n", 0)) > 0 if w == "PUT" else not it.get("off", false) and it.get("right", "") != "FREE"
+	var it: Dictionary = items[at]; if w == "SLIP" and it.get("open", false): return false # nobody hides a sofa, or a plate of chips behind a counter
+	return int(it.get("n", 0)) > 0 if w == "PUT" else not it.get("off", false) and it.get("right", "") != "FREE"
 static var _sh: GradientTexture2D
 static func _shade() -> Texture2D: # the soft shadow under whatever is turning
 	if _sh == null: _sh = GradientTexture2D.new(); _sh.fill = GradientTexture2D.FILL_RADIAL; _sh.fill_from = Vector2(.5, .5); _sh.fill_to = Vector2(1.0, .5); _sh.width = 128; _sh.height = 128; var g := Gradient.new(); g.offsets = PackedFloat32Array([0.0, .45, 1.0]); g.colors = PackedColorArray([Color(0, 0, .03, .46), Color(0, 0, .03, .26), Color(0, 0, .03, 0)]); _sh.gradient = g

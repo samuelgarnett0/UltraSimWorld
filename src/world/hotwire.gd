@@ -69,7 +69,7 @@ func _process(d: float) -> void:
 		rev += d * lerpf(.34, .62, rev) * (1.0 + got * .22); glow = maxf(glow, .35); if fmod(t, .13) < d: _spark(2)
 		if rev >= 1.0: held = false; miss += 1; glow = 1.6; _spark(22); Au.play("hurt", 1.2, -6); Input.vibrate_handheld(60); _say("OW"); w.player.h.flex.act("flinch", .5); _band(); if miss >= 3: _finish(false)
 	elif not over: rev = maxf(0.0, rev - d * 1.6)
-	Au._loop("engine", (.10 + rev * .30) if held or over and rev >= 1.0 else 0.0, .42 + rev * .55)
+	Au.lend("engine", (.10 + rev * .30) if held or over and rev >= 1.0 else 0.0, .42 + rev * .55)
 	for q in bits: q[0] += q[1] * d; q[1] = q[1] * (1.0 - d * 3.0) + Vector2(0, 520) * d; q[2] -= d
 	bits = bits.filter(func(q): return q[2] > 0.0)
 	c.body.rotation.z = sin(t * 58.0) * .0022 * (rev if held or over else 0.0) + pull * .012 * float(mode == "wheel"); lamp.visible = flash > .05; (lamp.material_override as StandardMaterial3D).albedo_color = Color(1, 1, 1, flash * .5)

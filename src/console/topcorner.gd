@@ -79,6 +79,7 @@ func quit_() -> void:
 func pauses() -> Array: return [["SHAPE: " + g.form[0], func(): var l: Array = Pitch.FORM.keys().filter(func(f): return Pitch.FORM[f].size() == 10); g.reform(0, l[(l.find(g.form[0]) + 1) % l.size()]); say(g.form[0], UI.ACID, 1.0)], [["SIT BACK", "NORMAL", "ALL OUT ATTACK"][int(g.mood[0]) + 1], func(): g.mood[0] = 0.0 if g.mood[0] < 0 else (1.0 if g.mood[0] == 0.0 else -1.0); say(["SITTING BACK", "AS YOU WERE", "EVERYBODY UP"][int(g.mood[0]) + 1], UI.ACID, 1.0)]] if g and phase == "play" else []
 # ------------------------------------------------------------ every moment
 func tick(d: float) -> void:
+	if st: hum((.34 if st.grand else .12) + clampf(st.joy, 0.0, 1.4) * (.45 if st.grand else .3))
 	shake = maxf(0.0, shake - d * 2.0); banner.t = banner.get("t", 0.0) - d; if phase == "end": end_t += d; st.show_(d); _cam(d); return
 	if phase != "play": return
 	if goal_t > 0.0 and st.play >= 0.0:
@@ -109,22 +110,22 @@ func _cam(d: float) -> void:
 	cam.transform = Transform3D(Basis(), p).looking_at(focus + Vector3(0, .4, -1.0)); if made.has("rain"): made.rain.position = Vector3(focus.x, 0, focus.z + 8)
 func _heard(e: Array) -> void:
 	var p: Pitch.P = e[1] if e[1] is Pitch.P else null; match e[0]:
-		"kick": snd("land", 1.7 - .5 * float(e[2]), -14.0 + 10.0 * float(e[2]))
-		"boot", "shot": snd("impact", 1.5, -7.0); if e[0] == "shot": st.joy = maxf(st.joy, .3)
-		"post": snd("hit", .6, 0.0); say("OFF THE WOODWORK", Color("ffd34d"), 1.2); shake = .6; Au.play("aah")
-		"save": if p: say("SAVED" if g.R.randf() < .6 else "WHAT A STOP", TcData.col(kitid(teams[p.side])).lightened(.5), 1.1, p.nm); Au.play("aah" if p.side != 0 else "clap", 0.0, -6.0)
-		"wide": Au.play("aah", 0.0, -5.0)
+		"kick": Au.play("punt", 1.5 - .4 * float(e[2]), -14.0 + 10.0 * float(e[2]))
+		"boot", "shot": Au.play("punt", .95, -1.0); if e[0] == "shot": st.joy = maxf(st.joy, .3)
+		"post": Au.play("clang", .8); say("OFF THE WOODWORK", Color("ffd34d"), 1.2); shake = .6; Au.play("ooh")
+		"save": if p: say("SAVED" if g.R.randf() < .6 else "WHAT A STOP", TcData.col(kitid(teams[p.side])).lightened(.5), 1.1, p.nm); Au.play("ooh" if p.side != 0 else "clap", 1.0, -6.0)
+		"wide": Au.play("ooh", 1.0, -5.0)
 		"won": if p and p.side == 0 and p == g.me: snd("hit", 1.2, -9.0)
 		"foul":
 			var c: String = e[2][1]; Au.play("whistle"); _ban({"": "FREE KICK", "y": "YELLOW CARD", "r": "SENT OFF"}[c], p.nm, {"": Color("e8edf2"), "y": Color("ffd34d"), "r": Color("e83a3a")}[c])
 		"offside": Au.play("whistle"); _ban("OFFSIDE", p.nm, Color("e8edf2"))
 		"dead": if e[2] in ["cor", "pen"]: _ban({"cor": "CORNER", "pen": "PENALTY"}[e[2]], nm(teams[p.side]), Color("e8edf2") if e[2] == "cor" else Color("ff7a5a"))
 		"goal":
-			var x: Dictionary = e[2]; goal_t = .01; made.rcam = made.get("rcam", 0) + 1; st.joy = 1.4; for f in st.fans: f.set_shader_parameter("side", float(x.s)); Au.play("goal"); Au.play("whistle", 0.0, -4.0); shake = .4; snd("level_up", 1.0, -8.0); var mm: int = g.goals[-1][2]; say("GOAL!" if x.s == 0 or o.get("auto", false) else "THEY SCORE", TcData.col(kitid(teams[x.s])).lightened(.45), 2.6, "%s %d'%s" % [p.nm if p else "", mm, " (own goal)" if x.og else ("  from " + x.a.nm if x.a else "")])
+			var x: Dictionary = e[2]; goal_t = .01; made.rcam = made.get("rcam", 0) + 1; st.joy = 1.4; for f in st.fans: f.set_shader_parameter("side", float(x.s)); Au.play("cheer" if x.s == 0 or not st.bodies else "ooh"); Au.play("whistle", 1.0, -4.0); shake = .4; snd("level_up", 1.0, -8.0); var mm: int = g.goals[-1][2]; say("GOAL!" if x.s == 0 or o.get("auto", false) else "THEY SCORE", TcData.col(kitid(teams[x.s])).lightened(.45), 2.6, "%s %d'%s" % [p.nm if p else "", mm, " (own goal)" if x.og else ("  from " + x.a.nm if x.a else "")])
 		"half": Au.play("whistle"); say("HALF TIME", Color.WHITE, 2.8, "%s %d - %d %s" % [nm(teams[0]), g.score[0], g.score[1], nm(teams[1])])
 		"full": Au.play("whistle"); Au.play("clap"); say("FULL TIME", Color.WHITE, 3.0)
 		"pens": say("SPOT KICKS", Color("ff7a5a"), 2.4, "Best of five" if mode != "pens" else "Aim with the stick, hold SHOOT for power")
-		"pen": say("SCORED" if e[2] else "MISSED", Color("8ce86a") if e[2] == (p.side == 0) else UI.CORAL, 1.4, p.nm); Au.play("goal" if e[2] else "aah", 0.0, -4.0)
+		"pen": say("SCORED" if e[2] else "MISSED", Color("8ce86a") if e[2] == (p.side == 0) else UI.CORAL, 1.4, p.nm); Au.play("cheer" if e[2] == (p.side == 0) else "ooh", 1.0, -4.0)
 func _ban(a: String, c: String, col: Color) -> void: banner = {a = a, b = c, col = col, t = 2.2}
 func _end() -> void:
 	phase = "end"; end_t = 0.0; modal = true; zi = 0; g.rates(); var r := rec(); var win := g.winner(); var h := g.human if g.human >= 0 else 0; var c: int = (90 if win == 0 else (45 if win < 0 else 25)) + g.score[0] * 10; c = int(c * (.7 + sk)); res.coins = c; r.coins += c; r["w" if win == 0 else ("d" if win < 0 else "l")] += 1; res.win = win; var l := g.all.duplicate(); l.sort_custom(func(a, b_): return a.rate > b_.rate); res.best = l[0]

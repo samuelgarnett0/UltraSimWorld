@@ -2383,3 +2383,7 @@ func t_golfbal() -> void: # what does an ordinary thumb go round in? LV level, S
 			if c % 60 == 0: await get_tree().process_frame
 		var r: Dictionary = res[0]; tot += r.strokes - r.par; won += int(r.up > 0); secs += c / 60.0; print("LOG ", r.card, " ", r.line, "  %.1f" % r.rate)
 	print("LOG level %d, thumb %.2f: %.1f over par, won %d of %d, %.0f seconds, %d lost balls, %d putts" % [lv, sh, tot / float(N), won, N, secs / N, lost, putts]); ok(true, "golfbal")
+func t_gossip() -> void: # news waits behind anything that fills the screen, and turns up afterwards
+	await street(); for q in UI.toast_box.get_children(): q.free()
+	UI.auto = []; var m := SkillSheet.new(); m.set_meta("covers", true); UI._open(m); UI.news("One"); ok(UI.toast_box.get_child_count() == 0 and UI.waiting.size() == 1, "gossip: waits for a full screen"); UI._close(m); await wait(.1); ok(UI.toast_box.get_child_count() == 1 and not UI.hush, "gossip: then says so")
+	UI.news("Two"); ok(UI.toast_box.get_child_count() == 2, "gossip: and carries on afterwards"); var s := Store.open("Shop", "", UI.TEAL); s._ready_now(); await wait(.2); ok(UI.hush, "gossip: quiet in a shop"); s.shut(); await wait(.5); ok(not UI.hush, "gossip: back in the street")

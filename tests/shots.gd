@@ -1287,3 +1287,5 @@ func s_golf(w: World) -> void: # golf. KEY: out | room | menu | <hole>,<moment>[
 		g.tick(d); t += d; into = into + d if g.ph == {green = "aim", putt = "fly"}.get(want, want) else 0.0; if into >= secs: break
 		if c % 3 == 0: await get_tree().process_frame
 	await get_tree().create_timer(.15).timeout; g.tick(.0001); await get_tree().process_frame; g.tick(.0001); g.hud.queue_redraw(); await get_tree().process_frame
+func s_toasts(w: World) -> void: # messages over the street: a short one, a long one
+	w.start(false); await get_tree().create_timer(.6).timeout; UI.toast("In the bag for home", UI.TEAL); UI.news("Heard in passing: Dean Stone's outside the gym, trying to give somebody eighty pounds, and nobody will take it off him.", Color("e0a94a")); await get_tree().create_timer(.6).timeout
