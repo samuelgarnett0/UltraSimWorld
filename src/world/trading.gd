@@ -272,6 +272,7 @@ func till() -> void:
 			if count() == 0: return
 func pay_up() -> bool:
 	var t := total(); if not G.pay(t): Au.play("no"); return false
+	Famous.knock(t)
 	Au.play("beep")
 	if count() == 1 and w.in_key != "costless": # one thing: no bag, thanks. Food goes straight down
 		var one: Dictionary = picked[basket.keys()[0]]; basket = {}

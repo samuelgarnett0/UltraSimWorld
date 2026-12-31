@@ -161,7 +161,8 @@ func _rings(t: float) -> void:
 	if G.h() < 9.0 or G.h() > 21.5 or w.blocked() or not w.burgle.is_empty() or G.stars() > 0 or w.player.car or w.rides.on or (w.inside and w.in_home < -1) or all().size() >= 3 or not UI.auto.is_empty(): return
 	var l := []; for k in G.s.known: var p: Dictionary = G.s.known[k]; if p.num and p.rel >= 8 and p.look != "" and not has(k): l.append(k)
 	for k in G.s.friends: if G.s.friends[k][0] >= 1 and not has("f:" + k): l.append("f:" + k)
-	next_call = t + randf_range(300.0, 800.0); if not l.is_empty(): w.acts.run("ringing", l.pick_random())
+	next_call = t + randf_range(300.0, 800.0); var deal := Famous.offer(); if deal != "" and randf() < .5: w.acts.run("sponsor", deal); return
+	if not l.is_empty(): w.acts.run("ringing", l.pick_random())
 func ringing(id: String) -> void:
 	var m := who(id); if m.is_empty(): return
 	for i in 2: Au.play("beep", 1.1); await get_tree().create_timer(.35).timeout

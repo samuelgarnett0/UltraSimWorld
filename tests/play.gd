@@ -2578,3 +2578,12 @@ func t_rooms() -> void: ## The Harbour Inn and the Neon Herring
 		var was: float = G.s.cash; await act("gig" + k, null, [0, 0, 0, 0, .9, 0, 0]); ok(G.s.cash > was + 15.0, k + ": paid", [was, G.s.cash]); was = G.s.cash; await act("gig" + k, null, [0, 0, .9]); ok(G.s.cash == was, k + ": once a night")
 		UI.auto = []; var g := Gig.new(); g.w = w; g.act = "song"; g.where = k; UI._open(g); g._start(0); for i in 60: g._process(.03); await get_tree().process_frame
 		ok(is_instance_valid(g.kit) and w.player.global_position.distance_to(at) < .3, k + ": he is up there"); var kit_ = g.kit; g._leave(); await wait(.1); ok(not is_instance_valid(kit_) and w.inside.people.all(func(h): return not is_instance_valid(h) or h.visible), k + ": all put back"); await w.go_out(); await wait(.2)
+func t_famous() -> void:
+	w.start(false); await wait(.2); G.s.min = 13 * 60.0; w.clear_heat(); Gig.state().fame = 50.0; Gig.state().by = {tune = 5.0}; ok(Famous.eyes() > 1.15 and Famous.shop() < .95 and Famous.forwhat() == "tune", "known: eyes, shops, for what", [Famous.eyes(), Famous.shop()])
+	var pp := w.player.global_position; var q: Ped = null
+	for z in w.peds: if z.state == "walk" and not z.cop and z != w.dazza and z.visible and z.fid == "": q = z; break
+	ok(q != null, "somebody about"); var f := -w.player.global_basis.z; q.global_position = pp + f * 5.0; q.together = false; Famous.come(w, q); await wait(3.5)
+	ok(q.state in ["static", "stroll"] and q.global_position.distance_to(pp) < 2.4, "comes over", [q.state, q.global_position.distance_to(pp)]); w.aim.on = q; ok(w.aim.options()[0][1] == "selfie", "photo is offered", w.aim.options())
+	var was := Gig.fame(); await act("selfie", q, [0]); ok(Gig.fame() > was and q.state == "walk" and w.cam_over == null and Famous.fan == null, "photo taken", [Gig.fame(), q.state]); Famous.come(w, q); was = Gig.fame(); await act("noselfie", q, [0]); ok(Gig.fame() < was and q.state == "walk", "turned away")
+	Gig.state().fame = 5.0; ok(Famous.offer() == "", "nobody rings a nobody"); Gig.state().fame = 90.0
+	for k in Famous.DEALS: var b: float = G.s.bank; G.s.flags.deals = {}; await act("sponsor", k, [0, 0]); ok(G.s.bank > b, "deal: " + k); ok(Famous.offer() == "", "not again straight away")

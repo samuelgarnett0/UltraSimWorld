@@ -28,7 +28,7 @@
 ## 10 Sport
 - [x] Football, rugby, cricket, golf, played as him (user, 30 Dec: rugby and cricket, no American football) · [x] eSports, five console games on three consoles · [x] player or manager · [x] teammates and fans · [x] watching and ball knowledge
 ## 11 Skills and work
-- [~] Skills to 99 · [x] exact skills (each instrument, singing, comedy, painting…) · [x] ability tree for each (132 abilities, points at levels 5, 15, 30, 50) · [x] agency shifts · [x] careers and promotions (12 careers, interviews, pay rises, holidays, a side to pick) · [~] fame
+- [~] Skills to 99 · [x] exact skills (each instrument, singing, comedy, painting…) · [x] ability tree for each (132 abilities, points at levels 5, 15, 30, 50) · [x] agency shifts · [x] careers and promotions (12 careers, interviews, pay rises, holidays, a side to pick) · [x] fame (gigs, fans, photos, sponsors, being recognised)
 ## 12 Living
 - [x] Rent, gas, electric · [x] cut-offs, public charging · [x] eviction, sleeping rough · [x] camping shop · [x] camper vans, holiday parks with clubhouse and stage
 

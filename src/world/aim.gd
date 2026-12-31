@@ -140,6 +140,7 @@ func options() -> Array:
 		if q.state == "hands": return [["TAKE THEIR WALLET", "rob", q, UI.CORAL]]
 		if q == w.dazza: return [["TALK TO DAZZA", "friend:dazza", q, UI.ACID], ["DAZZA'S STOCK", "supplier", q, UI.PAPER]]
 		if q.cop or q.state in ["flee", "fight"]: return []
+		o.append_array(Famous.ctx(q)); if not o.is_empty(): return o
 		o.append(["TALK", "chat", q, UI.ACID])
 		if q.buyer and G.s.stash.values().any(func(v): return v > 0): o.append(["SELL TO THEM", "deal", q, UI.ACID])
 		if G.s.weapon != "": o.append(["MUG THEM", "mug", q, UI.CORAL])

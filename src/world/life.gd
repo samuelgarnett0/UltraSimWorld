@@ -211,7 +211,7 @@ func tick(dt: float, on: bool) -> void:
 	visible = on; if not on: return
 	t += dt; scan -= dt
 	if scan < 0.0: scan = .7; assign()
-	Weather.tick(w, dt)
+	Weather.tick(w, dt); Famous.tick(w, dt)
 	for d in dogs: _dog(d, dt)
 	for c in cats: _cat(c, dt)
 	_leads()

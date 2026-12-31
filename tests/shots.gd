@@ -1366,3 +1366,8 @@ func s_gym(w: World) -> void:
 		if q[0] == "run" and b.T > nxt: nxt = b.T + .19; b._stamp(b.foot)
 		b._process(.033); await get_tree().process_frame
 	if q.size() > 2: for i in 30: b._process(.033); await get_tree().process_frame
+func s_famous(w: World) -> void:
+	await street(w); G.s.min = 13.0 * 60.0; UI.hud.visible = false; Gig.state().fame = 50.0; if OS.get_environment("SEX") == "1": G.s.look.sex = 1; w.player.dress()
+	var q: Ped = null; var n := 0
+	for z in w.peds: if z.state == "walk" and not z.cop and z != w.dazza: q = z; n += 1; if n > int(OS.get_environment("KEY")): break
+	UI.auto = []; w.live = true; w.acts.run("selfie", q); await get_tree().create_timer(.85).timeout; draw(true)
