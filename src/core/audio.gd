@@ -58,7 +58,7 @@ func scene(w: World) -> void: ## called every frame while the world is live
 	elif w.inside and w.in_key in ["casino", "club", "pub"]: music("casino")
 	elif g.is_night(): music("night")
 	else: music("day")
-	var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(Town.esp(p.z) + 30 - p.x) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
+	var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(30.0 - Town.seaward(p)) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
 	if loops.crowd.playing and not _lent("crowd"): loops.crowd.stop()
 	var c := w.player.car; if not _lent("engine"): _loop("engine", .34 + clampf(absf(c.speed) / 60.0, 0, .3) if c else 0.0, .55 + (fmod(absf(c.speed), 11.0) * .075 + absf(c.speed) * .018 if c else 0.0))
 	var near := 999.0
@@ -66,7 +66,7 @@ func scene(w: World) -> void: ## called every frame while the world is live
 	_loop("siren", clampf(1.0 - near / 95.0, 0, 1) * .5); var tr: Array = w.trains.heard(p) if out and w.trains else [0.0, 1.0]; var bs: Array = w.buses.heard(p) if out and w.buses else [0.0, 1.0]; if bs[0] > tr[0]: tr = bs
 	_loop("train", tr[0], tr[1])
 	var d := get_process_delta_time(); gull_t -= d
-	if gull_t < 0: gull_t = randf_range(6, 22); if out and not g.is_night() and p.x > 60: play("gull", randf_range(.85, 1.15), -9)
+	if gull_t < 0: gull_t = randf_range(6, 22); if out and not g.is_night() and Town.seaward(p) > -120.0: play("gull", randf_range(.85, 1.15), -9)
 	var v := Vector2(w.player.velocity.x, w.player.velocity.z).length()
 	if v > .6 and not c and w.player.grounded and not w.blocked():
 		step_t -= d * (v / 1.9 + .8)

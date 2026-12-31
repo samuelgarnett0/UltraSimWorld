@@ -215,9 +215,10 @@ func walls() -> void:
 		if b.kind not in ["shop", "terr", "semi", "cott"]: continue
 		var side := Vector3(b.out.z, 0, -b.out.x)
 		for s: float in [-1.0, 1.0]:
+			MK.rid = -1
 			var f: Vector3 = side * s; var at: Vector3 = b.pos + f * (b.w * .5 + .03); var d: float = b.d
 			if _blocked(b, at + f * .5) or _blocked(b, at + f * .5 + b.out * d * .35) or _blocked(b, at + f * .5 - b.out * d * .35): continue
-			n += 1; B.r.seed = hash(b.id * 7 + int(s)); var roll := B.r.randf(); if b.kind == "semi": if roll < .25: B.put("r:satdish", at + Vector3(0, 4.4, 0) + b.out * d * .3, f)
+			MK.rid = b.get("rid", -1); n += 1; B.r.seed = hash(b.id * 7 + int(s)); var roll := B.r.randf(); if b.kind == "semi": if roll < .25: B.put("r:satdish", at + Vector3(0, 4.4, 0) + b.out * d * .3, f)
 			if b.kind == "semi" and roll < .7: continue
 			B.put("r:plinth", at, f, Vector3(d, 1, 1)); var hi: bool = b.h > 8.4; if hi: B.put("r:endhi", at + b.out * B.r.randf_range(-.8, .8), f)
 			var near := last.any(func(q): return q.distance_to(at) < 70.0)
@@ -225,6 +226,8 @@ func walls() -> void:
 			var e: Array = ["end_duct", "end_win", "end_scar", "end_brick", "end_pipes", "end_win"] if b.kind == "shop" else ["end_win", "end_pipes", "end_brick", "end_scar"]; if d > 6.4 and b.kind in ["shop", "terr"]: ends += 1; B.put("r:" + e[(ends * 5 + int(s)) % e.size()], at, f)
 			if roll < (.22 if b.kind in ["shop", "terr"] else .5): B.put("r:ivy", at - b.out * d * .30, f)
 			B.put("r:drainpipe", at + b.out * (d * .5 - .5), f)
+	MK.rid = -1
+
 func _blocked(b: Dictionary, p: Vector3) -> bool:
 	for o in T.near(p): if o.id != b.id and B._foot(o).grow(.2).has_point(Vector2(p.x, p.z)): return true
 	return false

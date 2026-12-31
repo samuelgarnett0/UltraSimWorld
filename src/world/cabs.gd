@@ -14,16 +14,18 @@ func _car(tp: String, col: String) -> void:
 	kind = tp; shade_ = col; var c := Car.make(tp, col); add_child(c); c.process_mode = Node.PROCESS_MODE_DISABLED; c.collision_layer = 0; c.collision_mask = 0; b = c; nose.position.z = -1.4; tail.position.z = 1.4; b.add_child(nose); b.add_child(tail); b.visible = false
 ## The kerb nearest to p, on the side of the road p is on: laid out like a bus stop
 func kerb(p: Vector3, nm: String, over := false) -> Dictionary: # over = across the road from there
-	var T := w.town; var best := {}; var bd := 1e9
-	for i in T.nodes.size():
-		for j: int in T.tadj[i]:
-			var A: Vector3 = T.nodes[i]; var B: Vector3 = T.nodes[j]; var u := B - A; u.y = 0; var L := u.length(); if L < 36.0: continue
-			u /= L; var out := Vector3(-u.z, 0, u.x); var r := p - A; r.y = 0; if (r.dot(out) > 0.0) != over and i in T.tadj[j]: continue # the other side of the road goes the other way
+	var T := w.town; var best := {}; var bd := 1e9; p = Bend.un(p) # worked out on paper, where the streets are straight
+	for i in T.grid.size():
+		for j: int in T.gtadj[i]:
+			var A: Vector3 = T.grid[i]; var B: Vector3 = T.grid[j]; var u := B - A; u.y = 0; var L := u.length(); if L < 36.0: continue
+			u /= L; var out := Vector3(-u.z, 0, u.x); var r := p - A; r.y = 0; if (r.dot(out) > 0.0) != over and i in T.gtadj[j]: continue # the other side of the road goes the other way
 			var x := clampf(r.dot(u), 19.0, L - 15.0); var q := A + u * x; var d := Vector2(q.x - p.x, q.z - p.z).length(); if d >= bd: continue
 			bd = d
 			for o in [0.0, 3.0, -3.0, 6.0, -6.0, 9.0, -9.0, 12.0, -12.0, 15.0, -15.0]: # a gap between the parked cars, to get in and out through
-				var x2 := clampf(x + o, 19.0, L - 15.0); if _gap(A + u * x2 - out * 3.38): q = A + u * x2; break
-			var k := q - out * Town.HW; var bay := k + out * (Town.HW - pull); bay.y = Town.height(bay.x, bay.z); var at_ := k - out * .75; at_.y = Town.height(at_.x, at_.z); best = {p = at_, out = out, d = u, nm = nm, e = [i, j], bay = bay, sh = at_}
+				var x2 := clampf(x + o, 19.0, L - 15.0); if _gap(Bend.at(A + u * x2 - out * 3.38)): q = A + u * x2; break
+			var c := T.chain(i, j); var n := clampi(int(q.distance_to(A) / L * (c.size() - 1)), 0, c.size() - 2); var U := Bend.dir(q.x, q.z, u).normalized(); var O := Vector3(-U.z, 0, U.x); q = Bend.at(q); var cl := 99.0
+			for m in c.size() - 1: var dd := Geometry3D.get_closest_point_to_segment(q * Vector3(1, 0, 1), T.nodes[c[m]] * Vector3(1, 0, 1), T.nodes[c[m + 1]] * Vector3(1, 0, 1)).distance_to(q * Vector3(1, 0, 1)); if dd < cl: cl = dd; n = m
+			var k := q - O * Town.HW; var bay := k + O * (Town.HW - pull); bay.y = Town.height(bay.x, bay.z); var at_ := k - O * .75; at_.y = Town.height(at_.x, at_.z); best = {p = at_, out = O, d = U, nm = nm, e = [c[n], c[n + 1]], bay = bay, sh = at_}
 	return best
 func _gap(p: Vector3) -> bool:
 	for i in w.parking.slots.size(): if absf(w.parking.slots[i][0].x - p.x) < 5.2 and absf(w.parking.slots[i][0].z - p.z) < 5.2 and w.parking.slots[i][0].distance_to(p) < 4.9: return false

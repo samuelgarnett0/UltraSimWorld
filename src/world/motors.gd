@@ -152,7 +152,8 @@ static func drop(w: World) -> void: # once a day, on the pavement next to a park
 	var i := -1; var c := Vector2.ZERO; var best := Vector2.INF
 	for go in 12: # some cars stand nowhere near a pavement, so look about for one that does
 		i = r.randi() % w.parking.slots.size(); var s: Array = w.parking.slots[i]; c = Vector2(s[0].x, s[0].z); var bd := 6.5; if has_key("p%d" % i): continue
-		for b in w.town.blocks: var q := c.clamp(b.rect.position, b.rect.end); var d := q.distance_to(c); if d > .2 and d < bd: bd = d; best = q
+		var cb := Bend.back(c.x, c.y)
+		for b in w.town.blocks: var qb: Vector2 = cb.clamp(b.rect.position, b.rect.end); var q := Bend.w(qb.x, qb.y); var d := qb.distance_to(cb); if d > .2 and d < bd: bd = d; best = q
 		if best != Vector2.INF: break
 	if best == Vector2.INF: return
 	best = best.move_toward(c, .9); lost_i = i; lost = MeshInstance3D.new(); lost.mesh = _keyring(); w.add_child(lost); lost.position = Vector3(best.x, Town.height(best.x, best.y) + .012, best.y); lost.rotation.y = r.randf() * TAU; (lost as MeshInstance3D).visibility_range_end = 40.0

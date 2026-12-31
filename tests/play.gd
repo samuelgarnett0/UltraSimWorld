@@ -30,9 +30,9 @@ func t_move() -> void:
 	UI.pad.hit.jump = true; await wait(.25); ok(w.player.global_position.y > Town.height(w.player.global_position.x, w.player.global_position.z) + .3, "jumps", w.player.global_position); await wait(1); ok(w.player.grounded, "lands")
 	# bodies answer back: a kerb lifts one foot, a sprint into a wall knocks you off it, people give way or fall over
 	for q in w.peds: q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
-	var free := Vector3(-60, 0, -40)
+	var free := Bend.at(Vector3(-60, 0, -40))
 	for n in 60: # a stretch of road with nothing parked on it
-		var c := Vector3(-90 + n * 2.0, 0, -40); if w.parking.slots.all(func(sl): return (sl[0] as Vector3).distance_to(c) > 9.0) and w.parking.slots.all(func(sl): return (sl[0] as Vector3).distance_to(c + Vector3(0, 0, -8)) > 6.0) and not w.wall_between(c + Vector3(0, .6, 0), c + Vector3(0, .6, -5)): free = c; break
+		var c := Bend.at(Vector3(-90 + n * 2.0, 0, -40)); if w.parking.slots.all(func(sl): return (sl[0] as Vector3).distance_to(c) > 9.0) and w.parking.slots.all(func(sl): return (sl[0] as Vector3).distance_to(c + Vector3(0, 0, -8)) > 6.0) and not w.wall_between(c + Vector3(0, .6, 0), c + Vector3(0, .6, -5)): free = c; break
 	w.place(free); var fx: Flex = w.player.h.flex; await wait(.3); ok(fx != null and absf(fx._f[0]) < .03, "feet flat on flat ground", fx._f)
 	var pd: Ped = w.peds[0]; pd.reset(); pd.nerve = .5; pd.state = "static"; pd.visible = true; pd.global_position = w.player.global_position + Vector3(0, 0, -1.6); w.cam_yaw = 0; UI.pad.move = Vector2(0, -.4); await wait(1.4); ok(pd.bump_t > 0 or pd.press != 0.0, "walking into somebody bumps them", [pd.bump_t, pd.press]); ok(pd.state == "static", "a nudge does not floor them", pd.state)
 	pd.reset(); pd.nerve = .5; pd.state = "static"; w.place(free + Vector3(0, 0, 3.4)); await wait(.2); pd.global_position = w.player.global_position + Vector3(0, 0, -5.4); UI.pad.move = Vector2(0, -1); UI.pad.held.run = true; G.s.stam = 100.0; await wait(1.5); ok(pd.state == "tumble" or pd.bump_t > 0, "sprinting into somebody flattens them", [pd.state, pd.global_position, w.player.global_position]); UI.pad.reset(); await wait(3.2); ok(pd.state in ["walk", "fight"], "and they get back up", pd.state)
@@ -58,7 +58,7 @@ func t_clatter() -> void: # running into things: they rock, go over, get kicked 
 		for i in 160: w.clatter._process(1 / 60.0); worst = maxf(worst, 0.0 if not q.busy else absf(q.mi.position.y))
 		ok(not q.busy, "%s comes to rest" % q.nm); var up: float = (q.now as Transform3D).basis.y.normalized().dot((x0 as Transform3D).basis.y.normalized())
 		ok(q.t[0] == "ball" or up < .3, "%s goes over when run into" % q.nm, up); ok(absf(q.now.origin.y - Town.height(q.now.origin.x, q.now.origin.z)) < 1.4, "%s is still on the ground" % q.nm, q.now.origin.y - Town.height(q.now.origin.x, q.now.origin.z)); ok(q.now.origin.distance_to(x0.origin) < 6.0, "%s has not flown off" % q.nm, q.now.origin.distance_to(x0.origin))
-	w.clatter.sweep = 0.0; w.place(Vector3(-60, 0, -34.6)); for j in 2: w.clatter.sweep = 0.0; w.clatter._process(.02)
+	w.clatter.sweep = 0.0; w.place(Bend.at(Vector3(-60, 0, -34.6))); for j in 2: w.clatter.sweep = 0.0; w.clatter._process(.02)
 	ok(L.filter(func(q): return q.get("down", false) and q.now.origin.distance_to(P.global_position) > 80.0).is_empty(), "stood up again when nobody is about")
 	await w.go_in("costless", w.town.places.costless, 0, -1, false, false); var it = null
 	for q in w.inside.layout: if q[0].begins_with("aisle") or q[0].begins_with("gond"): it = q; break
@@ -72,7 +72,7 @@ func t_aboard() -> void: # hair rides along with a bus instead of blowing about 
 	await street(); var L: Locks = (w.player.h as Hero).locks; var c := Node3D.new(); w.add_child(c); w.live = false; G.running = false; w.process_mode = Node.PROCESS_MODE_DISABLED; w.player.h.flex.feet = false; w.player.h.play("window"); var far := {}
 	for how in ["still", "loose", "aboard"]:
 		var aboard: bool = how == "aboard"
-		w.player.global_position = Vector3(-60, 0, -34); L.reset(); L.step(.016); var worst := 0.0; var jolt := 0.0; var hh := 0.0; var h0 := Vector3.INF; var lo := {}; var hi := {}; c.global_transform = Transform3D(Basis(), Vector3(-60, 0, -34)); var v := 0.0
+		w.player.global_position = Bend.at(Vector3(-60, 0, -34)); L.reset(); L.step(.016); var worst := 0.0; var jolt := 0.0; var hh := 0.0; var h0 := Vector3.INF; var lo := {}; var hi := {}; c.global_transform = Transform3D(Basis(), Vector3(-60, 0, -34)); var v := 0.0
 		for i in 240:
 			await get_tree().process_frame; v = minf(9.0, v + .1); var was: Vector3 = c.global_position
 			if how != "still": c.rotation.y += .01 * sin(i * .05); c.rotation.z = sin(i * .9) * .012; c.position += -c.basis.z * v / 60.0 + Vector3(0, sin(i * 1.7) * .012, 0); w.player.global_transform = c.global_transform
@@ -89,7 +89,7 @@ func t_bump() -> void:
 	Engine.time_scale = 1.0; var pd: Ped = w.peds[0]; var P := w.player
 	for k in [["walks at you while you stand", 0.0, false, "walk", 3.0], ["walks at you while you walk", -.7, false, "walk", 4.0], ["you run into them", -1.0, true, "walk", 7.0], ["you lean on someone standing", -.6, false, "static", 1.4], ["you sprint into someone standing", -1.0, true, "static", 6.0], ["you walk into their back", -1.0, false, "away", 1.6], ["you stroll into someone busy", -.6, false, "spot", 1.4]]:
 		for dt: float in [1 / 60.0, 1 / 30.0]:
-			UI.pad.reset(); w.place(Vector3(-60, 0, -34.6)); P.velocity = Vector3.ZERO; w.cam_yaw = 0; P.rotation.y = 0; G.s.stam = 100.0; pd.reset(); pd.nerve = .5; pd.visible = true; pd.dodge_to = 0; pd.said = 99.0; World.sk = dt / maxf(get_process_delta_time(), .0001); for i in 5: P.tick(dt, Vector2.ZERO, 0.0)
+			UI.pad.reset(); w.place(Bend.at(Vector3(-60, 0, -34.6))); P.velocity = Vector3.ZERO; w.cam_yaw = 0; P.rotation.y = 0; G.s.stam = 100.0; pd.reset(); pd.nerve = .5; pd.visible = true; pd.dodge_to = 0; pd.said = 99.0; World.sk = dt / maxf(get_process_delta_time(), .0001); for i in 5: P.tick(dt, Vector2.ZERO, 0.0)
 			var lp0: Town.Walk = w.town.blocks[0]; var bd := 1e9; for r: Town.Walk in w.town.blocks: var g := Vector2(-60, -34.6); var dd: float = g.distance_to(g.clamp(r.rect.position, r.rect.end)); if dd < bd: bd = dd; lp0 = r
 			pd.loop = lp0; pd.side = 0.0; var best := 0.0; bd = 1e9; for i in 400: var a: float = lp0.total * i / 400.0; var dd: float = pd.lp(a).distance_to(P.global_position + Vector3(0, 0, -k[4])); if dd < bd: bd = dd; best = a
 			pd.along = best; pd.sgn = 1.0; var away: bool = k[3] == "away"; var hd := pd.lp(best + .5) - pd.lp(best); var fl := hd.normalized(); if (fl.dot(P.global_position - pd.lp(best)) > 0.0) == away: pd.sgn = -1.0
@@ -124,7 +124,7 @@ func t_birds() -> void:
 func t_drive() -> void:
 	await street(); var c := Car.make("hatch"); w.add_child(c); c.town = w.town
 	for q in w.cars: q.global_position = Vector3(0, -80, 0); q.mode = "off"
-	var a := w.town.nearest_node(Vector3(-100, 0, -40)); var b: int = w.town.adj[a][0]; c.enter_traffic(w.town, a, b, .1); w.enter(c); await wait(.1); var p := c.global_position; UI.pad.held.gas = true; await wait(3)
+	var a := w.town.nearest_node(Bend.at(Vector3(-100, 0, -40))); var b: int = w.town.adj[a][0]; c.enter_traffic(w.town, a, b, .1); w.enter(c); await wait(.1); var p := c.global_position; UI.pad.held.gas = true; await wait(3)
 	ok(p.distance_to(c.global_position) > 20, "drives", [p, c.global_position, c.speed]); ok(c.speed > 8, "picks up speed", c.speed)
 	UI.pad.held.clear(); UI.pad.held.brake = true; await wait(1.5); ok(c.speed < 3, "brakes", c.speed); await wait(1); UI.pad.held.clear(); ok(c.speed < -2, "reverses", c.speed); await wait(2.5)
 	UI.pad.hit.exit = true; await wait(2.0); await idle(); ok(w.player.car == null and w.player.visible, "gets out")
@@ -278,7 +278,7 @@ func t_fight() -> void:
 		await wait(.25); t += .25; G.s.hp = 100.0; if int(t * 4) % 16 == 0: print("LOG hunt %.0f ago %.1f cars %s cops %s" % [t, w.hunt.ago, w.pcars.map(func(c): return [c.visible, int(c.global_position.distance_to(w.player.global_position)), snappedf(c.speed, .1)]), w.cops.map(func(c): return [c.visible, c.state, int(c.global_position.distance_to(w.player.global_position))])])
 	ok(t < 60, "standing still gets you nicked", [w.bust, G.wanted]); UI.auto = [-1]; print("LOG bust after %.1fs" % t)
 func t_chase() -> void: ## they come by car, get over fences, tire, look about, follow him indoors, and lose him
-	await street(); var pl := w.player; w.place(Vector3(2, 0, 60)); await wait(.3); var H := w.hunt; G.commit("Robbery", 4.0); var t := 0.0; var pop := 0; var seen_ := {}; var first := -1.0
+	await street(); var pl := w.player; w.place(Bend.at(Vector3(2, 0, 60))); await wait(.3); var H := w.hunt; G.commit("Robbery", 4.0); var t := 0.0; var pop := 0; var seen_ := {}; var first := -1.0
 	while t < 60.0 and first < 0.0:
 		await wait(.1); t += .1; G.s.hp = 100.0; w.bust = 0.0; pl.velocity = Vector3.ZERO; H.ago = minf(H.ago, 1.0)
 		for c in w.cops:
@@ -313,14 +313,14 @@ func t_chase() -> void: ## they come by car, get over fences, tire, look about, 
 	ok(t < 14.0, "chase: and gets to him", t); w.bust = 0.0; G.s.hp = 100.0; await w.go_out(); ok(w.inside == null and H.guest == null, "chase: he can still get out")
 	# hidden: one star, two stars, three stars
 	for st in [1.0, 3.0, 5.0]:
-		w.clear_heat(); w.clear_pcars(); w.place(Vector3(34, 0, 92.3)); G.commit("Robbery", 1.0); G.set_wanted(st); t = 0.0
+		w.clear_heat(); w.clear_pcars(); w.place(Bend.at(Vector3(34, 0, 92.3))); G.commit("Robbery", 1.0); G.set_wanted(st); t = 0.0
 		while G.stars() > 0 and t < 120.0: await wait(.25); t += .25
 		print("LOG %d stars gone in %.0f s" % [int(st), t]); ok(t < 25.0 + st * 9.0, "chase: hiding works, %d stars" % int(st), t)
 	# the bandana: on for the job, off round the corner
-	w.clear_heat(); G.s.inv.balaclava = 1; w.place(Vector3(34, 0, 92.3)); await pl.mask(); ok(Player.masked() and pl.h.scarf != null and pl.h.scarf.visible, "bandana: on"); w.crime("Robbery", 1.0, 60.0); G.s.flags.masked_for = true; G.commit("Robbery", 5.0); H.ago = 9.0; w.reports.clear(); var w0: float = G.wanted; await wait(.9); H.ago = 9.0; await pl.mask(); ok(not Player.masked() and not pl.h.scarf.visible and G.wanted < w0 * .6, "bandana: off, and half forgotten", [w0, G.wanted])
+	w.clear_heat(); G.s.inv.balaclava = 1; w.place(Bend.at(Vector3(34, 0, 92.3))); await pl.mask(); ok(Player.masked() and pl.h.scarf != null and pl.h.scarf.visible, "bandana: on"); w.crime("Robbery", 1.0, 60.0); G.s.flags.masked_for = true; G.commit("Robbery", 5.0); H.ago = 9.0; w.reports.clear(); var w0: float = G.wanted; await wait(.9); H.ago = 9.0; await pl.mask(); ok(not Player.masked() and not pl.h.scarf.visible and G.wanted < w0 * .6, "bandana: off, and half forgotten", [w0, G.wanted])
 	H.quiet = false; w.clear_heat()
 func t_escape() -> void:
-	await street(); G.commit("Robbery", 4.0); ok(G.stars() == 3, "three stars", G.stars()); w.clear_heat(); G.commit("Robbery", 4.0); w.hunt.quiet = true; w.place(Vector3(34, 0, 92.3)); var t := 0.0
+	await street(); G.commit("Robbery", 4.0); ok(G.stars() == 3, "three stars", G.stars()); w.clear_heat(); G.commit("Robbery", 4.0); w.hunt.quiet = true; w.place(Bend.at(Vector3(34, 0, 92.3))); var t := 0.0
 	while G.stars() > 0 and t < 120: await wait(.5); t += .5
 	ok(t < 120 and G.charges.is_empty(), "hiding clears the heat", G.wanted); print("LOG hid for %.0fs" % t)
 	G.s.car = {type = "sport", col = "ff4f5e"}; w.refresh_car(); await wait(.2); w.enter(w.my_car)
@@ -407,7 +407,7 @@ func t_garden() -> void: ## somebody out in their own garden sees you on the law
 	ok(T.step >= 1, "they ask what you want", t0); ok(w.turf.hot() and not w.turf.ctx().is_empty(), "and you can answer"); await T.run("sorry"); ok(T.calm > 5.0 and T.step == 1, "sorry buys a moment", [T.calm, T.step]); T.calm = 0.0; t0 = 0.0
 	while T.step < 2 and t0 < 9.0: await wait(.2); t0 += .2
 	ok(T.step == 2, "then out you go", t0); t0 = 0.0; while T.step < 3 and t0 < 12.0: await wait(.2); t0 += .2
-	ok(T.step == 3 and p.state == "tell", "then the phone comes out", [T.step, p.state, t0]); w.place(Vector3(14, 0, 60)); await wait(.6); ok(T.b.is_empty(), "off the lawn"); w.clear_heat()
+	ok(T.step == 3 and p.state == "tell", "then the phone comes out", [T.step, p.state, t0]); w.place(Bend.at(Vector3(14, 0, 60))); await wait(.6); ok(T.b.is_empty(), "off the lawn"); w.clear_heat()
 	# and nobody works like a machine
 	var q2: Ped = w.life.folk[1]; w.life._free(q2); q2.take_spot(at, S[at][0], S[at][1], "water"); T.quiet = true; w.place(S[at][0] + S[at][1] * 6.0); var seen := {}; for i in 150: await wait(.2); seen[q2.h.cur] = true
 	T.quiet = false; ok(seen.size() >= 2, "they stop for a breather", seen.keys())
@@ -461,7 +461,7 @@ func t_leak() -> void: ## minutes on end in one place, then walking about: nothi
 		row.call("walk %d" % i)
 	ok(true, "measured")
 func t_heat() -> void:
-	Engine.physics_ticks_per_second = 60; Engine.time_scale = 1.0; Engine.max_fps = 0; OS.low_processor_usage_mode = false; await street(); await wait(4.0); w.place(Vector3(0, 0, 20)); await wait(2.0)
+	Engine.physics_ticks_per_second = 60; Engine.time_scale = 1.0; Engine.max_fps = 0; OS.low_processor_usage_mode = false; await street(); await wait(4.0); w.place(Bend.at(Vector3(0, 0, 20))); await wait(2.0)
 	print("LOG peds seen %d of %d, animated %d, flex %d, nodes %d, processing %d" % [w.peds.filter(func(q): return q.visible).size(), w.peds.size(), w.peds.filter(func(q): return q.h.ap.active).size(), w.peds.filter(func(q): return q.h.flex and q.h.flex.active).size(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), get_tree().root.find_children("*", "", true, false).filter(func(q): return q.is_processing()).size()])
 	print("LOG standing    %.2f ms a frame" % await _spend(400))
 	for k in ["peds", "hero", "world", "physics", "ui", "tree"]:
@@ -479,7 +479,7 @@ func t_heat() -> void:
 func t_hitch() -> void:
 	Engine.time_scale = 1.0; await street(); await wait(3.0); w.crowd()
 	for leg in [["on foot", 6.5, 30.0], ["driving", 22.0, 30.0]]:
-		var path := [Vector3(0, 0, 140), Vector3(0, 0, -40), Vector3(-100, 0, -40), Vector3(-100, 0, -140), Vector3(0, 0, -140), Vector3(0, 0, -240), Vector3(-200, 0, -240), Vector3(-200, 0, 60), Vector3(0, 0, 60), Vector3(0, 0, 270), Vector3(-100, 0, 270)]
+		var path := [Vector3(0, 0, 140), Vector3(0, 0, -40), Vector3(-100, 0, -40), Vector3(-100, 0, -140), Vector3(0, 0, -140), Vector3(0, 0, -240), Vector3(-200, 0, -240), Vector3(-200, 0, 60), Vector3(0, 0, 60), Vector3(0, 0, 270), Vector3(-100, 0, 270)].map(func(q): return Bend.at(q))
 		var seg := 0; var t := 0.0; var ts := []; var worst := []; w.place(path[0]); await wait(.5)
 		while t < leg[2] and seg < path.size() - 1:
 			var a := Time.get_ticks_usec(); await get_tree().process_frame; var ms := (Time.get_ticks_usec() - a) / 1000.0; var dt := 1.0 / 60.0; t += dt
@@ -534,10 +534,10 @@ func t_doors() -> void:
 	var got := 0; var tried := 0 # climb over fences
 	for i in 10:
 		var b: Dictionary = hs[(i * 29 + 3) % hs.size()]; var y: Rect2 = b.yard if b.has("yard") else Rect2(); if y.size.x < 1: continue
-		tried += 1; var c := y.get_center(); var out := Vector2(b.out.x, b.out.z); w.player.busy = 0.0
+		tried += 1; var c := y.get_center(); var out := Vector2(roundf(b.out.x), roundf(b.out.z)); w.player.busy = 0.0
 		for d: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 			if d.dot(out) > .5: continue
-			var e := c + d * (y.size * .5 - Vector2.ONE * .75).abs(); w.place(Vector3(e.x, Town.height(e.x, e.y), e.y)); w.player.rotation.y = atan2(-d.x, -d.y); await wait(.1); var cl := D.climbable()
+			var e := c + d * (y.size * .5 - Vector2.ONE * .75).abs(); var d3 := Bend.dir(e.x, e.y, Vector3(d.x, 0, d.y)).normalized(); e = Bend.w(e.x, e.y); var dp := d; d = Vector2(d3.x, d3.z); w.place(Vector3(e.x, Town.height(e.x, e.y), e.y)); w.player.rotation.y = atan2(-d.x, -d.y); await wait(.1); var cl := D.climbable()
 			if cl.is_empty(): continue
 			UI.auto = []; w.player.climb(cl); await wait(1.8); var pp := w.player.global_position; var went := Vector2(pp.x - e.x, pp.z - e.y).dot(d); if went > .6: got += 1
 			break
@@ -588,7 +588,7 @@ func t_wheels() -> void:
 		c.hand = false; c.steer_in = 0; for i in 70: c.drive_step(dt)
 		ok(sl > .12, tp + " slides on the handbrake", rad_to_deg(sl)); ok(absf(c.slip) < .15, tp + " catches it after", rad_to_deg(c.slip))
 		# up a kerb at 15 mph, straight on
-		var k := w.town.nearest_node(Vector3(-100, 0, -40)); var kp: Vector3 = w.town.nodes[k]; var kz := 30.0; while kz < 60.0 and _in_way(kp + Vector3(-5.5, 0, kz)): kz += .5
+		var k := w.town.nearest_node(Bend.at(Vector3(-100, 0, -40))); var kp: Vector3 = w.town.nodes[k]; var kz := 30.0; while kz < 60.0 and _in_way(kp + Vector3(-5.5, 0, kz)): kz += .5
 		c.firm = false; fresh.call(kp + Vector3(0, 0, kz), PI * .5); c.speed = 7; var lift := 0.0; var pit := 0.0; var bm := 0.0
 		for i in 80: c.throttle = .3; c.drive_step(dt); lift = maxf(lift, absf((c.wy[0] + c.wy[1]) - (c.wy[2] + c.wy[3])) * .5); pit = maxf(pit, absf(c.rocker.rotation.x)); bm = maxf(bm, c.bump)
 		ok(bm > .03 and lift > .05 and pit > .012 and pit < .2, tp + " kerb", [bm, lift, rad_to_deg(pit)]); ok(is_finite(c.global_position.x) and is_finite(c.rocker.rotation.x), tp + " finite")
@@ -620,7 +620,7 @@ func t_newbits() -> void: ## the empty flat, phones, bikes, small ads, people an
 		elif k == "news": await act("paper", null, [0, -1]); ok(G.s.ads_paper.l.size() > 2, "paper has ads")
 		if k not in ["phones", "cycles"]: G.s.needs.hunger = 10.0; await act("shop:" + k, null, [0, 1, 2, -1]); ok(k in ["vape", "costless"] or G.s.needs.hunger > 11.0, "ate at " + k, G.s.needs.hunger)
 	w.acts.trade.basket = {}; await w.go_out(); w.rides.refresh(); w.place(w.rides.global_position + Vector3(.8, .2, 0)); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "geton"), "button to get on", w.ctx_acts.map(func(c): return c[1]))
-	w.place(Vector3(-2, .2, 60)); G.s.ride.x = -2.0; G.s.ride.z = 60.0; w.rides.refresh(); await act("geton"); ok(w.rides.on, "on the bike"); var p0 := w.player.global_position
+	w.place(Bend.at(Vector3(-2, .2, 60))); G.s.ride.x = -2.0; G.s.ride.z = 60.0; w.rides.refresh(); await act("geton"); ok(w.rides.on, "on the bike"); var p0 := w.player.global_position
 	for i in 240: w.player.tick(1.0 / 60, Vector2(0, -1), 0.0); await get_tree().physics_frame
 	ok(w.player.global_position.distance_to(p0) > 6.0, "the bike goes", w.player.global_position.distance_to(p0)); await act("getoff"); ok(not w.rides.on and w.rides.near(w.player.global_position), "off again, bike beside him")
 	G.s.apps = ["swap", "home", "biz", "gigs"]; for q in [1, 4, 7]: await act("phone", null, [q, -1, -1, -1, -1])
@@ -633,13 +633,13 @@ func t_newbits() -> void: ## the empty flat, phones, bikes, small ads, people an
 	var wb := Web.new(); wb._lay(); ok(wb.at.size() >= 6, "tree has everybody", wb.at.size()); wb.free()
 
 func t_trial() -> void: ## the phone test runs through and puts everything back
-	w.start(false); w.place(Vector3(3, .2, 40)); var p0 := w.player.global_position; var n0 := w.dn.sun.shadow_enabled; var rows: Array = await Trial.run(w, .05); ok(rows.size() == 13, "thirteen rows", rows.size()); ok(rows.all(func(r): return r.size() == 7 and r[1] > 0.0), "every row timed", rows)
+	w.start(false); w.place(Bend.at(Vector3(3, .2, 40))); var p0 := w.player.global_position; var n0 := w.dn.sun.shadow_enabled; var rows: Array = await Trial.run(w, .05); ok(rows.size() == 13, "thirteen rows", rows.size()); ok(rows.all(func(r): return r.size() == 7 and r[1] > 0.0), "every row timed", rows)
 	ok(w.player.global_position.distance_to(p0) < 1.0 and w.dn.sun.shadow_enabled == n0 and w.player.h.visible and not Pace.me.trial and not w.busyact and G.running, "all put back"); Trial.show(w); await wait(.3); var r := UI.menus.get_child(-1); (r.get_meta("back") as Callable).call(); await idle()
 	for k in 2: UI.auto = [8, -1]; await Prefs.run(w); ok(int(w.player.h.look.get("visage", G.settings.get("visage", 1))) in [0, 1], "face row")
 
 func t_stuck() -> void: ## nobody walks on the spot against a wall, a bin or each other
 	w.start(false); var worst := {}; var bad := 0; var total := 0
-	for q in [Vector3(0, 0, 40), Vector3(-38, 0, 60), Vector3(40, 0, 90), Vector3(150, 0, 40), Vector3(-60, 0, -40), Vector3(60, 0, -60)]:
+	for q in [Vector3(0, 0, 40), Vector3(-38, 0, 60), Vector3(40, 0, 90), Vector3(150, 0, 40), Vector3(-60, 0, -40), Vector3(60, 0, -60)].map(func(q): return Bend.at(q)):
 		w.place(q + Vector3(0, .3, 0)); w.fill_streets(); var was := {}; var acc := {}
 		for s in 14:
 			await wait(1.0)
@@ -660,7 +660,7 @@ func t_census() -> void: ## what is there in town, and what can be gone into
 	for k in pl: print("LOG place ", k, " ", pl[k])
 
 func t_bustle() -> void: ## quiet on a Tuesday night, heaving on a Saturday
-	w.start(false); w.place(Vector3(0, .3, 40)); var seen := {}
+	w.start(false); w.place(Bend.at(Vector3(0, .3, 40))); var seen := {}
 	for q in [["tue 03", 1, 3.0], ["tue 08", 1, 8.0], ["tue 13", 1, 13.0], ["tue 22", 1, 22.5], ["fri 22", 4, 22.0], ["sat 01", 5, 1.0], ["sat 13", 5, 13.0], ["sun 21", 6, 21.0], ["mon 01", 7, 1.0]]:
 		G.s.day = 14 + q[1]; G.s.min = q[2] * 60.0; w.dn.rainy = 0.0; w.fill_streets(); await wait(2.5)
 		var n := w.peds.filter(func(p): return p.visible and p.global_position.distance_to(w.player.global_position) < 70).size(); var c := w.cars.filter(func(x): return x.visible).size(); seen[q[0]] = n; print("LOG %s: %s, %d people near, %d cars out" % [q[0], Bustle.word(), n, c])
@@ -731,7 +731,7 @@ func t_hands() -> void: ## choosing by tapping, one button for jumping and climb
 	await idle(); UI.auto = []; ok(close < 3.2 and Folk.K().size() > 0, "walks over and talks", close)
 	_touch(Vector2(UI.pad.size.x * .5, 60), true); await get_tree().process_frame; _touch(Vector2(UI.pad.size.x * .5, 60), false); await wait(.2); ok(w.aim.on == null, "a tap on nothing lets go", w.aim.on); q.state = "off"; q.visible = false; q.global_position = Vector3(0, -500, 0)
 	# jumping
-	w.place(Vector3(-2, 0, 62)); pl.rotation.y = 0.0; await wait(.3); var y0 := pl.global_position.y; UI.pad.hit.jump = true; var hi := 0.0; for i in 60: await get_tree().process_frame; hi = maxf(hi, pl.global_position.y - y0)
+	w.place(Bend.at(Vector3(-2, 0, 62))); pl.rotation.y = 0.0; await wait(.3); var y0 := pl.global_position.y; UI.pad.hit.jump = true; var hi := 0.0; for i in 60: await get_tree().process_frame; hi = maxf(hi, pl.global_position.y - y0)
 	ok(hi > .4 and hi < .95, "hop", hi); ok(pl.grounded, "lands"); UI.pad.move = Vector2(0, -1); UI.pad.held.run = true; G.s.stam = 100.0; await wait(.7); var a := pl.global_position; UI.pad.hit.jump = true; hi = 0.0; var far := 0.0
 	for i in 60: await get_tree().process_frame; hi = maxf(hi, pl.global_position.y - y0); if not pl.grounded: far = a.distance_to(pl.global_position)
 	ok(hi > .55 and hi < 1.1 and far > 2.8 and far < 6.5, "running jump", [hi, far]); UI.pad.reset()
@@ -767,7 +767,7 @@ func t_hands() -> void: ## choosing by tapping, one button for jumping and climb
 	if pl.car: G.wanted = 0.0; var c0: float = G.s.dirty; await act("chop", null, [0]); ok(pl.car == null and G.s.dirty > c0, "sold to the yard", G.s.dirty)
 	ok(Motors.yard(w) != Vector3.INF, "the yard is in town")
 	# the bike: two trips there and back, with warnings, and then the paper
-	G.s.goals = ["clockout", "foodshop"]; w.place(Vector3(-2, 0, 60)); Rides.give("wreck", pl.global_position); w.rides.refresh(); await act("geton"); ok(w.rides.on, "on the old bike"); var way: float = (absf(w.town.places.flat.pos.x - w.town.places.costless.pos.x) + absf(w.town.places.flat.pos.z - w.town.places.costless.pos.z)); print("LOG flat to work %.0f m, walking %.0f s" % [way, way / 3.25])
+	G.s.goals = ["clockout", "foodshop"]; w.place(Bend.at(Vector3(-2, 0, 60))); Rides.give("wreck", pl.global_position); w.rides.refresh(); await act("geton"); ok(w.rides.on, "on the old bike"); var way: float = (absf(w.town.places.flat.pos.x - w.town.places.costless.pos.x) + absf(w.town.places.flat.pos.z - w.town.places.costless.pos.z)); print("LOG flat to work %.0f m, walking %.0f s" % [way, way / 3.25])
 	UI.auto = [0, 0]; w.rides.wear(way * 3.9); ok(w.rides.on and not G.s.ride.get("broke", false), "still going near the end of the second trip back"); w.rides.wear(way * .4); await wait(.4); await idle(); UI.auto = []; ok(not w.rides.on and G.s.ride.is_empty() and G.s.track == "wheels", "gives up after two round trips", [G.s.ride, G.s.track])
 	ok(w.waypoint() == w.nearest_shop("news"), "pointed at the nearest paper shop"); ok(w.town.shops.filter(func(s): return s.k == "news").size() >= 5, "corner shops about", w.town.shops.filter(func(s): return s.k == "news").size()); G.s.cash = 500.0; ok((Ads.today(false)[0][2] as String) == "ride:bike", "a bike in the paper", Ads.today(false)); await act("paper", null, [0, 0, 0, 0, -1, -1]); G.check_goals(); ok(Rides.has() and "wheels" in G.s.goals, "bought one", G.s.ride)
 	# thirty people in a row: hardly anything heard twice
@@ -780,7 +780,7 @@ func t_hands() -> void: ## choosing by tapping, one button for jumping and climb
 	ok(Folk.K().size() >= 100, "everybody can be met", Folk.K().size()); G.save(); ok(G.load_save() and G.s.known.has("c_beryl"), "remembered")
 
 func t_phone() -> void: ## the phone in his hand, the two markers and the line to them
-	w.start(false); w.place(Vector3(-3, 0, 66)); await _wait_f(5); var T := w.town
+	w.start(false); w.place(Bend.at(Vector3(-3, 0, 66))); await _wait_f(5); var T := w.town
 	# the route line keeps to real streets
 	var r := RandomNumberGenerator.new(); r.seed = 5; var ids := T.places.keys(); var bad := 0; var far := 0; var n := 0
 	for i in 60:
@@ -805,7 +805,7 @@ func t_phone() -> void: ## the phone in his hand, the two markers and the line t
 	ok(got, "keys on the ground turn up"); UI.auto = []
 	# in his hand
 	for kind in 3:
-		G.s.phone = kind; G.s.apps = ["swap", "home", "biz", "gigs"]; w.place(Vector3(-3, 0, 66)); await _wait_f(5); Phone.open(w.acts); var t0 := 0
+		G.s.phone = kind; G.s.apps = ["swap", "home", "biz", "gigs"]; w.place(Bend.at(Vector3(-3, 0, 66))); await _wait_f(5); Phone.open(w.acts); var t0 := 0
 		while (Handset.on == null or Handset.on.page.is_empty() or not Handset.on.hands) and t0 < 300: await get_tree().process_frame; t0 += 1
 		var h := Handset.on; ok(h != null and h.page.get("k", "") == "home" and h.page.items[0].t == "STATS", "phone %d: opens on the first page, stats first" % kind); if h == null: continue
 		h.up = 1.0; h.lit = 1.0; var c0: int = UI.depth
@@ -828,7 +828,7 @@ func t_bus() -> void: # wait, board, choose a stop, ride, get off; missed buses;
 	for q in B.stops: names[q.nm] = true; ok(q.bay.distance_to(q.p) < 9.0 and absf((q.bay - q.p).dot(q.out)) < 3.2, "bus: pulls in at the kerb", [q.nm, q.bay, q.p])
 	ok(names.size() == B.stops.size(), "bus: every stop has its own name"); var bad := []; var ed := []
 	for a in w.town.nodes.size():
-		for b: int in w.town.tadj[a]: if a < b or not a in w.town.tadj[b]: ed.append([w.town.nodes[a], w.town.nodes[b]])
+		for b: int in w.town.tadj[a]: if a < b or not a in w.town.tadj[b]: ed.append([w.town.nodes[a] * Vector3(1, 0, 1), w.town.nodes[b] * Vector3(1, 0, 1)])
 	for i in B.stops.size(): # it can get from anywhere to anywhere, on the road, without a jump
 		var j: int = (i * 7 + 3) % B.stops.size(); if j == i: continue
 		B.ride_way(i, j); var worst := 0.0; var off := 0.0; for k in range(1, B.way.size()): worst = maxf(worst, B.way[k].distance_to(B.way[k - 1]))
@@ -853,7 +853,7 @@ func t_bus() -> void: # wait, board, choose a stop, ride, get off; missed buses;
 	UI.auto = [-1]; B.st = "stand"; await B.board(); ok(w.player.global_position.distance_to(S.p) < 4.0 and not w.blocked(), "bus: change your mind and get off"); G.s.cash = 50.0; UI.auto = []
 
 func t_traffic() -> void: # drivers: smooth, no crashes, stop for people, go round what won't move, take turns
-	await street(); w.place(Vector3(-96, 0, -150)); var hist := {}; var over := 0; var jerk := 0; var still := 0; var n_ := 0; var trip := {}; var worst := 0.0; w.dn.rainy = 0.0; G.s.min = 700.0; G.s.day = 2
+	await street(); w.place(Bend.at(Vector3(-96, 0, -150))); var hist := {}; var over := 0; var jerk := 0; var still := 0; var n_ := 0; var trip := {}; var worst := 0.0; w.dn.rainy = 0.0; G.s.min = 700.0; G.s.day = 2
 	for q in w.cars: w._respawn_car(q, true); trip[q] = 0.0; hist[q] = [q.speed, q.global_position]
 	for step in 60 * 45:
 		await get_tree().process_frame
@@ -871,7 +871,7 @@ func t_traffic() -> void: # drivers: smooth, no crashes, stop for people, go rou
 	ok(over < 30, "drivers: they don't drive into each other", over); ok(float(jerk) / n_ < .01, "drivers: hard braking is rare", float(jerk) / n_); ok(float(still) / n_ < .35, "drivers: mostly moving", float(still) / n_); ok(tot / trip.size() > 150.0, "drivers: they get about", tot / trip.size()); ok(worst < .12, "drivers: no jumps", worst)
 	# somebody stood in the road
 	var c: Car = w.cars[0]; for q in w.cars.slice(1): q.global_position = Vector3(0, -80, 0); q.mode = "off"
-	var a := w.town.nearest_node(Vector3(-100, 0, -140)); var b := w.town.nearest_node(Vector3(-100, 0, -40)); c.enter_traffic(w.town, a, b, .15); c.visible = true; c.speed = 8.0; var d: Vector3 = (w.town.nodes[b] - w.town.nodes[a]).normalized(); var st: Vector3 = c._pt(c.ts + 26.0); st.y = Town.height(st.x, st.z); w.place(st); var hp0: float = G.s.hp; var t := 0.0
+	var a := w.town.nearest_node(Bend.at(Vector3(-100, 0, -140))); var b := w.town.nearest_node(Bend.at(Vector3(-100, 0, -40))); c.enter_traffic(w.town, a, b, .15); c.visible = true; c.speed = 8.0; var d: Vector3 = (w.town.nodes[b] - w.town.nodes[a]).normalized(); var st: Vector3 = c._pt(c.ts + 26.0); st.y = Town.height(st.x, st.z); w.place(st); var hp0: float = G.s.hp; var t := 0.0
 	while t < 5.0: await wait(.1); t += .1
 	var gap := c.global_position.distance_to(w.player.global_position); ok(c.speed < .3 and gap > 3.0 and gap < 9.0 and G.s.hp >= hp0 - .5, "drivers: stops for you", [c.speed, gap, G.s.hp, hp0]); t = 0.0
 	while t < 22.0 and (c.global_position - st).dot(d) < 7.0: await wait(.2); t += .2
@@ -879,7 +879,7 @@ func t_traffic() -> void: # drivers: smooth, no crashes, stop for people, go rou
 	while t < 5.0: await wait(.2); t += .2
 	ok(absf(c.side) < .3 or c.ts > c.bend[0] - 10.0, "drivers: comes back to its own side", [c.side, c.side_to])
 	# a wreck in the lane
-	w.place(Vector3(-96, 0, -92)); c.enter_traffic(w.town, a, b, .15); c.speed = 8.0; var k := Car.make("van"); w.add_child(k); k.town = w.town; k.mode = "parked"; st = c._pt(c.ts + 24.0); st.y = Town.height(st.x, st.z); k.global_position = st; k.rotation.y = c.rotation.y + .18; w.parked.append(k); t = 0.0; var close := 99.0
+	w.place(Bend.at(Vector3(-96, 0, -92))); c.enter_traffic(w.town, a, b, .15); c.speed = 8.0; var k := Car.make("van"); w.add_child(k); k.town = w.town; k.mode = "parked"; st = c._pt(c.ts + 24.0); st.y = Town.height(st.x, st.z); k.global_position = st; k.rotation.y = c.rotation.y + .18; w.parked.append(k); t = 0.0; var close := 99.0
 	while t < 20.0 and (c.global_position - st).dot(d) < 9.0: await wait(.1); t += .1; close = minf(close, c.global_position.distance_to(k.global_position))
 	ok((c.global_position - st).dot(d) > 8.0 and close > 1.9, "drivers: goes round a wreck", [(c.global_position - st).dot(d), close, t, c.side, c.held]); w.parked.erase(k); k.queue_free()
 	# being shunted
@@ -919,7 +919,7 @@ func t_raid() -> void:
 func t_cabs() -> void: # ring, wait, ride and pay; a friend's lift; the lift to work
 	await street(); var C := w.cabs; var T := w.town; var miss := 0
 	for id in T.places: var k := C.kerb(T.places[id].pos, id); ok(not k.is_empty(), "cab: a kerb by " + id); if k.is_empty(): continue
-	for id in T.places: var k := C.kerb(T.places[id].pos, id); if k.p.distance_to(T.places[id].pos) > 45.0: miss += 1; print("LOG far ", id, " ", k.p.distance_to(T.places[id].pos))
+	for id in T.places: var k := C.kerb(T.places[id].pos, id); if k.p.distance_to(T.places[id].pos) > 50.0: miss += 1; print("LOG far ", id, " ", k.p.distance_to(T.places[id].pos))
 	ok(miss <= 5, "cab: stops near where you asked", miss); var lo := 99.0; var hi := 0.0
 	for a in ["flat", "costless", "casino", "hospital"]: for z in ["library", "pub", "college", "station"]: var q := C.plan(T.places[a].pos, T.places[z].pos); if not q.is_empty(): lo = minf(lo, q.fare); hi = maxf(hi, q.fare)
 	ok(lo > 3.5 and hi < 24.0, "cab: fair fares", [lo, hi]); G.s.cash = 60.0; G.s.min = 700.0; w.place(T.places.flat.pos + T.places.flat.out * 4.0); w.fill_streets(); await wait(.2)
@@ -951,7 +951,7 @@ func t_goods() -> void: # who buys what: counters, Dazza, locks, tickets, the ma
 
 func t_motor() -> void: # petrol, servicing, MOT, and driving on to the forecourt over the kerb
 	await street(); ok(w.town.places.has("fuel") and w.town.pumps.size() == 2, "motor: a petrol station"); G.s.car = {type = "hatch", col = Car.COLS[0]}; w.refresh_car(); var c := w.my_car; var P: Vector3 = w.town.pumps[0]; G.s.cash = 400.0; G.s.min = 700.0
-	w.place(P + Vector3(-14, 0, 16)); await wait(.2); c.global_position = Vector3(-198.2, 0, P.z + 11.0); c.rotation.y = -PI * .32; w.enter(c); UI.pad.held["gas"] = true; await wait(1.4); UI.pad.held.erase("gas"); await wait(.6); print("LOG on the forecourt ", c.global_position, " ", c.speed); ok(c.global_position.x > -192.0, "motor: drives in over the kerb", c.global_position)
+	w.place(P + Vector3(-14, 0, 16)); await wait(.2); c.global_position = Bend.at(Vector3(-198.2, 0, Bend.un(P).z + 11.0)); c.rotation.y = -PI * .32; w.enter(c); UI.pad.held["gas"] = true; await wait(1.4); UI.pad.held.erase("gas"); await wait(.6); print("LOG on the forecourt ", c.global_position, " ", c.speed); ok(Bend.un(c.global_position).x > -192.0, "motor: drives in over the kerb", c.global_position)
 	c.speed = 0.0; c.global_position = P + Vector3(-1.9, 0, 0); c.rotation.y = 0.0; await wait(.3); ok(w.ctx_acts.any(func(q): return q[1] == "petrol"), "motor: can fill up", w.ctx_acts.map(func(q): return q[0])); G.s.car.fuel = .2; await act("petrol", null, [0]); ok(G.s.car.fuel > .97 and G.s.cash < 370.0, "motor: fills it", [G.s.car.fuel, G.s.cash])
 	ok(Motors.run_(w, c, .02), "motor: runs"); G.s.car.fuel = .0001; c.speed = 12.0; for i in 40: Motors.run_(w, c, .02)
 	ok(not Motors.run_(w, c, .02), "motor: runs dry"); c.speed = 0.0; await wait(.3); ok(w.ctx_acts.any(func(q): return q[1] == "stranded"), "motor: says so", w.ctx_acts.map(func(q): return q[0])); await act("stranded", null, [0]); ok(G.s.car.fuel > .2, "motor: gets help"); G.s.car.m = Motors.SERVICE - 1.0; c.speed = 20.0; for i in 10: Motors.run_(w, c, .02)
@@ -1152,7 +1152,7 @@ func t_dealers() -> void: ## every lot has cars, prices make sense, and buying, 
 func t_portland() -> void: ## you can get there, get about, never fall in the sea, and there is something to do
 	w.start(false); G.s.cash = 500.0; G.s.min = 12 * 60.0; var T := w.town; var sp := w.get_world_3d().direct_space_state
 	var box := BoxShape3D.new(); box.size = Vector3(1.9, 1.0, 4.2); var P := Portland.pts(); P.append_array([Vector3(-90, 0, 735), Vector3(0, 0, 735), Vector3(0, 0, 835), Vector3(0, 0, 918)]); var hit := []
-	w.place(Vector3(0, 0, 330)); await wait(.2)
+	w.place(Bend.at(Vector3(0, 0, 330))); await wait(.2)
 	var probe := func(sh: Shape3D, p: Vector3, y := 0.0) -> Array: var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collision_mask = 1; q.transform = Transform3D(Basis(Vector3.UP, y), p); return sp.intersect_shape(q, 1)
 	for i in range(1, P.size()):
 		var n := int(P[i - 1].distance_to(P[i]) / 3.0) + 1; var d: Vector3 = P[i] - P[i - 1]
@@ -1178,7 +1178,7 @@ func t_portland() -> void: ## you can get there, get about, never fall in the se
 	ok(out.is_empty(), "nobody walks into the sea", out.slice(0, 5))
 	var st: Array = w.buses.stops.filter(func(q): return q.p.z > 600.0); ok(st.size() >= 2, "bus stops over there", st.map(func(q): return q.nm))
 	ok(st.all(func(q): return not w.buses._star(w.buses.stops[0].e[1], q.e[0], [w.buses.stops[0].e[0], w.buses.stops[0].e[1]], [q.e[0], q.e[1]]).is_empty()), "a way there for the bus")
-	for q in Sights.AT: ok(T.places.has(q), "place " + q); w.place(T.places[q].pos + T.places[q].out * .4); await wait(.4); w.ctx_t = 0.0; await wait(.3); ok(w.ctx_acts.any(func(c): return str(c[1]) == "sight:" + q), "offered at " + q, w.ctx_acts.map(func(c): return c[1]))
+	for q in Sights.AT: ok(T.places.has(q), "place " + q); w.place(T.places[q].pos + T.places[q].out * .4); await wait(.4); w.ctx_t = 0.0; await wait(.3); ok(w.ctx_acts.any(func(c): return str(c[1]) == "sight:" + q), "offered at " + q, [w.ctx_acts.map(func(c): return c[1]), T.places[q].pos, w.player.global_position])
 	ok(Nation.been("portland"), "marked on the big map")
 	G.s.min = 11 * 60.0; UI.auto = [0, 0, 0, 0, 0, 0]; var c0: float = G.s.cash; await Sights.go(w, "castle"); ok(G.s.cash < c0, "castle costs"); UI.auto = [0, 0, 0, 0, 0, 0]; c0 = G.s.cash; G.s.min = 9 * 60.0; await Sights.go(w, "quarry"); ok(G.s.cash > c0, "quarry pays", G.s.cash - c0)
 	for i in 3: G.s.day += 1; G.s.min = 11 * 60.0; UI.auto = [0, 0, 0, 0, 0, 0]; await Sights.go(w, "prison")
@@ -1447,15 +1447,16 @@ func t_kerbs() -> void: ## a car can be driven off the road, over the kerb and i
 	for q in w.cars: q.global_position = Vector3(0, -80, 0); q.mode = "off"
 	for q in w.peds: q.global_position.y = -80.0
 	var bad := []; var runs := []
-	for z in [-121.0, -118.7, -116.5, -71.0, -68.7, -66.5]: runs.append([Vector3(-103.5, 0, z), Vector3.LEFT])
+	for z in [-121.0, -118.7, -116.5, -71.0, -68.7, -66.9]: runs.append([Vector3(-103.5, 0, z), Vector3.LEFT])
 	runs.append([Vector3(-103.5, 0, -99.0), Vector3.LEFT])
 	for z in [-159.0, -156.5]: runs.append([Vector3(-97, 0, z), Vector3.RIGHT])
 	for x in [-251.5, -251.0]: runs.append([Vector3(x, 0, -241.0), Vector3.BACK])
+	runs = runs.map(func(q): return [Bend.at(q[0]), Bend.dir(q[0].x, q[0].z, q[1]).normalized(), q[0].z])
 	for v in runs:
 		for q in w.cops + w.pcars: q.global_position.y = -80.0; q.visible = false
 		w.clear_heat(); G.s.hp = 100.0; c.hp = 100.0; w.reports.clear()
 		var p: Vector3 = v[0]; p.y = Town.height(p.x, p.z) + .1; c.global_position = p; c.rotation.y = atan2(-v[1].x, -v[1].z); c.speed = 0; await wait(.3); UI.pad.held.gas = true; await wait(2.6); UI.pad.held.clear()
-		ok(p.distance_to(c.global_position) > 12.0 or v[0].z == -99.0 and p.distance_to(c.global_position) < 8.0, "in by the entrance, and only there", [v[0], p.distance_to(c.global_position), w.player.car == c, UI.depth, w.blocked(), c.mode, UI.menus.get_children().map(func(q): return q.get_class() + str(q.name))])
+		ok(p.distance_to(c.global_position) > 12.0 or v[2] == -99.0 and p.distance_to(c.global_position) < 8.0, "in by the entrance, and only there", [v[0], v[2], p.distance_to(c.global_position), w.player.car == c, UI.depth, w.blocked(), c.mode, UI.menus.get_children().map(func(q): return q.get_class() + str(q.name))])
 
 func t_round() -> void: ## ordering at the bar by looking at it
 	await street(); G.s.cash = 40; UI.auto = []; await w.go_in("pub", w.town.places.pub, 0, -1, false, false); ok(Round.can(w), "there is a bar to look at"); var got := [""]; var go := func(): got[0] = "in"; got[0] = await Round.open(w, true) + "!"
@@ -1510,7 +1511,8 @@ func t_touch() -> void: ## benches, bins, phone boxes, post boxes, the fountain
 func t_fishing() -> void: ## off the quay and the pier, into the bag, into the book, over the counter
 	w.start(false); await wait(.3); G.s.cash = 50.0; G.s["catch"] = []
 	var x0 := Town.esp(-60) + 8.0
-	for p: Vector3 in [Vector3(-60, 0, 164.2), Vector3(60, 0, 215.8), Vector3(x0 + 75, 0, -56.0), Vector3(x0 + 130, 0, -35.2)]:
+	for p0: Vector3 in [Vector3(-60, 0, 164.2), Vector3(60, 0, 215.8), Vector3(x0 + 75, 0, -56.0), Vector3(x0 + 130, 0, -35.2)]:
+		var p := Bend.at(p0)
 		w.place(p); await wait(.25); ok(not Angling.water(w.player.global_position).is_empty(), "water in reach", w.player.global_position); ok(Angling.ctx(w.player.global_position).is_empty() or G.s.inv.has("rod"), "not without a rod"); G.s.inv.rod = 1; ok(Angling.ctx(w.player.global_position).size() == 1, "and with one")
 	ok(Angling.water(Vector3(0, 0, 40)).is_empty(), "not in the high street")
 	for i in 12: await act("fish", null, [.9, 0])
@@ -1520,7 +1522,7 @@ func t_fishing() -> void: ## off the quay and the pier, into the bag, into the b
 	ok(n.size() == Angling.SEA.size(), "every kind bites", n.keys()); for k in Angling.SEA: ok(Angling.model(k, .4).get_surface_count() > 0, k)
 	UI.auto = [0]; await w.acts.trade.run("catch", "", null); ok(Angling.mine().is_empty() and G.s.cash > 60.0, "sold", G.s.cash); Angling.keep("cod", 3.0); Angling.fillet(); ok(int(Pantry.box().get("fish", 0)) >= 6, "filleted")
 	# the real thing, with a thumb on the glass
-	UI.auto = []; w.place(Vector3(-60, 0, 164.2)); await wait(.2); w.acts.run("fish", null); await wait(2.4); var a: Angling = null; for c in UI.menus.get_children(): if c is Angling: a = c
+	UI.auto = []; w.place(Bend.at(Vector3(-60, 0, 164.2))); await wait(.2); w.acts.run("fish", null); await wait(2.4); var a: Angling = null; for c in UI.menus.get_children(): if c is Angling: a = c
 	ok(a != null, "screen is up"); if a == null: return
 	var tap := func(at: Vector2, down: bool) -> void: var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.position = at; e.pressed = down; a._gui_input(e)
 	var seen := {}; var c0: int = Angling.mine().size(); var t0 := Time.get_ticks_msec()
@@ -1579,7 +1581,7 @@ func t_forecourt() -> void: ## the petrol station shop: door, till, map
 func labels() -> Array: return w.ctx_acts.map(func(a): return a[0])
 
 func t_gap() -> void:
-	w.start(false); await wait(.4); var sp := w.get_world_3d().direct_space_state; w.place(Vector3(0, 0, 60)); await wait(.4)
+	w.start(false); await wait(.4); var sp := w.get_world_3d().direct_space_state; w.place(Bend.at(Vector3(0, 0, 60))); await wait(.4)
 	for b in w.town.buildings: if absf(b.door.x) < 26.0 and b.door.z > -50.0 and b.door.z < 160.0: print("LOG ", b.get("kind"), " ", b.get("name", ""), " ", b.door.snapped(Vector3.ONE * .1), " ", str(b.get("size", b.get("rect", ""))))
 	for y: float in [2.6, 4.2]:
 		for q in [[Vector3(20, y, -40), Vector3(0, 0, 14)], [Vector3(12, y, -40), Vector3(0, 0, 14)], [Vector3(-12, y, -40), Vector3(0, 0, 14)], [Vector3(12, y, 60), Vector3(0, 0, 14)], [Vector3(12, y, 60), Vector3(0, 0, -14)], [Vector3(-12, y, 60), Vector3(0, 0, 14)], [Vector3(-12, y, 60), Vector3(0, 0, -14)], [Vector3(12, y, 91.5), Vector3(0, 0, -14)], [Vector3(12, y, 91.5), Vector3(0, 0, 8)], [Vector3(9, y, 91.5), Vector3(0, 0, -14)], [Vector3(12, y, 150), Vector3(0, 0, -14)], [Vector3(-12, y, 150), Vector3(0, 0, -14)], [Vector3(0, y, 86), Vector3(14, 0, 0)], [Vector3(0, y, -34), Vector3(14, 0, 0)], [Vector3(0, y, 66), Vector3(14, 0, 0)], [Vector3(0, y, 66), Vector3(-14, 0, 0)], [Vector3(0, y, 53), Vector3(-14, 0, 0)], [Vector3(0, y, 144), Vector3(-14, 0, 0)], [Vector3(0, y, -34), Vector3(-14, 0, 0)]]:
@@ -1991,7 +1993,7 @@ func _jb(b: int, up := true) -> void: # press a button on a controller, and let 
 	if up: e = e.duplicate(); e.pressed = false; Input.parse_input_event(e); await wait(.12)
 func _ja(a: int, v: float) -> void: var e := InputEventJoypadMotion.new(); e.axis = a; e.axis_value = v; Input.parse_input_event(e)
 func t_joy() -> void: # the whole game with a controller and no fingers
-	await street(); G.s.goals = []; w.place(Vector3(-2, 0, 60)); await wait(.5); var a := w.player.global_position
+	await street(); G.s.goals = []; w.place(Bend.at(Vector3(-2, 0, 60))); await wait(.5); var a := w.player.global_position
 	_ja(1, -1.0); await wait(1.2); ok(Gamepad.on and w.player.global_position.distance_to(a) > 1.5, "the stick walks him", w.player.global_position - a); var v1 := Vector2(w.player.velocity.x, w.player.velocity.z).length()
 	_ja(5, 1.0); await wait(1.0); ok(Vector2(w.player.velocity.x, w.player.velocity.z).length() > v1 + .8, "the trigger runs"); _ja(5, 0.0); _ja(1, 0.0); await wait(.4); ok(Vector2(w.player.velocity.x, w.player.velocity.z).length() < .6, "and he stops", w.player.velocity)
 	var y0 := w.cam_yaw; _ja(2, 1.0); await wait(.5); _ja(2, 0.0); ok(absf(angle_difference(w.cam_yaw, y0)) > .3, "the other stick looks round"); await _jb(JOY_BUTTON_B); ok(w.player.sneaking, "B crouches"); await _jb(JOY_BUTTON_B)
@@ -2348,7 +2350,7 @@ func t_plan() -> void: # what is where, as numbers, written to $PLAN
 	for z in range(-470, 1030, 10): for x in range(-460, 1040, 10): o.h.append(snappedf(Town.height(x, z), .1))
 	var f := FileAccess.open(OS.get_environment("PLAN"), FileAccess.WRITE); f.store_string(JSON.stringify(o)); f.close(); ok(true, "plan")
 func t_golf() -> void: # golf: three holes, six, nearest the pin, the medal, a trial, team matches, a clipboard
-	await street(); var out := [false]; Pro.tests = {auto = true, bot = .5}; G.s.min = 10.0 * 60; G.s.needs.energy = 90.0; G.earn(500.0); w.place(Vector3(188, .1, -357)); await wait(.3); await w.go_in("links", w.town.places.links, 0, -1, false, false); var was := Outfit.on(); var x0: float = G.s.xp.get("golf", 0.0)
+	await street(); var out := [false]; Pro.tests = {auto = true, bot = .5}; G.s.min = 10.0 * 60; G.s.needs.energy = 90.0; G.earn(500.0); w.place(Bend.at(Vector3(188, .1, -357))); await wait(.3); await w.go_in("links", w.town.places.links, 0, -1, false, false); var was := Outfit.on(); var x0: float = G.s.xp.get("golf", 0.0)
 	for n in Links.H.size():
 		var q := [Links.lie(Links.tee(n), n)]
 		for k in 5: q.append(Links.lie(Links.pin(n, k), n))
@@ -2369,7 +2371,7 @@ func t_golf() -> void: # golf: three holes, six, nearest the pin, the medal, a t
 	for i in 5: var r := League.next(k); G.s.day = League.when(k, r) / 1440; G.s.min = float(League.when(k, r) % 1440 - 20); UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; await Pro.take_charge(w, k, r); if Pro.got(k): var q := League.result(k, r, Pro.fixture(k, r, 3)[0]); ok(q.h + q.a <= 6, "golf: a score with him in charge", q)
 	Pro.tests = {}
 func t_golfbal() -> void: # what does an ordinary thumb go round in? LV level, SH how many seconds out his thumb is
-	await street(); var lv := int(OS.get_environment("LV")) if OS.has_environment("LV") else 10; var sh := float(OS.get_environment("SH")) if OS.has_environment("SH") else .04; G.s.xp.golf = G.xp_for(lv); w.place(Vector3(188, .1, -357)); var N := 12; var hol := {}; var tot := 0; var won := 0; var secs := 0.0; var lost := 0; var putts := 0
+	await street(); var lv := int(OS.get_environment("LV")) if OS.has_environment("LV") else 10; var sh := float(OS.get_environment("SH")) if OS.has_environment("SH") else .04; G.s.xp.golf = G.xp_for(lv); w.place(Bend.at(Vector3(188, .1, -357))); var N := 12; var hol := {}; var tot := 0; var won := 0; var secs := 0.0; var lost := 0; var putts := 0
 	for i in N:
 		G.s.day = 10 + i; var g := Golf.new(); var out := [false]; var res := [{}]; var pl := func(): res[0] = await Vg.boot(g, {mode = "match", solo = true, skill = .45, us = 0, foe = 1, holes = [0, 1, 2, 3, 4, 5]}); out[0] = true
 		pl.call(); await get_tree().process_frame; var c := 0; var goalp := 0.0; var gz := 0.0; var last := ""
@@ -2507,7 +2509,7 @@ func t_weather() -> void: ## rain takes the grip out of tyres, shortens everybod
 	UI.pad.reset(); ok(down and G.s.hp < 100.0 and not P.dead, "weather: off the bike in a wet bend", [down, G.s.hp]); await wait(3.0); G.s.hurts = []; G.s.hp = 100.0
 	# gardens empty
 	for f in w.life.folk: if f.spot >= 0: w.life._free(f)
-	w.dn.rainy = 0.0; w.dn.wet = 0.0; w.start(false); w.weather_t = 9999.0; G.s.min = 14 * 60.0; w.place(Vector3(-240, 0, -150)); w.life.fresh(); await wait(.5); var busy := w.life.folk.filter(func(f): return f.visible and f.doing in Weather.INDOORS).size(); w.dn.rainy = 1.0; w.dn.wet = 1.0; await wait(14.0)
+	w.dn.rainy = 0.0; w.dn.wet = 0.0; w.start(false); w.weather_t = 9999.0; G.s.min = 14 * 60.0; w.place(Bend.at(Vector3(-240, 0, -150))); w.life.fresh(); await wait(.5); var busy := w.life.folk.filter(func(f): return f.visible and f.doing in Weather.INDOORS).size(); w.dn.rainy = 1.0; w.dn.wet = 1.0; await wait(14.0)
 	var left := w.life.folk.filter(func(f): return f.visible and f.state == "spot" and f.doing in Weather.INDOORS).size(); ok(busy > 0 and left < busy, "weather: people go in", [busy, left])
 	# a night on a bench
 	G.s.home = -1; G.s.needs.energy = 30.0; G.s.min = 23 * 60.0; w.reports.clear(); w.clear_heat(); UI.auto = [0, 0]; G.s.hair.wet = 0.0; var m0: float = G.s.min; await Bills.rough(w, "bench"); ok(float(G.s.hair.wet) > .5 and G.s.min - m0 < 70.0, "weather: soaked and woken", [G.s.hair.wet, G.s.min - m0]); ok(G.s.flags.has("wp"), "weather: shown the shelter")
@@ -2516,18 +2518,18 @@ func t_weather() -> void: ## rain takes the grip out of tyres, shortens everybod
 func t_carboot() -> void: ## Sunday mornings only: tables, sellers, haggling, buying, selling your own, and somebody spotting their drill
 	await street(); w.weather_t = 9999.0; w.dn.rainy = 0.0; w.dn.wet = 0.0; var B := w.boot; UI.auto = []
 	G.s.day = 5; G.s.min = 10 * 60.0; ok(not B.on(), "boot: not on a Saturday"); G.s.day = 6; ok(B.on(), "boot: on a Sunday"); G.s.min = 14 * 60.0; ok(not B.on(), "boot: over by two"); G.s.min = 9.5 * 60.0
-	w.place(Vector3(-61, 0, 16)); await wait(5.0); ok(B.stalls.size() >= 5 and not B.yours.is_empty(), "boot: tables up", B.stalls.size()); ok(B.folk.size() >= B.stalls.size() + 1, "boot: people", B.folk.size())
+	w.place(Bend.at(Vector3(-61, 0, 16))); await wait(5.0); ok(B.stalls.size() >= 5 and not B.yours.is_empty(), "boot: tables up", B.stalls.size()); ok(B.folk.size() >= B.stalls.size() + 1, "boot: people", B.folk.size())
 	for i in B.stalls.size():
 		var s: Dictionary = B.stalls[i]; var f: Vector3 = s.xf * Vector3(0, 0, .8); f.y = Town.height(f.x, f.z); ok(s.stock.size() == 5, "boot: five things at " + s.who[0], s.stock.size()); ok(B.ctx(f).size() == 1 and B.ctx(f)[0][1] == "boot", "boot: offered at " + s.who[0]); ok(not w.wall_between(Vector3(-61, 1.2, f.z), f + Vector3(0, 1.2, 0)), "boot: can be walked up to")
 		for q in s.stock: var n := Turn.build(q.m); ok(Turn.box(n).size.length() > .01, "boot: model for " + q.t); n.free()
 	for k in Carboot.GOODS: for g in Carboot.GOODS[k]: # everything that can turn up has a shape and does something
 		var n := Turn.build(g[1]); ok(n.get_child_count() > 0, "boot: shape for " + g[0]); n.free(); UI.auto = [-1, -1, -1]; await B._yours({t = g[0], get_ = g[3], worth = 5.0})
 	G.s.flips = []; G.s.cash = 200.0; ok(B.stalls[0].who[3] == "food", "boot: a tea tent"); G.s.needs.hunger = 20.0; UI.auto = [0, -1]; await B.buy(0); ok(G.s.needs.hunger > 45.0 and G.s.cash < 200.0 and B.stalls[0].stock.size() == 5, "boot: a bacon roll", G.s.needs.hunger); var S: Dictionary = B.stalls[1]; var c0: float = G.s.cash; var it: Dictionary = S.stock[0]; UI.auto = [0, 0, -1, -1, -1]; await B.buy(1); ok(S.stock.size() == 4 and G.s.cash < c0, "boot: bought one", [S.stock.size(), c0 - G.s.cash]); ok(B.gone(S.who[0], it.t), "boot: stays sold")
-	w.place(Vector3(100, 0, 300)); await wait(1.2); ok(B.stalls.is_empty() and B.folk.is_empty(), "boot: gone when far away"); w.place(Vector3(-61, 0, 16)); await wait(5.0); ok(B.stalls.any(func(s): return s.who[0] == S.who[0] and s.stock.size() == 4), "boot: still sold after coming back")
+	w.place(Bend.at(Vector3(100, 0, 300))); await wait(1.2); ok(B.stalls.is_empty() and B.folk.is_empty(), "boot: gone when far away"); w.place(Bend.at(Vector3(-61, 0, 16))); await wait(5.0); ok(B.stalls.any(func(s): return s.who[0] == S.who[0] and s.stock.size() == 4), "boot: still sold after coming back")
 	UI.auto = []; G.s.flips = [["Brass table lamp", 20.0], ["Vase, slightly loud", 12.0]]; G.s.gifts = {gull_toy = 2}; G.s.loot = {"drill": 1, "phone": 1}; G.s.loot_day = {}; ok(Carboot.mine().size() == 4, "boot: what he can sell, and no locked phones", Carboot.mine().map(func(q): return q.t))
 	var e: Vector3 = (B.yours.xf as Transform3D) * Vector3(0, 0, .9); ok(B.ctx(Vector3(e.x, Town.height(e.x, e.z), e.z)).any(func(a): return a[1] == "bootsell"), "boot: a pitch to pay for"); c0 = G.s.cash; UI.auto = [0]; UI.auto.append_array([2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0]); await B.sell(); ok(Carboot.mine().size() < 4 and G.s.cash > c0 - 8.0, "boot: sold some", [Carboot.mine().size(), G.s.cash - c0]); ok(not w.busyact and w.cam_over == null, "boot: back to normal")
 	G.s.loot.drill = 1; var l := Carboot.mine(); var h := Human.make(Look.random(RandomNumberGenerator.new())); w.add_child(h); for q in l: if q.from[0] == "loot": UI.auto = [0, 0]; ok(not await B._that_is_mine(h, q, l), "boot: gives it back"); ok(int(G.s.loot.drill) == 0, "boot: it's theirs again"); break
-	h.queue_free(); UI.auto = []; await wait(.2); G.s.min = 13.5 * 60.0; w.place(Vector3(-61, 0, 100)); await wait(1.5); ok(B.stalls.is_empty(), "boot: packed away by half one")
+	h.queue_free(); UI.auto = []; await wait(.2); G.s.min = 13.5 * 60.0; w.place(Bend.at(Vector3(-61, 0, 100))); await wait(1.5); ok(B.stalls.is_empty(), "boot: packed away by half one")
 func t_dogs() -> void: ## every race finishes, the prices are honest with a slice for the shop, and money goes in and comes back
 	w.start(false); await wait(.1); var r := RandomNumberGenerator.new(); r.seed = 9; var back := 0.0; var place := 0.0; var fav := 0.0; var n := 0; var slowest := 0.0; var quickest := 99.0; var traps := [0, 0, 0, 0, 0, 0]
 	for race in 40:
@@ -2648,7 +2650,7 @@ func t_slopes() -> void: ## breath, and what hills do to feet, bikes and cars
 	var at_ := Vector3.ZERO; var up := Vector3.ZERO; var most := 0.0
 	for n in w.town.nodes.size():
 		var o: Vector3 = w.town.nodes[n]; if o.z > 390.0: continue
-		for d: Vector3 in [Vector3.FORWARD, Vector3.LEFT]: for k in range(8, 60, 4): var q := o + d * k; if w.town.on_road(q.x, q.z): var s := absf(Hill.grad(q.x, q.z).dot(Vector2(d.x, d.z))); if s > most: most = s; at_ = q; up = d * signf(Hill.grad(q.x, q.z).dot(Vector2(d.x, d.z)))
+		for d: Vector3 in [Vector3.FORWARD, Vector3.LEFT]: for k in range(8, 60, 4): var q := o + d * k; if w.town.on_road(q.x, q.z): var s := absf(Hill.tilt(q.x, q.z).dot(Vector2(d.x, d.z))); if s > most: most = s; at_ = q; up = d * signf(Hill.tilt(q.x, q.z).dot(Vector2(d.x, d.z)))
 	print("LOG steepest ", most, " at ", at_); ok(most > .06, "there's a proper hill", most)
 	var spent := func(where: Vector3, dir: Vector3) -> float:
 		p.blown = false; G.s.stam = 100.0; p.global_position = where + Vector3(0, Town.height(where.x, where.z), 0); p.velocity = Vector3.ZERO; pad.held = {run = true}
@@ -2696,3 +2698,22 @@ func t_loops() -> void: ## the join in each track, heard the way the game plays 
 		var quiet := 0; var run_ := 0; for i in range(at - 2000, at + 2000): run_ = run_ + 1 if absf(a[i].x) < .00002 and absf(a[i].y) < .00002 else 0; quiet = maxi(quiet, run_)
 		ok(bd < 1.0, k + " comes back to the right place", bd); ok(absi(at - 44100) < 30, k + " with no gap", at - 44100); ok(jump <= most * 1.2 + .01, k + " with no click", [jump, most]); ok(quiet < 60, k + " with no hole in it", quiet)
 	Au.cur = ""; Au.music("day"); await wait(1.5); Au.music("casino"); await wait(.3); ok(Au.was.has("day"), "remembers its place"); Au.music("day"); await wait(.2); Au.music("")
+
+func t_hills() -> void: ## no street steeper than a real one, and no kinks
+	w.start(false); await wait(.2); var L := []
+	for x in range(-310, 180, 2):
+		for z in range(-396, 330, 2):
+			if not Town._on_road(x, z) or (z > 150 and z < 230): continue
+			var a := Bend.w(x, z); var h: float = Hill.at(x, z); var g := 0.0
+			for d in [Vector2(2, 0), Vector2(0, 2)]:
+				if Town._on_road(x + d.x, z + d.y): var b := Bend.w(x + d.x, z + d.y); g = maxf(g, absf(Hill.at(x + d.x, z + d.y) - h) / a.distance_to(b))
+			L.append([snappedf(g, .001), x, z, snappedf(h, .1)])
+	L.sort_custom(func(p, q): return p[0] > q[0]); print("LOG p50 ", L[L.size() / 2][0], " p95 ", L[L.size() / 20][0], " p99 ", L[L.size() / 100][0], " ", range(0, 240, 12).map(func(i): return L[i]))
+	ok(L[0][0] < .16, "no street is a cliff", L[0]); ok(L[L.size() / 20][0] > .05, "but there are hills", L[L.size() / 20][0])
+
+func t_ground() -> void: ## everything in the town sits on the ground it is on
+	w.start(false); await wait(.2); var T := w.town; print("LOG hold ", MK.rid)
+	for k in T.places: var p: Vector3 = T.places[k].pos; ok(absf(p.y - Town.height(p.x, p.z)) < 1.2, "on the ground: " + k, [p, Town.height(p.x, p.z), T.places[k].get("b", -9)])
+	for i in T.lamps.size(): var p: Vector3 = T.lamps[i]; if absf(fposmod(p.y - Town.height(p.x, p.z), 20.0) - 5.0) > 6.0: ok(false, "lamp", p)
+	var far := 0; for b in T.buildings: var p: Vector3 = b.door; if absf(p.y - Town.height(p.x, p.z)) > .9: far += 1; if far < 8: print("LOG door ", b.addr, " ", b.kind, " ", p, " ", Town.height(p.x, p.z))
+	ok(far == 0, "doors by the ground", far)

@@ -7,12 +7,13 @@ global uniform vec3 sunward;
 varying vec3 w;
 uniform vec3 tint : source_color = vec3(0.6, 0.8, 0.9);
 uniform float tint_amt = 0.0;
+uniform float coast[128]; // where the front is, every seven metres down the bay
 float h21(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float ns(vec2 p) { vec2 i = floor(p); vec2 f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 void vertex() { w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 q = w.xz; float t = TIME; float dist = length(CAMERA_POSITION_WORLD - w); float px = max(fwidth(q.x), fwidth(q.y));
-	float shore = q.x - (180.0 + 0.00035 * (q.y + 60.0) * (q.y + 60.0) + 52.0);
+	float shore = q.x - 52.0; { float k = clamp((q.y + 640.0) / 7.0, 0.0, 126.0); int i = int(k); shore -= mix(coast[i], coast[i + 1], k - float(i)); }
 	float slow = ns(q * vec2(0.035, 0.022) + vec2(-t * 0.03, t * 0.01)); float swell = ns(q * vec2(0.11, 0.06) + vec2(-t * 0.14, t * 0.03) + slow * 2.0);
 	vec3 deep = mix(vec3(0.035, 0.215, 0.320), vec3(0.008, 0.016, 0.055), night);
 	vec3 lite = mix(vec3(0.075, 0.450, 0.520), vec3(0.018, 0.045, 0.13), night);

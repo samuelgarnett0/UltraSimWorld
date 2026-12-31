@@ -29,7 +29,7 @@ func _load() -> void:
 		var r := Rect2()
 		for kk in Viewings.AREAS: if Viewings.AREAS[kk] == a: r = w.town.lots[kk] if r.size == Vector2.ZERO else r.merge(w.town.lots[kk])
 		if r.size == Vector2.ZERO: areas[a].mid = _mean(a); areas[a].rects = []
-		else: areas[a].mid = r.get_center(); areas[a].rects = Viewings.AREAS.keys().filter(func(q): return Viewings.AREAS[q] == a).map(func(q): return (w.town.lots[q] as Rect2).grow(3.6))
+		else: areas[a].mid = Bend.w(r.get_center().x, r.get_center().y); areas[a].rects = Viewings.AREAS.keys().filter(func(q): return Viewings.AREAS[q] == a).map(func(q): return (w.town.lots[q] as Rect2).grow(3.6))
 func _mean(a: String) -> Vector2:
 	var q := L.filter(func(b): return b.area == a); var m := Vector2.ZERO
 	for b in q: m += Vector2(b.pos.x, b.pos.z) / q.size()

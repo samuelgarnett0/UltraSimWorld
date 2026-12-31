@@ -34,7 +34,7 @@ static func at(w: World, k: String) -> Vector3:
 	match k:
 		"": return Vector3.INF
 		"dazza": return w.dazza.global_position if w.dazza else w.town.places.flat.pos
-		"boot": return Vector3(-61, 0, 16)
+		"boot": return Bend.at(Vector3(-61, 0, 16))
 		"fixer": return w.fixer.spot() if Fixer.out_now() else Vector3.INF
 		"yard": return Motors.yard(w)
 	if w.town.places.has(k): return w.town.places[k].pos

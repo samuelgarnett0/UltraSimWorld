@@ -117,7 +117,7 @@ const LONG := 60.0
 func _look() -> void:
 	var x: Transform3D = q[1]; eye = x * Vector3(0, 1.54, -.62); var f := -x.basis.z.normalized(); base = atan2(-f.x, -f.z); w.player.visible = false; Au.play("till", 1.3, -8)
 	var add := func(nm: String, p: Vector3) -> void: marks.append([nm, p])
-	var px := Town.esp(-60); add.call("The end of the pier", Vector3(px + 172, 2.5, -60)); add.call("The pier lamps", Vector3(px + 70, 3.6, -60))
+	var px := Town.esp(-60); add.call("The end of the pier", Bend.at(Vector3(px + 172, 2.5, -60))); add.call("The pier lamps", Bend.at(Vector3(px + 70, 3.6, -60)))
 	for k in Touch.at: for e in Touch.at[k]: if e[0] == "slide": add.call("The helter skelter", e[1].origin + Vector3(0, 6, 0))
 	for b in w.town.boats if "boats" in w.town else []: add.call("A yacht at anchor", b)
 	w.cam.global_position = eye

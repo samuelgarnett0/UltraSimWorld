@@ -320,8 +320,8 @@ func _full(c: Control) -> void:
 # ------------------------------------------------------------ off the course
 static func play(world: World, op: Dictionary) -> Dictionary:
 	var was := Outfit.on(); if world.inside != null: await world.go_out()
-	Outfit.put("golf"); world.place(Vector3(188.0, .1, -357.0)); world.player.visible = false; var r: Dictionary = await Vg.boot(Golf.new(), op.merged(Pro.tests, true))
-	Outfit.put(was if was != "golf" else "own"); world.place(Vector3(188.0, .1, -357.0)); world.player.visible = true; world.player.rotation.y = PI; world.cam_yaw = PI; return r
+	Outfit.put("golf"); world.place(Bend.at(Vector3(188.0, .1, -357.0))); world.player.visible = false; var r: Dictionary = await Vg.boot(Golf.new(), op.merged(Pro.tests, true))
+	Outfit.put(was if was != "golf" else "own"); world.place(Bend.at(Vector3(188.0, .1, -357.0))); world.player.visible = true; world.player.rotation.y = PI; world.cam_yaw = PI; return r
 static func booked(world: World, hs: Array, title: String) -> Dictionary: ## your own card, and what it does to your handicap
 	var r := await play(world, {mode = "round", holes = hs}); if r.get("quit", false): return r
 	var g := st(); g.rounds = int(g.rounds) + 1; var d: float = r.strokes - r.par; var was: float = g.hc; g.hc = clampf(lerpf(was, d * 18.0 / hs.size(), .22 if hs.size() > 3 else .12), -4.0, 36.0); if hs.size() == 6: g.best = mini(int(g.best), int(r.strokes))

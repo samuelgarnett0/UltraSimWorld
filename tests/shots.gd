@@ -28,9 +28,9 @@ func street(w: World, k := "costless", back := 9.0) -> void:
 	w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = atan2(p.out.x, p.out.z); w.player.rotation.y = w.cam_yaw; for i in 40: await get_tree().process_frame
 func s_foot(w: World) -> void: await street(w)
 func s_target(w: World) -> void: # the reference picture: St. Mary Street, a quarter past five
-	w.start(false); w.place(Vector3(-2.5, 0, 79.8)); w.cam_yaw = PI; w.cam_pitch = 0.0; w.player.rotation.y = PI; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45; G.s.flags.onshift = 4; G.s.track = "clockout"; for i in 60: await get_tree().process_frame
+	w.start(false); w.place(Bend.at(Vector3(-2.5, 0, 79.8))); w.cam_yaw = PI; w.cam_pitch = 0.0; w.player.rotation.y = PI; G.s.day = 4; G.s.min = 17.25 * 60; G.s.cash = 8.45; G.s.flags.onshift = 4; G.s.track = "clockout"; for i in 60: await get_tree().process_frame
 func s_peds(w: World) -> void: # a row of townsfolk in daylight
-	w.start(false); w.place(Vector3(2.2, 0, 70)); G.s.min = 17.0 * 60; w.cam_yaw = PI; UI.hud.visible = false; await get_tree().process_frame
+	w.start(false); w.place(Bend.at(Vector3(2.2, 0, 70))); G.s.min = 17.0 * 60; w.cam_yaw = PI; UI.hud.visible = false; await get_tree().process_frame
 	var r := RandomNumberGenerator.new(); r.seed = int(OS.get_environment("SEED"))
 	for i in w.peds.size():
 		var p: Ped = w.peds[i]; if i < 14: var l := Look.fresh(r); if OS.has_environment("BAG"): l.bag = Bags.KINDS[(i + int(OS.get_environment("BAG"))) % 6]; p.h.build(l)
@@ -75,7 +75,7 @@ func s_deco(w: World) -> void:
 	w.acts.run("decorate", null); for i in 60: await get_tree().process_frame
 func s_talk(w: World) -> void: await street(w, "flat", 9); w.acts.friend("dazza", w.dazza); for i in 90: await get_tree().process_frame
 func s_car(w: World) -> void:
-	await street(w); var c := Car.make(OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "sport"); w.add_child(c); c.town = w.town; var a := w.town.nearest_node(Vector3(180, 0, 60)); c.enter_traffic(w.town, a, w.town.adj[a][0], .1); w.enter(c)
+	await street(w); var c := Car.make(OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "sport"); w.add_child(c); c.town = w.town; var a := w.town.nearest_node(Bend.at(Vector3(180, 0, 60))); c.enter_traffic(w.town, a, w.town.adj[a][0], .1); w.enter(c)
 	for i in 60: UI.pad.held.gas = true; await get_tree().process_frame
 func s_fight(w: World) -> void:
 	await street(w); for i in 2: var q: Ped = w.peds[i]; q.global_position = w.player.global_position + Vector3(-.6 + i * 1.6, 0, -1.2 - i); q.state = "fight"; q.visible = true; q.hp = 60
@@ -277,7 +277,7 @@ func s_hero(w: World) -> void:
 
 ## A strip of poses from one clip, side on. KEY: clip[,count[,yaw[,sex or h]]]
 func s_clip(w: World) -> void:
-	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var n := int(q[1]) if q.size() > 1 else 8; var ya := deg_to_rad(float(q[2]) if q.size() > 2 else 90.0); var o := Vector3(-100, 0, -420); UI.hud.visible = false; await get_tree().process_frame
+	w.start(false); w.place(Bend.at(Vector3(-60, 0, -372))); var q := OS.get_environment("KEY").split(","); var n := int(q[1]) if q.size() > 1 else 8; var ya := deg_to_rad(float(q[2]) if q.size() > 2 else 90.0); var o := Vector3(-100, 0, -420); UI.hud.visible = false; await get_tree().process_frame
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("a8a49c"); fl.material_override = fm; add_child(fl)
 	for i in n:
 		var l: Dictionary = Look.random(RandomNumberGenerator.new()) if q.size() > 3 and q[3] != "h" else G.s.look.duplicate(); if q.size() > 3 and q[3] != "h": l.sex = int(q[3])
@@ -286,7 +286,7 @@ func s_clip(w: World) -> void:
 
 ## Gestures caught half way. KEY: yaw,act,act,...
 func s_acts(w: World) -> void:
-	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var n := q.size() - 1; UI.hud.visible = false; await get_tree().process_frame
+	w.start(false); w.place(Bend.at(Vector3(-60, 0, -372))); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var n := q.size() - 1; UI.hud.visible = false; await get_tree().process_frame
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("a8a49c"); fl.material_override = fm; add_child(fl); var hs := []
 	for i in n: var h := Human.make(G.s.look.duplicate(), 0); add_child(h); h.position = o + Vector3((i - (n - 1) * .5) * 1.25, 0, 0); h.rotation.y = deg_to_rad(float(q[0])); h.loosen().floor_y = 0.0; h.flex.feet = false; hs.append(h)
 	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, 1.0, 0)), 1.0]; var fv := rad_to_deg(2 * atan(n * 1.25 * .5 / 14.0 / get_viewport().get_visible_rect().size.aspect())); w.cam_over[1] = fv; w.cam.global_transform = w.cam_over[0]; w.cam.fov = fv; Engine.set_meta("part", true)
@@ -311,7 +311,7 @@ func s_birds(w: World) -> void: # KEY: kinds (the models close up), flock, scatt
 	for j in 10: await get_tree().process_frame
 ## One modelled street piece on its own. KEY: file,name,yaw,distance,height[,lod]
 func s_part(w: World) -> void:
-	w.start(false); w.place(Vector3(-60, 0, -372)); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var g := MeshInstance3D.new(); g.mesh = Street.mesh(q[0], q[1], int(q[5]) if q.size() > 5 else 0); g.position = o; add_child(g); var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o + Vector3(0, -.01, 0); var fm := StandardMaterial3D.new(); fm.albedo_color = Color("b8ab98"); fl.material_override = fm; add_child(fl)
+	w.start(false); w.place(Bend.at(Vector3(-60, 0, -372))); var q := OS.get_environment("KEY").split(","); var o := Vector3(-100, 0, -420); var g := MeshInstance3D.new(); g.mesh = Street.mesh(q[0], q[1], int(q[5]) if q.size() > 5 else 0); g.position = o; add_child(g); var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o + Vector3(0, -.01, 0); var fm := StandardMaterial3D.new(); fm.albedo_color = Color("b8ab98"); fl.material_override = fm; add_child(fl)
 	var ya := deg_to_rad(float(q[2])); var d := float(q[3]); var hh := float(q[4]); UI.hud.visible = false; await get_tree().process_frame
 	var tg := o + Vector3(0, hh, 0); w.cam_over = [Transform3D(Basis(), tg + Vector3(sin(ya) * d, 1.65 - hh, -cos(ya) * d)).looking_at(tg), 50.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 50.0; Engine.set_meta("part", true)
 	for i in 30: await get_tree().process_frame
@@ -439,7 +439,7 @@ func s_inn(w: World) -> void:
 
 ## The cars, side by side on the seafront road. KEY: turn in degrees[, hour[, distance]]
 func s_garage(w: World) -> void:
-	var q := OS.get_environment("KEY").split(","); G.s.min = 60.0 * (float(q[1]) if q.size() > 1 else 14.0); await street(w); w.live = false; UI.hud.visible = false; var o := w.town.nearest_node(Vector3(40, 0, 60)); var n: Vector3 = w.town.nodes[o] + Vector3(0, 0, 14)
+	var q := OS.get_environment("KEY").split(","); G.s.min = 60.0 * (float(q[1]) if q.size() > 1 else 14.0); await street(w); w.live = false; UI.hud.visible = false; var o := w.town.nearest_node(Bend.at(Vector3(40, 0, 60))); var n: Vector3 = w.town.nodes[o] + Vector3(0, 0, 14)
 	for c in w.cars + w.parked: c.visible = false
 	var ks := ["hatch", "city", "saloon", "estate", "sport", "suv", "van", "police", "taxi"]; var cs := ["b3202f", "7fb4d8", "2a3560", "5d6274", "ffd23f", "2d6f5a", "f4f1ea", "", ""]
 	for i in 9: var c := Car.make(ks[i], cs[i]); w.add_child(c); c.global_position = n + Vector3((i % 3 - 1) * 3.4, 0, (i / 3) * -6.4 + 6); c.rotation.y = deg_to_rad(float(q[0])); c.crew(3.0); c.mode = "traffic"; c.lights(1.0 if G.is_night() else 0.0); for j in 20: c._springs(.03)
@@ -449,7 +449,7 @@ func s_garage(w: World) -> void:
 
 ## Driving, seen from outside. KEY: car,turn,distance,height[,frames[,steer]]
 func s_wheel(w: World) -> void:
-	var q := OS.get_environment("KEY").split(","); await street(w); UI.hud.visible = false; var c := Car.make(q[0]); w.add_child(c); c.town = w.town; var a := w.town.nearest_node(Vector3(180, 0, 60)); c.enter_traffic(w.town, a, w.town.adj[a][0], .1); w.enter(c); var n := int(q[4]) if q.size() > 4 else 40
+	var q := OS.get_environment("KEY").split(","); await street(w); UI.hud.visible = false; var c := Car.make(q[0]); w.add_child(c); c.town = w.town; var a := w.town.nearest_node(Bend.at(Vector3(180, 0, 60))); c.enter_traffic(w.town, a, w.town.adj[a][0], .1); w.enter(c); var n := int(q[4]) if q.size() > 4 else 40
 	for i in n:
 		UI.pad.held.gas = true; if q.size() > 5: UI.pad.move = Vector2(float(q[5]) if i > n * .6 else 0.0, 0)
 		var x := c.global_transform; w.cam_over = [Transform3D(Basis(), x.origin + x.basis * (Vector3(0, float(q[3]), 0) + Basis(Vector3.UP, deg_to_rad(float(q[1]))) * Vector3(0, 0, float(q[2])))).looking_at(x.origin + Vector3(0, .8, 0)), 42.0]; await get_tree().process_frame
@@ -484,7 +484,7 @@ func s_find(w: World) -> void: # where pieces with KEY in the name have been put
 	w.start(false); var k := OS.get_environment("KEY")
 	for c in w.town.backs.cells: for e in w.town.backs.cells[c].list: if k in e[0]: print("LOG ", e[0], " ", (e[1].origin as Vector3).snapped(Vector3.ONE * .1), " faces ", (-e[1].basis.z as Vector3).snapped(Vector3.ONE * .1))
 func s_cmp(w: World) -> void: # Aethel in a row with townsfolk, same light, same distance. KEY: first person, how many, distance, height looked at, seen from (degrees), hour
-	var q := OS.get_environment("KEY").split(","); w.start(false); G.s.min = 60.0 * (float(q[5]) if q.size() > 5 else 14.0); var n := int(q[1]); var i0 := int(q[0]); w.place(Vector3(0, 0, 70)); UI.hud.visible = false; await get_tree().process_frame
+	var q := OS.get_environment("KEY").split(","); w.start(false); G.s.min = 60.0 * (float(q[5]) if q.size() > 5 else 14.0); var n := int(q[1]); var i0 := int(q[0]); w.place(Bend.at(Vector3(0, 0, 70))); UI.hud.visible = false; await get_tree().process_frame
 	var line := []; for p in w.peds: if not p.resident or true: line.append(p)
 	for p in w.peds: p.state = "off"; p.visible = false; p.global_position = Vector3(0, -500, 0)
 	var c := Vector3(0, .02, 74.0); var gap := .82; var yaw := deg_to_rad(float(q[4]))
@@ -602,7 +602,7 @@ func s_hud(w: World) -> void:
 	var bare := func() -> void: for c in w.cars: c.global_position = Vector3(0, -80, 0); c.mode = "off"
 	if q[0] == "door": G.s.min = float(q[2]) * 60.0; var pl: Dictionary = w.town.places[q[1]]; w.place(pl.pos + pl.out * 1.3); w.cam_yaw = atan2(pl.out.x, pl.out.z) + .35; P.rotation.y = atan2(pl.out.x, pl.out.z)
 	elif q[0] in ["talk", "pick", "mug"]:
-		var pd: Ped = w.peds[1]; pd.reset(); pd.resident = false; pd.spot = -1; pd.state = "static" if q[0] != "pick" else "spot"; pd.at = Vector3(1.0, 0, 60); pd.doing = "phone"; pd.facing = Vector3(0, 0, 1); pd.visible = true; pd.global_position = pd.at; w.place(Vector3(1.0, 0, 58.9)); P.rotation.y = PI; w.cam_yaw = PI + .3; pd.rotation.y = 0.0 if q[0] != "pick" else PI
+		var pd: Ped = w.peds[1]; pd.reset(); pd.resident = false; pd.spot = -1; pd.state = "static" if q[0] != "pick" else "spot"; pd.at = Vector3(1.0, 0, 60); pd.doing = "phone"; pd.facing = Vector3(0, 0, 1); pd.visible = true; pd.global_position = pd.at; w.place(Bend.at(Vector3(1.0, 0, 58.9))); P.rotation.y = PI; w.cam_yaw = PI + .3; pd.rotation.y = 0.0 if q[0] != "pick" else PI
 		if q[0] == "pick": P.sneaking = true
 		if q[0] == "mug": G.s.inv = {knife = 1, bat = 1}; G.s.weapon = "knife"; P.arm()
 	elif q[0] == "drive": var c := Car.make("hatch"); w.add_child(c); c.town = w.town; c.global_position = Vector3(-60, 0, -41.6); c.rotation.y = PI / 2; w.enter(c)
@@ -613,7 +613,7 @@ func s_hud(w: World) -> void:
 func s_twob(w: World) -> void:
 	await street(w); await w.go_home(true); G.s.min = 9 * 60; w.player.position = World.IN + Vector3(.4, 0, w.inside.size.y * .5 - 1.0); w.cam_yaw = .25; w.cam_pitch = -.42; w.cam_d = 6.5; print("LOG lay ", w.inside.layout, " size ", w.inside.size); print("LOG pts ", w.inside.pts.map(func(q): return [q.label, q.act])); for i in 40: await get_tree().process_frame
 func s_ride(w: World) -> void: # KEY: kind,side yaw
-	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; w.start(false); w.place(Vector3(-2, 0, 60)); await get_tree().process_frame; Rides.give(q[0], w.player.global_position + Vector3(.3, 0, 0)); w.rides.refresh(); w.rides.hop_on(); w.player.rotation.y = 0.0
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; w.start(false); w.place(Bend.at(Vector3(-2, 0, 60))); await get_tree().process_frame; Rides.give(q[0], w.player.global_position + Vector3(.3, 0, 0)); w.rides.refresh(); w.rides.hop_on(); w.player.rotation.y = 0.0
 	for i in 90: w.player.tick(1.0 / 60, Vector2(float(q[2]) if q.size() > 2 and i > 45 else 0.0, -1), 0.0); await get_tree().process_frame
 	w.live = false; var p := w.player.global_position; var a := deg_to_rad(float(q[1])) + w.player.rotation.y; w.cam_over = [Transform3D(Basis(), p + Vector3(sin(a) * 3.0, 1.25, cos(a) * 3.0)).looking_at(p + Vector3(0, .85, 0)), 42.0]; print("LOG ride at ", p, " ", w.rides.global_position); for i in 8: await get_tree().process_frame
 func s_web(w: World) -> void:
@@ -642,7 +642,7 @@ func s_leap(w: World) -> void: # a jump as he does it in the game, eight picture
 	_strip(im, 4, "leap_%s" % q[0])
 
 func s_aim(w: World) -> void: # the screen with somebody chosen. KEY: ped, car, idle, bike, shop, near
-	var k := OS.get_environment("KEY"); await street(w); w.live = true; G.running = true; w.place(Vector3(-4.6, 0, 70)); w.cam_yaw = 0.0; w.cam_pitch = -.12; w.player.rotation.y = 0.0; w.parking.tick(0.0, w.player.global_position, true); for i in 8: await get_tree().process_frame
+	var k := OS.get_environment("KEY"); await street(w); w.live = true; G.running = true; w.place(Bend.at(Vector3(-4.6, 0, 70))); w.cam_yaw = 0.0; w.cam_pitch = -.12; w.player.rotation.y = 0.0; w.parking.tick(0.0, w.player.global_position, true); for i in 8: await get_tree().process_frame
 	var q: Ped = w.peds[0]
 	if k in ["ped", "near", "hot"]: q.reset(); q.visible = true; q.state = "static"; q.global_position = w.player.global_position + Vector3(.5, 0, -2.6 if k != "ped" else -4.2); q.rotation.y = PI
 	if k == "ped": w.aim.on = q; w.aim.by_hand = true; G.s.weapon = "bat"; G.s.inv.bat = 1; G.s.flags.tapped = 1
@@ -655,7 +655,7 @@ func s_aim(w: World) -> void: # the screen with somebody chosen. KEY: ped, car, 
 
 func s_pedal(w: World) -> void: # riding, eight pictures a sixth of a turn apart. KEY: kind,side yaw
 	var q := OS.get_environment("KEY").split(","); await street(w); w.live = false; UI.hud.visible = false; for e in w.peds: e.state = "off"; e.visible = false; e.global_position.y = -90.0
-	w.start(false); w.live = false; w.place(Vector3(-2, 0, 66)); await get_tree().process_frame; Rides.give(q[0], w.player.global_position + Vector3(.3, 0, 0)); w.rides.refresh(); w.rides.hop_on(); w.player.rotation.y = 0.0; UI.pad.held["run" if q.size() > 2 else "gas"] = true; G.s.stam = 100.0; var im := []; var p := w.player
+	w.start(false); w.live = false; w.place(Bend.at(Vector3(-2, 0, 66))); await get_tree().process_frame; Rides.give(q[0], w.player.global_position + Vector3(.3, 0, 0)); w.rides.refresh(); w.rides.hop_on(); w.player.rotation.y = 0.0; UI.pad.held["run" if q.size() > 2 else "gas"] = true; G.s.stam = 100.0; var im := []; var p := w.player
 	for i in 60: p.tick(1.0 / 60, Vector2.ZERO, 0.0); await get_tree().process_frame
 	for i in 8:
 		var a := deg_to_rad(float(q[1])); var c := p.global_position; w.cam.global_transform = Transform3D(Basis(), c + Vector3(sin(a) * 3.2, 1.1, cos(a) * 3.2)).looking_at(c + Vector3(0, .82, 0)); w.cam.fov = 40.0; im.append(await _snap())
@@ -664,7 +664,7 @@ func s_pedal(w: World) -> void: # riding, eight pictures a sixth of a turn apart
 
 func s_mount(w: World) -> void: # a leg over. KEY: side yaw[,off]
 	var q := OS.get_environment("KEY").split(","); await street(w); w.live = false; UI.hud.visible = false; for e in w.peds: e.state = "off"; e.visible = false; e.global_position.y = -90.0
-	w.start(false); w.live = false; w.place(Vector3(-2, 0, 66)); await get_tree().process_frame; Rides.give("wreck", w.player.global_position + Vector3(1.2, 0, 0)); w.rides.refresh(); var im := []; var p := w.player; p.rotation.y = 0.0; p.h.play("idle"); for i in 20: await get_tree().process_frame
+	w.start(false); w.live = false; w.place(Bend.at(Vector3(-2, 0, 66))); await get_tree().process_frame; Rides.give("wreck", w.player.global_position + Vector3(1.2, 0, 0)); w.rides.refresh(); var im := []; var p := w.player; p.rotation.y = 0.0; p.h.play("idle"); for i in 20: await get_tree().process_frame
 	if q.size() > 1: w.rides.hop_on(); for i in 30: p.tick(1.0 / 60, Vector2.ZERO, 0.0); await get_tree().process_frame
 	var c := w.rides.global_position; if q.size() > 1: w.rides.dismount()
 	else: w.rides.mount()
@@ -681,7 +681,7 @@ func s_fp(w: World) -> void: # only the hand and the phone, KEY: which phone[,di
 	for i in 6: await get_tree().process_frame
 
 func s_mob(w: World) -> void: # his phone. KEY: 0, 1 or 2 which phone[,stats|goals|people|today|worm|cracks]
-	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; G.running = true; w.place(Vector3(-3, 0, 66)); w.cam_yaw = 0.3; G.s.phone = int(q[0]); G.s.cash = 43.17; G.s.bank = 212.5; G.s.apps = ["swap", "gigs"]; G.s.needs.hunger = 22.0; G.s.needs.social = 41.0
+	var q := OS.get_environment("KEY").split(","); await street(w); w.live = true; G.running = true; w.place(Bend.at(Vector3(-3, 0, 66))); w.cam_yaw = 0.3; G.s.phone = int(q[0]); G.s.cash = 43.17; G.s.bank = 212.5; G.s.apps = ["swap", "gigs"]; G.s.needs.hunger = 22.0; G.s.needs.social = 41.0
 	for i in 7: var p := Folk.meet(w.peds[i * 2]); p.named = true; p.rel = [62, 24, 8, -30, 48, 15, 80][i]; p.num = i % 2 == 0
 	for i in 10: await get_tree().process_frame
 	if q.size() > 1 and q[1] == "cracks": G.s.crack = 3; G.s.crack_at = 4
@@ -696,7 +696,7 @@ func s_mob(w: World) -> void: # his phone. KEY: 0, 1 or 2 which phone[,stats|goa
 	print("LOG ", h.page.k, " ", h.scr.position, " ", h.scr.size, " S ", h.S)
 
 func s_way(w: World) -> void: # the route line. KEY: hud|map
-	await street(w); w.live = true; G.running = true; w.place(Vector3(-3, 0, 66)); w.cam_yaw = .3; TownMap.hometown(w.town); G.s.track = "furn" if false else DB.GOALS[1][0]; G.s.flags.wp = [-190.0, -60.0]; G.s.flags.gps = "own"; Motors.find_key(w, w.player.global_position); G.s.lookmap = true
+	await street(w); w.live = true; G.running = true; w.place(Bend.at(Vector3(-3, 0, 66))); w.cam_yaw = .3; TownMap.hometown(w.town); G.s.track = "furn" if false else DB.GOALS[1][0]; G.s.flags.wp = [-190.0, -60.0]; G.s.flags.gps = "own"; Motors.find_key(w, w.player.global_position); G.s.lookmap = true
 	for g in DB.GOALS: if g[4] != "" and g[4] != "news" and w.town.places[g[4]].pos.distance_to(w.player.global_position) > 90.0: G.s.track = g[0]; break
 	UI.pad.set("map_t", 99.0); for i in 30: await get_tree().process_frame
 	if OS.get_environment("KEY") == "map": var m := MapView.new(); m.w = w; m.set_meta("covers", true); UI._open(m); m.kw[0] = 4.0; m.sel = "@" + w.town.shops[3].uid if false else ""; for i in 90: await get_tree().process_frame
@@ -818,7 +818,7 @@ func s_robe(w: World) -> void: # KEY: which earned outfit; the wardrobe at home,
 	w.start(false); await w.go_home(true); G.s.feats = ["gold", "champ", "scholar"]; G.s.own = ["jacket15", "jacket18", "jacket17"]; Wardrobe.open(w, false); for i in 20: await get_tree().process_frame
 	var c: Wardrobe = UI.find_children("*", "Wardrobe", true, false)[0]; c._pick("!", int(OS.get_environment("KEY"))); c.spin = 0.0; for i in 60: await get_tree().process_frame
 func s_mop(w: World) -> void: # KEY: mess,wet[,yaw]
-	var q := OS.get_environment("KEY").split_floats(","); w.start(false); w.place(Vector3(-2.5, 0, 79.8)); G.s.min = 13 * 60; UI.hud.visible = false; G.s.hair.mess = q[0]; G.s.hair.wet = q[1]
+	var q := OS.get_environment("KEY").split_floats(","); w.start(false); w.place(Bend.at(Vector3(-2.5, 0, 79.8))); G.s.min = 13 * 60; UI.hud.visible = false; G.s.hair.mess = q[0]; G.s.hair.wet = q[1]
 	for i in 60: await get_tree().process_frame
 	var y := deg_to_rad(q[2] if q.size() > 2 else 25.0); var p := w.player.global_position + Vector3(0, 1.62, 0); w.player.rotation.y = 0.0; w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .02, -cos(y)) * 1.35).looking_at(p), 28.0]; w.cam.global_transform = w.cam_over[0]
 	for i in 60: await get_tree().process_frame
@@ -998,7 +998,7 @@ func s_tale(w: World) -> void: # somebody's story, part way through. KEY: story;
 	elif m == "menu": for z in ["marrow", "lamp", "purse"]: Tales.all()[z] = {s = "a" if z != "purse" else "won", heard = true, cool = 0.0, got = [], end = "" if z != "purse" else "won", day = 3, way = []}
 	if m == "menu": Tales.all()["donkeys"] = {heard = true}; Tales.all()["gammon"] = {heard = true}; Tales.open(w); for i in 50: await get_tree().process_frame
 func s_portraits(w: World) -> void: # the cast, head and shoulders. KEY: names
-	await street(w); UI.hud.visible = false; w.live = false; var ids := OS.get_environment("KEY").split(","); var im := []; w.place(Vector3(2.0, 0, 70)); G.s.min = 13 * 60.0
+	await street(w); UI.hud.visible = false; w.live = false; var ids := OS.get_environment("KEY").split(","); var im := []; w.place(Bend.at(Vector3(2.0, 0, 70))); G.s.min = 13 * 60.0
 	for q in w.peds: q.visible = false; q.state = "off"
 	for i in ids:
 		var h := Human.make(CastLooks.of(i), 1); w.add_child(h); h.global_position = Vector3(1.5, Town.height(1.5, 76), 76); h.rotation.y = 0.0; h.play("idle"); w.player.global_position = h.global_position + Vector3(4, 0, 4); Human.spoken = h
@@ -1116,7 +1116,7 @@ func s_hung(w: World) -> void: # KEY: flat or stall
 	await w.go_home(true); UI.hud.visible = false; w.live = false; var z := w.inside.size; var c := World.IN + Vector3(z.x * .06, 2.2, z.y * .5 + .6); w.cam_over = [Transform3D(Basis(), c).looking_at(World.IN + Vector3(0, 1.0, -1.0)), 60.0]; draw(true)
 	for i in 8: w.inside.see(c, World.IN + Vector3(0, 0, 1), 1.0); w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]; await get_tree().process_frame
 func s_styles(w: World) -> void: # every townsperson's hairstyle up close. KEY: turn in degrees[,only,these]
-	await street(w); UI.hud.visible = false; w.live = false; var K := OS.get_environment("KEY").split(","); var im := []; w.place(Vector3(2.0, 0, 70)); G.s.min = 13 * 60.0
+	await street(w); UI.hud.visible = false; w.live = false; var K := OS.get_environment("KEY").split(","); var im := []; w.place(Bend.at(Vector3(2.0, 0, 70))); G.s.min = 13 * 60.0
 	for q in w.peds: q.visible = false; q.state = "off"
 	for i in 24:
 		if K.size() > 1 and not str(i) in K.slice(1): continue
@@ -1272,7 +1272,7 @@ func s_rug(w: World) -> void: # rugby. KEY: out | menu | <mode>,<how many second
 	P.free(); g.shake = 0; await get_tree().create_timer(.15).timeout; g.tick(.0001); await get_tree().process_frame; g.tick(.0001); g.hud.queue_redraw(); await get_tree().process_frame
 func s_golf(w: World) -> void: # golf. KEY: out | room | menu | <hole>,<moment>[:secs][,hour][,mode]   moments: intro foe aim pow fly green putt holed end. "far" pins it from the fairway
 	var k := (OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "0,aim").split(","); G.s.min = 60.0 * (float(k[2]) if k.size() > 2 and k[2] != "" else 11.0); G.s.needs.energy = 90.0; G.s.xp.golf = G.xp_for(20); G.earn(200.0)
-	w.start(false); w.place(Vector3(188, .1, -345)); w.player.rotation.y = 0.0; w.cam_yaw = 0.0; await get_tree().create_timer(.5).timeout
+	w.start(false); w.place(Bend.at(Vector3(188, .1, -345))); w.player.rotation.y = 0.0; w.cam_yaw = 0.0; await get_tree().create_timer(.5).timeout
 	if k[0] == "out": return
 	if k[0] in ["room", "menu"]:
 		await w.go_in("links", w.town.places.links, 0, -1, false, false); await get_tree().create_timer(.8).timeout; if k[0] == "menu": Golf.room(w); await get_tree().create_timer(.8).timeout
@@ -1325,7 +1325,7 @@ func s_rack(w: World) -> void: # KEY: place,at|shelf|till|walk
 
 ## The Sunday car boot. KEY: lane | table | buy | sell | rain
 func s_boot(w: World) -> void:
-	var k := OS.get_environment("KEY"); await street(w); w.weather_t = 9999.0; w.dn.rainy = 0.0; w.dn.wet = 0.0; G.s.day = 6; G.s.min = 10 * 60.0; w.place(Vector3(-61, 0, 30)); w.player.rotation.y = 0.0; w.cam_yaw = 0.0
+	var k := OS.get_environment("KEY"); await street(w); w.weather_t = 9999.0; w.dn.rainy = 0.0; w.dn.wet = 0.0; G.s.day = 6; G.s.min = 10 * 60.0; w.place(Bend.at(Vector3(-61, 0, 30))); w.player.rotation.y = 0.0; w.cam_yaw = 0.0
 	var t := 0.0; while t < 6.0: t += w.get_process_delta_time(); await get_tree().process_frame
 	var B := w.boot; var S: Dictionary = B.stalls[1]; var X: Transform3D = S.xf
 	if k == "table": var a := X * Vector3(.2, 0, .95); w.place(Vector3(a.x, Town.height(a.x, a.z), a.z)); w.player.rotation.y = atan2(X.basis.z.x, X.basis.z.z); w.cam_over = [Transform3D(Basis(), X * Vector3(.9, 1.65, 2.1)).looking_at(X * Vector3(0, .9, 0)), 50.0]
@@ -1391,3 +1391,12 @@ func s_help(w: World) -> void: ## KEY: list, sell, map, street
 	else: Guide._t = 0.0; w.live = true; G.s.flags.erase("told"); await get_tree().create_timer(2.0).timeout
 	for i in 40: await get_tree().process_frame
 	draw(true)
+
+func s_over(w: World) -> void: # KEY: x,z,height,tilt(deg from straight down),yaw(deg),metres across
+	await street(w); w.live = true; var K := OS.get_environment("KEY").split(","); var c := Vector3(float(K[0]), 0, float(K[1])); var tl := deg_to_rad(float(K[3]) if K.size() > 3 else 0.0); var yw := deg_to_rad(float(K[4]) if K.size() > 4 else 0.0)
+	w.town.backs.now(c, float(K[5]) if K.size() > 5 else 200.0); UI.hud.visible = false; w.player.visible = false; var d := Vector3(0, cos(tl), sin(tl)).rotated(Vector3.UP, yw); var e := c + d * float(K[2]); w.cam_over = [Transform3D(Basis(), e).looking_at(c, Vector3.FORWARD.rotated(Vector3.UP, yw)), 40.0]; for i in 12: await get_tree().process_frame
+	w.process_mode = Node.PROCESS_MODE_DISABLED; UI.menus.visible = false; UI.hud.visible = false; w.dn.env.fog_enabled = false
+
+func s_eye(w: World) -> void: # KEY: paper x,z,yaw(deg),height: stood in the street, looking along it
+	await street(w); var K := OS.get_environment("KEY").split(","); var c := Bend.at(Vector3(float(K[0]), 0, float(K[1]))); var y := deg_to_rad(float(K[2])); c.y = Town.height(c.x, c.z) + (float(K[3]) if K.size() > 3 else 1.7)
+	w.town.backs.now(c, 90.0); UI.hud.visible = false; w.player.global_position = Vector3(c.x, Town.height(c.x, c.z), c.z); w.player.visible = false; var d := Vector3(-sin(y), -.05, -cos(y)); w.cam_over = [Transform3D(Basis(), c).looking_at(c + d, Vector3.UP), 58.0]; for i in 40: await get_tree().process_frame

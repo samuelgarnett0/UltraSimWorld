@@ -95,8 +95,8 @@ static func make(t: Town) -> void: ## how tall everything is, as a small grey pi
 	if tall: return
 	var im := Image.create_empty(HP, HP, false, Image.FORMAT_L8); var z := HP / TownMap.R.size.x
 	for b in t.buildings:
-		var o: Vector3 = b.out; var side: bool = absf(o.x) > .5; var ex := Vector2(b.d if side else b.w, b.w if side else b.d) * z; var c := (Vector2(b.pos.x, b.pos.z) - TownMap.R.position) * z; var v := clampf(float(b.get("h", 7.0)), 3.0, 23.0) / TALL
-		im.fill_rect(Rect2i(Vector2i((c - ex * .5).round()), Vector2i(ex.round())), Color(v, v, v))
+		var c := (Vector2(b.pos.x, b.pos.z) - TownMap.R.position) * z; var v := clampf(float(b.get("h", 7.0)), 3.0, 23.0) / TALL; var pl := TownMap.plan(b, z, c); var bx := Rect2(c, Vector2.ZERO); for q in pl: bx = bx.expand(q)
+		for y in range(floori(bx.position.y), ceili(bx.end.y)): for x in range(floori(bx.position.x), ceili(bx.end.x)): if Geometry2D.is_point_in_polygon(Vector2(x + .5, y + .5), pl): im.set_pixel(x, y, Color(v, v, v))
 	tall = ImageTexture.create_from_image(im)
 ## Where a spot in the town falls on the little map. z of the answer: how far in front of the eye (below nothing means behind it)
 func on(p: Vector3, up := 0.0) -> Vector3:

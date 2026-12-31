@@ -17,7 +17,7 @@ var tk := 0.0
 
 static func area_of(town: Town, b: Dictionary) -> String:
 	if not b.has("area"):
-		b.area = "The Nothe"; var bd := 1e9; var p := Vector2(b.pos.x, b.pos.z)
+		b.area = "The Nothe"; var bd := 1e9; var p := Bend.back(b.pos.x, b.pos.z)
 		if p.y < 190.0:
 			for k in AREAS: var r: Rect2 = town.lots[k]; var d := p.distance_to(p.clamp(r.position, r.end)); if d < bd: bd = d; b.area = AREAS[k]
 	return b.area

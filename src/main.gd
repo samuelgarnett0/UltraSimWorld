@@ -61,7 +61,7 @@ func title() -> void:
 func _title_settings() -> void: await Prefs.run(world, true)
 func _process(d: float) -> void:
 	if title_on: # slow drift along the seafront at dusk
-		var t := Time.get_ticks_msec() * .001; var z := 60.0 + sin(t * .03) * 90.0; var p := Vector3(Town.esp(z) + 26, 9.5 + sin(t * .11), z); world.cam_over = [Transform3D(Basis.IDENTITY, p).looking_at(p + Vector3(-58, -2.6, -64), Vector3.UP), 50.0]
+		var t := Time.get_ticks_msec() * .001; var z := 60.0 + sin(t * .03) * 90.0; var p := Town.shore(z, 26.0, 9.5 + sin(t * .11)); world.cam_over = [Transform3D(Basis.IDENTITY, p).looking_at(p + Vector3(-58, -2.6, -64), Vector3.UP), 50.0]
 		if world.cam.global_position.distance_to(p) > 5: world.cam.global_transform = world.cam_over[0]
 		world._camera(d); world.dn.follow(d, 19.1, p)
 

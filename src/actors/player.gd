@@ -38,7 +38,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	sp *= Harm.speed() * (Perk.w("fi_legs", 1.05) if run and not sneaking else 1.0)
 	var jog: bool = blown and pad.held.has("run") and mv.length() > .2 and not inside and not sneaking and Harm.can_run()
 	if jog and busy <= 0: sp = maxf(sp, 3.9 * (.75 if G.s.needs.energy < 8 or G.s.hp < 20 else 1.0) * Harm.speed()) # nothing left: a heavy jog, till there is
-	slope = Hill.grad(global_position.x, global_position.z).dot(Vector2(dir.x, dir.z).normalized()) if sp > .1 and grounded and not inside else 0.0
+	slope = Hill.tilt(global_position.x, global_position.z).dot(Vector2(dir.x, dir.z).normalized()) if sp > .1 and grounded and not inside else 0.0
 	sp *= clampf(1.0 - slope * (1.7 if slope > 0.0 else .55), .6, 1.10)
 	if run and not sneaking: breathe(dt, drain()); step_t += dt * (1.0 + maxf(slope, 0.0) * 6.0)
 	else: breathe(dt, -(5.0 if jog else (13.0 if sp < .1 else 10.0)))
@@ -146,7 +146,7 @@ func _wheels(dt: float, mv: Vector2) -> void:
 	var rd := w.rides; var pad := UI.pad; for x in ["sneak", "dodge", "attack", "gas", "brake", "run"]: pad.take(x)
 	if pad.take("horn"): Au.play("chime" if rd.kind != "scoot" else "beep", 2.0, -4); w.birds.startle(global_position, 9); for q: Ped in w.peds: if q.visible and q.state == "walk" and q.global_position.distance_to(global_position) < 9.0: q.minding = self; q.wait = maxf(q.wait, .5)
 	if pad.take("exit"): w.acts.run("getoff", null); return
-	var tired: bool = G.s.needs.energy < 8 or G.s.hp < 20; slope = Hill.grad(global_position.x, global_position.z).dot(Vector2(-global_basis.z.x, -global_basis.z.z)) if grounded else 0.0; rd.slope = slope; var sprint: bool = pad.held.has("run") and rd.kind != "scoot" and not blown; rd.stood = sprint; var go: bool = pad.held.has("gas") or pad.held.has("run") or mv.y < -.45; var stop: bool = pad.held.has("brake") or mv.y > .7
+	var tired: bool = G.s.needs.energy < 8 or G.s.hp < 20; slope = Hill.tilt(global_position.x, global_position.z).dot(Vector2(-global_basis.z.x, -global_basis.z.z)) if grounded else 0.0; rd.slope = slope; var sprint: bool = pad.held.has("run") and rd.kind != "scoot" and not blown; rd.stood = sprint; var go: bool = pad.held.has("gas") or pad.held.has("run") or mv.y < -.45; var stop: bool = pad.held.has("brake") or mv.y > .7
 	var was_y := rotation.y; var r := rd.push(dt, mv.x, go, stop, sprint, tired); rotation.y += r
 	if grounded and Weather.slide(w, rd, dt, r / maxf(dt, .001), stop): # the tyres went before he did
 		var out := global_basis.x * signf(r); rd.wear(60.0); Au.play("crash", 1.9, -14); rd.hop_off(); struck(out, 2.3 * (.6 if G.s.inv.has("helmet") else 1.0)); G.s.hp = maxf(8.0, G.s.hp); return

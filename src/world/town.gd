@@ -55,7 +55,14 @@ class Walk:
 	var rect: Rect2; var pts: PackedVector2Array; var cum := PackedFloat32Array(); var total := 0.0; var room := .5; var busy := 1.0 # how many more people use this pavement than a quiet one
 	func _init(r: Rect2, slack := .5, footfall := 1.0) -> void:
 		rect = r; room = slack; busy = footfall; pts = Town.fillet(PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]), minf(1.5, minf(r.size.x, r.size.y) * .45)); pts.append(pts[0])
-		for i in pts.size(): total += pts[i].distance_to(pts[i - 1]) if i > 0 else 0.0; cum.append(total)
+		_sum()
+	func _sum() -> void: cum.clear(); total = 0.0; for i in pts.size(): total += pts[i].distance_to(pts[i - 1]) if i > 0 else 0.0; cum.append(total)
+	func bend() -> void: # out into the real street, in short lengths. rect stays as it was on paper: see near()
+		var o := PackedVector2Array()
+		for i in pts.size() - 1: var n := maxi(1, ceili(pts[i].distance_to(pts[i + 1]) / 5.0)); for q in n: var p := pts[i].lerp(pts[i + 1], float(q) / n); o.append(Bend.w(p.x, p.y))
+		o.append(o[0]); pts = o; _sum()
+	func near(p: Vector3, by := 0.0) -> bool: return rect.grow(by).has_point(Bend.back(p.x, p.z))
+	func gap(p: Vector3) -> float: var g := Bend.back(p.x, p.z); return g.distance_to(g.clamp(rect.position, rect.end))
 	## Which lines along the pavement are clear of bins, benches, posts and walls. Every half metre has 13 lanes, 20 cm apart; looked up once and kept.
 	const LANES := 13; const GAP := .2; const ALL := 8191
 	var _clear := {}; static var _probe: CylinderShape3D
@@ -100,6 +107,7 @@ func near(p: Vector3) -> Array:
 static func esp(z: float) -> float: return 180.0 + 0.00035 * (z + 60.0) * (z + 60.0)
 
 func street_at(p: Vector3) -> String: ## name of the road you are on or nearest to
+	if Bend.live: p = Bend.un(p)
 	var best := "The Beach" if p.x > esp(p.z) + 9 and p.z < 155 else "The Esplanade"; var bd := absf(p.x - esp(p.z)); if p.z > 340.0: return Portland.street_at(p)
 	if best == "The Beach": return best
 	if p.z < 160:
@@ -120,6 +128,9 @@ static func mouth(p: Vector3) -> bool:
 const ALLEY := [91.0, 93.6, 40.0] # Swan Yard, beside the pub: z from, z to, x where it ends
 
 static func on_road(x: float, z: float) -> bool:
+	if Bend.live and z < Bend.END: var q := Bend.back(x, z); return _on_road(q.x, q.y)
+	return _on_road(x, z)
+static func _on_road(x: float, z: float) -> bool:
 	if z > 324.9: return Portland.on_road(x, z)
 	if z > 155.0 and z < 224.0: return absf(x) < HW and (z < 156.0 or z > 223.0)
 	if z < 155.0 and z > -345.0:
@@ -141,8 +152,18 @@ static func on_road(x: float, z: float) -> bool:
 	return false
 
 const PIT := [-91.6, -24.6, -175.4, -172.0, -182.9, -179.5] # the two railway tracks: west end, east end, then each one's sides
-static func height(x: float, z: float) -> float: return flat(x, z) + Hill.at(x, z) if Hill.on and not Hill.off(x, z) else flat(x, z)
+static func height(x: float, z: float) -> float:
+	if not Bend.live: return _flat(x, z)
+	if z < Bend.END: var q := Bend.back(x, z); return _flat(q.x, q.y) + Hill.at(q.x, q.y)
+	return _flat(x, z) + Hill.at(x, z)
 static func flat(x: float, z: float) -> float:
+	if Bend.live and z < Bend.END: var q := Bend.back(x, z); return _flat(q.x, q.y)
+	return _flat(x, z)
+## How far past the kerb of the Esplanade this is, towards the sea
+static func seaward(p: Vector3) -> float: var q := Bend.back(p.x, p.z) if Bend.live else Vector2(p.x, p.z); return q.x - esp(q.y)
+## Somewhere on the front, this far out from the middle of the road
+static func shore(z: float, d: float, y := 0.0) -> Vector3: var p := Vector3(esp(z) + d, y, z); return Bend.at(p) if Bend.live else p
+static func _flat(x: float, z: float) -> float:
 	if z > 324.2 and (z > 400.0 or absf(x) < 5.0): return Portland.flat(x, z)
 	if x > PIT[0] and x < PIT[1] and z > PIT[4] and z < PIT[3] and (z > PIT[2] or z < PIT[5]): return -1.2 * clampf((PIT[1] - x) / 3.0, 0.0, 1.0)
 	if z < 160.0:
@@ -157,7 +178,7 @@ static func flat(x: float, z: float) -> float:
 	elif z > 165.0 and z < 215.0:
 		return 0.0 if absf(x) < 7.4 else -5.0
 	elif z >= 215.0 and x > 176.0: return -5.0
-	return -0.12 if on_road(x, z) else 0.0
+	return -0.12 if _on_road(x, z) else 0.0
 
 func c(p: Vector3) -> Dictionary:
 	var k := Vector2i(floori(p.x / 100.0), floori(p.z / 100.0))
@@ -165,7 +186,7 @@ func c(p: Vector3) -> Dictionary:
 	return ch[k]
 
 func build() -> void:
-	Touch.wipe(); Clatter.wipe(); rng.seed = 1953; r2.seed = 77; Hill.on = false; Hill.make(); MK.laying = true; MK.rise = NAN
+	Touch.wipe(); Clatter.wipe(); rng.seed = 1953; r2.seed = 77; Bend.open(); MK.stands.clear(); MK.rise = NAN; Hill.make(); MK.laying = true
 	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
@@ -182,37 +203,67 @@ func build() -> void:
 		if e.s.V.size() > 0:
 			var sm := MeshInstance3D.new(); sm.mesh = e.s.commit(Mats.named("shadow")); add_child(sm); sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; sm.visibility_range_end = 170.0
 	ch.clear(); kit.flush(); MK.laying = false; _raise()
+	var co := PackedFloat32Array(); var zp := -700.0; for i in 128:
+		var z := -640.0 + i * 7.0; while Bend.w(esp(zp), zp).y < z and zp < 300.0: zp += 1.0
+		co.append(Bend.w(esp(zp), zp).x)
+	(Mats.named("sea") as ShaderMaterial).set_shader_parameter("coast", co)
 
 ## Every place the rest of the game asks about, put up on the hill with whatever stands there.
 func _raise() -> void:
-	var up := func(p: Vector3) -> Vector3: return p + Vector3(0, Hill.at(p.x, p.z), 0)
+	var up := func(p: Vector3) -> Vector3: return Hill.lift(Transform3D(Basis(), p)).origin
+	var way := func(p: Vector3, d: Vector3) -> Vector3: return Basis(Vector3.UP, Bend.yaw(p.x, p.z, Vector3(d.z, 0, -d.x).normalized())) * d if d != Vector3.ZERO else d
 	for b in buildings:
-		var h: float = b.get("rise", Hill.at(b.door.x, b.door.z)); b.rise = h; b.pos.y += h; b.door.y += h
-		if b.has("back"): for q in ["door", "win", "sill"]: if b.back.has(q): b.back[q].y += h
-	for q in shops: q.pos.y = q.pos.y + float(buildings[int(q.b)].rise)
-	for q in places: var e: Dictionary = places[q]; if e.has("pos"): e.pos = e.pos + Vector3(0, buildings[int(e.b)].rise, 0) if int(e.get("b", -1)) >= 0 else up.call(e.pos)
+		var s: Transform3D = MK.stands[b.rid] if b.has("rid") else Transform3D(Basis(), Vector3(0, b.get("rise", Hill.at(b.door.x, b.door.z)), 0)) * Bend.frame(b.pos, b.out); b.rise = s.origin.y; b.pos = s * b.pos; b.door = s * b.door; b.out = s.basis * b.out; b.plan = b.get("yard", Rect2())
+		if b.has("back"):
+			for q in ["door", "win", "sill"]: if b.back.has(q): b.back[q] = s * b.back[q]
+			b.back.face = b.out; if b.back.has("gate"): b.back.gate = up.call(b.back.gate)
+	for q in shops: var b: Dictionary = buildings[int(q.b)]; q.pos = b.door; q.out = b.out
+	for q in places:
+		var e: Dictionary = places[q]; if not e.has("pos"): continue
+		if int(e.get("b", -1)) >= 0:
+			var b: Dictionary = buildings[int(e.b)]; e.pos = MK.stands[b.rid] * e.pos if b.has("rid") else b.door
+			if e.has("out"): e.out = b.out
+		else: var p: Vector3 = e.pos; e.pos = up.call(p); if e.has("out"): e.out = way.call(p, e.out)
 	for i in lamps.size(): lamps[i] = up.call(lamps[i])
 	for i in trees.size(): trees[i] = up.call(trees[i])
-	for l in [stops, backs.spots, backs.parks]: for q in l: q[0] = up.call(q[0])
+	for l in [stops, backs.spots, backs.parks]: for q in l: var p: Vector3 = q[0]; q[0] = up.call(p); if q[1] is Vector3: q[1] = way.call(p, q[1])
+	for q in racks: q[0] = up.call(q[0])
 	for i in backs.cats.size(): backs.cats[i] = up.call(backs.cats[i])
 	for i in backs.trees.size(): backs.trees[i] = up.call(backs.trees[i])
-	Hill.on = true
-
-# ------------------------------------------------------------- primitives
+	for b: Walk in blocks: b.bend()
+	_streets(); Bend.live = true
+## The same roads as on paper, in lengths short enough to follow every curve
+var grid := [] # the crossings on paper, for whoever still lays things out along a street
+var gadj := []; var gtadj := []; var _mid := {}
+func _streets() -> void:
+	grid = nodes; gadj = adj; gtadj = tadj; nodes = []; adj = []; tadj = []; _mid = {}
+	for p in grid: nodes.append(Hill.lift(Transform3D(Basis(), p)).origin); adj.append([]); tadj.append([])
+	for i in grid.size():
+		for j: int in gadj[i]:
+			if j < i: continue
+			var L: float = grid[i].distance_to(grid[j]); var n := maxi(1, roundi(L / 15.0)) if grid[i].z < 390.0 else 1; var l := [i]
+			for q in range(1, n): nodes.append(Hill.lift(Transform3D(Basis(), grid[i].lerp(grid[j], float(q) / n))).origin); adj.append([]); tadj.append([]); l.append(nodes.size() - 1)
+			l.append(j); _mid[Vector2i(i, j)] = l; var r := l.duplicate(); r.reverse(); _mid[Vector2i(j, i)] = r
+			for q in n:
+				adj[l[q]].append(l[q + 1]); adj[l[q + 1]].append(l[q])
+				if gtadj[i].has(j): tadj[l[q]].append(l[q + 1])
+				if gtadj[j].has(i): tadj[l[q + 1]].append(l[q])
+func chain(i: int, j: int) -> Array: return _mid.get(Vector2i(i, j), [i, j]) # every node from this crossing to that one
 func col_box(center: Vector3, size: Vector3, rot := 0.0, tilt := 0.0) -> void:
-	if is_nan(MK.rise) and tilt == 0.0 and maxf(size.x, size.z) > 6.0 and minf(size.x, size.z) < 3.0 and ((center.x < 90.0 and center.z < 150.0) or center.z > 396.0): # a long wall follows the slope in steps
-		var along := Basis(Vector3.UP, rot) * (Vector3.RIGHT if size.x > size.z else Vector3.BACK); var L := maxf(size.x, size.z); var e := along * L * .5
-		if not Hill._level(minf(center.x - e.x, center.x + e.x), minf(center.z - e.z, center.z + e.z), maxf(center.x - e.x, center.x + e.x), maxf(center.z - e.z, center.z + e.z)):
-			var n := ceili(L / 4.0); var sz := size; if size.x > size.z: sz.x = L / n
-			else: sz.z = L / n
-			for i in n: _col(center + along * ((i + .5) / n - .5) * L, sz, rot, 0.0)
+	if MK.rid < 0 and tilt == 0.0 and center.z < Bend.END + 4.0 or center.z > Bend.END and MK.rid < 0 and tilt == 0.0:
+		var L := maxf(size.x, size.z)
+		if L > 6.0 and minf(size.x, size.z) < 3.0: # a long wall follows the street and the slope in lengths
+			var along := Basis(Vector3.UP, rot) * (Vector3.RIGHT if size.x > size.z else Vector3.BACK); var e := along * L * .5; var even := Hill._level(minf(center.x - e.x, center.x + e.x), minf(center.z - e.z, center.z + e.z), maxf(center.x - e.x, center.x + e.x), maxf(center.z - e.z, center.z + e.z))
+			if even and center.z > Bend.END: _col(center, size, rot, tilt); return
+			var n := ceili(L / (8.0 if even else 4.0)); for i in n: var q := center + along * ((i + .5) / n - .5) * L; var l := L / n * Bend.dir(q.x, q.z, along).length() + .04; _col(q, Vector3(l, size.y, size.z) if size.x > size.z else Vector3(size.x, size.y, l), rot, 0.0)
 			return
 	_col(center, size, rot, tilt)
 func _col(center: Vector3, size: Vector3, rot: float, tilt: float) -> void:
 	if maxf(size.x, size.z) < 3.5 and mouth(center): return
 	var s := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; s.shape = b
-	s.transform = Hill.lift(Transform3D(Basis(Vector3.UP, rot) * Basis(Vector3.BACK, tilt), center), false)
-	sbody.add_child(s)
+	var xf := Transform3D(Basis(Vector3.UP, rot) * Basis(Vector3.BACK, tilt), center)
+	if size.z > size.x and MK.rid < 0: xf.basis = xf.basis * Basis(Vector3.UP, PI * .5); b.size = Vector3(size.z, size.y, size.x) # its long side is the one that keeps in line
+	s.transform = Hill.lift(xf, false); sbody.add_child(s)
 
 ## Flat ground is only noted down while the town is laid out. _floors() then cuts away whatever has something else lying on it,
 ## so no two floors ever share a plane (which flickers) and nothing hidden is drawn.
@@ -296,10 +347,10 @@ func k(nm: String, p: Vector3, tint := Color.WHITE, sd := -1.0, sc := Vector3.ON
 	kit.put(nm, kx * Transform3D(Basis(Vector3.UP, ry) * Basis.from_scale(sc), p), tint, r2.randf() if sd < 0 else sd)
 
 func shade(xf: Transform3D, p: Vector3, w: float, d: float, dark := .75, blob := false) -> void:
-	var keep := MK.rise; MK.rise = NAN; var m: MK = c(xf * p).s; m.kind = 1 if blob else 0; m.xf = xf; var x := w * .5; var cc := Color(dark, dark, dark)
+	var keep := MK.rid; MK.rid = -2 - keep if keep >= 0 else -1; var m: MK = c(xf * p).s; m.kind = 1 if blob else 0; m.xf = xf; var x := w * .5; var cc := Color(dark, dark, dark)
 	if blob: m.quad(p + Vector3(-x, 0, d * .5), p + Vector3(x, 0, d * .5), p + Vector3(x, 0, -d * .5), p + Vector3(-x, 0, -d * .5), cc)
 	else: m.quad(p + Vector3(-x, 0, 0), p + Vector3(x, 0, 0), p + Vector3(x, 0, -d), p + Vector3(-x, 0, -d), cc, [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
-	m.xf = Transform3D.IDENTITY; MK.rise = keep
+	m.xf = Transform3D.IDENTITY; MK.rid = keep
 
 func out_xf(pos: Vector3, out: Vector3) -> Transform3D: return Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), pos)
 
@@ -497,7 +548,8 @@ func shell(m: MK, w: float, d: float, h: float, z0: float, style: int, side: int
 ## Generic plot. Returns the building record.
 func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictionary:
 	var xf := out_xf(pos, out); kx = xf
-	MK.rise = Hill.at(pos.x, pos.z); var e := c(pos); var f: MK = e.f; var t: MK = e.t
+	MK.rise = Hill.at(pos.x, pos.z); MK.seat(pos, out); if kind in ["terr", "geo", "cott", "shop", "pub"]: w *= Bend.wide(pos, out) # a row still fills its street exactly
+	var e := c(pos); var f: MK = e.f; var t: MK = e.t
 	f.xf = xf; t.xf = xf; t.kind = 0; var dq := r2.randf()
 	var sd := rng.randf_range(.02, .97)
 	var dodgy: bool = o.get("dodgy", false)
@@ -613,7 +665,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	f.xf = Transform3D.IDENTITY; t.xf = Transform3D.IDENTITY
 	var street: String = o.get("street", "")
 	num[street] = num.get(street, 0) + 1
-	var b := {id = buildings.size(), kind = kind, addr = "%d %s" % [num[street], street], price = int(price / 250.0) * 250, pos = xf * Vector3(0, 0, z0 + d * .5), door = xf * Vector3(door.x, 0, z0 - 1.0), out = out, w = w, d = d, h = h, tier = tier, name = o.get("name", ""), place = o.get("place", ""), dodgy = dodgy, dc = dc, shut = grot >= 3}
+	var b := {id = buildings.size(), kind = kind, addr = "%d %s" % [num[street], street], price = int(price / 250.0) * 250, pos = xf * Vector3(0, 0, z0 + d * .5), door = xf * Vector3(door.x, 0, z0 - 1.0), out = out, w = w, d = d, h = h, tier = tier, name = o.get("name", ""), place = o.get("place", ""), dodgy = dodgy, dc = dc, shut = grot >= 3, rid = MK.rid}
 	grot = 0; b.rise = lift; buildings.append(b); MK.rise = NAN
 	if b.place != "": places[b.place] = {name = b.name, pos = b.door, out = out, kind = o.get("pk", b.place), b = b.id}
 	return b
@@ -621,7 +673,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 ## The ground under a building on a slope: a course of stone down to it on the low side, or a level cut into the hill for the big ones.
 func _footing(t: MK, w: float, z0: float, d: float, big := false) -> float:
 	var h: float = MK.rise; var lo := INF; var hi := -INF; var a := Vector2(INF, INF); var b := -a
-	for q in [[-.5, 0.0], [.5, 0.0], [-.5, 1.0], [.5, 1.0], [0.0, .5]]: var p := kx * Vector3(w * q[0], 0, z0 + d * q[1]); var g := Hill.at(p.x, p.z); lo = minf(lo, g); hi = maxf(hi, g); a = a.min(Vector2(p.x, p.z)); b = b.max(Vector2(p.x, p.z))
+	for q in [[-.5, 0.0], [.5, 0.0], [-.5, 1.0], [.5, 1.0], [0.0, .5]]: var p := Bend.un(MK.stands[MK.rid] * (kx * Vector3(w * q[0], 0, z0 + d * q[1]))); var g := Hill.at(p.x, p.z); lo = minf(lo, g); hi = maxf(hi, g); a = a.min(Vector2(p.x, p.z)); b = b.max(Vector2(p.x, p.z))
 	if hi - lo < .03: return h
 	if big: Hill.pad(Rect2(a, b - a).grow(5.0), h); return h
 	var k := t.kind; t.kind = 9 if false else 0; t.box(Vector3(0, (lo - h - .4) * .5, z0 + d * .5 + .02), Vector3(w - .03, h - lo + .4, d - .03), Color("a39c8e")); t.kind = k; return h
@@ -632,7 +684,7 @@ static func nice(n: String) -> String: ## a painted sign, written down: capitals
 const STAND := {camping = "surf", nails = "hair"} # trades that borrow another's front, with a board of their own
 ## One of the modelled shops (assets/street/shops.bin). sx stretches it a touch so a row fills its plot exactly.
 func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String, o := {}) -> Dictionary:
-	var art: String = STAND.get(id, id); var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", art); var inf: Dictionary = Street.info[art]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", art, 1); var box := far.get_aabb(); MK.rise = Hill.at(pos.x, pos.z); g = Hill.lift(g)
+	var art: String = STAND.get(id, id); sx *= Bend.wide(pos, out); var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", art); var inf: Dictionary = Street.info[art]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", art, 1); var box := far.get_aabb(); MK.rise = Hill.at(pos.x, pos.z); MK.seat(pos, out); g = Hill.lift(g)
 	var key: String = PLACE[id][0] if PLACE.has(id) else id; var nth: int = _nth.get(key, 0)
 	if o.has("nth"): nth = o.nth
 	else: _nth[key] = nth + 1
@@ -650,7 +702,7 @@ func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String
 	var ins := MeshInstance3D.new(); ins.mesh = Street.mesh("inside", id); ins.transform = g; ins.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; ins.visibility_range_end = 66.0; add_child(ins); fr.nodes.append(ins); fr.card = Hours.hang(self, art, xf, sx); fronts.append(fr)
 	var h := minf(box.end.y, 11.0); var d := 9.0; shade(xf, Vector3(0, .02, 0), w + .3, .9, .85); col_box(xf * Vector3(0, h * .5, d * .5), Vector3(w, h, d), xf.basis.get_euler().y)
 	num[street] = num.get(street, 0) + 1
-	var b := {id = buildings.size(), kind = "shop", addr = "%d %s" % [num[street], street], price = 0, pos = xf * Vector3(0, 0, d * .5), door = xf * Vector3(inf.door * sx, 0, -1.0), out = out, w = w, d = d, h = h, tier = 0, name = nm, place = o.get("place", ""), dodgy = false, trade = key, nth = nth}
+	var b := {id = buildings.size(), kind = "shop", addr = "%d %s" % [num[street], street], price = 0, pos = xf * Vector3(0, 0, d * .5), door = xf * Vector3(inf.door * sx, 0, -1.0), out = out, w = w, d = d, h = h, tier = 0, name = nm, place = o.get("place", ""), dodgy = false, trade = key, nth = nth, rid = MK.rid}
 	var tk: MK = c(pos).t; tk.xf = xf; b.rise = _footing(tk, w, 0.0, d); tk.xf = Transform3D.IDENTITY; MK.rise = NAN
 	buildings.append(b); shops.append({k = key, n = nth, uid = "%s#%d" % [key, nth], name = nm if nm != "" else "Empty shop", pos = b.door, out = out, b = b.id})
 	if b.place != "": places[b.place] = {name = b.name, pos = b.door, out = out, kind = b.place, b = b.id}
@@ -1069,7 +1121,7 @@ var park_rc := Rect2(); var pumps := []
 func _gull_court(pos: Vector3) -> void:
 	# deck-access council block; the player's flat is 2B on the first deck
 	var out := Vector3(-1, 0, 0); var xf := out_xf(pos, out); var rot := xf.basis.get_euler().y
-	MK.rise = Hill.at(pos.x, pos.z); var w := 34.0; var d := 9.0; var z := 2.0 # modelled whole in tools/art/street/court.py; its wall face is z = 2 here
+	MK.rise = Hill.at(pos.x, pos.z); MK.seat(pos, out); var w := 34.0; var d := 9.0; var z := 2.0 # modelled whole in tools/art/street/court.py; its wall face is z = 2 here
 	for i in 3:
 		var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("court", "court", mini(i, 1)); mi.material_override = Mats.named("street"); mi.transform = Hill.lift(xf * Transform3D(Basis.IDENTITY, Vector3(0, 0, z))); add_child(mi)
 		if i == 1: mi.visibility_range_begin = 60.0
@@ -1088,7 +1140,7 @@ func _gull_court(pos: Vector3) -> void:
 	col_box(xf * Vector3(0, 3.6, z - 1.86), Vector3(w, 1.3, .1), rot); col_box(xf * Vector3(-w * .5, 3.6, z - .95), Vector3(.1, 1.3, 1.9), rot)
 	for q in 6: col_box(xf * Vector3([-16.85, -10.2, -3.4, 3.4, 10.2, 16.85][q], 1.4, z - 1.74), Vector3(.26, 2.8, .26), rot)
 	col_box(xf * Vector3(w * .5, 3.6, z - .95), Vector3(.1, 1.3, 1.9), rot); col_box(xf * Vector3(w * .5 + 4.0, .85, z + 1.0), Vector3(4.6, 1.7, 2.2), rot) # the bin store
-	var b := {id = buildings.size(), kind = "flat", addr = "Flat 2B, Gull Court", price = 9500, pos = xf * Vector3(0, 0, z + 4), door = xf * Vector3(-w * .5 - 2.75, 0, z - .25), out = out, w = w, d = d, h = 9.0, tier = 0, name = "Flat 2B", place = "flat", dodgy = true}
+	var b := {id = buildings.size(), kind = "flat", addr = "Flat 2B, Gull Court", price = 9500, pos = xf * Vector3(0, 0, z + 4), door = xf * Vector3(-w * .5 - 2.75, 0, z - .25), out = out, w = w, d = d, h = 9.0, tier = 0, name = "Flat 2B", place = "flat", dodgy = true, rid = MK.rid}
 	b.rise = MK.rise; MK.rise = NAN
 	buildings.append(b); places["flat"] = {name = "Flat 2B, Gull Court", pos = b.door, out = out, kind = "home", b = b.id}
 
@@ -1251,11 +1303,11 @@ func _outskirts() -> void:
 	for q in 9: if q != 7: gquad(-900 + q * 120, 324.2, -780 + q * 120, 404, -.03, 0, "6aa04e")
 	gquad(-60, 324.2, -4.2, 404, -.03, 0, "6aa04e"); gquad(4.2, 324.2, 60, 404, -.03, 0, "6aa04e")
 	gquad(-900, 225.8, -340, 330, -.03, 0, "6aa04e")
-	for w in [[Vector3(-60, 2, -384), Vector3(700, 5, .5)], [Vector3(-340, 2, -90), Vector3(.5, 5, 600)], [Vector3(-340, 2, 302), Vector3(.5, 5, 206)], [Vector3(175.6, 2, 302), Vector3(.5, 5, 206)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
+	for w in [[Vector3(-60, 2, -620), Vector3(700, 5, .5)], [Vector3(-340, 2, -90), Vector3(.5, 5, 600)], [Vector3(-340, 2, 302), Vector3(.5, 5, 206)], [Vector3(175.6, 2, 302), Vector3(.5, 5, 206)], [Vector3(270, 2, 158), Vector3(200, 5, .5)]]: col_box(w[0], w[1])
 	var zz := -350.0
 	while zz < 158: col_box(Vector3(esp(zz) + 56, 1, zz + 10), Vector3(.5, 8, 20.5)) if absf(zz + 60) > 11 else null; zz += 20.0
 	for q in 90:
-		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -388 - rng.randf() * 60) if side == 0 else (Vector3(-344 - rng.randf() * 60, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 352 + rng.randf() * 46))
+		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -388 - rng.randf() * 110) if side == 0 else (Vector3(-344 - rng.randf() * 60, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 352 + rng.randf() * 46))
 		var ts := rng.randf_range(1.3, 2.4); if (side != 2 or absf(p.x) > 34.0) and not Links.AREA.has_point(Vector2(p.x, p.z)): _tree(c(p).t, p, ts)
 	# rolling hills with a chalk gull, and an island over the water
 	Downs.build(self); var hm := MK.new()

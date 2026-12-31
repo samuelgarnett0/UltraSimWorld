@@ -11,8 +11,13 @@ var B := PackedInt32Array()
 var W := PackedFloat32Array()
 var I := PackedInt32Array()
 var skinned := false
-var R := PackedFloat32Array() # while a town is laid out: how far each point goes up with its building, or nothing if it lies on the ground
-static var laying := false; static var rise := NAN
+var R := PackedInt32Array() # while a town is laid out: which building each point belongs to, -1 if it lies on the ground, -2 and below if it lies on the ground but in line with a building
+static var laying := false; static var rid := -1; static var stands: Array[Transform3D] = []
+static var rise := NAN: # everything from now on goes up by this much, in one piece
+	set(v): rise = v; rid = -1 if is_nan(v) else hold(Transform3D(Basis(), Vector3(0, v, 0)))
+static func hold(xf: Transform3D) -> int: stands.append(xf); return stands.size() - 1
+## ...and is carried to its place on the ground as one, from the middle of its front
+static func seat(pos: Vector3, out: Vector3) -> void: var h := rise; stands[rid] = Transform3D(Basis(), Vector3(0, h, 0)) * Bend.frame(pos, out)
 var bone := 0
 var kind := 0.0
 var noline := 0.0
@@ -24,7 +29,7 @@ func _init(skin := false) -> void:
 
 func vert(p: Vector3, n: Vector3, c: Color, uv := Vector2.ZERO, b := -1, b2 := -1, w := 1.0) -> int:
 	V.append(xf * p)
-	if laying: R.append(rise)
+	if laying: R.append(rid)
 	N.append((xf.basis * n).normalized())
 	C.append(c.srgb_to_linear())
 	U.append(uv)

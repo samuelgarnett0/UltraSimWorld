@@ -38,14 +38,14 @@ func build(t: Town) -> void:
 
 # ------------------------------------------------------------------ placing
 func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, turn := 0.0) -> void:
-	var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
+	var X := Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO)); var k := Vector2i(floori(X.origin.x / CELL), floori(X.origin.z / CELL))
 	if not cells.has(k): cells[k] = {list = [], mi = null, mid = Vector3((k.x + .5) * CELL, 0, (k.y + .5) * CELL)}
 	if nm in ["b:bike", "b:trike", "r:bikerow", "r:bikeshed"]: T.racks.append([p, {"b:bike": "one", "b:trike": "trike"}.get(nm, "row")])
 	if nm.begins_with("r:truck_"): spots.append([T.out_xf(p, face) * Vector3(.1, .55, -.42), face, "serve"])
 	if nm == "s:marquee": spots.append([T.out_xf(p, face) * Vector3(.4, 0, -.42), face, "serve"])
 	if nm == "s:bench" and r.randf() < .42: var bd := T.out_xf(p, face); spots.append([bd * Vector3(r.randf_range(-.45, .45), 0, .06), face, "sit"])
 	if Touch.KIND.has(nm): Touch.note(nm, Hill.lift(T.out_xf(p, face)))
-	cells[k].list.append([nm, Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO))])
+	cells[k].list.append([nm, X])
 func _leaf(p: Vector3, face: Vector3, deg: float, s: float) -> MeshInstance3D: ## the part of a back window that swings, hung on its hinge
 	var mi := MeshInstance3D.new(); mi.mesh = Street.mesh("backs", "backleaf" if s > 0 else "backleaf_m"); var x := Hill.lift(T.out_xf(p, face)); mi.set_meta("shut", x * Transform3D(Basis(), Vector3(-.24 * s, 0, -.085))); mi.set_meta("s", s); swing(mi, deg)
 	mi.visibility_range_end = 60.0; add_child(mi); var dk := MeshInstance3D.new(); dk.set_meta("pane", true); dk.mesh = Street.mesh("backs", "backdark"); dk.transform = x * Transform3D(Basis(), Vector3(.24 * s, 0, -.045)); dk.visibility_range_end = 60.0; add_child(dk); mi.set_meta("dark", dk); return mi
@@ -66,7 +66,13 @@ func pick(a: Array) -> Variant: return a[r.randi() % a.size()]
 func inside(q: Rect2, m := .5) -> Vector3: return Vector3(r.randf_range(q.position.x + m, q.end.x - m), 0, r.randf_range(q.position.y + m, q.end.y - m))
 func _foot(b: Dictionary) -> Rect2:
 	if b.kind == "flat": return Rect2(b.pos.x - 8.0, b.pos.z - 27.5, 13.0, 50.0) # the stairs and the lift tower stick out either end
-	var sx: float = b.w if absf(b.out.x) < .5 else b.d; var sz: float = b.d if absf(b.out.x) < .5 else b.w; return Rect2(b.pos.x - sx * .5, b.pos.z - sz * .5, sx, sz)
+	var s := Vector3(b.out.z, 0, -b.out.x) * float(b.w) * .5; var o: Vector3 = b.out * float(b.d) * .5; var F := frame(b); var r_ := Rect2(); var i := 0 # what it really covers, back on the drawing board
+	for q in [s + o, s - o, -s - o, -s + o]:
+		var p := Bend.un(F * (b.pos + q)); if i == 0: r_ = Rect2(p.x, p.z, 0, 0)
+		else: r_ = r_.expand(Vector2(p.x, p.z))
+		i += 1
+	return r_.grow(-.05)
+static func frame(b: Dictionary) -> Transform3D: return MK.stands[b.rid] if b.has("rid") else Bend.frame(b.pos, b.out)
 func clear(q: Rect2) -> bool:
 	for o in occ: if o.intersects(q): return false
 	return true
@@ -81,7 +87,7 @@ func run(a: Vector3, b: Vector3, nm: String, h := 1.8, gaps := []) -> void:
 	for i in range(0, cuts.size(), 2):
 		var l: float = cuts[i + 1] - cuts[i]; if l < .35: continue
 		var n := maxi(1, roundi(l / 2.0)); var mid: Vector3 = a + d * (cuts[i] + l * .5)
-		for q in n: put(nm, a + d * (cuts[i] + (q + .5) * l / n), face, Vector3(l / n / 2.0, 1, 1))
+		for q in n: var m: Vector3 = a + d * (cuts[i] + (q + .5) * l / n); put(nm, m, face, Vector3(l / n / 2.0 * Bend.dir(m.x, m.z, d).length(), 1, 1))
 		solid(mid, Vector3(l, h * TOPS.get(nm, 1.0), .22), face)
 
 func ring(q: Rect2, nm: String, h: float, doors := 2, wide := 2.4) -> void:
@@ -189,6 +195,7 @@ func _behind(b: Dictionary, want: float) -> void:
 	var out: Vector3 = b.out; var back := -out; var side := Vector3(out.z, 0, -out.x); var B: Vector3 = b.pos + back * b.d * .5; var w: float = b.w; var h := hash(b.id * 7919 + 13); var q := RandomNumberGenerator.new(); q.seed = h; r.seed = h + 5
 	var fl := 1.0 if q.randf() < .5 else -1.0; var rich: int = b.tier; var dod: bool = b.get("dodgy", false)
 	var dx := fl * (w * .5 - .95) if b.kind != "semi" and b.kind != "villa" else 0.0; var wx := -fl * (w * .5 - (1.15 if w < 9 else .95)); var bk := B + back * .02
+	if b.has("rid"): MK.rid = b.rid # what hangs on the back wall goes with the house
 	var unlocked := q.randf() < (.34 if dod else .24); var alarm := 0 if q.randf() < [.2, .82, .62, .5, .34, .15, 0][clampi(rich, 0, 6)] else (1 if q.randf() < .34 else 2) # 0 none, 1 dead or dummy, 2 live
 	var open := q.randf() < .30
 	var kind := "door"
@@ -202,6 +209,7 @@ func _behind(b: Dictionary, want: float) -> void:
 	if alarm > 0: put("b:bell" if alarm == 2 else "b:bell_old", bk + side * wx * .55 + Vector3(0, 3.35 if b.h > 5 else 2.8, 0), back)
 	b.back = {door = bk + side * (dx if kind == "door" else (-.95 if kind == "ext" else 0.0)) + back * (.7 if kind == "door" else 3.2), win = bk + side * wx + back * .75, sill = bk + side * wx, leaf = leaf, hs = hs, wx = wx, face = out, open = open, unlocked = unlocked, alarm = alarm}
 	if opening(b.id, b.kind, w, rich, dod) != [wx, hs]: push_error("window and hole apart: %s" % b.addr)
+	MK.rid = -1; var F := frame(b); var wall := Bend.un(F * B); B = Vector3(wall.x, 0, wall.z); w /= Bend.wide(B, out) # from here on it is laid out on the ground again
 	# how deep can the garden be?
 	var d := want; var ok := false
 	while d >= 3.4:
@@ -463,7 +471,7 @@ func _docks() -> void: # ship and cranes on the quay, warehouse with loading doo
 func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the shop rows
 	for b in T.buildings:
 		if b.kind != "shop": continue
-		r.seed = hash(b.id * 31 + 7); var back: Vector3 = -b.out; var side := Vector3(b.out.z, 0, -b.out.x); var B: Vector3 = b.pos + back * (b.d * .5 + .02); put("b:backdoor", B + side * (b.w * .5 - 1.1), back)
+		MK.rid = b.get("rid", -1); r.seed = hash(b.id * 31 + 7); var back: Vector3 = -b.out; var side := Vector3(b.out.z, 0, -b.out.x); var B: Vector3 = b.pos + back * (b.d * .5 + .02); put("b:backdoor", B + side * (b.w * .5 - 1.1), back)
 		for fl in range(1, maxi(2, int((b.h - .6) / 2.9))): # flats over the shops
 			var nw := maxi(1, int(b.w / 2.6))
 			for q in nw: if fl > 1 or q > 0 or nw < 3: put("b:backwin_o" if r.randf() < .14 else "b:backwin", B + side * ((q + .5) / nw - .5) * (b.w - .8) + Vector3(0, .95 + fl * 2.9 + .62, 0), back, Vector3(.78, 1.05, 1))
@@ -475,6 +483,8 @@ func _shopbacks() -> void: # fire escapes, vents, bins and back doors along the 
 		if r.randf() < .8: var p := B + back * .9 - side * r.randf_range(.2, b.w * .3); var nm: String = pick(["b:eurobin", "b:crates", "b:boxes", "b:acunit", "b:pallets", "b:binbags"]); put(nm, p, back); solid(p, Vector3(1.3, 1.0, .9), back); soft(p, 1.8)
 
 ## Things going on around town: you come across them, nobody announces them.
+	MK.rid = -1
+
 func _gardens(rc: Rect2) -> void: # Greenhill Park
 	if rc.size.x < 1.0: return
 	r.seed = 4417; var p := _mid(rc); var hx := rc.size.x * .5; var hz := rc.size.y * .5; var lk := p + Vector3(-22, 0, 22); var full: Array = [] # [centre, radius] already used

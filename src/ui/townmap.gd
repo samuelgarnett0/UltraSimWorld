@@ -1,10 +1,10 @@
 class_name TownMap
 extends Control
 ## The printed town map: drawn once into a texture, then shared by the round HUD map and the full map. Also keeps what has been explored.
-const R := Rect2(-460, -470, 1500, 1500)
+const R := Rect2(-780, -620, 1800, 1800)
 const PX := 2560
 const CELL := 12.0
-const N := 125
+const N := 150
 const LAND := Color("c3c8cb"); const BLOCK := Color("cfd3d5"); const BUILD := Color("aab0b5"); const ROAD := Color("ffffff"); const OLD := 80; const SEA := Color("9ec3d6"); const SAND := Color("f0e2b7"); const PARK := Color("bcd3b4")
 static var tex: Texture2D
 static var seen_im: Image
@@ -17,33 +17,44 @@ static func make(tw: Town) -> void:
 
 static func uv(p: Vector3) -> Vector2: return (Vector2(p.x, p.z) - R.position) / R.size
 func at(x: float, z: float) -> Vector2: return (Vector2(x, z) - R.position) / R.size * PX
+func by(x: float, z: float) -> Vector2: var q := Bend.w(x, z); return at(q.x, q.y) # from the drawing board
+func patch(r: Rect2) -> PackedVector2Array: ## a piece of the drawing board, bent into place
+	var o := PackedVector2Array(); var c := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)]
+	for i in 4: for j in 8: var p: Vector2 = (c[i] as Vector2).lerp(c[(i + 1) % 4], j / 8.0); o.append(by(p.x, p.y))
+	return o
 
 func _draw() -> void:
 	var k := PX / R.size.x; draw_rect(Rect2(0, 0, PX, PX), SEA); var land := PackedVector2Array(); var sand := PackedVector2Array(); var z := R.position.y
-	while z <= 162.0: land.append(at(Town.esp(z) + 10, z)); z += 12
-	land.append(at(Town.esp(162) + 10, 164)); land.append(at(R.position.x, 164)); land.append(at(R.position.x, R.position.y)); draw_colored_polygon(land, LAND)
-	z = -430.0; var back := []
-	while z <= 150.0: sand.append(at(Town.esp(z) + 10, z)); back.append(at(Town.esp(z) + 44 + 5 * sin(z * .021), z)); z += 12
+	while z <= 162.0: land.append(by(Town.esp(z) + 10, z)); z += 12
+	var x := Town.esp(162) + 10; while x > R.position.x: land.append(by(x, 164)); x -= 12
+	land.append(at(R.position.x, 164)); land.append(at(R.position.x, R.position.y)); draw_colored_polygon(land, LAND)
+	z = -600.0; var back := []
+	while z <= 150.0: sand.append(by(Town.esp(z) + 10, z)); back.append(by(Town.esp(z) + 44 + 5 * sin(z * .021), z)); z += 12
 	back.reverse(); sand.append_array(PackedVector2Array(back)); draw_colored_polygon(sand, SAND)
-	draw_colored_polygon(PackedVector2Array([at(R.position.x, 215), at(150, 215), at(178, 240), at(176, 404), at(R.position.x, 404)]), LAND)
+	var so := PackedVector2Array(); x = R.position.x
+	while x < 150.0: so.append(by(x, 215)); x += 12
+	so.append(by(150, 215)); so.append(by(178, 240)); so.append(at(176, 404)); so.append(at(R.position.x, 404)); draw_colored_polygon(so, LAND)
 	var ho := PackedVector2Array(); for v in Portland.outline(): ho.append(at(v.x, v.y))
 	draw_colored_polygon(ho, LAND); z = Portland.FERRY[1]; var e1 := PackedVector2Array(); var e2 := PackedVector2Array(); var e3 := PackedVector2Array()
 	while z <= 662.0: var cx := Portland.cw(z); e1.append(at(cx + 7.4, z)); e2.append(at(cx - 11, z)); e3.append(at(cx - 46, z)); z += 6
 	var bk := e2.duplicate(); bk.reverse(); draw_colored_polygon(e1 + bk, LAND); bk = e3.duplicate(); bk.reverse(); draw_colored_polygon(e2 + bk, SAND); draw_rect(Rect2(at(-8, 400), Vector2(15, 40) * k), LAND)
-	draw_rect(Rect2(at(-7, 160), Vector2(14, 60) * k), LAND)
-	for b in town.blocks: if b.rect.size.x > 20.0: draw_rect(Rect2(at(b.rect.position.x, b.rect.position.y), b.rect.size * k), BLOCK)
+	draw_colored_polygon(patch(Rect2(-7, 160, 14, 60)), LAND)
+	for b in town.blocks: if b.rect.size.x > 20.0: draw_colored_polygon(patch(b.rect), BLOCK)
 	for t in town.trees: draw_circle(at(t.x, t.z), 4.0 * k * .5, Color(PARK, .55))
-	if town.places.has("park"): var p: Vector3 = town.places.park.pos; draw_rect(Rect2(at(p.x - 36, p.z - 44), Vector2(72, 72) * k), PARK)
+	if town.places.has("park"): var p := Bend.un(town.places.park.pos); draw_colored_polygon(patch(Rect2(p.x - 36, p.z - 44, 72, 72)), PARK)
 	for b in town.buildings:
-		var o: Vector3 = b.out; var p: Vector3 = b.pos; var ex := Vector2(b.d if absf(o.x) > .5 else b.w, b.w if absf(o.x) > .5 else b.d) * k; draw_rect(Rect2(at(p.x, p.z) - ex * .5, ex), BUILD)
+		draw_colored_polygon(plan(b, k, at(b.pos.x, b.pos.z)), BUILD)
 	for i in town.nodes.size(): for j in town.adj[i]: if j > i: var a: Vector3 = town.nodes[i]; var b: Vector3 = town.nodes[j]; draw_line(at(a.x, a.z), at(b.x, b.z), ROAD, 8.4 * k, true); draw_circle(at(a.x, a.z), 4.2 * k, ROAD); draw_circle(at(b.x, b.z), 4.2 * k, ROAD)
-	draw_line(at(Town.esp(-60) + 10, -60), at(Town.esp(-60) + 180, -60), Color("e6dcc6"), 9 * k)
+	draw_line(by(Town.esp(-60) + 10, -60), by(Town.esp(-60) + 180, -60), Color("e6dcc6"), 9 * k)
+static func plan(b: Dictionary, k: float, at_: Vector2) -> PackedVector2Array: # a building seen from above
+	var o := Vector2(b.out.x, b.out.z).normalized() * float(b.d) * .5 * k; var s := Vector2(-b.out.z, b.out.x).normalized() * float(b.w) * .5 * k; return PackedVector2Array([at_ + o + s, at_ + o - s, at_ - o - s, at_ - o + s])
 
 # ------------------------------------------------------------ exploration
 static func load_seen() -> void:
-	var raw := Marshalls.base64_to_raw(str(G.s.get("seen", ""))) if str(G.s.get("seen", "")) != "" else PackedByteArray(); var was := OLD if raw.size() and not G.s.has("seen_n") else N; raw = raw.decompress(was * was, FileAccess.COMPRESSION_DEFLATE) if raw.size() else raw
-	if was != N and raw.size() == was * was: # a map from before Portland was on it
-		var wide := PackedByteArray(); wide.resize(N * N); for y in was: for x in was: wide[y * N + x] = raw[y * was + x]
+	var raw := Marshalls.base64_to_raw(str(G.s.get("seen", ""))) if str(G.s.get("seen", "")) != "" else PackedByteArray(); var was: int = (OLD if not G.s.has("seen_n") else int(G.s.seen_n)) if raw.size() else N; raw = raw.decompress(was * was, FileAccess.COMPRESSION_DEFLATE) if raw.size() else raw
+	if was != N and raw.size() == was * was: # a map from before the town was bent: what was known is still known
+		var wide := PackedByteArray(); wide.resize(N * N)
+		for y in was: for x in was: if raw[y * was + x] > 0: var q := (Bend.w(-460.0 + (x + .5) * CELL, -470.0 + (y + .5) * CELL) - R.position) / CELL; for i in range(-1, 2): for j in range(-1, 2): var c := Vector2i(int(q.x) + i, int(q.y) + j); if c.x >= 0 and c.y >= 0 and c.x < N and c.y < N: wide[c.y * N + c.x] = maxi(wide[c.y * N + c.x], raw[y * was + x])
 		raw = wide
 	if raw.size() != N * N: raw = PackedByteArray(); raw.resize(N * N)
 	seen_im = Image.create_from_data(N, N, false, Image.FORMAT_L8, raw); seen_tx = ImageTexture.create_from_image(seen_im)

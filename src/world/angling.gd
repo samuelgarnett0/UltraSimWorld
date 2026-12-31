@@ -25,8 +25,11 @@ var line: MeshInstance3D; var bob: MeshInstance3D; var at := Vector3.ZERO; var b
 
 # ---------------------------------------------------------------- where
 ## [where to stand, which way the water is, "quay" or "pier"], or nothing
-static func water(p: Vector3) -> Array:
-	if absf(p.y - Town.height(p.x, p.z)) > .6: return []
+static func water(at_: Vector3) -> Array:
+	if absf(at_.y - Town.height(at_.x, at_.z)) > .6: return []
+	var l := _water(Bend.un(at_)); if l.is_empty(): return l
+	var d: Vector3 = Bend.dir(l[0].x, l[0].z, l[1]).normalized(); return [Bend.at(l[0]), d, l[2]]
+static func _water(p: Vector3) -> Array: # on paper
 	if p.x > -330.0 and p.x < 170.0 and absf(p.x) > 16.0:
 		if p.z > 162.6 and p.z < 165.4: return [Vector3(p.x, 0, 164.35), Vector3.BACK, "quay"]
 		if p.z > 214.6 and p.z < 217.4 and not (p.x > -298.0 and p.x < -242.0): return [Vector3(p.x, 0, 215.65), Vector3.FORWARD, "quay"]

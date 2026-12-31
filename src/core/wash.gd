@@ -28,7 +28,7 @@ static func guide(w: World) -> bool: ## true if he picked somewhere to go
 		var l := ways(); var i := await UI.menu("Dirty money", l.map(func(q): return {t = q[0], sub = q[1], right = q[2]}), {hue = UI.CORAL, w = .68, sub = "%s on you. %s cleaned so far" % [G.gbp(G.s.dirty), G.gbp(G.s.stats.laundered)]}); if i < 0: return false
 		var k: String = l[i][3]; var p := Vector3.INF
 		if k == "dazza" and w.dazza: p = w.dazza.global_position
-		elif k == "boot": p = Vector3(-61, 0, 16)
+		elif k == "boot": p = Bend.at(Vector3(-61, 0, 16))
 		elif w.town.places.has(k): p = w.town.places[k].pos
 		else: p = w.nearest_shop(k)
 		if p != Vector3.INF: G.s.flags.wp = [p.x, p.z]; G.s.flags.gps = "own"; Au.play("tick"); UI.toast("%s is on your map." % str(l[i][0]).capitalize(), UI.TEAL); return true

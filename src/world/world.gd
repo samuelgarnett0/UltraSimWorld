@@ -219,7 +219,7 @@ func _place_ped(p: Ped, on := true, fresh := false) -> void:
 	if p.lead and is_instance_valid(p.lead) and p.lead.state == "walk" and p.lead.visible and not p.lead.dog and on and (fresh or not on_screen(p.lead.global_position)) and p.lead.global_position.distance_to(pp) < 62.0: p.reset(); p.join(); return
 	var sum := 0.0
 	if on:
-		for r: Town.Walk in town.blocks: if r.rect.grow(48).has_point(Vector2(pp.x, pp.z)): sum += Bustle.pull(r.busy) * (1.6 if r.rect.grow(14).has_point(Vector2(pp.x, pp.z) - Vector2(cam.global_basis.z.x, cam.global_basis.z.z) * 26.0) else 1.0); near.append([sum, r])
+		for r: Town.Walk in town.blocks: if r.near(pp, 48): sum += Bustle.pull(r.busy) * (1.6 if r.near(pp - cam.global_basis.z * 26.0, 14) else 1.0); near.append([sum, r])
 	for q in 24 if not near.is_empty() else 0:
 		var x := randf() * sum; var r: Town.Walk = near[-1][1]; for e in near: if e[0] >= x: r = e[1]; break
 		p.reset(); p.on_loop(r, randf() * r.total); var d := p.global_position.distance_to(pp)
@@ -269,7 +269,7 @@ func _traffic(dt: float) -> void:
 	if my_car: block.append(my_car)
 	for p in pcars: if p.visible: block.append(p)
 	block.append_array(buses.blockers()); block.append_array(cabs.blockers()); block.append_array(parked)
-	for p in peds: if p.visible and p.global_position.y - Hill.at(p.global_position.x, p.global_position.z) < -.04: block.append(p) # anyone in the road
+	for p in peds: if p.visible and p.global_position.y - Hill.here(p.global_position.x, p.global_position.z) < -.04: block.append(p) # anyone in the road
 	var lot := motors()
 	for i in cars.size():
 		var c: Car = cars[i]; if c.mode == "player": continue
@@ -488,7 +488,7 @@ func _hazards(dt: float) -> void:
 	if npc_scan <= 0: UI.pad.target_hp = -1
 	mug_cd -= dt
 	if mug_cd <= 0: # the dodgy end of town after dark
-		var full: bool = not Carry.haul().is_empty(); mug_cd = randf_range(80, 170) * (.6 if full else 1.0); var p := player.global_position; var rough: bool = p.x < -70 and p.z < -130
+		var full: bool = not Carry.haul().is_empty(); mug_cd = randf_range(80, 170) * (.6 if full else 1.0); var p := player.global_position; var pq := Bend.back(p.x, p.z); var rough: bool = pq.x < -70 and pq.y < -130
 		if inside == null and rough and (G.is_night() or full and G.h() > 16.0 and randf() < .5 or full and randf() < .12) and not player.car and not rides.on and G.stars() == 0:
 			for q in peds: if q.visible and q.state == "walk" and q.global_position.distance_to(p) < 24: q.state = "fight"; q.nerve = 1; q.hp = 55; row.start(q, "mug"); UI.toast("\"%s\"" % ("Been shopping, have we? Leave the bags." if full else "Oi. Phone. Wallet. Now."), UI.CORAL); break
 

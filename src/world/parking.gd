@@ -44,16 +44,16 @@ func setup(world: World) -> void:
 func add(p: Vector3, f: Vector3, kind: String, paint: String) -> void:
 	if not Buses.bay_clear(w.town, p): return
 	var k := Vector2i(floori(p.x / 25.0), floori(p.z / 25.0)); if not grid.has(k): grid[k] = []
-	for m: Rect2 in Town.MOUTHS: if m.grow(1.6).has_point(Vector2(p.x, p.z)): return # keep the way in clear
+	for m: Rect2 in Town.MOUTHS: if m.grow(1.6).has_point(Bend.back(p.x, p.z)): return # keep the way in clear
 	for i in grid[k]: if slots[i][0].distance_squared_to(p) < 5.0: return
 	grid[k].append(slots.size()); slots.append([p, f, kind, paint, slots.size() * 37 % 9000])
 ## Both sides of every road people live or shop on: one side busy, the other with a few, always gaps to cross through.
 func _kerbs(r: RandomNumberGenerator) -> void:
 	var T := w.town; var done := {}
-	for a in T.nodes.size():
-		for b: int in T.tadj[a]:
+	for a in T.grid.size(): # along the streets as they were drawn, then out to where they really are
+		for b: int in T.gtadj[a]:
 			var key := Vector2i(mini(a, b), maxi(a, b)); if done.has(key): continue
-			done[key] = true; var A: Vector3 = T.nodes[key.x]; var B: Vector3 = T.nodes[key.y]; var L := A.distance_to(B); if L < 24.0: continue
+			done[key] = true; var A: Vector3 = T.grid[key.x]; var B: Vector3 = T.grid[key.y]; var L := A.distance_to(B); if L < 24.0: continue
 			var d := (B - A) / L; var busy := 1.0 if r.randf() < .5 else -1.0; var mid := (A + B) * .5
 			if mid.z > 152.0 and mid.z < 224.0: continue # not on the bridge
 			for s: float in [-1.0, 1.0]:
@@ -61,14 +61,14 @@ func _kerbs(r: RandomNumberGenerator) -> void:
 				var side := Vector3(d.z, 0, -d.x) * s * 3.38; var run := 0
 				while t < stop - 2.4:
 					var p := A + d * (t + 2.4) + side
-					if run < 5 and r.randf() < full and fair(p, d): run += 1; add(p + side.normalized() * r.randf_range(-.06, .10), d * (s if r.randf() < .86 else -s), KINDS[r.randi() % KINDS.size()], PAINT[r.randi() % PAINT.size()]); t += r.randf_range(5.3, 6.0)
+					if run < 5 and r.randf() < full and fair(p, d): run += 1; var pp := p + side.normalized() * r.randf_range(-.06, .10); add(Bend.at(pp), Bend.dir(pp.x, pp.z, d).normalized() * (s if r.randf() < .86 else -s), KINDS[r.randi() % KINDS.size()], PAINT[r.randi() % PAINT.size()]); t += r.randf_range(5.3, 6.0)
 					else: run = 0; t += r.randf_range(2.4, 5.0)
 func fair(p: Vector3, d: Vector3) -> bool: # room, and nobody's front door or bus stop blocked
-	if w.town.places.has("fuel") and absf(p.z - w.town.places.fuel.pos.z) < 17.0 and absf(p.x - w.town.places.fuel.pos.x) < 17.0: return false
+	if w.town.places.has("fuel"): var f := Bend.un(w.town.places.fuel.pos); if absf(p.z - f.z) < 17.0 and absf(p.x - f.x) < 17.0: return false
 	if absf(p.x) < 5.5 and p.z > -44.0 and p.z < 154.0: return false
-	for q in w.town.nodes: if Vector2(q.x - p.x, q.z - p.z).length_squared() < 150.0 and absf((q - p).dot(Vector3(d.z, 0, -d.x))) > 2.0 and absf((q - p).dot(d)) < 11.0 and _corner(q): return false
+	for q in w.town.grid: if Vector2(q.x - p.x, q.z - p.z).length_squared() < 150.0 and absf((q - p).dot(Vector3(d.z, 0, -d.x))) > 2.0 and absf((q - p).dot(d)) < 11.0 and _corner(q): return false
 	return true
-func _corner(q: Vector3) -> bool: return w.town.tadj[w.town.nodes.find(q)].size() > 2
+func _corner(q: Vector3) -> bool: return w.town.gtadj[w.town.grid.find(q)].size() > 2
 
 func reach() -> float: return [70.0, 90.0, 110.0][G.settings.quality]
 func tick(dt: float, p: Vector3, all := false) -> void:

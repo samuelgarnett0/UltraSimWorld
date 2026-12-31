@@ -23,6 +23,7 @@ const GOODS := {
 const LOOK_LINES := ["Found anything?", "I came for a lamp. I've got four chairs.", "Fifty pence? For that? ...Go on.", "It's cheaper after twelve.", "He said it worked. They all say it works.", "I'm only here for the bacon rolls."]
 var w: World; var stalls := []; var folk := []; var yours := {}; var _t := 0.0; var _todo := []; var day := -1; var force := false; var snack := ""
 
+static func aisle(d := Vector3.ZERO) -> Vector3: return Bend.at(Vector3(AISLE.x, 0, AISLE.y) + d)
 func setup(ww: World) -> void: w = ww
 static func due() -> bool: return G.weekday() == 6 and G.h() >= OPEN and G.h() < SHUT
 func on() -> bool: return force or due()
@@ -33,11 +34,11 @@ func tick(dt: float, pp: Vector3) -> void:
 	_t -= dt
 	if not _todo.is_empty() and _t < .12: (_todo.pop_front() as Callable).call()
 	if _t > 0.0: return
-	_t = .5; var d := Vector2(pp.x - AISLE.x, pp.z - AISLE.y).length(); var want := on() and w.dn.rainy < .9
+	_t = .5; var d := Vector2(pp.x - aisle().x, pp.z - aisle().z).length(); var want := on() and w.dn.rainy < .9
 	if stalls.is_empty() and _todo.is_empty():
 		if want and d < 72.0 and w.inside == null:
 			_plan(); if int(G.s.flags.get("tip_boot", 0)) < 2: G.s.flags.tip_boot = int(G.s.flags.get("tip_boot", 0)) + 1; UI.pad.tip("There's a car boot sale on in the car park. Sundays, eight till one", 6.0)
-	elif d > 92.0 or day != int(G.s.day) or (not on() and (d > 60.0 or not w.on_screen(Vector3(AISLE.x, 1, pp.z)))): clear()
+	elif d > 92.0 or day != int(G.s.day) or (not on() and (d > 60.0 or not w.on_screen(Vector3(aisle().x, 1, pp.z)))): clear()
 	elif want: _browse()
 func clear() -> void:
 	_todo.clear(); for q in folk: if is_instance_valid(q): w.peds.erase(q); q.queue_free()
@@ -57,7 +58,7 @@ func _plan() -> void:
 		if got.any(func(g): return g[1] == b[1] and absf(g[0] - b[0]) < 3.6): continue
 		got.append(b)
 	for i in got.size():
-		var s: float = got[i][1]; var at := Vector3(AISLE.x - 1.75 * s, 0, got[i][0]); at.y = Town.height(at.x, at.z); var xf := Transform3D(Basis(Vector3.UP, atan2(s, 0.0)), at) # +Z faces the lane
+		var s: float = got[i][1]; var at := Vector3(AISLE.x - 1.75 * s, 0, got[i][0]); var xf := Bend.stand(Transform3D(Basis(Vector3.UP, atan2(s, 0.0)), at)); at = xf.origin; at.y = Town.height(at.x, at.z); xf.origin = at # +Z faces the lane
 		if i == got.size() - 1: yours = {xf = xf}; continue
 		if i == 0: _todo.append(_stand.bind(TEA, xf, MENU.map(func(g): return {t = g[0], m = g[1], ask = g[2], get_ = g[3], worth = 0.0, tries = 9}))); continue
 		var q: Array = WHO[who[i - 1]]; var stock := []; var pool: Array = (GOODS[q[3]] as Array).duplicate(); var rr := RandomNumberGenerator.new(); rr.seed = hash([day, q[0]])

@@ -65,5 +65,9 @@
 - [x] Town day and night music, city day and night music, looping without a join
 - [ ] Town rebuilt to the approved map (docs/town_map.jpg): curved bay, crooked old town, inner harbour, hill estate with cul-de-sacs, roundabouts, footpaths, bigger hills
 - [ ] Motorbikes: moped, scooter, road bike. Buy, steal, ride, and see others riding
-- [ ] The city, straight after the town (its music is ready: city_day, city_night)
+- [ ] GROUNDWORK FIRST (user, 31 Dec): land, roads and buildings before characters or one-off interiors
+- [ ] First city, straight after the town: a Poole/Bournemouth dupe under our own name (its music is ready: city_day, city_night)
+- [ ] Motorway from the town to the city, open-ended past it so later cities and towns can join on
+- [ ] Country road to the city through little places on the way, a Wool dupe first
+- [ ] Another route to the city through a Yeovil dupe
 - [ ] Combat and police track when the user sends it (replaces chase.ogg)

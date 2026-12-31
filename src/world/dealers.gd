@@ -16,7 +16,7 @@ static func week() -> int: return int(G.s.day) / 7
 static func scan(w: World) -> void: ## which of the parked cars belong to a dealer
 	at.clear(); out = {}
 	for i in w.parking.slots.size():
-		var p: Vector3 = w.parking.slots[i][0]; for k in w.town.yards: if (w.town.yards[k] as Rect2).has_point(Vector2(p.x, p.z)):
+		var p: Vector3 = w.parking.slots[i][0]; for k in w.town.yards: if (w.town.yards[k] as Rect2).has_point(Bend.back(p.x, p.z)):
 			if k != "halcyon" and not k in at.values(): w.parking.slots[i][2] = "camper" # there is always one
 			at[i] = k
 	for i in G.s.get("sold", {}): if int(G.s.sold[i]) >= week(): w.parking.empty[int(i)] = (week() + 1) * 7 - 1

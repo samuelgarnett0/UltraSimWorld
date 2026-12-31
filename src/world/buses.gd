@@ -55,7 +55,7 @@ func _name(p: Vector3, out: Vector3, used: Dictionary) -> String:
 	for id in T.places: if id != "clock" and TownMap.KIND.has(id): var x: float = T.places[id].pos.distance_to(p); var k: String = str(T.places[id].name).trim_prefix("Flat 2B, "); if x < bd and not used.has(k): bd = x; best = k
 	if best != "": pass
 	else: # no landmark: the road, and the one it is nearest to crossing
-		best = T.street_at(p); var c := ""; var cd := 999.0; var ns := absf(out.x) > .5; var L: Array = (Town.ZS if ns else Town.XS); var N: Array = (Town.EW_N if ns else Town.NS_N)
+		best = T.street_at(p); p = Bend.un(p); var c := ""; var cd := 999.0; var ns := best in Town.NS_N or best in Portland.NS; var L: Array = (Town.ZS if ns else Town.XS); var N: Array = (Town.EW_N if ns else Town.NS_N)
 		if p.z > 340.0: L = Portland.PZ if ns else Portland.PX; N = Portland.EW if ns else Portland.NS
 		elif p.z > 200.0 and ns == false: L = [-200.0, -100.0, 90.0]; N = [Town.NS_N[1], Town.NS_N[2], Town.NS_N[4]]
 		for i in L.size(): var x := absf((p.z if ns else p.x) - L[i]); if x < cd and N[i] != best: cd = x; c = N[i]
@@ -122,15 +122,25 @@ func _road(i: int, side := 0.0) -> Vector3: var q: Dictionary = stops[i]; return
 func _put(x: float, snap := false) -> void: # the front axle is on the line, the back one follows it
 	s = x; var F := _pt(s); if snap: rear = F - (_pt(minf(s + 1.0, cum[-1])) - _pt(maxf(s - 1.0, 0.0))).normalized() * 5.0; if s < 5.0: var u := (_pt(2.0) - _pt(0.0)).normalized(); rear = F - u * 5.0
 	var h := F - rear; h.y = 0; h = h.normalized(); rear = F - h * 5.0; var c := F - h * 2.25; F.y = Town.height(F.x, F.z); rear.y = F.y; c.y = Town.height(c.x, c.z); b.global_position = c; b.rotation = Vector3(Hill.nose(c, h, 3.0), atan2(-h.x, -h.z), 0); body.global_transform = b.global_transform; for q in [nose, b, tail]: q.set_meta("v", v)
+## Which way the road goes on from here: every node until it has gone this far. Straight on where there's a choice, unless told otherwise
+func _along(a: int, b: int, far: float, back := false) -> Array:
+	var T := w.town; var o := []; var d := 0.0
+	while d < far and o.size() < 14:
+		var u: Vector3 = (T.nodes[b] - T.nodes[a]).normalized(); var best := -1; var bk := -9.0
+		for j: int in (T.adj[b] if back else T.tadj[b]):
+			if j == a or (back and not T.tadj[j].has(b)): continue
+			var k := u.dot((T.nodes[j] - T.nodes[b]).normalized()) + randf() * .3 * float(T.adj[b].size() > 2); if k > bk: bk = k; best = j
+		if best < 0: break
+		d += T.nodes[b].distance_to(T.nodes[best]); a = b; b = best; o.append(T.nodes[b])
+	return o
 func arrive_way(i: int) -> void:
-	var q: Dictionary = stops[i]; var T := w.town; var z: int = q.e[0]; var pre := -1; var best := -9.0
-	for j: int in T.tadj[z]: if j != q.e[1]: var u: Vector3 = (T.nodes[z] - T.nodes[j]).normalized(); var k := absf(u.cross(q.d).y) + randf() * .3; if k > best: best = k; pre = j
-	var pts := []; if pre >= 0: var A: Vector3 = T.nodes[pre]; var B: Vector3 = T.nodes[z]; pts.append(B + (A - B).limit_length(46.0))
-	pts.append(T.nodes[z]); pts.append(_road(i, 2.25)); _lay(pts, false, true)
+	var q: Dictionary = stops[i]; var z: int = q.e[0]; var pts := _along(q.e[1], z, 46.0, true); pts.reverse()
+	if (_road(i, 2.25) - w.town.nodes[z]).dot(q.d) > 4.0: pts.append(w.town.nodes[z])
+	pts.append(_road(i, -4.0)); pts.append(_road(i, 2.25)); _lay(pts, false, true)
 func leave_way(i: int) -> void:
-	var q: Dictionary = stops[i]; var T := w.town; var a: int = q.e[1]; var nx := -1; var opt: Array = T.tadj[a].filter(func(j): return j != q.e[0]); if not opt.is_empty(): nx = opt.pick_random()
-	var pts := [_road(i, 2.25), T.nodes[a]]; if nx >= 0: var B: Vector3 = T.nodes[nx]; var A: Vector3 = T.nodes[a]; pts.append(A + (B - A).limit_length(60.0))
-	_lay(pts, true, false)
+	var q: Dictionary = stops[i]; var pts := [_road(i, 2.25)]
+	if (w.town.nodes[q.e[1]] - _road(i, 2.25)).dot(q.d) > 4.0: pts.append(w.town.nodes[q.e[1]])
+	pts.append_array(_along(q.e[0], q.e[1], 60.0)); _lay(pts, true, false)
 func ride_way(i: int, j: int) -> void: ## the whole journey between two stops
 	var a: Dictionary = stops[i]; var z: Dictionary = stops[j]; var pts := [_road(i, 2.25)]
 	if a.e == z.e and (z.bay - a.bay).dot(a.d) > 12.0: pass

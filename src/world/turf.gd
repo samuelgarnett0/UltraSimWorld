@@ -14,12 +14,12 @@ const BYE := ["And stay out.", "Yeah, keep walking.", "Honestly. The cheek of it
 const SORRY := [["\"Wrong garden. Sorry. They all look the same from the back.\"", "Do they? Mine's got a pond. Go on, off you pop."], ["\"Sorry. I'm so sorry. I'm going.\"", "Well. Alright. Mind the step."], ["\"I was after a cat.\"", "Ginger? He's a menace. Gate's on the left."]]
 
 func garden(p: Vector3) -> Dictionary:
-	for q in w.town.buildings: if q.has("yard") and absf(q.pos.x - p.x) < 40.0 and absf(q.pos.z - p.z) < 40.0 and (q.yard as Rect2).has_point(Vector2(p.x, p.z)): return q
+	for q in w.town.buildings: if q.has("yard") and absf(q.pos.x - p.x) < 40.0 and absf(q.pos.z - p.z) < 40.0 and (q.yard as Rect2).has_point(Bend.back(p.x, p.z)): return q
 	return {}
 func mine(q: Dictionary) -> bool: return G.s.props.has(q.id) or int(G.s.home) == int(q.id)
 ## Whoever of that house is out the back just now
 func out(q: Dictionary) -> Ped:
-	if q.has("yard"): for p: Ped in w.life.folk: if p.spot >= 0 and p.visible and p.state == "spot" and (q.yard as Rect2).has_point(Vector2(p.at.x, p.at.z)): return p
+	if q.has("yard"): for p: Ped in w.life.folk: if p.spot >= 0 and p.visible and p.state == "spot" and (q.yard as Rect2).has_point(Bend.back(p.at.x, p.at.z)): return p
 	return null
 static func two(q: Dictionary) -> bool: var r := RandomNumberGenerator.new(); r.seed = hash([int(q.id), 5]); return int(q.tier) >= 1 and r.randf() < .36 ## does anybody else live there
 

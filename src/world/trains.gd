@@ -10,7 +10,7 @@ var runs := []          # one for each line
 static var _mat: ShaderMaterial
 
 func setup(world: World) -> void:
-	w = world
+	w = world; var m := Bend.stand(Transform3D(Basis(), Vector3(-58, 0, -177.4))); transform = m * Transform3D(Basis(), Vector3(58, 0, 177.4)) # the whole line turns with the station
 	if _mat == null: _mat = Mats.named("street_rail").duplicate(); _mat.set_shader_parameter("west", Town.PIT[0] + .2)
 	for i in 2:
 		var n := Node3D.new(); n.position = Vector3(STOP, -.88, Places.LINE[i]); n.position.y = -1.2; add_child(n); var cars := []
@@ -25,13 +25,13 @@ func _place(q: Dictionary) -> void:
 	var a := maxf(W, STOP + q.off - HALF); var b: float = STOP + q.off + HALF; q.cs.disabled = b - a < .5
 	if not q.cs.disabled: q.box.size.x = b - a; q.cs.position = Vector3((a + b) * .5, .9, q.z)
 func heard(p: Vector3) -> Array: ## how loud the nearest moving train is, and how fast it is going
-	var k := 0.0; var s := 1.0
+	var k := 0.0; var s := 1.0; p = to_local(p)
 	for q in runs:
 		if q.v < .2: continue
 		var n: Vector3 = Vector3(clampf(p.x, Town.PIT[0], maxf(Town.PIT[0], STOP + q.off + HALF)), 0, q.z); var l := clampf(1.0 - n.distance_to(p) / 90.0, 0, 1); l = l * l * .8
 		if l > k: k = l; s = .55 + q.v / TOP * .6
 	return [k, s]
-func _announce(l: String, p: Vector3) -> void: if p.distance_to(Vector3(-45, 0, -172)) < 46.0 and not w.inside: Au.play("chime", 1.0, -6); UI.toast(l, UI.TEAL)
+func _announce(l: String, p: Vector3) -> void: if to_local(p).distance_to(Vector3(-45, 0, -172)) < 46.0 and not w.inside: Au.play("chime", 1.0, -6); UI.toast(l, UI.TEAL)
 const GONE := ["Dorchester South", "London, upper tiers", "Southampton Central", "Yeovil, eventually"]
 const LATE := ["This is due to a swan.", "This is due to leaves. In April.", "We are sorry. We are not that sorry.", "Please mind the gap and each other."]
 

@@ -135,7 +135,7 @@ func _plan(from: Vector3) -> void: ## from here to the end of this road, round t
 		var r := (B + l2) - (B + l1); var X := B + l1 + d1 * ((r.x * d2.z - r.z * d2.x) / turn); var R := minf(6.0 if turn < 0.0 else 8.0, maxf(1.2, (X - from).dot(d1) - .6)); P.append(X - d1 * R); n0 = 1
 		for q in range(1, 11): var u := q / 10.0; P.append((X - d1 * R).lerp(X, u).lerp(X.lerp(X + d2 * R, u), u))
 	var n1 := P.size() - 1; P.append(P[n1] + d2 * 24.0); trk = P; tcum = PackedFloat32Array([0.0]); for q in range(1, P.size()): tcum.append(tcum[-1] + P[q].distance_to(P[q - 1]))
-	bend = [tcum[n0], tcum[n1]]; own = false; queue = 0.0
+	bend = [tcum[n0], tcum[n1]]; own = town.adj[node_b].size() < 3; queue = 0.0
 func _pt(x: float) -> Vector3:
 	if trk.size() < 2: return global_position
 	x = clampf(x, 0.0, tcum[-1]); var i := clampi(tcum.bsearch(x), 1, trk.size() - 1); return trk[i - 1].lerp(trk[i], (x - tcum[i - 1]) / maxf(.001, tcum[i] - tcum[i - 1]))
@@ -161,6 +161,7 @@ func _scan(bl: Array, from: float, to: float, sh: float, slack := .10) -> Array:
 		s += 1.2
 	return [99.0, 0.0, null]
 func _claim() -> bool: # one road at a time through a junction, or two cars passing straight across from each other
+	if town.adj[node_b].size() < 3: return true # only a bend in the road
 	var l: Array = claims.get_or_add(node_b, []); for i in range(l.size() - 1, -1, -1): if not is_instance_valid(l[i]) or l[i].mode != "traffic" or (l[i].node_b != node_b and l[i].out_of != node_b): l.remove_at(i)
 	for q: Car in l: if q != self and (q.out_of == node_b or q.node_a != node_a) and not (q.out_of != node_b and absf(turn) < .12 and absf(q.turn) < .12 and q.node_a == node_c) and queue < 9.0: return false
 	if not l.has(self): l.append(self)
@@ -168,17 +169,17 @@ func _claim() -> bool: # one road at a time through a junction, or two cars pass
 func idle_thing(o) -> bool: return is_instance_valid(o) and (o is Car and (o.mode == "parked" or o.shaken > 0.0 or (o.mode == "player" and absf(o.speed) < .3)) or not o is Car and o.get_meta("v", 0.0) == 0.0)
 
 func traffic_step(dt: float, blockers: Array) -> void:
-	var hl: float = spec[0] * .5; look_t -= dt
+	var hl: float = spec[0] * .5; look_t -= dt; var curve: bool = town.adj[node_b].size() < 3 # a bend, not a junction
 	if look_t <= 0.0:
 		var every := .10 if near else .25; look_t = every; var q := _scan(blockers, ts + hl * .7, ts + hl + 6.0 + speed * 2.4, side_to, .10 if side_to == 0.0 else -.05); gap = maxf(0.0, q[0]); lead = q[1]; ahead = q[2]
 		if side_to > 0.0 and _scan(blockers, ts - hl - 1.5, ts + hl + 7.0, 0.0)[2] == null: side_to = 0.0 # past it: back to our own side
 		if speed < .3 and gap < 5.0 and idle_thing(ahead): held += every
 		elif gap > 7.0: held = 0.0
 		if side_to > 0.0 and held > 6.0: side_to = 0.0; held = -4.0
-		if side_to == 0.0 and held > (2.0 if ahead is Car else 5.0) and shaken <= 0.0 and (ts < bend[0] - 12.0 or ts > bend[1] or held > 9.0) and _scan(blockers, ts + hl * .5, ts + hl + 24.0, 2.6, -.05)[2] == null: side_to = 2.6; held = 0.0; gap = 99.0
+		if side_to == 0.0 and held > (2.0 if ahead is Car else 5.0) and shaken <= 0.0 and (ts < bend[0] - 12.0 or ts > bend[1] or held > 9.0 or curve) and _scan(blockers, ts + hl * .5, ts + hl + 24.0, 2.6, -.05)[2] == null: side_to = 2.6; held = 0.0; gap = 99.0
 		if not own and ts < bend[0] + .4 and bend[0] - ts < 17.0: own = _claim(); queue += every if not own and bend[0] - ts < 3.0 else 0.0
 	else: gap = maxf(0.0, gap - (speed - lead) * dt)
-	var want := cruise; var vc := cruise * .9 if absf(turn) < .12 else (4.7 if turn < 0.0 else 5.6)
+	var want := cruise; var vc := cruise * .9 if absf(turn) < .12 else (lerpf(cruise * .9, 5.6, clampf(absf(turn) * 1.4 - .1, 0, 1)) if curve else (4.7 if turn < 0.0 else 5.6))
 	if ts < bend[1]: want = minf(want, sqrt(vc * vc + 3.4 * maxf(0.0, bend[0] - ts)))
 	if side_to > 0.0 or side > .5: want = minf(want, 5.0)
 	var g := gap; var v1 := lead; var s0 := 3.4 if idle_thing(ahead) else 1.8
@@ -217,7 +218,7 @@ func drive_step(dt: float, skill := 1) -> float:
 	if throttle > 0: a = pull * throttle * (1.0 - pow(clampf(sp / top, 0, 1), 1.6)) * (.80 + .28 * sin(gear * PI)) * (2.2 if speed < -.5 else 1.0) * smoothstep(-.4, 1.2, sp + .5)
 	elif brake > 0: a = -(15.0 * spec[7] if speed > .2 else 4.5 * clampf(1.0 + speed / 7.0, 0, 1))
 	if throttle <= 0 and brake <= 0: a = -signf(speed) * minf(.80 + sp * .055, sp / maxf(dt, .001))
-	var grade := 0.0 if firm else Hill.grad(global_position.x, global_position.z).dot(Vector2(-global_basis.z.x, -global_basis.z.z)); var g := -9.8 * 1.25 * grade
+	var grade := 0.0 if firm else Hill.tilt(global_position.x, global_position.z).dot(Vector2(-global_basis.z.x, -global_basis.z.z)); var g := -9.8 * 1.25 * grade
 	if sp > top * (1.0 + maxf(-grade * signf(speed), 0.0) * 1.6): a = -signf(speed) * 6.0
 	elif absf(grade) > .012 and not (sp < .4 and throttle <= 0 and (brake > 0 or hand or absf(grade) < .03)): a += g # it runs away downhill, and has to be driven up
 	if hand and sp > .1: a -= signf(speed) * minf(6.5, sp / maxf(dt, .001))
