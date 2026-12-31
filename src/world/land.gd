@@ -338,7 +338,7 @@ static func _track(g: MK, t: MK, solid: Array, o: Dictionary, i: int, a: Vector3
 		if deck: # iron girders over the river
 			for q: float in [-1.0, 1.0]: t.xf = X; t.box(Vector3(q * 3.9, .3, 0), Vector3(.3, 1.9, L + .05), Color("4f6b5c")); t.box(Vector3(q * 3.9, 1.25, 0), Vector3(.5, .14, L + .05), Color("5d7a6a")); t.xf = Transform3D.IDENTITY; solid.append([X.origin + O + sa * q * 3.9 + Vector3(0, .5, 0), Vector3(.4, 2.2, L + .1), bs.get_euler().y])
 			t.xf = X; t.box(Vector3(0, -.75, 0), Vector3(8.0, 1.1, L + .1), Color("4f6b5c")); t.xf = Transform3D.IDENTITY
-		elif halt.is_empty() and i % 3 == 0 and i > 6 and i < o.p.size() - 4 and not (crossing(i) or crossing(mini(i + 3, o.p.size() - 2)) or crossing(maxi(i - 2, 0))): # fenced in, the way every line is
+		elif halt.is_empty() and i % 3 == 0 and i > 6 and i < o.p.size() - 4 and not [0, 1, 2, 3].any(func(q): return crossing(mini(i + q, o.p.size() - 2))): # fenced in, the way every line is
 			var c: Vector3 = o.p[mini(i + 3, o.p.size() - 1)] - O; var sc: Vector3 = o.s[mini(i + 3, o.p.size() - 1)]
 			for q: float in [-6.2, 6.2]:
 				var A := a + sa * q; var B := c + sc * q; A.y = soil(A.x + O.x, A.z + O.z); B.y = soil(B.x + O.x, B.z + O.z); var M := (A + B) * .5; var l := A.distance_to(B); if l < .5: continue

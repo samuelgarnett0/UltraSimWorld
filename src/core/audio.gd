@@ -58,12 +58,14 @@ func _loop(k: String, v: float, pitch := 1.0) -> void:
 	if not p.playing: p.play()
 	p.volume_db = lerpf(p.volume_db, linear_to_db(v), .15) if p.volume_db > -60 else linear_to_db(v); p.pitch_scale = clampf(pitch, .2, 4)
 
+var city := false
 func scene(w: World) -> void: ## called every frame while the world is live
 	var g := get_node("/root/G"); var out := w.inside == null
 	if g.stars() >= 2 and out: music("chase")
 	elif w.inside and not w.inside.robbing and room(w.in_key) != "": music(room(w.in_key))
-	elif g.is_night(): music("night")
-	else: music("day")
+	else: # the city has its own two. It keeps them until he is properly out of it, so the edge of town does not flicker between songs
+		var a := w.outside_pos(); var near := Vector2((a.x - 2200.0) / 640.0, (a.z + 1500.0) / 420.0).length(); city = near < (1.12 if city else .98)
+		music(("city_" if city else "") + ("night" if g.is_night() else "day"))
 	var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(30.0 - Town.seaward(p)) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
 	if loops.crowd.playing and not _lent("crowd"): loops.crowd.stop()
 	var c := w.player.car; if not _lent("engine"): _loop("engine", .34 + clampf(absf(c.speed) / 60.0, 0, .3) if c else 0.0, .55 + (fmod(absf(c.speed), 11.0) * .075 + absf(c.speed) * .018 if c else 0.0))

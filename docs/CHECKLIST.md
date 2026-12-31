@@ -94,6 +94,7 @@
 - [ ] Hotels, B&Bs and a rent-a-room phone app, so a trip away doesn't mean a long drive home
 
 ### For the update after that (0.0.26)
+- [ ] Surf breaking along the Havenbourne beach, like Weymouth's
 - [ ] Seasons for people: beaches fill up in the hotter months (sunbathing, swimming, surfing, paddleboards, ice creams, windbreaks), near empty in winter; what everybody does and wears changes with the month (user, 31 December)
 - [ ] Make-up shops, a make-up skill, basic nails at home, nails that chip and grow
 - [ ] (with it) razor, shaver and scissors, tied to the barber skill

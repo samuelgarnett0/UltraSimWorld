@@ -15,6 +15,8 @@ void fragment() {
 	vec2 q = w.xz; float t = TIME; float dist = length(CAMERA_POSITION_WORLD - w); float px = max(fwidth(q.x), fwidth(q.y));
 	float shore = q.x - 52.0; { float k = clamp((q.y + 640.0) / 7.0, 0.0, 126.0); int i = int(k); shore -= mix(coast[i], coast[i + 1], k - float(i)); }
 	float slow = ns(q * vec2(0.035, 0.022) + vec2(-t * 0.03, t * 0.01)); float swell = ns(q * vec2(0.11, 0.06) + vec2(-t * 0.14, t * 0.03) + slow * 2.0);
+	float bay = smoothstep(-620.0, -780.0, q.y); // round the headland the coast runs the other way, and the swell with it
+	if (bay > 0.0) { float s2 = ns(q * vec2(0.017, 0.042) + vec2(t * 0.01, t * 0.03) + 31.0); slow = mix(slow, s2, bay); swell = mix(swell, ns(q * vec2(0.05, 0.12) + vec2(t * 0.03, t * 0.14) + s2 * 2.0), bay); }
 	vec3 deep = mix(vec3(0.035, 0.215, 0.320), vec3(0.008, 0.016, 0.055), night);
 	vec3 lite = mix(vec3(0.075, 0.450, 0.520), vec3(0.018, 0.045, 0.13), night);
 	vec3 c = mix(deep, lite, smoothstep(0.25, 0.80, slow * 0.55 + swell * 0.45));

@@ -52,7 +52,7 @@ RL = next(L for L in lines if L['kind'] == 't')
 for L in lines: # level crossings
     if L is RL or L['kind'] == 'm': continue
     d = np.hypot(*np.moveaxis(L['xz'][:, None] - RL['xz'][None], 2, 0)); i, j = np.unravel_index(d.argmin(), d.shape)
-    if d[i, j] < 4.5 and 2 < i < len(L['xz']) - 3: m = (L['xz'][i] + RL['xz'][j]) / 2; RL['xz'][j] = m; L['xz'][i] = m; cross.append([L, i, j]); print('level crossing on', L['n'], m.round(1))
+    if d[i, j] < 4.5 and 2 < i < len(L['xz']) - 3: m = RL['xz'][j].copy(); mv = m - L['xz'][i]; w_ = np.exp(-((np.arange(len(L['xz'])) - i) / 3.0) ** 2); w_[[0, -1]] = 0; L['xz'] = L['xz'] + mv * w_[:, None]; L['xz'][i] = m; cross.append([L, i, j]); print('level crossing on', L['n'], m.round(1))
 for L in lines:
     for e in (0, -1):
         q = L['xz'][e]; k = key(q); fix.setdefault(k, []).append((L, e % len(L['y'])))
@@ -167,12 +167,15 @@ for n, x, hl in STATIONS:
     out_ = np.maximum(np.maximum(np.abs(al + (0 if not end else -4)) - hl - (0 if not end else 8), 0), np.maximum(np.maximum(-up - 9, up - 32), 0)); d, j = cKDTree(ln['xz']).query(pts); lip = d > 7 if not end else (d > 7) | (al > hl + 9)
     bed = (d < 4.6) & (np.abs(al) < hl + 12) & (al < hl + (3 if end else 12)); h = np.where(bed.reshape(h.shape), np.minimum(h, (ln['y'][np.minimum(j, len(ln['xz']) - 1)] - .7).reshape(h.shape)), h); k = (1 - sm(0, 16, out_)) * sm(1, 9, oth) * lip; h = (h.ravel() * (1 - k) + (ln['y'][np.minimum(j, len(ln['xz']) - 1)] + .78) * k).reshape(h.shape)
 for s in services: # a level piece of ground for all of it
-    q = pts - s['p']; b = -s['o']; al = np.abs(q @ np.array([-b[1], b[0]])); de = q @ b; far_ = np.maximum(np.maximum(al - 60, 0), np.maximum(np.maximum(-4 - de, de - 66), 0)); k = (1 - sm(0, 30, far_)) * (de > -7); h = (h.ravel() * (1 - k) + (s['y'] - .12) * k).reshape(h.shape)
+    q = pts - s['p']; b = -s['o']; al = np.abs(q @ np.array([-b[1], b[0]])); de = q @ b; far_ = np.maximum(np.maximum(al - 60, 0), np.maximum(np.maximum(-4 - de, de - 66), 0)); k = (1 - sm(0, 62, far_)) * (de > -7); h = (h.ravel() * (1 - k) + (s['y'] - .12) * k).reshape(h.shape)
 import os
 if os.path.exists('tools/land/fuels.json'): # and one for each filling station in town, where the last layout put them. Moved one? Run the lot twice
     for f in json.load(open('tools/land/fuels.json')):
         if f.get('lot'): continue
         p0 = np.array([f['x'], f['z']]); b = -np.array([f['ox'], f['oz']]); q = pts - p0; al = np.abs(q @ np.array([-b[1], b[0]])); de = q @ b; far_ = np.maximum(np.maximum(al - 16, 0), np.maximum(np.maximum(-de - 1, de - 26), 0)); y0 = float(h[int(round((p0[1] - Z0) / S)), int(round((p0[0] - X0) / S))]); k = (1 - sm(0, 14, far_)) * sm(.5, 5, oth); h = (h.ravel() * (1 - k) + y0 * k).reshape(h.shape)
+for o in out: # and whatever was done to the ground since, it never comes up through a road
+    if o['kind'] in 'tdp': continue
+    f = np.linspace(0, len(o['xz']) - 1, (len(o['xz']) - 1) * 4 + 1); i = np.arange(len(o['xz'])); ok_ = ~o['deck'][np.round(f).astype(int)]; X = np.c_[np.interp(f, i, o['xz'][:, 0]), np.interp(f, i, o['xz'][:, 1])][ok_]; Y = np.interp(f, i, o['y'])[ok_]; d, j = cKDTree(X).query(pts, distance_upper_bound=o['hw'] + 5.0); near = np.isfinite(d); hh_ = h.ravel(); hh_[near] = np.minimum(hh_[near], Y[j[near]] - .10 + .5 * np.maximum(d[near] - o['hw'] - 3.0, 0)); h = hh_.reshape(h.shape)
 # ---- where one road runs into another only the bigger one is drawn
 rank = dict(r=5, m=4, a=3, b=2, s=1.5, c=1, w=.5, d=.4, p=.3)
 def segd(q, p):
@@ -205,7 +208,7 @@ back = (D > 38) & ~park; tn = (built < 1.0) & ~back; deep = (built < .8) & back;
 pal[tn] = 10; pal[(gz > -650) | (np.hypot(gx + 330, gz + 700) < 60)] = 1; pal[(D < 5.5)] = 13
 for r in ROUND: pal[np.hypot(gx - r['c'][0], gz - r['c'][1]) < r['r'] + 9] = 13
 for r in ROUND: D = np.where(np.hypot(gx - r['c'][0], gz - r['c'][1]) < r['r'], 0, D)
-pal[rd < 11] = 13; pal[(h < 2.6) & (off > -48) & (gx > 200)] = 11; pal[(steep > .62)] = 12; pal[(h < -.8)] = 11
+pal[rd < 11] = 13; pal[(h < 2.6) & (off > -48) & (gx > 200)] = 11; soft = np.any([np.hypot(*(pts - s['p'] + s['o'] * 30).T) < 190 for s in services], 0).reshape(h.shape); pal[(steep > .62) & ~soft] = 12; pal[(steep > .5) & soft] = 0; pal[(h < -.8)] = 11
 # hedges along the field edges
 v = Voronoi(site); hedges = []; N1, N2 = noise(150, 21), noise(150, 22); FL = {}; T = lambda q: q - 14 * np.c_[map_coordinates(N1, [(q[:, 1] - Z0) / S, (q[:, 0] - X0) / S], order=1, mode='nearest'), map_coordinates(N2, [(q[:, 1] - Z0) / S, (q[:, 0] - X0) / S], order=1, mode='nearest')]
 at = lambda M, q: map_coordinates(FL.setdefault(id(M), M.astype(np.float32)), [(q[:, 1] - Z0) / S, (q[:, 0] - X0) / S], order=1, mode='nearest')
