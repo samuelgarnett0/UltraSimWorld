@@ -208,7 +208,8 @@ func t_honest() -> void:
 	await act("enrol", null, [0]); ok(G.s.course.id == "gcse", "enrols")
 	for i in 4: G.s.min = 600.0; await act("class", null, [1.0]); G.s.day += 1; G.s.needs.energy = 90.0
 	ok(G.s.course.done == 4, "classes", G.s.course); await act("exam", null, [0, 1.0, 0]); ok("gcse" in G.s.quals, "passes exam", G.s.quals); ok(G.college_rank() < 20, "climbs ranking", G.college_rank())
-	G.s.job.perf = 95.0; G.s.xp.retail = 3000.0; G.s.day = 7; G.s.min = 540.0; await act("work:retail", null, [1.0]); ok(G.s.job.rank == 1, "promoted", G.s.job)
+	G.s.job.perf = 95.0; G.s.xp.retail = 3000.0; G.s.day = 7; G.s.min = 540.0; seed(3); for i in 12: if G.s.job.rank == 0: G.s.job.perf = 95.0; G.s.job.erase("turn"); UI.auto = [0, i % 3, (i / 3) % 3, 0, 0]; await Career.interview()
+	ok(G.s.job.rank == 1, "promoted", G.s.job)
 	await act("jobs", null, [1, 0]); ok(G.s.job.id == "kitchen", "changes job", G.s.job)
 	for k in DB.CAREERS: ok(DB.QUIZ.has("law") and DB.CAREERS[k].ranks.size() >= 3, "career " + k)
 	await act("board"); await act("caution"); await act("heal"); await act("wash"); await act("dance", null, [.7]); G.s.needs.energy = 90.0; await act("train:strength", null, [.8]); ok(G.lvl("strength") > 1, "trains"); await act("furnhelp"); await act("poolbet", null, [0, .9]); await act("bank", null, [0]); ok(G.s.cash < .01, "banks cash", G.s.cash)
@@ -2401,3 +2402,25 @@ func t_perks() -> void: # every skill has a tree, every ability is asked for som
 	n = v.call("la_minor", func(): G.charges.clear(); G.commit("Test", 1.0); return G.charges[-1][1]); ok(n[1] < n[0], "perks: hardly an offence", n); w.clear_heat()
 	UI.auto = []; var s := SkillSheet.new(); UI._open(s); await wait(.1); G.s.xp.golf = G.xp_for(6); s.on = s.ks.find("golf"); var tap := func(r: Rect2): var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = r.get_center(); s._gui_input(e)
 	tap.call(s._node(1, 1)); ok(s._can(), "perks: tap one"); tap.call(s._learn()); ok(Perk.on("go_putt"), "perks: and learn it", G.s.perks); tap.call(s._node(1, 2)); ok(not s._can(), "perks: the next one waits"); UI._close(s)
+func t_careers() -> void: # every job: places, rungs, shifts, interviews, sides, rises, days off
+	await street()
+	for k in DB.CAREERS:
+		var c: Dictionary = DB.CAREERS[k]; var q: Dictionary = Career.J.get(k, {}); ok(not q.is_empty() and w.town.places.has(c.place), "careers: a place for " + k); if q.is_empty(): continue
+		ok(q.do.size() == c.ranks.size() and q.ev.size() >= 3 and q.ask.size() >= 2 and q.spec.size() == 2 and q.spec.all(func(s): return Career.KIND.has(s[2])), "careers: all there for " + k, [q.do.size(), c.ranks.size()])
+		for e in q.ev: ok(e.size() == 4 and range(1, 4).all(func(i): return e[i].size() >= 3), "careers: trouble in " + k, e[0])
+		for e in q.do: ok(Mini.HINT.has(e[0]) and (e.size() < 4 or e[3] == "" or DB.QUIZ.has(e[3])) and (e[0] != "quiz" or e.size() > 3), "careers: the work in " + k, e)
+		for e in q.ask: ok(e.slice(1).any(func(x): return x[1] == 2), "careers: a right answer in " + k)
+		G.s.job = {id = k, rank = 0, perf = 40.0, worked = -1, missed = 0}; ok(not Outfit.has_uniform() or Outfit.find("jacket", Outfit.WORK[k][0]) > 0, "careers: the uniform for " + k); G.s.needs.energy = 100.0; G.s.day = 3; G.s.min = (float(c.start) + .02) * 60.0
+		ok(Hours.open(c.place), "careers: open when the shift starts, " + k); await w.go_in(c.place, w.town.places[c.place]); ok(w.inside != null and w.inside.pts.any(func(p): return p.act == "work:" + k), "careers: somewhere to clock on, " + k)
+		if w.inside: for p in w.inside.pts: if p.act == "work:" + k: for o in w.inside.pts: ok(o == p or o.pos.distance_to(p.pos) > .8, "careers: not on top of something else, " + k, [o.label, p.pos])
+		var b: float = G.s.bank; await act("work:" + k, null, [.9, 0]); ok(G.s.bank > b + 40 and int(G.s.job.worked) == 3, "careers: a shift at " + k, [b, G.s.bank]); await w.go_out()
+	G.s.job = {id = "garage", rank = 1, perf = 90.0, worked = -1, missed = 0}; G.s.xp.repair = 0.0; ok(Career.why_not().contains("level 28"), "careers: not good enough yet", Career.why_not()); G.s.xp.repair = G.xp_for(30); ok(Career.why_not() == "", "careers: ready", Career.why_not())
+	var won := 0; var lost := 0; var r0 := Career.rate()
+	for i in 40: G.s.job = {id = "garage", rank = 1, perf = 90.0, worked = -1, missed = 0}; UI.auto = [0, randi() % 3, randi() % 3, randi() % 3, 0]; if await Career.interview(): won += 1; ok(Career.j().get("spec", -1) == 0 and Career.rate() > r0, "careers: up, and picked a side") if won == 1 else null
+	UI.auto = []; lost = 40 - won; ok(won > 5 and lost > 5, "careers: an interview you can pass or fail", [won, lost]); G.s.job = {id = "garage", rank = 1, perf = 90.0, worked = -1, missed = 0, turn = G.s.day}; ok(Career.why_not() != "", "careers: not again the next day")
+	G.s.job = {id = "tech", rank = 1, perf = 60.0, worked = -1, missed = 0}; G.s.day = 2; G.s.min = 1300.0; UI.auto = [0, -1, -1]; await Career.day_off(3); ok(int(G.s.job.off) == 3 and int(G.s.job.left) == 2, "careers: a day booked", G.s.job); UI.auto = []; G.s.day = 3; b_ = G.s.bank; G._new_day(); ok(G.s.bank > b_ + 100.0, "careers: holiday pay", [b_, G.s.bank]); ok(int(G.s.job.missed) == 0, "careers: not missed", G.s.job)
+	var ups := 0
+	for i in 30: G.s.job = {id = "tech", rank = 1, perf = 95.0, worked = -1, missed = 0}; UI.auto = [0, 0, 0]; await Career.rise(); ups += int(G.s.job.has("rise"))
+	UI.auto = []; ok(ups > 5 and ups < 30, "careers: a rise, sometimes", ups); G.s.job = JSON.parse_string(JSON.stringify({id = "law", rank = 2, perf = 50.0, worked = 1, missed = 0, spec = 1, rise = .04, off = 9, n = 3})); ok(absf(Career.rate() - 115 * 1.04 * 1.12) < .1 and Career.title() == "Partner, property", "careers: after a save", [Career.rate(), Career.title()])
+	UI.auto = [-1]; await Career.ladder(); UI.auto = []
+var b_ := 0.0

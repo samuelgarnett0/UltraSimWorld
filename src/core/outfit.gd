@@ -3,7 +3,7 @@ extends RefCounted
 ## What the lead has on: their own clothes, the uniform or pyjamas. And how clean each of them is.
 ## G.s.worn = {on, own = the parts of their own outfit, dirt = {own, work, pjs: 0 to 100}, wet = {set: when it is dry}}. What is worn now is always G.s.look.fit
 const PARTS := ["jacket", "trim", "tee", "trousers", "trainers", "bag"]
-const WORK := {retail = ["Work tabard", "Your Fresh & Save tabard"], kitchen = ["Chip shop polo", "Your chip shop polo. It knows what you did"], health = ["Hospital polo", "Your hospital polo"], docks = ["Dockers' hi-vis", "Your hi-vis"], tech = ["", ""], law = ["Office blazer", "Your one good blazer"]}
+const WORK := {retail = ["Work tabard", "Your Fresh & Save tabard"], kitchen = ["Chip shop polo", "Your chip shop polo. It knows what you did"], health = ["Hospital polo", "Your hospital polo"], docks = ["Dockers' hi-vis", "Your hi-vis"], tech = ["", ""], law = ["Office blazer", "Your one good blazer"], garage = ["Garage overalls", "Your overalls. The oil is part of them now"], homes = ["Office blazer", "Your one good blazer"], bank = ["Office blazer", "Your one good blazer"], school = ["", ""], pt = ["Gym polo", "Your gym polo. It says STAFF, so people ask you things"], casino = ["Croupier's waistcoat", "Your waistcoat. No pockets, on purpose"]}
 const NAMES := {own = "your clothes", work = "your uniform", pjs = "your pyjamas", foot = "your football kit", rug = "your rugby kit", cric = "your cricket whites", golf = "your golf things"}
 const SMELLS := 60.0
 static func up(t: String) -> String: return t.left(1).to_upper() + t.substr(1)

@@ -188,8 +188,8 @@ func _draw() -> void:
 	var base := _line(); var tx := ""; var w := 0.0; var e := 0.0; var off := 0.0; if G.settings.get("compass", false) and not G.world.inside: Radar.line(self, G.world, s)
 	var g: Array = G.goal(G.s.track); e = up("goal")
 	if not g.is_empty() and e > .01:
-		var head := "WORK" if g[0] in ["shift1", "clockout"] or g[1] == "MONEY" else (str(Cast.P[Yarns.Y[g[0].substr(1)].who][0]).to_upper() if g[1] == "TALE" else "NEXT"); var nm: String = str(g[2]) + (" (%s/hr)" % G.gbp(DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][1]) if g[0] in ["shift1", "clockout"] and G.s.job.id != "" else "")
-		w = _w(UI.F_BOLD, nm, 20); var room := minf(330.0, s.x * .30); var ln := PackedStringArray(); var cur := ""
+		var head := "WORK" if g[0] in ["shift1", "clockout"] or g[1] == "MONEY" else (str(Cast.P[Yarns.Y[g[0].substr(1)].who][0]).to_upper() if g[1] == "TALE" else "NEXT"); var nm: String = str(g[2]) + (" (%s/hr)" % G.gbp(Career.rate()) if g[0] in ["shift1", "clockout"] and G.s.job.id != "" else "")
+		w = _w(UI.F_BOLD, nm, 20); var room := minf(330.0, s.x * .25); var ln := PackedStringArray(); var cur := ""
 		for wd in g[3].split(" "):
 			if cur != "" and _w(UI.F_BODY, cur + " " + wd, 17) > room: ln.append(cur); cur = wd
 			else: cur = (cur + " " + wd).strip_edges()

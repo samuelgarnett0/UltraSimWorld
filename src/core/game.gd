@@ -88,7 +88,9 @@ func _new_day() -> void:
 	Groom.grow(s.hair); Groom.wear(s.look, s.hair)
 	var rep := {lines = []}
 	var yesterday := weekday(s.day - 1)
-	if s.job.id != "" and yesterday < 5 and s.job.worked != s.day - 1 and s.day > 1:
+	var paid_off := Career.was_off(int(s.day) - 1) if s.job.id != "" and yesterday < 5 and s.job.worked != s.day - 1 else -1.0
+	if paid_off >= 0.0: s.bank += paid_off; rep.lines.append(["Holiday pay", paid_off])
+	elif s.job.id != "" and yesterday < 5 and s.job.worked != s.day - 1 and s.day > 1:
 		s.job.missed += 1; s.job.perf = maxf(0, s.job.perf - 12)
 		rep.lines.append(["Missed your shift at %s" % DB.CAREERS[s.job.id].name, 0.0])
 		if s.job.missed >= 3: rep.lines.append(["SACKED from %s" % DB.CAREERS[s.job.id].name, 0.0]); s.job = {id = "", rank = 0, perf = 0.0, worked = -1, missed = 0}
@@ -296,6 +298,7 @@ func _next_track(path: String) -> void:
 			if not (g[0] in s.goals) and (pass_n == 1 or g[1] == path or (path == "STORY" and g[1] == s.path)): s.track = g[0]; return
 	s.track = ""
 func goal(id: String) -> Array:
+	if id == "shift1" and s.job.id != "": var c := Career.c(); return ["shift1", "STORY", "Clock in", "Work a weekday shift at %s. It starts at %d:00." % [c.name, c.start], c.place, 20, "s.stats.shifts >= 1"]
 	if id.begins_with("@"): return Tales.goal(id.substr(1))
 	for g in DB.GOALS: if g[0] == id: return g
 	return []

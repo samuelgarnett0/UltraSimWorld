@@ -119,9 +119,9 @@ static func stranded(w: World) -> void:
 static func workshop(w: World) -> void:
 	while true:
 		if G.s.car.is_empty(): await UI.note("Workshop", "\"No car, no problem. That's what I always say.\"", UI.TEAL); return
-		var k := clampf(1.0 - float(G.s.car.get("m", 0.0)) / SERVICE, 0.0, 1.0); var ml := mot_left(); var hpp: float = w.my_car.hp if w.my_car else 100.0; var body := snappedf((100.0 - hpp) * 4.2, 1)
-		var i := await UI.menu("Kingfisher workshop", [{t = "SERVICE", sub = "Oil, filters, brakes", right = G.gbp(120), bar = k}, {t = "MOT TEST", sub = "%d days left" % ml if ml >= 0 else "Ran out %d days ago" % -ml, right = G.gbp(55)}, {t = "KNOCK THE DENTS OUT", sub = "Bodywork and glass", right = G.gbp(body) if body >= 1.0 else "", off = body < 1.0}], {hue = Color("2a3560").lightened(.2), sub = NAMES.get(G.s.car.type, "Your car")}); if i < 0: return
-		if i == 0 and G.pay(120): await UI.pass_time("Two teas and an old magazine", 60); G.s.car.m = 0.0; G.s.car.erase("broke"); Au.play("good"); UI.toast("Purrs.", UI.TEAL)
+		var k := clampf(1.0 - float(G.s.car.get("m", 0.0)) / SERVICE, 0.0, 1.0); var ml := mot_left(); var hpp: float = w.my_car.hp if w.my_car else 100.0; var mates := .5 if Career.of("garage") else 1.0; var body := snappedf((100.0 - hpp) * 4.2 * mates, 1)
+		var i := await UI.menu("Kingfisher workshop", [{t = "SERVICE", sub = "Oil, filters, brakes", right = G.gbp(120 * mates), bar = k}, {t = "MOT TEST", sub = "%d days left" % ml if ml >= 0 else "Ran out %d days ago" % -ml, right = G.gbp(55)}, {t = "KNOCK THE DENTS OUT", sub = "Bodywork and glass", right = G.gbp(body) if body >= 1.0 else "", off = body < 1.0}], {hue = Color("2a3560").lightened(.2), sub = NAMES.get(G.s.car.type, "Your car")}); if i < 0: return
+		if i == 0 and G.pay(120 * mates): await UI.pass_time("Two teas and an old magazine", 60); G.s.car.m = 0.0; G.s.car.erase("broke"); Au.play("good"); UI.toast("Purrs.", UI.TEAL)
 		elif i == 1 and G.pay(55):
 			await UI.pass_time("Up on the ramp", 45)
 			if "rust" in G.s.car.get("faults", []):

@@ -1294,3 +1294,12 @@ func s_perks(w: World) -> void: # the ability tree. KEY: skill,level,tab,path,wh
 	G.s.perks = []; G.s.xp[k[0]] = G.xp_for(int(k[1])); if k.size() > 5: Perk.take(k[0], 0, 1); Perk.take(k[0], 1, 1)
 	var s := SkillSheet.new(); s.set_meta("covers", true); UI._open(s); s.on = s.ks.find(k[0]); s.tab = int(k[2]); if k.size() > 4 and k[3] != "": s.pick = [int(k[3]), int(k[4])]
 	await get_tree().create_timer(1.6).timeout
+func s_career(w: World) -> void: # KEY: ladder|jobs|ask|side|wear|trouble,job,rank
+	await street(w); var k := OS.get_environment("KEY").split(","); G.s.job = {id = k[1], rank = int(k[2]), perf = 82.0, worked = -1, missed = 0, n = 2}; G.s.xp[DB.CAREERS[k[1]].skill] = G.xp_for(35); G.s.min = 610.0
+	match k[0]:
+		"ladder": Career.ladder()
+		"jobs": w.acts.jobs()
+		"ask": Career.interview(); await get_tree().create_timer(1.5).timeout; UI.auto = [0]
+		"side": Career.choose()
+		"wear": Outfit.put("work"); await w.go_in(DB.CAREERS[k[1]].place, w.town.places[DB.CAREERS[k[1]].place]); var p: Dictionary = w.inside.pts.filter(func(q): return q.act == "work:" + k[1])[0]; w.player.global_position = w.inside.global_position + p.pos if w.inside.global_position.distance_to(w.player.global_position) < 40.0 else w.player.global_position
+	await get_tree().create_timer(2.5).timeout

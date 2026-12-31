@@ -211,51 +211,38 @@ func bedsits() -> void: ## the cheapest rooms in town, from the window
 func work(id: String) -> void:
 	var c: Dictionary = DB.CAREERS[id]
 	if G.s.job.id != id:
-		var r: Array = c.ranks[0]; await UI.note(c.name, "You don't work here. They're after a %s at %s an hour%s. Apply at the Job Centre." % [r[0], G.gbp(r[1]), "" if r[3] == "" else ", " + DB.COURSES[r[3]].name + " needed"]); return
+		var r: Array = c.ranks[0]; await UI.note(c.name, "You don't work here. They're after a %s at %s an hour%s. Apply at the Job Centre." % [r[0], G.gbp(r[1]), "" if r[3] == "" else ", " + Career.paper(r[3]) + " needed"]); return
 	if G.s.job.worked == G.s.day: await UI.note("Go home", "You've done today's shift. Legally they can't make you do another. Spiritually they'd love to."); return
 	if G.weekday() > 4: await UI.note("Weekend", "You're not on the rota at weekends. The town's all yours."); return
 	if G.h() < c.start - 1.0: await UI.note("Too early", "Your shift starts at %d:00. The doors aren't even unlocked properly." % c.start); return
 	if G.h() > c.start + c.hours - 1.5: await UI.note("Missed it", "Your shift was %d:00 to %d:00. The manager is pretending not to see you." % [c.start, c.start + c.hours]); return
+	if int(G.s.job.get("off", -1)) == int(G.s.day) and not await UI.yes("It's your day off", "You booked it. You could just go home.", "WORK ANYWAY", "ENJOY IT"): return
 	if G.s.needs.energy < 10: await UI.note("Dead on your feet", "You'd fall asleep in the machinery. Get some kip first."); return
 	var j: Dictionary = G.s.job; var rank: Array = c.ranks[j.rank]; var late: float = maxf(0, G.h() - c.start)
-	Outfit.put("work"); var stale := Outfit.smelly(); var wet := Outfit.damp("work") and Outfit.on() == "work"; await UI.splash(rank[0], c.name, Color(DB.SKILLS[c.skill][2]), 1.2)
-	var sc := await Mini.play(c.game, {cat = "law", n = 5, title = rank[0]})
-	var ev := await _work_event(id)
-	var hrs: float = maxf(1.5, c.hours - late); var pay := snappedf(hrs * rank[1] * (.85 + sc * .35) * Feats.with("shift", 1.1) * _shift_perk(id), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
+	Outfit.put("work"); var stale := Outfit.smelly(); var wet := Outfit.damp("work") and Outfit.on() == "work"; await UI.splash(Career.title(), c.name, Color(DB.SKILLS[c.skill][2]), 1.2)
+	var sc := await Career.task(); if int(j.get("off", -1)) == int(G.s.day): j.erase("off"); j.left = int(j.get("left", 0)) + 1
+	var ev := await Career.trouble(EVENTS)
+	var hrs: float = maxf(1.5, Career.hours() - late); var pay := snappedf(maxf(1.5, c.hours - late) * Career.rate() * (.85 + sc * .35) * Feats.with("shift", 1.1) * _shift_perk(id), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
 	var hd := Groom.scruff(G.s.hair) # turning up looking like that
 	if hd > .45: perf -= 5.0; UI.toast("Your boss has a look at your hair and writes something down.", UI.CORAL)
 	elif Groom.neat(G.s.hair): perf += 2.0
 	if stale: perf -= 5.0; UI.toast("Somebody opens a window near you. It's your clothes.", UI.CORAL)
 	elif wet: perf -= 2.0; UI.toast("Your uniform is still wet. You squeak when you move.", UI.CORAL)
-	await UI.pass_time("%s: the shift" % c.name, hrs * 60, {energy = -7.0 * (Perk.w("me_calm", .7) if id == "health" else (Perk.w("rt_feet", .7) if id == "retail" else 1.0)), fun = -4.5, social = 1.5})
-	G.earn(pay, false, true); j.worked = G.s.day; j.missed = 0; j.perf = clampf(j.perf + (perf * (Perk.w("rt_boss", 1.25) if id == "retail" and perf > 0.0 else 1.0)), 0, 100); G.s.stats.shifts += 1; G.add_xp(c.skill, 45 + sc * 75 + j.rank * 25); G.add_xp("charisma", 8)
-	await UI.report("Shift done", [["Hours worked", "%.1f" % hrs], ["Pay (into bank)", pay], ["Quality", "%d%%" % int(sc * 100)], ["Boss's opinion", "%d%%" % int(j.perf)]], Color(DB.SKILLS[c.skill][2]), rank[0])
+	await UI.pass_time("%s: the shift" % c.name, hrs * 60, {energy = -7.0 * (Perk.w("me_calm", .7) if id == "health" else (Perk.w("rt_feet", .7) if id == "retail" else 1.0)) * (.5 if Career.spec("ease") else 1.0), fun = -4.5, social = 1.5})
+	G.earn(pay, false, true); j.worked = G.s.day; j.missed = 0; j.perf = clampf(j.perf + (perf * (Perk.w("rt_boss", 1.25) if id == "retail" and perf > 0.0 else 1.0) * (1.35 if perf > 0.0 and Career.spec("perf") else 1.0)), 0, 100); G.s.stats.shifts += 1; G.add_xp(c.skill, (45 + sc * 75 + j.rank * 25) * (1.33 if Career.spec("xp") else 1.0)); j.n = int(j.get("n", 0)) + 1; if j.n % 6 == 0: j.left = mini(5, int(j.get("left", 3)) + 1)
+	G.add_xp("charisma", 8)
+	var slip := [["Hours worked", "%.1f" % hrs], ["Pay (into bank)", pay], ["Quality", "%d%%" % int(sc * 100)], ["Boss's opinion", "%d%%" % int(j.perf)]]; var ex := Career.extra(sc); if not ex.is_empty(): slip.append(ex)
+	await UI.report("Shift done", slip, Color(DB.SKILLS[c.skill][2]), Career.title())
 	Outfit.soil(10.0); await Outfit.swap(w, "own")
-	await _promote(id)
+	var no := Career.why_not(); if no == "": await Career.interview()
+	elif int(j.rank) + 1 < c.ranks.size() and j.perf >= 70 and int(j.get("turn", -9)) < int(G.s.day) - 2: UI.toast("They'd move you up, but: " + no)
 func _shift_perk(id: String) -> float: return Perk.w({health = "me_ward", docks = "sg_dock", retail = "rt_pay"}.get(id, ""), {health = 1.1, docks = 1.12, retail = 1.08}.get(id, 1.0))
-func _promote(id: String) -> void:
-	var c: Dictionary = DB.CAREERS[id]; var j: Dictionary = G.s.job
-	if j.rank + 1 >= c.ranks.size() or j.perf < 70: return
-	var n: Array = c.ranks[j.rank + 1]
-	if G.lvl(c.skill) < n[2]: UI.toast("Promotion needs %s level %d" % [DB.SKILLS[c.skill][0], n[2]]); return
-	if n[3] != "" and not (n[3] in G.s.quals): UI.toast("Promotion needs " + DB.COURSES[n[3]].name); return
-	if c.get("clean", false) and G.s.record >= 6: UI.toast("Promotion blocked: criminal record", UI.CORAL); return
-	j.rank += 1; j.perf = 30.0; await UI.splash("Promoted", "%s. %s an hour." % [n[0], G.gbp(n[1])], UI.ACID, 2.0)
 const EVENTS := [
 	[["A customer is shouting that the self-checkout 'looked at him funny'."], ["Apologise to him", 2.0], ["Apologise to the machine", 4.0], ["Tell him to fuck off", -9.0]],
 	[["Your manager asks if you can stay twenty minutes. Unpaid. 'For the team.'"], ["Fine", 5.0], ["What team?", -2.0], ["Quote employment law", 3.0]],
 	[["Somebody has left a till drawer open. Nobody is looking."], ["Shut it", 4.0], ["Take forty quid", -1.0]],
 	[["A colleague is crying in the stockroom."], ["Sit with them", 3.0], ["Cover their work", 4.0], ["Quietly leave", -1.0]],
 	[["The area manager is visiting. They've asked your name twice."], ["Say it a third time", 2.0], ["Give a different one", 0.0], ["Tell them how to fix the rota", 5.0]]]
-func _work_event(_id: String) -> float:
-	if randf() > .55: return 0.0
-	var e: Array = EVENTS.pick_random(); var o := []
-	for i in range(1, e.size()): o.append(e[i][0])
-	var r: int = await UI.talk("MID-SHIFT", e[0], {choices = o, col = UI.TEAL}); var x: Array = e[clampi(r, 0, o.size() - 1) + 1]
-	if x[0] == "Take forty quid":
-		G.earn(40, true); G.add_xp("stealth", 30)
-		if randf() < .3: UI.toast("They checked the cameras. Written warning.", UI.CORAL); return -30.0
-	return x[1]
 func jobs(title := "Job Centre") -> void:
 	while true:
 		var it := []; var ks := DB.CAREERS.keys()
@@ -265,8 +252,8 @@ func jobs(title := "Job Centre") -> void:
 		var i := await UI.menu(title, it, {sub = "Mon to Fri. Miss three shifts and you're out.", hue = UI.TEAL, w = .62})
 		if i < 0: return
 		var k: String = ks[i]
-		if G.s.job.id == k: UI.toast("You already work there"); continue
-		var info := "From %s an hour up to %s as %s. Trains %s." % [G.gbp(DB.CAREERS[k].ranks[0][1]), G.gbp(DB.CAREERS[k].ranks[-1][1]), DB.CAREERS[k].ranks[-1][0], DB.SKILLS[DB.CAREERS[k].skill][0]]
+		if G.s.job.id == k: await Career.ladder(); continue
+		var info := "From %s an hour up to %s as %s. Trains %s. Staff get: %s." % [G.gbp(DB.CAREERS[k].ranks[0][1]), G.gbp(DB.CAREERS[k].ranks[-1][1]), DB.CAREERS[k].ranks[-1][0], DB.SKILLS[DB.CAREERS[k].skill][0], (Career.J[k].got as String).left(1).to_lower() + (Career.J[k].got as String).substr(1)]
 		if G.s.job.id != "": info += "\n\nYou'll walk out on %s and lose your rank there." % DB.CAREERS[G.s.job.id].name
 		if Groom.scruff(G.s.hair) > .45 and UI.auto.is_empty(): await UI.note("Not like that", "\"They want somebody today, and they will want to see you first. Go home, have a wash, do something about the hair, and come straight back.\""); continue
 		if await UI.yes(DB.CAREERS[k].name, info, "TAKE THE JOB", "NOT TODAY", UI.TEAL):
@@ -274,7 +261,7 @@ func jobs(title := "Job Centre") -> void:
 func _job_no(k: String) -> String:
 	var c: Dictionary = DB.CAREERS[k]; var r: Array = c.ranks[0]
 	if G.lvl(c.skill) < r[2]: return "Needs %s %d" % [DB.SKILLS[c.skill][0], r[2]]
-	if r[3] != "" and not (r[3] in G.s.quals): return "Needs " + DB.COURSES[r[3]].name
+	if not Career.has(r[3]): return "Needs " + Career.paper(r[3])
 	if c.get("clean", false) and G.s.record >= 6: return "Criminal record check failed"
 	return ""
 
@@ -308,7 +295,7 @@ func enrol() -> void:
 		if G.s.course.id != "" and not await UI.yes("Switch course?", "You'll drop %s and lose the classes you've done." % DB.COURSES[G.s.course.id].name): continue
 		if _fee(k) > 0 and not G.pay(_fee(k)): continue
 		G.s.course = {id = k, done = 0, score = 0.0}; G.ensure_rivals(); await UI.splash("Enrolled", c.name, UI.TEAL, 1.6); return
-func _fee(k: String) -> float: return DB.COURSES[k].fee * (.5 if G.s.friends.mags[0] >= 5 else 1.0)
+func _fee(k: String) -> float: return DB.COURSES[k].fee * (.5 if G.s.friends.mags[0] >= 5 or Career.of("school") else 1.0)
 func class_() -> void:
 	if G.s.course.id == "": await UI.note("No course", "You're not on a course yet. The enrolment desk is at the front of the room."); return
 	var c: Dictionary = DB.COURSES[G.s.course.id]
@@ -427,7 +414,9 @@ func barfight() -> void:
 	if sc >= .5: G.s.stats.fights += 1; G.s.hp = maxf(5, G.s.hp - 12); UI.toast("He's asleep under the fruit machine.", UI.TEAL); G.earn(20)
 	else: G.s.hp = maxf(5, G.s.hp - 38); G.s.cash = maxf(0, G.s.cash - 15); UI.toast("You bought a round. With your teeth.", UI.CORAL)
 	G.commit("Affray", 1.2, randf() < .4); await w.go_out()
-func heal() -> void: G.s.hp = 100.0; Harm.treat(); await UI.pass_time("A&E waiting room", 240, {fun = -8.0}); await UI.note("Good as new", "Four hours, one stitch, no bill. Whatever else is broken in this country, that isn't. Yet.")
+func heal() -> void:
+	G.s.hp = 100.0; Harm.treat(); if Career.of("health"): await UI.pass_time("In through the staff door", 35); await UI.note("Good as new", "\"Oh, it's you. Sit there. Don't bleed on my chair.\" Perks of the job."); return
+	await UI.pass_time("A&E waiting room", 240, {fun = -8.0}); await UI.note("Good as new", "Four hours, one stitch, no bill. Whatever else is broken in this country, that isn't. Yet.")
 func caution() -> void:
 	if G.s.record < .5: await UI.note("Clean", "\"Nothing on file for you. Keep it that way.\""); return
 	var c: float = 80 + G.s.record * 45

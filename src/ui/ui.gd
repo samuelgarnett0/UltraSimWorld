@@ -317,9 +317,9 @@ class ToastSlab extends Control:
 	var txt := ""; var col := UI.ACID; var t := 0.0; var icon := ""
 	var rows := []; var life := 3.2
 	func _init(s: String, c: Color) -> void: # long ones fold, so they never run under the map or the job
-		txt = s; col = c; var w := 0.0; var l := ""; life = 3.2 + maxf(0.0, s.length() - 45) * .035
+		txt = s; col = c; var w := 0.0; var l := ""; var wide := clampf(UI.size().x - 860.0, 380.0, 560.0); life = 3.2 + maxf(0.0, s.length() - 45) * .035
 		for x in s.split(" "):
-			var n := x if l == "" else l + " " + x; if l != "" and UI.F_BOLD.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > 560.0: rows.append(l); l = x
+			var n := x if l == "" else l + " " + x; if l != "" and UI.F_BOLD.get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x > wide: rows.append(l); l = x
 			else: l = n
 		rows.append(l); for r in rows: w = maxf(w, UI.F_BOLD.get_string_size(r, HORIZONTAL_ALIGNMENT_LEFT, -1, 22).x)
 		custom_minimum_size = Vector2(w + 58, 14 + 28 * rows.size()); mouse_filter = Control.MOUSE_FILTER_IGNORE; size_flags_horizontal = Control.SIZE_SHRINK_CENTER
