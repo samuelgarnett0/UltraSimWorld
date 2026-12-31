@@ -6,6 +6,7 @@ def bare(n):
     def f(m):
         old = (R.duvet, R.soft); keep = old[1]
         def s2(m_, c, d, q, *a, **k): # leaves out throws and loose cushions, which lie on top of the quilt
+            if (c[1] < .5 and d[2] > 1.6) or (abs(d[1] - .16) < .001 and abs(d[2] - .40) < .001): return # the mattress and the pillows: those give under him (src/world/quilt.gd)
             thin = d[1] < .20 and c[2] < .60 and not (c[1] < .5 and d[2] > 1.6)
             if n == 'bed_mat' and c[2] < -.1: return
             if n != 'bed_mat' and c[1] > .49 and thin and d[2] > .3: return

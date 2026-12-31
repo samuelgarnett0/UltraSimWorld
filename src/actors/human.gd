@@ -112,6 +112,7 @@ func _stand() -> String:
 	return ["stand_b", "stand_a", "stand_f", "stand_g", "stand_b", "stand_a", "stand_d", "stand_g", "stand_c", "stand_f", "stand_a", "stand_b"][k] if look.sex == 0 else ["stand_d", "stand_a", "stand_e", "stand_f", "stand_a", "stand_e", "stand_d", "stand_b", "stand_a", "stand_e", "stand_f", "stand_a"][k]
 ## Hands go in and out of pockets for real: see Pockets.
 var pock: Pockets
+var shut := 0.0 # eyes closed, and kept closed
 func skins() -> Array: return [body, face] if self is Hero else [body]
 func _hands(d: float) -> void:
 	var on := ap.is_playing() and held == null; var want: Array = Pockets.inside(ap.current_animation.trim_prefix("own/"), ap.current_animation_position) if ap.current_animation != &"" and ap.is_playing() else [false, false]
@@ -246,7 +247,7 @@ func _process(d: float) -> void:
 	_hands(d); _ft -= d; if _ft <= 0.0 or mh != null or lod == 0: fing.ease_ = 1.0 if held == null and (cur == "idle" or cur == "idle2" or stride(cur)) else 0.0; fing.step(maxf(d, .05 - _ft) if _ft <= 0.0 else d); _ft = .05
 	_blink -= d
 	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3
-	var b := 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0
+	var b := maxf(shut, 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0)
 	if mh == null: face.set_shader_parameter("blink", b); return
 	face.set_shader_parameter("hf", -(skel.global_transform.basis * skel.get_bone_global_pose(HEAD).basis).orthonormalized().z)
 	var want: Dictionary = MOODS[feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b); var own: float = [0.0, 0.0, 0.0, .20, -.22][look.brow]; if own > 0: want.angry = maxf(want.get("angry", 0.0), own)

@@ -386,7 +386,7 @@ func _things(burg: bool) -> void:
 			var cq := k.split(":"); var car := Car.make(cq[1], cq[2]); add_child(car); car.position = Vector3(it[1], .02, it[2]); car.rotation.y = deg_to_rad(it[3]); car.process_mode = Node.PROCESS_MODE_DISABLED; continue
 		if Plan.mesh_of(k) in ["lamp_c", "chand", "pendant", "striplight", "dball", "hang_a1", "hang_a2", "hang_a3", "hang_a4"]: var mi := _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))); shades.append([mi, Vector3(it[1], 2.3, it[2])]); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; continue
 		if not Plan.box.has(Plan.mesh_of(k)) and Plan.bb(k) == [-.5, .5, 1.0, -.5, .5] and not Plan.box.has(Plan.mesh_of(k)): continue
-		if key == "home" and Settle.bed(k): var bq := Plan.xf(it[1], it[2], it[3]); l.append([Street.raw("rooms", Plan.mesh_of(k) + "_n"), bq]); var qu := Quilt.make(k, bq, Color(plan.pal.c[0]), Color(plan.pal.c[1])); add_child(qu); quilts.append(qu)
+		if key == "home" and Settle.bed(k): var bq := Plan.xf(it[1], it[2], it[3]); l.append([Street.raw("rooms", Plan.mesh_of(k) + "_n"), bq]); var qu := Quilt.make(k, bq, Color(plan.pal.c[0]), Color(plan.pal.c[1])); add_child(qu); quilts.append(qu); Bedding.add(self, k, bq)
 		elif k == "guitar" and key == "home": guitar = _mesh(bits(k, Plan.xf(it[1], it[2], it[3]))) # its own piece, so it can be picked up
 		else: l.append_array(bits(k, Plan.xf(it[1], it[2], it[3])))
 		if not Plan.flat(k) and k not in SOFT: var q := Plan.rect_of(k, it[1], it[2], it[3]) if int(it[3]) % 90 == 0 else Rect2(Vector2(it[1], it[2]) - Vector2.ONE * foot(k).x * .5, Vector2.ONE * foot(k).x); var hh: float = clampf(Plan.bb(k)[2], .6, 1.4); _col(Vector3(q.get_center().x, hh * .5, q.get_center().y), Vector3(q.size.x, hh, q.size.y))

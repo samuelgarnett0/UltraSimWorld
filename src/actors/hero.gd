@@ -121,6 +121,7 @@ func fit() -> void:
 		if e.size() > 3 and not e[3].is_empty(): var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
 	_upper(ft, pt); var sd := "stand_h" if look.sex == 1 else "stand_a" if _topped() else "stand_g"
 	if sd != stand and ap: stand = sd; if cur == "idle": play("idle", 1.0, true)
+	if pt[0].x < 0.0 and pt[10].x < 0.0: for i in [9, 12]: pt[i] = Vector4(-1, 0, 0, 0) # the buckles of a bag he is not wearing, and what is printed on the coat
 	_lower(ft, pt, cs); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
 	cloth.set_shader_parameter("recolour", Vector3(1.0 if int(ft.get("trim", 0)) > 0 else 0.0, 1.0 if int(ft.get("trainers", 0)) > 0 else 0.0, 0.0 if int(ft.get("trim", 0)) == 7 else 1.0))
 	visage(int(look.get("visage", int(G.settings.get("visage", 1))))); trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
@@ -151,7 +152,7 @@ static var _low_skin: Skin
 var lows: Array[ShaderMaterial] = [] # what she wears below, and the bare skin of her legs, which has the softer pen of the face and hands
 var low: MeshInstance3D; var lift := 0.0; var _lift := 0.0; static var _lows := {}
 func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
-	var a: Array = Look.FIT.trousers[int(ft.get("trousers", 0)) % Look.FIT.trousers.size()]; var b: Array = Look.FIT.trainers[int(ft.get("trainers", 0)) % Look.FIT.trainers.size()]; var L: Dictionary = a[4] if a.size() > 4 else {}; var S: Dictionary = b[4] if b.size() > 4 else {}; if look.has("strip") and not L.is_empty(): L = L.merged({sock = [look.strip.s, look.strip.b]}, true); cs[4] = Color(look.strip.c)
+	var a: Array = Look.FIT.trousers[int(ft.get("trousers", 0)) % Look.FIT.trousers.size()]; var b: Array = Look.FIT.trainers[int(ft.get("trainers", 0)) % Look.FIT.trainers.size()]; var L: Dictionary = a[4] if a.size() > 4 else {}; var S: Dictionary = (b[4] if b.size() > 4 else {}) if not unshod else {shoes = "barefoot"}; if look.has("strip") and not L.is_empty(): L = L.merged({sock = [look.strip.s, look.strip.b]}, true); cs[4] = Color(look.strip.c)
 	lift = 0.0 if S.is_empty() else {court = .056, heelboots = .046, strappy = .050}.get(S.shoes, 0.0)
 	if L.is_empty() and S.is_empty():
 		if low: low.visible = false
@@ -166,9 +167,24 @@ func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
 	if sex == 1 and _low_skin == null:
 		_low_skin = People.skin(1, Vector4(1, .96, 1.02, .98)).duplicate()
 		for q in SKIRT: _low_skin.add_bind(_ix[q[0]], Transform3D(Basis(), q[1]).affine_inverse())
+	if unshod: cs[5] = Color(SKIN_LEG) if sex == 1 else Color("dfe3e8")
 	low.skin = _low_skin if sex == 1 else People.skin(0, Vector4.ONE); low.visible = true
-	var skin := Color(SKIN_LEG) if not L.has("tights") else Color(L.tights); var sh := Color(cs[5]) if shoes != "" else Color.WHITE; var leg := Color(cs[4]); var pr: Array = L.get("print", [0, 1.0, "ffffff"])
+	var skin := Color(SKIN_LEG) if not L.has("tights") else Color(L.tights); if unshod and sex == 0 and int(L.get("legs", 1)) != 3: skin = Color("dfe3e8") # his socks
+	var sh := Color(cs[5]) if shoes != "" else Color.WHITE; var leg := Color(cs[4]); var pr: Array = L.get("print", [0, 1.0, "ffffff"])
 	for bd: ShaderMaterial in lows: bd.set_shader_parameter("pal", PackedColorArray([leg, leg.lightened(.25), Color("f1ece0"), Color("20202e"), Color("a9afbd"), leg, sh, sh.lightened(.12), leg, skin, skin, Color("cfe6f2")])); bd.set_shader_parameter("leg_pat", Vector2(pr[0], pr[1])); bd.set_shader_parameter("leg_print", Color(pr[2])); bd.set_shader_parameter("sock", Color(L.sock[0]) if L.has("sock") else Color(1, 1, 1, 0)); bd.set_shader_parameter("sock_top", Color(L.sock[1] if L.has("sock") else "ffffff"))
+var unshod := false # shoes off, for bed
+static var _alone: ArrayMesh
+func shoes_alone() -> MeshInstance3D: ## what is on the feet now, as something to leave on the floor
+	var b: Array = Look.FIT.trainers[int(look.get("fit", {}).get("trainers", 0)) % Look.FIT.trainers.size()]; var S: Dictionary = b[4] if b.size() > 4 else {}; var o := MeshInstance3D.new(); o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if S.get("shoes", "") == "barefoot": o.free(); return null
+	if not S.is_empty():
+		o.mesh = People.lower("", S.shoes, int(look.get("sex", 0)), true); for i in o.mesh.get_surface_count(): o.set_surface_override_material(i, lows[i].duplicate())
+		return o
+	if _alone == null: # his trainers, cut out of the body they are drawn with
+		var A: Array = (D.body2 as Mesh).surface_get_arrays(0); var c0 = A[Mesh.ARRAY_CUSTOM0]; var n: int = c0.size() / (A[Mesh.ARRAY_VERTEX] as PackedVector3Array).size(); var ix: PackedInt32Array = A[Mesh.ARRAY_INDEX]; var J := PackedInt32Array(); var k := 255.0 if c0 is PackedByteArray else 1.0
+		for i in range(0, ix.size(), 3): var m := float(c0[ix[i] * n]) / 1.0; if m > 4.5 and m < 8.5: J.append_array([ix[i], ix[i + 1], ix[i + 2]])
+		A[Mesh.ARRAY_INDEX] = J; A[Mesh.ARRAY_BONES] = null; A[Mesh.ARRAY_WEIGHTS] = null; _alone = ArrayMesh.new(); _alone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, (D.body2 as ArrayMesh).surface_get_format(0) & ~(Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS)); print_verbose(k)
+	o.mesh = _alone; o.material_override = cloth.duplicate(); return o
 ## The same for a work tabard or a pyjama top, over his own two hands and neck.
 func _topped() -> bool: return Look.FIT.jacket[int(look.get("fit", {}).get("jacket", 0)) % Look.FIT.jacket.size()].size() > 4 # nothing with a pocket in it for that hand
 var ups: Array[ShaderMaterial] = []; var up: MeshInstance3D; static var _upm := {}

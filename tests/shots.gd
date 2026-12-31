@@ -1446,3 +1446,28 @@ func s_sill(w: World) -> void:
 	for c in w.town.buildings: if c.addr.begins_with(q[0]): b = c; break
 	var o: Vector3 = b.out; var e: Vector3 = b.door + o * float(q[1]) + o.cross(Vector3.UP) * float(q[2]); e.y = Town.height(e.x, e.z); w.place(e); w.player.visible = false; w.cam_over = [Transform3D(Basis(), e + Vector3(0, 1.7, 0)).looking_at(b.door + Vector3(0, 1.0, 0)), 60.0]; w.cam.global_transform = w.cam_over[0]
 	for i in 40: await get_tree().process_frame
+
+## The whole business of a bed, filmed from the side. KEY: item,part (in / rest / up),frames,seconds,camera (side / foot / game),sex
+func s_bedfilm(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); var it: String = q[0]; if q.size() > 5 and q[5] == "1": G.become(1); w.player.dress()
+	var lay := []; w.start(false); w.place(w.town.places.flat.pos); G.s.min = 13.0 * 60.0; UI.hud.visible = false; await w.go_in("home", w.town.places.flat, 0, -2, false, false)
+	for e in G.s.furn["-2"]: if e[0].begins_with("bed"): e[0] = it
+	await w.rebuild_home(); var b := []; for e in w.inside.layout: if e[0] == it: b = e
+	var x := Plan.xf(b[1], b[2], b[3]); var c := World.IN + x.origin; var sd := 1.0 if w.inside.plan.can_stand(Settle._flat(x * Vector3(float(Plan.bb(it)[1]) + .32, 0, .1))) else -1.0
+	var eye: Vector3 = {side = Vector3(sd * 2.7, 1.5, -.9), foot = Vector3(sd * 1.0, 1.55, -2.6), top = Vector3(sd * .5, 3.0, .0), near = Vector3(sd * 1.15, 1.45, -.15), feet = Vector3(sd * 1.5, .75, -.2)}.get(q[4], Vector3.ZERO); var free := []
+	if eye != Vector3.ZERO: w.cam_over = [Transform3D(Basis(), World.IN + x * eye).looking_at(World.IN + x * (Vector3(sd * .10, .62, .45) if q[4] == "near" else (Vector3(sd * .75, .25, .10) if q[4] == "feet" else Vector3(sd * .25, .50, .05))), Vector3.UP if q[4] != "top" else x.basis.z), 46.0]
+	w.player.global_position = World.IN + x * Vector3(sd * (float(Plan.bb(it)[1]) + .5), 0, -.2); for i in 20: await get_tree().process_frame
+	var go := func() -> void: await Settle.to(w, it, {pos = x.origin}, "")
+	var n := int(q[2]); var T := float(q[3]); var im := []
+	if q[1] != "in": await go.call()
+	match q[1]:
+		"in": go.call()
+		"up": Settle.up(w)
+		"phone": w.player.h.play(Settle.phone())
+	for i in n:
+		var t0 := i * T / n; if i > 0: draw(false); for f in maxi(1, int(T / n * 60.0) - 3): await get_tree().process_frame
+		if i == 0 or true: draw(true); for f in 3: await get_tree().process_frame; await RenderingServer.frame_post_draw
+		im.append(get_viewport().get_texture().get_image()); print("LOG f ", i, " ", snappedf(t0, .01), " ", w.player.h.cur, " ", (x.affine_inverse() * (w.player.global_position - World.IN)).snappedf(.01))
+	var cw: int = im[0].get_width() / 2; var ch: int = im[0].get_height() / 2; var cols := 4; var sheet := Image.create_empty(cw * cols, ch * ceili(n / float(cols)), false, Image.FORMAT_RGB8)
+	for i in n: im[i].convert(Image.FORMAT_RGB8); im[i].resize(cw, ch, Image.INTERPOLATE_LANCZOS); sheet.blit_rect(im[i], Rect2i(0, 0, cw, ch), Vector2i(i % cols * cw, i / cols * ch))
+	sheet.save_png("res://shots/film_%s_%s.png" % [q[1], q[4]])

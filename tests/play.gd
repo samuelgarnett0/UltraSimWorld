@@ -2930,3 +2930,11 @@ func t_rota() -> void:
 	G.s.day = 4; G.s.min = 23.0 * 60.0; ok(Career.shift_note() == "Day off. Next shift Monday at 9:00", "Friday night", Career.shift_note()); G.s.day = 5; ok(Career.shift_note() == "Day off. Next shift Monday at 9:00", "Saturday night", Career.shift_note()); G.s.day = 6; ok(Career.shift_note() == "Work starts at 9:00", "Sunday night", Career.shift_note())
 	G.s.job.off = 7; ok(Career.shift_note() == "Day off. Next shift Tuesday at 9:00", "a day booked off", Career.shift_note()); G.s.job = {id = "", rank = 0, perf = 0.0, worked = -1, missed = 0}; ok(Career.shift_note() == "No job to get up for", "no job", Career.shift_note())
 	for k in ["lobby", "hospital", "library", "costless", "cafe"]: print("LOG ", k, " ", w.aim.whom(k, w)); ok((w.aim.whom(k, w) == "Customer") == (k in ["costless", "cafe"]), "only shops have customers", k)
+
+func t_bones() -> void:
+	for sx in 2:
+		if sx: G.become(1); w.player.dress()
+		w.start(false); await get_tree().process_frame; var h: Human = w.player.h; var F := Seat.frame(h); print("LOG sex ", sx, " frame ", F, " hs ", h.scale)
+		for i in h.skel.get_bone_count(): print("LOG b ", i, " ", h.skel.get_bone_name(i), " par ", h.skel.get_bone_parent(i), " ", h.skel.get_bone_global_rest(i).origin.snappedf(.001), " B ", h.skel.get_bone_global_rest(i).basis.get_euler().snappedf(.01))
+		print("LOG kids ", h.skel.get_children())
+	ok(true, "x")

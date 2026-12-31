@@ -18,6 +18,9 @@ static func find(part: String, name: String) -> int:
 	return 0
 static func has_uniform() -> bool: return str(G.s.job.id) != "" and WORK.has(G.s.job.id) and WORK[G.s.job.id][0] != ""
 
+static func barefoot() -> bool: return Look.FIT.trainers[int(G.s.look.get("fit", {}).get("trainers", 0)) % Look.FIT.trainers.size()][0] == "Barefoot"
+## His shoes with nobody in them, to stand by the bed
+static func left(h: Hero) -> MeshInstance3D: return h.shoes_alone()
 static func parts(k: String) -> Dictionary:
 	var she: bool = int(G.s.look.get("sex", 0)) == 1
 	match k:

@@ -26,17 +26,8 @@ static func to(w: World, item: String, d, how: String) -> bool:
 	on = o; on.busy = true; p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false
 	if item == "guitar": await _turn(w, yaw + PI, .3); p.h.play("pick", 1.3, true); await _hold(w, .5); o.kind = "guitar"; _strum(w); await _face(w, yaw); on.erase("busy"); return true
 	if bed(item):
-		var Q: Quilt = w.inside.quilt(_v(x.origin)); o.cover = Q; _bag(p, false); var side := 0 if (Basis(Vector3.UP, o.edge_yaw + PI).inverse() * (Q.global_transform * Vector3(o.sx, 0, .4) - p.global_position)).x > 0.0 else 1
-		if Q.k > .5: # folds it back first
-			await _turn(w, o.edge_yaw + PI, .3); Q.set_to(Q.k, 0.0, o.sx); Au.play("whoosh", .6, -13); await CarDoor.over(w, .95, func(t): var g := smoothstep(.0, .25, t) * (1.0 - smoothstep(.85, 1.0, t)); p.h.grasp(side, Q.by[side], Vector3.ZERO, Vector3.UP, g); p.h.pock.bow = .95 * g; Q.set_to(lerpf(1.0, .0, smoothstep(.25, .85, t)))); p.h.grasp(side, Q.by[side], Vector3.ZERO, Vector3.UP, 0.0); p.h.pock.bow = 0.0
-		await _turn(w, o.edge_yaw, .35)
-		if o.low: p.h.flex.floor_y = World.IN.y; p.h.flex.feet = true; await _go(w, o.edge, o.edge_yaw, "bedin", .80); await _hold(w, .10); p.h.flex.feet = false
-		else:
-			var ed := Vector3(o.edge.x, World.IN.y, o.edge.z); chair(w, Seat.near(w.inside, Transform3D(Basis(Vector3.UP, o.edge_yaw), ed - World.IN), 1.3), "sit"); if not o.chair.is_empty(): o.edge = ed # on the side of the mattress, not in it
-			await _go(w, o.edge, o.edge_yaw, "sit", .55); await _hold(w, .20)
-		var md: Vector3 = (o.edge as Vector3).lerp(o.seat, .55); md.y = o.seat.y + .02; await _go(w, md, lerp_angle(o.edge_yaw, o.yaw, .62), "bedin", .65); await _go(w, o.seat, o.yaw, "bedin", .45); Q.set_to(Q.k, 0.0, o.sx); var k0 := Q.k
-		await CarDoor.over(w, .34, func(t): _clutch(w, smoothstep(0, 1, t))); Au.play("whoosh", .55, -12) # both hands on the edge of it, and it comes up with him as he goes down
-		var f := p.global_position; p.h.cur = "sleep"; p.h.ap.play(p.h._clip("sleep"), 1.0); await CarDoor.over(w, 1.15, func(t): p.global_position = f.lerp(o.seat, smoothstep(0, 1, t)); _clutch(w, 1.0); Q.set_to(lerpf(k0, .84, smoothstep(.05, 1.0, t)), smoothstep(.0, .55, t) + .95 * sin(PI * clampf(t * 1.25, 0.0, 1.0)))) # over his knees while they are still up
+		var Q: Quilt = w.inside.quilt(_v(x.origin)); o.cover = Q; _bag(p, false); var s0: float = (x.affine_inverse() * (o.stand - World.IN)).x
+		await change(w, true); await into(w, o, s0 > 0.0)
 	else:
 		_bag(p, false); chair(w, Seat.near(w.inside, Transform3D(Basis(Vector3.UP, o.yaw), o.seat - World.IN), 1.3), "sofa"); await _turn(w, o.yaw, .34); await _go(w, o.seat, o.yaw, "sofa" if how == "" and dx > 0.0 else "sit", .55); if how == "lie": await lie(w)
 	on.erase("busy"); return true
@@ -83,9 +74,13 @@ static func chair(w: World, t: PackedVector3Array, a: String) -> void:
 static func rest() -> String: return {bed = "sleep", lie = "lie", guitar = "guitar"}.get(on.kind, "sofa" if on.item in SOFAS else "sit")
 static func phone() -> String: return {bed = "bedphone", lie = "bedphone", guitar = "phone"}.get(on.kind, "sofaphone" if on.item in SOFAS else "sitphone")
 static func _v(q: Vector3) -> Vector3: return Vector3(q.x, 0, q.z)
-static func _clutch(w: World, g: float) -> void: ## the edge of the quilt in both hands
-	var Q: Quilt = on.get("cover"); if Q == null or not is_instance_valid(Q): return
-	on.grip = g; for i in 2: w.player.h.grasp(i, Q.by[i], Vector3.ZERO, Vector3(0, .8, .6), g)
+static func nod_off(w: World) -> void: ## eyes close, one long breath, and gone
+	var h := w.player.h; var a: Abed = on.get("abed"); await CarDoor.over(w, 1.1, func(g): h.shut = smoothstep(.15, .55, g) - .35 * smoothstep(.55, .68, g) + .35 * smoothstep(.72, .9, g)); h.shut = 1.0
+	if a: a.breath = 1.6
+static func lounge(w: World, dt: float) -> void: ## lying there: still, or propped up a little with the phone and the covers down to his waist
+	var a: Abed = on.abed; var ph := w.player.h.cur == "bedphone"; var g := move_toward(float(on.get("prop", 0.0)), 1.0 if ph else 0.0, dt * 2.6); if g == float(on.get("prop", 0.0)) and on.has("rest"): return
+	if not on.has("rest"): on.rest = a.c.duplicate()
+	on.prop = g; var e := smoothstep(0.0, 1.0, g); var r: Dictionary = on.rest; a.arms = 1.0 - e; a.c.lean = lerpf(r.lean, 85.0, e); a.c.curl = lerpf(r.curl, 9.0, e); a.c.nod = lerpf(r.nod, float(r.nod) + 9.0, e); a.c.turn = lerpf(r.turn, 0.0, e); a.c.tip = lerpf(r.tip, 0.0, e); a.c.over = lerpf(1.0, 0.0, e); a.c.q = lerpf(Abed.COVER, .56, e); a.quilt.set_to(a.c.q)
 static func _bag(p: Player, back: bool) -> void: ## nobody goes to bed with a bag on
 	if not p.h is Hero: return
 	if back: (p.h as Hero).fit(); return
@@ -94,24 +89,63 @@ static func _bag(p: Player, back: bool) -> void: ## nobody goes to bed with a ba
 static func can_lie() -> bool: return on.get("kind", "") == "sit" and on.item in ["sofa", "sofa2", "sofa_tat", "sofa_3", "sofa_ch"]
 static func lie(w: World) -> void: var x: Transform3D = on.x; on.kind = "lie"; await _go(w, World.IN + x * Vector3(.10, .40, -.02), float(on.yaw) + PI * .5, "lie", .85)
 static func sit(w: World) -> void: on.kind = "sit"; await _go(w, on.seat, on.yaw, "sofa", .8)
+## Into bed and out again: src/world/abed.gd has the movement, this moves him with it
+## Coat and jeans are no good in bed: a blink, and he is in his pyjamas; another when he gets up, and he is dressed. Wet or filthy ones stay where they are
+static var _wore := ""
+static func change(w: World, to_bed: bool) -> void:
+	if not G.s.look.get("hero", true) or w.inside == null: return
+	if to_bed:
+		if Outfit.on() == "pjs" or Outfit.damp("pjs") or Outfit.dirt("pjs") > 90.0: _wore = ""; return
+		_wore = Outfit.on()
+	elif _wore == "" or Outfit.on() != "pjs": return
+	var k := "pjs" if to_bed else (_wore if not Outfit.damp(_wore) else "own"); var l := CanvasLayer.new(); l.layer = 40; var r := ColorRect.new(); r.color = Color(.05, .06, .11, 0.0); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_child(r); w.add_child(l)
+	await CarDoor.over(w, .20, func(g): r.color.a = g); Au.play("whoosh", .8, -14); Outfit.put(k); _wore = "" if not to_bed else _wore
+	if to_bed: _bag(w.player, false)
+	await CarDoor.over(w, .12, func(_g): pass); await CarDoor.over(w, .26, func(g): r.color.a = 1.0 - g); l.queue_free()
+static func into(w: World, o: Dictionary, right: bool) -> void:
+	var p := w.player; var a := Abed.on(p.h); a.bed = Transform3D((o.x as Transform3D).basis, World.IN + (o.x as Transform3D).origin); a.quilt = o.cover; a.size(o.item, 1.0 if right else -1.0); o.abed = a; o.was = p.global_transform
+	var y0 := wrapf(rad_to_deg(p.rotation.y - a.bed.basis.get_euler().y) * a.sd, -240.0, 120.0); a.off = -1.0; var n := a.get_in(y0, a.quilt.k > .5, not Outfit.barefoot()); a.c = a.at(0.0); a.w = 0.0; a.arms = 1.0; a.breath = 0.0; p.h.play("idle"); o.k0 = a.quilt.k; o.did = 0
+	await CarDoor.over(w, n / PACE, func(g): _follow(w, o, g * n))
+	p.h.cur = "sleep"; a.w = 1.0; a.breath = 1.0
+const PACE := 1.12 # how briskly
+static func _follow(w: World, o: Dictionary, t: float) -> void:
+	var p := w.player; var a: Abed = o.abed; a.c = a.at(t); a.w = minf(1.0, maxf(a.w, t / .30)); var c := a.c; a.quilt.set_to(c.q); var up: float = smoothstep(40.0, 85.0, float(c.lean)); a.breath = up
+	var hip := a.bed * Vector3(float(c.hx) * a.sd, 0, c.hz); hip.y = lerpf(World.IN.y, float(o.seat.y), up); p.global_position = hip; p.rotation.y = a.bed.basis.get_euler().y + deg_to_rad(float(c.yaw)) * a.sd
+	if up > .5 and p.h.cur != "sleep": p.h.cur = "sleep"; p.h.ap.play(p.h._clip("sleep"), .5)
+	elif up < .4 and p.h.cur == "sleep" and int(o.did) > 3: p.h.play("idle")
+	if int(o.did) == 0 and float(c.q) < .8 and float(o.k0) > .5: o.did = 1; Au.play("whoosh", .6, -13)
+	if int(o.did) < 2 and a.off > 0.0 and t > a.off: o.did = 2; shoes(w, o, true)
+	if int(o.did) in [0, 1, 2] and up > .15 and t > 1.5: o.did = 3; Au.play("whoosh", .55, -12)
+static func shoes(w: World, o: Dictionary, off: bool) -> void: ## off, and left by the bed where he will find them
+	var h: Hero = w.player.h as Hero; if h == null: return
+	if off:
+		var l := Outfit.left(h); if l: w.inside.add_child(l); l.transform = Transform3D(Basis(Vector3.UP, (o.abed as Abed).bed.basis.get_euler().y - PI * .5 * (o.abed as Abed).sd), ((o.abed as Abed).bed.origin - World.IN) + (o.abed as Abed).bed.basis * Vector3(((o.abed as Abed).stand() + .01) * (o.abed as Abed).sd, 0, .105)); o.shoes = l
+	elif is_instance_valid(o.get("shoes")): o.shoes.queue_free(); o.erase("shoes")
+	h.unshod = off; h.fit(); _bag(w.player, false)
+static func out_of(w: World, o: Dictionary) -> void:
+	var p := w.player; var a: Abed = o.abed; a.arms = 1.0; o.did = 4; o.k0 = 0.0; a.off = -1.0; var n := a.get_out(o.has("shoes"), a.quilt.k); p.h.shut = 0.0; if not o.has("shoes"): a.off = -1.0
+	var step := func(g: float) -> void:
+		_follow(w, o, g * n)
+		if a.off > 0.0 and g * n > a.off and o.has("shoes"): shoes(w, o, false)
+	await CarDoor.over(w, n / PACE, step)
+	p.h.play("idle"); await CarDoor.over(w, .22, func(g): a.w = 1.0 - g)
+	o.stand = _near(w, Vector3(p.global_position.x, World.IN.y, p.global_position.z)); if p.global_position.distance_to(o.stand) > .02: p.global_position = o.stand
 static func up(w: World) -> void: ## on his feet again
 	if on.is_empty(): return
 	var p := w.player; var o := on; on.busy = true
 	if o.kind == "guitar": p.h.wear("")
 	elif o.kind == "bed":
-		var Q: Quilt = o.cover; var k0 := Q.k; p.h.play("sleep"); await CarDoor.over(w, .20, func(t): _clutch(w, maxf(float(o.get("grip", 0.0)), t)))
-		p.h.cur = "bedin"; p.h.ap.play(p.h._clip("bedin"), .65); await CarDoor.over(w, .75, func(t): _clutch(w, 1.0 - smoothstep(.75, 1.0, t)); Q.set_to(lerpf(k0, .06, smoothstep(0, 1, t)), 1.0 - smoothstep(.35, 1.0, t) + .95 * sin(PI * clampf(t * 1.25, 0.0, 1.0)))); _clutch(w, 0.0)
-		var md: Vector3 = (o.edge as Vector3).lerp(o.seat, .55); md.y = o.seat.y + .02; await _go(w, md, lerp_angle(o.edge_yaw, o.yaw, .62), "bedin", .55)
-		if o.low: p.h.flex.floor_y = World.IN.y; p.h.flex.feet = true; await _go(w, o.edge, o.edge_yaw, "bedin", .55); await _go(w, o.stand, o.edge_yaw, "idle", .75)
-		else: await _go(w, o.edge, o.edge_yaw, "sit", .7); await _go(w, o.stand, o.edge_yaw, "idle", .5)
+		await out_of(w, o); await change(w, false)
 	else:
 		if o.kind == "lie": await sit(w)
 		await _go(w, o.stand, o.yaw, "idle", .5)
 	drop(w)
 static func drop(w: World) -> void: ## and straight away, if something else has moved him
 	if on.is_empty(): return
+	if on.has("shoes"): shoes(w, on, false)
 	if on.kind != "guitar" and not on.get("out", false): _bag(w.player, true)
-	if on.has("cover") and is_instance_valid(on.cover): _clutch(w, 0.0); (on.cover as Quilt).set_to(minf(on.cover.k, .10), 0.0)
+	if on.has("cover") and is_instance_valid(on.cover): (on.cover as Quilt).set_to(minf(on.cover.k, .10))
+	if on.has("abed") and is_instance_valid(on.abed): (on.abed as Abed).let_go()
 	on = {}; if w.inside and is_instance_valid(w.inside.guitar): w.inside.guitar.visible = true
 	var p := w.player; p.collision_layer = 2; p.collision_mask = 3; p.h.hold(""); p.h.wear(""); p.h.play("idle"); p.h.flex.feet = true
 static func _strum(w: World) -> void:
@@ -121,7 +155,7 @@ static func tick(w: World, mv: Vector2, dt: float) -> void:
 	if w.inside == null and not on.get("out", false): drop(w); return
 	if on.has("busy"): return
 	if w.player.h.cur in ["idle", "phone"] and not w.player.h.ap.current_animation.is_empty(): w.player.h.play(rest()) # whatever he just did, he did it from where he is
-	if on.kind == "bed" and not w.busyact and on.has("cover"): _clutch(w, move_toward(float(on.get("grip", 0.0)), 1.0 if w.player.h.cur == "sleep" else 0.0, dt * 4.0)) # lets go of it for the phone
+	if on.kind == "bed" and on.has("abed"): lounge(w, dt)
 	if on.kind == "guitar": # he only knows the one tune
 		on.next = float(on.next) - dt
 		if on.next <= 0.0: on.n = int(on.get("n", -1)) + 1; on.next = .34; var tune := [0, 4, 7, 12, 7, 4, -3, 0, 4, 9, 4, 0, -5, -1, 2, 7, 2, -1, -7, -3, 0, 5, 2, -1]; Au.play("chime", pow(2.0, (tune[on.n % tune.size()] - 5) / 12.0), -16)

@@ -90,7 +90,7 @@ func settle(o: One, what: String) -> void:
 	o.job = pick; o.there = true; o.t = o.jobs[pick].secs * randf_range(.4, 1.0); _pose(o); o.st = "sleep" if o.jobs[pick].k == "bed" else "day"
 func _pose(o: One) -> void:
 	var j: Dictionary = o.jobs[o.job]
-	if j.k == "bed" and w.inside.quilt(j.at): var Q: Quilt = w.inside.quilt(j.at); Q.set_to(.86, 1.0, (Q.transform.affine_inverse() * (j.at as Vector3)).x)
+	if j.k == "bed" and w.inside.quilt(j.at): var Q: Quilt = w.inside.quilt(j.at); Q.set_to(.80); Bedding.sleeper(Q.item, (Q.transform.affine_inverse() * (j.at as Vector3)).x, true)
 	o.h.position = j.at; o.h.rotation.y = j.rot; o.h.play(j.a); o.h.hold("phone" if j.a == "phone" else ("mug" if j.a == "tea" else ""))
 func go(o: One, st: String) -> void:
 	o.st = st; o.t = 0.0; o.h.hold("")
@@ -109,7 +109,7 @@ func _stand(o: One) -> void: # up off the sofa, or out of bed
 	if o.sit and o.sit.is_valid(): o.sit.kill()
 	if o.there and not o.jobs.is_empty() and o.jobs[o.job].k in ["sit", "bed"]: o.rise = .42; o.up = o.jobs[o.job].stand
 	if o.h.position.y > .01 or (o.there and not o.jobs.is_empty() and o.jobs[o.job].k in ["sit", "bed"]): var s: Vector3 = o.jobs[o.job].stand; o.h.create_tween().tween_property(o.h, "position", Vector3(s.x, 0, s.z), .34).set_trans(Tween.TRANS_SINE)
-	if o.there and not o.jobs.is_empty() and o.jobs[o.job].k == "bed" and w.inside.quilt(o.jobs[o.job].at): w.inside.quilt(o.jobs[o.job].at).set_to(.12, 0.0)
+	if o.there and not o.jobs.is_empty() and o.jobs[o.job].k == "bed" and w.inside.quilt(o.jobs[o.job].at): var Q2: Quilt = w.inside.quilt(o.jobs[o.job].at); Q2.set_to(.12); Bedding.sleeper(Q2.item, 0.0, false)
 	o.there = false
 
 ## Something was heard at p. r: how far it carries; walls take a third of that away.
