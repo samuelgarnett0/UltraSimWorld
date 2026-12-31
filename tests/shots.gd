@@ -1338,6 +1338,7 @@ func s_boot(w: World) -> void:
 
 ## The greyhounds. KEY: form | pick | in | <seconds into the race> | done
 func s_dogrun(w: World) -> void:
+	G.s.dirty = 80.0
 	var k := OS.get_environment("KEY"); await street(w); draw(true); for i in 3: await RenderingServer.frame_post_draw
 	G.s.cash = 64.0; Booth.play("dogs", w); await get_tree().process_frame; await get_tree().process_frame; await get_tree().process_frame
 	var b: Dogs = null; while b == null: await get_tree().process_frame; for c in UI.menus.get_children(): if c is Dogs: b = c

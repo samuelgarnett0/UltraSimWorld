@@ -2587,3 +2587,16 @@ func t_famous() -> void:
 	var was := Gig.fame(); await act("selfie", q, [0]); ok(Gig.fame() > was and q.state == "walk" and w.cam_over == null and Famous.fan == null, "photo taken", [Gig.fame(), q.state]); Famous.come(w, q); was = Gig.fame(); await act("noselfie", q, [0]); ok(Gig.fame() < was and q.state == "walk", "turned away")
 	Gig.state().fame = 5.0; ok(Famous.offer() == "", "nobody rings a nobody"); Gig.state().fame = 90.0
 	for k in Famous.DEALS: var b: float = G.s.bank; G.s.flags.deals = {}; await act("sponsor", k, [0, 0]); ok(G.s.bank > b, "deal: " + k); ok(Famous.offer() == "", "not again straight away")
+func t_wash() -> void:
+	w.start(false); await wait(.1); G.s.dirty = 500.0; w.clear_heat(); var l := Wash.ways(); ok(l.size() == 8, "eight ways listed", l.map(func(q): return q[0])); for q in l: ok(q[3] == "" or q[3] in ["dazza", "boot"] or w.town.places.has(q[3]) or w.nearest_shop(q[3]) != Vector3.INF, "it is somewhere: " + q[0])
+	for i in l.size() - 2: G.s.flags.erase("wp"); UI.auto = [i, -1]; await Wash.guide(w); ok(G.s.flags.has("wp"), "marked: " + l[i][0])
+	var n := 0
+	for i in 400: G.s.flags.erase("bookie"); n += int(Wash.bet(10.0))
+	ok(n == 0, "a tenner is nothing", n)
+	n = 0
+	for i in 400: G.s.flags.bookie = [int(G.s.day), 200.0]; n += int(Wash.bet(50.0))
+	ok(n > 100, "two hundred and fifty is not", n)
+	Wash.caught(w); ok(Wash.barred() and w.reports.size() > 0, "barred, and rung in"); w.reports.clear()
+	G.s.flags.erase("bookie_no"); G.s.flags.erase("bookie"); G.s.dirty = 100.0; var c0: float = G.s.cash; UI.auto = []; var b := Dogs.new(); b.kind = "dogs"; b.w = w; UI._open(b); b.setup()
+	while not b.ready_(): await get_tree().process_frame
+	b.pick = 0; b.mud = true; b._words(); b._off(); ok(G.s.dirty < 100.0 and G.s.cash == c0, "dirty stake down, clean cash untouched", [G.s.dirty, b.phase]); UI._close(b)

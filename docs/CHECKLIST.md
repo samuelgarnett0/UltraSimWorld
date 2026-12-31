@@ -18,7 +18,7 @@
 - [ ] Only chains repeat · [x] somebody always on the till · [x] supermarket layout and signs · [x] back rooms and offices in nearly every shop, break-ins after hours · [ ] shop upstairs and cellars · [x] distractions · [ ] open doors and windows look open · [x] gardens: they notice; not in two places at once
 - [x] Shampoo is not food · [x] baskets, carrying, stealing anywhere · [x] shopping bags · [x] muggings · [x] weather matters (bikes slip, shorter sight, gardens empty, no sleeping on a bench in it) · [x] timetables · [x] bookmaker with 3D greyhound racing · [x] launderette · [x] pawn shop · [x] car boot sale on Sundays
 ## 7 Crime
-- [ ] Easier tutorial, obvious fences · [x] face coverings · [x] police travel, climb, follow indoors, fair chases · [ ] dirty money loop
+- [ ] Easier tutorial, obvious fences · [x] face coverings · [x] police travel, climb, follow indoors, fair chases · [x] dirty money loop (guide on the phone, dogs, machines, cage, tills, tamper alerts)
 ## 8 Casino, fruit machines, arcade (HIGH)
 - [x] Fruit machines: holds, nudges, features, reel sizes, mechanical, old digital, video, made-up shows and games, box-opening game · [x] in takeaways and pubs · [x] dirty notes and tamper alert
 - [x] Big casino, VIP · [x] roulette, blackjack, poker, craps, baccarat · [x] video versions, keno · [x] multi-game machines by brand · [x] quiz machine · [x] bingo · [x] change machine

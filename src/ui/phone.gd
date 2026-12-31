@@ -171,7 +171,7 @@ static func business(a: Acts) -> void:
 static var bagged := ""
 static func bag(a: Acts) -> void:
 	while true:
-		var it := [{t = "WEAPON: " + (DB.GEAR[G.s.weapon][0].to_upper() if G.s.weapon != "" else "FISTS"), sub = "Tap to swap"}, {t = "DIRTY CASH", right = G.gbp(G.s.dirty), sub = "Spends with Dazza. Wash it to buy anything real."}]
+		var it := [{t = "WEAPON: " + (DB.GEAR[G.s.weapon][0].to_upper() if G.s.weapon != "" else "FISTS"), sub = "Tap to swap"}, {t = "DIRTY CASH", right = G.gbp(G.s.dirty), sub = "Most places won't take it. Tap for ways to get it clean"}]
 		for k in G.s.inv: it.append({t = (DB.GEAR[k][0] if DB.GEAR.has(k) else {rod = "Fishing rod", tent = "Tent", sleepbag = "Sleeping bag", pbank = "Power bank", stool = "Folding stool", guitar = "Guitar in a gig bag"}.get(k, str(k))).to_upper()})
 		if not Angling.mine().is_empty(): it.append({t = "COOL BAG", right = "%d fish" % Angling.mine().size(), sub = "Worth about " + G.gbp(Angling.total()), col = Color("bfe6f2")})
 		if G.s.has("fishbook"): it.append({t = "FISH BOOK", right = "%d of %d" % [G.s.fishbook.size(), Angling.SEA.size()], col = Color("bfe6f2")})
@@ -182,6 +182,8 @@ static func bag(a: Acts) -> void:
 		var i := await UI.menu("Bag", it)
 		if i < 0: return
 		if i == 0: a.swap()
+		elif i == 1:
+			if await Wash.guide(a.w): return
 		elif it[i].t == "TENT": 
 			if G.world.camp.pitched(): UI.toast("It's already up, somewhere else.")
 			else: bagged = "tent"; return

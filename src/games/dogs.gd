@@ -147,20 +147,26 @@ func chance(i: int, top2 := false) -> float: return (float(dogs[i].two) + .8) / 
 func buttons() -> void:
 	for k in btns: btns[k].queue_free()
 	btns.clear()
-	if phase == "form": b("go", "", 0, _off, UI.CORAL, 330.0); b("two", "", 1, func(): two = not two; Au.play("tick"); _words(), UI.PAPER, 190.0); b("up", "+", 2, _stake.bind(1), UI.PAPER, 74.0); b("dn", "-", 2, _stake.bind(-1), UI.PAPER, 74.0); _words()
+	if phase == "form": b("go", "", 0, _off, UI.CORAL, 330.0); b("mud", "", 1, func(): mud = not mud; Au.play("tick"); _words(), UI.CORAL, 230.0); b("two", "", 1, func(): two = not two; Au.play("tick"); _words(), UI.PAPER, 190.0); b("up", "+", 2, _stake.bind(1), UI.PAPER, 74.0); b("dn", "-", 2, _stake.bind(-1), UI.PAPER, 74.0); _words()
 	elif phase == "done": b("next", "NEXT RACE", 0, _again, UI.CORAL, 260.0)
+var mud := false
 func _stake(d: int) -> void: stake = clampi(stake + d, 0, STAKES.size() - 1); Au.play("tick"); _words()
 func _words() -> void:
 	if not btns.has("go"): return
 	var m := UI.margin(); btns.go.t = "PICK A DOG" if pick < 0 else ("PUT £%d ON" % STAKES[stake]); btns.go.position = Vector2(size.x - m - 330, size.y - 104); btns.two.position = Vector2(size.x - m - 330 - 200, size.y - 104); btns.go.off = pick < 0 or not ready_(); btns.two.t = "TO WIN" if not two else "TOP TWO"; btns.up.position = Vector2(size.x - m - 330 - 10 - 190 - 24 - 74, size.y - 104); btns.dn.position = btns.up.position - Vector2(74 + 120, 0)
+	btns.mud.visible = G.s.dirty >= STAKES[0]; if G.s.dirty < STAKES[stake] or Wash.barred(): mud = false
+	btns.mud.t = "DIRTY MONEY" if mud else "CLEAN MONEY"; btns.mud.off = G.s.dirty < STAKES[stake]; btns.mud.position = Vector2(size.x - m - 230, size.y - 104 - 88)
 	for k in btns: btns[k].queue_redraw()
 func _again() -> void: G.advance(10); Au.play("ok"); _meeting()
 func _off() -> void: ## money down, dogs in, hare running
 	if phase != "form" or pick < 0 or not ready_(): return
 	var st: float = STAKES[stake]
-	if not G.can_pay(st): Au.play("no"); msg = "YOU HAVEN'T GOT £%d" % int(st); return
-	if not G.pay(st): return
-	var f := price(chance(pick, two)); bet_ = {i = pick, st = st, pays = 1.0 + float(f[0]) / f[1], two = two, f = f}; net -= st; G.s.dogrun = int(G.s.get("dogrun", 0)) + 1; G.add_xp("gambling", 6 + st * .3); G.s.stats.casino = float(G.s.stats.get("casino", 0.0)) - st
+	if Wash.barred(): Au.play("no"); msg = "BARRED. COME BACK NEXT WEEK"; return
+	if mud:
+		if Wash.bet(st): Wash.caught(w)
+	elif not G.can_pay(st): Au.play("no"); msg = "YOU HAVEN'T GOT £%d" % int(st); return
+	if not mud and not G.pay(st): return
+	var f := price(chance(pick, two)); bet_ = {i = pick, st = st, pays = 1.0 + float(f[0]) / f[1], two = two, f = f, mud = mud}; net -= st; G.s.dogrun = int(G.s.get("dogrun", 0)) + 1; G.add_xp("gambling", 6 + st * .3); G.s.stats.casino = float(G.s.stats.get("casino", 0.0)) - st
 	sim = Sim.new(dogs, R); phase = "in"; pt = 0.0; acc = 0.0; lead_ = -1; msg = ""; from = []; for i in 6: from.append(bt[i].position)
 	buttons(); _say("They're going in")
 func _say(s: String) -> void: call_ = s; call_t = t
@@ -210,7 +216,7 @@ func _call(o: Array, same := false) -> void:
 func _pay() -> void:
 	var o := sim.order(); last = o; phase = "done"; pt = 0.0; slow = 1.0; var hit: bool = o[0] == bet_.i or (bet_.two and o[1] == bet_.i); var g := 0.0
 	var tm: Array = sim.home.duplicate(); tm.sort_custom(func(a, b_): return a[1] < b_[1]); var by: float = (tm[1][1] - tm[0][1]) * 15.0; _say("%s, by %s" % [dogs[o[0]].n, "a whisker" if by < .15 else ("a head" if by < .4 else ("half a length" if by < .9 else "%d length%s" % [roundi(by), "" if roundi(by) == 1 else "s"]))])
-	if hit: g = snappedf(bet_.st * bet_.pays, .01); G.earn(g); net += g; G.s.stats.casino = float(G.s.stats.get("casino", 0.0)) + g; Au.play("good"); G.s.needs.fun = clampf(G.s.needs.fun + 8, 0, 100); G.add_xp("gambling", 10)
+	if hit: g = snappedf(bet_.st * bet_.pays, .01); G.earn(g); net += g; G.s.stats.laundered += minf(g, bet_.st) if bet_.get("mud", false) else 0.0; G.s.stats.casino = float(G.s.stats.get("casino", 0.0)) + g; Au.play("good"); G.s.needs.fun = clampf(G.s.needs.fun + 8, 0, 100); G.add_xp("gambling", 10)
 	else: Au.play("no", .8, -4)
 	bet_.got = g; msg = ""; var w_: Beast = bt[o[0]]; for i in 6: bt[i].visible = i == o[0]
 	w_.position = Vector3(6.0, 0, RR + 3.0); w_.rotation.y = -PI * .5 - .35; w_.pose({sit = 1.0, wag = 1.0, up = .8}); w_.snap(); hare.position.y = -5.0; eye_ = Vector3(9.4, .75, RR + 3.1); look_ = Vector3(6.0, .42, RR + 3.65); cam.look_at_from_position(eye_, look_); buttons()
