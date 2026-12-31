@@ -47,6 +47,7 @@ static func result(k: String, r: int, i: int) -> Dictionary: ## {h, a scores, w 
 			b = x.randi_range(92, 184); a = b + [1, 1, 2, 3, 5, 8, 11, 16, 23, 34, 47][x.randi() % 11]
 		"esp": a = 2; b = x.randi() % 2
 	if w == 2: var s := a; a = b; b = s
+	var me: Array = Pro.wrote(k, r, i); if not me.is_empty(): a = int(me[0]); b = int(me[1]); w = 0 if a > b else (1 if a == b else 2) # he was there
 	if k == "cric": tx = "%d for %d, %d for %d" % [a, x.randi_range(3, 9), b, x.randi_range(5, 10)]
 	if k == "foot":
 		for q in a: ev.append([x.randf_range(.02, .99), 0])
@@ -98,7 +99,8 @@ static func sport(w: World, k: String) -> void:
 		var lv := live(k); var it := []
 		if lv >= 0: it.append({t = "WATCH IT", sub = "Being played now. You learn the game by watching it", col = UI.ACID})
 		it.append({t = "RESULTS", sub = "The last round"}); it.append({t = "TABLE", sub = "How the season stands"}); it.append({t = "FIXTURES", sub = "%s at %s" % [day_word(when(k, next(k))), Buses.hm(float(when(k, next(k))))]})
-		it.append({t = "CALL IT", sub = "Pick the winners of the next round. Nothing to pay, bragging rights if you're right"}); it.append({t = "YOUR TEAM", sub = side(k, fan(k)) if fan(k) >= 0 else "Nobody yet. Pick a side"})
+		it.append({t = "CALL IT", sub = "Pick the winners of the next round. Nothing to pay, bragging rights if you're right"}); if Pro.J.has(k): it.append({t = "YOUR CAREER", sub = "%s for %s" % ["In charge" if Pro.me(k).job == "boss" else "Playing", side(k, int(Pro.me(k).team))] if Pro.got(k) else "Get paid for this", col = UI.ACID})
+		it.append({t = "YOUR TEAM", sub = side(k, fan(k)) if fan(k) >= 0 else "Nobody yet. Pick a side"})
 		var j := await UI.menu(S[k].nm, it, {hue = Color(S[k].col), sub = S[k].lg}); if j < 0: return
 		match it[j].t:
 			"WATCH IT": await watch(k, lv)
@@ -106,6 +108,7 @@ static func sport(w: World, k: String) -> void:
 			"FIXTURES": await list(k, next(k))
 			"TABLE":
 				var t := table(k); await UI.menu("The table", range(t.size()).map(func(i): var q: Dictionary = t[i]; return {t = "%d  %s" % [i + 1, side(k, q.i).to_upper()], sub = "Played %d   Won %d   %sLost %d   %s%d" % [q.p, q.w, "Drawn %d   " % q.d if S[k].draw else "", q.l, "+" if q.f >= q.a else "", q.f - q.a], right = str(q.pts), tick = fan(k) == q.i}), {hue = Color(S[k].col), sub = S[k].lg})
+			"YOUR CAREER": await Pro.open(w, k, false)
 			"CALL IT": await calls(k)
 			"YOUR TEAM":
 				var tm: Array = S[k].teams; var i := await UI.menu("Your team", tm.map(func(q): return {t = (q as String).to_upper(), tick = fan(k) >= 0 and side(k, fan(k)) == q}), {hue = Color(S[k].col), sub = "For better or worse"}); if i < 0: continue

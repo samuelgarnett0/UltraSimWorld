@@ -51,12 +51,13 @@ static func famed(n: float) -> void: ## how many people know the name. The more 
 	if rank() > was: UI.toast("WORD'S GETTING ROUND: " + (RANK[rank()][1] as String).to_upper(), UI.ACID)
 const RANK := [[0, "Nobody in particular"], [4, "That one from the open mic"], [12, "A bit of a turn"], [25, "Known on Portland"], [42, "Known in Weymouth"], [65, "On the posters"], [88, "Stopped in the street"]]
 const KNOWN := {tune = ["Hang on. You're the one with the guitar.", "You played that thing. I've had it in my head for a week.", "I know you. You're off the pavement. The good one."], song = ["Wait, I've heard you sing. My mum cried.", "You're the voice from the Seaspray, aren't you?", "Go on, do a bit. No? Fair enough."],
-	joke = ["You're the comedian! Say something funny. No, sorry, you must hate that.", "I was at table four. We're still talking about it.", "I told my boss your van joke. He didn't get it. I've resigned."]}
+	joke = ["You're the comedian! Say something funny. No, sorry, you must hate that.", "I was at table four. We're still talking about it.", "I told my boss your van joke. He didn't get it. I've resigned."],
+	esp = ["You play Towerline! You're on that team! My brother's got you as his wallpaper.", "I watched your match on my break. Then I watched it on not my break.", "Are you who I think you are? Say 'group up'. Say it."], foot = ["You're the one who plays for the Anchors! Up the Anchors!", "I was behind the goal on Saturday. You looked at me. Sort of.", "My lad's got your name on his back. In marker pen."]}
 static func known(p: Dictionary) -> String: ## a stranger who has seen him do it. "" if they haven't
 	if fame() < 6.0 or p.get("fan", 0) != 0: return ""
 	p.fan = 1 if randf() < fame() / 130.0 else -1
 	if p.fan < 0: return ""
-	var b := "song"; for k in ["tune", "song", "joke"]: if float(state().get("by", {}).get(k, 0)) > float(state().get("by", {}).get(b, 0)): b = k
+	var b := "song"; for k in KNOWN: if float(state().get("by", {}).get(k, 0)) > float(state().get("by", {}).get(b, 0)): b = k
 	return KNOWN[b].pick_random()
 static func rank() -> int:
 	var o := 0

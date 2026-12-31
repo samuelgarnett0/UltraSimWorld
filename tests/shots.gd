@@ -1133,6 +1133,19 @@ func s_joy(w: World) -> void: # KEY: world | menu | phone | map, with a controll
 		"menu": UI.menu("Kitchen", range(6).map(func(i): return {t = ["Fridge", "Hob", "Kettle", "Sink", "Cupboard", "Bin"][i], sub = "Something to do here"}), {}); for i in 70: await get_tree().process_frame
 		"phone": G.s.phone = 3; Phone.open(w.acts); for i in 90: await get_tree().process_frame
 	Gamepad.on = true; for i in 12: await get_tree().process_frame
+func s_pro(w: World) -> void: # a sports career. KEY: room, mates, fans, sheet, offers, terms
+	await street(w); var K := OS.get_environment("KEY"); G.s.xp.esports = G.xp_for(22); Rigs.lad("tl").e = 1290.0; Rigs.lad("tl").n = 40; var k := "esp"; G.s.bank = 900.0
+	if K != "offers": Pro.sign_(k, 2, "boss" if K == "sheet" else "player"); var m := Pro.me(k); m.fans = 320.0; m.trust = 66.0; m.role = 1; for f in 3: m.sup.append({n = Pro.FANS[f][0], who = Pro.FANS[f][1], mem = [{t = "star", foe = 4}]})
+	if K == "room": var t := League.when(k, League.next(k)); G.s.day = t / 1440; G.s.min = t % 1440 - 50.0
+	if K == "mates": Pro.me(k).mates[1].mem = [{t = "star", foe = 4, k = 11, d = 2}]
+	draw(true); for i in 3: await RenderingServer.frame_post_draw
+	match K:
+		"room": Pro.open(w, k, true)
+		"mates": Pro._mates(k, Pro.me(k)); for i in 6: await get_tree().process_frame
+		"fans": Pro._fans(k, Pro.me(k))
+		"offers": Pro._look(w, k)
+		"sheet": Pro.take_charge(w, k, League.next(k))
+	for i in 50: await get_tree().process_frame
 func s_righome(w: World) -> void: # the consoles in a flat of his own
 	await street(w); w.live = true
 	await w.go_in("home", w.town.places.flat, 5, -1, false, false, 9); var I := w.inside; print("LOG ", I.layout.size(), " ", I.plan.rooms.map(func(r): return r.r)); for q in OS.get_environment("KEY").split(";"): var e := q.split(","); I._mesh(I.bits(e[0], Plan.xf(float(e[1]), float(e[2]), float(e[3]))))

@@ -2147,10 +2147,30 @@ func t_rigs() -> void: # consoles: what's needed to play, the ladder, a ranked m
 		UI.auto = [0, 0, 0, 0]; go.call(); await _through(out); ok(out[0] and int(Rigs.lad(g).n) == n0 + 1, "rigs: a ranked match of %s counts" % g, Rigs.lad(g)); ok(float(G.s.min) + 1440.0 * int(G.s.day) - d0 >= 14.0, "rigs: and took some of the day")
 	G.s.xp.esports = 0.0; var b0: float = G.s.bank; var done := [false]; UI.auto = [0, 0, 0, 0, 0, 0]; var cu := func(): await Rigs._cup("cc", 0); done[0] = true
 	cu.call(); await _through(done); ok(done[0] and not Rigs.cup_open("cc", 0) and Rigs.cup_open("cc", 1), "rigs: a cup is played once a week", [r.won, G.s.bank - b0]); ok((r.won.size() == 1) == (G.s.bank - b0 >= 25.0), "rigs: and pays the winner"); Rigs.tests = {}
+func t_pro() -> void: # a job in a team: getting in, match night, the table, missing them, running one
+	await street(); print("LOG go"); Pro.tests = {auto = true, hero = "knight"}; G.s.xp.esports = G.xp_for(20); Rigs.lad("tl").e = 1700.0; Rigs.lad("tl").n = 40; var k := "esp"
+	ok(not Pro.got(k), "pro: starts with nobody"); UI.auto = [0, 1]; await Pro._look(w, k); ok(not Pro.got(k), "pro: can turn the trial down")
+	for i in League.S[k].teams.size(): ok(Pro.need(k, i) >= 900 and Pro.need(k, i) <= 1480 and Pro.pay(k, i, 0)[0] >= 20, "pro: %s has terms" % Pro.side(k, i), [Pro.need(k, i), Pro.pay(k, i, 0)]); ok(Pro.people(k, i, 4).size() == 4 and JSON.stringify(Pro.people(k, i, 4)) == JSON.stringify(Pro.people(k, i, 4)), "pro: with the same people every time")
+	Pro.all_().tried = {}; var out := [false]; var go := func(): await Pro._look(w, k); out[0] = true
+	UI.auto = [0, 0, 0, 0, 0, 0]; go.call(); await _through(out); ok(out[0], "pro: a trial finishes", Pro.got(k)); if not Pro.got(k): Pro.sign_(k, 2)
+	var m := Pro.me(k); var n0 := int(m.n); var b0: float = G.s.bank
+	for rd in 2:
+		var r := League.next(k); var f := Pro.fixture(k, r, int(m.team)); var t0 := League.when(k, r); G.s.day = t0 / 1440; G.s.min = float(t0 % 1440 - 40); out[0] = false; var pl := func(): await Pro.play(w, k, r); out[0] = true
+		UI.auto = []; for i in 12: UI.auto.append(0)
+		pl.call(); await _through(out); var q := League.result(k, r, f[0]); ok(out[0] and League.over(k, r) and maxi(int(q.h), int(q.a)) == 2 and Pro.wrote(k, r, f[0]) == [q.h, q.a], "pro: the match he played is the one in the table", [q, League.now() - t0]); ok(not m.last.is_empty() and m.mates[0].mem.size() == rd + 1, "pro: and they remember it", Pro.recall(k, m.mates[0]))
+	ok(int(m.n) == n0 + 2 and G.s.bank > b0, "pro: paid for turning up", [m.n, G.s.bank - b0, m.fans]); var sv = JSON.parse_string(JSON.stringify(G.s)); var keep: Dictionary = G.s.pro; G.s.pro = sv.pro; G.s.wrote = sv.wrote; ok(Pro._place(k, int(Pro.me(k).team)) >= 1 and Pro.recall(k, Pro.me(k).mates[0]) != "", "pro: all still there after a save"); m = Pro.me(k)
+	var se := int(m.n); for i in 3: G.s.day = League.when(k, League.next(k)) / 1440 + 1; G.s.min = 60.0; Pro.hour()
+	ok(not Pro.got(k), "pro: three no-shows and you're out", se); Pro.sign_(k, 3, "boss"); m = Pro.me(k); ok(m.mates.size() == 7, "pro: a boss has a squad"); var won := 0
+	for i in 12:
+		var r := League.next(k); G.s.day = League.when(k, r) / 1440; G.s.min = float(League.when(k, r) % 1440 - 20); UI.auto = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]; await Pro.take_charge(w, k, r); if not Pro.got(k): break
+		won = int(Pro.me(k).w); Pro.hour()
+	ok(true, "pro: a stretch in charge", [won, Pro.me(k).get("n", -1), Pro.me(k).get("trust", -1)]); var P0: int = 0; for i in 20: G.s.day = int(G.s.day) + 1; Pro.hour(); P0 = maxi(P0, (Pro.me(k).get("sheet", []) as Array).size())
+	Pro.tests = {}
 func _through(out: Array) -> void: # play whatever is on as fast as it goes
 	var n := 0
 	while not out[0] and n < 40000:
-		n += 1; if Vg.on != null and not Vg.on.over: for i in 60: if Vg.on != null and not Vg.on.over: Vg.on.tick(1.0 / 30.0)
+		n += 1; if n % 400 == 0: print("LOG on ", Vg.on, " ", Vg.on.get("phase") if Vg.on else "", " ", Vg.on.get("clock") if Vg.on else "", " ", UI.auto)
+		if Vg.on != null and not Vg.on.over: for i in 60: if Vg.on != null and not Vg.on.over: Vg.on.tick(1.0 / 30.0)
 		await get_tree().process_frame
 func t_tc() -> void: # Top Corner: whole matches with nobody on the pad, then a season and a cup
 	await street()

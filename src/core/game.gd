@@ -75,7 +75,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		elif s.hp < 100.0: s.hp = minf(100.0, s.hp + 7.0 * hr)
 		if s.min >= 1440.0: s.min -= 1440.0; _new_day()
 	var hh := int(h())
-	if hh != _last_h: _last_h = hh; hour.emit(hh); check_goals()
+	if hh != _last_h: _last_h = hh; hour.emit(hh); Pro.hour(); check_goals()
 	if live and wanted > 0.0 and world and not world.police_near():
 		var r: float = .035 * (2.0 if lvl("stealth") >= 45 else 1.0) * (1.6 if wanted <= 1.0 and s.friends.okafor[0] >= 2 else 1.0) * Feats.with("served", 1.3) * world.hunt.fade()
 		set_wanted(wanted - mins * r)

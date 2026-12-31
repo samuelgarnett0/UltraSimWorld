@@ -46,16 +46,21 @@ static func score(g: String, won: int, star := false) -> float: ## won: 1, 0 a d
 	return d
 # ------------------------------------------------------------ a whole sitting
 static func play(w: World, k: String) -> void:
-	if not Bills.power(): UI.toast("The electric's off.", UI.CORAL); return
-	if k != "gb_loom" and not telly(w): await UI.note("Nothing to plug it into", "The %s needs a telly that works. Mend yours, or buy one, and it'll find the lead by itself." % (BOX[k].n as String).capitalize()); return
+	var out := w.inside != null and w.in_key != "home"; if out and not await _hire(k): return
+	if not out and not Bills.power(): UI.toast("The electric's off.", UI.CORAL); return
+	if not out and k != "gb_loom" and not telly(w): await UI.note("Nothing to plug it into", "The %s needs a telly that works. Mend yours, or buy one, and it'll find the lead by itself." % (BOX[k].n as String).capitalize()); return
 	w.player.h.play("sit_pad" if w.player.h.ap.has_animation("sit_pad") else "idle"); var at := "home"; var g := ""; var first := true
 	while true:
 		var h := Rigs.new(); h.box = k; h.page = at; h.pick = g; h.intro = 1.9 if first else 0.0; first = false; var r: Dictionary = await Vg.boot(h, {}); if not r.has("go"): break
 		g = r.game; at = r.get("page", "game"); if r.go == "menu": await _casual(g)
 		elif r.go == "rank": await _ranked(g)
 		elif r.go == "cup": await _cup(g, r.n)
+		elif r.go == "team": await Pro.open(w, "esp", true)
 		if G.s.needs.energy < 4.0: UI.toast("Your eyes are closing on their own.", UI.CORAL); break
 	w.player.h.play("idle"); G.save()
+static func _hire(k: String) -> bool: ## a seat in the arcade
+	if not await UI.yes("A seat on the %s" % (BOX[k].n as String).capitalize(), "£4 and it's yours till you get up. Your own games and your own ranks, wherever you sign in.", "PAY £4", "NOT NOW"): return false
+	return G.pay(4.0)
 static func telly(w: World) -> bool: return Settle.has(w, ["tv2", "tv_unit", "tvstage"]) or (Settle.has(w, ["tv1"]) and (w.in_home != -1 or int(G.s.flags.get("telly", 0)) > 0))
 static func make(g: String) -> Vg:
 	match g:
@@ -168,8 +173,9 @@ func paint(c: Control) -> void:
 			if not own(pick): _but(c, Rect2(x, y + 100 * k, minf(wd, 420 * k), 74 * k), "BUY FOR %s" % G.gbp(GAME[pick][1]), "Straight out of the bank, and straight onto the box", _buy.bind(pick), true); return
 			var L := lad(pick); var by := y + 78 * k; _badge(c, Vector2(x + 40 * k, by + 44 * k), 38 * k, L.e, L.n); tx(c, Vector2(x + 98 * k, by + 38 * k), place(L.e) if int(L.n) > 0 else "UNRANKED", 34, ink, 0, null, 0); tx(c, Vector2(x + 98 * k, by + 64 * k), "Rating %d   Won %d   Lost %d   Best %d" % [int(L.e), int(L.w), int(L.l), int(L.best)] if int(L.n) > 0 else "Play a ranked match and see where you land", 17, Color(ink, .7), 0, UI.F_BOLD, 0)
 			for i in (L.last as Array).size(): c.draw_circle(Vector2(x + 106 * k + i * 21 * k, by + 84 * k), 7 * k, [Color("e8514a"), Color("c9ced6"), Color("5fcf6a")][int(L.last[i]) + 1])
-			var hh := minf(84 * k, (y + ch - by - 104 * k) / 3.0 - 10 * k); var yy := by + 108 * k; var tired: bool = G.s.needs.energy < 5.0; _but(c, Rect2(x, yy, wd, hh), "RANKED", "%s. About %d minutes of your day" % [GAME[pick][4], GAME[pick][3]], _leave.bind("rank"), true, tired)
+			var nb := 4.0 if pick == "tl" else 3.0; var hh := minf(84 * k, (y + ch - by - 104 * k) / nb - 10 * k); var yy := by + 108 * k; var tired: bool = G.s.needs.energy < 5.0; _but(c, Rect2(x, yy, wd, hh), "RANKED", "%s. About %d minutes of your day" % [GAME[pick][4], GAME[pick][3]], _leave.bind("rank"), true, tired)
 			_but(c, Rect2(x, yy + hh + 10 * k, wd, hh), "PLAY", "No ladder, nothing at stake. Practice, collection and settings in here too", _leave.bind("menu"), false, tired); _but(c, Rect2(x, yy + (hh + 10 * k) * 2, wd, hh), "CUP NIGHT", "Three wins in a row for the prize", _to.bind("cup"), false)
+			if pick == "tl": _but(c, Rect2(x, yy + (hh + 10 * k) * 3, wd, hh), League.side("esp", int(Pro.me("esp").team)).to_upper() if Pro.got("esp") else "GET ON A TEAM", _team_sub(), _leave.bind("team"), false)
 		"cup":
 			var lv := G.lvl("esports"); var hh := minf(104 * k, h / 4.0 - 10 * k); var ah := minf(h, (hh + 10 * k) * 4.0 - 10 * k); var wd := size.x - m * 2 - ah * .75 - 26 * k; c.draw_texture_rect(art[pick], Rect2(size.x - m - ah * .75, y, ah * .75, ah), false)
 			for i in CUP.size():
@@ -178,6 +184,9 @@ func paint(c: Control) -> void:
 				elif not G.can_pay(q[2]): why = "%s to enter" % G.gbp(q[2])
 				var r := Rect2(m, y + i * (hh + 10 * k), wd, hh); _but(c, r, (q[0] as String).to_upper(), why if why != "" else ("Free to enter" if q[2] == 0 else "%s to enter" % G.gbp(q[2])), _leave.bind("cup", i), false, why != ""); tx(c, Vector2(r.end.x - 24 * k, r.get_center().y + 4 * k), G.gbp(q[3]), 34, Color(Color(B.hue), .5 if why != "" else 1.0), 2, null, 0); tx(c, Vector2(r.end.x - 24 * k, r.get_center().y + 26 * k), _times(i), 15, Color(ink, .6), 2, UI.F_BOLD, 0)
 	if big_t > 0.0: tx(c, size * Vector2(.5, .46), big, 54, big_c, 1, null, 10); tx(c, size * Vector2(.5, .46) + Vector2(0, 32 * k), big_sub, 22, Color.WHITE, 1, UI.F_BOLD, 8)
+func _team_sub() -> String:
+	if not Pro.got("esp"): return "The Signal Cup, Wednesdays and Fridays at eight. Teams pay"
+	var n := League.next("esp"); return "Next match %s, %s" % [League.day_word(League.when("esp", n)).to_lower(), Buses.hm(float(League.when("esp", n)))]
 func _times(i: int) -> String: var n: int = rec().won.filter(func(z): return z[0] == pick and int(z[1]) == i).size(); return "" if n == 0 else ("won once" if n == 1 else "won %d times" % n)
 func _side(c: Control, r: Rect2, ink: Color) -> void: # who's on, and what he's won
 	var k := K(); var B: Dictionary = BOX[box]; _round(c, r, Color(Color(B.card), .82), 18.0 if box != "gb_loom" else 4.0); var x := r.position.x + 20 * k; var y := r.position.y + 38 * k; tx(c, Vector2(x, y), str(G.s.name).to_upper(), 27, ink, 0, null, 0); tx(c, Vector2(x, y + 24 * k), "eSports level %d" % G.lvl("esports"), 17, Color(ink, .7), 0, UI.F_BOLD, 0)

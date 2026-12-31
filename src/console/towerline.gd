@@ -1,7 +1,7 @@
 class_name Towerline
 extends Vg
 ## The 5v5. Three lanes, towers, a jungle and ten heroes. Left thumb walks, right thumb fights: tap an ability and it aims itself, hold and drag to aim it.
-## opt: ranked, skill (0 to 1, how good everybody is), auto (nobody plays: the machine does it all, for testing), hero, mates (names)
+## opt: ranked, skill (0 to 1, how good everybody is), auto (nobody plays: the machine does it all, for testing), hero, mates (names), ours (how good his own side are)
 const HALF := 50.0
 const TOP := [Vector2(-34, 32), Vector2(-38, 20), Vector2(-38, -28), Vector2(-28, -38), Vector2(20, -38), Vector2(32, -34)]
 const MID := [Vector2(-32, 32), Vector2(32, -32)]
@@ -29,7 +29,7 @@ var skill := [.5, .5]; var ind := {}; var sel := "knight"; var lane := 0; var st
 
 # ------------------------------------------------------------ choosing a hero
 func build() -> void:
-	auto = o.get("auto", false); var sk: float = o.get("skill", .3); skill = [clampf(sk + .05, 0, 1), sk]; mini = load(Toys.T + "tl_map.png"); quick = G.s.get("vg_auto", true); env.background_color = Color("16243a"); sel = o.get("hero", G.s.get("tl_hero", "knight")); lane = TlData.H[sel].lane; cam.fov = 34.0
+	auto = o.get("auto", false); var sk: float = o.get("skill", .3); skill = [o.get("ours", clampf(sk + .05, 0, 1)), sk]; mini = load(Toys.T + "tl_map.png"); quick = G.s.get("vg_auto", true); env.background_color = Color("16243a"); sel = o.get("hero", G.s.get("tl_hero", "knight")); lane = TlData.H[sel].lane; cam.fov = 34.0
 	pads = {JOY_BUTTON_A: "atk", JOY_BUTTON_X: "a0", JOY_BUTTON_Y: "a1", JOY_BUTTON_B: "a2", "rt": "a3", JOY_BUTTON_LEFT_SHOULDER: "s0", JOY_BUTTON_RIGHT_SHOULDER: "s1", JOY_BUTTON_DPAD_DOWN: "rec", JOY_BUTTON_DPAD_UP: "shop", JOY_BUTTON_BACK: "tab", "lt": "tow"}
 	music("battle", -14.0)
 	if auto or o.has("hero"): _go()
