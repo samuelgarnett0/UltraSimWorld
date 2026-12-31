@@ -29,7 +29,13 @@ func play(n: String, pitch := 1.0, v := 0.0) -> void:
 	var p: AudioStreamPlayer = pool[pi]; pi = (pi + 1) % pool.size(); p.stream = fx[n]; p.pitch_scale = maxf(.1, pitch * (randf_range(.93, 1.07) if n in ["hit", "whoosh", "step", "shot", "hurt", "jump", "fall", "crash"] else 1.0)); p.volume_db = v; p.play()
 
 ## Tracks with an opening that is only heard once: they come back round to here, in seconds, on the beat (tools/audio/loop)
-const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451}
+const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451, shop = 13.036145}
+## What plays in which room. Anywhere not listed that sells things has the shop music; the rest keep the town's own.
+const ROOMS := {casino = "grand", club = "casino", pub = "casino", kipper = "casino", cafe = "eats", chippy = "eats", kebab = "eats", pizza = "eats", curry = "eats", icecream = "eats", kiosk = "eats", clubhouse = "casino", arcade = "arcade"}
+const HUSH := ["flat", "lobby", "home", "college", "library", "police", "hospital", "gym", "docks", "station", "storage", "haulage", "lighthouse", "law", "estate", "jobs", "bank", "gallery", "rec", "links", "hope", "empty", "office"]
+static func room(k: String) -> String: # restaurants and arcades have a track of their own on the way
+	if k in HUSH: return ""
+	var n: String = ROOMS.get(k, "shop" if Interior.has(k) else ""); return n if n != "" and ResourceLoader.exists("res://assets/audio/%s.ogg" % n) else ""
 var was := {} # where each one had got to, so going indoors for a minute doesn't start the day's music again
 func music(n: String) -> void:
 	if n == cur: return
@@ -55,8 +61,7 @@ func _loop(k: String, v: float, pitch := 1.0) -> void:
 func scene(w: World) -> void: ## called every frame while the world is live
 	var g := get_node("/root/G"); var out := w.inside == null
 	if g.stars() >= 2 and out: music("chase")
-	elif w.inside and w.in_key == "casino": music("grand")
-	elif w.inside and w.in_key in ["club", "pub"]: music("casino")
+	elif w.inside and not w.inside.robbing and room(w.in_key) != "": music(room(w.in_key))
 	elif g.is_night(): music("night")
 	else: music("day")
 	var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(30.0 - Town.seaward(p)) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
