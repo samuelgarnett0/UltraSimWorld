@@ -122,7 +122,7 @@ func _con(b: Dictionary, p: Dictionary, o: Dictionary) -> void:
 
 func _worse(b: Dictionary, p: Dictionary, o: Dictionary) -> void:
 	var nm: String = p.name.to_upper(); var F: Dictionary = FOLK[p.k]; var armed: bool = G.s.weapon != ""; o.choices = ["Wallet. Now." if armed else "Give me what you've got.", "Shove past them", "Hit them", "Nothing. Have a nice day."]; var i := await UI.talk(nm, ["Something... what?"], o); o.erase("choices"); if i == 3: warm(b, -.3); return
-	warm(b, -5.0); var q: Ped = at_door.ped; var scare: float = .32 + (.34 if armed else 0.0) + (.16 if Player.masked() else 0.0) + G.lvl("brawling") * .008 - F.nerve * .42
+	warm(b, -5.0); var q: Ped = at_door.ped; var scare: float = .32 + (.34 if armed else 0.0) + (.16 if Player.masked() else 0.0) + G.lvl("brawling") * .008 + Perk.p("br_name", .12) - F.nerve * .42
 	match i:
 		0:
 			if randf() < scare: q.h.play("handsup"); await UI.talk(nm, [["Take it. Take it. Just go.", "Please. My kids are upstairs.", "There's not much. Please."].pick_random()], o); G.earn(snappedf(randf_range(18, 85) * F.money * (1.0 + b.tier * .25), 1), true); G.add_xp("holdups", 46 + b.tier * 14); G.s.stats.holdups += 1; _mark(b, "gone"); w.crime("Robbery", 2.4, 30); await _shut()
@@ -201,7 +201,7 @@ func window(b: Dictionary) -> void:
 			else: UI.toast("Locked.", UI.MUTE)
 		"jemmy":
 			if not _able(b): return
-			var sc := await Mini.play("lock", {rounds = 2, zone = .15 + G.lvl("burglary") * .002, title = "Jemmy the window"})
+			var sc := await Mini.play("lock", {rounds = 2, zone = .15 + G.lvl("burglary") * .002 + Perk.p("bg_pins", .03), title = "Jemmy the window"})
 			if sc < .55: Au.play("wood", .8); G.add_xp("burglary", 10); UI.toast("It shrieks like a gull. Somebody heard that.", UI.CORAL); w.crime("Attempted burglary", 1.0, 26); return
 			Au.play("slide", .9, -4); k.unlocked = true; _ease(b, 10.0, .3); await _t(.3); await enter(b, "window")
 		"smash": if not _able(b): return
@@ -214,7 +214,7 @@ func _able(b: Dictionary) -> bool:
 	if G.lvl("burglary") >= _need(b): return true
 	UI.toast("Proper locks. You need Burglary level %d." % _need(b), UI.CORAL); return false
 func _kill(b: Dictionary) -> void:
-	var a: int = b.back.alarm; var sc := await Mini.play("lock", {rounds = 2, zone = .10 + G.lvl("tech") * .004, title = "Kill the alarm"})
+	var a: int = b.back.alarm; var sc := await Mini.play("lock", {rounds = 2, zone = .10 + G.lvl("tech") * .004 + Perk.p("te_alarm", .05), title = "Kill the alarm"})
 	if sc >= .55: _mark(b, "al"); G.add_xp("tech", 32); UI.toast("Dead." if a == 2 else "It was empty. A box with nothing in it. Four quid off the internet.", UI.ACID)
 	elif a == 2: Au.play("alarm"); w.crime("Attempted burglary", 1.4, 40); UI.toast("It was very much alive.", UI.CORAL); G.add_xp("tech", 10)
 	else: _mark(b, "al"); UI.toast("You've broken a plastic box. Nothing happens. It was a dummy.", UI.MUTE)
@@ -231,7 +231,7 @@ func backdoor(b: Dictionary) -> void:
 			else: UI.toast("Locked. Worth a try.", UI.MUTE)
 		"pick":
 			if not _able(b): return
-			var sc := await Mini.play("lock", {rounds = 3, zone = .13 + G.lvl("burglary") * .002, title = "Pick the lock"})
+			var sc := await Mini.play("lock", {rounds = 3, zone = .13 + G.lvl("burglary") * .002 + Perk.p("bg_pins", .03), title = "Pick the lock"})
 			if sc < .6: G.add_xp("burglary", 10); UI.toast("The lock screamed.", UI.CORAL); w.crime("Attempted burglary", 1.0, 22)
 			else: await enter(b, "back")
 		"kick": if _able(b): w.player.h.play("kick", 1.0, true); await _t(.24); Au.play("slam"); Au.play("wood", .7); w.crime("Burglary", 1.2, 26); await enter(b, "kick")
@@ -251,7 +251,7 @@ func enter(b: Dictionary, how: String) -> void:
 	var loud: bool = how in ["smash", "kick"]; await w.go_in("home", {pos = from, out = o, name = b.addr, via = via}, b.tier, -1, true, true, b.id); if is_instance_valid(gap): gap.queue_free(); b.back.leaf.get_meta("dark").visible = true
 	if w.inside == null: return
 	# an empty house is an empty house until somebody comes home. A live alarm, or a door going in, is another matter
-	var home: bool = s.home or how in ["con", "force"]; var why := "alarm" if live else ("heard" if how == "force" or (loud and randf() < .6) else "back"); var secs := 32.0 + G.lvl("tech") * .3 if live else (48.0 if how == "force" else (85.0 if why == "heard" else (INF if home else randf_range(230.0, 340.0) + G.lvl("burglary"))))
+	var home: bool = s.home or how in ["con", "force"]; var why := "alarm" if live else ("heard" if how == "force" or (loud and randf() < .6) else "back"); var secs := Perk.p("te_loop", 20.0) + Perk.p("bg_time", 15.0) + (32.0 + G.lvl("tech") * .3 if live else (48.0 if how == "force" else (85.0 if why == "heard" else (INF if home else randf_range(230.0, 340.0) + G.lvl("burglary")))))
 	w.burgle = {t = secs, max = secs, tier = b.tier, got = 0, alarm = live, id = b.id, why = why}; w.raid = Raid.make(w, b, s, how); w.player.sneaking = not how in ["force", "con"]
 	if loud: w.raid.noise(w.player.global_position - World.IN, 9.0)
 	UI.pad.tip({con = "\"Two sugars?\" shouts the kitchen. Don't let them see you touch anything.", force = "They're terrified, and next door heard all of it. Be quick.", key = "You have a key. That almost makes it worse.", backkey = "You have a key. That almost makes it worse."}.get(how, "The alarm box was real. Grab something and go." if live else ("Somebody's asleep. Go slowly: a fast crawl makes noise." if s.home and s.asleep else ("Somebody's home. Stay out of their sight, and go slowly past them." if s.home else "Nobody home. Take your time, but not all night."))), 5.0)

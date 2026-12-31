@@ -1289,3 +1289,8 @@ func s_golf(w: World) -> void: # golf. KEY: out | room | menu | <hole>,<moment>[
 	await get_tree().create_timer(.15).timeout; g.tick(.0001); await get_tree().process_frame; g.tick(.0001); g.hud.queue_redraw(); await get_tree().process_frame
 func s_toasts(w: World) -> void: # messages over the street: a short one, a long one
 	w.start(false); await get_tree().create_timer(.6).timeout; UI.toast("In the bag for home", UI.TEAL); UI.news("Heard in passing: Dean Stone's outside the gym, trying to give somebody eighty pounds, and nobody will take it off him.", Color("e0a94a")); await get_tree().create_timer(.6).timeout
+func s_perks(w: World) -> void: # the ability tree. KEY: skill,level,tab,path,which,"had"
+	await street(w); var k := OS.get_environment("KEY").split(","); for q in DB.SKILLS: G.s.xp[q] = G.xp_for(3 + absi(hash(q)) % 22)
+	G.s.perks = []; G.s.xp[k[0]] = G.xp_for(int(k[1])); if k.size() > 5: Perk.take(k[0], 0, 1); Perk.take(k[0], 1, 1)
+	var s := SkillSheet.new(); s.set_meta("covers", true); UI._open(s); s.on = s.ks.find(k[0]); s.tab = int(k[2]); if k.size() > 4 and k[3] != "": s.pick = [int(k[3]), int(k[4])]
+	await get_tree().create_timer(1.6).timeout

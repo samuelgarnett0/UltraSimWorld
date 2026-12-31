@@ -41,7 +41,7 @@ static func _go_to(w: World, q: Node3D, back: bool) -> void: ## round to the boo
 static func boot(w: World, q: Node3D) -> void:
 	var i := info(w, q); await _go_to(w, q, true); w.player.h.play("pick", 1.0, true); var need: float = .30 if G.s.inv.has("lockpick") or G.s.inv.has("crowbar") else .52
 	if not i.open:
-		var sc := await Mini.play("lock", {rounds = 2, zone = .15 + G.lvl("burglary") * .003, title = "The boot catch"})
+		var sc := await Mini.play("lock", {rounds = 2, zone = .15 + G.lvl("burglary") * .003 + Perk.p("bg_pins", .03), title = "The boot catch"})
 		if sc < need:
 			w.crime("Tampering with a motor vehicle", .5, 20); G.add_xp("burglary", 8); UI.toast("It won't give, and now it's shouting.", UI.CORAL)
 			if q is Parking.Stood: q.alarm = 6.0; q.set_process(true)
@@ -74,13 +74,13 @@ static func mot_left() -> int: return 0 if G.s.car.is_empty() else int(G.s.car.g
 static var cough := 0.0; static var watch := 0.0
 ## Every frame at the wheel: burn some, wear some. False when it has nothing left to give
 static func run_(w: World, c: Car, dt: float) -> bool:
-	var m := absf(c.speed) * dt; var f := fuel(w, c); var was := f; f -= (m * (1.0 + .5 * smoothstep(12.0, 24.0, absf(c.speed))) + dt * .25) / TANK * float(LITRES.get(c.type, 50)) / 50.0; put_fuel(w, c, f)
+	var m := absf(c.speed) * dt; var f := fuel(w, c); var was := f; f -= (m * (1.0 + .5 * smoothstep(12.0, 24.0, absf(c.speed))) + dt * .25) / TANK * Perk.w("dr_eco", .8) * float(LITRES.get(c.type, 50)) / 50.0; put_fuel(w, c, f)
 	if was > .15 and f <= .15: UI.pad.tip("Low on fuel. Saltway Fuel is by the DIY shop, open all hours", 7.0); Au.play("beep", .8, -8)
 	if f <= 0.0:
 		if was > 0.0: Au.play("hiss", .6, -4); UI.toast("It coughs twice and that's the last of the petrol.", UI.CORAL)
 		return false
 	if not mine(w, c): return true
-	var k0 := cond(w, c); G.s.car.m = float(G.s.car.get("m", 0.0)) + m * (1.6 if absf(c.speed) > 20.0 else 1.0); var k := cond(w, c)
+	var k0 := cond(w, c); G.s.car.m = float(G.s.car.get("m", 0.0)) + m * (1.6 if absf(c.speed) > 20.0 else 1.0) * Perk.w("re_car", .75); var k := cond(w, c)
 	if k0 > .3 and k <= .3: UI.pad.tip("There's an orange light on. It wants a service at Kingfisher Motors", 7.0)
 	if k <= 0.0 and k0 > 0.0: G.s.car.broke = true; Au.play("crash", .6, -10); Au.play("hiss", .5, -2)
 	if G.s.car.get("broke", false): return false

@@ -80,7 +80,7 @@ func _kick(a: P, dir: Vector3, hard := 1.0) -> void:
 	own = null; ph = "air"; fly = {k = "kick", a = a, s = a.s, t = 0.0}; bp = a.pos + Vector3(D(a.s) * .5, .6, 0); bv = dir.normalized() * (12.5 + 5.0 * hard) + Vector3(0, 10.0 + 2.5 * hard, 0); _do(a, "f_shoot", 1.2); Au.play("punt"); made = -1
 # ------------------------------------------------------------ bringing them down
 func _hit_(t_: P, c: P, sure := 0.0) -> bool: ## a tackle. true if he goes down
-	t_.cd = 1.3; var p := .60 + (t_.sk - c.sk) * .32 + sure - (.42 if c.step > 0.0 else 0.0) - (.34 + (G.lvl("strength") * .002 if c == me else 0.0) if c.fend > 0.0 else 0.0) - (.10 if c.vel.length() > 6.4 else 0.0) + (.10 if c.slow > 0.0 else 0.0)
+	t_.cd = 1.3; var p := .60 + (t_.sk - c.sk) * .32 + sure - (Perk.p("ru_low", .06) if c == me else 0.0) - (.42 if c.step > 0.0 else 0.0) - (.34 + (G.lvl("strength") * .002 + Perk.p("ru_arm", .10) if c == me else 0.0) if c.fend > 0.0 else 0.0) - (.10 if c.vel.length() > 6.4 else 0.0) + (.10 if c.slow > 0.0 else 0.0)
 	if not o.get("auto", false): p += -.13 if c == me else (.08 if t_ == me else 0.0)
 	var v := (c.pos - t_.pos); v.y = 0; t_.yaw = atan2(-v.x, -v.z); _do(t_, "r_tackle", 1.15); t_.down = 1.0
 	if R.randf() < p:
@@ -115,7 +115,7 @@ func _rucking(d: float) -> void:
 		if s == 0 and ruck.mash > .08: me.won += 1
 	var l: Array = T[s].filter(func(q): return q != me and q.down <= 0.0); if l.is_empty(): l = T[s].filter(func(q): return q != me)
 	l.sort_custom(func(x, y): return x.pos.distance_to(k) < y.pos.distance_to(k)); ruck = {}; var h: P = l[0]; h.down = 0.0; h.pos = h.pos.move_toward(k + Vector3(-D(s) * 1.3, 0, 0), 2.0); _take(h); h.quick = true; if clock >= dur: _whistle()
-func _mash() -> void: ruck.mash = minf(.42, float(ruck.mash) + .055 * (1.0 + G.lvl("strength") * .006)); snd("step", .8, -8.0); if me.act != "r_ruck" and me.act != "r_jackal": _do(me, "r_ruck" if ruck.s == 0 else "r_jackal"); me.at = 9.0
+func _mash() -> void: ruck.mash = minf(.42, float(ruck.mash) + .055 * (1.0 + G.lvl("strength") * .006) * Perk.w("ru_ruck", 1.25)); snd("step", .8, -8.0); if me.act != "r_ruck" and me.act != "r_jackal": _do(me, "r_ruck" if ruck.s == 0 else "r_jackal"); me.at = 9.0
 # ------------------------------------------------------------ over the line
 func _try(p: P) -> void:
 	ph = "try"; pt = 0.0; _do(p, "r_try", 1.1); p.down = 2.4; p.tries += 1; pts[p.s] += 5; try_x = p.pos.z; last_side = p.s; own = p; glee = 1.0 if p.s == 0 else .2; say("TRY!", UI.ACID if p.s == 0 else UI.CORAL, 2.2, p.nm); Au.play("cheer" if p.s == 0 else "clap", 1.0, -3.0); Au.play("thud", .8); made = -1
@@ -298,7 +298,7 @@ func _move(p: P, d: float) -> void:
 	var want := Vector3.ZERO; var mine: bool = p == me and not o.get("auto", false) and not ph in ["set", "conv", "try"]
 	if mine:
 		if stick.length() > .12 and not (ph == "ruck" and p.act in ["r_ruck", "r_jackal"]): want = _w(stick).normalized() * minf(1.0, stick.length()) * (p.top if run_ and p.legs > .05 else p.top * .74); if ph == "ruck" and p.act in ["r_ruck", "r_jackal"]: p.act = ""
-		p.legs = clampf(p.legs + (-.11 if run_ and want.length() > 4.0 else .085) * d * (1.0 - G.lvl("fitness") * .003), 0.0, 1.0)
+		p.legs = clampf(p.legs + (-.11 * Perk.w("ru_lungs", .8) if run_ and want.length() > 4.0 else .085) * d * (1.0 - G.lvl("fitness") * .003), 0.0, 1.0)
 	else:
 		var v := p.to - p.pos; v.y = 0; var l := v.length(); var f: float = p.top * (1.0 if own == p or l > 5.0 or (own and own.s != p.s and p.pos.distance_to(own.pos) < 7.0) else (.75 if l > 2.0 else .45)); if ph in ["set", "conv"]: f = minf(f, 6.0) if l > 4.0 else 2.2
 		if l > .15: want = v / l * minf(f, l * 3.0)

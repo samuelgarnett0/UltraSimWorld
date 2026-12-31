@@ -88,7 +88,7 @@ func hearing(c: Dictionary) -> void:
 	if c.kind == "me": G.charges = c.ch.duplicate(true); await w.acts.court(); G.charges.clear(); return
 	if randf() < .28: G.add_xp("law", 60); var m := snappedf(150 + 300 * c.ev, 10); G.earn(m, false, true); await UI.note("They didn't show", "%s's chair stays empty for an hour. The magistrate finds for you, and awards %s." % [c.nm, G.gbp(m)], UI.TEAL); return
 	var i := await UI.menu("What do you tell them?", [{t = "THE PLAIN TRUTH", sub = "Slow, dull, hard to argue with"}, {t = "LAY IT ON THICK", sub = "Charisma level %d" % G.lvl("charisma")}, {t = "QUOTE THE LAW", sub = "Law level %d" % G.lvl("law")}], {back = false, hue = UI.BLUE, look = c.look, sub = "%s says you started it" % c.nm})
-	var k: float = c.ev * .6 + [.25, .10 + G.lvl("charisma") * .012, .05 + G.lvl("law") * .016][i] - (.55 if c.over else 0.0); G.add_xp("law", 80)
+	var k: float = c.ev * .6 + [.25, .10 + G.lvl("charisma") * .012, .05 + Perk.p("la_rights", .2) + G.lvl("law") * .016][i] - (.55 if c.over else 0.0); G.add_xp("law", 80)
 	if randf() < k: var m := snappedf(200 + 900 * c.ev, 10); G.earn(m, false, true); await UI.splash("Guilty", "%s, not you." % c.nm, UI.TEAL, 2.0); await UI.note("Compensation", "%s to pay you %s. They look at the floor the whole time." % [c.nm, G.gbp(m)], UI.TEAL)
 	elif c.over: await UI.note("It turns round", "They play the footage. All of it. You carried on long after it was over, and the magistrate says so.", UI.CORAL); G.charges = [["Assault", 1.2]]; await w.acts.court(); G.charges.clear()
 	else: await UI.note("Not proven", "Your word against theirs. Everybody goes home.", UI.MUTE)

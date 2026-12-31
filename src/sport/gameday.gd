@@ -12,7 +12,7 @@ static func pos_() -> String: return str(G.s.get("foot_pos", "f"))
 static func him(r := 0.0) -> Dictionary: ## what he brings to it, out of what he's really like
 	var f := G.lvl("football"); var a := 44.0 + f * .52; var run := 46.0 + G.lvl("fitness") * .45 + f * .08; var st := G.lvl("strength") * .10; var tired := 1.0 - clampf((35.0 - float(G.s.needs.energy)) / 100.0, 0.0, .25)
 	var v := func(x: float) -> float: return clampf(x * tired + r, 25.0, 97.0)
-	return {nm = str(G.s.name), num = 14, pac = v.call(run), pas = v.call(a), sho = v.call(a + st), dri = v.call(a + G.lvl("fitness") * .06), def = v.call(a - 6.0 + st), kee = 12.0, id = "me"}
+	return {nm = str(G.s.name), num = 14, pac = v.call(run + Perk.p("fo_engine", 5.0)), pas = v.call(a + Perk.p("fo_touch", 6.0)), sho = v.call(a + st + Perk.p("fo_boot", 8.0)), dri = v.call(a + Perk.p("fo_touch", 6.0) + G.lvl("fitness") * .06), def = v.call(a - 6.0 + st), kee = 12.0, id = "me"}
 func build() -> void:
 	mode = "friendly"; sk = o.get("skill", .4); mins = o.get("len", 130.0); sky = 0; teams = ["me", "foe"]
 	var A: Array = TEAMS[int(o.get("us", 0))]; var Z: Array = TEAMS[maxi(0, int(o.get("foe", -1)))]; TcData.extra = {me = [A[0], A[1], 60, A[2], A[2], "2-3-1"], foe = [Z[0], Z[1], 60, Z[2], Z[2], "2-3-1"]}

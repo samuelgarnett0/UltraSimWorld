@@ -348,7 +348,7 @@ func toast(t: String, c := ACID) -> void:
 
 func _xp(k: String, amt: int, up: bool) -> void:
 	xp.gain(k, amt, up)
-	if up: Au.play("level"); toast("%s LEVEL %d%s" % [DB.SKILLS[k][0].to_upper(), G.lvl(k), _new_unlock(k)], Color(DB.SKILLS[k][2]))
+	if up: Au.play("level"); toast("%s LEVEL %d%s" % [DB.SKILLS[k][0].to_upper(), G.lvl(k), _new_unlock(k) + (" - AN ABILITY TO LEARN, IN SKILLS" if G.lvl(k) in Perk.AT else "")], Color(DB.SKILLS[k][2]))
 func _new_unlock(k: String) -> String:
 	for u in DB.UNLOCKS[k]: if u[0] == G.lvl(k) and u[0] > 1: return " - " + u[1]
 	return ""

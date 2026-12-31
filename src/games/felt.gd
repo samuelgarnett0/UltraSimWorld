@@ -26,7 +26,7 @@ var vip := 0; const LIMIT := [1000.0, 10000.0, 250000.0]
 static func play(k: String, world: World = null, vip := 0) -> void:
 	if not UI.auto.is_empty(): UI.auto.pop_front(); await UI.get_tree().process_frame; return
 	var f := Felt.new(); f.kind = k; f.w = world
-	if G.lvl("gambling") >= 25 or G.s.friends.vinny[0] >= 3: f.chips = [5, 25, 100, 500]
+	if G.lvl("gambling") >= (15 if Perk.on("ga_rope") else 25) or G.s.friends.vinny[0] >= 3: f.chips = [5, 25, 100, 500]
 	f.vip = vip; if vip > 0: f.chips = [[25, 100, 500, 1000], [500, 1000, 5000, 25000]][vip - 1]
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw; var im := UI.get_viewport().get_texture().get_image(); if im and im.get_width() > 8: Store.last = Store.soft(im)

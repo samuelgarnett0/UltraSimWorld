@@ -35,7 +35,7 @@ static func unlocked() -> int:
 	return n
 static func standing() -> String: var l := G.lvl("art"); return "Nobody has seen your work" if l < 5 else ("People stop and look" if l < 15 else ("They ask if you do commissions" if l < 30 else ("Collectors know your name" if l < 50 else "There's a waiting list")))
 static func worth(p: Dictionary) -> float: ## what it would fetch on a fair day, by the painter's name as it stands today
-	return snappedf((9.0 + pow(float(G.lvl("art")), 1.55) * 1.5) * (.3 + float(p.q) * .95) * (1.0 if p.k == "view" else .85), 1.0)
+	return snappedf(Perk.w("ar_eye", 1.12) * (9.0 + pow(float(G.lvl("art")), 1.55) * 1.5) * (.3 + float(p.q) * .95) * (1.0 if p.k == "view" else .85), 1.0)
 static func paint(w: World, m: String, n: int) -> void:
 	if not UI.auto.is_empty(): finish(m, n, .8, ""); await UI.pass_time("Painting", 120, {}); return
 	var e := Easel.new(); e.mode = m; e.nth = n; e.set_meta("covers", true); UI._open(e); Au.play("open"); e.start(); var q: float = await e.done; var file := ""
@@ -94,7 +94,7 @@ static func shop() -> void: ## the art shop on the phone
 		var o := [{t = "GOING CHEAP", right = G.gbp(v * .75), sub = "Gone by the end of tomorrow, most likely", off = full}, {t = "FAIR PRICE", right = G.gbp(v), sub = "Give it a few days", off = full}, {t = "BELIEVE IN YOURSELF", right = G.gbp(v * 1.6), sub = "It might take a while. It might take for ever", off = full}, {t = "TAKE IT DOWN", off = float(p.ask) <= 0.0}]
 		var j := await UI.menu(p.nm, o, {hue = Color("c25a82"), w = .56, sub = "The shop is full. Sell one first." if full else "A buyer pays the postage"}); if j < 0: continue
 		p.erase("hung"); p.ask = 0.0 if j == 3 else snappedf(v * [.75, 1.0, 1.6][j], 1.0); Au.play("tick" if j == 3 else "good")
-static func room() -> int: return 3 + G.lvl("art") / 10
+static func room() -> int: return 3 + int(Perk.p("ar_shop", 3.0)) + G.lvl("art") / 10
 static func day(rep: Dictionary) -> void: ## at midnight: did anybody buy one?
 	for p in mine().duplicate():
 		if float(p.ask) <= 0.0: continue
@@ -120,7 +120,7 @@ func start() -> void:
 	if mode == "view":
 		g.resize(GW * GH); g.fill(0); for x in GW: g[x] = 1; g[(GH - 1) * GW + x] = 1
 		for y in GH: g[y * GW] = 1; g[y * GW + GW - 1] = 1
-		at = Vector2(GW / 2, GH - 1); light = 95.0 + G.lvl("art") * .4; for i in 1 + int(nth >= 3) + int(nth >= 6): bugs.append({p = Vector2(GW * (.35 + .3 * i / 2.0), GH * .4), v = Vector2.from_angle(randf() * TAU) * (15.0 + nth * 1.6), w = randf() * 9})
+		at = Vector2(GW / 2, GH - 1); light = 95.0 + Perk.p("ar_light", 20.0) + G.lvl("art") * .4; for i in 1 + int(nth >= 3) + int(nth >= 6): bugs.append({p = Vector2(GW * (.35 + .3 * i / 2.0), GH * .4), v = Vector2.from_angle(randf() * TAU) * (15.0 + nth * 1.6), w = randf() * 9})
 		im = Image.create(GW, GH, false, Image.FORMAT_R8); mask = ImageTexture.create_from_image(im); mat = ShaderMaterial.new(); mat.shader = preload("res://src/gfx/easel.gdshader"); mat.set_shader_parameter("art", load("res://assets/art/view_%d.webp" % nth)); mat.set_shader_parameter("mask", mask); rect.material = mat; _bake(); say = "Drag to lead the brush. Close off a shape to paint it in"; say_t = 6.0
 	else:
 		vp = SubViewport.new(); vp.size = PIC; vp.disable_3d = true; vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(vp); ink = Dabs.new(); ink.vp = vp; vp.add_child(ink); mat = ShaderMaterial.new(); mat.shader = preload("res://src/gfx/canvas.gdshader"); mat.set_shader_parameter("art", vp.get_texture()); rect.material = mat

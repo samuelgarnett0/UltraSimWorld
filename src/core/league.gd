@@ -157,7 +157,7 @@ static func settle_calls() -> void: ## any that have finished
 		C.erase(key); G.add_xp("ball", 12.0 * ok * (1.0 + ok * .15)); G.say("%s: you called %d of %d right" % [S[k].nm, ok, n])
 
 # ------------------------------------------------------------ the bookies
-static func odds(k: String, r: int, i: int, pick: int) -> float: return maxf(1.05, snappedf(.92 / maxf(.02, chance(k, r, i)[pick]), .05)) # a little under what it's worth, always
+static func odds(k: String, r: int, i: int, pick: int) -> float: return maxf(1.05, snappedf(.92 * Perk.w("ba_odds", 1.05) / maxf(.02, chance(k, r, i)[pick]), .05)) # a little under what it's worth, always
 static func bet(w: World) -> void:
 	await collect()
 	while true:

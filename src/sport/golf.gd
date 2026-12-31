@@ -39,7 +39,7 @@ func _goal() -> Vector3: ## what he should be hitting at from here
 func _mult(k: int) -> float: ## how much of a clean hit he can expect from this
 	var m := .90 + lv_() * .20
 	match lie:
-		"rough": m *= .80 if CL[k][2] < 25 else .88
+		"rough": m *= 1.0 - (.20 if CL[k][2] < 25 else .12) * Perk.w("go_rough", .5)
 		"sand": m *= .95 if CL[k][2] > 40 else .50
 	return m
 func _pick() -> void: ## a sensible club, pointing somewhere sensible
@@ -53,7 +53,7 @@ func _pick() -> void: ## a sensible club, pointing somewhere sensible
 	_sum(d)
 func _sum(d: float) -> void: ## how much of a swing gets it there
 	if club == 7: range_ = clampf(d * 1.55 + 1.5, 3.0, 34.0); need = clampf((d + .32) * (1.0 if lie == "green" else 1.18) / range_, 0.0, 1.0)
-	else: var r: float = 1.0 + [.13, .12, .09, .06, .035, .02, .06][club] * (1.0 if lie != "x" else 1.0); need = clampf(d / (CL[club][1] * _mult(club) * r), 0.0, 1.15)
+	else: var r: float = 1.0 + [.13, .12, .09, .06, .035, .02, .06][club] * (1.0 if lie != "x" else 1.0); need = clampf(d / ((CL[club][1] * _mult(club) + (Perk.p("go_drive", 6.0) if club < 5 else 0.0)) * r), 0.0, 1.15)
 func zone() -> float: return (.015 + lv_() * .024) * {rough = .75, sand = .7}.get(lie, 1.0) * (1.7 if club == 7 else 1.0)
 func _stand() -> void:
 	if me == null: return
@@ -67,13 +67,13 @@ func _go(a: float, e: float) -> void: ## power as a fraction, and how badly it w
 func _strike() -> void:
 	str_ += 1; from = bp; trail = [bp]; roll = false; ph = "fly"; pt = 0.0; dry = bp; knocked = 0.0; var d := _dir()
 	if club == 7: bv = d.rotated(Vector3.UP, -err * .075 + R.randfn(0.0, .007) * (1.0 - lv_())) * sqrt(2.0 * DEC.green * range_ * pw * R.randf_range(.96 + lv_() * .03, 1.04 - lv_() * .03)); side = 0.0; roll = true; Au.play("tap", 1.0, -3.0); return
-	var th := deg_to_rad(CL[club][2]); var c: float = CL[club][1] * _mult(club) * clampf(pw, .03, 1.1) * (1.0 - absf(err) * .10) * (1.0 + R.randfn(0.0, .030) * (1.0 - lv_() * .7)); var v := sqrt(c * GR / sin(2.0 * th)); d = d.rotated(Vector3.UP, -err * .06 + R.randfn(0.0, .016) * (1.0 - lv_() * .7)); bv = d * v * cos(th) + Vector3(0, v * sin(th), 0); side = err * 4.6 * clampf(c / 120.0, .15, 1.0); spin_ = clampf((CL[club][2] - 14.0) / 40.0, 0.0, 1.0)
+	var th := deg_to_rad(CL[club][2]); var c: float = (CL[club][1] * _mult(club) + (Perk.p("go_drive", 6.0) if club < 5 else 0.0)) * clampf(pw, .03, 1.1) * (1.0 - absf(err) * .10) * (1.0 + R.randfn(0.0, .030) * (1.0 - lv_() * .7)); var v := sqrt(c * GR / sin(2.0 * th)); d = d.rotated(Vector3.UP, -err * .06 + R.randfn(0.0, .016) * (1.0 - lv_() * .7)); bv = d * v * cos(th) + Vector3(0, v * sin(th), 0); side = err * 4.6 * clampf(c / 120.0, .15, 1.0); spin_ = clampf((CL[club][2] - 14.0) / 40.0, 0.0, 1.0)
 	Au.play("drive" if club < 2 else "iron", 1.0 if club < 5 else 1.12, -1.0)
 	if absf(err) < .01 and pw > .5: cue_("PERFECT", UI.ACID)
 	elif absf(err) > .7: cue_("OH, THAT'S OFF TO THE " + ("RIGHT" if err > 0 else "LEFT"), UI.CORAL)
 func _step(d: float) -> void: ## one small slice of the ball's life
 	if not roll:
-		var r := Vector3(bv.x, 0, bv.z).normalized().cross(Vector3.UP); bv += (Vector3.DOWN * GR + r * side + wind * .26) * d; var was := bp; bp += bv * d
+		var r := Vector3(bv.x, 0, bv.z).normalized().cross(Vector3.UP); bv += (Vector3.DOWN * GR + r * side + wind * .26 * Perk.w("go_wind", .75)) * d; var was := bp; bp += bv * d
 		if _flat(bp, from) > 4.5: for q: Array in Links.TREES:
 			var x: float = bp.x - q[0]; var z: float = bp.z - q[1]; var l := x * x + z * z; if l > 16.0: continue
 			var y := bp.y - Links.up(bp); var s: float = q[2]; var in_ := l < .12 * s if y < s * 1.6 else l + pow(y - s * 2.4, 2.0) < pow(s * 1.15, 2.0)
@@ -89,7 +89,7 @@ func _step(d: float) -> void: ## one small slice of the ball's life
 	var v2 := Vector3(bv.x, 0, bv.z); var sp := v2.length(); var k: float = DEC[on]; var tilt := Vector3.ZERO; if on in ["green", "fringe"]: var tl := _tilt(); tilt = Vector3(tl[0], 0, tl[1])
 	if sp < .05 or (sp < k * d and tilt.length() < k): bv = Vector3.ZERO; _rest(); return
 	v2 -= v2 / sp * k * d; v2 += tilt * d; var a := bp; bp += v2 * d; bp.y = Links.up(bp) + .036; bv = v2; dry = bp
-	var ab := Vector2(bp.x - a.x, bp.z - a.z); var ap := Vector2(pin.x - a.x, pin.z - a.z); var u := clampf(ap.dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0); var off := (ap - ab * u).length(); var hole := .072 + lv_() * .030
+	var ab := Vector2(bp.x - a.x, bp.z - a.z); var ap := Vector2(pin.x - a.x, pin.z - a.z); var u := clampf(ap.dot(ab) / maxf(ab.length_squared(), 1e-9), 0.0, 1.0); var off := (ap - ab * u).length(); var hole := .072 + Perk.p("go_putt", .014) + lv_() * .030
 	if off < hole:
 		if sp < 2.1 - off / hole * .9: _in()
 		elif knocked <= -90.0: pass

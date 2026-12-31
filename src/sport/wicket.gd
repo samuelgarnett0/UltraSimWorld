@@ -12,7 +12,7 @@ var F := []; var bats := []; var ump: M; var bt_ := []; var stage: Node3D; var k
 var inn := []; var ii := 0; var ours_first := true; var me_bat := false; var me_out := false; var strike := 0; var mine := {r = 0, b = 0, w = 0, given = 0, balls = 0, four = 0, six = 0, c = 0}
 var st := "wait"; var stt := 0.0; var bp := Vector3.ZERO; var ball: Node3D; var trail := []; var dl := {}; var ft := 0.0; var sw := {}; var path := []; var pt := 0.0; var plan := {}; var runs := 0; var rp := 0.0; var going := false; var more := false; var ends := [0, 1]; var res := {}; var tick_ := []; var tl := 0.0; var chat_ := ""; var chat_t := 0.0; var over_at := []; var aimp := Vector2(6.0, .18); var bar_ := -1.0; var kind_ := "pace"; var var_ := 0; var stumps := []; var faced := 0; var focus := Vector3.ZERO; var camp := Vector3.ZERO; var look_ := Vector3.ZERO; var fov_ := 34.0; var end_t := 0.0; var cue := ""; var cue_t := 0.0; var cue_c := Color.WHITE; var fan_mat: ShaderMaterial; static var log_ := []; var glee := 0.0; var bodies := true; var hist := []; var hold_b := false; var card := false; var card_t := 0.0; var made := ""
 static func nm_(i: int) -> String: return TEAMS[i][0]
-static func bat_() -> float: return clampf(.24 + G.lvl("cricket") * .0074, .2, .98) * (1.0 - clampf((30.0 - float(G.s.needs.energy)) / 120.0, 0.0, .2))
+static func bat_() -> float: return clampf(.24 + Perk.p("cr_eye", .06) + G.lvl("cricket") * .0074, .2, .98) * (1.0 - clampf((30.0 - float(G.s.needs.energy)) / 120.0, 0.0, .2))
 func _stage() -> void:
 	super(); for c in vp.get_children(): if c is WorldEnvironment or c is DirectionalLight3D: vp.remove_child(c); c.queue_free()
 	cam.environment = null; cam.far = 500.0; vp.own_world_3d = false; vp.world_3d = w.get_world_3d()
@@ -166,8 +166,8 @@ func _pick(l: Array) -> int:
 	return 0
 func _rl() -> float: return .95 if _spin() else 1.85 ## how long the run-up takes, up to letting go
 func _let_go() -> void: ## his thumb decides where it goes: too soon and it's short, too late and it's full, or over the line
-	bar_ = stt / _rl(); var e := bar_ - 1.0; var good := bat_(); var miss := clampf(absf(e) - (.022 + good * .02), 0.0, .3); var n := (.35 + miss * 9.0) * (1.25 - good * .7); var spin := _spin()
-	dl = {len = clampf(aimp.x + (e * -14.0 if miss > 0.0 else 0.0) + R.randfn(0, .5 * n), .6, 12.0), line = aimp.y + R.randfn(0, .11 * n), sp = 14.8 if spin else 21.5 + G.lvl("strength") * .012 + G.lvl("fitness") * .012, sw = 0.0, turn = 0.0, best = miss <= 0.0, nb = e > .16}
+	bar_ = stt / _rl(); var e := bar_ - 1.0; var good := bat_(); var miss := clampf(absf(e) - (.022 + good * .02), 0.0, .3); var n := (.35 + miss * 9.0) * (1.25 - good * .7) * Perk.w("cr_line", .78); var spin := _spin()
+	dl = {len = clampf(aimp.x + (e * -14.0 if miss > 0.0 else 0.0) + R.randfn(0, .5 * n), .6, 12.0), line = aimp.y + R.randfn(0, .11 * n), sp = 14.8 if spin else 21.5 + Perk.p("cr_pace", .8) + G.lvl("strength") * .012 + G.lvl("fitness") * .012, sw = 0.0, turn = 0.0, best = miss <= 0.0, nb = e > .16}
 	var x: String = VARS[kind_][var_]; match x:
 		"SWING IN": dl.sw = -.55 - good * .5
 		"SWING OUT": dl.sw = .55 + good * .5
@@ -214,7 +214,7 @@ func _meet() -> void: ## bat and ball, or not
 	if q < .30 and sw.k != "block": # a nick
 		var fine := R.randf_range(-.5, .5) if R.randf() < .7 else R.randf_range(-1.4, 1.4); _struck(PI + fine, R.randf_range(.05, .42), dl.sp * .62, false); Au.play("willow", 1.5, -8.0); return
 	if sw.k == "block": _struck(sw.a * .4 + R.randfn(0, .3), .02 if q > .3 else .35, R.randf_range(2.0, 5.5), false); Au.play("willow", 1.2, -7.0); return
-	var pw := lerpf(13.0, 31.0, clampf((q - .3) / .7, 0, 1)) * (.94 + G.lvl("strength") * .0012 if me_bat else 1.0); var up_ := 0.0
+	var pw := lerpf(13.0, 31.0, clampf((q - .3) / .7, 0, 1)) * ((.94 + G.lvl("strength") * .0012) * Perk.w("cr_long", 1.06) if me_bat else 1.0); var up_ := 0.0
 	if sw.k == "loft": up_ = R.randf_range(.50, .68) if q > .55 else R.randf_range(.8, 1.15); pw *= .93
 	else: up_ = R.randf_range(-.20, -.06) if q > .42 or R.randf() < .6 else R.randf_range(.05, .55)
 	_struck(sw.a + e * 1.8 * float(me_bat) + R.randfn(0, .16 * (1.2 - q)), up_, pw, true); Au.play("willow", .85 + q * .2, -4.0 + q * 4.0)

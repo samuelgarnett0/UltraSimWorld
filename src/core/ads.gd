@@ -31,7 +31,7 @@ static func open(w: World, app: bool) -> void:
 		if randf() < (.13 if app else .015): # not a seller at all
 			var j := await UI.talk("SELLER", ["Yeah, there's no %s, mate. Hand over the cash." % ("bike" if (q[2] as String).begins_with("ride") else "sale")], {look = Look.random(RandomNumberGenerator.new()), col = UI.CORAL, choices = ["Hand it over", "Fight back", "Run"]}); l.remove_at(i)
 			if j == 0: var lost: float = minf(G.s.cash, q[1]); G.s.cash -= lost; UI.toast("Lost %s" % G.gbp(lost), UI.CORAL)
-			elif j == 1 and randf() < .35 + G.lvl("brawling") * .015: UI.toast("They thought better of it.", UI.TEAL); G.add_xp("brawling", 40)
+			elif j == 1 and randf() < .35 + G.lvl("brawling") * .015 + Perk.p("br_name", .15): UI.toast("They thought better of it.", UI.TEAL); G.add_xp("brawling", 40)
 			elif j == 2 and randf() < .5 + G.lvl("fitness") * .012: UI.toast("You got away.", UI.TEAL); G.add_xp("fitness", 30)
 			else: G.s.hp = maxf(12, G.s.hp - 30); var lost: float = minf(G.s.cash, q[1]); G.s.cash -= lost; UI.toast("They took %s and left you on the pavement." % G.gbp(lost), UI.CORAL)
 			return
@@ -52,6 +52,7 @@ static func got(w: World, q: Array) -> void:
 		"stash": G.s.stash[p[1]] += 4; UI.toast("Four bags. Keep them out of sight.")
 		"gear": G.s.inv[p[1]] = 1; UI.toast("Bought: " + DB.GEAR[p[1]][0])
 static func sell(k: float) -> void: ## things bought to sell on
+	k *= Perk.w("ch_seller", 1.1)
 	while not (G.s.flips as Array).is_empty():
 		var it := []
 		for f in G.s.flips: it.append({t = (f[0] as String).to_upper(), sub = "Offers in", right = G.gbp(f[1] * k)})

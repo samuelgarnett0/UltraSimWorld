@@ -173,7 +173,7 @@ func eyes() -> float:
 	return clampf(s, 0.0, 1.6)
 ## 0 got it, 1 thought better of it, 2 caught
 func nick(nm: String, price: float) -> int:
-	var seen := eyes(); var p := clampf(.06 + seen * .42 + price * .006 + coat * .05 - (G.lvl("stealth") + G.lvl("pickpocket")) * .006, .02, .95); G.add_xp("stealth", 14 + price * .4)
+	var seen := eyes(); var p := clampf(.06 + seen * .42 + price * .006 + coat * .05 - (G.lvl("stealth") + G.lvl("pickpocket")) * .006 - Perk.p("pi_sleeve", .08), .02, .95); G.add_xp("stealth", 14 + price * .4)
 	if randf() >= p:
 		coat += 1; UI.toast("%s: up your sleeve" % nm, UI.TEAL); Au.play("whoosh")
 		if w.in_key in ["costless", "phones", "brown", "clothes"] and randf() < .25: G.commit("Shoplifting", .4, false)
@@ -269,7 +269,7 @@ func at_door() -> bool:
 		0: await till(); return false
 		1: basket = {}; return true
 		2:
-			var seen := eyes(); var n := count(); var p := clampf(.14 + n * .05 + seen * .30 - G.lvl("stealth") * .010, .05, .96); var t := total(); G.add_xp("stealth", 20 + n * 4)
+			var seen := eyes(); var n := count(); var p := clampf(.14 + n * .05 + seen * .30 - G.lvl("stealth") * .010 - Perk.p("pi_sleeve", .08), .05, .96); var t := total(); G.add_xp("stealth", 20 + n * 4)
 			if randf() < p: basket = {}; await caught(t); return false
 			Carry.got("costless", basket.keys().map(func(k): return [k, int(basket[k])]), t)
 			for k in basket: _bag(k, int(basket[k]))
@@ -507,7 +507,7 @@ func cook(id: String, f: Array, first := false) -> void:
 	for k in r[1]: Pantry.box()[k] = maxi(0, int(Pantry.box().get(k, 0)) - int(r[1][k]))
 	var easy: bool = r[3] <= 6 or (r[2] as Array).is_empty(); var good := 0.0
 	for k in f: if DB.FURN.has(k) and DB.FURN[k][4] == "cook": good = maxf(good, DB.FURN[k][5])
-	var sc := 1.0 if easy else await Mini.play("fry", {rounds = 2 + int(r[6] > 10) + int(r[6] > 25), title = r[0], zone = clampf(.30 + good * .003 + (G.lvl("cooking") - r[6]) * .004, .16, .5)}); var k := .55 + sc * .5
+	var sc := 1.0 if easy else await Mini.play("fry", {rounds = 2 + int(r[6] > 10) + int(r[6] > 25), title = r[0], zone = clampf(.30 + good * .003 + (G.lvl("cooking") - r[6]) * .004 + Perk.p("ck_heat", .06), .16, .5)}); var k := .55 + sc * .5
 	Bills.use("gas" if (r[2] as Array).any(func(q): return q in ["hob", "oven"]) else "electric", .05 + r[3] * .006)
 	if not easy: await UI.pass_time("Cooking " + (r[0] as String).to_lower(), r[3])
 	else: G.advance(r[3])
@@ -515,8 +515,8 @@ func cook(id: String, f: Array, first := false) -> void:
 	if x.has("give"): Pantry.give(x.give); UI.toast("A loaf of your own. Eight slices for the cupboard.", UI.TEAL); return
 	if x.has("gift") and await UI.yes(r[0], "It looks like something from a shop window. Keep it for somebody, or cut a slice?", "BOX IT UP", "CUT A SLICE"):
 		var g: Dictionary = G.s.get("gifts", {}); g[x.gift] = int(g.get(x.gift, 0)) + 1; G.s.gifts = g; return
-	if x.has("left"): Pantry.tub(id, int(x.left))
-	G.s.needs.hunger = minf(100, G.s.needs.hunger + r[4] * k); G.s.needs.energy = minf(100, G.s.needs.energy + x.get("e", 0)); G.s.hp = minf(100, G.s.hp + x.get("hp", 0) + r[4] * .1)
+	if x.has("left"): Pantry.tub(id, int(x.left) + int(Perk.on("ck_batch")))
+	G.s.needs.hunger = minf(100, G.s.needs.hunger + r[4] * k * Perk.w("ck_big", 1.2)); G.s.needs.energy = minf(100, G.s.needs.energy + x.get("e", 0)); G.s.hp = minf(100, G.s.hp + x.get("hp", 0) + r[4] * .1)
 	if r[4] > 15: G.s.stats.meals += 1
 	await eat(r[7], r[0], 10); UI.toast("%s. %s" % [r[0], ["A bit burnt at the edges.", "Not bad at all.", "You could charge for that."][clampi(int(sc * 3), 0, 2)]] + (" %d in the fridge for later." % x.left if x.has("left") else ""), UI.TEAL)
 ## Two to five things from the cupboard, one way of cooking them, and see

@@ -97,7 +97,7 @@ static func stall(w: World) -> void:
 static func _strike(kit: Array[Node3D], _p: Dictionary, at: int) -> void: ## one off the end: his easel folds away
 	var es := kit.filter(func(k): return k is MeshInstance3D and k.visible); if at < es.size(): es[at].visible = false
 static func _haggle(w: World, h: Human, q: Array, p: Dictionary) -> float:
-	var v := Easel.worth(p); var top: float = v * float(q[1]) * randf_range(.85, 1.25) * (1.0 + G.lvl("charisma") * .006 + Gig.fame() * .003); var o := {col = UI.TEAL}; if UI.auto.is_empty(): w.look_at_them(h)
+	var v := Easel.worth(p); var top: float = v * float(q[1]) * randf_range(.85, 1.25) * Perk.w("ar_name", 1.15) * (1.0 + G.lvl("charisma") * .006 + Gig.fame() * .003); var o := {col = UI.TEAL}; if UI.auto.is_empty(): w.look_at_them(h)
 	var hi := snappedf(v * 1.5, 1.0); var fair := snappedf(v, 1.0); var low := snappedf(v * .7, 1.0); var got := 0.0
 	o.choices = ["%s." % G.gbp(hi), "%s to you." % G.gbp(fair), "%s. Cash." % G.gbp(low), "It isn't for sale, actually."]; var i := await UI.talk(q[0], [q[3][0], q[3][1], "How much is \"%s\"?" % p.nm], o); o.erase("choices")
 	if i in [0, 1, 2]:

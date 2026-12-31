@@ -46,6 +46,7 @@ static func state() -> Dictionary:
 	if not G.s.has("show"): G.s.show = {n = 0, good = 0, fame = 0.0, night = -1, rung = 0, busk = {}, best = {}}
 	return G.s.show
 static func fame() -> float: return float(state().fame)
+static func _known(k: String) -> float: return Perk.w({tune = "mu_fame", song = "si_fame", joke = "co_fame"}.get(k, ""), 1.25)
 static func famed(n: float) -> void: ## how many people know the name. The more there are, the harder the next few come
 	var s := state(); var was := rank(); s.fame = clampf(float(s.fame) + n * (1.0 if n < 0 else 1.0 / (1.0 + float(s.fame) * .02)), 0.0, 100.0)
 	if rank() > was: UI.toast("WORD'S GETTING ROUND: " + (RANK[rank()][1] as String).to_upper(), UI.ACID)
@@ -76,6 +77,7 @@ static func night(world: World) -> void:
 	if int(s.night) == int(G.s.day): await UI.talk("DES", [["You've been up, superstar.", "One a night. Leave them wondering. It's worked for me, they've been wondering since 1988."], ["Tomorrow, yeah?", "Let somebody else have the bad microphone."]].pick_random()); return
 	var paid: float = [0.0, 35.0, 120.0][int(s.rung)]; var lead := int(s.rung) == 2 and G.weekday() in [4, 5]
 	if int(s.rung) == 2 and not lead: paid = 60.0
+	paid *= Perk.w("st_fee", 1.15)
 	var it := []
 	for k in ["tune", "song", "joke"]: it.append({t = NAME[k], sub = "Level %d. %s" % [G.lvl(SKILL[k]), {tune = "The house guitar's got five good strings" if not G.s.inv.has("guitar") else "Your own guitar", song = "Hold the screen and follow the tune with your finger", joke = "Pick the line, then wait for it"}[k]], right = G.gbp(paid) if paid > 0 else "Unpaid"})
 	var i := await UI.menu("Top of the bill" if lead else ("Your slot" if int(s.rung) > 0 else "Open mic"), it, {hue = hue, sub = "%s. %d gigs so far" % [RANK[rank()][1], s.n]}); if i < 0: return
@@ -90,7 +92,7 @@ static func _after(world: World, k: String, v: float, paid: float, place: String
 	var s := state(); s.n = int(s.n) + 1; var by: Dictionary = s.get_or_add("by", {}); by[k] = float(by.get(k, 0)) + v; G.add_xp(SKILL[k], 40 + v * 90); G.add_xp("stage", 30 + v * 60); G.s.needs.social = minf(100, G.s.needs.social + 10); G.s.needs.energy = maxf(0, G.s.needs.energy - 6); G.advance(25)
 	var tips := 0.0
 	if place == "club":
-		tips = snappedf(maxf(0.0, v - .45) * randf_range(8, 26) * (1.0 + fame() * .02), .5); famed(maxf(-.6, (v - .35) * (4.0 + int(s.rung) * 2.5)))
+		tips = snappedf(maxf(0.0, v - .45) * randf_range(8, 26) * (1.0 + fame() * .02) * (Perk.w("co_tip", 1.3) if k == "joke" else 1.0) * Perk.w("st_tip", 1.2), .5); famed(maxf(-.6, (v - .35) * (4.0 + int(s.rung) * 2.5)) * (_known(k) if v > .35 else 1.0))
 		if v >= .62: s.good = int(s.good) + 1
 		if paid + tips > 0.0: G.earn(paid + tips)
 		await UI.report("That was you", [["Went down", "%d%%" % int(v * 100)], ["Fee", paid], ["In the pint glass", tips], ["Known as", RANK[rank()][1]]], HUE[k], _said(v))
@@ -112,8 +114,8 @@ static func busk(world: World) -> void: ## out on the pavement, with the case op
 	if n >= 3: UI.toast("Your fingers have had enough for one day.", UI.CORAL); return
 	var i := await UI.menu("Busk here", [{t = "PLAY THE GUITAR", sub = "Level %d" % G.lvl("music")}, {t = "SING", sub = "Level %d" % G.lvl("singing")}], {hue = HUE.tune, sub = "The case goes on the floor, open. %s" % RANK[rank()][1]}); if i < 0: return
 	var k: String = ["tune", "song"][i]; var p := await _what(k); if p == -9: return
-	s.busk.d = [int(G.s.day), n + 1]; var v := await play(world, k, "street", p); var busy := .5 + Bustle.now() * .8; var c := snappedf(maxf(.2, v * v * randf_range(9, 19) * busy * (1.0 + fame() * .025)), .1)
-	await UI.pass_time("Busking", 50, {energy = -3.0, social = 5.0}); G.earn(c); G.add_xp(SKILL[k], 25 + v * 55); G.add_xp("stage", 12 + v * 28); famed((v - .4) * 1.4); UI.toast("%s in the case, and %s." % [G.gbp(c), ["a button", "half a sausage roll", "somebody's phone number", "a foreign coin", "a drawing of you", "nothing strange at all"].pick_random()], UI.TEAL)
+	s.busk.d = [int(G.s.day), n + 1]; var v := await play(world, k, "street", p); var busy := .5 + Bustle.now() * .8; var c := snappedf(maxf(.2, v * v * randf_range(9, 19) * busy * (1.0 + fame() * .025) * Perk.w({tune = "mu_case", song = "si_case"}.get(k, ""), 1.25)), .1)
+	await UI.pass_time("Busking", 50, {energy = -3.0 * Perk.w("st_easy", .5), social = 5.0}); G.earn(c); G.add_xp(SKILL[k], 25 + v * 55); G.add_xp("stage", 12 + v * 28); famed((v - .4) * 1.4 * (_known(k) if v > .4 else 1.0)); UI.toast("%s in the case, and %s." % [G.gbp(c), ["a button", "half a sausage roll", "somebody's phone number", "a foreign coin", "a drawing of you", "nothing strange at all"].pick_random()], UI.TEAL)
 
 # ------------------------------------------------------------------ the performance
 static func play(world: World, k: String, place := "club", which := 0) -> float:
@@ -121,7 +123,7 @@ static func play(world: World, k: String, place := "club", which := 0) -> float:
 		var a = UI.auto.pop_front(); await UI.get_tree().process_frame; return a if a is float else .75
 	var g := Gig.new(); g.w = world; g.act = k; g.where = place; UI._open(g); g._start(which); var r: float = await g.done; g._leave(); return r
 func _start(which: int) -> void:
-	size = UI.size(); mouse_filter = Control.MOUSE_FILTER_STOP; easy = 1.0 + minf(.6, G.lvl(SKILL[act]) * .018 + G.lvl("stage") * .008); var p := w.player; home = p.global_position; turned = p.rotation.y
+	size = UI.size(); mouse_filter = Control.MOUSE_FILTER_STOP; easy = 1.0 + minf(.6, G.lvl(SKILL[act]) * .018 + G.lvl("stage") * .008) + Perk.p({tune = "mu_hands", song = "si_breath", joke = "co_beat"}.get(act, ""), .12) + Perk.p("st_calm", .08); var p := w.player; home = p.global_position; turned = p.rotation.y
 	if act != "joke":
 		var q: Array = tunes(act)[clampi(which, 0, tunes(act).size() - 1)]; title = q[0]; bpm = q[1]; var b := 0.0; var vs := []
 		for n in q[3]:

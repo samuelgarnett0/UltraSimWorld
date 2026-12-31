@@ -94,7 +94,7 @@ func _frame() -> void:
 		"cast":
 			var k := clampf((t - .52) / .62, 0.0, 1.0); bob.visible = t > .52; if t > .52: var f := tip() if k <= 0.0 else a_from; if k <= 0.0 or a_from == Vector3.ZERO: a_from = tip(); f = a_from
 			bob.global_position = a_from.lerp(at, k) + Vector3(0, sin(k * PI) * 2.6, 0)
-			if t > 1.14: st = "wait"; t = 0.0; until = randf_range(3.2, 9.5) * (1.0 - minf(.35, G.lvl("fishing") * .008)); Au.play("slide", 1.7, -12); _ring(); H.play("fish"); nib = [until * .45, until * .72] if randf() < .6 else [until * .6]
+			if t > 1.14: st = "wait"; t = 0.0; until = randf_range(3.2, 9.5) * (1.0 - minf(.35, G.lvl("fishing") * .008)) * Perk.w("fs_still", .85); Au.play("slide", 1.7, -12); _ring(); H.play("fish"); nib = [until * .45, until * .72] if randf() < .6 else [until * .6]
 		"wait":
 			var dip := 0.0
 			for n: float in nib: dip = maxf(dip, 1.0 - absf(t - n - .16) / .16)
@@ -102,10 +102,10 @@ func _frame() -> void:
 			if t > until: st = "bite"; t = 0.0; on = hook(); kg = weigh(on); say("STRIKE!", UI.ACID); Au.play("blip", .7); Input.vibrate_handheld(120); _ring()
 		"bite":
 			bob.global_position = at + Vector3(0, -.32 - sin(bobs * 22.0) * .05, 0)
-			if t > 1.05 + G.lvl("fishing") * .012: _lost(["Gone. It took the bait with it.", "Too slow. It'll tell its friends.", "Nothing on the hook but a tooth mark."].pick_random())
+			if t > 1.05 + Perk.p("fs_strike", .3) + G.lvl("fishing") * .012: _lost(["Gone. It took the bait with it.", "Too slow. It'll tell its friends.", "Nothing on the hook but a tooth mark."].pick_random())
 		"fight":
 			run_t -= d; if run_t < 0.0: running = not running and randf() < .35 + float(SEA[on][11]) * .5; run_t = randf_range(.5, 1.3) if running else randf_range(.7, 1.9); if running: Input.vibrate_handheld(40)
-			var power := (.30 + float(SEA[on][11]) * .55) * clampf(.75 + kg * .035, .75, 1.35); var skill := 1.0 + G.lvl("fishing") * .012 + G.lvl("strength") * .004
+			var power := (.30 + float(SEA[on][11]) * .55) * clampf(.75 + kg * .035, .75, 1.35); var skill := 1.0 + Perk.p("fs_line", .2) + G.lvl("fishing") * .012 + G.lvl("strength") * .004
 			if hold_:
 				strain += d * ((.95 if running else .26) * power / skill + .05); far -= d * (1.0 if running else 3.1) * lerpf(1.15, .72, power); if fmod(t, .11) < d: Au.play("tick", 1.5 + strain * .8, -18)
 			else: strain -= d * .85; far += d * (2.4 if running else .25) * power
@@ -281,7 +281,7 @@ static func fillet() -> void:
 	G.s["catch"] = []; if n > 0: Pantry.give({fish = n}); G.add_xp("cooking", 8 * mini(n, 10)); UI.toast("%d fillets, wrapped and in the fridge" % n, UI.TEAL)
 static func sell(who: String) -> void:
 	var l := mine(); if l.is_empty(): await UI.talk(who, ["Bring me something with fins and we'll talk. Kept cold, mind.", "There's always somebody on the pier who'll show you how."]); return
-	var bad := l.filter(func(q): return small(q[0], q[1])).size(); var a := snappedf(total() * (.85 + minf(.25, G.lvl("charisma") * .005)), .1)
+	var bad := l.filter(func(q): return small(q[0], q[1])).size(); var a := snappedf(total() * (.85 + minf(.25, G.lvl("charisma") * .005)) * Perk.w("fs_trade", 1.15), .1)
 	var i := await UI.talk(who, ["%d fish. %s for the lot, cash." % [l.size(), G.gbp(a)] if bad == 0 else "%d of these want putting back. I never saw them. %s for the rest." % [bad, G.gbp(a)]], {choices = ["Done.", "I'll hang on to them."]})
 	if i == 0: G.s["catch"] = []; G.earn(a); G.add_xp("business", 12); Au.play("cash"); UI.toast("Sold the catch. %s" % G.gbp(a), UI.TEAL)
 ## Every kind there is, and your best of each

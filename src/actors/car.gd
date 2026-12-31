@@ -207,9 +207,10 @@ func _yaw(x: float) -> float: var d := _dir(x); return atan2(-d.x, -d.z)
 func bumped(dir: Vector3, k: float) -> void: ## somebody drove into them: shunted, stopped, hazards on
 	shaken = maxf(shaken, randf_range(5.0, 8.0) + k * .25); speed *= .15; dir.y = 0; knock = dir.normalized() * minf(k * .45, 6.0); hp = maxf(5.0, hp - k * 2.5); alarm = 0.0
 
+var fast := 1.0; var soft_ := 1.0 ## what whoever is driving brings to it
 func drive_step(dt: float, skill := 1) -> float:
 	## Weight, grip and springs. The tyres can only do so much at once: turn too hard or yank the handbrake and the back steps out. Returns impact speed.
-	var top: float = spec[5] * (1.1 if skill >= 35 else 1.0) * clampf(.4 + hp / 100.0, .4, 1.0); var pull: float = spec[6] * .86; var mu: float = spec[7] * (1.12 if skill >= 10 else 1.0) * 11.5
+	var top: float = spec[5] * (1.1 if skill >= 35 else 1.0) * fast * clampf(.4 + hp / 100.0, .4, 1.0); var pull: float = spec[6] * .86; var mu: float = spec[7] * (1.12 if skill >= 10 else 1.0) * 11.5
 	var off := not firm and not Town.on_road(global_position.x, global_position.z); if off: top *= .72; mu *= .80
 	if damp > .3: mu *= .86
 	var sp := absf(speed); var gear := fmod(sp / maxf(top, 1.0) * 4.6, 1.0); var a := 0.0
@@ -238,7 +239,7 @@ func drive_step(dt: float, skill := 1) -> float:
 			if sh and sh.shape is BoxShape3D and maxf(sh.shape.size.x, sh.shape.size.z) < 1.5: var rt := global_basis.x; move_and_collide(rt * (1.0 if rt.dot(global_position - sh.global_position) >= 0.0 else -1.0) * 1.8 * dt)
 		if hit > 1.0: var loc := global_basis.inverse() * n; lat += loc.x * hit * .35; yawr += loc.x * hit * .05 * signf(speed); ride_v += Vector3(-hit * .02, loc.z * hit * .11, -loc.x * hit * .11)
 	if impact > 1.0: speed *= 1.0 - clampf(impact / maxf(before, .1), 0, .85) if impact < before * .9 else -.14
-	if impact > 6.0: hp = maxf(0.0, hp - impact * .7)
+	if impact > 6.0: hp = maxf(0.0, hp - impact * .7 * soft_)
 	acc = acc.lerp(Vector2(yawr * speed, (speed - was_v) / maxf(dt, .001)), 1.0 - exp(-dt * 9.0)); was_v = speed; _springs(dt, true); _spin(dt, steer * lock)
 	lamps.y = 1.0 if brake > 0 or hand else 0.0; _lamp()
 	if hp < 35 and not smoke: _smoke()

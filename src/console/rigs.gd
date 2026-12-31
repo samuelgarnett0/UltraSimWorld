@@ -42,6 +42,7 @@ static func score(g: String, won: int, star := false) -> float: ## won: 1, 0 a d
 	r.run = int(r.run) + 1 if won > 0 else (0 if won < 0 else int(r.run))
 	if won > 0: d += minf(9.0, maxf(0.0, int(r.run) - 2.0) * 3.0) + (3.0 if star else 0.0)
 	elif star: d *= .7
+	d *= Perk.w("es_climb", 1.2) if d > 0.0 else Perk.w("es_tilt", .8)
 	d = maxf(d, 600.0 - float(r.e)); r.e = float(r.e) + d; r.best = maxf(r.best, r.e); r.n = int(r.n) + 1; r[["l", "d", "w"][won + 1]] = int(r[["l", "d", "w"][won + 1]]) + 1; r.last.push_front(won); if r.last.size() > 10: r.last.pop_back()
 	return d
 # ------------------------------------------------------------ a whole sitting
@@ -101,8 +102,8 @@ static func _cup(g: String, n: int) -> void:
 		if v < 0: break
 		rd += 1
 	if rd == 3:
-		G.earn(C[3], false, true); Gig.famed(C[6]); rec().won.append([g, n, int(G.s.day)]); Au.play("level"); await UI.report("Winner", [["Cup", C[0]], ["Game", GAME[g][0]], ["Prize (into bank)", G.gbp(C[3])], ["Cups in the cabinet", str(rec().won.size())]], UI.TEAL, "Your phone hasn't stopped buzzing")
-	elif rd == 2: G.earn(C[4], false, true); await UI.report("Runner-up", [["Cup", C[0]], ["Prize (into bank)", G.gbp(C[4])]], UI.CORAL, "One match away")
+		G.earn(C[3] * Perk.w("es_prize", 1.2), false, true); Gig.famed(C[6] * Perk.w("es_fame", 1.5)); rec().won.append([g, n, int(G.s.day)]); Au.play("level"); await UI.report("Winner", [["Cup", C[0]], ["Game", GAME[g][0]], ["Prize (into bank)", G.gbp(C[3])], ["Cups in the cabinet", str(rec().won.size())]], UI.TEAL, "Your phone hasn't stopped buzzing")
+	elif rd == 2: G.earn(C[4] * Perk.w("es_prize", 1.2), false, true); await UI.report("Runner-up", [["Cup", C[0]], ["Prize (into bank)", G.gbp(C[4])]], UI.CORAL, "One match away")
 	else: UI.toast("Out in the %s. There's always next week." % ["quarters", "semis"][rd], UI.CORAL)
 # ------------------------------------------------------------ the screen
 func build() -> void:

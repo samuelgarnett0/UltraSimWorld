@@ -65,7 +65,7 @@ func lasts() -> float:
 	var a: Vector3 = w.town.places.flat.pos; var b: Vector3 = w.town.places.costless.pos; return (absf(a.x - b.x) + absf(a.z - b.z)) * 4.0 * 1.03
 func cond() -> float: return clampf(1.0 - float(G.s.ride.get("m", 0.0)) / maxf(lasts(), 1.0), 0.0, 1.0) if not (G.s.ride as Dictionary).is_empty() and kind != "" else 1.0
 func wear(m: float) -> void:
-	G.s.ride.m = float(G.s.ride.get("m", 0.0)) + m; var c := cond(); var st := 0 if c > .5 else (1 if c > .25 else (2 if c > .02 else 3)); var was: int = G.s.ride.get("st", 0)
+	G.s.ride.m = float(G.s.ride.get("m", 0.0)) + m * Perk.w("re_bike", .7); var c := cond(); var st := 0 if c > .5 else (1 if c > .25 else (2 if c > .02 else 3)); var was: int = G.s.ride.get("st", 0)
 	if st == was: return
 	G.s.ride.st = st; if st < was: return
 	if kind == "wreck": UI.pad.tip(["", "The chain's slipping. This bike hasn't got long", "Something's grinding in the back wheel", ""][st], 6.0)

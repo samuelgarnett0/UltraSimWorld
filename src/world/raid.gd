@@ -114,7 +114,7 @@ func _stand(o: One) -> void: # up off the sofa, or out of bed
 
 ## Something was heard at p. r: how far it carries; walls take a third of that away.
 func noise(p: Vector3, r: float) -> void:
-	r *= (1.0 - minf(.45, G.lvl("stealth") * .006)) * Feats.with("ghost", .8); var rm = I.room_at(p)
+	r *= (1.0 - minf(.45, G.lvl("stealth") * .006)) * Feats.with("ghost", .8) * Perk.w("bg_soft", .88) * Perk.w("sh_feet", .88); var rm = I.room_at(p)
 	for o in folk:
 		var d: float = o.h.position.distance_to(p); var c := r * (1.0 if I.room_at(o.h.position) == rm else .68); if d > c or o.trusts: continue
 		if o.st == "sleep":
@@ -153,7 +153,7 @@ func tick(dt: float) -> void:
 func _one(o: One, dt: float, p: Vector3, low: bool) -> void:
 	o.t += dt; o.rise -= dt; o.mark.position = o.h.position + Vector3(0, 2.05 if o.st != "sleep" else .9, 0); var got := sees(o, p, low)
 	if got and o.st in ["day", "hear", "go", "look"]:
-		o.last = p; if not o.trusts or touch_t > 0.0: o.sus += dt * lerpf(2.8, .8, o.h.position.distance_to(p) / FAR) * (.72 if low else 1.15) * (1.0 - minf(.4, G.lvl("stealth") * .005))
+		o.last = p; if not o.trusts or touch_t > 0.0: o.sus += dt * lerpf(2.8, .8, o.h.position.distance_to(p) / FAR) * (.72 if low else 1.15) * (1.0 - minf(.4, G.lvl("stealth") * .005)) * Perk.w("sh_shadow", .88)
 		if o.sus >= 1.0: _spotted(o); return
 		if o.sus > .42 and o.st == "day" and not o.trusts: go(o, "hear")
 	else: o.sus = maxf(0.0, o.sus - dt * .26); o.wake = maxf(0.0, o.wake - dt * .10)

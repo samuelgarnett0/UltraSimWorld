@@ -323,7 +323,7 @@ func leave_car(at := Vector3.INF) -> void:
 func _drive(dt: float) -> void:
 	var c := player.car; var p := UI.pad; c.steer_in = p.move.x; c.throttle = 1.0 if p.held.has("gas") else 0.0; c.brake = 1.0 if p.held.has("brake") else 0.0; c.hand = p.held.has("hand") or p.held.has("jump")
 	if not Motors.run_(self, c, dt): c.throttle = 0.0; if c.brake > 0.0 and c.speed < .3: c.brake = 0.0
-	var imp := c.drive_step(dt, G.lvl("driving")); player.global_position = c.global_position; _sat(c); c.lights(dn_night())
+	c.fast = Perk.w("dr_fast", 1.05); c.soft_ = Perk.w("dr_knock", .75); var imp := c.drive_step(dt, G.lvl("driving")); player.global_position = c.global_position; _sat(c); c.lights(dn_night())
 	if c.bump > .05: Au.play("step", .55, linear_to_db(clampf(c.bump * 5.0, .1, 1))); kick(clampf(c.bump * .5, 0, .12)); c.speed *= 1.0 - clampf(c.bump * .30, 0, .12)
 	if imp > 3.0:
 		for q in cars: if q.mode == "traffic" and q.shaken < 3.0 and q.global_position.distance_to(c.global_position) < 6.5: q.bumped(q.global_position - c.global_position, imp); bark(q, SHUNT.pick_random(), 2.6); break
@@ -355,7 +355,7 @@ func eyes(q: Ped, pp: Vector3, r: float) -> bool:
 	return not wall_between(q.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0))
 ## Something illegal. Police who see it come straight away. Anybody else who sees it has to tell them first, and can be stopped. True if it was seen at all.
 func crime(n: String, sev: float, radius := 22.0) -> bool:
-	var pp := outside_pos(); var r := radius * (1.0 - minf(.4, G.lvl("stealth") * .01)) * (.75 if G.is_night() else 1.0) * (.85 if Player.masked() else 1.0); G.s.flags.masked_for = Player.masked() and (G.stars() == 0 or bool(G.s.flags.get("masked_for", false))) # wearing it for all of it, or it was no use
+	var pp := outside_pos(); var r := radius * Perk.w("sh_nobody", .85) * (1.0 - minf(.4, G.lvl("stealth") * .01)) * (.75 if G.is_night() else 1.0) * (.85 if Player.masked() else 1.0); G.s.flags.masked_for = Player.masked() and (G.stars() == 0 or bool(G.s.flags.get("masked_for", false))) # wearing it for all of it, or it was no use
 	for c in cops: if eyes(c, pp, maxf(r, 26.0)): _seen_by(n, sev); return true
 	for c in pcars: if c.visible and c.global_position.distance_to(pp) < maxf(r, 30.0) and not wall_between(c.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0)): _seen_by(n, sev); return true
 	for q in reports: if q.by and is_instance_valid(q.by) and q.by.state == "tell" and eyes_on(q.by, pp, r): q.more.append([n, sev]); return true # they are ringing already, and this goes in as well
@@ -414,7 +414,7 @@ func on_hit(q: Ped, sharp: bool) -> void:
 	if q.state == "dead": crime("Murder", 6.0, 40); G.s.stats.fights += 1; panic(q.global_position, 30)
 	elif q.state == "down": (null if fair else crime("Assault", 1.2)); G.s.stats.fights += 1; G.add_xp("brawling", 40); slow = .5
 	elif not fair: crime("Assaulting an officer" if q.cop else ("Wounding" if sharp else "Assault"), 1.6 if q.cop else (1.6 if sharp else .5), 16)
-	if G.lvl("brawling") >= 15 and G.s.weapon == "" and player.hits >= 3 and q.hp > 0 and q.hp < 24: _showtime(q)
+	if G.lvl("brawling") >= 15 and G.s.weapon == "" and player.hits >= (2 if Perk.on("br_show") else 3) and q.hp > 0 and q.hp < 24: _showtime(q)
 func _showtime(q: Ped) -> void:
 	player.hits = 0; busyact = true; await UI.splash("SHOWTIME", "Finish them", UI.ACID, .75); busyact = false; q.hurt(999, player.global_position); smack(q.global_position + Vector3(0, 1.4, 0), true); panic(q.global_position, 16); G.add_xp("brawling", 60); on_hit(q, false)
 

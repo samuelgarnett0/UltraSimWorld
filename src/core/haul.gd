@@ -58,7 +58,7 @@ static func _friend(ks: Array) -> bool:
 	else: G.bond(l[i][1], 2.0)
 	G.add_xp("strength", 30); UI.toast("It's in. Decorate to put it in place.", UI.TEAL); return true
 static func _carry(ks: Array, need: float) -> bool:
-	var s := float(G.lvl("strength")); var kerb := clampf(1.0 - (need - s) / 30.0, .05, 1.0)
+	var s := float(G.lvl("strength")) + Perk.p("sg_lift", 10.0); var kerb := clampf(1.0 - (need - s) / 30.0, .05, 1.0)
 	if need > s + 25.0: await UI.note("Not a chance", "You get one corner of it off the floor. Strength %d, or some help." % int(need)); return false
 	if G.s.needs.energy < 22: await UI.note("Too tired", "Your arms say no. Rest first, or book a van."); return false
 	var secs := 45.0 + need * 2.2 - s * .5; await UI.pass_time("Carrying it home. Rest. Lift. Rest.", clampf(secs, 25, 160), {energy = -clampf(16.0 + need * .4 - s * .2, 6.0, 40.0), hygiene = -10.0}); G.add_xp("strength", 60 + need * 2.0)
@@ -105,6 +105,6 @@ static func mend() -> void:
 		if c == 1 and G.pay(fee): l.remove_at(i); home(q[0]); UI.toast("Mended. It's boxed up, ready to place.", UI.TEAL)
 		elif c == 2: G.earn(snappedf(DB.FURN[q[0]][1] * .06 + 2, 1)); l.remove_at(i)
 		elif c == 0:
-			var sc := await Mini.play("fix" if Mini.HINT.has("fix") else "pick", {zone = .20 + G.lvl("repair") * .003}); var ok: bool = randf() < .30 + sc * .5 + (G.lvl("repair") - float(q[2])) * .03 + (.12 if G.s.inv.has("toolbox") else 0.0); await UI.pass_time("Screwdriver, torch, one screw left over", q[1] * 60.0, {energy = -6.0}); G.add_xp("repair", 70 + float(q[2]) * 6.0)
+			var sc := await Mini.play("fix" if Mini.HINT.has("fix") else "pick", {zone = .20 + G.lvl("repair") * .003 + Perk.p("re_hands", .05)}); var ok: bool = randf() < .30 + Perk.p("re_hands", .1) + sc * .5 + (G.lvl("repair") - float(q[2])) * .03 + (.12 if G.s.inv.has("toolbox") else 0.0); await UI.pass_time("Screwdriver, torch, one screw left over", q[1] * 60.0 * Perk.w("re_time", .75), {energy = -6.0}); G.add_xp("repair", 70 + float(q[2]) * 6.0)
 			if ok: l.remove_at(i); home(q[0]); UI.toast("It works. You did that.", UI.TEAL); Au.play("good")
 			else: UI.toast(["Not yet. You know what's wrong with it now, though.", "It hums. It didn't hum before.", "One step forward."].pick_random(), UI.CORAL); q[2] = maxf(1.0, float(q[2]) - 2.0)

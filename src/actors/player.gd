@@ -35,9 +35,9 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	var sp := 0.0
 	if mv.length() > .05: sp = lerpf(.95, 2.55, smoothstep(.50, .96, mv.length())) if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length()))) * (.75 if inside else 1.0) # a slow push creeps without a sound, a full one is a quick crawl
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
-	sp *= Harm.speed()
-	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (.6 if G.wanted > 0.0 and w.hunt.ago < 6.0 else 1.0) * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0)) * Feats.with("runner", .85)); step_t += dt
-	else: G.s.stam = minf(100, G.s.stam + dt * 13)
+	sp *= Harm.speed() * (Perk.w("fi_legs", 1.05) if run and not sneaking else 1.0)
+	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (.6 if G.wanted > 0.0 and w.hunt.ago < 6.0 else 1.0) * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0)) * Feats.with("runner", .85) * Perk.w("fi_wind", .85)); step_t += dt
+	else: G.s.stam = minf(100, G.s.stam + dt * 13 * Perk.w("fi_back", 1.25))
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
 	if busy > 0: sp *= .18
 	var tv := dir.normalized() * sp if sp > 0 else Vector3.ZERO
@@ -134,7 +134,7 @@ func _wheels(dt: float, mv: Vector2) -> void:
 	var tired: bool = G.s.needs.energy < 8 or G.s.hp < 20; var sprint: bool = pad.held.has("run") and rd.kind != "scoot" and G.s.stam > 1.0; var go: bool = pad.held.has("gas") or sprint or mv.y < -.45; var stop: bool = pad.held.has("brake") or mv.y > .7
 	var was_y := rotation.y; var r := rd.push(dt, mv.x, go, stop, sprint, tired); rotation.y += r
 	if go and rd.kind != "scoot": G.s.stam = clampf(G.s.stam - dt * (11.0 if sprint else -4.0), 0.0, 100.0); step_t += dt * (1.0 if sprint else .4)
-	else: G.s.stam = minf(100.0, G.s.stam + dt * 13.0)
+	else: G.s.stam = minf(100.0, G.s.stam + dt * 13.0 * Perk.w("fi_back", 1.25))
 	if step_t > 12.0: step_t = 0.0; G.add_xp("fitness", 9)
 	var f := -global_basis.z; velocity.x = f.x * rd.v; velocity.z = f.z * rd.v; vy -= 19.0 * dt
 	if pad.take("jump") and grounded and rd.v > 1.5: vy = 3.5; grounded = false; Au.play("jump", 1.3, -8)
@@ -235,16 +235,16 @@ func _attack() -> void:
 	var wp: String = G.s.weapon; var t := w.nearest_foe(2.6 if wp != "pistol" else 32.0, wp == "pistol")
 	if t: var d := t.global_position - global_position; rotation.y = atan2(-d.x, -d.z)
 	if wp == "pistol":
-		h.play("fire", 1.0, true); busy = .32; Au.play("shot"); w.muzzle(global_position + -global_basis.z * .8 + Vector3(0, 1.42, 0)); w.kick(.16); w.panic(global_position, 45); w.crime("Discharging a firearm", 3.0, 60)
-		if t and randf() < .55 + G.lvl("weapons") * .008: t.hurt(DB.GEAR.pistol[4] * (1.0 + G.lvl("weapons") * .006), global_position, true); G.add_xp("weapons", 34); w.on_hit(t, true)
+		h.play("fire", 1.0, true); busy = .32; Au.play("shot"); w.muzzle(global_position + -global_basis.z * .8 + Vector3(0, 1.42, 0)); w.kick(.16); w.panic(global_position, 45); w.crime("Discharging a firearm", 3.0, 60.0 * Perk.w("we_quiet", .8))
+		if t and randf() < .55 + G.lvl("weapons") * .008 + Perk.p("we_aim", .12): t.hurt(DB.GEAR.pistol[4] * (1.0 + G.lvl("weapons") * .006), global_position, true); G.add_xp("weapons", 34); w.on_hit(t, true)
 		return
 	combo = combo + 1 if combo_t > 0 else 1; combo_t = .9; var fin := combo % 4 == 0
 	var a: String = (["jab", "cross", "hook", "kick" if G.lvl("brawling") >= 5 else "cross"][(combo - 1) % 4]) if wp == "" else ("stab" if wp == "knife" else "swing")
-	h.play(a, 1.15, true); busy = {jab = .27, cross = .32, hook = .36, kick = .52, stab = .36}.get(a, .48); Au.play("whoosh"); velocity += -global_basis.z * (2.6 if t and t.global_position.distance_to(global_position) > 1.2 else .8)
+	h.play(a, 1.15, true); busy = {jab = .27, cross = .32, hook = .36, kick = .52, stab = .36}.get(a, .48) * (Perk.w("we_quick", .88) if wp != "" else 1.0); Au.play("whoosh"); velocity += -global_basis.z * (2.6 if t and t.global_position.distance_to(global_position) > 1.2 else .8)
 	await get_tree().create_timer({jab = .12, cross = .13, hook = .16, kick = .22, stab = .14}.get(a, .25)).timeout
 	if t and is_instance_valid(t) and t.global_position.distance_to(global_position) < 2.2 and not (t.state in ["down", "dead"]):
-		var sm := 1.5 if G.lvl("strength") >= 50 else (1.3 if G.lvl("strength") >= 30 else (1.1 if G.lvl("strength") >= 10 else 1.0)); var dmg := (8.0 + G.lvl("brawling") * .22) if wp == "" else float(DB.GEAR[wp][4]) * (1.0 + G.lvl("weapons") * .008)
-		dmg *= Harm.punch() * sm * (1.6 if fin else 1.0); t.took = "hit2" if a in ["hook", "stab", "kick"] and randf() < .6 else "hit"; t.hurt(dmg, global_position, wp == "knife"); hits += 1; Au.play("hit" if wp != "knife" else "stab"); w.kick(.10 if not fin else .2); w.smack(t.global_position + Vector3(0, 1.45, 0), fin)
+		var sm := 1.5 if G.lvl("strength") >= 50 else (1.3 if G.lvl("strength") >= 30 else (1.1 if G.lvl("strength") >= 10 else 1.0)); var dmg := (8.0 + G.lvl("brawling") * .22) if wp == "" else float(DB.GEAR[wp][4]) * (1.0 + G.lvl("weapons") * .008) * Perk.w("we_grip", 1.08)
+		dmg *= Harm.punch() * sm * (1.6 if fin else 1.0) * Perk.w("sg_heavy", 1.08) * (Perk.w("br_combo", 1.2) if fin and wp == "" else 1.0); t.took = "hit2" if a in ["hook", "stab", "kick"] and randf() < .6 else "hit"; t.hurt(dmg, global_position, wp == "knife"); hits += 1; Au.play("hit" if wp != "knife" else "stab"); w.kick(.10 if not fin else .2); w.smack(t.global_position + Vector3(0, 1.45, 0), fin)
 		G.add_xp("brawling" if wp == "" else "weapons", 7 + (6 if fin else 0)); G.add_xp("strength", 2); w.on_hit(t, wp == "knife")
 
 func hurt(d: float, from: Vector3) -> void:
@@ -252,6 +252,6 @@ func hurt(d: float, from: Vector3) -> void:
 	if inv_t > 0:
 		if G.lvl("brawling") >= 30: combo_t = 1.2; var f := w.nearest_foe(2.6, false); if f: f.hurt(18, global_position); UI.toast("COUNTER!", UI.TEAL)
 		return
-	Outfit.soil(d * .3); G.s.hp -= d * Feats.with("champ", .85) * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0; w.harm.blow(d); w.row.theirs(from)
+	Outfit.soil(d * .3); G.s.hp -= d * Feats.with("champ", .85) * Perk.w("sg_hide", .92) * Perk.w("br_roll", .92) * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0; w.harm.blow(d); w.row.theirs(from)
 	if car == null: h.play(["hit", "hit", "hit2"].pick_random(), 1.25, true); busy = .24; var k := global_position - from; k.y = 0; velocity += k.normalized() * 3; h.flex.shove(k, 2.0)
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("down", 1.0, true); w.on_player_down()

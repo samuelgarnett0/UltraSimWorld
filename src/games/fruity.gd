@@ -124,7 +124,7 @@ func _out() -> void:
 	var all: Dictionary = G.s.get("slots", {}); all[id] = {i = s.bank.i, o = s.bank.o, s = s.bank.get("s", .2), t = trail}; G.s.slots = all; G.s.needs.fun = clampf(G.s.needs.fun + minf(8.0, staked * .8), 0, 100); G.advance(4)
 	if dirty_in > 0.0:
 		G.s.stats.laundered += minf(credit, dirty_in); G.add_xp("business", int(minf(60.0, dirty_in * .3)))
-		if randf() < alarm(dirty_in, notes, staked, G.lvl("tech") * .008): 
+		if randf() < alarm(dirty_in, notes, staked, G.lvl("tech") * .008 + Perk.p("ga_quiet", .15)): 
 			UI.toast("The machine's screen says ATTENDANT CALLED. Somebody at the desk is reading it, then looking at you.", UI.CORAL)
 			if w and is_instance_valid(w): w.report("Money laundering", 1.7, randf_range(14.0, 26.0))
 	credit = 0.0
@@ -366,7 +366,7 @@ func _after(o: Dictionary) -> void:
 	var p := s.pays(s.line())
 	if p > 0: _won_awp(p); return
 	if o.get("nudges", 0) > 0:
-		nudges = o.nudges; msg = "%d NUDGE%s" % [nudges, "S" if nudges > 1 else ""]; Au.play("beep", 1.4); var b := s.best_nudge(nudges); if b[0] >= 0 and G.lvl("gambling") >= 8: msg += "   TRY REEL %d" % (int(b[0]) + 1)
+		nudges = o.nudges + int(Perk.p("ga_nudge", 1.0)); msg = "%d NUDGE%s" % [nudges, "S" if nudges > 1 else ""]; Au.play("beep", 1.4); var b := s.best_nudge(nudges); if b[0] >= 0 and G.lvl("gambling") >= 8: msg += "   TRY REEL %d" % (int(b[0]) + 1)
 	elif o.get("holds", false): can_hold = true; msg = "HOLD ANY"; Au.play("beep", 1.1)
 	else: msg = ["", "GO AGAIN", "NOT TODAY", "NEARLY"].pick_random()
 func _won_awp(p: int) -> void:

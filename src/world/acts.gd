@@ -221,17 +221,18 @@ func work(id: String) -> void:
 	Outfit.put("work"); var stale := Outfit.smelly(); var wet := Outfit.damp("work") and Outfit.on() == "work"; await UI.splash(rank[0], c.name, Color(DB.SKILLS[c.skill][2]), 1.2)
 	var sc := await Mini.play(c.game, {cat = "law", n = 5, title = rank[0]})
 	var ev := await _work_event(id)
-	var hrs: float = maxf(1.5, c.hours - late); var pay := snappedf(hrs * rank[1] * (.85 + sc * .35) * Feats.with("shift", 1.1), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
+	var hrs: float = maxf(1.5, c.hours - late); var pay := snappedf(hrs * rank[1] * (.85 + sc * .35) * Feats.with("shift", 1.1) * _shift_perk(id), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
 	var hd := Groom.scruff(G.s.hair) # turning up looking like that
 	if hd > .45: perf -= 5.0; UI.toast("Your boss has a look at your hair and writes something down.", UI.CORAL)
 	elif Groom.neat(G.s.hair): perf += 2.0
 	if stale: perf -= 5.0; UI.toast("Somebody opens a window near you. It's your clothes.", UI.CORAL)
 	elif wet: perf -= 2.0; UI.toast("Your uniform is still wet. You squeak when you move.", UI.CORAL)
-	await UI.pass_time("%s: the shift" % c.name, hrs * 60, {energy = -7.0, fun = -4.5, social = 1.5})
-	G.earn(pay, false, true); j.worked = G.s.day; j.missed = 0; j.perf = clampf(j.perf + perf, 0, 100); G.s.stats.shifts += 1; G.add_xp(c.skill, 45 + sc * 75 + j.rank * 25); G.add_xp("charisma", 8)
+	await UI.pass_time("%s: the shift" % c.name, hrs * 60, {energy = -7.0 * (Perk.w("me_calm", .7) if id == "health" else (Perk.w("rt_feet", .7) if id == "retail" else 1.0)), fun = -4.5, social = 1.5})
+	G.earn(pay, false, true); j.worked = G.s.day; j.missed = 0; j.perf = clampf(j.perf + (perf * (Perk.w("rt_boss", 1.25) if id == "retail" and perf > 0.0 else 1.0)), 0, 100); G.s.stats.shifts += 1; G.add_xp(c.skill, 45 + sc * 75 + j.rank * 25); G.add_xp("charisma", 8)
 	await UI.report("Shift done", [["Hours worked", "%.1f" % hrs], ["Pay (into bank)", pay], ["Quality", "%d%%" % int(sc * 100)], ["Boss's opinion", "%d%%" % int(j.perf)]], Color(DB.SKILLS[c.skill][2]), rank[0])
 	Outfit.soil(10.0); await Outfit.swap(w, "own")
 	await _promote(id)
+func _shift_perk(id: String) -> float: return Perk.w({health = "me_ward", docks = "sg_dock", retail = "rt_pay"}.get(id, ""), {health = 1.1, docks = 1.12, retail = 1.08}.get(id, 1.0))
 func _promote(id: String) -> void:
 	var c: Dictionary = DB.CAREERS[id]; var j: Dictionary = G.s.job
 	if j.rank + 1 >= c.ranks.size() or j.perf < 70: return
@@ -287,7 +288,7 @@ func study(where: String, item := "") -> void:
 	var k: String = subs[i]; var sc := await Mini.play("quiz", {cat = k, n = 4}); var m := 1.0
 	if where == "library": m = 1.15 * (1.1 if G.s.friends.mags[0] >= 2 else 1.0) * (1.2 if G.s.friends.mags[0] >= 4 else 1.0)
 	elif item != "": m = 1.0 + DB.FURN[item][5] * .01
-	await UI.pass_time("Head down, books open", 120 if G.lvl("academics") < 50 else 60, {fun = -5.0, energy = -5.0, social = -2.0})
+	await UI.pass_time("Head down, books open", (120 if G.lvl("academics") < 50 else 60) - Perk.p("ac_read", 30), {fun = -5.0, energy = -5.0, social = -2.0})
 	G.add_xp(k, (55 + 90 * sc) * m); G.s.study += (2.0 + sc * 4.0) * m; G.s.stats.study += 1; Au.play("good")
 func _prog(k: String) -> float:
 	return G.xp_part(k)
@@ -325,7 +326,7 @@ func exam() -> void:
 	if G.s.course.done < c.classes: await UI.note("Not ready", "%d of %d classes done. Hopkins won't let you sit it yet." % [G.s.course.done, c.classes]); return
 	if G.s.flags.get("exam_day", -9) == G.s.day: await UI.note("Tomorrow", "One attempt a day."); return
 	if not await UI.yes("The exam", "%s. Eight questions, 60%% to pass. You lose half a day either way." % c.name, "SIT DOWN", "NOT YET", UI.TEAL): return
-	G.s.flags.exam_day = G.s.day; var sc := await Mini.play("quiz", {cat = c.subj, n = 8, free = 1 if G.s.friends.mags[0] >= 3 else 0, time = 11}); await UI.pass_time("Three hours in a cold sports hall", 180, {energy = -8.0, fun = -5.0})
+	G.s.flags.exam_day = G.s.day; var sc := await Mini.play("quiz", {cat = c.subj, n = 8, free = (1 if G.s.friends.mags[0] >= 3 else 0) + int(Perk.on("ac_past")), time = 11}); await UI.pass_time("Three hours in a cold sports hall", 180, {energy = -8.0, fun = -5.0})
 	if sc >= .6:
 		G.s.quals.append(G.s.course.id); G.s.course = {id = "", done = 0, score = 0.0}; G.add_xp(c.subj, 420); G.s.needs.fun = 100.0; await UI.splash("You passed", "%s: %d%%. Get in." % [c.name, int(sc * 100)], UI.ACID, 2.6)
 		if G.s.quals.size() == 1: await UI.talk("MR HOPKINS", ["Well. I owe somebody a tenner.", "...I owe YOU a tenner. I bet against you in the staff room.", "Don't make me regret being wrong."], {col = UI.TEAL, look = {top = 6, hair = 0, beard = 3, hair_col = 9, glasses = 2, voice = 3}.merged(Look.default())}); G.earn(10)
@@ -377,7 +378,7 @@ func feet_up(what: String) -> void:
 	if what == "nap": await UI.pass_time("Twenty minutes. Honest", 60, {energy = 9.0}); return
 	G.s.needs.fun = minf(100, G.s.needs.fun + 14 + f[5] * .7); await UI.pass_time("Whatever's on" if what == "telly" else "Doing nothing, beautifully", 60, {fun = 9.0 if what == "telly" else 6.0, energy = 1.5})
 func vip() -> void: ## behind the rope
-	if G.lvl("gambling") < 25 and G.s.friends.vinny[0] < 3: UI.toast("\"Members, sir.\" Get Gambling to 25, or get in with Vinny.", UI.CORAL); return
+	if G.lvl("gambling") < (15 if Perk.on("ga_rope") else 25) and G.s.friends.vinny[0] < 3: UI.toast("\"Members, sir.\" Get Gambling to 25, or get in with Vinny.", UI.CORAL); return
 	var i := await UI.menu("Behind the rope", [{t = "THE MEMBERS' TABLES", sub = "Chips from £25 to £1,000. Limit £10,000 a bet"}, {t = "THE HIGH-ROLLER ROOM", sub = "Black cloth. Chips from £500 to £25,000. Limit £250,000 a bet", col = UI.CORAL, off = G.s.cash < 5000.0}, {t = "HIGH-LIMIT MACHINES", sub = "£10 to £1,000 a go, and every go could open the pots"}], {sub = "Vinny wants to see £5,000 before he opens the back room" if G.s.cash < 5000.0 else "\"Evening, sir. The usual?\""}); if i < 0: return
 	G.save(); if i == 2: await Fruity.play(Fruity.fit("vip", 0, 0), w, "vip"); return
 	var k := ["blackjack", "baccarat", "roulette", "craps", "poker"]; var j := await UI.menu("The members' tables" if i == 0 else "The high-roller room", [{t = "BLACKJACK", sub = "Pays three to two"}, {t = "BACCARAT", sub = "Player, banker or tie"}, {t = "ROULETTE", sub = "A private wheel. One zero"}, {t = "CRAPS", sub = "Your dice, your throw"}, {t = "HOLD'EM", sub = "%s to sit down" % ["£2,000", "£40,000"][i]}]); if j >= 0: await Felt.play(k[j], w, i + 1)
@@ -433,12 +434,12 @@ func caution() -> void:
 	if await UI.yes("Pay it down", "A community resolution costs %s and takes a chunk off your record (now %.1f)." % [G.gbp(c), G.s.record], "PAY", "LEAVE IT", Color("3f7bff")) and G.pay(c): G.s.record = maxf(0, G.s.record - 3.0); UI.toast("Record: %.1f" % G.s.record, UI.TEAL)
 # ---------------------------------------------------------------- crime
 func pick(q: Ped) -> void:
-	var l := G.lvl("pickpocket"); var sc := await Mini.play("pick", {rounds = 2, zone = .11 + l * .003, title = "Light fingers", sub = "Stop inside the pocket"})
+	var l := G.lvl("pickpocket"); var sc := await Mini.play("pick", {rounds = 2, zone = .11 + l * .003 + Perk.p("pi_feel", .04), title = "Light fingers", sub = "Stop inside the pocket"})
 	if sc >= .5:
 		var tiers := [[1, "", 3 + q.wealth * 9], [8, "", 14 + q.wealth * 40], [14, "shades", 5.0], [18, "phone", 10.0], [32, "watch", 10.0], [50, "ring", 10.0]].filter(func(x): return l >= x[0]); var g: Array = tiers.pick_random() if randf() < .5 else tiers[-1]
-		G.earn(snappedf(g[2], .01), true)
+		G.earn(snappedf(g[2] * Perk.w("pi_fold", 1.25), .01), true)
 		if g[1] != "": G.s.loot[g[1]] = G.s.loot.get(g[1], 0) + 1; UI.toast("Lifted: " + DB.LOOT[g[1]][0])
-		if randf() < .14 + l * .002: Motors.find_key(w, q.global_position)
+		if randf() < (.14 + l * .002) * Perk.w("pi_keys", 2.0): Motors.find_key(w, q.global_position)
 		G.s.stats.picks += 1; G.add_xp("pickpocket", 34 + l * 1.6); G.add_xp("stealth", 10); q.robbed = true; q.state = "walk"
 	else: q.state = "fight" if q.nerve > .5 else "flee"; q.st = 1.0; w.crime("Theft from the person", 1.0, 26); UI.toast("\"OI! THIEF!\"", UI.CORAL); G.add_xp("pickpocket", 8); Au.play("no")
 func rob(q: Ped) -> void:
@@ -460,11 +461,11 @@ func deal(q: Ped) -> void:
 	if i < 0: return
 	var k: String = ks[i]; var n := mini(G.s.stash[k], 1 + randi() % 3)
 	if q.under: await UI.splash("Undercover", "\"You're nicked, sunshine.\"", Color("3f7bff"), 1.4); G.commit("Supplying controlled drugs", 3.0); q.state = "flee"; return
-	G.s.stash[k] -= n; G.earn(snappedf(_sell(k) * n * randf_range(.9, 1.15), 1), true); G.s.stats.deals += 1; G.add_xp("dealing", (16 + DB.DRUGS[k][2] * .35) * n); G.add_xp("charisma", 5); w.crime("Supplying controlled drugs", 1.4, 12)
-func _sell(k: String) -> float: return snappedf(DB.DRUGS[k][2] * (1.0 + G.lvl("dealing") * .006) * Feats.with("dealer", 1.1), 1)
+	G.s.stash[k] -= n; G.earn(snappedf(_sell(k) * n * randf_range(.9, 1.15), 1), true); G.s.stats.deals += 1; G.add_xp("dealing", (16 + DB.DRUGS[k][2] * .35) * n); G.add_xp("charisma", 5); w.crime("Supplying controlled drugs", 1.4, 12.0 * Perk.w("de_seat", .75))
+func _sell(k: String) -> float: return snappedf(DB.DRUGS[k][2] * (1.0 + G.lvl("dealing") * .006) * Feats.with("dealer", 1.1) * Perk.w("de_price", 1.08), 1)
 func supplier() -> void:
 	while true:
-		var ks := DB.DRUGS.keys(); var it := []; var cut := (.92 if G.s.friends.dazza[0] >= 2 else 1.0) * (.85 if G.lvl("dealing") >= 50 else 1.0); var fr: int = G.s.friends.dazza[0]
+		var ks := DB.DRUGS.keys(); var it := []; var cut := (.92 if G.s.friends.dazza[0] >= 2 else 1.0) * (.85 if G.lvl("dealing") >= 50 else 1.0) * Perk.w("de_bulk", .92); var fr: int = G.s.friends.dazza[0]
 		for k in ks: it.append({t = "5 x " + DB.DRUGS[k][0].to_upper(), sub = "Holding %d. Goes for about %s each" % [G.s.stash[k], G.gbp(_sell(k))] if G.lvl("dealing") >= DB.DRUGS[k][3] else "Needs Dealing level %d" % DB.DRUGS[k][3], right = G.gbp(DB.DRUGS[k][1] * 5 * cut), off = G.lvl("dealing") < DB.DRUGS[k][3]})
 		it.append({t = "LOCKPICK SET", sub = "For doors that aren't yours", right = G.gbp(20 if fr >= 3 else 35), off = G.s.inv.has("lockpick"), tick = G.s.inv.has("lockpick")}); it.append({t = "KNIFE", sub = "Weapons level 12 to use it", right = G.gbp(40), off = G.s.inv.has("knife")}); it.append({t = "PISTOL", sub = "Weapons level 25 to use it" if fr >= 5 else "\"Don't know you well enough for that.\"", right = G.gbp(1450), off = G.s.inv.has("pistol") or fr < 5})
 		it.append({t = "SELL HIM SOMETHING", sub = "Goods, locked phones, dirty notes", col = UI.ACID})
@@ -509,7 +510,7 @@ func burgle(b: Dictionary) -> void:
 	var need: int = BURG_LVL[b.tier]
 	if G.lvl("burglary") < need: await UI.note("Out of your league", "Proper locks, cameras, a dog called Kaiser. You need Burglary level %d for this one." % need, UI.CORAL); return
 	if G.s.flags.get("b%d" % b.id, -9) > G.s.day - 7: await UI.note("Too hot", "You've already done this one. They've changed the locks and bought a camera. Give it a week.", UI.CORAL); return
-	var sc := await Mini.play("lock", {rounds = 3, zone = .12 + G.lvl("burglary") * .002, title = "Pick the lock"})
+	var sc := await Mini.play("lock", {rounds = 3, zone = .12 + G.lvl("burglary") * .002 + Perk.p("bg_pins", .03), title = "Pick the lock"})
 	if sc < .6: G.add_xp("burglary", 10); UI.toast("The lock screamed.", UI.CORAL); w.crime("Attempted burglary", 1.0, 26); return
 	await doors.enter(b, "pick")
 func loot(it: String, d: Dictionary) -> void:
@@ -525,7 +526,7 @@ func car(it: Node3D) -> void:
 	if c.owned or c == w.my_car: await CarDoor.get_in(w, c); return
 	if inf.held: Au.play("beep", 1.4, -6); Motors.used(inf.k); await CarDoor.get_in(w, c); G.commit("Vehicle theft", .4, false); return
 	if c.mode == "parked":
-		if not await CarDoor.get_in(w, c, {zone = .19 + G.lvl("driving") * .0025, lock = inf.lock}): UI.toast("The alarm's going.", UI.CORAL); w.crime("Attempted vehicle theft", .8, 30); Au.play("alarm"); return
+		if not await CarDoor.get_in(w, c, {zone = .19 + G.lvl("driving") * .0025 + Perk.p("dr_wire", .05), lock = inf.lock}): UI.toast("The alarm's going.", UI.CORAL); w.crime("Attempted vehicle theft", .8, 30); Au.play("alarm"); return
 		w.crime("Vehicle theft", 1.4, 22); G.add_xp("driving", 20); return
 	else: w.crime("Carjacking", 2.4, 34); w.panic(c.global_position, 20)
 	c.owned = c == w.my_car; await CarDoor.get_in(w, c); G.add_xp("driving", 20)
@@ -538,8 +539,8 @@ func holdup(k: String) -> void:
 	if not await UI.yes("Hold-up", "Fear opens the till. Too little and they hit the alarm, too much and they freeze. The police WILL come.", "HANDS UP", "BACK OUT", UI.CORAL): return
 	G.s.flags["h_" + uid] = G.s.day
 	if w.inside.people.size() > 0: for p in w.inside.people: p.play("handsup")
-	await UI.splash("Nobody move", "Till. Bag. Now.", UI.CORAL, 1.0); var sc := await Mini.play("till", {secs = 9.0 + G.lvl("holdups") * .05, zone = .24 + G.lvl("holdups") * .002}); var base: float = hd[1]
-	G.earn(snappedf(base * (.2 + sc * 1.1), 1), true); G.s.stats.holdups += 1; G.add_xp("holdups", 90 + base * .10); G.commit("Armed robbery", hd[2]); await w.go_out(); UI.pad.tip("RUN. Lose them, then lie low.", 5); w.hunt.eta = 2.0
+	await UI.splash("Nobody move", "Till. Bag. Now.", UI.CORAL, 1.0); var sc := await Mini.play("till", {secs = 9.0 + G.lvl("holdups") * .05 + Perk.p("ho_time", 3.0), zone = .24 + G.lvl("holdups") * .002 + Perk.p("ho_nerve", .05)}); var base: float = hd[1] * Perk.w("ho_safe", 1.15)
+	G.earn(snappedf(base * (.2 + sc * 1.1), 1), true); G.s.stats.holdups += 1; G.add_xp("holdups", 90 + base * .10); G.commit("Armed robbery", hd[2]); await w.go_out(); UI.pad.tip("RUN. Lose them, then lie low.", 5); w.hunt.eta = 2.0 + Perk.p("ho_gone", 4.0)
 
 # ---------------------------------------------------------------- court and prison
 func court() -> void:
@@ -553,9 +554,9 @@ func court() -> void:
 	var k := .75
 	if i == v.names.size() + 1:
 		var sc := await Mini.play("quiz", {cat = "law", n = 5, time = 10})
-		if sc >= clampf(1.05 - G.lvl("law") * .008, .4, 1.0): await UI.splash("Not guilty", "The jury took eleven minutes.", UI.ACID, 2.2); G.add_xp("law", 260); G.charges.clear(); await _release("You walk out into the rain a free person."); return
+		if sc >= clampf(1.05 - G.lvl("law") * .008 - Perk.p("la_doubt", .2), .4, 1.0): await UI.splash("Not guilty", "The jury took eleven minutes.", UI.ACID, 2.2); G.add_xp("law", 260); G.charges.clear(); await _release("You walk out into the rain a free person."); return
 		k = 1.33; G.add_xp("law", 60)
-	v.days = int(v.days * k); v.fine = snappedf(v.fine * k, 1); var lost := G.jail(v)
+	k *= Perk.w("la_mit", .88); v.days = int(v.days * k); v.fine = snappedf(v.fine * k, 1); var lost := G.jail(v)
 	if v.days <= 0: await UI.splash("Community order", "And a fine. And a stern look.", Color("3f7bff"), 2.0); await _lost(lost); await _release(""); return
 	await UI.splash("%d days" % v.days, "\"Take them down.\"", UI.NAVY.lightened(.15), 2.4); await _lost(lost); await UI.close_wipe(); await UI.open_wipe(); var left: int = v.days; var wk := 1
 	while left > 0:

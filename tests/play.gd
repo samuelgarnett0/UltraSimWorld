@@ -2387,3 +2387,17 @@ func t_gossip() -> void: # news waits behind anything that fills the screen, and
 	await street(); for q in UI.toast_box.get_children(): q.free()
 	UI.auto = []; var m := SkillSheet.new(); m.set_meta("covers", true); UI._open(m); UI.news("One"); ok(UI.toast_box.get_child_count() == 0 and UI.waiting.size() == 1, "gossip: waits for a full screen"); UI._close(m); await wait(.1); ok(UI.toast_box.get_child_count() == 1 and not UI.hush, "gossip: then says so")
 	UI.news("Two"); ok(UI.toast_box.get_child_count() == 2, "gossip: and carries on afterwards"); var s := Store.open("Shop", "", UI.TEAL); s._ready_now(); await wait(.2); ok(UI.hush, "gossip: quiet in a shop"); s.shut(); await wait(.5); ok(not UI.hush, "gossip: back in the street")
+func t_perks() -> void: # every skill has a tree, every ability is asked for somewhere, and they do what they say
+	await street(); var ids := {}; var src := ""; var dirs := ["res://src"]; while not dirs.is_empty():
+		var d: String = dirs.pop_back(); for q in DirAccess.get_directories_at(d): dirs.append(d + "/" + q)
+		for q in DirAccess.get_files_at(d): if q.ends_with(".gd") and q != "perk.gd": src += FileAccess.get_file_as_string(d + "/" + q)
+	for k in DB.SKILLS: ok(Perk.T.has(k) and Perk.T[k].size() == 2, "perks: a tree for " + k)
+	for k in Perk.T: for a in Perk.T[k]: for i in [1, 2]: var q: Array = a[i]; ok(not ids.has(q[0]) and src.contains('"%s"' % q[0]) and not (q[2] as String).ends_with("."), "perks: %s does something" % q[0]); ids[q[0]] = 1
+	G.s.perks = []; G.s.xp.golf = 0.0; ok(Perk.points("golf") == 0 and not Perk.take("golf", 0, 1), "perks: nothing at level 1"); G.s.xp.golf = G.xp_for(15); ok(Perk.points("golf") == 2 and not Perk.take("golf", 0, 2), "perks: the first before the second"); ok(Perk.take("golf", 0, 1) and Perk.take("golf", 0, 2) and Perk.points("golf") == 0 and not Perk.take("golf", 1, 1), "perks: two points, two abilities", G.s.perks)
+	var v := func(id: String, f: Callable) -> Array: G.s.perks = []; var a = f.call(); G.s.perks = [id]; var b = f.call(); G.s.perks = []; return [a, b]
+	var n: Array = v.call("ch_haggle", func(): return G.haggle(100.0)); ok(n[1] < n[0], "perks: haggling", n); n = v.call("bg_fence", func(): G.s.loot = {phone = 2}; return Goods.worth("phone", .5)); ok(n[1] > n[0], "perks: the fence", n)
+	n = v.call("de_price", func(): return w.acts._sell("weed" if DB.DRUGS.has("weed") else DB.DRUGS.keys()[0])); ok(n[1] >= n[0], "perks: a better price", n); n = v.call("bu_deal", func(): return G.biz_price("van")); ok(n[1] < n[0], "perks: a cheaper van", n)
+	n = v.call("ac_photo", func(): G.s.xp.law = 0.0; G.add_xp("law", 1000.0); return G.s.xp.law); ok(n[1] > n[0], "perks: learns faster", n); pass
+	n = v.call("la_minor", func(): G.charges.clear(); G.commit("Test", 1.0); return G.charges[-1][1]); ok(n[1] < n[0], "perks: hardly an offence", n); w.clear_heat()
+	UI.auto = []; var s := SkillSheet.new(); UI._open(s); await wait(.1); G.s.xp.golf = G.xp_for(6); s.on = s.ks.find("golf"); var tap := func(r: Rect2): var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = r.get_center(); s._gui_input(e)
+	tap.call(s._node(1, 1)); ok(s._can(), "perks: tap one"); tap.call(s._learn()); ok(Perk.on("go_putt"), "perks: and learn it", G.s.perks); tap.call(s._node(1, 2)); ok(not s._can(), "perks: the next one waits"); UI._close(s)

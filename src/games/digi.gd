@@ -239,7 +239,7 @@ func _quiz() -> void:
 	qn = 0; pot = 0.0; skip_ = true; half_ = true; asked = []
 	while qn < 10:
 		var pile: Array = Trivia.Q[mini(2, qn / 3) if qn < 9 else 2].filter(func(z): return not z[0] in asked); q = pile[s.R.randi() % pile.size()]; asked.append(q[0]); opts = [1, 2, 3, 4]; for i in range(3, 0, -1): var j := s.R.randi() % (i + 1); var t = opts[i]; opts[i] = opts[j]; opts[j] = t
-		gone_ = []; right_ = -1; guess = -1; answer_ = ""; clock_q = 12.0 + G.lvl("academics") * .05; mode = "ask"; msg = "QUESTION %d" % (qn + 1); _lights(); var last := 13
+		gone_ = []; right_ = -1; guess = -1; answer_ = ""; clock_q = 12.0 + Perk.p("ac_quiz", 5.0) + G.lvl("academics") * .05; mode = "ask"; msg = "QUESTION %d" % (qn + 1); _lights(); var last := 13
 		while answer_ == "" and clock_q > 0.0:
 			if gone or not is_inside_tree(): return
 			await get_tree().process_frame; if info: continue

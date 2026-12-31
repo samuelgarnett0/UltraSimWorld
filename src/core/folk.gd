@@ -101,7 +101,7 @@ static func relative(id: String) -> String: ## mentions somebody in their life, 
 	var o := fresh(sx, "retired" if t[0] in ["mum", "aunt"] else (KINDS.keys().filter(func(k): return k != "retired")).pick_random(), (p.name as String).split(" ")[-1] if t[0] in ["sister", "mum", "wife", "aunt"] else ""); K()[oid] = o; o.id = oid
 	p.kin[oid] = tie; o.kin[id] = (BACK[tie][1 - int(p.sex)] if BACK.has(tie) else tie); return "%s, my %s" % [(o.name as String).split(" ")[0], tie]
 static func like(p: Dictionary, pts: float) -> void:
-	var a := rank(p); p.rel = clampf(p.rel + pts * ((1.0 + G.lvl("charisma") * .01) * Feats.with("friend", 1.15) if pts > 0 else 1.0), -100, 100); var b := rank(p); var f: String = (p.name as String).split(" ")[0]
+	var a := rank(p); p.rel = clampf(p.rel + pts * ((1.0 + G.lvl("charisma") * .01) * Feats.with("friend", 1.15) * Perk.w("ch_warm", 1.15) if pts > 0 else 1.0), -100, 100); var b := rank(p); var f: String = (p.name as String).split(" ")[0]
 	if not p.get("named", false) and p.last < 0 and not p.num: f = "They"
 	if absf(pts) >= 5.0: UI.toast("%s %s" % [f, "liked that" if pts >= 6 else ("smiled" if pts > 0 else "didn't like that")], UI.TEAL if pts > 0 else UI.CORAL)
 	if a != b and p.rel >= 5: UI.toast("%s is now: %s" % [f, b], col(p))
@@ -173,7 +173,7 @@ static func chat(q, w: World) -> String: ## q is somebody in the street, or the 
 			"kin": used["kin"] = 1; hello = Gab.kinfolk(p); o.feel = "smile"; like(p, 2.0)
 			"name": p.named = true; o.feel = "smile"; pat += .5; like(p, 3); hello = "%s. Nice to meet you. I'm %s. %s." % [G.s.name, p.name if cast else f, (kd.job as String) if randf() < .8 or cast else "Lived here years"]
 			"num":
-				if p.rel >= 8 and randf() < .65 + G.lvl("charisma") * .01 + p.rel * .006: p.num = true; hello = SmallTalk.pick(["Go on, then. Text me.", "Here. Put it in yourself, I can never find the button.", "It ends in four sevens. You'll remember that.", "I don't always pick up. Keep trying.", "Ring it now, so I've got yours.", "There you go. No calls before nine."], "numb"); UI.toast("%s added to your contacts" % f, UI.ACID); Au.play("good")
+				if p.rel >= 8 and randf() < .65 + Perk.p("ch_number", .2) + G.lvl("charisma") * .01 + p.rel * .006: p.num = true; hello = SmallTalk.pick(["Go on, then. Text me.", "Here. Put it in yourself, I can never find the button.", "It ends in four sevens. You'll remember that.", "I don't always pick up. Keep trying.", "Ring it now, so I've got yours.", "There you go. No calls before nine."], "numb"); UI.toast("%s added to your contacts" % f, UI.ACID); Au.play("good")
 				else: hello = "Maybe when I know you a bit better."
 			"flirt":
 				if randf() < .35 + p.rel * .008 + G.lvl("charisma") * .012: like(p, 8); p.ro = maxi(int(p.ro), 1 if p.rel >= 20 else 0); hello = ["Are you always this smooth?", "Oh, stop it. No, actually, carry on.", "You're trouble. I can tell."].pick_random()
