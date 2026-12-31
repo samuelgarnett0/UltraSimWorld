@@ -108,6 +108,7 @@ static func esp(z: float) -> float: return 180.0 + 0.00035 * (z + 60.0) * (z + 6
 
 func street_at(p: Vector3) -> String: ## name of the road you are on or nearest to
 	if Bend.live: p = Bend.un(p)
+	var cl := Closes.name_at(p); if cl != "": return cl
 	var best := "The Beach" if p.x > esp(p.z) + 9 and p.z < 155 else "The Esplanade"; var bd := absf(p.x - esp(p.z)); if p.z > 340.0: return Portland.street_at(p)
 	if best == "The Beach": return best
 	if p.z < 160:
@@ -124,7 +125,7 @@ const PADW := 3.3
 const MOUTHS := [Rect2(-107.8, -122.4, 5.6, 7.4), Rect2(-107.8, -72.4, 5.6, 7.4), Rect2(-97.6, -161.6, 5.6, 7.4), Rect2(-253.7, -237.4, 7.4, 5.6), Rect2(-207.8, -15.0, 5.6, 7.4), Rect2(-207.8, 27.6, 5.6, 7.4), Rect2(-22.6, 142.2, 6.0, 5.6)]
 static func mouth(p: Vector3) -> bool:
 	for m: Rect2 in MOUTHS: if m.has_point(Vector2(p.x, p.z)): return true
-	return false
+	return Closes.mouth(p)
 const ALLEY := [91.0, 93.6, 40.0] # Swan Yard, beside the pub: z from, z to, x where it ends
 
 static func on_road(x: float, z: float) -> bool:
@@ -136,6 +137,7 @@ static func _on_road(x: float, z: float) -> bool:
 	if z < 155.0 and z > -345.0:
 		if absf(x - esp(z)) < HW: return true
 		if x < esp(z) and x > -305.0:
+			if Closes.green(x, z): return false
 			var kz := 99.0; var kx2 := 99.0
 			for r in 6: kz = minf(kz, absf(z - ZS[r]))
 			for r in 5: kx2 = minf(kx2, absf(x - XS[r]))
@@ -186,11 +188,11 @@ func c(p: Vector3) -> Dictionary:
 	return ch[k]
 
 func build() -> void:
-	Touch.wipe(); Clatter.wipe(); rng.seed = 1953; r2.seed = 77; Bend.open(); MK.stands.clear(); MK.rise = NAN; Hill.make(); MK.laying = true
+	Touch.wipe(); Clatter.wipe(); rng.seed = 1953; r2.seed = 77; Bend.open(); Closes.open(); MK.stands.clear(); MK.rise = NAN; Hill.make(); MK.laying = true
 	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
-	_roads(); _blocks(); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); _floors()
+	_roads(); _blocks(); Closes.stops_(self); Closes.minis(self); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); _floors()
 	for b in JSON.parse_string(FileAccess.get_file_as_string("res://assets/town/firm.json")): col_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5])) # odds and ends found by tools/art/solidcheck.py
 	for k in ch:
 		var e: Dictionary = ch[k]
@@ -234,7 +236,7 @@ func _raise() -> void:
 	_streets(); Bend.live = true
 ## The same roads as on paper, in lengths short enough to follow every curve
 var grid := [] # the crossings on paper, for whoever still lays things out along a street
-var gadj := []; var gtadj := []; var _mid := {}
+var gadj := []; var gtadj := []; var _mid := {}; var fork := PackedByteArray() # is it a junction, or only a bend?
 func _streets() -> void:
 	grid = nodes; gadj = adj; gtadj = tadj; nodes = []; adj = []; tadj = []; _mid = {}
 	for p in grid: nodes.append(Hill.lift(Transform3D(Basis(), p)).origin); adj.append([]); tadj.append([])
@@ -248,6 +250,8 @@ func _streets() -> void:
 				adj[l[q]].append(l[q + 1]); adj[l[q + 1]].append(l[q])
 				if gtadj[i].has(j): tadj[l[q]].append(l[q + 1])
 				if gtadj[j].has(i): tadj[l[q + 1]].append(l[q])
+	fork.resize(nodes.size() + 40); for i in nodes.size(): fork[i] = int(adj[i].filter(func(j): return tadj[i].has(j) or tadj[j].has(i)).size() > 2)
+	Closes.link(self)
 func chain(i: int, j: int) -> Array: return _mid.get(Vector2i(i, j), [i, j]) # every node from this crossing to that one
 func col_box(center: Vector3, size: Vector3, rot := 0.0, tilt := 0.0) -> void:
 	if MK.rid < 0 and tilt == 0.0 and center.z < Bend.END + 4.0 or center.z > Bend.END and MK.rid < 0 and tilt == 0.0:
@@ -421,7 +425,7 @@ func _roads() -> void:
 			var b: Vector3 = Vector3(XS[k + 1], 0, ZS[r]) if k < 4 else ex.call(r)
 			var way := _way(k, r, k + 1, r)
 			if way != 0: _single(a, b, way)
-			else: _road(a, b); _link(a, b)
+			else: _road(a, b); _link(a, b, Closes.shut("h", r, k))
 			_kerb_lamps(a, b)
 		for k in 6:
 			var p: Vector3 = Vector3(XS[k], 0, ZS[r]) if k < 5 else ex.call(r)
@@ -430,7 +434,7 @@ func _roads() -> void:
 			elif r < 5 and k < 5:
 				var way := _way(k, r, k, r + 1)
 				if way != 0: _single(p, Vector3(XS[k], 0, ZS[r + 1]), way)
-				else: _road(p, Vector3(XS[k], 0, ZS[r + 1])); _link(p, Vector3(XS[k], 0, ZS[r + 1]))
+				else: _road(p, Vector3(XS[k], 0, ZS[r + 1])); _link(p, Vector3(XS[k], 0, ZS[r + 1]), Closes.shut("v", r, k))
 				_kerb_lamps(p, Vector3(XS[k], 0, ZS[r + 1]))
 	for i in 99: # the curve is laid in straight lengths that never quite meet: one strip of tarmac runs underneath all of it
 		var z0 := -345.0 + i * 5.0; if z0 > 149.0: break
@@ -861,10 +865,12 @@ func front(side: String, rc: Rect2, kind: String, street: String, o := {}) -> vo
 		Street.mesh("shops", "pub"); var cw: float = Street.info[o.corner].w; shopfront(o.corner, a + d * (L0 + cw * .5), out, 1.0, street, {}); L0 += cw; L -= cw; o = o.duplicate(); o.erase("corner")
 	var n := int((L + gap) / (W + gap))
 	if n < 1: return
-	if gap == 0.0: W = L / n
+	var cut := {}; if not o.has("from") and ins == 0.0 and Closes.way_in(self, rc, side) >= 0.0: cut = Closes.split(W, gap, L0, L, Closes.way_in(self, rc, side)); W = cut.W
+	elif gap == 0.0: W = L / n
 	var nm: Array = o.get("names", [])
 	for i in n:
 		var t := L0 + (W + gap) * (i + .5) - gap * .5 + (L - n * (W + gap) + gap) * .5
+		if not cut.is_empty(): t = cut.at[i]
 		var p := a + d * t
 		var q := o.duplicate(); q.street = street; if i == 0 or i == n - 1: q.end = (-1.0 if i == 0 else 1.0) * signf(out_xf(p, out).basis.x.dot(d))
 		if i < nm.size() and nm[i].size() > 0: q.merge(nm[i], true)
@@ -942,6 +948,7 @@ func _blocks() -> void:
 					zz += wd
 			if bk == Vector2i(3, 4): # Swan Yard's cobbles run in from the high street, a step down
 				for q in [[rc.position.x, rc.position.y, rc.end.x, ALLEY[0]], [rc.position.x, ALLEY[1], rc.end.x, rc.end.y], [ALLEY[2], ALLEY[0], rc.end.x, ALLEY[1]]]: gquad(q[0], q[1], q[2], q[3], .012, 4, "8c8984")
+			elif Closes.HOME.has(bk): gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 0, "5f9a4c")
 			elif Backs.MIDDLE.has(bk) and bk != Vector2i(4, 0): gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 4, "8c8984")
 			elif green == "-": pass
 			elif green != "": gquad(rc.position.x, rc.position.y, rc.end.x, rc.end.y, .012, 0, green)
@@ -1000,6 +1007,7 @@ func _street_bits(rc: Rect2) -> void:
 
 ## A bus stop where there isn't one within a short walk, somewhere the bus can pull in: clear of the corners, on a road with traffic.
 func _stop_ok(p: Vector3, out: Vector3) -> bool:
+	for g in Closes.greens: if g.grow(38.0 if g.size.x > g.size.y else 38.0).has_point(Vector2(p.x, p.z)) and (absf(p.z - g.get_center().y) < 8.0 if g.size.x > g.size.y else absf(p.x - g.get_center().x) < 8.0): return false # no buses down there
 	for q in stops: if (q[0] as Vector3).distance_to(p) < 92.0: return false
 	return true
 func _shelter(p: Vector3, out: Vector3) -> void:

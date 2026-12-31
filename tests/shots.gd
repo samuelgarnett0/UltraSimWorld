@@ -1393,7 +1393,7 @@ func s_help(w: World) -> void: ## KEY: list, sell, map, street
 	draw(true)
 
 func s_over(w: World) -> void: # KEY: x,z,height,tilt(deg from straight down),yaw(deg),metres across
-	await street(w); w.live = true; var K := OS.get_environment("KEY").split(","); var c := Vector3(float(K[0]), 0, float(K[1])); var tl := deg_to_rad(float(K[3]) if K.size() > 3 else 0.0); var yw := deg_to_rad(float(K[4]) if K.size() > 4 else 0.0)
+	await street(w); w.live = true; var K := OS.get_environment("KEY").split(","); var c := Bend.at(Vector3(float(K[0]), 0, float(K[1]))); var tl := deg_to_rad(float(K[3]) if K.size() > 3 else 0.0); var yw := deg_to_rad(float(K[4]) if K.size() > 4 else 0.0)
 	w.town.backs.now(c, float(K[5]) if K.size() > 5 else 200.0); UI.hud.visible = false; w.player.visible = false; var d := Vector3(0, cos(tl), sin(tl)).rotated(Vector3.UP, yw); var e := c + d * float(K[2]); w.cam_over = [Transform3D(Basis(), e).looking_at(c, Vector3.FORWARD.rotated(Vector3.UP, yw)), 40.0]; for i in 12: await get_tree().process_frame
 	w.process_mode = Node.PROCESS_MODE_DISABLED; UI.menus.visible = false; UI.hud.visible = false; w.dn.env.fog_enabled = false
 

@@ -65,7 +65,8 @@
 - [x] Town day and night music, city day and night music, looping without a join
 - [x] Casino music: "Sunday at the Grand" (the older tune still plays in the pub and the club)
 - [x] Shop music: "Aisle Four Drift" in everywhere that sells things (not while robbing it)
-- [ ] Restaurant music, then arcade music: tracks coming from the user. Save as assets/audio/eats.ogg and arcade.ogg and add their loop points to Au.ROUND; the rooms already ask for them
+- [x] Restaurant music: "Evening at the Quay"
+- [ ] Tracks coming from the user: arcade, then library/studying, then combat/police. Suggested after that: country roads, sneaking, title theme, motorway/radio, nightclub, pub, home, sad, date, gym/sports. Save as assets/audio/arcade.ogg and add their loop points to Au.ROUND; the rooms already ask for them
 - [ ] LATER, once the city and its casinos are in: ask whether "Sunday at the Grand" is still the right casino music. The user wasn't sure about it (31 Dec)
 - [ ] Town rebuilt to the approved map (docs/town_map.jpg): curved bay, crooked old town, inner harbour, hill estate with cul-de-sacs, roundabouts, footpaths, bigger hills
 - [ ] Motorbikes: moped, scooter, road bike. Buy, steal, ride, and see others riding

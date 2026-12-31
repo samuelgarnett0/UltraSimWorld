@@ -7,7 +7,7 @@ const NEAR := 88.0
 const GRASS := ["5f9a4c", "6a9d50", "578f49", "73a25a", "7f9a5a"]
 const DEEP := {terr = 9.0, semi = 11.5, cott = 7.5, villa = 13.0}
 ## what fills the middle of each block, by column and row
-const MIDDLE := {Vector2i(0, 10): "allot", Vector2i(1, 10): "garages", Vector2i(1, 11): "church", Vector2i(1, 0): "cage", Vector2i(2, 0): "allot", Vector2i(3, 0): "green", Vector2i(4, 0): "church", Vector2i(0, 1): "works", Vector2i(1, 1): "play", Vector2i(3, 1): "scout", Vector2i(4, 1): "courts", Vector2i(0, 2): "allot", Vector2i(1, 2): "works", Vector2i(2, 2): "skate", Vector2i(3, 2): "market", Vector2i(4, 2): "garages", Vector2i(0, 3): "cars", Vector2i(2, 3): "cars", Vector2i(3, 3): "square", Vector2i(4, 3): "orchard", Vector2i(0, 4): "green", Vector2i(1, 4): "garages", Vector2i(2, 4): "delivery", Vector2i(3, 4): "beer", Vector2i(4, 4): "play", Vector2i(1, 9): "orchard", Vector2i(2, 9): "boats", Vector2i(3, 9): "allot"}
+const MIDDLE := {Vector2i(0, 10): "allot", Vector2i(1, 10): "garages", Vector2i(1, 11): "church", Vector2i(1, 0): "cage", Vector2i(2, 0): "close", Vector2i(3, 0): "close", Vector2i(4, 0): "church", Vector2i(0, 1): "works", Vector2i(1, 1): "play", Vector2i(3, 1): "scout", Vector2i(4, 1): "courts", Vector2i(0, 2): "close", Vector2i(1, 2): "works", Vector2i(2, 2): "skate", Vector2i(3, 2): "market", Vector2i(4, 2): "garages", Vector2i(0, 3): "cars", Vector2i(2, 3): "cars", Vector2i(3, 3): "square", Vector2i(4, 3): "orchard", Vector2i(0, 4): "close", Vector2i(1, 4): "close", Vector2i(2, 4): "delivery", Vector2i(3, 4): "beer", Vector2i(4, 4): "play", Vector2i(1, 9): "orchard", Vector2i(2, 9): "boats", Vector2i(3, 9): "allot"}
 var T: Town
 var r := RandomNumberGenerator.new()
 var cells := {}
@@ -139,29 +139,32 @@ func _block(bk: Vector2i, rc: Rect2) -> void:
 	var mine := []; var reach := {n = 0.0, s = 0.0, w = 0.0, e = 0.0}
 	for b in T.buildings: if rc.grow(1.0).has_point(Vector2(b.pos.x, b.pos.z)) and b.kind in DEEP: mine.append(b)
 	if bk == Vector2i(4, 0): occ.append(Rect2(rc.position.x + 23, rc.end.y - 39, 52, 39))
+	var cl: bool = Closes.HOME.has(bk); var ally := 1.2 if cl else 3.2; if cl: var e: Vector3 = Closes.at[bk]; var up: bool = Closes.HOME[bk].side == "n"; occ.append(Rect2(e.x - 4.0, e.z if up else e.z - 30.0, 8.0, 30.0))
 	var dep := {n = 10.7, s = 10.7, w = 10.7, e = 10.7}
 	for b in mine: var f := _foot(b); var s := _side(b.out); dep[s] = maxf(dep[s], {n = f.end.y - rc.position.y, s = rc.end.y - f.position.y, w = f.end.x - rc.position.x, e = rc.end.x - f.position.x}[s])
 	for c: Array in [["w", "n", 0, 0], ["e", "n", 1, 0], ["w", "s", 0, 1], ["e", "s", 1, 1]]: # corner courts stay open
 		var q := Rect2((rc.position.x + dep[c[0]]) if c[2] == 0 else rc.end.x - dep[c[0]] - 8.0, (rc.position.y + dep[c[1]]) if c[3] == 0 else rc.end.y - dep[c[1]] - 8.0, 8, 8)
+		if cl: continue
 		occ.append(q); _court(q)
 	for pass_ in 2:
-		for b in mine: if (_side(b.out) in "ns") == (pass_ == 0): _behind(b, DEEP[b.kind])
+		for b in mine: if (_side(b.out) in "ns") == (pass_ == 0): _behind(b, minf(DEEP[b.kind], 5.4) if cl else DEEP[b.kind])
 	var R := rc.grow_individual(-dep.w - 1.0, -dep.n - 1.0, -dep.e - 1.0, -dep.s - 1.0); if bk.x == 4: R.end.x = rc.end.x - 14.0
 	for b in mine:
 		if not b.has("yard"): continue
 		var y: Rect2 = b.yard
 		match _side(b.out):
-			"n": R = R.grow_individual(0, minf(0, R.position.y - y.end.y - 3.2), 0, 0)
-			"s": R = R.grow_individual(0, 0, 0, minf(0, y.position.y - 3.2 - R.end.y))
-			"w": R = R.grow_individual(minf(0, R.position.x - y.end.x - 3.2), 0, 0, 0)
-			"e": R = R.grow_individual(0, 0, minf(0, y.position.x - 3.2 - R.end.x), 0)
+			"n": R = R.grow_individual(0, minf(0, R.position.y - y.end.y - ally), 0, 0)
+			"s": R = R.grow_individual(0, 0, 0, minf(0, y.position.y - ally - R.end.y))
+			"w": R = R.grow_individual(minf(0, R.position.x - y.end.x - ally), 0, 0, 0)
+			"e": R = R.grow_individual(0, 0, minf(0, y.position.x - ally - R.end.x), 0)
 	for o in _bigs(rc): # keep clear of the big buildings
 		if o.grow(3.0).intersects(R):
 			var g: Rect2 = o.grow(3.0); var best := Rect2(); for q: Rect2 in [Rect2(R.position, Vector2(R.size.x, g.position.y - R.position.y)), Rect2(R.position.x, g.end.y, R.size.x, R.end.y - g.end.y), Rect2(R.position, Vector2(g.position.x - R.position.x, R.size.y)), Rect2(g.end.x, R.position.y, R.end.x - g.end.x, R.size.y)]: if q.size.x > 0 and q.size.y > 0 and q.get_area() > best.get_area(): best = q
 			R = best
 	if bk == Vector2i(4, 0): R = Rect2(rc.position.x + 24, rc.end.y - 38, 50, 38)
 	mids[bk] = R
-	if R.size.x > 8.0 and R.size.y > 8.0: call("m_" + MIDDLE[bk], R); occ.append(R)
+	if cl: Closes.lay(self, bk, R)
+	elif R.size.x > 8.0 and R.size.y > 8.0: call("m_" + MIDDLE[bk], R); occ.append(R)
 	for i in 14: # bins, bags and cats down the alley
 		var p := inside(rc.grow(-15.0)); if clear(Rect2(p.x - .7, p.z - .7, 1.4, 1.4)): _bit(p)
 

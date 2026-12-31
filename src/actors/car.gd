@@ -135,7 +135,7 @@ func _plan(from: Vector3) -> void: ## from here to the end of this road, round t
 		var r := (B + l2) - (B + l1); var X := B + l1 + d1 * ((r.x * d2.z - r.z * d2.x) / turn); var R := minf(6.0 if turn < 0.0 else 8.0, maxf(1.2, (X - from).dot(d1) - .6)); P.append(X - d1 * R); n0 = 1
 		for q in range(1, 11): var u := q / 10.0; P.append((X - d1 * R).lerp(X, u).lerp(X.lerp(X + d2 * R, u), u))
 	var n1 := P.size() - 1; P.append(P[n1] + d2 * 24.0); trk = P; tcum = PackedFloat32Array([0.0]); for q in range(1, P.size()): tcum.append(tcum[-1] + P[q].distance_to(P[q - 1]))
-	bend = [tcum[n0], tcum[n1]]; own = town.adj[node_b].size() < 3; queue = 0.0
+	bend = [tcum[n0], tcum[n1]]; own = town.fork[node_b] == 0; queue = 0.0
 func _pt(x: float) -> Vector3:
 	if trk.size() < 2: return global_position
 	x = clampf(x, 0.0, tcum[-1]); var i := clampi(tcum.bsearch(x), 1, trk.size() - 1); return trk[i - 1].lerp(trk[i], (x - tcum[i - 1]) / maxf(.001, tcum[i] - tcum[i - 1]))
@@ -161,7 +161,7 @@ func _scan(bl: Array, from: float, to: float, sh: float, slack := .10) -> Array:
 		s += 1.2
 	return [99.0, 0.0, null]
 func _claim() -> bool: # one road at a time through a junction, or two cars passing straight across from each other
-	if town.adj[node_b].size() < 3: return true # only a bend in the road
+	if town.fork[node_b] == 0: return true # only a bend in the road
 	var l: Array = claims.get_or_add(node_b, []); for i in range(l.size() - 1, -1, -1): if not is_instance_valid(l[i]) or l[i].mode != "traffic" or (l[i].node_b != node_b and l[i].out_of != node_b): l.remove_at(i)
 	for q: Car in l: if q != self and (q.out_of == node_b or q.node_a != node_a) and not (q.out_of != node_b and absf(turn) < .12 and absf(q.turn) < .12 and q.node_a == node_c) and queue < 9.0: return false
 	if not l.has(self): l.append(self)
@@ -169,7 +169,7 @@ func _claim() -> bool: # one road at a time through a junction, or two cars pass
 func idle_thing(o) -> bool: return is_instance_valid(o) and (o is Car and (o.mode == "parked" or o.shaken > 0.0 or (o.mode == "player" and absf(o.speed) < .3)) or not o is Car and o.get_meta("v", 0.0) == 0.0)
 
 func traffic_step(dt: float, blockers: Array) -> void:
-	var hl: float = spec[0] * .5; look_t -= dt; var curve: bool = town.adj[node_b].size() < 3 # a bend, not a junction
+	var hl: float = spec[0] * .5; look_t -= dt; var curve: bool = town.fork[node_b] == 0 # a bend, not a junction
 	if look_t <= 0.0:
 		var every := .10 if near else .25; look_t = every; var q := _scan(blockers, ts + hl * .7, ts + hl + 6.0 + speed * 2.4, side_to, .10 if side_to == 0.0 else -.05); gap = maxf(0.0, q[0]); lead = q[1]; ahead = q[2]
 		if side_to > 0.0 and _scan(blockers, ts - hl - 1.5, ts + hl + 7.0, 0.0)[2] == null: side_to = 0.0 # past it: back to our own side
