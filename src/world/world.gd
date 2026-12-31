@@ -115,7 +115,7 @@ func _sim(frame: float) -> void:
 		if inside: hunt.indoors(dt)
 		if inside and not blocked() and inside.at_door(player.position - IN, player.velocity) and UI.pad.move.length() > .3: acts.run("exit", null)
 		if blocked(): break
-	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07; _context(); Haul.tick(self)
+	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07 if UI.pad.move != Vector2.ZERO or player.car or inside else .10; _context(); Haul.tick(self)
 	_buttons()
 func _process(dt: float) -> void:
 	if not live: return
@@ -151,7 +151,7 @@ func _camera(dt: float) -> void:
 		look_away()
 	Human.lens = Vector3.INF if cam_over != null or cam_hard.is_valid() else cam.global_position
 	if cam_hard.is_valid(): var c: Array = cam_hard.call(); if c.size() == 2: cam.global_transform = c[0]; cam.fov = c[1]; return
-	if cam_over != null: cam.global_transform = cam.global_transform.interpolate_with(cam_over[0], 1.0 - exp(-dt * 9)); cam.fov = lerpf(cam.fov, cam_over[1], dt * 9); return
+	if cam_over != null: cam.global_transform = cam.global_transform.interpolate_with(cam_over[0], 1.0 - exp(-dt * 9)); cam.fov = lerpf(cam.fov, cam_over[1], minf(1.0, dt * 9)); return
 	var foc: Vector3; var want: float
 	if player.car:
 		foc = player.car.global_position + Vector3(0, 1.5, 0); want = 6.4 + absf(player.car.speed) * .07
@@ -216,7 +216,10 @@ func _crowd(dt: float, calm := false) -> void:
 		var slow := d > 20.0 # further off, limbs are worked out every second or third frame, and not at all behind your back
 		if slow != p.slow: p.slow = slow; ap.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL if slow else AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 		if slow and ap.active: p.owed += dt; if (Engine.get_process_frames() + i) % (2 if d < 38.0 else 3) == 0: if on_screen(p.global_position): ap.advance(p.owed); p.owed = 0.0
-		if p.visible and (not calm or p.state in ["walk", "chat", "spot", "static"]): p.tick(dt)
+		if p.visible and (not calm or p.state in ["walk", "chat", "spot", "static"]):
+			p.late += dt # somebody going quietly about their day, far off or behind you, thinks every second or third frame, for all the time gone by
+			if d > 24.0 and p.late < .09 and p.lead == null and not p.together and p.state in ["walk", "spot", "static"] and (Engine.get_process_frames() + i) % (2 if on_screen(p.global_position) else 3) != 0: continue
+			var gone := p.late; p.late = 0.0; p.tick(gone)
 	if not calm: for c in cops: if c.visible: c.tick(dt)
 	life.tick(dt, true); dazza.tick(dt); dazza.visible = dazza.global_position.distance_to(pp) < 90
 func _place_ped(p: Ped, on := true, fresh := false) -> void:

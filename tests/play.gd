@@ -1824,8 +1824,9 @@ func t_target() -> void: # tap a door or a person from afar, press INTERACT, and
 	var q: Ped = w.peds[4]; var put := func(d: float) -> void: w.place(P.pos + P.out * 9.0); w.cam_yaw = atan2(P.out.x, P.out.z); w.aim.clear(); await wait(.2); q.reset(); q.state = "static"; q.visible = true; q.global_position = w.player.global_position + Vector3(-sin(w.cam_yaw), 0, -cos(w.cam_yaw)) * d; await wait(.3)
 	await put.call(5.0); await _poke(see.call(q.global_position + Vector3(0, 1.2, 0))); await wait(.2); ok(w.aim.on == q, "a tap picks a person", w.aim.on); UI.heard = []; UI.auto = range(60).map(func(_i): return -1); c = use.call(); ok(c != null, "INTERACT is there for a person")
 	if c != null: await _poke(c); await wait(4.0); await idle(); ok(UI.heard.size() > 0, "walks over and talks")
+	for x in w.peds: if x != q: w._place_ped(x, false) # an empty pavement but for him
 	await put.call(2.2); w.aim.clear(); await wait(.2); c = use.call(); ok(c != null, "INTERACT is there with nobody chosen", w.aim.hint)
-	if c != null: await _poke(c); await wait(.2); ok(w.aim.on == q, "it picks whoever is nearest", [w.aim.on, w.aim.hint, w.ctx_acts.map(func(x): return x[1]), w.inside != null, UI.depth, w.busyact])
+	if c != null: await _poke(c); await wait(.2); ok(w.aim.on == q, "it picks whoever is nearest", [w.peds.filter(func(x): return x.visible and x.global_position.distance_to(w.player.global_position) < 6.0).map(func(x): return [x == q, x == w.aim.on, snappedf(x.global_position.distance_to(w.player.global_position), .01), x.state, x.cast]), w.life.folk.has(w.aim.on), w.aim.on.global_position.distance_to(w.player.global_position), w.aim.on, w.aim.hint, w.ctx_acts.map(func(x): return x[1]), w.inside != null, UI.depth, w.busyact])
 	G.settings.autoaim = true; w.aim.clear(); await wait(.4); ok(w.aim.on == q, "AUTO picks them without a tap", w.aim.on); UI.heard = []; UI.auto = range(60).map(func(_i): return -1); c = use.call()
 	if c != null: await _poke(c); await wait(2.0); await idle(); ok(UI.heard.size() > 0, "one press talks")
 	w.place(P.pos + P.out * 20.0); await wait(.4); ok(w.aim.on == null, "and lets go when he walks on", w.aim.on); G.settings.autoaim = false; UI.auto = []; UI.heard = null
@@ -2946,3 +2947,36 @@ func t_charger() -> void:
 	G.s.batt = 5.0; await w.acts._do("sleep:bed_mat", null); await act("dosleep", null, [0]); ok(G.s.batt > 99.9, "so does a night", G.s.batt)
 	G.s.batt = 30.0; Bills.util().e = -9.0; await act("charger", q[0]); ok(not G.s.get("plug", false) and G.s.batt <= 30.0, "nothing without electric"); G.s.batt = 30.0; await w.acts._do("sleep:bed_mat", null); await act("dosleep", null, [2]); ok(G.s.batt <= 30.0, "nor asleep", G.s.batt)
 	Bills.util().e = 9.0; await act("charger", q[0], [0]); await w.go_out(); G.advance(10.0); ok(not G.s.plug, "goes out with him")
+
+## Where a frame of the town's own work goes, stood in the street and at the wheel of nothing
+func t_cost() -> void:
+	Engine.time_scale = 1.0; await street(); await wait(4.0); w.place(Bend.at(Vector3(0, 0, 20))); await wait(2.0); var o := w.outside_pos(); var d := .0167
+	var pr := {"player": func(): w.player.tick(d, Vector2.ZERO, 0.0), "aim": func(): w.aim.tick(), "peds": func(): for q in w.peds: if q.visible: q.tick(d), "crowd": func(): w._crowd(d), "life": func(): w.life.tick(d, true), "traffic": func(): w._traffic(d), "police": func(): w._police(d), "hazards": func(): w._hazards(d), "context/4": func(): w._context(), "camera": func(): w._camera(d), "follow": func(): w.dn.follow(d, G.h(), o), "hours/60": func(): Hours.turn(w.town),
+		"backs": func(): w.town.backs.tick(d, o), "land": func(): w.town.land.tick(d, o), "parking": func(): w.parking.tick(d, o), "boot": func(): w.boot.tick(d, o), "dealers": func(): Dealers.tick(w, d), "chained": func(): w.chained.tick(d, o), "trains": func(): w.trains.tick(d, o), "rail": func(): w.rail.tick(d, o), "buses": func(): w.buses.tick(d, o), "cabs": func(): w.cabs.tick(d, o), "fixer": func(): w.fixer.tick(o), "dates": func(): w.dates.tick(d); w.dates.beside(d), "tales": func(): w.tales.tick(d); w.tales.clock(d),
+		"gulls": func(): w.gulls.fly(d, o, true, Vector3.FORWARD), "birds": func(): w.birds.tick(d, true), "herds": func(): w.herds.tick(d, true), "drift": func(): w.drift.tick(d, true), "audio": func(): Au.scene(w), "map": func(): TownMap.mark(w.player.global_position, 46.0), "ALL": func(): w._process(d)}
+	var out := []
+	for k in pr:
+		var u := Time.get_ticks_usec(); for i in 80: pr[k].call()
+		out.append([snappedf((Time.get_ticks_usec() - u) / 80000.0, .001), k]); await get_tree().process_frame
+	out.sort_custom(func(a, b): return a[0] > b[0]); print("LOG cost ", out); ok(true, "measured")
+
+## Does anything on the road ever turn on the spot, face backwards along its own path or jump? Every car, cab and patrol car near him, for a while, in three places
+func t_spin() -> void:
+	Engine.time_scale = 1.0; await street(); var bad := {}; var seen := {}; var last := {}
+	for z in [Vector3(0, 0, 20), Vector3(-100, 0, -40), Vector3(0, 0, 200)]:
+		w.place(Bend.at(z)); last.clear(); await wait(.6)
+		for i in 720:
+			await get_tree().process_frame
+			for q in w.cars + w.pcars:
+				if not q.visible: last.erase(q); continue
+				var p: Vector3 = q.global_position; var y: float = q.rotation.y; seen[q] = true
+				if last.has(q):
+					var mv: Vector3 = p - last[q][0]; mv.y = 0; var a := absf(angle_difference(last[q][1], y)); var m := mv.length()
+					if m > 6.0: last[q] = [p, y]; continue # put somewhere else, out of sight
+					var why := "" 
+					if a > .05 and a > m * .45 + .02: why = "spun %.2f in %.2f m" % [a, m]
+					elif m > .06 and mv.normalized().dot(-q.global_basis.z) < -.2 and q.speed > 0.0: why = "backwards"
+					elif m > .8: why = "jumped %.1f" % m
+					if why != "": bad[why.get_slice(" ", 0)] = [int(bad.get(why.get_slice(" ", 0), [0])[0]) + 1, why, Vector3i(p), snappedf(q.speed, .1)]
+				last[q] = [p, y]
+	print("LOG road: ", seen.size(), " cars watched, ", bad); ok(seen.size() > 5 and bad.is_empty(), "nothing on the road spins", bad)

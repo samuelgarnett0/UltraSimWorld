@@ -163,6 +163,7 @@ func bill() -> float:
 var shaved := false
 func _paint() -> void:
 	var o := over; var P := _panel(); var e := 1.0 - pow(1.0 - clampf(t * 3.4, 0, 1), 3); var x := size.x - P.size.x * e; var m := UI.margin()
+	if P.size.x * e < 48.0: return # not in yet
 	o.draw_colored_polygon(PackedVector2Array([Vector2(x + 34, 0), Vector2(size.x + 2, 0), Vector2(size.x + 2, size.y), Vector2(x - 6, size.y)]), Color(0, 0, 0, .93)); o.draw_colored_polygon(PackedVector2Array([Vector2(x + 27, 0), Vector2(x + 34, 0), Vector2(x - 6, size.y), Vector2(x - 13, size.y)]), UI.ACID); UI.dots(o, Rect2(x + 60, size.y * .62, P.size.x, size.y * .4), Color(UI.TEAL, .16), 15)
 	var ti := "THE NAIL BAR" if kind == "nails" else ("THE SALON CHAIR" if int(G.s.look.get("sex", 0)) == 1 else "THE BARBER'S CHAIR") if hairdo else ("CHANGING ROOM" if shop else "WARDROBE"); UI.bar(o, Rect2(0, 24, (m + UI.F_TITLE.get_string_size(ti, HORIZONTAL_ALIGNMENT_LEFT, -1, 38).x + 44) * e, 58), Color(0, 0, 0, .97), 1, UI.ACID); UI.ransom(o, ti, Vector2(m, 67), 38, 5, [UI.PAPER], clampf(t * 3.0, 0, 1))
 	if quip_t < 5.0: # what the assistant makes of it

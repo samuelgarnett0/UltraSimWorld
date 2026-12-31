@@ -18,7 +18,7 @@ func take_spot(i: int, p: Vector3, f: Vector3, act: String) -> void:
 	Seat.off(h); if act == "sit" and w and w.town and w.town.backs: _bench(i)
 	if act in ["dig", "water", "harvest", "yoga"]: nerve = minf(nerve, .7)
 # out with somebody: the second of the pair keeps step with the first
-var lead: Ped; var together := false; var slow := false; var owed := 0.0
+var lead: Ped; var together := false; var slow := false; var owed := 0.0; var late := 0.0
 func join() -> void:
 	loop = lead.loop; sgn = lead.sgn; along = lead.along - sgn * .15; lead.side = -.37; side = .37; pace = lead.pace; if look.get("old", false) or lead.look.get("old", false): pace = minf(pace, 1.05); lead.pace = pace
 	if lead.gait == "walk_phone": lead.gait = "walk"

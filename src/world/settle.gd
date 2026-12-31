@@ -79,8 +79,8 @@ static func nod_off(w: World) -> void: ## eyes close, one long breath, and gone
 	if a: a.breath = 1.6
 static func lounge(w: World, dt: float) -> void: ## lying there: still, or propped up a little with the phone and the covers down to his waist
 	var a: Abed = on.abed; var ph := w.player.h.cur == "bedphone"; var g := move_toward(float(on.get("prop", 0.0)), 1.0 if ph else 0.0, dt * 2.6); if g == float(on.get("prop", 0.0)) and on.has("rest"): return
-	if ph and w.player.h.held == null: w.player.h.hold("phone"); on.held = true
-	elif not ph and on.has("held"): on.erase("held"); w.player.h.hold("")
+	if ph and g > .45 and w.player.h.held == null: w.player.h.hold("phone"); on.held = true
+	elif not ph and g < .6 and on.has("held"): on.erase("held"); w.player.h.hold("")
 	if not on.has("rest"): on.rest = a.c.duplicate()
 	on.prop = g; var e := smoothstep(0.0, 1.0, g); var r: Dictionary = on.rest; a.arms = 1.0 - e; a.c.lean = lerpf(r.lean, 85.0, e); a.c.curl = lerpf(r.curl, 9.0, e); a.c.nod = lerpf(r.nod, float(r.nod) + 9.0, e); a.c.turn = lerpf(r.turn, 0.0, e); a.c.tip = lerpf(r.tip, 0.0, e); a.c.over = lerpf(1.0, 0.0, e); a.c.q = lerpf(Abed.COVER, .56, e); a.quilt.set_to(a.c.q)
 static func _bag(p: Player, back: bool) -> void: ## nobody goes to bed with a bag on

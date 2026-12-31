@@ -148,6 +148,7 @@ func _regulars(k: String, l: Array) -> Array:
 func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Array, hang: Array) -> void:
 	var hw := size * .5; plan = Plan.new(); plan.size = size; var R := plan._room(k, Rect2(-hw, size)); R.ext = [true, true, true, true]; plan.rooms = [R]; R.gaps[2].append([-.62, .62]); _floor(R.r, D[1])
 	if robbing: ppl.clear()
+	wins = wins.duplicate(); hang = hang.duplicate() # the back room takes out what is in the way of its door, and the lists the shops are made from are not to be written on
 	var bs := Backroom.site(self, k, fur, points, wins, hang); var bh := []
 	if not bs.is_empty():
 		var B := plan._room("back", bs.r); B.ext = [true, true, false, true]; plan.rooms.append(B); plan._door(0, 1, Plan.N, bs.t, -hw.y); R.ext[0] = false; _floor(B.r, [25, "8d9298", "7c8187"]); var bd := Backroom.dress(k, bs, hash([k, at])); fur.append_array(bd[0]); bh = bd[1]

@@ -98,14 +98,14 @@
 ### Hotfixes 0.0.26 and 0.0.27 (from playing 0.0.25)
 - [x] Force close leaving the flat for work and again on every load: the minimap, coming on for the first time after the phone was charged, tried to draw the whole county 90,000 times over (sent in 0.0.26). Folding: every screen change declared to Android
 - [x] Floor clipping: raised walk, steps and rails at Gull Court; every building level with its own front door (0.0.26)
-- [ ] Bus spins 90 degrees pulling in (check taxis, traffic, police too)
-- [ ] Bed animations redone and judged harshly: mattress and pillow give, duvet drapes, nothing through the bed, both characters, every bed, phone in bed
-- [ ] Phone charging: socket, charger and cable, cardboard box by the bed, says it's charging, works with naps, offers a time jump
-- [ ] Phone heat (heat 3), and the readout showing 0.0 ms
-- [ ] Rain far too loud and a poor sound: real recording, softer under cover, muffled indoors
-- [ ] Only shops have "customers"
-- [ ] "Work starts at" when sleeping must match the rota and opening hours (said so on a Saturday, shop shut)
-- [ ] Rain falling under porches; message cut off at the left edge
+- [x] Bus spins 90 degrees pulling in (check taxis, traffic, police too)
+- [x] Bed animations redone and judged harshly: mattress and pillow give, duvet drapes, nothing through the bed, both characters, every bed, phone in bed
+- [x] Phone charging: socket, charger and cable, cardboard box by the bed, says it's charging, works with naps, offers a time jump
+- [ ] Phone heat (0.0.27 does less when warm; still needs a phone test to know)   (heat 3), and the readout showing 0.0 ms
+- [x] Rain far too loud and a poor sound: real recording, softer under cover, muffled indoors
+- [x] Only shops have "customers"
+- [x] "Work starts at" when sleeping must match the rota and opening hours (said so on a Saturday, shop shut)
+- [x] Rain falling under porches; message cut off at the left edge
 
 ### To go through with the user after the hotfix (ideas, not started)
 - [ ] Coffee shops, energy drinks, caffeine pills; illegal drugs with real benefits, heavy addiction and real side effects; ways of getting clean
