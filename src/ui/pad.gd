@@ -56,7 +56,20 @@ var _k := 1.0
 func fit() -> void:
 	_k = 1.0; if not OS.has_feature("mobile"): return
 	var per := 25.4 / maxf(120.0, DisplayServer.screen_get_dpi()) * DisplayServer.window_get_size().x / maxf(1.0, size.x); _k = clampf(.108 / per, .92, 1.30)
-func buttons() -> Array: # [id, centre, radius, icon, name under it]
+func top() -> Array: ## small ones along the top, in from the phone: what to do next, then the hood and the coat. Always to hand, never in the way
+	var k := maxf(_k, 1.0); var x := size.x - UI.margin() - 24.0 - 25.0 - 27.0 * k; var o := [["missions", Vector2(x, 50), 20 * k, "list", ""]]
+	if mode == "foot": o.append(["coat", Vector2(x - 48.0 * k, 50), 20 * k, "coat", ""]); if Coat.on(): o.append(["hood", Vector2(x - 96.0 * k, 50), 20 * k, "hood", ""])
+	return o
+var jammed := 0.0; var _jp := Vector3.INF; var free_t := 0.0
+func _jam(d: float) -> void: ## pushing and going nowhere: offer a way out
+	free_t -= d; var w: Node = G.world; if w == null or not w.live or w.busyact or w.blocked() or not w.player.visible: jammed = 0.0; return
+	var pp: Vector3 = w.outside_pos() if not w.inside else w.player.global_position; var push := move.length() > .5 if mode == "foot" else held.has("gas") or held.has("brake")
+	if not push or _jp == Vector3.INF or pp.distance_to(_jp) > .45: _jp = pp; jammed = 0.0; return
+	jammed += d; if jammed > 2.2: free_t = 7.0
+func buttons() -> Array: ## everything that can be pressed
+	var o := _main() + top(); if free_t > 0.0: o.append(["free", Vector2(size.x * .5, size.y - 124.0), 27 * _k, "free", "I'M STUCK"])
+	return o
+func _main() -> Array: # [id, centre, radius, icon, name under it]
 	var s := size; var m := UI.margin(); var k := _k; var r := Vector2(s.x - m + 4.0, s.y - 30.0); var o := []; var ph := ["phone", Vector2(s.x - m - 24, 50), 25, "phone", ""]; var w: Node = G.world
 	if mode == "foot":
 		if w and w.inside: return [ph, ["run", r + Vector2(-54, -56) * k, 46 * k, "run", "HURRY"], ["sneak", r + Vector2(-62, -160) * k, 38 * k, "sneak", "CROUCH"]] + _use(r + Vector2(-166, -60) * k)
@@ -182,7 +195,7 @@ func _process(d: float) -> void:
 	pops = pops.filter(func(p): return p.t < 2.6)
 	_rest = _rest + d if move.length() < .1 else 0.0
 	if running and (_rest > .5 or mode != "foot"): running = false; held.erase("run")
-	_needed(d)
+	_needed(d); _jam(d)
 	if map_id >= 0 and map_t >= 0 and t - map_t > .45: map_t = -1.0; radar.zoom()
 	radar.tend(G.world, up("map"), mode, d)
 	if int(t * 2.0) != int((t - d) * 2.0): fit()
@@ -217,7 +230,7 @@ func _draw() -> void:
 		if mt.s != "": _text(UI.F_BOLD, Vector2(mx + mw - 18 - _w(UI.F_BOLD, mt.s, 17), 41), mt.s, 17, UI.PAPER)
 		draw_rect(Rect2(mx + 18, 51, mw - 36, 7), Color(1, 1, 1, .16)); draw_rect(Rect2(mx + 18, 51, (mw - 36) * clampf(mt.v, 0, 1), 7), hu)
 	# right-hand side: money in a shop or as it changes, police interest, and anything that is going wrong
-	var x := s.x - m - 64.0; var ry := 26.0
+	var tp := top(); var x: float = tp[-1][1].x - tp[-1][2] - 16.0; var ry := 26.0
 	e = up("stars")
 	if e > .01:
 		var st := G.stars(); off = (1.0 - e) * 220.0; UI.bar(self, Rect2(x - 150 + off, ry, 158, 32), blk, -1)
@@ -244,7 +257,7 @@ func _draw() -> void:
 	if stick_id >= 0: draw_circle(stick_o, 70, Color(0, 0, 0, .22)); draw_arc(stick_o, 70, 0, TAU, 48, Color(UI.PAPER, .55), 2.5, true); draw_circle(stick_o + (stick_p - stick_o).limit_length(62), 29, Color(0, 0, 0, .60)); draw_arc(stick_o + (stick_p - stick_o).limit_length(62), 29, 0, TAU, 36, UI.PAPER, 2.5, true)
 	var keys := Gamepad.names(mode) if Gamepad.on else {}
 	for b in buttons():
-		var on: bool = held.has(b[0]) or (b[0] == "sneak" and G.world.player.sneaking); var r: float = b[2] * (.94 if on else 1.0); var c: Vector2 = b[1]; draw_circle(c, r, UI.ACID if on else Color(.012, .016, .024, .72), true, -1, true); draw_arc(c, r - 1.0, 0, TAU, 56, UI.PAPER if not on else Color.BLACK, 2.6, true); Icons.put(self, b[3], c - Vector2(0, r * .13), r * .56, Color(.012, .016, .024) if on else UI.PAPER)
+		var on: bool = held.has(b[0]) or (b[0] == "sneak" and G.world.player.sneaking) or (b[0] == "hood" and Coat.hood()) or b[0] == "coat" and Coat.on(); var r: float = b[2] * (.94 if on else 1.0); var c: Vector2 = b[1]; draw_circle(c, r, UI.ACID if on else Color(.012, .016, .024, .72), true, -1, true); draw_arc(c, r - 1.0, 0, TAU, 56, UI.PAPER if not on else Color.BLACK, 2.6, true); Icons.put(self, b[3], c - Vector2(0, r * .13), r * .56, Color(.012, .016, .024) if on else UI.PAPER)
 		if b[0] == "run" and up("stamina") > .01: var sa := up("stamina"); draw_arc(c, r + 7.0, 0, TAU, 56, Color(0, 0, 0, .40 * sa), 6.0, true); draw_arc(c, r + 7.0, -PI * .5, -PI * .5 + TAU * clampf(G.s.stam / 100.0, 0.0, 1.0), 56, Color(UI.ACID if G.s.stam > 25 else UI.CORAL, sa), 4.0, true)
 		if Gamepad.on and keys.has(b[0]): Gamepad.badge(self, c + Vector2(r * .74, -r * .74), keys[b[0]], 11.0 * _k)
 		if b[4] == "": continue

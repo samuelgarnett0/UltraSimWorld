@@ -18,6 +18,9 @@ func _do(act: String, d) -> void:
 		"touch": await Touch.run(w, a, d)
 		"coat": Coat.swap(w)
 		"hood": Coat.flip(w)
+		"missions": await Phone.missions(w)
+		"free":
+			UI.pad.free_t = 0.0; if not Unstick.go(w): UI.toast("Nowhere clear close by. Try once more in a second.", UI.CORAL)
 		"lobby": await Lobby.run(w, a)
 		"turf": await w.turf.run(a)
 		"fish": await Angling.go(w)

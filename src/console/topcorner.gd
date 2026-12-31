@@ -28,7 +28,7 @@ func rating(id: String) -> int:
 func kick_off() -> void:
 	if stage: stage.free()
 	stage = Node3D.new(); vp.add_child(stage); vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; shown.visible = true; modal = false; phase = "play"; banner = {}; res = {}; said = {}; made.erase("start"); goal_t = 0.0; replay = 0.0
-	g = Pitch.new(); g.R.randomize(); g.dur = mins; g.human = 0; g.skill = [.62, sk]; g.cup = mode in ["cup", "pens"] or o.get("cup", false); teams = [mine, foe]; g.team(0, eleven(mine), shape(mine)); g.team(1, eleven(foe), shape(foe)); var a := TcData.kit(kitid(mine)); var b_ := TcData.kit(kitid(foe), false, 1); if TcData.clash(a, b_): b_ = TcData.kit(kitid(foe), true, 1)
+	g = Pitch.new(); g.R.randomize(); g.dur = mins; g.human = 0; levels = true; g.skill = [mates_at(.62), foes_at(sk)]; g.cup = mode in ["cup", "pens"] or o.get("cup", false); teams = [mine, foe]; g.team(0, eleven(mine), shape(mine)); g.team(1, eleven(foe), shape(foe)); var a := TcData.kit(kitid(mine)); var b_ := TcData.kit(kitid(foe), false, 1); if TcData.clash(a, b_): b_ = TcData.kit(kitid(foe), true, 1)
 	kits = [a, b_]; g.start(R.randi() % 2); if mode == "pens": g.clock = 5400.0; g.half = 2; g._whistle()
 	if o.get("auto", false): g.human = -1
 	st = Stadium.new(); stage.add_child(st); st.bodies = not headless() or o.get("bodies", false); st.lay(g, kits, {night = sky == 1, rain = sky == 2, crowd = .55 + rating(foe) * .004}); _light(); focus = Vector3.ZERO; Au.play("whistle"); g.ev.clear(); _names()
@@ -58,6 +58,7 @@ func down(id: String) -> void:
 			"t", "sw": g.switch_(); snd("ui", 1.3, -10.0)
 	if id == "sk": g.cmd("skill")
 	if g.phase == "pens" and g.pens.st == "aim" and g.pens.by.side != 0: g.pens.dive = stick.y
+func eased() -> void: if g: g.skill = [mates_at(.62), foes_at(sk)]
 func turn_(v: Vector2) -> Vector2: return v # which way is up, if the camera moves about
 func foot_() -> String: return "+%d coins%s" % [res.coins, "  and the cup" if res.has("cup") else ("  You finish %d%s" % [res.season, ["st", "nd", "rd"][res.season - 1] if res.season < 4 else "th"] if res.has("season") else "")]
 func up(id: String, drag_: Vector2, secs: float) -> void:

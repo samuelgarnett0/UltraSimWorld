@@ -2,7 +2,7 @@ class_name Harm
 extends Node3D
 ## What a knock does to him: which part, how badly, how long it takes to mend, and what happens when he does not get up.
 const PART := {head = ["a bump on the head", "concussion", "a fractured skull"], ribs = ["bruised ribs", "cracked ribs", "broken ribs"], arm = ["a bruised arm", "a sprained wrist", "a broken arm"], leg = ["a dead leg", "a twisted knee", "a broken leg"], ankle = ["a sore ankle", "a sprained ankle", "a broken ankle"], back = ["a stiff back", "a bad back", "a cracked vertebra"]}
-const DAYS := [.5, 3.0, 10.0]
+const DAYS := [.125, .25, .75] # three hours, six, eighteen. Half that again for each step down
 var w: World; var cause := {}; var lids: Lids
 func setup(ww: World) -> void: w = ww
 static func now() -> float: return float(G.s.day) * 1440.0 + G.s.min
@@ -13,22 +13,32 @@ static func lv(p: String) -> int:
 	return m
 static func add(p: String, sev: int) -> String: ## the same place twice is worse, not two of them
 	sev = clampi(sev, 1, 3); var l: Array = all().duplicate(); var t: float = now() + DAYS[sev - 1] * 1440.0
-	for h in l: if h.p == p: h.sev = clampi(maxi(h.sev, sev), 1, 3); h.t = maxf(h.t, t); G.s.hurts = l; return PART[p][h.sev - 1]
-	l.append({p = p, sev = sev, t = t}); G.s.hurts = l; return PART[p][sev - 1]
+	for h in l: if h.p == p: h.sev = clampi(maxi(h.sev, sev), 1, 3); h.t = maxf(h.t, t); G.s.hurts = l; hint(); return PART[p][h.sev - 1]
+	l.append({p = p, sev = sev, t = t}); G.s.hurts = l; hint(); return PART[p][sev - 1]
 static func mend() -> void: ## bad ones ease off to milder ones on the way
+	for h in all(): h.t = minf(h.t, now() + DAYS[int(h.sev) - 1] * 1440.0) # ones from an older save, when they took days
 	var l := []; if all().is_empty(): return
 	for h in all():
 		if h.t > now(): l.append(h)
 		elif h.sev > 1: h.sev -= 1; h.t = now() + DAYS[h.sev - 1] * 720.0; l.append(h)
 	G.s.hurts = l
-static func treat() -> void: for h in all(): h.t = now() + (h.t - now()) * .55
+## Strapped up, or seen to: everything drops to nothing worse than sore. No limp, straight away
+static func treat() -> void:
+	for h in all(): h.sev = 1; h.t = minf(h.t, now() + DAYS[0] * 720.0)
+static func rest(hr: float) -> void: ## asleep or put to bed: it mends four times as fast
+	for h in all(): h.t -= hr * 180.0
+	mend()
+static func hint() -> void: if limp(): UI.pad.tip("You're limping. A night's sleep sorts it, or a chemist will sell you a support for it", 8.0)
 static func bad() -> int: return maxi(maxi(lv("leg"), lv("ankle")), lv("back") - 1)
 static func speed() -> float: return [1.0, .96, .80, .58][maxi(0, bad())]
 static func can_run() -> bool: return bad() < 2 and lv("ribs") < 3
 static func punch() -> float: return [1.0, .92, .72, .5][lv("arm")] * [1.0, .97, .88, .75][lv("ribs")]
 static func limp() -> bool: return bad() >= 2
 static func words() -> String: var l := all().map(func(h): return PART[h.p][h.sev - 1]); return "" if l.is_empty() else (l[0] if l.size() == 1 else ", ".join(l.slice(0, -1)) + " and " + l[-1])
-static func left(h: Dictionary) -> String: var d := ceili((h.t - now()) / 1440.0); return "Better by tomorrow" if d <= 1 else "About %d days to go" % d
+static func left(h: Dictionary) -> String:
+	var m: float = maxf(0.0, h.t - now())
+	for q in range(1, int(h.sev)): m += DAYS[q - 1] * 720.0
+	var hr := ceili(m / 60.0); return "Better in %d hour%s. Sooner with sleep, or a support from the chemist" % [hr, "" if hr == 1 else "s"]
 ## Hit by something doing k metres a second. Under ten miles an hour he gets up and swears. Sprains start at about twenty-five, broken bones at forty.
 func car(k: float) -> void:
 	cause = {k = "car", v = k, at = w.player.global_position}; var c := clampf((k - 4.5) / 5.0, 0.0, 1.0); if randf() >= c: return

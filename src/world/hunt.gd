@@ -15,7 +15,7 @@ func clear() -> void: U.clear(); crew.clear(); ago = 99.0; was = 0; _shed(); fol
 func _shed() -> void:
 	guest = null; way.clear(); if grid: grid.free(); grid = null
 ## How fast the stars fade: slowly while they are still sure where he is, quickly once they are only guessing
-func fade() -> float: return clampf(.6 + ago * .14, .6, 4.0)
+func fade() -> float: return clampf(.6 + ago * .14, .6, 4.0) * (1.35 if Coat.hood() and ago > 1.5 else 1.0)
 var parked_t := 0.0
 ## Is he driving off, or only sat there? Somebody sat in a stopped car gets a tap on the window
 func wheels() -> bool: return w.player.car != null and parked_t < 2.5
@@ -23,7 +23,8 @@ func tick(dt: float) -> void:
 	parked_t = parked_t + dt if w.player.car and absf(w.player.car.speed) < 1.5 else 0.0
 	var st := G.stars(); var pp := w.player.global_position; ago += dt
 	if st > was and was == 0: at = pp; ago = minf(ago, 3.0); eta = randf_range(3.0, 6.0); chase_t = 0.0
-	was = st; if st == 0: return
+	was = st; if st == 0: Coat.wore = ""; return
+	if ago < .1: Coat.seen()
 	chase_t += dt
 	for c: Ped in w.cops: if c.visible and c.state == "fight" and sight(c.global_position, -c.global_basis.z, pp, 32.0): _spot(c, pp)
 	for c: Car in w.pcars: if c.visible and not crew.has(c) and sight(c.global_position + Vector3(0, .2, 0), Vector3.ZERO, pp, 38.0): at = pp; ago = 0.0
@@ -32,7 +33,7 @@ func _spot(c: Ped, pp: Vector3) -> void:
 	if ago > 4.0: c.bark(YELL, 2.0)
 	at = pp; ago = 0.0
 func sight(a: Vector3, f: Vector3, pp: Vector3, r: float) -> bool:
-	var to := pp - a; to.y = 0.0; var d := to.length(); if d > r * (.8 if w.player.sneaking else 1.0): return false
+	var to := pp - a; to.y = 0.0; var d := to.length(); if d > r * (.8 if w.player.sneaking else 1.0) * (Coat.veil() if ago > 2.0 else 1.0): return false # once they are on to him a hood hides nothing
 	if d > 5.0 and f != Vector3.ZERO and f.dot(to / d) < .10: return false
 	return not w.wall_between(a + Vector3(0, 1.55, 0), pp + Vector3(0, .75 if w.player.sneaking else 1.35, 0))
 

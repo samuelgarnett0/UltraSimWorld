@@ -17,7 +17,7 @@ static func rec() -> Dictionary:
 	return G.s.bb
 static func need(lv: int) -> int: return 400 + lv * 180
 func build() -> void:
-	sk = o.get("skill", .5); size_ = o.get("size", 2); made.map = 0; if o.has("size") or o.get("auto", false): start(o.get("mode", "match_"))
+	levels = true; sk = o.get("skill", .5); size_ = o.get("size", 2); made.map = 0; if o.has("size") or o.get("auto", false): start(o.get("mode", "match_"))
 	else: _garage()
 # ------------------------------------------------------------ the garage
 func _garage() -> void:
@@ -159,13 +159,28 @@ func _step(d: float) -> void:
 		else: for c in cars: if c.gone <= 0.0 and c.fuel < 100.0 and c.p.y < 1.4 and Vector2(c.p.x - q[0].x, c.p.z - q[0].z).length() < (2.1 if q[1] else 1.5): c.fuel = 100.0 if q[1] else minf(100.0, c.fuel + 12.0); q[2] = 10.0 if q[1] else 4.0; _pad(i); if c == me: snd("gem" if q[1] else "coin", 1.0, -8.0); break
 	if live and not headless(): rec_.append([bp, ball.basis, cars.map(func(c): return [c.p, c.b, c.boost and c.fuel > 0, c.gone > 0.0])]); if rec_.size() > 420: rec_ = rec_.slice(120)
 func _hands(c: Racer) -> void:
+	if not joyed and point() and c.on: _point(c); return
 	c.steer = clampf(stick.x * 1.15, -1, 1); c.pitch = stick.y; c.drift = held.has("drift"); c.boost = held.has("boost"); c.roll = 0.0
 	if joyed: c.thr = maxf(0.0, joy[5]) - maxf(0.0, joy[4])
 	else: c.thr = 0.0 if stick.length() < .18 and not c.boost else (-1.0 if stick.y > .72 else 1.0)
 	if c.drift and not c.on: c.roll = c.steer
+static func point() -> bool: return int(G.settings.get("vgsteer", 0)) == 0
+func _point(c: Racer) -> void: ## push the stick the way you want to go on the screen, and the car sorts out how
+	c.pitch = 0.0; c.roll = 0.0; c.boost = held.has("boost"); c.drift = held.has("drift"); c.steer = 0.0; c.thr = 1.0 if c.boost else 0.0; if stick.length() < .18: return
+	var f := cam.global_basis.z * -1.0; f.y = 0.0; if f.length() < .05: f = c.b.z
+	f = f.normalized(); var r := Vector3(-f.z, 0, f.x); var go := (r * stick.x - f * stick.y).normalized(); var tb := bp - c.p; tb.y = 0.0; var help := kind([.75, .4, 0.0]); var sp := c.v.length()
+	if help > 0.0 and phase == "play" and tb.length() > 1.0 and go.dot(tb.normalized()) > .80 and not path.is_empty(): # meant for the ball: line it up with their goal
+		var hit: Vector3 = path[-1][0]; for x in path: if c.p.distance_to(x[0]) / maxf(17.0, sp) <= float(x[1]) + .08: hit = x[0]; break
+		var own := 1.0 if c.team == 0 else -1.0; var gl := Vector3(0, 0, -own * (L * .5 + 1.0)); var gd := Vector3(gl.x - hit.x, 0, gl.z - hit.z).normalized(); var to := hit - gd * (br + minf(5.0, tb.length() * .3) * maxf(0.0, gd.dot(tb.normalized()))) - c.p; to.y = 0.0
+		if to.length() > .5: go = go.lerp(to.normalized(), help).normalized()
+	var l := go * c.b; var a := atan2(-l.x, l.z); c.steer = clampf(a * 2.4, -1, 1); c.thr = 1.0; if absf(a) > 1.2 and sp > 9.0: c.drift = true
+	if absf(a) > 2.5 and sp < 7.0: c.thr = -1.0; c.steer = -c.steer
 func down(id: String) -> void:
 	match id:
-		"jump": if phase in ["play", "scored"]: _jump(me, Vector2(stick.x, stick.y))
+		"jump":
+			if phase in ["play", "scored"]:
+				var s := Vector2(stick.x, stick.y); var tb := bp - me.p; if lvl() < 2 and not me.on and me.jumps == 1 and tb.length() < 6.5: var lb := tb * me.b; s = Vector2(clampf(-lb.x * .5, -1, 1), -signf(lb.z)).normalized() # the second one goes into the ball
+				_jump(me, s)
 		"cam": ballcam = not ballcam; Au.play("tick")
 func _jump(c: Racer, s: Vector2) -> void:
 	if c.gone > 0.0: return
@@ -183,7 +198,7 @@ func _drive(c: Racer, d: float) -> void:
 	c.hitcd = maxf(0.0, c.hitcd - d); c.flash = maxf(0.0, c.flash - d); var q := sd(c.p); var n: Vector3 = -q[1]; var gap: float = -q[0]; var f := c.b.z; var fueled := c.boost and (c.fuel > 0.0 or mode == "free"); if fueled and mode != "free": c.fuel = maxf(0.0, c.fuel - 30.0 * d)
 	var can := gap < RIDE + .22 and c.b.y.dot(n) > .45 and (c.jumps == 0 or c.air > .16) and c.flip <= 0.0 or c.on and gap < RIDE + .3
 	if can and c.v.dot(n) < 3.5:
-		c.on = true; c.air = 0.0; c.jumps = 0; c.lie = 0.0; c.w = Vector3.ZERO; c.p += n * (RIDE - gap) * minf(1.0, d * 24.0); var up_ := c.b.y.slerp(n, minf(1.0, d * 18.0)).normalized(); f = (f - up_ * f.dot(up_)).normalized(); var r := f.cross(up_).normalized() # right-hand side
+		c.on = true; c.air = 0.0; c.jumps = 0; c.lie = 0.0; c.w = Vector3.ZERO; c.p += n * (RIDE - gap) * minf(1.0, d * 24.0); var up_ := c.b.y.lerp(n, minf(1.0, d * 18.0)).normalized(); f = (f - up_ * f.dot(up_)).normalized(); var r := f.cross(up_).normalized() # right-hand side
 		var vn := c.v.dot(n); c.v -= n * vn; var vf := c.v.dot(f); var vs := c.v.dot(r); var turn_ := c.steer * lerpf(3.3, 1.75, clampf(absf(vf) / MAX, 0, 1)) * clampf(absf(vf) / 5.0, 0, 1) * signf(vf) * (1.55 if c.drift else 1.0); c.spin = lerpf(c.spin, turn_, d * 12.0); f = f.rotated(up_, -c.spin * d); r = f.cross(up_).normalized()
 		var top := TOP; if fueled: top = MAX
 		if c.thr != 0.0 or fueled: var push := (c.thr if not fueled else 1.0); if signf(push) != signf(vf) and absf(vf) > .5: vf += push * 42.0 * d
@@ -263,10 +278,11 @@ func _foresee() -> void:
 		v.y -= grav * d; p += v * d; var q := sd(p); if q[0] > -br: p -= q[1] * (q[0] + br); var vn := v.dot(q[1]); if vn > 0.0: v -= q[1] * vn * 1.6
 		if i % 3 == 2: path.append([p, (i + 1) * d])
 func _brain(c: Racer, d: float) -> void:
-	var q := sk if c.team != me.team else lerpf(.4, .8, sk); if o.get("auto", false) and c.team == me.team: q = o.get("mine", sk)
+	var q := foes_at(sk) if c.team != me.team else mates_at(lerpf(.4, .8, sk)); if c == me: q = o.get("dull", sk)
+	if o.get("auto", false) and c.team == me.team: q = o.get("mine", sk)
 	c.think -= d; c.jt = maxf(0.0, c.jt - d); var own := 1.0 if c.team == 0 else -1.0; var gl := Vector3(0, 1.5, -own * (L * .5 + 1.0)); var home := Vector3(0, 0, own * L * .5)
 	if c.think <= 0.0 and path.size() > 0:
-		c.think = lerpf(.30, .07, q); var rank := 0; var mine := _reach(c); for e in cars: if e != c and e.team == c.team and e.gone <= 0.0 and _reach(e) + (.25 if e == me and not me.bot else 0.0) < mine: rank += 1
+		c.think = lerpf(.30, .07, q); var rank := 0; var mine := _reach(c); for e in cars: if e != c and e.team == c.team and e.gone <= 0.0 and _reach(e) + (_after(e) if e == me and not me.bot else 0.0) < mine: rank += 1
 		c.role = rank; c.err = Vector2(R.randf_range(-1, 1), R.randf_range(-1, 1)) * lerpf(3.4, .5, q)
 		var hit: Array = path[-1]; for x in path: if (x[0] as Vector3).y < br + lerpf(.8, 1.6, q) and c.p.distance_to(x[0]) / maxf(17.0, c.v.length()) <= float(x[1]) + .08: hit = x; break
 		var bq: Vector3 = hit[0]; var tm: float = hit[1]
@@ -294,6 +310,7 @@ func _brain(c: Racer, d: float) -> void:
 	if c.on and sp < 1.2 and phase == "play" and c.thr != 0.0:
 		c.stuck += d; if c.stuck > 1.0: c.stuck = 0.0; c.v += -c.b.z * 8.0; c.think = .0
 	else: c.stuck = 0.0
+func _after(c: Racer) -> float: var tb := bp - c.p; return .1 if tb.length() < 15.0 and c.v.dot(tb.normalized()) > 7.0 else 1.8 ## you only count as going for it when you are
 func _reach(c: Racer) -> float: var own := 1.0 if c.team == 0 else -1.0; return (c.p.distance_to(bp) + (6.0 if (c.p.z - bp.z) * own < -1.0 else 0.0)) / maxf(14.0, c.v.length())
 func _fuel(c: Racer, far: float) -> Vector3:
 	var bs := far; var r := Vector3.ZERO; for q in pads_: if q[2] <= 0.0: var ds := c.p.distance_to(q[0]) * (.6 if q[1] else 1.0); if ds < bs: bs = ds; r = q[0]
@@ -340,7 +357,7 @@ func _out() -> void: finish({win = won, k = me.goals, d = 0, a = me.assists, sav
 func quit_() -> void:
 	if phase == "menu" or mode == "free": finish({quit = true, seen = true, free = true}); return
 	super.quit_()
-func pauses() -> Array: return [["START AGAIN", _kick]] if mode == "free" else []
+func pauses() -> Array: return ([["START AGAIN", _kick]] if mode == "free" else []) + [["STEERING: " + ("POINT WHERE TO GO" if point() else "LEFT AND RIGHT"), func(): G.settings.vgsteer = 1 if point() else 0; G.save_settings(); pause()]]
 func back() -> void:
 	if phase == "menu":
 		if page != "play": page = "play"

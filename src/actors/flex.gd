@@ -106,7 +106,7 @@ func _process_modification() -> void:
 	# ---- stairs: every foot on a tread
 	climb.w = move_toward(climb.w, 1.0 if not stair.is_empty() and st.is_empty() else 0.0, dt * 6.0)
 	if climb.w > 0.0 and not climb.f.is_empty() or not stair.is_empty():
-		if not stair.is_empty() and climb.f.get("at", Vector3.INF) != stair.at: climb.start(stair, (o - stair.at).dot(stair.up), 1.0 if vel.dot(stair.up) >= 0.0 else -1.0)
+		if not stair.is_empty() and climb.f.get("at", Vector3.INF) != stair.at: climb.start(stair, (o - stair.at).dot(stair.up), 1.0 if vel.dot(stair.up) >= 0.0 else -1.0, (o - stair.at).dot(Vector3(-stair.up.z, 0, stair.up.x)))
 		_stairs(s, g, dt, vel, a0, a1); return
 	# ---- feet on kerbs and slopes
 	var base := o.y; var dl := [0.0, 0.0]; var on := feet and h.cur != "jump" and h.cur != "fall" and h.cur != "sit" and h.cur != "drive"
@@ -123,13 +123,12 @@ func _process_modification() -> void:
 	if bars != Transform3D.IDENTITY: for b in [5, 8]: _arm(s, b, bars)
 
 func _stairs(s: Skeleton3D, g: Transform3D, dt: float, vel: Vector3, a0: Transform3D, a1: Transform3D) -> void:
-	var F := climb.f; var U: Vector3 = F.up; var o := g.origin; var d: float = (o - F.at).dot(U); var v := vel.dot(U); climb.tick(dt, d, v)
+	var F := climb.f; var U: Vector3 = F.up; var W := Vector3(-U.z, 0, U.x); var o := g.origin; var d: float = (o - F.at).dot(U); var v := vel.dot(U); var rt := g.basis.x.normalized(); var rw := rt.dot(W); climb.off = [.088 * rw, -.088 * rw]; climb.tick(dt, d, v, (o - F.at).dot(W), vel.dot(W))
 	if climb.landed: Au.play("step", randf_range(.8, .95), -13.0)
-	var fw := -g.basis.z.normalized(); var face := fw.dot(U); var rt := g.basis.x.normalized(); var inv := g.affine_inverse(); var hips := (s.get_bone_global_pose(Human.TH_R).origin + s.get_bone_global_pose(Human.TH_L).origin) * .5; var out := []; var low := 0.0
-	var side: float = (o - (F.at + U * d)).dot(rt)
+	var fw := -g.basis.z.normalized(); var inv := g.affine_inverse(); var hips := (s.get_bone_global_pose(Human.TH_R).origin + s.get_bone_global_pose(Human.TH_L).origin) * .5; var out := []; var low := 0.0
 	for i in 2:
-		var an := climb.ankle(i, clampf(face * 1.6, -1.0, 1.0)); var q: Vector3 = F.at + U * an.x; q.y = F.at.y + an.y; q += rt * (side + (.088 if i == 0 else -.088)) if absf(face) > .5 else rt * (.088 if i == 0 else -.088) + (o - F.at - U * d) * Vector3(1, 0, 1)
-		var c := inv * q; c.y -= s.position.y * 0.0; out.append(c); var fl := Vector2(c.x - hips.x - (.086 if i == 0 else -.086), c.z - hips.z).length(); var top := c.y + sqrt(maxf(.05, Climb.LEG * Climb.LEG - fl * fl)); low = minf(low, top - hips.y)
+		var an := climb.ankle(i, 1.0); var mid_: float = climb.was[i].x; var q: Vector3 = F.at + U * (mid_ + (.075 if i == 0 else -.075) * rt.dot(U)) + W * float(climb.lat[i]) + fw * (an.x - mid_); q.y = F.at.y + an.y # the shoe points where he does, wherever that is, and stays where it was put
+		var c := inv * q; out.append(c); var fl := Vector2(c.x - hips.x - (.086 if i == 0 else -.086), c.z - hips.z).length(); var top := c.y + sqrt(maxf(.05, Climb.LEG * Climb.LEG - fl * fl)); low = minf(low, top - hips.y)
 	climb.hip = lerpf(climb.hip, clampf(low, -.34, 0.0), 1.0 - exp(-dt * 30.0)); s.set_bone_pose_position(0, s.get_bone_pose_position(0) + Vector3(0, climb.hip * climb.w, 0))
 	for i in 2:
 		var A: Transform3D = a0 if i == 0 else a1; var rest := s.get_bone_global_rest(Human.FT_R if i == 0 else Human.FT_L); var B := Basis(Vector3.RIGHT, -float(climb.tip[i])) * rest.basis

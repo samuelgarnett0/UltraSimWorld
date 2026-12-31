@@ -23,7 +23,8 @@ static func aim() -> float:
 	var wet := float(G.s.hair.get("wet", 0.0)); var run := clampf(Vector2(w.player.velocity.x, w.player.velocity.z).length() / 6.0, 0.0, 1.0) if not w.rides.on else -.3
 	return clampf(50.0 + (d + (10.5 if c else 1.0) + (1.0 if hood() else 0.0) - (4.0 * wet) + 3.0 * run - 19.0) * 4.6, 0.0, 100.0)
 static func passed(hr: float) -> void:
-	if G.world == null or Bills.asleep: G.s.temp = lerpf(now(), 50.0, minf(1.0, hr)); return
+	if G.world == null or Bills.asleep: G.s.temp = lerpf(now(), 50.0, minf(1.0, hr)); if Bills.asleep: Harm.rest(hr)
+	if G.world == null or Bills.asleep: return
 	var was := now(); G.s.temp = lerpf(was, aim(), 1.0 - exp(-hr * .9)); var t := now(); var n: Dictionary = G.s.needs
 	if t < COLD: n.energy = maxf(0.0, n.energy - 2.0 * hr); n.hunger = maxf(0.0, n.hunger - 1.6 * hr)
 	elif t > HOT: n.energy = maxf(0.0, n.energy - 2.4 * hr); n.hygiene = maxf(0.0, n.hygiene - 4.0 * hr)
@@ -37,33 +38,31 @@ static func colour() -> Color: var t := now(); return Color("6fc4f2") if t < 38.
 # ------------------------------------------------------------ on, off, up, down
 static func _own_bag() -> int: return int((G.s.look.get("fit", {}) as Dictionary).get("bag", 0)) if not kitted(G.s.look) else int(Outfit.kit().own.get("bag", 0))
 static func _home() -> bool: var w: World = G.world; return w != null and w.inside != null and w.in_key == "home" and w.burgle.is_empty() and w.in_home == (-2 if int(G.s.home) < 0 else int(G.s.home))
-static func _can() -> bool: return _own_bag() != 1 or _home() # without a bag there is nowhere to put it but the hook at home
+static func _can() -> bool: return true # always to hand: in the bag, or rolled up under his arm
 static func swap(w: World) -> void:
 	var l: Dictionary = G.s.look; var was := on()
-	if not _can(): UI.toast("You've no bag to put it in. It'll have to wait till you're home." if was else "Your coat's at home.", UI.CORAL); return
 	w.player.h.flex.act("shrug", 1.0); Au.play("whoosh", .8, -9)
 	if not kitted(l): l.bare = was
 	elif was: l.erase("over")
 	else: l.over = int(Outfit.kit().own.get("jacket", 0))
 	if was: l.hood = false
-	_dress(w); UI.toast(("Coat off, and in your bag" if _own_bag() != 1 else "Coat on the hook") if was else "Coat on", UI.TEAL)
+	_dress(w); UI.toast(("Coat off, and in your bag" if _own_bag() != 1 else "Coat off") if was else "Coat on", UI.TEAL); _shook(w)
 static func flip(w: World) -> void:
 	if not on(): return
-	G.s.look.hood = not hood(); Au.play("whoosh", 1.3, -10); w.player.h.flex.act("roll", .9); _dress(w)
+	G.s.look.hood = not hood(); Au.play("whoosh", 1.3, -10); w.player.h.flex.act("roll", .9); _dress(w); _shook(w)
 static func _dress(w: World) -> void: if w and w.player: w.player.dress()
-## Worth a button of its own when the weather says so
-static func ctx(w: World) -> Array:
-	if w.inside or w.player.car: return []
-	var t := now(); var a := aim(); var wet: bool = w.dn.rainy > .45 and not Weather.sheltered(w)
-	if on():
-		if t > 64.0 and a > HOT and _can(): return [["TAKE YOUR COAT OFF", "coat", null, UI.TEAL, word()]]
-		if wet and not hood(): return [["PUT YOUR HOOD UP", "hood", null, UI.TEAL]]
-		if hood() and w.dn.rainy < .1 and t > 38.0: return [["PUT YOUR HOOD DOWN", "hood", null, UI.TEAL]]
-	elif _can() and (t < 38.0 and a < 32.0 or wet and a < 60.0): return [["PUT YOUR COAT ON", "coat", null, UI.TEAL, word() if t < 38.0 else "It's raining"]]
-	return []
+# ---- what the police have to go on
+static var wore := "" # what he had on when they last had a proper look at him
+static func garb() -> String: return "coat%d hood%d" % [int(on()), int(hood())]
+static func seen() -> void: wore = garb()
+static func veil() -> float: return .84 if hood() else 1.0 ## how far off he can be told from anybody else
+static func _shook(w: World) -> void: ## changed out of their sight, once they have seen him in something else: half the description has gone
+	if G.stars() == 0 or wore == "" or wore == garb(): return
+	if w.police_near() or w.reports.any(func(q): return q.by != null): UI.toast("They saw you change.", UI.CORAL); return
+	wore = ""; G.set_wanted(G.wanted * .62); UI.toast("You don't match the description so well now", UI.ACID)
 static func page(w: World) -> void:
 	while true:
-		var c := on(); var it := [{t = "TAKE YOUR COAT OFF" if c else "PUT YOUR COAT ON", sub = ("It goes in your bag" if _own_bag() != 1 else "It goes on the hook at home") if c else ("It's in your bag" if _own_bag() != 1 else "It's at home"), off = not _can()}, {t = "HOOD DOWN" if hood() else "HOOD UP", sub = "Keeps your hair dry", off = not c}]
+		var c := on(); var it := [{t = "TAKE YOUR COAT OFF" if c else "PUT YOUR COAT ON", sub = "The police will be looking for what they last saw you in"}, {t = "HOOD DOWN" if hood() else "HOOD UP", sub = "Keeps your hair dry, and you're harder to pick out", off = not c}]
 		var i := await UI.menu("Temperature", it, {hue = UI.TEAL, w = .5, sub = "%s. It's %d degrees outside." % [word(), roundi(air())]}); if i < 0: return
 		if i == 0: swap(w)
 		else: flip(w)

@@ -128,6 +128,17 @@ static func swapshop(w: World) -> void:
 	var i := await UI.menu("SwapShop", [{t = "BUY", sub = "Today's ads"}, {t = "SELL", sub = "%d things to sell on" % G.s.flips.size()}], {hue = UI.TEAL, w = .5})
 	if i == 0: await Ads.open(w, true)
 	elif i == 1: await Ads.sell(1.0)
+## Everything there is to be getting on with, on one page: what he's doing, stories to follow, then the tutorial goals
+static func missions(w: World) -> void:
+	var it := []; var go := []; var cur := str(G.s.track)
+	for i in Tales.going(): var g := Tales.goal(i); it.append({t = g[2].to_upper(), sub = g[3], tick = Tales.tracked() == i, right = "STORY"}); go.append("@" + i)
+	for i in Yarns.Y: if Tales.ready(i) and Tales.of(i).get("heard", false): it.append({t = str(Yarns.Y[i].t).to_upper(), sub = str(Yarns.Y[i].hook), right = "NEW STORY", col = Color("bfeaf2"), tick = Tales.tracked() == i}); go.append("@" + i)
+	for g in DB.GOALS: if not g[0] in G.s.goals: it.append({t = g[2].to_upper(), sub = g[3], right = g[1] + ("  +" + G.gbp(g[5]) if g[5] > 0 else ""), tick = cur == g[0]}); go.append(g[0])
+	var at := maxi(0, go.find(cur)); if at > 0: it.push_front(it.pop_at(at)); go.push_front(go.pop_at(at)) # what he's on is at the top
+	var i := await UI.menu("Missions", it, {w = .68, hue = UI.BLUE, sub = "Do them in any order, or don't. Tap one to put it on your map."}); if i < 0 or i >= go.size(): return
+	if str(go[i]).begins_with("@"): Tales.track(str(go[i]).substr(1))
+	else: G.s.track = go[i]; G.s.flags.gps = "goal"
+	UI.toast("On your map: " + str(it[i].t).capitalize(), UI.TEAL)
 static func goals() -> void:
 	while true:
 		var it := []

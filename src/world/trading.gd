@@ -64,6 +64,7 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 func have(e: Dictionary, nm: String, model: String) -> bool: ## true if it was eaten, drunk or used on the spot (so the shop screen closes for it)
 	var n: Dictionary = G.s.needs; var now: bool = e.has("h") or (e.has("e") and not e.has("hp")) or e.has("mins")
 	if Wares.PACK.has(nm): Pantry.give(Wares.PACK[nm]); G.s.flags.shopped = 1; UI.toast("In the bag for home", UI.TEAL); return false
+	if e.has("mend") and not Harm.all().is_empty(): Harm.treat(); UI.toast("Strapped up. You can walk on it properly", UI.TEAL)
 	if e.has("meals"): Pantry.tub("chcurry", int(e.meals)); UI.toast("%d portions for your fridge" % int(e.meals), UI.TEAL); return false
 	n.hunger = minf(100, n.hunger + e.get("h", 0)); n.energy = clampf(n.energy + e.get("e", 0), 0, 100); n.hygiene = minf(100, n.hygiene + e.get("y", 0)); n.social = minf(100, n.social + e.get("so", 0)); G.s.hp = minf(100, G.s.hp + e.get("hp", 0) + e.get("h", 0) * .15)
 	if float(e.get("h", 0)) > 15: G.s.stats.meals += 1

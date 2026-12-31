@@ -15,7 +15,7 @@ static func rec() -> Dictionary:
 	if not G.s.has("hc"): G.s.hc = {xp = 0, lv = 1, main = "m4", side = "pistol", perk = "quick", kills = {}, camo = {}, simple = true}
 	return G.s.hc
 func build() -> void:
-	float_look = true; sk = o.get("skill", .5); var q := rec(); simple = q.simple; mode = o.get("mode", "tdm"); guns = [q.main, q.side]; perk = q.perk
+	float_look = true; levels = true; sk = o.get("skill", .5); var q := rec(); simple = q.simple; mode = o.get("mode", "tdm"); guns = [q.main, q.side]; perk = q.perk
 	if o.has("mode") or o.get("auto", false): start(mode, o.get("map", HcMap.NAMES.keys()[R.randi() % 3]))
 	else: modal = true; _foyer()
 func _foyer() -> void: # the gun you're holding, turning on a stand
@@ -137,14 +137,14 @@ func tick(d: float) -> void:
 func _drive(d: float) -> void: ## you
 	var u := me; if u.dead > 0.0 or u.down > 0.0: look = Vector2.ZERO; return
 	var g: Dictionary = HcData.G_[u.gun]; var sens := .0031 * (1.0 / (1.0 + aim * (float(g.zoom) - 1.0))) * float(o.get("sens", 1.0)); var lk := look; look = Vector2.ZERO
-	var on_ := _over(u, 1.9); if on_ and (not joyed or joy[5] > .1 or aiming): # sticks to people a little, on glass or on a pad
-		sens *= .62; var c := _chest(on_) - eye(u); var ty := atan2(-c.x, -c.z); var tp := atan2(c.y, Vector2(c.x, c.z).length()); var k := (1.6 + aim * 2.4) * d; u.yaw = lerp_angle(u.yaw, ty, k); u.pitch = lerpf(u.pitch, tp, k * .7)
+	var on_ := _over(u, kind([3.6, 2.6, 1.9])); if on_ and (not joyed or joy[5] > .1 or aiming): # sticks to people a little, on glass or on a pad
+		sens *= .62; var c := _chest(on_) - eye(u); var ty := atan2(-c.x, -c.z); var tp := atan2(c.y, Vector2(c.x, c.z).length()); var k := (1.6 + aim * 2.4) * kind([2.3, 1.5, 1.0]) * d; u.yaw = lerp_angle(u.yaw, ty, k); u.pitch = lerpf(u.pitch, tp, k * .7)
 	u.yaw = wrapf(u.yaw - lk.x * sens, -PI, PI); u.pitch = clampf(u.pitch - lk.y * sens, -1.4, 1.4); sway = sway.lerp((lk * .0016).limit_length(.05), minf(1.0, d * 10.0))
 	var f := Vector3(-sin(u.yaw), 0, -cos(u.yaw)); var r := Vector3(-f.z, 0, f.x); var run := stick.length() > .92 and stick.y < -.6 and not aiming and not firing and u.crouch < .5; var sp := 5.0 * float(g.walk) * (1.1 if perk == "quick" else 1.0) * (1.42 if run else 1.0) * lerpf(1.0, .62, aim) * lerpf(1.0, .5, u.crouch if slide <= 0.0 else 0.0)
 	var want := (r * stick.x - f * stick.y) * sp; if slide > 0.0: slide -= d; want = f * lerpf(4.0, 9.5, clampf(slide / .6, 0, 1))
 	u.v = u.v.lerp(want, minf(1.0, d * (14.0 if not u.air else 3.0)))
 	firing = held.has("fire"); if simple and not firing and not run and u.rel <= 0.0: # lets your thumbs get on with moving
-		if _over(u, .55 if not g.has("scope") else .3) and (not g.has("scope") or aim > .9): auto_t += d
+		if _over(u, (.55 if not g.has("scope") else .3) * kind([1.7, 1.25, 1.0])) and (not g.has("scope") or aim > .9): auto_t += d
 		else: auto_t = 0.0
 		firing = auto_t > .13
 	if firing and (g.auto or held.has("fire") and not made.get("shot", false) or simple and auto_t > .13): if shoot(u): made.shot = true
@@ -238,6 +238,8 @@ func _body_ray(e: S, a: Vector3, d: Vector3) -> Vector2: ## [how far, 1 if it wa
 func hurt(e: S, dm: float, by: S, head := false, how := "") -> void:
 	if e.dead > 0.0 or e.guard > 0.0 or (e.down > 0.0 and not e.zed) or phase != "play": return
 	if e == me and perk == "thick": dm *= .86
+	if e == me and by and by != me: dm *= kind([.55, .8, 1.0])
+	elif by == me: dm *= kind([1.35, 1.15, 1.0])
 	if mode == "dead" and by and by.zed == false and e.zed and by == me: cash += 10
 	e.hp -= dm; e.hurt_t = 0.0; if by: e.by[by] = clock; if by.bot and by.team == me.team and mode == "dead": dm *= .6
 	if by == me: hitm = .22; hitk = false; dealt += dm; if head: made.head = clock
@@ -345,7 +347,8 @@ func _eyes(d: float) -> void: ## the camera, and the gun bobbing about in front 
 func _bot(u: S, d: float) -> void:
 	if u.dead > 0.0 or u.down > 0.0: u.v = Vector3.ZERO; return
 	if u.zed: _shamble(u, d); return
-	u.think -= d; u.st -= d; u.lost += d; var q := sk if u.team != me.team else lerpf(.35, .75, sk * .6 + .2); if mode == "dead": q = .5
+	u.think -= d; u.st -= d; u.lost += d; var q := foes_at(sk) if u.team != me.team else (sk if o.get("auto", false) else mates_at(lerpf(.35, .75, sk * .6 + .2)) * .88); if u == me: q = o.get("dull", sk)
+	if mode == "dead": q = .5
 	if u.think <= 0.0: # look about
 		u.think = R.randf_range(.16, .28); var bst: S = null; var bs := 1e9; var a := eye(u); var f := fwd(u)
 		for e in all:
@@ -542,7 +545,8 @@ func _radar(c: Control, o0: Vector2, r: float) -> void:
 		var q := PackedVector2Array(); for v in [Vector3(a.x, 0, a.z), Vector3(b_.x, 0, a.z), Vector3(b_.x, 0, b_.z), Vector3(a.x, 0, b_.z)]: q.append(f.call(v))
 		var cl := Geometry2D.intersect_polygons(q, _ring(r)); for z in cl: var pz := PackedVector2Array(); for v in z: pz.append(v + o0)
 		if cl.size() > 0 and cl[0].size() > 2: var pz := PackedVector2Array(); for v in cl[0]: pz.append(v + o0)
-		if cl.size() > 0 and cl[0].size() > 2: var pz2 := PackedVector2Array(); for v in cl[0]: pz2.append(v + o0); c.draw_colored_polygon(pz2, Color(.55, .64, .76, .55))
+		var pz2 := PackedVector2Array(); if cl.size() > 0 and cl[0].size() > 2: for v in cl[0]: if pz2.is_empty() or pz2[-1].distance_to(v + o0) > .6: pz2.append(v + o0)
+		if cl.size() > 0 and cl[0].size() > 2 and pz2.size() > 2 and not Geometry2D.triangulate_polygon(pz2).is_empty(): c.draw_colored_polygon(pz2, Color(.55, .64, .76, .55))
 	if mode == "dom": for i in 3: var v: Vector2 = f.call(map.points[i]); v = v.limit_length(r - 8); tx(c, o0 + v + Vector2(0, 5), "ABC"[i], 13, Color.WHITE if own[i] < 0 else tc[own[i]], 1)
 	for u in all:
 		if u.dead > 0.0 or u == me: continue

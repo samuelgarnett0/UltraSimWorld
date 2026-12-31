@@ -9,13 +9,13 @@ static func rec() -> Dictionary:
 		G.s.cc = {own = own, decks = {witch = CcData.START.witch.duplicate(), knight = CcData.START.knight.duplicate(), smug = CcData.START.smug.duplicate()}, coins = 100, won = 0, lost = 0, cls = "witch", tins = 0, seen = false}
 	return G.s.cc
 func build() -> void:
-	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; shown.visible = false; modal = true; hud.clip_contents = true; sk = o.get("skill", .5); cls = o.get("cls", rec().cls)
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; shown.visible = false; modal = true; levels = true; hud.clip_contents = true; sk = o.get("skill", .5); cls = o.get("cls", rec().cls)
 	for c in CcData.C: var f := "res://assets/games/c/%s.webp" % c; if ResourceLoader.exists(f): tex[c] = load(f)
 	tex.wood = load("res://assets/games/t/sf_wood.png"); tune("battle", -22.0); if o.has("cls") or o.get("auto", false): deal()
 func deal(deck := []) -> void:
 	foe = o.get("foe", CcData.CLS.keys()[R.randi() % 3]); foe_n = o.get("rival", tags(1)[0]); var a: Array = deck if not deck.is_empty() else rec().decks[cls]; var b_: Array = CcData.START[foe].duplicate()
-	if sk > .35: # better players own better cards
-		var l := CcData.pool(foe).filter(func(q): return CcData.rar(q) != "c"); for i in int(sk * 9.0): var q: String = l[R.randi() % l.size()]; if b_.count(q) < (1 if CcData.rar(q) == "k" else 2): b_[R.randi() % b_.size()] = q
+	if foes_at(sk) > .35: # better players own better cards
+		var l := CcData.pool(foe).filter(func(q): return CcData.rar(q) != "c"); for i in int(foes_at(sk) * 9.0): var q: String = l[R.randi() % l.size()]; if b_.count(q) < (1 if CcData.rar(q) == "k" else 2): b_[R.randi() % b_.size()] = q
 	s = CcState.fresh(cls, a, foe, b_, R.randi() % 2); phase = "swap"; made.keep = []; d_ = s.copy(); s.ev.clear(); sel.clear(); pos.clear(); hist.clear(); Au.play("ok"); if o.get("auto", false): _begin()
 func _begin() -> void: # hand sorted: off we go
 	var x: CcState.P = s.p[0]; for i in range(x.hand.size() - 1, -1, -1): if made.keep.has(i) and x.hand[i] != "tip": x.deck.insert(s.r.randi() % (x.deck.size() + 1), x.hand[i]); x.hand[i] = x.deck.pop_back()
@@ -34,7 +34,7 @@ func tick(d: float) -> void:
 	if wait_ > 0.0: wait_ -= d; return
 	if s.over >= 0: _whistle(); return
 	if s.turn == 1 or o.get("auto", false):
-		var m := s.best(sk if s.turn == 1 else o.get("mine", .5)); made.acts = made.get("acts", 0) + 1; if m.is_empty() or made.acts > 40: made.acts = 0; _end_turn()
+		var m := s.best(foes_at(sk) if s.turn == 1 else o.get("mine", .5)); made.acts = made.get("acts", 0) + 1; if m.is_empty() or made.acts > 40: made.acts = 0; _end_turn()
 		else: _go(m)
 func _go(m: Array) -> void: ## do it, and work out what that looks like
 	var was := s.turn; var from := Vector2.ZERO; var to := Vector2.ZERO; var t: Array = m[-1]; if not t.is_empty(): to = _at(t[0], t[1])

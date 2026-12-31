@@ -1198,6 +1198,7 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 		if K[0] == "tower": g.me.bot = false
 		if K.size() > 3 and K[3] == "shop": g.shop = true; g.modal = true
 		if K.size() > 3 and K[3] == "tab": g.o.board = true
+		if K.size() > 3 and K[3].begins_with("read"): g.held["a" + K[3].substr(4)] = [0, Vector2(100, 100), Vector2(100, 100), g.t - 1.0]
 		if K.size() > 3 and K[3].begins_with("aim"): g.held["a" + K[3].substr(3)] = [0, Vector2(100, 100), Vector2(160, 40), g.t]
 	if K[0] == "hc" and K[1] == "pick" and K.size() > 2: g.page = "gun"
 	if K[0] == "hc" and K[1] != "pick": # wait for something to be going on in front of you. a: down the sights
@@ -1501,7 +1502,7 @@ func s_flight(w: World) -> void: # KEY: flight 0-3 (up, down, up two, down two),
 		var t := 0.0; draw(false)
 		while t < q[4]:
 			if t + .04 > q[4]: draw(true)
-			w.cam_yaw = 0.0; UI.pad.move = Vector2(0, q[1] * L[1]); var c := p.global_position + Vector3(0, .62, 0); w.cam_over = [Transform3D(Basis(), c + Vector3(side * 3.6 * cos(yw), .15, 3.6 * sin(yw))).looking_at(c), 30.0]; w.cam.global_transform = w.cam_over[0]; await get_tree().process_frame; t += get_process_delta_time()
+			w.cam_yaw = 0.0; UI.pad.move = Vector2((q[7] if q.size() > 7 else 0.0) * (1.0 if fmod(i * q[4] + t, .9) < .45 else -1.0), q[1] * L[1]); var c := p.global_position + Vector3(0, .62, 0); w.cam_over = [Transform3D(Basis(), c + Vector3(side * 3.6 * cos(yw), .15, 3.6 * sin(yw))).looking_at(c), 30.0]; w.cam.global_transform = w.cam_over[0]; await get_tree().process_frame; t += get_process_delta_time()
 		draw(true); await get_tree().process_frame
 		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var sc := 480.0 / im.get_height(); im.resize(int(im.get_width() * sc), 480); out.blit_rect(im, Rect2i((im.get_width() - 260) / 2, 0, 260, 480), Vector2i(i * 260, 0))
 	UI.pad.move = Vector2.ZERO; out.save_png("res://shots/flight_%d.png" % k); print("LOG saved")

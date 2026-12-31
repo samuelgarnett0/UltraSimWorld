@@ -29,7 +29,7 @@ var skill := [.5, .5]; var ind := {}; var sel := "knight"; var lane := 0; var st
 
 # ------------------------------------------------------------ choosing a hero
 func build() -> void:
-	auto = o.get("auto", false); var sk: float = o.get("skill", .3); skill = [o.get("ours", clampf(sk + .05, 0, 1)), sk]; mini = load(Toys.T + "tl_map.png"); quick = G.s.get("vg_auto", true); env.background_color = Color("16243a"); sel = o.get("hero", G.s.get("tl_hero", "knight")); lane = TlData.H[sel].lane; cam.fov = 34.0
+	levels = true; auto = o.get("auto", false); eased(); mini = load(Toys.T + "tl_map.png"); quick = G.s.get("vg_auto", true); env.background_color = Color("16243a"); sel = o.get("hero", G.s.get("tl_hero", "knight")); lane = TlData.H[sel].lane; cam.fov = 34.0
 	pads = {JOY_BUTTON_A: "atk", JOY_BUTTON_X: "a0", JOY_BUTTON_Y: "a1", JOY_BUTTON_B: "a2", "rt": "a3", JOY_BUTTON_LEFT_SHOULDER: "s0", JOY_BUTTON_RIGHT_SHOULDER: "s1", JOY_BUTTON_DPAD_DOWN: "rec", JOY_BUTTON_DPAD_UP: "shop", JOY_BUTTON_BACK: "tab", "lt": "tow"}
 	music("barricade", -13.0)
 	if auto or o.has("hero"): _go()
@@ -139,6 +139,8 @@ func hurt(by: U, u: U, amt: float, type := "p", cc := {}) -> void:
 	if u.kind == "minion" and by.kind == "tower": dmg = u.mhp * (.45 if u.id in ["minion", "warrior"] else .7)
 	if u.kind == "mon" and src.kind == "hero" and src.lane == 3: dmg *= 1.55 # whoever took the jungle knows the animals
 	if by.kind == "mon" and u.kind == "hero" and u.lane == 3: dmg *= .6
+	if u == me and src.team == 1: dmg *= kind([.62, .85, 1.0])
+	elif src == me: dmg *= kind([1.30, 1.12, 1.0])
 	if u.sh > 0.0: var s := minf(u.sh, dmg); u.sh -= s; dmg -= s
 	dmg = minf(dmg, u.hp); u.hp -= dmg; u.hurt = 1.0; src.dealt += dmg if u.kind == "hero" else 0.0; u.taken += dmg if src.kind == "hero" else 0.0
 	if src.kind == "hero" and u.kind == "hero": u.last[src] = clock; src.spot = 1.5; u.recall = -1.0; if u.thorn > 0.0 and type == "p" and by == src: hurt(u, src, amt * u.thorn, "m")
@@ -455,8 +457,9 @@ func _danger(u: U, p: Vector2) -> bool: ## under a tower with nobody in front to
 func _power(l: Array) -> float:
 	var s := 0.0; for q: U in l: s += (.35 + q.hp / q.mhp) * (1.0 + q.lv * .09 + q.items.size() * .10) * (1.25 if q.ab[3] > 0 and q.cd[3] <= 0.0 else 1.0)
 	return s
+var called := 0.0
 func _brain(u: U, d: float) -> void:
-	var sk: float = skill[u.team]; u.think -= d; var hm := HOME * (1.0 if u.team == 0 else -1.0); var hk := u.hp / u.mhp
+	var sk: float = skill[u.team] if u != me else float(o.get("dull", skill[0])); u.think -= d; var hm := HOME * (1.0 if u.team == 0 else -1.0); var hk := u.hp / u.mhp
 	if u.think <= 0.0:
 		u.think = lerpf(.42, .14, sk) * R.randf_range(.8, 1.2); var en := foes(u.p, 11.0, u.team, ["hero"]); var fr := heroes.filter(func(q): return q.team == u.team and q.alive() and q.p.distance_to(u.p) < 11.0); var mine := _power(fr); var theirs := _power(en); var stand_: bool = TlData.H[u.id].role in ["TANK", "FIGHTER"]
 		if u.mode == "flee" and hk > .82 and u.p.distance_to(hm) < 8.0: u.mode = "lane"
@@ -471,17 +474,20 @@ func _brain(u: U, d: float) -> void:
 		if u.mode != "flee" and not en.is_empty():
 			var q: U = null; var bs := 1e9; for e: U in en: var s := e.hp * (1.0 + e.ar * .01) + e.p.distance_to(u.p) * 60.0; if s < bs: bs = s; q = e
 			var risk := _danger(u, q.p) and not (q.hp < u.ad * 2.2 and hk > .5)
-			if mine > theirs * lerpf(.75, .95, sk) and not risk or q.p.distance_to(u.p) < u.rng and not _danger(u, u.p) and hk > .4:
+			if mine > theirs * lerpf(.75, .95, sk) * (1.0 - edge[u.team]) and not risk or q.p.distance_to(u.p) < u.rng and not _danger(u, u.p) and hk > .4:
 				u.tgt = q if u.wind <= 0.0 else u.tgt; u.mode = "fight"; u.eye = q; if R.randf() < lerpf(.35, .95, sk): _combo(u, q)
-			elif mine < theirs * .6: u.mode = "back"
+			elif mine < theirs * .6 * (1.0 - edge[u.team]): u.mode = "back"
 			else: u.mode = "lane"
-		elif u.mode in ["fight", "back"]: u.mode = "lane"
+		elif u.mode in ["fight", "back", "help"]: u.mode = "lane"
+		if u.mode == "lane" and u.team == 0 and u != me and edge[0] > 0.0 and hk > .45 and not me.dead and u.p.distance_to(me.p) < (44.0 if u.lane == 3 else 30.0) and u.p.distance_to(me.p) > 6.0 and not foes(me.p, 10.0, 0, ["hero"]).is_empty(): # you're in a fight: they come
+			u.mode = "help"; if clock > called: called = clock + 25.0; news("%s is coming to help" % TlData.H[u.id].n, BLUE)
 		if u.mode == "lane" and u.mp > u.mmp * .55 and R.randf() < .25: var ms := foes(u.p, 8.0, u.team, ["minion", "mon"]).filter(func(q): return q.kind == "minion" or q.tgt != null); if ms.size() >= 3 or not ms.is_empty() and ms[0].kind == "mon":
 			for i in 3: if ready_(u, i) and A(u, i).k in ["line", "cone", "nova", "area", "volley", "summon"] and (ms[0] as U).p.distance_to(u.p) < float(A(u, i).get("r", A(u, i).get("w", 3.0))): cast(u, i, ms[0].p); break
 	if u.recall >= 0.0: return
 	match u.mode:
 		"flee": walk(u, hm, d); return
 		"back": walk(u, _hold(u, 9.0), d); return
+		"help": walk(u, me.p, d); return
 		"fight":
 			var q: U = u.eye; if q and not q.dead and q.hid <= 0.0:
 				var gap := q.p.distance_to(u.p) - q.r
@@ -492,7 +498,7 @@ func _brain(u: U, d: float) -> void:
 			u.mode = "lane"
 	if u.lane == 3 and _jungle(u, d): return
 	# laning: stand behind the front, take the last hit, push when it's clear
-	var L: int = rally[u.team] if clock > 420.0 or u.lane == 3 else u.lane; var ms := foes(u.p, u.rng + 3.5, u.team, ["minion", "pet"]); var low: U = null; for q: U in ms: if low == null or q.hp < low.hp: low = q
+	var L: int = rally[u.team] if clock > (420.0 if edge[u.team] <= 0.0 else 270.0) or u.lane == 3 else u.lane; var ms := foes(u.p, u.rng + 3.5, u.team, ["minion", "pet"]); var low: U = null; for q: U in ms: if low == null or q.hp < low.hp: low = q
 	if low and (low.hp < u.ad * 1.9 or ms.size() < 2 or R.randf() < .5 or clock > 300.0): if strike(u, low, d): return
 	var bl := foes(u.p, u.rng + 2.0, u.team, ["tower", "core"]).filter(func(q): return can(q, u))
 	if not bl.is_empty() and not _danger(u, bl[0].p): if not strike(u, bl[0], d): walk(u, bl[0].p + (u.p - bl[0].p).normalized() * (u.rng + bl[0].r - .4), d)
@@ -547,15 +553,25 @@ func _rally(d: float) -> void: ## late on, everybody pushes together
 		rally[team] = bst
 
 # ------------------------------------------------------------ you
+var buf := []; var idle_ := 0.0 # an ability pressed a moment too soon goes off as soon as it can
 func _mine(u: U, d: float) -> void:
-	var mv := Vector2(stick.x, stick.y)
+	var mv := Vector2(stick.x, stick.y); idle_ = 0.0 if mv.length() > .12 else idle_ + d
+	if not buf.is_empty():
+		if clock > buf[2]: buf = []
+		elif ready_(u, buf[0]): var bf := buf; buf = []; _throw(bf[0], bf[1])
 	if held.has("atk") or held.has("tow"):
 		var q := _pick(held.has("tow"))
 		if q:
 			if strike(u, q, d):
 				if mv.length() < .3 or u.wind > 0.0: return
 			elif mv.length() < .2 and q.p.distance_to(u.p) < u.rng + 5.0: walk(u, q.p, d); return
-	if mv.length() > .12 and u.wind <= 0.0: step(u, mv, d); u.atk = u.atk
+	elif idle_ > .10 and u.recall < 0.0: var q := _handy(u); if q and strike(u, q, d): return # stood still: he looks after himself
+	if mv.length() > .12 and u.wind <= 0.0: step(u, mv, d)
+func _handy(u: U) -> U: ## something in reach that's worth hitting, without starting anything silly
+	if u.wind > 0.0 and u.tgt and not u.tgt.dead: return u.tgt
+	var bad := _danger(u, u.p); var h := foes(u.p, u.rng, 0, ["hero"]); if not h.is_empty() and not bad: h.sort_custom(func(a, b): return a.hp < b.hp); return h[0]
+	var l := foes(u.p, u.rng, 0, ["minion", "pet", "mon"]).filter(func(q): return can(q, u) and (q.kind != "mon" or q.tgt == u)); if not l.is_empty(): l.sort_custom(func(a, b): return a.hp < b.hp); return l[0]
+	return close(foes(u.p, u.rng, 0, ["tower", "core"]).filter(func(q): return can(q, u)), u.p) if not bad else null
 func _pick(tow := false) -> U: ## who to hit: heroes first, then the weakest thing in reach
 	var u := me; if u.tgt and not u.tgt.dead and u.wind > 0.0: return u.tgt
 	if tow: return close(foes(u.p, u.rng + 5.0, 0, ["tower", "core"]).filter(func(q): return can(q, u)), u.p)
@@ -575,18 +591,42 @@ func down(id: String) -> void:
 		"tab": board = true
 		"rec": if not me.dead and me.recall < 0.0: me.recall = 0.0; snd("gem", .8, -8)
 	if id.length() == 2 and id[0] == "l" and id[1].is_valid_int(): learn(me, int(id[1]))
-func up(id: String, dr: Vector2, _s: float) -> void:
+var edge := [0.0, 0.0] # how much readier each side is to take a fight than it ought to be
+func eased() -> void:
+	var sk: float = o.get("skill", .3); skill = [mates_at(o.get("ours", clampf(sk + .05, 0, 1))), foes_at(sk)]; edge = [0.0, 0.0] if o.get("auto", false) else [[.24, -.22], [.14, -.08], [.05, 0.0]][lvl()]
+func about(id: String) -> Dictionary:
+	if me == null: return {}
+	match id:
+		"s0": return {n = "Blink", t = "Jump a short way in an instant, over walls too.", l = [["Ready again after", "110 secs"]]}
+		"s1": return {n = "Second Wind", t = "Heal yourself and any friends close by, and run faster for two seconds.", l = [["Heals you", str(int(90 + me.lv * 22))], ["Heals friends", str(int(60 + me.lv * 14))], ["Ready again after", "95 secs"]]}
+		"rec": return {n = "Go home", t = "Stand still for five seconds to go back to base, heal up and shop.", f = "Being hit stops it"}
+	if id.length() != 2 or id[0] != "a" or not id[1].is_valid_int(): return {}
+	var i := int(id[1]); var a := A(me, i); var n: int = me.ab[i]; var l := []; var top := 4 if i < 3 else 3; var was: int = n; me.ab[i] = maxi(n, 1) # not learnt yet: what it would do at first
+	if a.has("d"): l.append(["Damage" + (" each" if a.k in ["volley", "spin", "zone"] else (" of its hits" if a.k == "summon" else "")), "%d %s" % [int(amount(me, a, i)), "magic" if TlData.H[me.id].mag else "physical"]])
+	if a.has("heal"): l.append(["Heals", str(int(amount(me, a, i, "heal")))])
+	if a.has("sh"): l.append(["Shield", str(int(float(a.sh[0]) + float(a.sh[1]) * (me.ab[i] - 1) + me.mhp * float(a.get("shp", 0.0)) + me.ap * float(a.get("ap", 0.0))))])
+	if a.has("emp"): l.append(["Next hit", "+%d" % int(float(a.emp[0]) + float(a.emp[1]) * (me.ab[i] - 1))])
+	for q in [["stun", "Stuns for"], ["root", "Holds for"], ["up", "In the air for"]]: if a.has(q[0]): l.append([q[1], "%.1f secs" % a[q[0]]])
+	if a.has("slow"): l.append(["Slows by", "%d%%" % int(a.slow * 100)])
+	if a.has("ms"): l.append(["You run", "%d%% faster" % int(a.ms * 100)])
+	if a.has("asp"): l.append(["You attack", "%d%% faster" % int(a.asp * 100)])
+	l.append(["Mana", str(int(a.mp))]); l.append(["Ready again after", "%.1f secs" % ((a.cd[0] - a.cd[1] * (me.ab[i] - 1)) * (1.0 - me.cdr))]); me.ab[i] = was
+	return {n = a.n, t = a.t, l = l, s = "LEVEL %d OF %d" % [n, top] if n > 0 else "NOT LEARNT YET", f = "Drag to aim. Let go here and nothing's used"}
+func up(id: String, dr: Vector2, s_: float) -> void:
 	if phase != "play" or me == null: return
 	if id == "tab": board = false
 	elif id.length() == 2 and id[0] == "a" and id[1].is_valid_int():
-		var i := int(id[1])
+		var i := int(id[1]); if s_ > READ and dr.length() <= .22: return # only reading about it
 		if not ready_(me, i):
 			if me.ab[i] > 0 and me.mp < A(me, i).mp: num(me.p, "NO MANA", Color("7ab8ff"), 16)
+			elif me.ab[i] > 0 and not me.dead and me.cd[i] < .8: buf = [i, dr, clock + 1.2]
 			return
-		if dr.length() > .22 and dr.length() < 5.0: cast(me, i, me.p + dr.normalized() * float(A(me, i).get("r", 4.0)) * (dr.length() if A(me, i).k in ["area", "zone", "leap"] else 1.0))
-		else: cast(me, i, _smart(i))
+		_throw(i, dr)
 	elif id == "s0": spell(me, 0, dr if dr.length() > .22 else (stick if stick.length() > .2 else me.f))
 	elif id == "s1": spell(me, 1, Vector2.UP)
+func _throw(i: int, dr: Vector2) -> void:
+	if dr.length() > .22 and dr.length() < 5.0: cast(me, i, me.p + dr.normalized() * float(A(me, i).get("r", 4.0)) * (dr.length() if A(me, i).k in ["area", "zone", "leap"] else 1.0))
+	else: cast(me, i, _smart(i))
 func lay() -> void:
 	if phase != "play" or me == null: return
 	var H: Dictionary = TlData.H[me.id]; b("atk", Vector2(92, 96), 64, "", {ranger = "g_bow", rogue_hooded = "g_xbow", engineer = "g_xbow"}.get(me.id, "g_sword" if H.rng < 3.0 else "g_staff"), Color("ffe08a")); b("tow", Vector2(214, 44), 27, "", "home", Color("c9d6e8"))
@@ -738,7 +778,7 @@ func _paint_play(c: Control) -> void:
 	ib(c, Rect2(o0.x, o0.y + S + 8 * k, S, 40 * k), str(int(u.gold)), func(): shop = true; modal = true, Color("6a4a10") if can_ else Color(.05, .08, .14, .85), "", buyable and can_, 23); pic(c, "cash", Vector2(o0.x + 24 * k, o0.y + S + 28 * k), 11 * k, GOLD)
 	if buyable and can_: ib(c, Rect2(o0.x, o0.y + S + 54 * k, S, 50 * k), "BUY " + TlData.I[nx][0].to_upper(), func(): buy(me, nx), Color("d98a1e"), TlData.I[nx][3], false, 18)
 	if u.dead: tx(c, Vector2(cx, size.y * .56), "Back in %d" % ceili(u.back), 34, Color.WHITE, 1); tx(c, Vector2(cx, size.y * .56 + 28 * k), "A good time to go shopping", 18, Color("b9c6da"), 1, UI.F_BOLD)
-	if clock < 26.0 and not modal: hint_t = 1.0; tx(c, Vector2(cx, size.y * .74), "Left thumb walks. Hold the big button to attack. Tap an ability to throw it, or hold and drag to aim." if not joyed else "Left stick walks. Hold A to attack. Tap X, Y, B or RT for abilities, or hold one and aim with the right stick.", 17, Color("ffe9b0"), 1, UI.F_BOLD)
+	if clock < 26.0 and not modal: hint_t = 1.0; tx(c, Vector2(cx, size.y * .74), "Left thumb walks. Stand still and you'll hit whatever's close, or hold the big button to chase it. Tap an ability to throw it, or hold and drag to aim. Hold one still to see what it does." if not joyed else "Left stick walks. Hold A to attack. Tap X, Y, B or RT for abilities, or hold one and aim with the right stick.", 17, Color("ffe9b0"), 1, UI.F_BOLD)
 	for q in btn: q["hide"] = q.get("hide", false) and q.id.begins_with("l") or board and q.id != "tab"
 	if board or o.get("board", false): big_t = 0.0; _score(c, Rect2(cx - 400 * k, 90 * k, 800 * k, size.y - 210 * k))
 	if shop: _paint_shop(c)

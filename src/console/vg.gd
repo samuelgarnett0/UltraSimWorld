@@ -4,6 +4,8 @@ extends Control
 ## a controller doing the same jobs, pausing, and a tidy way out.   var r := await Vg.boot(game, options)
 signal done(r: Dictionary)
 static var on: Vg # the one being played
+static var cur: Vg # the same, but still set while it is paused
+static func playing() -> bool: return is_instance_valid(cur) and not cur is Rigs
 var w: World; var o := {}; var vp: SubViewport; var shown: TextureRect; var cam: Camera3D; var sun: DirectionalLight3D; var env: Environment; var hud: Control; var t := 0.0; var paused := false; var over := false; var speed := 1.0; var R := RandomNumberGenerator.new()
 var btn := [] # {id, p, r, tx, icon, col, cd 0 to 1, n count, off, aim}
 var held := {} # id -> [finger, where it went down, where it is now, since]
@@ -12,13 +14,21 @@ var pads := {} # controller button -> id. "lt"/"rt" for the triggers
 var joy := [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]; var joyed := false; var feed_at := Vector2(-1, 30.0); var feed := [] # lines that slide in: [text, colour, age]
 var big := ""; var big_c := Color.WHITE; var big_t := 0.0; var big_sub := ""
 var zones := []; var zi := 0; var modal := false # things drawn this frame that can be pressed: [where, what to do]. modal: nothing else can be
+var levels := false # it has a difficulty to change
 var rival := {} # who is on the other end, for ranked play
 
 static func boot(g: Vg, opt := {}) -> Dictionary:
-	g.o = opt; g.w = G.world; on = g; g.set_meta("covers", true); g.mouse_filter = Control.MOUSE_FILTER_STOP; UI._open(g); g.size = UI.size(); g._stage(); g.build(); g.lay(); g._fit(); g.resized.connect(g._fit)
-	Au.play("ok"); var r: Dictionary = await g.done; on = null; if not g.headless(): await UI.close_wipe(.25)
+	g.o = opt; g.w = G.world; on = g; cur = g; g.set_meta("covers", true); g.mouse_filter = Control.MOUSE_FILTER_STOP; UI._open(g); g.size = UI.size(); g._stage(); g.build(); g.lay(); g._fit(); g.resized.connect(g._fit)
+	Au.play("ok"); var r: Dictionary = await g.done; on = null; cur = null; if not g.headless(): await UI.close_wipe(.25)
 	UI._close(g); Toys.drop(); if not g.headless(): UI.open_wipe(.25)
 	return r
+# ---- how hard they are. Easy unless you say so; your own side is always worth having
+const EASE := ["EASY", "NORMAL", "HARD"]
+static func lvl() -> int: return clampi(int(G.settings.get("vgease", 0)), 0, 2)
+func kind(l: Array) -> float: return 1.0 if o.get("auto", false) else float(l[lvl()]) ## easy, normal, hard. Nothing changes when the machine plays itself
+func foes_at(s: float) -> float: return clampf(s * kind([.5, .8, 1.0]), 0.0, 1.0)
+func mates_at(s: float) -> float: return s if o.get("auto", false) else clampf(maxf(s + .30, [.90, .75, .62][lvl()]), 0.0, 1.0)
+func eased() -> void: pass ## it has just been changed
 func headless() -> bool: return DisplayServer.get_name() == "headless"
 # ------------------------------------------------------------ what each game fills in
 func build() -> void: pass
@@ -27,6 +37,9 @@ func tick(_d: float) -> void: pass
 func down(_id: String) -> void: pass
 func up(_id: String, _drag: Vector2, _secs: float) -> void: pass ## let go. drag: how far off the button the thumb went, 1 = all the way out
 func tapped(_p: Vector2) -> void: pass
+func about(_id: String) -> Dictionary: return {} ## what a button does, for anybody who holds it down: {n name, t what it does, l [[words, value], ...]}
+const READ := .38
+func reading(id: String) -> bool: return held.has(id) and t - float(held[id][3]) > READ and pull(id).length() <= .22 ## held still, not aimed
 func paint(_c: Control) -> void: pass
 func back() -> void: pass ## B, or a tap on BACK
 func pauses() -> Array: return []  ## anything extra for the pause menu: [[words, what to call], ...]
@@ -160,7 +173,8 @@ func _process(d: float) -> void:
 func pause() -> void:
 	if paused or over: return
 	paused = true; held.clear(); stick = Vector2.ZERO; _sid = -1; _lid = -1; Au.play("tick"); on = null # the menu gets the controller
-	var it := [{t = "CARRY ON"}]; var ex := pauses(); for q in ex: it.append({t = q[0]})
+	var it := [{t = "CARRY ON"}]; var ex := pauses(); if levels: ex.append(["DIFFICULTY: " + EASE[lvl()], func(): G.settings.vgease = (lvl() + 1) % 3; G.save_settings(); eased(); pause()])
+	for q in ex: it.append({t = q[0]})
 	it.append({t = "QUIT", sub = "This one counts as a loss" if o.get("ranked", false) else ""}); var i := await UI.menu("Paused", it, {hue = UI.TEAL}); on = self; paused = false
 	if i > 0 and i <= ex.size(): (ex[i - 1][1] as Callable).call()
 	elif i == it.size() - 1: quit_()
@@ -189,9 +203,18 @@ func _hud() -> void:
 		if q.tx != "": tx(c, q.p + Vector2(0, r + 4 * k), q.tx, 14, Color(1, 1, 1, al), 1, UI.F_BOLD, 5)
 		if q.n >= 0: tx(c, q.p + Vector2(r * .72, -r * .5), str(q.n), 17, UI.ACID, 1)
 		if joyed: for j in pads: if pads[j] == q.id: Gamepad.badge(c, q.p + Vector2(r * .72, -r * .72), JN.get(j, "?"), 11.0 * k)
+	for id in held: if reading(id): var ab := about(id); if not ab.is_empty(): _card(c, bt(id), ab); break
 	var z := _pz(); c.draw_circle(z, 22 * k, Color(0, 0, 0, .5), true, -1, true); for s in [-1, 1]: c.draw_rect(Rect2(z.x + s * 6 * k - 2.5 * k, z.y - 9 * k, 5 * k, 18 * k), Color.WHITE)
 	for i in feed.size(): var q: Array = feed[i]; var a := clampf((5.0 - q[2]) * 1.5, 0, 1); tx(c, Vector2(z.x - 40 * k if feed_at.x < 0 else size.x - UI.margin() * .6 - feed_at.x * k, feed_at.y * k + i * 22 * k), q[0], 16, Color(q[1], a), 2, UI.F_BOLD, 5)
 	if big_t > 0.0: var a := clampf(big_t * 4.0, 0, 1); tx(c, Vector2(size.x * .5, size.y * .30), big, 58, Color(big_c, a), 1, null, 12); if big_sub != "": tx(c, Vector2(size.x * .5, size.y * .30 + 34 * k), big_sub, 22, Color(1, 1, 1, a), 1, UI.F_BOLD)
+func _card(c: Control, q: Dictionary, a: Dictionary) -> void: ## beside the thumb, never under it
+	var k := K(); var wd := 390.0 * k; var body := UI.F_BOLD.get_multiline_string_size(a.t, HORIZONTAL_ALIGNMENT_LEFT, wd - 36 * k, int(19 * k)).y; var l: Array = a.get("l", []); var h := 62 * k + body + (l.size() * 24.0 + 40.0) * k
+	var lo := size.x; for b_ in btn: if not b_.get("hide", false) and b_.p.x > size.x * .5 and b_.p.y < size.y - 90 * k: lo = minf(lo, b_.p.x - b_.r)
+	var r := Rect2(clampf(lo - wd - 18 * k, UI.margin(), size.x - wd - 10), clampf(q.p.y - h * .6, 62 * k, size.y - h - 96 * k), wd, h); c.draw_rect(r, Color(.03, .05, .09, .95)); c.draw_rect(Rect2(r.position, Vector2(5 * k, h)), q.col)
+	pic(c, q.icon, r.position + Vector2(34, 32) * k, 17 * k, q.col); tx(c, r.position + Vector2(62, 41) * k, a.n, 27, Color.WHITE, 0, null, 0); if a.has("s"): tx(c, Vector2(r.end.x - 16 * k, r.position.y + 39 * k), a.s, 16, UI.ACID, 2, UI.F_BOLD, 0)
+	para(c, r.position + Vector2(18, 76) * k, a.t, 19, wd - 36 * k, Color("dfe8f4")); var y := r.position.y + 62 * k + body + 26 * k
+	for e in l: tx(c, Vector2(r.position.x + 18 * k, y), e[0], 17, Color("93a5bf"), 0, UI.F_BOLD, 0); tx(c, Vector2(r.end.x - 16 * k, y), e[1], 17, Color.WHITE, 2, UI.F_BOLD, 0); y += 24 * k
+	tx(c, Vector2(r.position.x + 18 * k, y), a.get("f", "Let go and nothing's used"), 14, Color("7fd1ff"), 0, UI.F_BOLD, 0)
 ## A slab that can be pressed, drawn and registered in one go.
 func ib(c: Control, r: Rect2, s: String, f: Callable, col := Color("1d2738"), sub := "", lit := false, z := 26.0) -> void:
 	var sk := r.size.y * .16; var pts := PackedVector2Array([r.position + Vector2(sk, 0), Vector2(r.end.x, r.position.y), r.end - Vector2(sk, 0), Vector2(r.position.x, r.end.y)]); c.draw_colored_polygon(pts, col); if lit: pts.append(pts[0]); c.draw_polyline(pts, Color("ffd34d"), 3.0, true)

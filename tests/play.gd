@@ -1240,7 +1240,7 @@ func t_settle() -> void: # car doors, sofa, bed, guitar: into every pose and out
 func t_harm() -> void: # injuries, limping, being found, robbed, a coma, statements, court, payoffs, claims, bumping
 	await street(); var P := w.player; G.s.hurts = []; ok(Harm.speed() == 1.0 and Harm.can_run() and not Harm.limp(), "harm: starts fit")
 	Harm.add("leg", 2); ok(Harm.limp() and not Harm.can_run() and Harm.speed() < .85, "harm: twisted knee"); Harm.add("leg", 1); ok(Harm.all().size() == 1 and Harm.lv("leg") == 2, "harm: not counted twice"); UI.pad.move = Vector2(0, -1); await wait(.8); ok(P.h.cur == "walk_limp", "harm: limps", P.h.cur); UI.pad.move = Vector2.ZERO
-	G.s.day += 6; Harm.mend(); ok(Harm.lv("leg") == 1, "harm: eases"); G.s.day += 3; Harm.mend(); ok(Harm.all().is_empty(), "harm: mends", Harm.all())
+	G.s.min = 600.0; G.s.hurts = []; Harm.add("leg", 2); G.s.min += 361.0; Harm.mend(); ok(Harm.lv("leg") == 1 and not Harm.limp(), "harm: the limp has gone in six hours"); G.s.min += 95.0; Harm.mend(); ok(Harm.all().is_empty(), "harm: mends", Harm.all())
 	G.s.hp = 100.0; P.inv_t = 0.0; P.struck(Vector3.RIGHT, 12.0); ok(not Harm.all().is_empty() and G.s.hp < 100.0, "harm: a car hurts something"); await wait(3.0)
 	var tally := {}
 	for k: float in [2.3, 4.0, 6.0, 8.0, 12.0, 20.0]:
@@ -2318,6 +2318,24 @@ func t_hc() -> void: # Hard Contact with a bot at every keyboard. MODE, MAP, SK
 		await get_tree().process_frame
 	print("LOG ms a step %.2f moved %s" % [(Time.get_ticks_msec() - t0) / float(maxi(1, steps)), moved.values().map(func(q): return int(q))]); ok(out_ == 0 and low > -.1, "hc: everybody stays on the map", [out_, low]); ok(not out[0].is_empty(), "hc: it ends"); print("LOG ", out[0]); if out[0].is_empty(): g.finish({win = false})
 	await wait(.2)
+func t_sides() -> void: ## somebody who's hopeless, or put the thing down, with everybody else as they really play. GAME tl|hc|bb, LV, IDLE, N
+	await street(); var E := func(k: String, d: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else d
+	var kd: String = E.call("GAME", "bb"); G.settings.vgease = int(E.call("LV", "0")); var wins := 0; var n := int(E.call("GO", "2")); var log_ := []
+	for j in n:
+		var g: Vg = Towerline.new() if kd == "tl" else (HardContact.new() if kd == "hc" else Boostball.new()); var out := [{}]; var op := {skill = .5 if kd != "tl" else .3, dull = .05}
+		if kd == "tl": op.hero = ["ranger", "knight", "mage"][j % 3]
+		if kd == "hc": op.mode = "tdm"; op.map = "dock"
+		if kd == "bb": op.size = 2; op.mode = "match_"
+		var go := func(): out[0] = await Vg.boot(g, op)
+		go.call(); await wait(.1); var t0 := Time.get_ticks_msec(); if g is HardContact and g.phase == "menu": g.call("start")
+		g.me.bot = E.call("IDLE", "0") == "0"; g.set_process(false)
+		while out[0].is_empty() and is_instance_valid(g) and Time.get_ticks_msec() - t0 < 200000 and g.phase != "end":
+			for i in 30: if g.phase != "end": g.tick(1.0 / (30.0 if kd != "bb" else 60.0))
+			await get_tree().process_frame
+		if kd == "tl": log_.append([g.won, g.kills, g.fallen, int(g.clock), "me %d/%d/%d" % [g.me.k, g.me.d, g.me.a]]); wins += int(g.won == 0)
+		else: log_.append([g.side, int(g.clock), g.phase] + (["me %d/%d" % [g.me.k, g.me.d]] if kd == "hc" else [g.cars.map(func(q): return q.touch)])); wins += int(g.side[0] > g.side[1])
+		g.finish({}); await wait(.2)
+	print("LOG ", kd, " ", log_); ok(wins * (2 if E.call("IDLE", "0") == "0" else 3) >= n, "sides: his own side carry him", [wins, n]); G.settings.vgease = 0
 func t_bb() -> void: # Boostball with nobody at the wheel. SIZE, SK (the other lot), MINE, MD
 	await street(); var E := func(k: String, d: String) -> String: return OS.get_environment(k) if OS.get_environment(k) != "" else d
 	var g := Boostball.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {auto = true, size = int(E.call("SIZE", "2")), skill = float(E.call("SK", ".5")), mine = float(E.call("MINE", ".5")), mode = E.call("MD", "match_")})
@@ -3173,6 +3191,19 @@ func t_stairs() -> void: ## up to the flat and back down: how long, and does eve
 		await wait(.1)
 	UI.pad.held.erase("run")
 
+func t_slant() -> void: ## stairs at an angle, along a stair, and turning round on one: a foot that's down stays down, and both legs reach
+	await street(); G.s.min = 12.0 * 60.0; await w.go_in("lobby", w.town.places.flat, 0, -1, false, false); await wait(.3); var p := w.player; var h: Human = p.h; w.live = true; w.inside.pts = []; w.cam_yaw = 0.0; Engine.time_scale = 1.0
+	for q in [["zigzag", 0], ["along", 1], ["turning", 2], ["down across", 3]]:
+		p.velocity = Vector3.ZERO; p.global_position = w.IN + Vector3(1.0, .75, -.6); UI.pad.move = Vector2.ZERO; await wait(.3); var t := 0.0; var slide := 0.0; var reach := 0.0; var last := [Vector3.INF, Vector3.INF]; var steps := 0; var turn := 0.0; var ly: Array = [0.0, 0.0]; var fr := 0; var gap := 0.0
+		while t < 4.0:
+			t += get_process_delta_time(); var s := 1.0 if fmod(t, 1.1) < .55 else -1.0; w.cam_yaw = 0.0
+			UI.pad.move = [Vector2(s, -.55 if t < 2.0 else .55), Vector2(s, 0.0), Vector2(sin(t * 3.0), cos(t * 3.0)) * .5, Vector2(s * .8, .3 * (1.0 if fmod(t, 2.2) < 1.1 else -1.0))][q[1]]; await get_tree().process_frame
+			var c: Climb = h.flex.climb; if c.f.is_empty() or c.w < 1.0: last = [Vector3.INF, Vector3.INF]; continue
+			fr += 1; steps += int(c.landed); if fr > 8: reach = maxf(reach, c.miss)
+			if OS.get_environment("DBG") != "" and fr > 8 and t > .2 and t < 1.6 and q[1] == 1: print("LOG z%d t%.2f miss %.2f ac %s dir %.0f sup %d p %.2f d %.2f l %.2f lat %.2f %.2f was %.2f %.2f n %s to %.0f pace %.2f slip %.2f idle %.2f S %.2f hip %.2f" % [q[1], t, c.miss, c.ac, c.dirl, c.sup, c.p, (p.global_position - c.f.at).dot(c.f.up), (p.global_position - c.f.at).dot(Vector3(-c.f.up.z, 0, c.f.up.x)), c.lat[0], c.lat[1], c.was[0].x, c.was[1].x, c.n, c.to, c.pace, c.slip, c.idle, c.S, c.hip])
+			var su := Vector3(c.lat[c.sup], c.was[c.sup].y, c.was[c.sup].x); if last[c.sup] != Vector3.INF and not c.landed: slide = maxf(slide, su.distance_to(last[c.sup]))
+			last = [Vector3.INF, Vector3.INF]; last[c.sup] = su; gap = maxf(gap, absf(c.lat[0] - c.lat[1]))
+		UI.pad.move = Vector2.ZERO; print("LOG %s: %d frames, %d steps, slide %.3f, short by %.3f, apart %.2f" % [q[0], fr, steps, slide, reach, gap]); ok(slide < .01, "a foot that's down stays down: " + q[0], slide); ok(reach < .06, "legs reach: " + q[0], reach); ok(fr > 60 and steps > 4, "he steps: " + q[0], [fr, steps])
 func t_thumb() -> void: ## turning the camera with a thumb that lands on a button is not pressing it
 	await street(); var P: Dictionary = w.town.places.library; G.s.min = 13 * 60.0; w.life.scan = 999.0; for q in w.peds: q.visible = false; q.global_position = Vector3(0, -500, 0)
 	w.place(P.pos + P.out * 1.0); w.cam_yaw = atan2(P.out.x, P.out.z); w.player.rotation.y = w.cam_yaw; await wait(1.0); var D: Pad = UI.pad; ok(not D.ctx.is_empty(), "something to press"); if D.ctx.is_empty(): return
@@ -3205,6 +3236,26 @@ func t_socket() -> void: ## a flat phone marks the way to a socket: home, then f
 	await w.go_in("kebab", city); await wait(.2); ok(w.inside != null and w.inside.pts.any(func(p): return p.act == "socket"), "socket: there's a socket in there", w.inside.pts.map(func(p): return p.act) if w.inside else "outside")
 	f.erase("wp"); f.erase("wpc"); f.erase("gps"); Bills.died(); Bills.charge(100.0); ok(not f.has("wp") and not f.has("gps"), "socket: nothing left on the map if he had no marker")
 
+func t_free() -> void: ## I'm stuck, the row along the top, strapping up a limp, a change of clothes, games over the home music, reading an ability
+	await street(); var P := w.player; w.live = true
+	var bad := []; var far := 0.0; var n := 0
+	for i in range(0, w.town.buildings.size(), maxi(1, w.town.buildings.size() / 60)):
+		var b: Dictionary = w.town.buildings[i]; if not b.has("door"): continue
+		w.place(b.door - b.out * 3.0); await get_tree().physics_frame; await get_tree().physics_frame; var was := P.global_position; Unstick.go(w); await get_tree().physics_frame; await get_tree().physics_frame; n += 1
+		var q := P.global_position; far = maxf(far, q.distance_to(was)); if not Unstick.clear(w, q, .3) or absf(q.y - Town.height(q.x, q.z)) > .4 or q.distance_to(was) < 1.0 or q.distance_to(was) > 90.0: bad.append([i, was, q])
+	print("LOG free ", n, " furthest ", far); ok(bad.is_empty(), "free: out of %d houses on to clear ground" % n, bad.slice(0, 4))
+	UI.pad.move = Vector2(0, -1); UI.pad.jammed = 2.19; UI.pad._jp = P.global_position; UI.pad._jam(.05); ok(UI.pad.buttons().any(func(b): return b[0] == "free"), "free: offered when he's getting nowhere"); UI.pad.move = Vector2.ZERO; UI.pad.free_t = 0.0
+	var c: Car = w.cars[0]; for q in w.cars: if q.visible: c = q; break
+	await street(); G.s.hurts = []; Harm.add("ankle", 3); ok(Harm.limp(), "free: limping"); w.acts.trade.have({hp = 40, mend = 1}, "Bandage and support", ""); ok(not Harm.limp() and Harm.can_run(), "free: strapped up, no limp"); G.s.hurts = []
+	G.set_wanted(2.4); w.hunt.ago = 9.0; w.hunt.guest = null; w.reports = []; if not Coat.on(): Coat.swap(w)
+	Coat.seen(); var w0: float = G.wanted; Coat.flip(w); ok(G.wanted < w0 * .7, "free: a hood up out of sight throws them", [w0, G.wanted]); w0 = G.wanted; Coat.flip(w); ok(G.wanted == w0, "free: only once"); G.set_wanted(0.0)
+	UI.auto = [1]; await w.acts.run("missions", null); UI.auto = []; ok(str(G.s.track) != "", "free: a mission picked", G.s.track)
+	var g := Towerline.new(); var go := func(): await Vg.boot(g, {hero = "knight", skill = .5})
+	go.call(); await wait(.2); Au.scene(w); ok(Au.cur == "", "free: the room's music stops for a game", Au.cur)
+	if g.phase != "play": print("LOG phase ", g.phase)
+	for i in 4: var a := g.about("a%d" % i); ok(a.t != "" and a.l.size() >= 2, "free: ability says what it does", a); if i < 2: print("LOG ", a)
+	var was2: float = g.me.mp; g.me.ab[0] = 1; g.up("a0", Vector2.ZERO, .8); ok(g.me.mp == was2, "free: reading doesn't use it"); g.up("a0", Vector2.ZERO, .1); ok(g.me.mp < was2, "free: a tap does")
+	g.finish({}); await wait(.2); Au.scene(w); ok(Au.cur != "", "free: and it comes back after", Au.cur)
 func t_coat() -> void: ## the seasons, too hot, too cold, on, off, up and down
 	await street(); var l: Dictionary = G.s.look; if not l.has("fit"): l.fit = {}
 	var P := w.player; w.weather_t = 9999.0; w.dn.rainy = 0.0; w.dn.wet = 0.0
@@ -3214,13 +3265,13 @@ func t_coat() -> void: ## the seasons, too hot, too cold, on, off, up and down
 	mon.call(0); ok(ends.call(true, 14.0) > Coat.COLD and ends.call(false, 14.0) < Coat.COLD, "coat: needed in January", [ends.call(true, 14.0), ends.call(false, 14.0)])
 	mon.call(6); ok(ends.call(true, 15.0) > Coat.HOT and ends.call(false, 15.0) < Coat.HOT and ends.call(false, 15.0) > 38.0, "coat: too hot in July, fine without", [ends.call(true, 15.0), ends.call(false, 15.0)])
 	mon.call(4); ok(ends.call(true, 14.0) < Coat.HOT and ends.call(false, 14.0) > Coat.COLD, "coat: please yourself in May", [ends.call(true, 14.0), ends.call(false, 14.0)])
-	mon.call(6); G.s.min = 15.0 * 60; l.bare = false; G.s.temp = 80.0; l.fit.bag = 0; ok(Coat.ctx(w).size() == 1 and Coat.ctx(w)[0][1] == "coat", "coat: he's offered to take it off", Coat.ctx(w))
+	mon.call(6); G.s.min = 15.0 * 60; l.bare = false; G.s.temp = 80.0; l.fit.bag = 0; ok(UI.pad.top().map(func(q): return q[0]) == ["missions", "coat", "hood"], "coat: both buttons along the top", UI.pad.top())
 	await act("coat"); await wait(.1); ok(bool(l.bare) and not Coat.on(), "coat: off"); ok(P.h.body != null, "coat: he's still dressed")
-	await act("coat"); await wait(.1); ok(Coat.on(), "coat: on again"); w.dn.rainy = 1.0; G.s.temp = 45.0; mon.call(9); ok(Coat.ctx(w).size() == 1 and Coat.ctx(w)[0][1] == "hood", "coat: hood offered in the rain", Coat.ctx(w))
+	await act("coat"); await wait(.1); ok(Coat.on(), "coat: on again"); w.dn.rainy = 1.0; G.s.temp = 45.0; mon.call(9); pass
 	await act("hood"); await wait(.1); ok(Coat.hood() and P.h.locks.hood, "coat: hood up"); G.s.hair.wet = 0.0
 	await wait(1.0)
 	ok(float(G.s.hair.get("wet", 0.0)) < .05, "coat: hair stays dry under it", G.s.hair.get("wet")); await act("coat"); await wait(.1); ok(not Coat.hood() and not P.h.locks.hood, "coat: the hood goes with the coat")
-	l.fit.bag = 1; await act("coat"); ok(not Coat.on(), "coat: no bag and not at home, so it's not to hand"); l.fit.bag = 0
+	l.fit.bag = 1; await act("coat"); ok(Coat.on(), "coat: to hand with no bag either"); await act("coat"); l.fit.bag = 0
 	for c in [["work", true], ["pjs", false]]: Outfit.put(c[0]); await act("coat"); P.dress(); await wait(.1); ok(Coat.on() and l.has("over"), "coat: over the %s kit" % c[0]); await act("coat"); P.dress(); await wait(.1); ok(not Coat.on(), "coat: and off it"); Outfit.put("own"); l.bare = true
 	mon.call(0); G.s.min = 3 * 60.0; l.bare = true; G.s.temp = 50.0; G.s.hp = 100.0; for i in 200: Coat.passed(.05)
 	ok(G.s.temp < 7.0 and G.s.hp > 30.0 and G.s.hp < 100.0, "coat: a January night without one hurts but doesn't kill", [G.s.temp, G.s.hp]); l.bare = false

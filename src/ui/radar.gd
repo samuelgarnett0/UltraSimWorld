@@ -29,22 +29,26 @@ void fragment() {
 	} else { vec2 g = vec2(q.x, -q.y); vec2 u = uv(g); col = u.y < SEAM ? textureLod(map2, up(u), 0.0).rgb : textureLod(map, u, 0.0).rgb; float sh = hgt(g + vec2(-3.0, 1.6)); col *= sh > 2.5 ? .74 : .95; }
 	float d = length(q.xy) * k; col = mix(col, far_col, smoothstep(170.0, 400.0, d) * .9); COLOR = vec4(col, alpha * COLOR.a);
 }"""
-## The brick's version of it: a green screen, square dots, north at the top. Buildings, water, the way there, and that is your lot.
+## The brick's version of it: a lit green screen, north at the top. Roads are the brightest thing, buildings are plain mid-green blocks, water is striped, and only he, the way there and what he's after are black
 const OLD := """shader_type canvas_item; render_mode unshaded;
-uniform sampler2D map : filter_linear, repeat_disable; uniform sampler2D tall : filter_nearest, repeat_disable; uniform sampler2D map2 : filter_linear, repeat_disable; uniform sampler2D tall2 : filter_nearest, repeat_disable; uniform vec2 at; uniform vec2 box; uniform float cell = 4.0; uniform float k = .74; uniform float span = 1500.0; uniform vec3 lit : source_color; uniform vec3 dark : source_color;
+uniform sampler2D map : filter_linear, repeat_disable; uniform sampler2D tall : filter_linear, repeat_disable; uniform sampler2D map2 : filter_linear, repeat_disable; uniform sampler2D tall2 : filter_linear, repeat_disable; uniform vec2 at; uniform vec2 box; uniform float cell = 2.0; uniform float k = .74; uniform float span = 1500.0;
 varying vec2 p;
 void vertex() { p = VERTEX; }
+float hgt(vec2 u, vec2 u2, bool far) { return far ? textureLod(tall2, u2, 0.0).r : textureLod(tall, u, 0.0).r; }
 void fragment() {
-	vec2 c = floor((p - box * .5) / cell); vec2 step_ = vec2(cell / k / span); vec2 u = (floor(at / step_) + c + .5) * step_; vec2 u2 = (u * 1800.0 + vec2(220.0, 2180.0)) / vec2(4400.0, 2210.0); bool far = u.y < .0111111; vec3 m = far ? textureLod(map2, u2, 0.0).rgb : textureLod(map, u, 0.0).rgb; float on = step(.09, far ? textureLod(tall2, u2, 0.0).r : textureLod(tall, u, 0.0).r); if (far && m.b > m.r + .25 && m.b > m.g + .1) on = max(on, step(.5, mod(floor(p.x / 4.0), 2.0)));
-	if (m.b > m.r + .10 && m.b > m.g + .015) { vec2 g = floor(at / step_) + c; on = max(on, step(mod(g.x + 2.0 * mod(g.y, 2.0), 4.0), .5) * (1.0 - step(.5, mod(g.y, 2.0)) * .0)); }
-	vec2 f = fract((p - box * .5) / cell); float gap = step(.16, f.x) * step(.16, f.y); COLOR = vec4(mix(lit, dark, on * mix(.55, 1.0, gap)) * mix(.95, 1.0, gap), COLOR.a);
+	vec2 c = floor((p - box * .5) / cell); vec2 step_ = vec2(cell / k / span); vec2 g = floor(at / step_) + c; vec2 u = (g + .5) * step_; const vec2 M = vec2(1800.0 / 4400.0, 1800.0 / 2210.0); vec2 u2 = (u * 1800.0 + vec2(220.0, 2180.0)) / vec2(4400.0, 2210.0); bool far = u.y < .0111111;
+	vec3 m = far ? textureLod(map2, u2, 0.0).rgb : textureLod(map, u, 0.0).rgb; float road = step(.90, min(m.r, min(m.g, m.b))); if (far && m.b > m.r + .25 && m.b > m.g + .1) road = 1.0;
+	float on = step(.07, hgt(u, u2, far)); vec2 d = step_ * 1.0; float lid = 1.0 - on * step(.07, hgt(u + vec2(0.0, d.y), u2 + vec2(0.0, d.y) * M, far)) * step(.07, hgt(u + vec2(d.x, 0.0), u2 + vec2(d.x, 0.0) * M, far));
+	vec3 col = mix(vec3(.576, .706, .275), vec3(.835, .925, .478), road);
+	if (m.b > m.r + .10 && m.b > m.g + .015 && road < .5) col = mix(vec3(.49, .635, .30), vec3(.64, .765, .36), step(3.0, mod(g.y, 6.0)));
+	col = mix(col, mix(vec3(.345, .459, .165), vec3(.235, .329, .11), lid), on); COLOR = vec4(col, COLOR.a);
 }"""
-const LCD := Vector2(208, 140); const RIM := Vector2(13, 12); const DOT := 4.0
-var old := false; var mat2: ShaderMaterial
+const PAPER := Color("e4f5a0"); const INK := Color("0c1504") # what the marks are drawn in: a pale edge round solid black
+const LCD := Vector2(228, 152); const RIM := Vector2(11, 10); const DOT := 3.0; const FINE := 2.0; var old := false; var mat2: ShaderMaterial
 func _style() -> void: ## which phone he has decides which map he gets
 	var o := int(G.s.get("phone", 0)) == 0; if o == old and mat2: return
 	old = o
-	if mat2 == null: mat2 = ShaderMaterial.new(); var s := Shader.new(); s.code = OLD; mat2.shader = s; mat2.set_shader_parameter("box", LCD); mat2.set_shader_parameter("cell", DOT); mat2.set_shader_parameter("span", TownMap.R.size.x); mat2.set_shader_parameter("lit", Handset.GREEN); mat2.set_shader_parameter("dark", Handset.DARK)
+	if mat2 == null: mat2 = ShaderMaterial.new(); var s := Shader.new(); s.code = OLD; mat2.shader = s; mat2.set_shader_parameter("box", LCD); mat2.set_shader_parameter("cell", FINE); mat2.set_shader_parameter("span", TownMap.R.size.x)
 	ground.material = mat2 if old else mat; ground.position = RIM if old else Vector2.ZERO; over.position = ground.position; queue_redraw(); ground.queue_redraw(); over.queue_redraw()
 static func _plate(ci: CanvasItem, b: Rect2, r: float, c: Color) -> void: var sb := StyleBoxFlat.new(); sb.bg_color = c; sb.set_corner_radius_all(int(r)); sb.anti_aliasing = true; ci.draw_style_box(sb, b)
 func _floor() -> void:
@@ -57,17 +61,18 @@ func _case() -> void:
 func _bits(o: Control, at: Vector2, rows: Array) -> void:
 	var c := Vector2(roundf(at.x / DOT), roundf(at.y / DOT)); var h: int = rows.size(); var w_: int = (rows[0] as String).length()
 	for y in h:
-		for x in w_: if rows[y][x] != ".": o.draw_rect(Rect2((c + Vector2(x - w_ / 2, y - h / 2)) * DOT, Vector2(DOT, DOT)), Handset.DARK if rows[y][x] == "#" else Handset.GREEN)
+		for x in w_: if rows[y][x] != ".": o.draw_rect(Rect2((c + Vector2(x - w_ / 2, y - h / 2)) * DOT, Vector2(DOT, DOT)), INK if rows[y][x] == "#" else PAPER)
 func _old_at(p: Vector3) -> Vector2: return LCD * .5 + Vector2(p.x - me.x, p.z - me.z) * k
 func _old_rim(p: Vector3) -> Vector2:
 	var g := _old_at(p) - LCD * .5; var q := LCD * .5 - Vector2(14, 14); var f := maxf(absf(g.x) / q.x, absf(g.y) / q.y); return LCD * .5 + (g / f if f > 1.0 else g)
-const ARROW := ["..ooo..", ".oo#oo.", "oo###oo", "o#####o", "oo###oo", "o##o##o", "ooooooo"]
+const ARROW := ["...ooo...", "..oo#oo..", "..o###o..", ".oo###oo.", ".o#####o.", "oo#####oo", "o###o###o", "o##ooo##o", "ooooooooo"]
 func _marks_old(w: World) -> void:
-	var o := over; var t: float = UI.pad.t; var b := Rect2(Vector2.ZERO, LCD).grow(-DOT); var way: PackedVector3Array = Gps.now(w); var left := 0.0
-	for i in way.size() - 1: # two dots on, two dots off
-		var a := _old_at(way[i]); var e := _old_at(way[i + 1]); var n := int(a.distance_to(e) / DOT) + 1
-		if not b.grow(260).has_point(a) and not b.grow(260).has_point(e): left += n; continue
-		for j in n: var v := a.lerp(e, float(j) / n); left += 1.0; if fposmod(left - t * 5.0, 5.0) < 3.0 and b.has_point(v): _bits(o, v, ["##", "##"])
+	var o := over; var t: float = UI.pad.t; var b := Rect2(Vector2.ZERO, LCD).grow(-DOT); var way: PackedVector3Array = Gps.now(w)
+	for pass_ in 2: # a pale edge first, then black over it, so it reads across anything
+		for i in way.size() - 1:
+			var a := _old_at(way[i]); var e := _old_at(way[i + 1]); if not b.grow(200).has_point(a) and not b.grow(200).has_point(e): continue
+			var n := int(a.distance_to(e) / 2.0) + 1
+			for j in n: var v := (a.lerp(e, float(j) / n) / 2.0).round() * 2.0; if b.has_point(v): o.draw_rect(Rect2(v - Vector2.ONE * (4.0 if pass_ == 0 else 2.0), Vector2.ONE * (8.0 if pass_ == 0 else 4.0)), PAPER if pass_ == 0 else INK)
 	if int(t * 4.0) % 2:
 		for c in w.pcars + w.cops: if c.visible: var v := _old_at(c.global_position); if b.has_point(v): _bits(o, v, ["ooooo", "o#o#o", "oo#oo", "o#o#o", "ooooo"])
 	var home: Dictionary = w.town.places.get("flat", {}); if not home.is_empty(): var v := _old_at(home.pos); if b.grow(-10).has_point(v): _bits(o, v, ["...o...", "..o#o..", ".o###o.", "o#####o", "o##o##o", "o##o##o", "ooooooo"])
@@ -79,9 +84,9 @@ func _marks_old(w: World) -> void:
 	var dir := posmod(roundi(-w.player_yaw() / (PI * .5)), 4); var rows: Array = ARROW # up, right, down, left
 	for i in dir:
 		var nx := []
-		for y in 7:
+		for y in 9:
 			var l := ""
-			for x in 7: l += rows[6 - x][y]
+			for x in 9: l += rows[8 - x][y]
 			nx.append(l)
 		rows = nx
 	_bits(o, LCD * .5, rows); _bits(o, Vector2(LCD.x - 12, 14), ["ooooooo", "o#ooo#o", "o##oo#o", "o#o#o#o", "o#oo##o", "o#ooo#o", "ooooooo"])

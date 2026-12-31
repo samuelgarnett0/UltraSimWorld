@@ -64,7 +64,8 @@ static func cosy(w: World) -> bool: ## his own four walls, a hotel room, or some
 	return w.inside != null and w.in_key == "home" and w.burgle.is_empty() and w.raid == null and not w.inside.robbing
 func scene(w: World) -> void: ## called every frame while the world is live
 	var g := get_node("/root/G"); var out := w.inside == null
-	if _nabbed(w, g): music("caught")
+	if Vg.playing(): music("") # a game has the speakers
+	elif _nabbed(w, g): music("caught")
 	elif g.stars() >= 2 and out: music("chase")
 	elif Dates.on: music("date")
 	elif _quiet(w): music("sneak")

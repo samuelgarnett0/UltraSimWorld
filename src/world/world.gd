@@ -367,7 +367,7 @@ func eyes(q: Ped, pp: Vector3, r: float) -> bool:
 	return not wall_between(q.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0))
 ## Something illegal. Police who see it come straight away. Anybody else who sees it has to tell them first, and can be stopped. True if it was seen at all.
 func crime(n: String, sev: float, radius := 22.0) -> bool:
-	var pp := outside_pos(); var r := radius * Perk.w("sh_nobody", .85) * (1.0 - minf(.4, G.lvl("stealth") * .01)) * (.75 if G.is_night() else 1.0) * (.85 if Player.masked() else Famous.eyes()); G.s.flags.masked_for = Player.masked() and (G.stars() == 0 or bool(G.s.flags.get("masked_for", false))) # wearing it for all of it, or it was no use
+	var pp := outside_pos(); var r := radius * Perk.w("sh_nobody", .85) * (1.0 - minf(.4, G.lvl("stealth") * .01)) * (.75 if G.is_night() else 1.0) * (.85 if Player.masked() else Famous.eyes()) * Coat.veil(); G.s.flags.masked_for = Player.masked() and (G.stars() == 0 or bool(G.s.flags.get("masked_for", false))) # wearing it for all of it, or it was no use
 	for c in cops: if eyes(c, pp, maxf(r, 26.0)): _seen_by(n, sev); return true
 	for c in pcars: if c.visible and c.global_position.distance_to(pp) < maxf(r, 30.0) * Weather.sight(self) and not wall_between(c.global_position + Vector3(0, 1.5, 0), pp + Vector3(0, 1.3, 0)): _seen_by(n, sev); return true
 	for q in reports: if q.by and is_instance_valid(q.by) and q.by.state == "tell" and eyes_on(q.by, pp, r): q.more.append([n, sev]); return true # they are ringing already, and this goes in as well
@@ -655,6 +655,10 @@ func _buttons() -> void:
 	elif p.take("map"): acts.run("map", null)
 	elif p.take("swap"): acts.swap()
 	elif p.take("mask"): player.mask()
+	elif p.take("missions"): acts.run("missions", null)
+	elif p.take("hood"): acts.run("hood", null)
+	elif p.take("coat"): acts.run("coat", null)
+	elif p.take("free"): acts.run("free", null)
 	p.hit.erase("ctx0"); p.hit.erase("ctx1")
 func on_shift() -> bool: return int(G.s.flags.get("onshift", -1)) == G.s.day and not G.s.flags.has("clocked") and open_now("costless")
 static func _l(r) -> Array: return r if r is Array else [] # one thing going wrong must never take the doors and the people with it
@@ -751,6 +755,5 @@ func _context() -> void:
 		if o.is_empty() and not Motors.keys().is_empty(): var st := parking.close(pp); if st and Motors.has_key("p%d" % st.at): o.append(["UNLOCK IT", "car", st, UI.ACID, "You have the key"])
 		if o.size() < 3 and not player.sneaking and player.velocity.length() < 2.6: o.append_array(_l(Touch.ctx(self, pp)))
 		if o.size() < 3 and player.velocity.length() < 2.6: o.append_array(_l(Angling.ctx(pp)))
-		if o.size() < 3 and not aim.on: o.append_array(_l(Coat.ctx(self)))
 		if o.size() < 4 and buses.near(pp) >= 0 and not buses.can_board(pp): o.append(["BUS TIMES", "busstop", buses.near(pp), UI.PAPER])
 	ctx_acts = o.slice(0, 4); UI.pad.ctx = ctx_acts.map(func(a): var ent: String = a[1]; return {label = a[0], col = a[3], sub = a[4] if a.size() > 4 else "", icon = icon_for(ent), bad = ent == "shut", place = ent.trim_prefix("enter:") if ent.begins_with("enter:") or ent == "flat" else (town.places.find_key(a[2]) if ent == "shut" else "")})
