@@ -128,7 +128,7 @@ func _process(dt: float) -> void:
 	shop_t -= dt; if shop_t < 0.0: shop_t = 1.0; Hours.turn(town); _closing()
 	if inside: inside.see(cam.global_position, player.global_position, dt)
 	if weather_t < 0: # maritime climate
-		weather_t = randf_range(70, 160); var rn := randf() < .34; var how := 1.0 if randf() < .4 else randf_range(.55, .72); var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", how if rn else 0.0, 14.0); tw.tween_property(dn, "wet", 1.0 if rn else 0.0, 20.0)
+		weather_t = randf_range(70, 160); var how := Weather.next(); var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", how, 14.0); tw.tween_property(dn, "wet", smoothstep(0.0, .72, how), 20.0)
 	dn.follow(dt, G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
 	dates.beside(dt)
 	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); town.land.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); boot.tick(dt, outside_pos()); Dealers.tick(self, dt); chained.tick(dt, outside_pos()); Dealers.weekly(self); a = _took("parking", a); trains.tick(dt, outside_pos()); rail.tick(dt, outside_pos()); a = _took("trains", a); buses.tick(dt, outside_pos()); cabs.tick(dt, outside_pos()); fixer.tick(outside_pos()); dates.tick(dt); tales.tick(dt); tales.clock(dt); a = _took("buses", a)
@@ -302,7 +302,7 @@ func _traffic(dt: float) -> void:
 			if not c.visible or c.mode in ["off", "parked", "player"] or absf(c.speed) < .5 and c.mode == "traffic" and not c.honk > 0.0 and c.stuck < 1.5: continue
 			var to: Vector3 = pp - c.global_position
 			if to.length_squared() > 60.0: continue
-			if absf(c.speed) > 2.6 and hits_car(c, pp): row.knocked(absf(c.speed), player.velocity.length() > 2.2 and player.inv_t <= 0.0) if player.inv_t <= 0.0 else null; player.struck((to.normalized() * .5 - c.global_basis.z * signf(c.speed)).normalized(), absf(c.speed)); c.speed *= .25; Au.play("crash", 1.3, -8)
+			if absf(c.speed) > 3.4 and hits_car(c, pp): row.knocked(absf(c.speed), player.velocity.length() > 2.2 and player.inv_t <= 0.0) if player.inv_t <= 0.0 else null; player.struck((to.normalized() * .5 - c.global_basis.z * signf(c.speed)).normalized(), absf(c.speed)); c.speed *= .25; Au.play("crash", 1.3, -8)
 			elif c.mode == "traffic" and c.stuck > 1.2 and c.honk <= 0.0 and -c.global_basis.z.dot(to.normalized()) > .7: c.honk = randf_range(2.5, 5.0); Au.play("horn", randf_range(.9, 1.15), -4); player.h.flex.act("flinch", .6); player.h.flex.shove(to.normalized(), .5)
 func dn_night() -> float: return 1.0 if G.is_night() else 0.0
 func refresh_car() -> void: # the car you own waits near home

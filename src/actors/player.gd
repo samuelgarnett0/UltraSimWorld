@@ -29,11 +29,11 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if not over.is_empty(): _over(dt); return
 	if combo_t <= 0: combo = 0; hits = 0
 	if dead: return
-	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and not blown and mv.length() > .2 and not inside and Harm.can_run()
+	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and not blown and mv.length() > .2 and Harm.can_run()
 	if w.rides.on: _wheels(dt, mv); return
 	if pad.take("sneak"): sneaking = not sneaking; Au.play("tick")
 	var sp := 0.0
-	if mv.length() > .05: sp = lerpf(.95, 2.55, smoothstep(.50, .96, mv.length())) if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length()))) * (.75 if inside else 1.0) # a slow push creeps without a sound, a full one is a quick crawl
+	if mv.length() > .05: sp = lerpf(.95, 2.55, smoothstep(.50, .96, mv.length())) if sneaking else ((4.5 if inside else 6.3) if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length())))  * (.8 if inside and not run else 1.0) # a slow push creeps without a sound, a full one is a quick crawl
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
 	sp *= Harm.speed() * (Perk.w("fi_legs", 1.05) if run and not sneaking else 1.0)
 	var jog: bool = blown and pad.held.has("run") and mv.length() > .2 and not inside and not sneaking and Harm.can_run()
@@ -53,6 +53,11 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if _spring(dt, pad): return
 	vy -= (17.0 if vy > 0.0 else 23.0) * dt # quicker down than up
 	var pre := Vector3(velocity.x, 0, velocity.z); var fell := -vy; var air := not grounded
+	var fl: Dictionary = w.inside.flight(global_position - w.IN) if inside and grounded and vy <= 0.0 and not sneaking else {}
+	if not fl.is_empty(): # the stairs carry him up at the pace his feet go. Two at a time at a push, never more than legs can do
+		var top := (2.55 if run else 1.75) if h.flex.climb.way > 0.0 else (2.7 if run else 1.5); var al := velocity.dot(fl.up); velocity -= fl.up * (al - clampf(al, -top, top)); var d: float = (global_position - fl.at).dot(fl.up); var L: float = fl.n * fl.run
+		vy = velocity.dot(fl.up) * fl.rise / fl.run - .25 if d > -.05 and d < L + .02 else -1.0
+	h.flex.stair = fl
 	velocity.y = vy; velocity *= World.sk; move_and_slide(); velocity /= World.sk; grounded = is_on_floor()
 	if grounded: vy = -1.0
 	if not inside:
@@ -81,6 +86,8 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 		if not hot and not sneaking: _fidget(dt)
 	elif sneaking: h.play("sneak", maxf(gone, .4) / 1.19)
 	elif Harm.limp(): h.play("walk_limp", maxf(gone, .6) / 1.15)
+	elif h.flex.climb.w > .3 and not h.flex.stair.is_empty(): # the clip only does the arms and the back; the legs are put on the treads
+		h.play("jog" if gone > 1.9 else "walk", 1.0); var c := h.flex.climb; var len := h.ap.current_animation_length; var off := wrapf(c.phase - h.ap.current_animation_position / len, -.5, .5); h.ap.speed_scale = clampf(1.0 + off * 6.0, .0, 3.4) * len / 1.0
 	else: h.go(maxf(gone, .7))
 	_glance(dt)
 
@@ -161,7 +168,7 @@ func _wheels(dt: float, mv: Vector2) -> void:
 	if air and grounded and fell > 1.0: rd.jolt(fell * .4); Au.play("step", .9, -8)
 	if is_on_wall():
 		var n := get_wall_normal(); n.y = 0; n = n.normalized(); var into := -pre.dot(n)
-		if into > 4.6 and bump_t <= 0.0: # over the bars
+		if into > 6.2 and bump_t <= 0.0: # over the bars
 			var hel: float = .45 if G.s.inv.has("helmet") else 1.0; rd.v = 0.0; rd.wear(120.0); Au.play("crash", 1.7, -10); w.rides.hop_off(); struck(n, 2.4 + into * .5 * hel); G.s.hp = maxf(5.0, G.s.hp); return
 		rd.v = maxf(0.0, Vector2(velocity.x, velocity.z).length() if into < 2.0 else rd.v * .25)
 	if air_t < .2: _touch(dt, pre, minf(rd.v, .05))
@@ -216,14 +223,14 @@ func _brush(q: Ped, dir: Vector3, k: float, fw: Vector3) -> void:
 ## Ran flat into somebody: both of them go over.
 func _over_he_goes(dir: Vector3, k: float, square: bool) -> void:
 	Au.play("hit", .8, -4); w.kick(.12); if not square: h.flex.act("stumble", 1.0); return
-	busy = 1.75; inv_t = 1.2; bump_t = 2.0; sneaking = false; h.flex.stop(); rotation.y = atan2(-dir.x, -dir.z) + PI; velocity = dir * 1.2; h.play("down", 1.5, true); h.ap.seek(.52, true); Au.play("fall", 1.05); if randf() < .06 * k: w.harm.add(["ankle", "arm"].pick_random(), 1)
+	busy = 1.75; inv_t = 1.2; bump_t = 2.0; sneaking = false; h.flex.stop(); rotation.y = atan2(-dir.x, -dir.z) + PI; velocity = dir * 1.2; h.play("down", 1.5, true); h.ap.seek(.52, true); Au.play("fall", 1.05); if k > 5.5 and randf() < .04: w.harm.add(["ankle", "arm"].pick_random(), 1)
 	await get_tree().create_timer(.85).timeout
 	if not dead and car == null and h.cur == "down": h.play("getup", 1.5, true); await get_tree().create_timer(.9).timeout; if not dead and h.cur == "getup": h.play("idle")
 
 ## Knocked over by a car.
 func struck(dir: Vector3, k: float) -> void:
 	if dead or inv_t > 0.0: return
-	inv_t = 2.6; busy = 2.5; bump_t = 2.6; G.s.hp -= clampf(k * 3.2, 6, 70); Au.play("fall", .9); Au.play("hurt"); w.kick(.22); w.hurt_flash = 1.0; w.harm.car(k); h.flex.stop(); rotation.y = atan2(dir.x, dir.z); velocity = dir * k * .9; Handset.drop(clampf(k * .09, .2, .8))
+	inv_t = 2.6; busy = 2.5; bump_t = 2.6; G.s.hp -= clampf((k - .8) * 2.7, 3, 70); Au.play("fall", .9); Au.play("hurt"); w.kick(.22); w.hurt_flash = 1.0; w.harm.car(k); h.flex.stop(); rotation.y = atan2(dir.x, dir.z); velocity = dir * k * .9; Handset.drop(clampf(k * .09, .2, .8))
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("knock_b", 1.2, true); w.on_player_down(); return
 	h.play("knock_b", 1.15, true); await get_tree().create_timer(1.35).timeout
 	if not dead and car == null: h.play("getup", 1.35, true)

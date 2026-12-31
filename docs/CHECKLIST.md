@@ -115,12 +115,19 @@
 - [ ] Going up stairs is far too slow
 - [ ] Legs go through the steps: every step must land a foot on a stair, up and down (asked for from the very beginning)
 - [ ] A quick pace indoors too
+- [ ] The big buttons above the interact button get pressed by accident when moving the camera (going straight back into a building)
+- [ ] Rain still sounds like static: find real rain recordings. Three levels, light, medium and heavy, and how often each comes depends on the time of year
+- [ ] Opening the phone: tiredness, hunger, temperature and loneliness shown beside the phone as part of the screen, on every phone
+- [ ] Phone dies: a waypoint home to charge it. If home is too far, a restaurant open 24 hours; if neither is close, the nearest place to charge a phone
+- [ ] Temperature: he can get too hot or too cold with the season and the weather. The coat is not always needed: take it off, keep it in the bag, put it back on. A hood for the rain
+- [ ] Main theme: Subway Exit Three. Music for dates: Midnight Boulevard. Gym music: The Final Pursuit
 
 ### To go through with the user after the hotfix (ideas, not started)
 - [ ] Coffee shops, energy drinks, caffeine pills; illegal drugs with real benefits, heavy addiction and real side effects; ways of getting clean
 - [ ] Late-night club: door, bar, DJ and manager jobs, own it, launder money, raids, rivals. Fully dressed dancers, nothing sexual
 - [ ] Interior designer and architect careers; build on your own plot, knock through and extend houses you own; planning permission, appeals, angry neighbours, cowboy builders
 - [ ] Calendar at the bed in our own bold style: bank holidays, shifts, bills, dates, birthdays, events
+- [ ] Better mini-games for jobs and the gym, and for mechanical work: mending a TV, taking a bike chain off and putting it back, and so on
 
 ### The update after that (summer and beauty)
 - [x] Livestock in the county's fields: cows, sheep and horses that graze, wander, come over for a look and run off

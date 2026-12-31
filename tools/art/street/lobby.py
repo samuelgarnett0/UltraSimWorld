@@ -46,7 +46,7 @@ def low(m):
     m.push(0, 0, 0, 180); m.quad((1.62, 1.18, -.660), (1.82, 1.18, -.660), (1.82, 1.38, -.660), (1.62, 1.38, -.660), 'e0b83c'); m.pop()
     for i in range(9): m.push(-2.05 + r.uniform(-.2, .2), .006 + i * .003, 2.2 + r.uniform(-.5, .8), r.uniform(0, 360)); m.box((0, 0, 0), (.21, .003, .15), ['e9e4d5', 'c9604f', 'f0d27a', '7fa9b8'][i % 4], 0); m.pop() # leaflets
     tube_light(m, 0, 2.78, 2.6)
-    m.push(1.75, 0, .98, 160); court.backs.K['binbags'](m); m.pop()
+    m.push(-.66, 0, 1.02, 160); court.backs.K['binbags'](m); m.pop()
     # flight two
     steps(m, -1.3, 1.5, ZF, 1); rail(m, -.06, 1.5, ZF, 1)
     m.box((0, 2.0, ZF + .02), (.05, 1.02, .05), IRN, 0)

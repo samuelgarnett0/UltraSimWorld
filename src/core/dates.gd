@@ -8,8 +8,9 @@ const PLAN := { # what, place, needs opening hours, cost, minutes, needs, what h
 const ASKS := {games = "Arcade. I've got a pocket full of change and a score to settle.", coffee = "Coffee? My treat if you can prove you've had a worse week.", chips = "I need chips. I need somebody to stop me having two portions.", pint = "Pub. I've got a story and it needs an audience.", club = "We're going out. No arguing. Wear something that isn't that.", shop = "I've got a thing on Saturday and nothing to wear. Come and be honest with me.", gym = "I've signed up for the gym and I'm frightened. Come with me?", books = "I've got an exam and no willpower. Library?", walk = "It's not raining. Quick, before it notices."}
 const PARCEL := [["a cake box", "Whatever you do, don't tilt it."], ["my nan's glasses", "She's been watching the radio."], ["a set of keys", "I've been sat on the step since dinner."], ["a birthday present", "Don't shake it. It's fragile. It might be alive."], ["some paperwork", "It's dull and it's urgent. The worst kind."]]
 var w: World; var man: Human; var man_of := ""; var _t := 0.0; var next_call := -1.0
+static var on := false # it is a proper date, and it has started
 func setup(world: World) -> void:
-	w = world; var a: Array = w.town.shops.filter(func(x): return x.k == "arcade"); if not a.is_empty(): w.town.places["arcade"] = {name = a[0].name, pos = a[0].pos, out = a[0].out, kind = "arcade", b = int(a[0].b)}
+	on = false; w = world; var a: Array = w.town.shops.filter(func(x): return x.k == "arcade"); if not a.is_empty(): w.town.places["arcade"] = {name = a[0].name, pos = a[0].pos, out = a[0].out, kind = "arcade", b = int(a[0].b)}
 static func all() -> Array:
 	if not G.s.has("dates"): G.s.dates = []
 	return G.s.dates
@@ -100,6 +101,8 @@ func meet() -> void:
 		if q.get("bent", false) and randf() < .08: w.report("Supplying controlled drugs", 1.0, 10.0)
 		return
 	man.play("wave" if man.ap.has_animation("wave") else "talk"); var late := now() - float(q.at); var P: Array = PLAN[q.plan]; all().erase(q)
+	on = bool(q.get("app", false)) or int(G.s.known.get(q.who, {}).get("ro", 0)) > 0
+	if on: Au.music("date")
 	var hi := "You came!" if late < 5.0 else ("There you are. I was about to ring." if late < 20.0 else "I'd nearly given up on you.")
 	if q.app: hi = "Oh, good. You look like your photo."
 	await UI.talk(f.to_upper(), [hi], o); var pts := 10.0 - clampf(late * .2, 0, 6); var cost: float = P[2]; var skint := false
@@ -118,6 +121,7 @@ func meet() -> void:
 	await UI.talk(f.to_upper(), [["I needed this. It's been a week.", "You're easy company, you know that?", "Same again soon?", "I haven't laughed like that since the regatta.", "Right. I've got to go and be sensible."].pick_random()], o); like(q.who, pts)
 	if not str(q.who).begins_with("f:"): var p: Dictionary = G.s.known[q.who]; p.last = int(G.s.day); if q.app and p.ro == 0: p.ro = 1
 	if man: man.queue_free(); man = null; man_of = ""
+	on = false
 
 # ------------------------------------------------------------ the arcade, properly: they come in with him and play whatever he plays
 var with := {}; var trail := []; var talk_at := 0.0
@@ -146,7 +150,7 @@ func beside(dt: float) -> void: ## walks where he walked, so never through anyth
 		h.play("idle"); talk_at -= dt
 		if talk_at < 0.0 and UI.depth == 0: talk_at = randf_range(22.0, 40.0); h.talk(2.0); UI.toast("%s: \"%s\"" % [with.f, ["That one. The one with the crabs.", "I was the best in my year at this. It was a small year.", "Have you got any two pees?", "I'm not leaving until I win something hideous.", "Dance machine. Don't look at me like that.", "My dad lost a wedding ring in that pusher."].pick_random()], UI.BLUE)
 func _bye() -> void: ## out of the door and that's the date
-	var a: Dictionary = with; var B: Dictionary = Booth.mate; with = {}; Booth.mate = {}; trail = []; var goes: int = B.get("goes", 0); var toys: int = B.get("toys", 0); var q: Dictionary = a.q; var P: Array = PLAN.games
+	on = false; var a: Dictionary = with; var B: Dictionary = Booth.mate; with = {}; Booth.mate = {}; trail = []; var goes: int = B.get("goes", 0); var toys: int = B.get("toys", 0); var q: Dictionary = a.q; var P: Array = PLAN.games
 	var pts: float = a.pts + minf(goes, 6) * 1.5 + toys * 4.0 - (6.0 if goes + toys == 0 and now() - a.t0 < 15.0 else 0.0); for k in P[4]: G.s.needs[k] = clampf(float(G.s.needs.get(k, 50.0)) + P[4][k], 0, 100)
 	G.add_xp("charisma", 10 + mini(goes, 8) * 4); like(q.who, pts); if G.s.known.has(q.who): var p: Dictionary = G.s.known[q.who]; p.last = int(G.s.day); if q.app and p.ro == 0: p.ro = 1
 	var l := "We came in, we looked at it, we left. Alright." if goes + toys == 0 else ("%d to %d. I'm telling everybody." % [B.tally[1], B.tally[0]] if B.tally[1] > B.tally[0] else ("%d to %d. You're buying the chips anyway." % [B.tally[0], B.tally[1]] if B.tally[0] > B.tally[1] else "All square. We'll have to come back."))

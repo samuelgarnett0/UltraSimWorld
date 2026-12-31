@@ -23,6 +23,8 @@ var feet := true
 var bars := Transform3D.IDENTITY # handlebars turned under his hands, in body space
 var floor_y := NAN # flat floor when indoors
 var cold := 0.0
+var stair := {} # the flight he is on, set by whoever moves him
+var climb := Climb.new()
 var puff := 0.0 # out of breath
 var _f := [0.0, 0.0]
 var _drop := 0.0
@@ -101,6 +103,11 @@ func _process_modification() -> void:
 	gaze = gaze.lerp(want, 1.0 - exp(-dt * 5.5))
 	if gaze.length_squared() > .00002: _add(s, 2, Vector3(0, gaze.x * .14, 0)); _add(s, 3, Vector3(gaze.y * .25, gaze.x * .30, 0)); _add(s, 4, Vector3(gaze.y * .55, gaze.x * .46, 0))
 	if h is Hero: (h as Hero).eyes.set_shader_parameter("gaze", Vector2(clampf(want.x - gaze.x * .9, -1, 1), clampf(want.y - gaze.y * .8, -1, 1)))
+	# ---- stairs: every foot on a tread
+	climb.w = move_toward(climb.w, 1.0 if not stair.is_empty() and st.is_empty() else 0.0, dt * 6.0)
+	if climb.w > 0.0 and not climb.f.is_empty() or not stair.is_empty():
+		if not stair.is_empty() and climb.f.get("at", Vector3.INF) != stair.at: climb.start(stair, (o - stair.at).dot(stair.up), 1.0 if vel.dot(stair.up) >= 0.0 else -1.0)
+		_stairs(s, g, dt, vel, a0, a1); return
 	# ---- feet on kerbs and slopes
 	var base := o.y; var dl := [0.0, 0.0]; var on := feet and h.cur != "jump" and h.cur != "fall" and h.cur != "sit" and h.cur != "drive"
 	if on:
@@ -113,6 +120,25 @@ func _process_modification() -> void:
 	if not st.is_empty() or absf(hy) > .002 or absf(_f[0]) > .003 or absf(_f[1]) > .003 or absf(pit) + absf(rol) > .01 or not acts.is_empty():
 		s.set_bone_pose_position(0, s.get_bone_pose_position(0) + Vector3(0, hy, 0))
 		_leg(s, Human.TH_R, Human.SH_R, Human.FT_R, a0, a0.origin + Vector3(0, _f[0], 0) + s0); _leg(s, Human.TH_L, Human.SH_L, Human.FT_L, a1, a1.origin + Vector3(0, _f[1], 0) + s1)
+	if bars != Transform3D.IDENTITY: for b in [5, 8]: _arm(s, b, bars)
+
+func _stairs(s: Skeleton3D, g: Transform3D, dt: float, vel: Vector3, a0: Transform3D, a1: Transform3D) -> void:
+	var F := climb.f; var U: Vector3 = F.up; var o := g.origin; var d: float = (o - F.at).dot(U); var v := vel.dot(U); climb.tick(dt, d, v)
+	if climb.landed: Au.play("step", randf_range(.8, .95), -13.0)
+	var fw := -g.basis.z.normalized(); var face := fw.dot(U); var rt := g.basis.x.normalized(); var inv := g.affine_inverse(); var hips := (s.get_bone_global_pose(Human.TH_R).origin + s.get_bone_global_pose(Human.TH_L).origin) * .5; var out := []; var low := 0.0
+	var side: float = (o - (F.at + U * d)).dot(rt)
+	for i in 2:
+		var an := climb.ankle(i, clampf(face * 1.6, -1.0, 1.0)); var q: Vector3 = F.at + U * an.x; q.y = F.at.y + an.y; q += rt * (side + (.088 if i == 0 else -.088)) if absf(face) > .5 else rt * (.088 if i == 0 else -.088) + (o - F.at - U * d) * Vector3(1, 0, 1)
+		var c := inv * q; c.y -= s.position.y * 0.0; out.append(c); var fl := Vector2(c.x - hips.x - (.086 if i == 0 else -.086), c.z - hips.z).length(); var top := c.y + sqrt(maxf(.05, Climb.LEG * Climb.LEG - fl * fl)); low = minf(low, top - hips.y)
+	climb.hip = lerpf(climb.hip, clampf(low, -.34, 0.0), 1.0 - exp(-dt * 30.0)); s.set_bone_pose_position(0, s.get_bone_pose_position(0) + Vector3(0, climb.hip * climb.w, 0))
+	for i in 2:
+		var A: Transform3D = a0 if i == 0 else a1; var rest := s.get_bone_global_rest(Human.FT_R if i == 0 else Human.FT_L); var B := Basis(Vector3.RIGHT, -float(climb.tip[i])) * rest.basis
+		var want := Transform3D(Basis(A.basis.get_rotation_quaternion().slerp(B.get_rotation_quaternion(), climb.w)).scaled(A.basis.get_scale()), Vector3.ZERO); var to: Vector3 = A.origin.lerp(out[i], climb.w)
+		if i == 0: _leg(s, Human.TH_R, Human.SH_R, Human.FT_R, want, to)
+		else: _leg(s, Human.TH_L, Human.SH_L, Human.FT_L, want, to)
+		climb.miss = maxf(climb.miss * float(i), s.get_bone_global_pose(Human.FT_R if i == 0 else Human.FT_L).origin.distance_to(to))
+	if climb.w <= 0.0: climb.f = {}
+	_f = [0.0, 0.0]; _drop = 0.0
 	if bars != Transform3D.IDENTITY: for b in [5, 8]: _arm(s, b, bars)
 
 ## The hand goes where the grip went and stays wrapped round it; the elbow keeps to its own side.

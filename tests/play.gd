@@ -1102,9 +1102,14 @@ func t_settle() -> void: # car doors, sofa, bed, guitar: into every pose and out
 
 func t_harm() -> void: # injuries, limping, being found, robbed, a coma, statements, court, payoffs, claims, bumping
 	await street(); var P := w.player; G.s.hurts = []; ok(Harm.speed() == 1.0 and Harm.can_run() and not Harm.limp(), "harm: starts fit")
-	Harm.add("leg", 2); ok(Harm.limp() and not Harm.can_run() and Harm.speed() < .7, "harm: twisted knee"); Harm.add("leg", 1); ok(Harm.all().size() == 1 and Harm.lv("leg") == 2, "harm: not counted twice"); UI.pad.move = Vector2(0, -1); await wait(.8); ok(P.h.cur == "walk_limp", "harm: limps", P.h.cur); UI.pad.move = Vector2.ZERO
+	Harm.add("leg", 2); ok(Harm.limp() and not Harm.can_run() and Harm.speed() < .85, "harm: twisted knee"); Harm.add("leg", 1); ok(Harm.all().size() == 1 and Harm.lv("leg") == 2, "harm: not counted twice"); UI.pad.move = Vector2(0, -1); await wait(.8); ok(P.h.cur == "walk_limp", "harm: limps", P.h.cur); UI.pad.move = Vector2.ZERO
 	G.s.day += 6; Harm.mend(); ok(Harm.lv("leg") == 1, "harm: eases"); G.s.day += 3; Harm.mend(); ok(Harm.all().is_empty(), "harm: mends", Harm.all())
-	G.s.hp = 100.0; P.inv_t = 0.0; P.struck(Vector3.RIGHT, 6.0); ok(not Harm.all().is_empty() and G.s.hp < 100.0, "harm: a car hurts something"); await wait(3.0)
+	G.s.hp = 100.0; P.inv_t = 0.0; P.struck(Vector3.RIGHT, 12.0); ok(not Harm.all().is_empty() and G.s.hp < 100.0, "harm: a car hurts something"); await wait(3.0)
+	var tally := {}
+	for k: float in [2.3, 4.0, 6.0, 8.0, 12.0, 20.0]:
+		var n := 0; for i in 200: G.s.hurts = []; w.harm.car(k); n += int(not Harm.all().is_empty())
+		tally[k] = n / 2
+	print("LOG hurt for days, out of 100 knocks at each speed: ", tally); G.s.hurts = []; ok(tally[2.3] == 0 and tally[4.0] == 0 and tally[6.0] < 45 and tally[12.0] == 100, "harm: small knocks are only small knocks", tally)
 	for how in ["found", "robbed", "coma", "alone"]:
 		await street(); G.s.hurts = []; G.s.cash = 100.0; G.s.min = 13 * 60.0; G.clear_wanted() if G.has_method("clear_wanted") else G.set_wanted(0); var d0: int = G.s.day; var near: bool = how in ["found", "coma"]
 		for q in w.peds: q.global_position = Vector3(0, -50, 0); q.visible = false
@@ -2581,6 +2586,10 @@ func t_weather() -> void: ## rain takes the grip out of tyres, shortens everybod
 			w.dn.wet = wet; w.rides.kind = k; w.rides.slip = 0.0; w.rides.v = 7.0; var off := false
 			for i in 90: w.rides.v = maxf(w.rides.v, 6.6); if Weather.slide(w, w.rides, 1.0 / 60.0, 1.2, false): off = true; break
 			ok(off == (wet > .5), "weather: %s %s a hard bend" % [k, "loses" if wet > .5 else "holds"])
+		w.rides.slip = 0.0; var crawl := false
+		for v: float in [.8, 2.0, 3.5, 5.0]: # full lock, brakes on, nearly stopped
+			for i in 240: w.rides.v = v; var turn := v / (1.5 + v * v * .085); if Weather.slide(w, w.rides, 1.0 / 60.0, turn, true): crawl = true
+		ok(not crawl, "weather: %s stays up at a crawl however hard he turns" % k)
 		w.rides.slip = 0.0; var gentle := false
 		for i in 200: w.rides.v = 5.0; if Weather.slide(w, w.rides, 1.0 / 60.0, .45, false): gentle = true
 		ok(not gentle, "weather: %s is fine taken gently in the wet" % k)
@@ -2982,13 +2991,41 @@ func t_spin() -> void:
 	print("LOG road: ", seen.size(), " cars watched, ", bad); ok(seen.size() > 5 and bad.is_empty(), "nothing on the road spins", bad)
 
 func t_stairs() -> void: ## up to the flat and back down: how long, and does every foot land on a stair and none go through one
-	await street(); var S := OS.get_environment("SEXY"); if S != "": G.s.look.sex = 1
-	for q in [["slow", .55, false], ["full", 1.0, false], ["quick", 1.0, true]]:
-		await w.go_in("lobby", w.town.places.flat); w.inside.people.clear(); await wait(.3); var p := w.player; p.global_position = w.IN + Vector3(1.3, 0, 1.6); w.cam_yaw = 0.0
-		if q[2]: UI.pad.held.run = 1
-		else: UI.pad.held.erase("run")
-		var t := 0.0
-		while t < 14.0 and p.global_position.z - w.IN.z > -2.6: UI.pad.move = Vector2(0, -float(q[1])); await get_tree().physics_frame; t += get_physics_process_delta_time()
-		print("LOG up ", q[0], " ", snappedf(t, .01), " s, ended ", (p.global_position - w.IN).snappedf(.01), " cur ", p.h.cur); UI.pad.move = Vector2.ZERO
-		ok(p.global_position.y - w.IN.y > 1.4, "got up the first flight: " + q[0], [p.global_position - w.IN])
+	await street(); if OS.get_environment("SEXY") != "": G.s.look.sex = 1; w.player.dress()
+	G.s.min = 12.0 * 60.0; w.cam_yaw = 0.0
+	for q in [["slow", .5, false], ["full", 1.0, false], ["hurry", 1.0, true]]:
+		await w.go_in("lobby", w.town.places.flat, 0, -1, false, false); await wait(.3); var p := w.player; var h: Human = p.h; w.live = true; w.inside.pts = []
+		for leg in [["up", Vector3(1.3, 0, 1.6), -1.0], ["down", Vector3(1.3, 1.5, -2.7), 1.0], ["up two", Vector3(-1.3, 1.5, -2.7), 1.0], ["down two", Vector3(-1.3, 3.0, 1.3), -1.0]]:
+			p.velocity = Vector3.ZERO; p.global_position = w.IN + leg[1]; p.rotation.y = 0.0 if leg[2] < 0 else PI; UI.pad.move = Vector2.ZERO; await wait(.25); var end: float = -2.5 if leg[2] < 0 and leg[0].begins_with("up") else (1.1 if leg[0] == "down" or leg[0] == "up two" else -2.5)
+			if q[2]: UI.pad.held.run = true
+			else: UI.pad.held.erase("run")
+			var t := 0.0; var bad := 0.0; var where := ""; var lands := 0; var slip := 0.0; var last := [Vector3.INF, Vector3.INF]; var reach := 0.0; var low := 0.0; var fr := 0
+			while t < 12.0 and (p.global_position.z - w.IN.z - end) * leg[2] < 0.0:
+				w.cam_yaw = 0.0; UI.pad.move = Vector2(0, float(q[1]) * leg[2]); await get_tree().process_frame; t += get_process_delta_time(); var F: Dictionary = h.flex.climb.f
+				if F.is_empty() or h.flex.climb.w < 1.0: last = [Vector3.INF, Vector3.INF]; continue
+				if h.flex.climb.landed: lands += 1
+				fr += 1; low = minf(low, h.flex.climb.hip)
+				for i in 2:
+					var c: Climb = h.flex.climb; var so: Vector2 = c.was[i]; var fd: float = signf((-p.global_basis.z).dot(F.up)); var ba := so.x + fd * .08; var an := c.ankle(i, fd)
+					for e: float in [-.055, .0, .06, .125, .175]: # along the bottom of the shoe
+						var ti: float = c.tip[i]; var al := ba + fd * ((e - .125) * cos(ti)) if e <= .125 else ba + fd * (e - .125); var y := so.y + (maxf(0.0, .125 - e) * sin(ti)); var st_ := Climb.rise(F, floorf((al - fd * .012 * signf(e - .06)) / F.run)) - y
+						if st_ > bad: bad = st_; where = "%s foot, at %.3f of the shoe, swing %.2f, tread %.2f, tip %.2f" % ["swinging" if i != c.sup else "standing", e, c.p, al / F.run, ti]
+				reach = maxf(reach, h.flex.climb.miss)
+			UI.pad.move = Vector2.ZERO; print("LOG %s %s: %.2f s, %d steps, deepest %.3f (%s), foot off its mark %.3f, hips down to %.2f, %s" % [q[0], leg[0], t, lands, bad, where, reach, low, h.cur])
+			ok(t < 11.9, "gets there: " + q[0] + " " + leg[0], [p.global_position - w.IN]); ok(bad < .03, "no foot through a stair: " + q[0] + " " + leg[0], [bad, where]); ok(fr > 10, "on the treads: " + q[0] + " " + leg[0])
+		await wait(.1)
 	UI.pad.held.erase("run")
+
+func t_thumb() -> void: ## turning the camera with a thumb that lands on a button is not pressing it
+	await street(); var P: Dictionary = w.town.places.library; G.s.min = 13 * 60.0; w.life.scan = 999.0; for q in w.peds: q.visible = false; q.global_position = Vector3(0, -500, 0)
+	w.place(P.pos + P.out * 1.0); w.cam_yaw = atan2(P.out.x, P.out.z); w.player.rotation.y = w.cam_yaw; await wait(1.0); var D: Pad = UI.pad; ok(not D.ctx.is_empty(), "something to press"); if D.ctx.is_empty(): return
+	var ev := func(on: bool, at: Vector2) -> void: var e := InputEventScreenTouch.new(); e.index = 2; e.position = at; e.pressed = on; D._input(e)
+	var mv := func(at: Vector2, by: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = 2; e.position = at; e.relative = by; D._input(e)
+	var use: Array = D.buttons().filter(func(b): return b[0] == "use")
+	for tgt in [["the bar", D.ctx_rect(0).get_center()]] + ([["the round one", use[0][1]]] if not use.is_empty() else []):
+		var y0 := w.cam_yaw; var c: Vector2 = tgt[1]; ev.call(true, c); for i in 12: c += Vector2(-9, 1); mv.call(c, Vector2(-9, 1)); await get_tree().process_frame
+		ev.call(false, c); await wait(.4); ok(w.inside == null and not w.busyact, "a swipe over %s does not press it" % tgt[0]); ok(absf(wrapf(w.cam_yaw - y0, -PI, PI)) > .05, "and it turns the camera: " + tgt[0], w.cam_yaw - y0); w.cam_yaw = y0; await wait(.6)
+	var at := D.ctx_rect(0).get_center(); ev.call(true, at); await wait(.06); ok(w.inside == null, "not until the finger lifts"); mv.call(at + Vector2(3, 2), Vector2(3, 2)); ev.call(false, at + Vector2(3, 2)); await wait(1.6); ok(w.inside != null, "a tap goes in", w.in_key)
+	await w.go_out(); await get_tree().process_frame; await get_tree().process_frame
+	var t0 := 0.0; while D.ctx.is_empty() and t0 < 2.0: await get_tree().process_frame; t0 += .016
+	if not D.ctx.is_empty(): at = D.ctx_rect(0).get_center(); D.born[str(D.ctx[0].label)] = D.t; ev.call(true, at); await wait(.05); ev.call(false, at); await wait(1.0); ok(w.inside == null, "one that has only just come up is not pressed by a thumb already on its way")

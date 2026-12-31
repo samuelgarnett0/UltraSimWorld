@@ -2,7 +2,7 @@ class_name Harm
 extends Node3D
 ## What a knock does to him: which part, how badly, how long it takes to mend, and what happens when he does not get up.
 const PART := {head = ["a bump on the head", "concussion", "a fractured skull"], ribs = ["bruised ribs", "cracked ribs", "broken ribs"], arm = ["a bruised arm", "a sprained wrist", "a broken arm"], leg = ["a dead leg", "a twisted knee", "a broken leg"], ankle = ["a sore ankle", "a sprained ankle", "a broken ankle"], back = ["a stiff back", "a bad back", "a cracked vertebra"]}
-const DAYS := [1.0, 5.0, 16.0]
+const DAYS := [.5, 3.0, 10.0]
 var w: World; var cause := {}; var lids: Lids
 func setup(ww: World) -> void: w = ww
 static func now() -> float: return float(G.s.day) * 1440.0 + G.s.min
@@ -23,19 +23,23 @@ static func mend() -> void: ## bad ones ease off to milder ones on the way
 	G.s.hurts = l
 static func treat() -> void: for h in all(): h.t = now() + (h.t - now()) * .55
 static func bad() -> int: return maxi(maxi(lv("leg"), lv("ankle")), lv("back") - 1)
-static func speed() -> float: return [1.0, .90, .66, .48][maxi(0, bad())]
+static func speed() -> float: return [1.0, .96, .80, .58][maxi(0, bad())]
 static func can_run() -> bool: return bad() < 2 and lv("ribs") < 3
 static func punch() -> float: return [1.0, .92, .72, .5][lv("arm")] * [1.0, .97, .88, .75][lv("ribs")]
 static func limp() -> bool: return bad() >= 2
 static func words() -> String: var l := all().map(func(h): return PART[h.p][h.sev - 1]); return "" if l.is_empty() else (l[0] if l.size() == 1 else ", ".join(l.slice(0, -1)) + " and " + l[-1])
 static func left(h: Dictionary) -> String: var d := ceili((h.t - now()) / 1440.0); return "Better by tomorrow" if d <= 1 else "About %d days to go" % d
-## Hit by something doing k metres a second.
+## Hit by something doing k metres a second. Under ten miles an hour he gets up and swears. Sprains start at about twenty-five, broken bones at forty.
 func car(k: float) -> void:
-	cause = {k = "car", v = k, at = w.player.global_position}; var ps := ["leg", "leg", "ankle", "ribs", "arm", "back", "head"]; var s := 1 if k < 5.0 else (2 if k < 9.5 else 3); var got := [add(ps.pick_random(), clampi(s - (1 if randf() < .3 else 0), 1, 3))]
-	if k > 7.0: got.append(add(ps.pick_random(), clampi(s - 1, 1, 3)))
+	cause = {k = "car", v = k, at = w.player.global_position}; var c := clampf((k - 4.5) / 5.0, 0.0, 1.0); if randf() >= c: return
+	var ps := ["leg", "leg", "ankle", "ribs", "arm", "back", "head"]; var s := 1
+	if k > 11.0: s = 2
+	if k > 18.0 and randf() < .6: s = 3
+	var got := [add(ps.pick_random(), s)]
+	if k > 14.0: got.append(add(ps.pick_random(), 1))
 	UI.toast(("%s." % got[0]).capitalize().replace(" A ", " a "), UI.CORAL)
 func blow(d: float) -> void:
-	cause = {k = "fight", at = w.player.global_position}; if d >= 10.0 and randf() < .10: UI.toast(add(["ribs", "head", "arm"].pick_random(), 1).capitalize() + ".", UI.CORAL)
+	cause = {k = "fight", at = w.player.global_position}; if d >= 14.0 and randf() < .05: UI.toast(add(["ribs", "head", "arm"].pick_random(), 1).capitalize() + ".", UI.CORAL)
 
 # ------------------------------------------------------------ out cold
 ## His own eyelids.

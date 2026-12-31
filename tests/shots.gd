@@ -436,7 +436,8 @@ func s_salon(w: World) -> void:
 	for i in 150: await get_tree().process_frame
 
 func s_wear(w: World) -> void:
-	await street(w); G.s.cash = 260.0; var q := OS.get_environment("KEY").split(","); var hd: bool = q[0] == "hair"; await w.go_in("barber" if hd else "clothes", w.town.places["barber" if hd else "clothes"], 0, -1, false, false); w.player.position = World.IN + Vector3(.4, 0, 1.2); for i in 10: await get_tree().process_frame
+	await street(w); if OS.get_environment("KEY").ends_with("she"): G.become(1); w.player.dress()
+	await get_tree().process_frame; G.s.cash = 260.0; var q := OS.get_environment("KEY").split(","); var hd: bool = q[0] == "hair"; await w.go_in("barber" if hd else "clothes", w.town.places["barber" if hd else "clothes"], 0, -1, false, false); w.player.position = World.IN + Vector3(.4, 0, 1.2); for i in 10: await get_tree().process_frame
 	Wardrobe.open(w, true, hd); await get_tree().process_frame; var m: Wardrobe = null; for n in UI.find_children("*", "Control", true, false): if n is Wardrobe: m = n
 	if not hd: m._tab(int(q[0]))
 	if q.size() > 1: m._pick("hair" if hd else ("*" if q[0] == "0" else Wardrobe.PARTS[int(q[0])][1]), int(q[1]))
@@ -831,6 +832,7 @@ func s_arcade(w: World) -> void: # KEY: a machine, or room
 		await get_tree().create_timer(.2).timeout; l.append(await _snap()); m.left.emit(); UI._close(m); await get_tree().create_timer(.1).timeout
 	_strip(l, 2, "arcade")
 func s_robe(w: World) -> void: # KEY: which earned outfit; the wardrobe at home, half of them earned
+	if OS.get_environment("SUF").ends_with("she"): G.become(1); w.player.dress()
 	w.start(false); await w.go_home(true); G.s.feats = ["gold", "champ", "scholar"]; G.s.own = ["jacket15", "jacket18", "jacket17"]; Wardrobe.open(w, false); for i in 20: await get_tree().process_frame
 	var c: Wardrobe = UI.find_children("*", "Wardrobe", true, false)[0]; c._pick("!", int(OS.get_environment("KEY"))); c.spin = 0.0; for i in 60: await get_tree().process_frame
 func s_mop(w: World) -> void: # KEY: mess,wet[,yaw]
@@ -1485,3 +1487,21 @@ func s_porch(w: World) -> void:
 	if q.size() > 3: w.dn.rain.process_material.collision_mode = int(q[3])
 	if q.size() > 4: G.s.min = 23.0 * 60.0; w.dn.rain.fixed_fps = int(q[4])
 	w.cam_over = [Transform3D(Basis(), c).looking_at(f.pos + Vector3(0, 1.5, 0), Vector3.UP), 62.0]; await get_tree().create_timer(1.6).timeout; print("LOG ", f.pos, " ", o, " roof ", Weather.sheltered(w), " rain ", w.dn.rain.global_position, w.dn.rain.emitting, w.dn.rain.amount_ratio, " me ", w.player.global_position, " ", Au.dull.cutoff_hz)
+
+func s_flight(w: World) -> void: # KEY: flight 0-3 (up, down, up two, down two),push,hurry,frames,seconds between,sex[,camera yaw]. A strip of him on the stairs, side on
+	var q := OS.get_environment("KEY").split_floats(","); w.start(false); if q[5] > 0: G.become(1); w.player.dress()
+	await w.go_in("lobby", w.town.places.flat, 0, -1, false, false); UI.hud.visible = false; var p := w.player; var k := int(q[0]); w.inside.pts = []
+	var L: Array = [[Vector3(1.3, 0, 1.3), -1.0], [Vector3(1.3, 1.5, -2.5), 1.0], [Vector3(-1.3, 1.5, -2.5), 1.0], [Vector3(-1.3, 3.0, .95), -1.0]][k]; p.global_position = w.IN + L[0]; p.rotation.y = 0.0 if L[1] < 0 else PI; w.cam_yaw = 0.0; w.live = true
+	for n in w.inside.walls: n.node.visible = false
+	for n in w.inside.hung.values(): n.visible = false
+	for i in 20: await get_tree().process_frame
+	if q[2] > 0: UI.pad.held.run = true
+	var n := int(q[3]); var out := Image.create(n * 260, 480, false, Image.FORMAT_RGB8); var side := 1.0 if k < 2 else -1.0; var yw := deg_to_rad(q[6]) if q.size() > 6 else 0.0
+	for i in n:
+		var t := 0.0; draw(false)
+		while t < q[4]:
+			if t + .04 > q[4]: draw(true)
+			w.cam_yaw = 0.0; UI.pad.move = Vector2(0, q[1] * L[1]); var c := p.global_position + Vector3(0, .62, 0); w.cam_over = [Transform3D(Basis(), c + Vector3(side * 3.6 * cos(yw), .15, 3.6 * sin(yw))).looking_at(c), 30.0]; w.cam.global_transform = w.cam_over[0]; await get_tree().process_frame; t += get_process_delta_time()
+		draw(true); await get_tree().process_frame
+		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var sc := 480.0 / im.get_height(); im.resize(int(im.get_width() * sc), 480); out.blit_rect(im, Rect2i((im.get_width() - 260) / 2, 0, 260, 480), Vector2i(i * 260, 0))
+	UI.pad.move = Vector2.ZERO; out.save_png("res://shots/flight_%d.png" % k); print("LOG saved")

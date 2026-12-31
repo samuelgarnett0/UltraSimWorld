@@ -45,7 +45,7 @@ func _needed(d: float) -> void:
 	for q in LOW: on["n" + str(q[0])] = G.s.needs[q[0]] < 15.0
 	for k in on: var y: bool = on[k] or until.get(k, 0.0) > t; show[k] = move_toward(show.get(k, 0.0), 1.0 if y else 0.0, d * (4.6 if y else 2.6))
 const LOW := [["hunger", "HUNGRY"], ["energy", "TIRED"], ["hygiene", "NEED A WASH"], ["social", "LONELY"]]
-func reset() -> void: running = false; press.clear(); tap_at = Vector2.INF; stick_id = -1; look_id = -1; btn_ids.clear(); held.clear(); hit.clear(); move = Vector2.ZERO; look = Vector2.ZERO
+func reset() -> void: may = {}; running = false; press.clear(); tap_at = Vector2.INF; stick_id = -1; look_id = -1; btn_ids.clear(); held.clear(); hit.clear(); move = Vector2.ZERO; look = Vector2.ZERO
 func xp_pop(k: String, a: int) -> void:
 	for p in pops: if p.k == k and p.t < 1.0: p.a += a; p.t = 0.0; return
 	pops.append({k = k, a = a, t = 0.0}); if pops.size() > 4: pops.pop_front()
@@ -59,7 +59,7 @@ func fit() -> void:
 func buttons() -> Array: # [id, centre, radius, icon, name under it]
 	var s := size; var m := UI.margin(); var k := _k; var r := Vector2(s.x - m + 4.0, s.y - 30.0); var o := []; var ph := ["phone", Vector2(s.x - m - 24, 50), 25, "phone", ""]; var w: Node = G.world
 	if mode == "foot":
-		if w and w.inside: return [ph, ["sneak", r + Vector2(-50, -52) * k, 42 * k, "sneak", "CROUCH"]] + _use(r + Vector2(-158, -56) * k)
+		if w and w.inside: return [ph, ["run", r + Vector2(-54, -56) * k, 46 * k, "run", "HURRY"], ["sneak", r + Vector2(-62, -160) * k, 38 * k, "sneak", "CROUCH"]] + _use(r + Vector2(-166, -60) * k)
 		var pl: Player = w.player if w else null; var wall: Dictionary = pl.ahead if pl else {}; var hot: bool = w != null and w.live and w.fighting()
 		o = [["run", r + Vector2(-60, -66) * k, 52 * k, "run", "RUN"], ["jump", r + Vector2(-66, -182) * k, 42 * k, "jump" if wall.is_empty() else "climb", "JUMP" if wall.is_empty() else ("CLIMB" if wall.top > 1.15 else "HOP OVER")], ["sneak", r + Vector2(-172, -158) * k, 40 * k, "sneak", "CROUCH"]]
 		if hot or G.s.weapon != "" or (w and w.aim.on is Ped and not w.aim.on.cop): o.append(["attack", r + Vector2(-172, -54) * k, 43 * k, {"": "hit", "bat": "bat", "crowbar": "bar", "knife": "knife", "pistol": "gun"}.get(G.s.weapon, "hit"), {"pistol": "SHOOT", "": "HIT"}.get(G.s.weapon, "SWING")])
@@ -77,6 +77,9 @@ var near_door := false; var _nd := 0.0
 func _weapons() -> Array: return ["bat", "crowbar", "knife", "pistol"].filter(func(w): return G.s.inv.has(w))
 
 # ---- what you can do right here: the likeliest thing nearest your thumb, anything else stacked above it
+const FRESH := .45 # one that has only just slid in under a thumb is not being pressed on purpose
+const SWIPE := 13.0
+var may := {} # a finger that is down on one of these, and might be pressing it
 var born := {}; var tapped := ""; var tap_t := 0.0
 func ctx_rect(i: int) -> Rect2:
 	var k := _k; var big := i == 0; var c: Dictionary = ctx[i]; var h := (66.0 if big else 50.0) * k; var w := maxf(_w(UI.F_TITLE, str(c.label), int((29 if big else 22) * k)), _w(UI.F_BODY, str(c.get("sub", "")), int(16 * k))) + (h + 46.0 * k)
@@ -128,9 +131,11 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch and e.index == Gamepad.FINGER: return
 	if e is InputEventScreenTouch:
 		if e.pressed:
-			for i in ctx.size(): if ctx_rect(i).grow(4).has_point(e.position): hit["ctx%d" % i] = true; tapped = str(ctx[i].label); tap_t = t; Au.play("tick"); return
+			for i in ctx.size(): # nothing happens till the finger comes up again where it went down. If it moves off it was only turning the camera
+				if ctx_rect(i).grow(4).has_point(e.position) and may.is_empty(): may = {id = e.index, k = str(ctx[i].label), at = e.position, t = t, ok = t - float(born.get(str(ctx[i].label), -9.0)) > FRESH}; return
 			if show.get("map", 0.0) > .5 and map_rect().has_point(e.position): map_t = t; map_p = e.position; map_id = e.index; return
-			for b in buttons(): if e.position.distance_to(b[1]) < b[2] * 1.14:
+			for b in buttons(): if b[0] == "use" and may.is_empty() and e.position.distance_to(b[1]) < b[2] * 1.14: may = {id = e.index, k = "use", at = e.position, t = t, ok = true}; return
+			for b in buttons(): if b[0] != "use" and e.position.distance_to(b[1]) < b[2] * 1.14:
 				btn_ids[e.index] = b[0]; hit[b[0]] = true
 				if b[0] != "run" or mode == "bike": held[b[0]] = true; return
 				running = not running; held.erase("run"); if running: held.run = true
@@ -139,6 +144,12 @@ func _input(e: InputEvent) -> void:
 			if e.position.x < size.x * .45 and stick_id < 0: stick_id = e.index; stick_o = e.position; stick_p = e.position
 			elif look_id < 0: look_id = e.index
 		else:
+			if e.index == may.get("id", -99):
+				var m := may; may = {}
+				if m.ok and t - float(m.t) < .9:
+					if m.k == "use": hit["use"] = true; return
+					for i in ctx.size(): if str(ctx[i].label) == m.k: hit["ctx%d" % i] = true; tapped = m.k; tap_t = t; Au.play("tick"); return
+				return
 			if e.index == stick_id: stick_id = -1; move = Vector2.ZERO
 			if e.index == map_id:
 				if map_t >= 0 and t - map_t < .4 and e.position.distance_to(map_p) < 18: hit["map"] = true; Au.play("tick")
@@ -148,10 +159,13 @@ func _input(e: InputEvent) -> void:
 			if e.index == look_id: look_id = -1
 			if btn_ids.has(e.index): var b = btn_ids[e.index]; btn_ids.erase(e.index); if b != "run" or mode == "bike": held.erase(b)
 	elif e is InputEventScreenDrag:
+		if e.index == may.get("id", -99): # not a press after all
+			if e.position.distance_to(may.at) > SWIPE * _k: may = {}; if look_id < 0: look_id = e.index
+			return
 		if e.index == stick_id:
 			stick_p = e.position; var d := stick_p - stick_o; if d.length() > 74: stick_o = stick_p - d.normalized() * 74
 			move = (d / 66.0).limit_length(1.0); if move.length() < .14: move = Vector2.ZERO
-		elif e.index == look_id or (btn_ids.has(e.index) and btn_ids[e.index] in ["attack", "gas", "run"]): look += e.relative
+		elif e.index == look_id or (btn_ids.has(e.index) and btn_ids[e.index] in ["attack", "gas", "run", "jump", "sneak"]): look += e.relative
 	elif e is InputEventKey and not e.echo:
 		var k := {KEY_SPACE: "jump", KEY_SHIFT: "run", KEY_CTRL: "sneak", KEY_F: "attack", KEY_Q: "dodge", KEY_E: "ctx0", KEY_R: "ctx1", KEY_TAB: "phone", KEY_X: "exit", KEY_W: "gas", KEY_S: "brake", KEY_M: "map"}
 		if k.has(e.keycode): if e.pressed: held[k[e.keycode]] = true; hit[k[e.keycode]] = true

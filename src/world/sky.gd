@@ -41,7 +41,7 @@ func _ready() -> void:
 	env.adjustment_enabled = false
 	for i in 4:
 		var o := OmniLight3D.new(); o.omni_range = 9.0; o.light_color = Color("ffa050"); o.light_energy = 0.0; o.shadow_enabled = false; add_child(o); omnis.append(o)
-	rain = GPUParticles3D.new(); rain.amount = 700; rain.lifetime = .7; rain.visibility_aabb = AABB(Vector3(-15, -12, -15), Vector3(30, 24, 30)); rain.local_coords = false
+	rain = GPUParticles3D.new(); rain.amount = 900; rain.lifetime = .7; rain.visibility_aabb = AABB(Vector3(-15, -12, -15), Vector3(30, 24, 30)); rain.local_coords = false
 	var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(13, .5, 13); pm.direction = Vector3(.12, -1, 0); pm.spread = 1.0; pm.initial_velocity_min = 17; pm.initial_velocity_max = 21; pm.gravity = Vector3.ZERO
 	rain.process_material = pm
 	var q := QuadMesh.new(); q.size = Vector2(.018, .85); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(.8, .9, 1, .42); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = mt
@@ -118,7 +118,7 @@ func apply(hour: float, focus: Vector3, full := true) -> void:
 	if full: var sm2 := Mats.named("sea"); sm2.set_shader_parameter("tint", mx.call(2).lerp(mx.call(3), .3) * .75); sm2.set_shader_parameter("tint_amt", smoothstep(.0, .35, night) * (1.0 - smoothstep(.7, 1.0, night)) * .6)
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("wet", 0.0 if indoor else wet)
-	rain.emitting = rainy > .35 and not indoor; rain.amount_ratio = lerpf(.35, 1.0, smoothstep(.45, 1.0, rainy)); roofs.visible = rain.emitting
+	rain.emitting = rainy > .35 and not indoor; rain.amount_ratio = lerpf(.16, 1.0, smoothstep(.45, 1.0, rainy)); roofs.visible = rain.emitting
 	if rain.emitting: _roofs(focus)
 	rain.global_position = focus + Vector3(0, 9, 0)
 	_omnis(focus, night if not indoor else 0.0)

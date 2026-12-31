@@ -24,8 +24,11 @@ static func rate(k: String) -> float: return float(deal[0]) * (.6 if k == deal[1
 static func unearned(f: Dictionary) -> bool: return f.keys().any(func(k): return Look.FIT[k][int(f[k])][2] < 0 and not owned(k, int(f[k]))) # a part that is not for sale
 
 func _ready() -> void:
+	if not UI.hush: UI.shush(); set_meta("held", true)
 	mouse_filter = Control.MOUSE_FILTER_STOP; was = G.s.look.get("fit", {}).duplicate(); fit = was.duplicate(); var p := w.player; back_to = p.global_position; if shop and w.inside and w.inside.stage != null: p.global_position = World.IN + w.inside.stage
-	origin = p.global_position; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.hold(""); p.h.play("idle"); base_yaw = p.rotation.y; yaw = 0.0
+	if w.inside: # stood on top of whatever is there, a box in a changing room or a rug, not in it
+		var top := Seat.top(Seat.near(w.inside, Transform3D(Basis(), p.global_position - World.IN)), 0.0, 0.0, .34); if top > .004: p.global_position.y = World.IN.y + top
+	p.h.flex.floor_y = p.global_position.y; p.h.flex.stair = {}; origin = p.global_position; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.hold(""); p.h.play("idle"); base_yaw = p.rotation.y; yaw = 0.0
 	over = Control.new(); over.set_anchors_preset(Control.PRESET_FULL_RECT); over.mouse_filter = Control.MOUSE_FILTER_IGNORE; over.draw.connect(_paint); add_child(over)
 	scroll = ScrollContainer.new(); scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; scroll.scroll_deadzone = 14; scroll.get_v_scroll_bar().modulate.a = 0; add_child(scroll); grid = GridContainer.new(); grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL; grid.add_theme_constant_override("h_separation", 8); grid.add_theme_constant_override("v_separation", 8); scroll.add_child(grid)
 	g0 = G.s.hair.duplicate(); g = g0.duplicate(); len_ = maxi(0, Groom.level(int(g.c), g.cm)); var she: bool = int(G.s.look.get("sex", 0)) == 1
@@ -201,4 +204,4 @@ class Tile extends Button:
 		var e: Array = Look.FIT[p][n]
 		if p in Wardrobe.FACE or p in Wardrobe.VARNISH: return [Color("f3cfae").lerp(Color(e[4].get("c", "f3cfae")), minf(1.0, float(e[4].get("a", 0.0)) + .1))]
 		if p == "hair": return [Color(e[1][0]) if e[1].size() == 2 else Color("26304a"), Color(e[1][1]) if e[1].size() == 2 else Color("5b7ba8")]
-		var sl: int = {jacket = 0, trim = 2, tee = 3, trousers = 4, trainers = 5, bag = 10}[p]; var c := Color(0, 0, 0, 0) if e[1].get(sl, "x") == "" else Color(e[1].get(sl, Hero.colours()[sl])); return [c, Color(e[3][2], .8)] if e.size() > 3 else [c]
+		var sl: int = {jacket = 0, trim = 2, tee = 3, trousers = 4, trainers = 5, bag = 10}[p]; var c := Color(0, 0, 0, 0) if e[1].get(sl, "x") == "" else Color(e[1].get(sl, Hero.colours()[sl])); return [c, Color(e[3][2], .8)] if e.size() > 3 and e[3].size() > 2 else [c]

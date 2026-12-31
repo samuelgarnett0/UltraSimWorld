@@ -11,8 +11,8 @@ func _ready() -> void:
 	AudioServer.add_bus(); var rb := AudioServer.bus_count - 1; AudioServer.set_bus_name(rb, "Rain"); AudioServer.set_bus_send(rb, "Sfx"); dull = AudioEffectLowPassFilter.new(); dull.cutoff_hz = 16000.0; dull.resonance = .1; AudioServer.add_bus_effect(rb, dull) # loses its top as soon as there is something overhead
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Sfx"; add_child(p); pool.append(p)
 	ma = _mp("Music"); mb = _mp("Music")
-	for k in ["sea", "rain", "pour", "pane", "engine", "siren", "train", "crowd"]:
-		var p := _mp("Rain" if k in ["rain", "pour"] else "Sfx"); var s: AudioStreamOggVorbis = load("res://assets/audio/l_%s.ogg" % k); s.loop = true; p.stream = s; p.volume_db = -80; loops[k] = p
+	for k in ["sea", "drizzle", "rain", "pour", "pane", "engine", "siren", "train", "crowd"]:
+		var p := _mp("Rain" if k in ["drizzle", "rain", "pour"] else "Sfx"); var s: AudioStreamOggVorbis = load("res://assets/audio/l_%s.ogg" % k); s.loop = true; p.stream = s; p.volume_db = -80; loops[k] = p
 	vol.call_deferred()
 func _mp(b: String) -> AudioStreamPlayer: var p := AudioStreamPlayer.new(); p.bus = b; add_child(p); return p
 func vol() -> void:
@@ -30,10 +30,10 @@ func play(n: String, pitch := 1.0, v := 0.0) -> void:
 	var p: AudioStreamPlayer = pool[pi]; pi = (pi + 1) % pool.size(); p.stream = fx[n]; p.pitch_scale = maxf(.1, pitch * (randf_range(.93, 1.07) if n in ["hit", "whoosh", "step", "shot", "hurt", "jump", "fall", "crash"] else 1.0)); p.volume_db = v; p.play()
 
 ## Tracks with an opening that is only heard once: they come back round to here, in seconds, on the beat (tools/audio/loop)
-const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451, shop = 13.036145, eats = 49.826327, arcade = 2.711973, study = 11.593061, home = 8.258435, country = 17.693039}
+const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451, shop = 13.036145, eats = 49.826327, arcade = 2.711973, study = 11.593061, home = 8.258435, country = 17.693039, menu = 78.520363, date = 81.496621, gym = 8.471791}
 ## What plays in which room. Anywhere not listed that sells things has the shop music; the rest keep the town's own.
 const ROOMS := {casino = "grand", club = "casino", pub = "casino", kipper = "casino", cafe = "eats", chippy = "eats", kebab = "eats", pizza = "eats", curry = "eats", icecream = "eats", kiosk = "eats", clubhouse = "casino", arcade = "arcade", library = "study", college = "study"}
-const HUSH := ["flat", "lobby", "home", "police", "hospital", "gym", "docks", "station", "storage", "haulage", "lighthouse", "law", "estate", "jobs", "bank", "gallery", "rec", "links", "hope", "empty", "office"]
+const HUSH := ["flat", "lobby", "home", "police", "hospital", "docks", "station", "storage", "haulage", "lighthouse", "law", "estate", "jobs", "bank", "gallery", "rec", "links", "hope", "empty", "office"]
 static func room(k: String) -> String: # restaurants and arcades have a track of their own on the way
 	if k in HUSH: return ""
 	var n: String = ROOMS.get(k, "shop" if Interior.has(k) else ""); return n if n != "" and ResourceLoader.exists("res://assets/audio/%s.ogg" % n) else ""
@@ -45,7 +45,7 @@ func music(n: String) -> void:
 	if tw: tw.kill()
 	tw = create_tween().set_parallel(); tw.tween_property(mb, "volume_db", -60.0, 1.4); tw.chain().tween_callback(mb.stop)
 	if n == "": return
-	var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; s.loop_offset = ROUND.get(n, 0.0); ma.stream = s; ma.volume_db = -30; var q: Array = was.get(n, [0.0, -999999]); ma.play(q[0] if Time.get_ticks_msec() - int(q[1]) < 240000 and n in ROUND else 0.0); create_tween().tween_property(ma, "volume_db", -5.0 if n != "chase" else -3.0, 1.0)
+	var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; s.loop_offset = ROUND.get(n, 0.0); ma.stream = s; ma.volume_db = -30; var q: Array = was.get(n, [0.0, -999999]); ma.play(q[0] if Time.get_ticks_msec() - int(q[1]) < 240000 and n in ROUND and n != "menu" else 0.0); create_tween().tween_property(ma, "volume_db", -5.0 if n != "chase" else -3.0, 1.0)
 
 var claim := {}
 func lend(k: String, v: float, pitch := 1.0) -> void: ## something else has the loop for now: scene() leaves it be until it stops asking
@@ -65,6 +65,7 @@ static func cosy(w: World) -> bool: ## his own four walls, a hotel room, or some
 func scene(w: World) -> void: ## called every frame while the world is live
 	var g := get_node("/root/G"); var out := w.inside == null
 	if g.stars() >= 2 and out: music("chase")
+	elif Dates.on: music("date")
 	elif w.inside and not w.inside.robbing and room(w.in_key) != "": music(room(w.in_key))
 	elif cosy(w): music("home")
 	else: # the city has its own two. It keeps them until he is properly out of it, so the edge of town does not flicker between songs
@@ -75,14 +76,14 @@ func scene(w: World) -> void: ## called every frame while the world is live
 		music(("city_" if city else "") + ("night" if g.is_night() else "day"))
 	_rest(w)
 var dull: AudioEffectLowPassFilter; var roof := 0.0; var _look := 0.0
-## Rain: thin when it is light, a downpour under it when it is heavy, dull under a porch or a shelter, and on the glass and the roof from indoors or in a car
+## Rain: single drops when it is light, steady when it is not, a downpour when it is heavy, dull under a porch or a shelter, and on the glass and the roof from indoors or in a car
 func _wet(w: World, out: bool) -> void:
-	var r: float = w.dn.rainy; if r < .02: for k in ["rain", "pour", "pane"]: _loop(k, 0.0)
+	var r: float = w.dn.rainy; if r < .02: for k in ["drizzle", "rain", "pour", "pane"]: _loop(k, 0.0)
 	if r < .02: return
 	var dt := get_process_delta_time(); var car: bool = w.player.car != null or w.rides.on and w.rides.kind == "bus"; _look -= dt
 	if _look <= 0.0: _look = .3; roof = 1.0 if out and not car and Weather.sheltered(w) else 0.0
-	var cut := 480.0 if not out else (900.0 if car else lerpf(16000.0, 2200.0, roof)); dull.cutoff_hz = lerpf(dull.cutoff_hz, cut, minf(1.0, dt * 5.0)); var heavy := smoothstep(.62, 1.0, r); var open := .20 if not out else (.30 if car else lerpf(1.0, .62, roof))
-	_loop("rain", (.30 + .28 * r) * smoothstep(0.0, .4, r) * open); _loop("pour", heavy * .46 * open); _loop("pane", smoothstep(.1, .6, r) * (.10 + .16 * heavy) if not out else (smoothstep(.1, .6, r) * (.34 + .26 * heavy) if car else (roof * (.10 + .12 * heavy))), 1.0 if not car else .82)
+	var cut := 480.0 if not out else (900.0 if car else lerpf(16000.0, 2200.0, roof)); dull.cutoff_hz = lerpf(dull.cutoff_hz, cut, minf(1.0, dt * 5.0)); var heavy := smoothstep(.76, 1.0, r); var open := .20 if not out else (.30 if car else lerpf(1.0, .62, roof))
+	_loop("drizzle", .26 * smoothstep(.05, .45, r) * (1.0 - smoothstep(.55, .75, r)) * open); _loop("rain", .34 * smoothstep(.5, .72, r) * (1.0 - .6 * smoothstep(.78, .98, r)) * open); _loop("pour", heavy * .46 * open); _loop("pane", smoothstep(.1, .6, r) * (.10 + .16 * heavy) if not out else (smoothstep(.1, .6, r) * (.34 + .26 * heavy) if car else (roof * (.10 + .12 * heavy))), 1.0 if not car else .82)
 func _rest(w: World) -> void: ## everything that isn't music
 	var g := get_node("/root/G"); var out := w.inside == null; var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(30.0 - Town.seaward(p)) / 120.0, 0, 1) * .5 if out else 0.0); _wet(w, out)
 	if loops.crowd.playing and not _lent("crowd"): loops.crowd.stop()

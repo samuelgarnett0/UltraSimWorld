@@ -305,6 +305,7 @@ func keep(p: Vector3) -> Vector3:
 		if absf(p.x - back.t) < .36 and p.z > back.r.end.y - .3: return p
 		if p.z < back.r.end.y - .02: return Vector3(clampf(p.x, back.r.position.x + .2, back.r.end.x - .2), p.y, clampf(p.z, back.r.position.y + .2, back.r.end.y - .2))
 	return Vector3(clampf(p.x, -h.x, h.x), p.y, clampf(p.z, -h.y, h.y))
+func flight(_p: Vector3) -> Dictionary: return {} ## stairs, where there are any
 func at_door(p: Vector3, v: Vector3) -> bool: return not shut and absf(p.x) < .62 and p.z > size.y * .5 - .60 and v.z > .25 # walking into it
 
 func _boxes() -> void:

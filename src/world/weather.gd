@@ -3,20 +3,29 @@ extends RefCounted
 ## What the rain does, besides fall: tyres let go, people can't see as far, gardens empty, and nobody sleeps on a bench in it.
 const INDOORS := ["dig", "water", "harvest", "yoga", "detect", "sit", "lounge", "swing", "waltz", "paint", "preach", "guitar", "read", "sing"]
 static var _t := 0.0
+## By the month, January first: how often it rains here, and out of that how much is light and how much is heavy. The rest is in between.
+const WET := [[.46, .32, .28], [.40, .36, .24], [.34, .44, .18], [.30, .56, .12], [.24, .56, .14], [.18, .50, .26], [.15, .40, .36], [.18, .40, .36], [.28, .42, .26], [.42, .32, .32], [.48, .28, .36], [.48, .30, .32]]
+const LIGHT := .5; const MEDIUM := .74; const HEAVY := 1.0
+static func month() -> int: return G.MONTHS.find(G.date()[1])
+static func next() -> float: ## what the sky does for the next couple of minutes. 0 is dry
+	var m: Array = WET[month()]; if randf() >= m[0]: return 0.0
+	var a := randf(); return LIGHT if a < m[1] else HEAVY if a > 1.0 - m[2] else MEDIUM
+static func how(r: float) -> String: return "" if r < .3 else "light" if r < .62 else "medium" if r < .87 else "heavy"
 static func raining(w: World) -> bool: return w != null and w.dn != null and w.dn.rainy > .45
 ## How far anybody can make somebody out, next to a clear day
 static func sight(w: World) -> float: return 1.0 - .36 * w.dn.rainy if w.inside == null else 1.0
 
 # ------------------------------------------------------------ two wheels
-const LIMIT := {scoot = .37, wreck = .39, bike = .47, bike2 = .43} # thin racing tyres and small hard wheels go first
+const LIMIT := {scoot = .50, wreck = .52, bike = .60, bike2 = .55} # thin racing tyres and small hard wheels go first
+const SKID := 5.6 # about 13 mph. Below that a wet corner is just a wet corner
 static func grip(w: World, kind: String) -> float: ## how hard a bend can be taken, in g. Dry roads never run out
 	var g: float = LIMIT.get(kind, .45) + G.lvl("fitness") * .0012
 	return lerpf(1.4, g, smoothstep(.30, .75, w.dn.wet))
 ## Called every step with how hard he's cornering. slip fills up while he asks for too much and drains when he eases off. True = it has gone.
 static func slide(w: World, rd: Rides, dt: float, turn: float, stop: bool) -> bool:
-	var pull := rd.v * absf(turn) / 9.8; var lim := grip(w, rd.kind) * (.72 if stop else 1.0); var was := rd.slip
-	if rd.v < 3.2 or pull < lim: rd.slip = maxf(0.0, rd.slip - dt * 1.6); return false
-	rd.slip += dt * (.9 + (pull - lim) * 5.0); rd.v = maxf(0.0, rd.v - dt * 1.4)
+	var pull := rd.v * absf(turn) / 9.8; var lim := grip(w, rd.kind) * (.82 if stop else 1.0); var was := rd.slip
+	if rd.v < SKID or pull < lim: rd.slip = maxf(0.0, rd.slip - dt * 1.6); return false
+	rd.slip += dt * (.45 + (pull - lim) * 2.6); rd.v = maxf(0.0, rd.v - dt * 1.2) # it slides a while first, and easing off saves it
 	if was < .22 and rd.slip >= .22:
 		Au.play("slide", 1.5, -7); rd.jolt(.35)
 		if int(G.s.flags.get("tip_wet", 0)) < 3: G.s.flags.tip_wet = int(G.s.flags.get("tip_wet", 0)) + 1; UI.pad.tip("Wet road. Brake before the bend, not in it", 4.0)

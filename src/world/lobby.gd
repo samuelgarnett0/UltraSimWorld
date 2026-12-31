@@ -55,8 +55,13 @@ func _solid() -> void:
 	_col(Vector3(0, -.1, 2.0), Vector3(13, .2, 13)); _col(Vector3(0, 1.4, -3.3), Vector3(5.2, .2, 2.4)); _col(Vector3(0, 2.9, 2.55), Vector3(5.2, .2, 3.9)); _slope(1.3, 0.0, .6, -1.0); _slope(-1.3, 1.5, -2.1, 1.0)
 	for s: float in [-1.0, 1.0]: _col(Vector3(s * 2.67, 3.0, 0), Vector3(.14, 6.4, 9.2)); _col(Vector3(s * 1.62, 1.4, 4.57), Vector3(2.0, 2.8, .14))
 	_col(Vector3(0, 3.0, -4.57), Vector3(5.4, 6.4, .14)); _col(Vector3(0, 4.5, 4.57), Vector3(5.4, 3.0, .14)); _col(Vector3(0, 1.4, 4.57), Vector3(1.4, 2.8, .1))
-	_col(Vector3(-1.3, 1.36, .56), Vector3(2.6, 2.72, .1)); _col(Vector3(0, 2.0, -.75), Vector3(.14, 4.0, 2.7)); _col(Vector3(1.3, 3.9, .52), Vector3(2.6, 1.8, .1)); _col(Vector3(-2.53, 1.3, 2.55), Vector3(.2, 1.2, 1.9)); _col(Vector3(1.75, .3, .95), Vector3(.7, .6, .5))
+	_col(Vector3(-1.3, 1.36, .56), Vector3(2.6, 2.72, .1)); _col(Vector3(0, 2.0, -.75), Vector3(.14, 4.0, 2.7)); _col(Vector3(1.3, 3.9, .52), Vector3(2.6, 1.8, .1)); _col(Vector3(-2.53, 1.3, 2.55), Vector3(.2, 1.2, 1.9)); _col(Vector3(-.66, .3, 1.0), Vector3(.8, .6, .5))
 
+## The flight he is on or just about to step on to, in the world
+func flight(p: Vector3) -> Dictionary:
+	if p.z > 1.15 or p.z < -2.65 or absf(p.x) < .02: return {}
+	var a := p.x > 0.0; if (a and p.y > 1.9) or (not a and p.y < 1.2): return {} # that is the floor over or under it
+	return {at = World.IN + Vector3(1.3 if a else -1.3, 0.0 if a else 1.5, .6 if a else -2.1), up = Vector3(0, 0, -1.0 if a else 1.0), n = 9, run = .3, rise = 1.0 / 6.0}
 func room_at(p: Vector3): return 1 if p.y > 2.2 else (0 if p.y < 1.0 else -1)
 func at_door(p: Vector3, v: Vector3) -> bool: return p.y < 1.0 and super.at_door(p, v)
 func see(cam: Vector3, who: Vector3, dt: float) -> void:
