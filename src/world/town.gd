@@ -228,6 +228,7 @@ func _raise() -> void:
 		else: var p: Vector3 = e.pos; e.pos = up.call(p); if e.has("out"): e.out = way.call(p, e.out)
 	for i in lamps.size(): lamps[i] = up.call(lamps[i])
 	for i in trees.size(): trees[i] = up.call(trees[i])
+	for i in pumps.size(): pumps[i] = up.call(pumps[i])
 	for l in [stops, backs.spots, backs.parks]: for q in l: var p: Vector3 = q[0]; q[0] = up.call(p); if q[1] is Vector3: q[1] = way.call(p, q[1])
 	for q in racks: q[0] = up.call(q[0])
 	for i in backs.cats.size(): backs.cats[i] = up.call(backs.cats[i])

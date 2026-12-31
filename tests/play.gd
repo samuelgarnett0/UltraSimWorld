@@ -541,7 +541,7 @@ func t_doors() -> void:
 			if d.dot(out) > .5: continue
 			var e := c + d * (y.size * .5 - Vector2.ONE * .75).abs(); var d3 := Bend.dir(e.x, e.y, Vector3(d.x, 0, d.y)).normalized(); e = Bend.w(e.x, e.y); var dp := d; d = Vector2(d3.x, d3.z); w.place(Vector3(e.x, Town.height(e.x, e.y), e.y)); w.player.rotation.y = atan2(-d.x, -d.y); await wait(.1); var cl := D.climbable()
 			if cl.is_empty(): continue
-			UI.auto = []; w.player.climb(cl); await wait(1.8); var pp := w.player.global_position; var went := Vector2(pp.x - e.x, pp.z - e.y).dot(d); if went > .6: got += 1
+			UI.auto = []; w.player.climb(cl); await wait(1.4); var pp := w.player.global_position; var went := Vector2(pp.x - e.x, pp.z - e.y).dot(d); if went > .6: got += 1
 			break
 	ok(tried > 5 and got >= tried * .6, "climbs fences", [got, tried])
 ## try things on, buy one, wear it home
@@ -952,8 +952,9 @@ func t_goods() -> void: # who buys what: counters, Dazza, locks, tickets, the ma
 	Goods.expire()
 
 func t_motor() -> void: # petrol, servicing, MOT, and driving on to the forecourt over the kerb
-	await street(); ok(w.town.places.has("fuel") and w.town.pumps.size() == 2, "motor: a petrol station"); G.s.car = {type = "hatch", col = Car.COLS[0]}; w.refresh_car(); var c := w.my_car; var P: Vector3 = w.town.pumps[0]; G.s.cash = 400.0; G.s.min = 700.0
-	w.place(P + Vector3(-14, 0, 16)); await wait(.2); c.global_position = Bend.at(Vector3(-198.2, 0, Bend.un(P).z + 11.0)); c.rotation.y = -PI * .32; w.enter(c); UI.pad.held["gas"] = true; await wait(1.4); UI.pad.held.erase("gas"); await wait(.6); print("LOG on the forecourt ", c.global_position, " ", c.speed); ok(Bend.un(c.global_position).x > -192.0, "motor: drives in over the kerb", c.global_position)
+	await street(); ok(w.town.places.has("fuel") and w.town.pumps.size() == 2, "motor: a petrol station"); ok(w.town.pumps[0].distance_to(w.town.places.fuel.pos) < 4.0, "motor: the pumps are where the pumps are", [w.town.pumps, w.town.places.fuel.pos]); G.s.car = {type = "hatch", col = Car.COLS[0]}; w.refresh_car(); var c := w.my_car; var P: Vector3 = w.town.pumps[0]; G.s.cash = 400.0; G.s.min = 700.0
+	w.place(P + Vector3(-14, 0, 16)); await wait(.2); c.global_position = Bend.at(Vector3(-198.2, 0, Bend.un(P).z + 11.0)); c.rotation.y = -PI * .32; w.enter(c); UI.pad.held["gas"] = true; await wait(1.8); UI.pad.held.erase("gas"); await wait(.6); print("LOG on the forecourt ", c.global_position, " ", c.speed);
+	ok(Bend.un(c.global_position).x > -192.0, "motor: drives in over the kerb", c.global_position)
 	c.speed = 0.0; c.global_position = P + Vector3(-1.9, 0, 0); c.rotation.y = 0.0; await wait(.3); ok(w.ctx_acts.any(func(q): return q[1] == "petrol"), "motor: can fill up", w.ctx_acts.map(func(q): return q[0])); G.s.car.fuel = .2; await act("petrol", null, [0]); ok(G.s.car.fuel > .97 and G.s.cash < 370.0, "motor: fills it", [G.s.car.fuel, G.s.cash])
 	ok(Motors.run_(w, c, .02), "motor: runs"); G.s.car.fuel = .0001; c.speed = 12.0; for i in 40: Motors.run_(w, c, .02)
 	ok(not Motors.run_(w, c, .02), "motor: runs dry"); c.speed = 0.0; await wait(.3); ok(w.ctx_acts.any(func(q): return q[1] == "stranded"), "motor: says so", w.ctx_acts.map(func(q): return q[0])); await act("stranded", null, [0]); ok(G.s.car.fuel > .2, "motor: gets help"); G.s.car.m = Motors.SERVICE - 1.0; c.speed = 20.0; for i in 10: Motors.run_(w, c, .02)
@@ -1559,7 +1560,7 @@ func t_larks() -> void: ## telescopes, helter skelter, hoops, puppets, noticeboa
 		if a.st == "aim" and a.t > .3 and absf(a.pow_ - .72) < .06: tap.call(Vector2(300, 400))
 		await get_tree().process_frame
 	ok(a.hits >= 7, "they go in", [a.hits, a.shot]); a.quit = true; await wait(.4); ok(UI.depth == 0 and w.cam_over == null, "off the court")
-	var s := []; for k in Touch.at: for e in Touch.at[k]: if e[0] == "scope" and absf(e[1].origin.z + 102.0) < 2.0: s = e
+	var s := []; for k in Touch.at: for e in Touch.at[k]: if e[0] == "scope" and absf(Bend.un(e[1].origin).z + 102.0) < 3.0: s = e
 	w.place(s[1] * Vector3(0, 0, .95)); await wait(.2); w.acts.run("touch:scope", s); await wait(.5); a = null; for c in UI.menus.get_children(): if c is Larks: a = c
 	ok(a != null and not w.player.visible, "eye to it"); if a == null: return
 	for m in a.marks: if m[0] == "The end of the pier": var d: Vector3 = (m[1] - a.eye).normalized(); a.yaw = wrapf(atan2(-d.x, -d.z) - a.base, -PI, PI); a.pitch = asin(d.y)

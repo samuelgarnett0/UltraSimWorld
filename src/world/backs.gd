@@ -104,6 +104,7 @@ func _fill(bk: Vector2i, rc: Rect2) -> void:
 	for b in T.buildings: if rc.grow(24.0).has_point(Vector2(b.pos.x, b.pos.z)): have.append(_foot(b))
 	if keep.has(bk): have.append(keep[bk])
 	if bk == Vector2i(1, 2): have.append(Places.fuel_lot(rc))
+	if Closes.HOME.has(bk): var e: Vector3 = Closes.at[bk]; have.append(Rect2(e.x - Closes.GATE * .5 - .2, rc.position.y - 3.0 if Closes.HOME[bk].side == "n" else rc.end.y - 16.0, Closes.GATE + .4, 19.0)) # the way into the close
 	for s in "nsew":
 		if bk.x == 4 and s == "e": continue
 		var L := rc.size.x if s in "ns" else rc.size.y; var bad := []
