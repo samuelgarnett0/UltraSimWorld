@@ -33,7 +33,8 @@ static func build(m: String) -> Node3D:
 	if m.begins_with("car:"): var c := Car.make(k, m.get_slice(":", 2)); c.process_mode = Node.PROCESS_MODE_DISABLED; n.add_child(c); return n
 	if m.begins_with("box:"): return _case(k)
 	if m.begins_with("card:"): return Album.model([int(k), int(m.get_slice(":", 2)), 9.0, int(m.get_slice(":", 3)) if m.count(":") > 2 else 0])
-	if m.begins_with("f:"):
+	if m.begins_with("r:"): l.append(["rooms", k, 0.0])
+	elif m.begins_with("f:"):
 		var q := Plan.mesh_of(k)
 		if q == "": q = "crate"
 		if q[0] == "*": for p in Plan.KITS[q.substr(1)]: l.append(["rooms", p[0], p[1]])

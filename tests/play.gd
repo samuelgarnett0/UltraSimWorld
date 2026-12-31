@@ -2481,3 +2481,42 @@ func t_racks() -> void: # a shelf to walk up to in every shop that has them; a b
 		if tr.count() == 0: await act("rack:0/1", null, [0])
 		await act("exit", null, [2, 0]); if w.inside == null: out += 1
 	ok(out > 3, "racks: walked out with it", out); w.clear_heat(); var j := JSON.parse_string(JSON.stringify(G.s.get("treats", []))) as Array; ok(j.size() == (G.s.treats as Array).size(), "racks: saves")
+func t_weather() -> void: ## rain takes the grip out of tyres, shortens everybody's sight, empties the gardens and drives him off the bench
+	await street(); var P := w.player; w.weather_t = 9999.0; w.dn.rainy = 0.0; w.dn.wet = 0.0
+	var q: Ped = w.peds[0]; q.reset(); q.visible = true; q.state = "walk"; q.global_position = Vector3(0, 400, 0); q.rotation.y = 0.0; ok(w.eyes(q, Vector3(0, 400, -20), 22.0), "weather: seen on a clear day"); w.dn.rainy = 1.0; ok(not w.eyes(q, Vector3(0, 400, -20), 22.0), "weather: not in the rain"); ok(w.eyes(q, Vector3(0, 400, -10), 22.0), "weather: still seen close up"); w.dn.rainy = 0.0
+	# the same bend at the same speed, dry then wet
+	for k in ["bike", "bike2", "scoot", "wreck"]:
+		for wet: float in [0.0, 1.0]:
+			w.dn.wet = wet; w.rides.kind = k; w.rides.slip = 0.0; w.rides.v = 7.0; var off := false
+			for i in 90: w.rides.v = maxf(w.rides.v, 6.6); if Weather.slide(w, w.rides, 1.0 / 60.0, 1.2, false): off = true; break
+			ok(off == (wet > .5), "weather: %s %s a hard bend" % [k, "loses" if wet > .5 else "holds"])
+		w.rides.slip = 0.0; var gentle := false
+		for i in 200: w.rides.v = 5.0; if Weather.slide(w, w.rides, 1.0 / 60.0, .45, false): gentle = true
+		ok(not gentle, "weather: %s is fine taken gently in the wet" % k)
+	# really riding it
+	G.s.hp = 100.0; Rides.give("bike", P.global_position); w.rides.refresh(); w.rides.hop_on(); w.dn.wet = 1.0; w.dn.rainy = 1.0; UI.pad.held.gas = true; UI.pad.held.run = true; w.rides.v = 8.0; UI.pad.move = Vector2(1, 0); var down := false
+	for i in 60: await wait(.05); if not w.rides.on: down = true; break
+	UI.pad.reset(); ok(down and G.s.hp < 100.0 and not P.dead, "weather: off the bike in a wet bend", [down, G.s.hp]); await wait(3.0); G.s.hurts = []; G.s.hp = 100.0
+	# gardens empty
+	for f in w.life.folk: if f.spot >= 0: w.life._free(f)
+	w.dn.rainy = 0.0; w.dn.wet = 0.0; w.start(false); w.weather_t = 9999.0; G.s.min = 14 * 60.0; w.place(Vector3(-240, 0, -150)); w.life.fresh(); await wait(.5); var busy := w.life.folk.filter(func(f): return f.visible and f.doing in Weather.INDOORS).size(); w.dn.rainy = 1.0; w.dn.wet = 1.0; await wait(14.0)
+	var left := w.life.folk.filter(func(f): return f.visible and f.state == "spot" and f.doing in Weather.INDOORS).size(); ok(busy > 0 and left < busy, "weather: people go in", [busy, left])
+	# a night on a bench
+	G.s.home = -1; G.s.needs.energy = 30.0; G.s.min = 23 * 60.0; w.reports.clear(); w.clear_heat(); UI.auto = [0, 0]; G.s.hair.wet = 0.0; var m0: float = G.s.min; await Bills.rough(w, "bench"); ok(float(G.s.hair.wet) > .5 and G.s.min - m0 < 70.0, "weather: soaked and woken", [G.s.hair.wet, G.s.min - m0]); ok(G.s.flags.has("wp"), "weather: shown the shelter")
+	UI.auto = []; var sp := Weather.dry_spot(w, P.global_position); ok(sp != Vector3.INF and Weather.covered(w, sp), "weather: a shelter"); G.s.rent_out = true
+	UI.auto = [0, 0, 0]; m0 = G.s.min + 1440.0 * G.s.day; await Bills.rough(w, "shelter"); ok(G.s.min + 1440.0 * G.s.day - m0 > 80.0, "weather: sleeps under the shelter")
+func t_carboot() -> void: ## Sunday mornings only: tables, sellers, haggling, buying, selling your own, and somebody spotting their drill
+	await street(); w.weather_t = 9999.0; w.dn.rainy = 0.0; w.dn.wet = 0.0; var B := w.boot; UI.auto = []
+	G.s.day = 5; G.s.min = 10 * 60.0; ok(not B.on(), "boot: not on a Saturday"); G.s.day = 6; ok(B.on(), "boot: on a Sunday"); G.s.min = 14 * 60.0; ok(not B.on(), "boot: over by two"); G.s.min = 9.5 * 60.0
+	w.place(Vector3(-61, 0, 16)); await wait(5.0); ok(B.stalls.size() >= 5 and not B.yours.is_empty(), "boot: tables up", B.stalls.size()); ok(B.folk.size() >= B.stalls.size() + 1, "boot: people", B.folk.size())
+	for i in B.stalls.size():
+		var s: Dictionary = B.stalls[i]; var f: Vector3 = s.xf * Vector3(0, 0, .8); f.y = Town.height(f.x, f.z); ok(s.stock.size() == 5, "boot: five things at " + s.who[0], s.stock.size()); ok(B.ctx(f).size() == 1 and B.ctx(f)[0][1] == "boot", "boot: offered at " + s.who[0]); ok(not w.wall_between(Vector3(-61, 1.2, f.z), f + Vector3(0, 1.2, 0)), "boot: can be walked up to")
+		for q in s.stock: var n := Turn.build(q.m); ok(Turn.box(n).size.length() > .01, "boot: model for " + q.t); n.free()
+	for k in Carboot.GOODS: for g in Carboot.GOODS[k]: # everything that can turn up has a shape and does something
+		var n := Turn.build(g[1]); ok(n.get_child_count() > 0, "boot: shape for " + g[0]); n.free(); UI.auto = [-1, -1, -1]; await B._yours({t = g[0], get_ = g[3], worth = 5.0})
+	G.s.flips = []; G.s.cash = 200.0; ok(B.stalls[0].who[3] == "food", "boot: a tea tent"); G.s.needs.hunger = 20.0; UI.auto = [0, -1]; await B.buy(0); ok(G.s.needs.hunger > 45.0 and G.s.cash < 200.0 and B.stalls[0].stock.size() == 5, "boot: a bacon roll", G.s.needs.hunger); var S: Dictionary = B.stalls[1]; var c0: float = G.s.cash; var it: Dictionary = S.stock[0]; UI.auto = [0, 0, -1, -1, -1]; await B.buy(1); ok(S.stock.size() == 4 and G.s.cash < c0, "boot: bought one", [S.stock.size(), c0 - G.s.cash]); ok(B.gone(S.who[0], it.t), "boot: stays sold")
+	w.place(Vector3(100, 0, 300)); await wait(1.2); ok(B.stalls.is_empty() and B.folk.is_empty(), "boot: gone when far away"); w.place(Vector3(-61, 0, 16)); await wait(5.0); ok(B.stalls.any(func(s): return s.who[0] == S.who[0] and s.stock.size() == 4), "boot: still sold after coming back")
+	UI.auto = []; G.s.flips = [["Brass table lamp", 20.0], ["Vase, slightly loud", 12.0]]; G.s.gifts = {gull_toy = 2}; G.s.loot = {"drill": 1, "phone": 1}; G.s.loot_day = {}; ok(Carboot.mine().size() == 4, "boot: what he can sell, and no locked phones", Carboot.mine().map(func(q): return q.t))
+	var e: Vector3 = (B.yours.xf as Transform3D) * Vector3(0, 0, .9); ok(B.ctx(Vector3(e.x, Town.height(e.x, e.z), e.z)).any(func(a): return a[1] == "bootsell"), "boot: a pitch to pay for"); c0 = G.s.cash; UI.auto = [0]; UI.auto.append_array([2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0]); await B.sell(); ok(Carboot.mine().size() < 4 and G.s.cash > c0 - 8.0, "boot: sold some", [Carboot.mine().size(), G.s.cash - c0]); ok(not w.busyact and w.cam_over == null, "boot: back to normal")
+	G.s.loot.drill = 1; var l := Carboot.mine(); var h := Human.make(Look.random(RandomNumberGenerator.new())); w.add_child(h); for q in l: if q.from[0] == "loot": UI.auto = [0, 0]; ok(not await B._that_is_mine(h, q, l), "boot: gives it back"); ok(int(G.s.loot.drill) == 0, "boot: it's theirs again"); break
+	h.queue_free(); UI.auto = []; await wait(.2); G.s.min = 13.5 * 60.0; w.place(Vector3(-61, 0, 100)); await wait(1.5); ok(B.stalls.is_empty(), "boot: packed away by half one")

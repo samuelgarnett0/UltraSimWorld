@@ -2,7 +2,7 @@ class_name Rides
 extends Node3D
 ## Aethel's own two wheels: a bicycle or an electric scooter. Stands where he left it; tap to get on, tap to get off.
 const KIND := {wreck = ["Old bike", 4.3, 6.8, 0.0], bike = ["Bicycle", 6.8, 12.0, 6500.0], bike2 = ["Racing bike", 8.2, 15.5, 5200.0], scoot = ["Electric scooter", 7.4, 7.4, 7000.0]} # name, cruising speed, flat out (metres a second), how far between services
-var w: World; var kind := ""; var body: Node3D; var on := false; var whl := []; var crank: Node3D; var roll := 0.0; var turn_ := 0.0; var on_t := 0.0; var turn_was := 0.0; var sway := 0.0; var lean := 0.0; var bar: Node3D; var pivot := Vector3.ZERO; var axis := Vector3.UP; var wheel := 0.0; var hand := 0.0 # wheel: how far the bars are turned. hand: what he is asking for, eased
+var w: World; var kind := ""; var body: Node3D; var on := false; var whl := []; var crank: Node3D; var roll := 0.0; var turn_ := 0.0; var on_t := 0.0; var turn_was := 0.0; var sway := 0.0; var lean := 0.0; var bar: Node3D; var pivot := Vector3.ZERO; var axis := Vector3.UP; var wheel := 0.0; var slip := 0.0; var hand := 0.0 # wheel: how far the bars are turned. hand: what he is asking for, eased
 static func _m(c: String, met := false) -> StandardMaterial3D: var m := StandardMaterial3D.new(); m.albedo_color = Color(c); m.roughness = .55; m.metallic = .25 if met else 0.0; m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON; m.specular_mode = BaseMaterial3D.SPECULAR_TOON; return m
 static func _tube(p: Node3D, a: Vector3, b: Vector3, r: float, m: Material) -> void:
 	var c := CylinderMesh.new(); c.top_radius = r; c.bottom_radius = r; c.height = a.distance_to(b); c.radial_segments = 8; c.rings = 1; var i := MeshInstance3D.new(); i.mesh = c; i.material_override = m; p.add_child(i); i.position = (a + b) * .5; var d := (b - a).normalized(); i.quaternion = Quaternion(Vector3.UP, d) if absf(d.y) < .999 else Quaternion.IDENTITY
@@ -90,7 +90,7 @@ func push(dt: float, steer: float, go: bool, stop: bool, sprint: bool, tired: bo
 	var rad := 1.5 + v * v * .085; var rate := (v / rad) if v > .7 else (.9 if go or absf(steer) > .3 else 0.0); hand = lerpf(hand, steer * absf(steer), 1.0 - exp(-dt * (9.0 if absf(steer) > .05 else 13.0))); return -hand * rate * dt
 func grounded_() -> bool: return w.player.grounded
 func hop_on() -> void:
-	on = true; v = 0.0; w.aim.clear(); w.player.sneaking = false; w.player.global_position = Vector3(global_position.x, w.player.global_position.y, global_position.z); w.player.rotation.y = rotation.y; Au.play("tick"); w.player.h.flex.stop()
+	on = true; v = 0.0; slip = 0.0; w.aim.clear(); w.player.sneaking = false; w.player.global_position = Vector3(global_position.x, w.player.global_position.y, global_position.z); w.player.rotation.y = rotation.y; Au.play("tick"); w.player.h.flex.stop()
 func hop_off() -> void:
 	if not on: return
 	on = false; wheel = 0.0; hand = 0.0; bar.basis = Basis.IDENTITY; w.player.h.flex.bars = Transform3D.IDENTITY; var p := w.player; var q := p.global_position; G.s.ride.x = q.x; G.s.ride.z = q.z; G.s.ride.y = p.rotation.y; refresh(); p.global_position += p.global_basis * Vector3(-.42, 0, .12); p.h.position = Vector3.ZERO; p.h.rotation = Vector3.ZERO; p.h.play("idle")

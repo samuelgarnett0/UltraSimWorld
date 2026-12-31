@@ -11,7 +11,7 @@ const FELL := ["What the fuck!", "You absolute prick!", "My bloody hip!", "Are y
 const SHY := ["Oh! Sorry, love.", "Whoops, my fault.", "Sorry, miles away.", "Pardon me."]
 
 # people with something to do: which spot, where exactly, what they are doing, who they are with
-var resident := false; var spot := -1; var at := Vector3.ZERO; var facing := Vector3.FORWARD; var doing := ""; var mate: Ped; var turn_t := 0.0; var dog = null; var wait := 0.0; var minding: Node3D; var vis_speed := 0.0
+var away := Vector3.ZERO; var turn := Vector3.FORWARD; var resident := false; var spot := -1; var at := Vector3.ZERO; var facing := Vector3.FORWARD; var doing := ""; var mate: Ped; var turn_t := 0.0; var dog = null; var wait := 0.0; var minding: Node3D; var vis_speed := 0.0
 const DOING := {phone = ["phone", "phone"], call = ["call", "handset"], smoke = ["smoke", "cig"], dig = ["dig", "spade"], water = ["water", "can"], harvest = ["harvest", ""], chop = ["chop", "axe"], use = ["kneel", ""], idle = ["foldarms", ""], sit = ["sit", ""], lounge = ["lounge", ""], swing = ["sit", ""], walk_carry = ["walk_carry", "crate"], yoga = ["yoga", ""], detect = ["walk_detect", "detector"], serve = ["foldarms", ""], read = ["read", "book"], sing = ["talk", ""], paint = ["paint", "brush"], fish = ["fish", "rod"], push = ["walk_push", ""], listen = ["listen", ""], guitar = ["guitar", ""], preach = ["preach", ""], waltz = ["waltz", ""]}
 func take_spot(i: int, p: Vector3, f: Vector3, act: String) -> void:
 	guard = 0; rest_t = 0.0; _home = 0.0; break_t = randf_range(3.0, 16.0); tempo = randf_range(.84, 1.14); reset(); act = "call" if act == "phone" and i % 3 == 0 else act; spot = i; at = Vector3(p.x, maxf(p.y, Town.height(p.x, p.z)), p.z); facing = f; doing = act; mate = null; state = "spot"; visible = true; st = randf() * 4.0; turn_t = randf_range(1, 5); global_position = at; rotation.y = atan2(-f.x, -f.z); h.position = Vector3.ZERO; along = 0.0; sgn = 1.0; var d: Array = DOING.get(act, ["idle", ""]); h.hold(d[1]); h.wear("guitar" if act == "guitar" else "")
@@ -230,6 +230,16 @@ func tick(dt: float) -> void:
 				if nerve > .72 and not cop and fid == "" and d < 8: state = "fight"; w.row.start(self, "them"); bark(["Right. You're having it.", "Come here, you little shit."])
 			_flex(dt, d); return
 		"spot": _busy(dt, pl, to, d)
+		"dash": # in out of the rain
+			var g := away - global_position; g.y = 0; if g.length() < .5 or st > 9.0: w.life._free(self); return
+			h.go(3.6); face(g, 9, dt); step(g, 3.6, dt)
+		"stroll": # over to that table there
+			var g := away - global_position; g.y = 0; 
+			if g.length() < .18 or st > 25.0:
+				face(turn, 6, dt); h.play("idle")
+				if -global_basis.z.dot(turn) > .96 or st > 27.0: state = "static"
+			elif d < .7 and to.dot(g) > 0.0: h.play("idle")
+			else: h.go(1.15); face(g, 6, dt); step(g, 1.15, dt)
 		"static":
 			if d < 4.0: face(to, 4, dt)
 			_fidget(dt)

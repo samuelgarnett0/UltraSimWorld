@@ -133,6 +133,8 @@ func _wheels(dt: float, mv: Vector2) -> void:
 	if pad.take("exit"): w.acts.run("getoff", null); return
 	var tired: bool = G.s.needs.energy < 8 or G.s.hp < 20; var sprint: bool = pad.held.has("run") and rd.kind != "scoot" and G.s.stam > 1.0; var go: bool = pad.held.has("gas") or sprint or mv.y < -.45; var stop: bool = pad.held.has("brake") or mv.y > .7
 	var was_y := rotation.y; var r := rd.push(dt, mv.x, go, stop, sprint, tired); rotation.y += r
+	if grounded and Weather.slide(w, rd, dt, r / maxf(dt, .001), stop): # the tyres went before he did
+		var out := global_basis.x * signf(r); rd.wear(60.0); Au.play("crash", 1.9, -14); rd.hop_off(); struck(out, 2.3 * (.6 if G.s.inv.has("helmet") else 1.0)); G.s.hp = maxf(8.0, G.s.hp); return
 	if go and rd.kind != "scoot": G.s.stam = clampf(G.s.stam - dt * (11.0 if sprint else -4.0), 0.0, 100.0); step_t += dt * (1.0 if sprint else .4)
 	else: G.s.stam = minf(100.0, G.s.stam + dt * 13.0 * Perk.w("fi_back", 1.25))
 	if step_t > 12.0: step_t = 0.0; G.add_xp("fitness", 9)

@@ -1320,3 +1320,16 @@ func s_rack(w: World) -> void: # KEY: place,at|shelf|till|walk
 	if k[1] == "shelf": tr.rack(str(l[0].act).substr(5))
 	if k[1] == "till": tr.till()
 	await get_tree().create_timer(2.5).timeout
+
+## The Sunday car boot. KEY: lane | table | buy | sell | rain
+func s_boot(w: World) -> void:
+	var k := OS.get_environment("KEY"); await street(w); w.weather_t = 9999.0; w.dn.rainy = 0.0; w.dn.wet = 0.0; G.s.day = 6; G.s.min = 10 * 60.0; w.place(Vector3(-61, 0, 30)); w.player.rotation.y = 0.0; w.cam_yaw = 0.0
+	var t := 0.0; while t < 6.0: t += w.get_process_delta_time(); await get_tree().process_frame
+	var B := w.boot; var S: Dictionary = B.stalls[1]; var X: Transform3D = S.xf
+	if k == "table": var a := X * Vector3(.2, 0, .95); w.place(Vector3(a.x, Town.height(a.x, a.z), a.z)); w.player.rotation.y = atan2(X.basis.z.x, X.basis.z.z); w.cam_over = [Transform3D(Basis(), X * Vector3(.9, 1.65, 2.1)).looking_at(X * Vector3(0, .9, 0)), 50.0]
+	if k == "buy": w.place(X * Vector3(0, 0, .95)); draw(true); for i in 3: await RenderingServer.frame_post_draw
+	if k == "buy": B.buy(1)
+	if k == "sell": G.s.flips = [["Brass table lamp", 20.0], ["Vase, slightly loud", 12.0]]; G.s.gifts = {gull_toy = 2, bear_toy = 1}; G.s.loot = {"drill": 1, "laptop": 1}; G.s.cash = 50.0; var n := Node3D.new(); B.add_child(n); n.global_transform = B.yours.xf; n.add_child(Carboot.table(Color("2f5f7a"))); B.put(n, Carboot.mine().slice(0, 6)); X = B.yours.xf; var a := X * Vector3(0, 0, -.72); w.place(Vector3(a.x, Town.height(a.x, a.z), a.z)); w.player.rotation.y = atan2(-X.basis.z.x, -X.basis.z.z); w.cam_over = [Transform3D(Basis(), X * Vector3(1.25, 1.75, 3.3)).looking_at(X * Vector3(0, .98, -.1)), 46.0]
+	if k == "menu": G.s.flips = [["Brass table lamp", 20.0], ["Vase, slightly loud", 12.0]]; G.s.gifts = {gull_toy = 2, bear_toy = 1}; G.s.loot = {"drill": 1, "laptop": 1}; B.sell()
+	if k == "aisle": w.place(Vector3(-61, 0, B.stalls[2].xf.origin.z + 5.5)); w.cam_yaw = 0.0
+	t = 0.0; while t < (9.0 if k == "buy" else 3.0): t += w.get_process_delta_time(); await get_tree().process_frame

@@ -127,19 +127,28 @@ static func open(at_meter := false) -> void:
 
 # ---------------------------------------------------------------- nowhere to go
 ## A night outdoors. `where`: bench, tent or van
+static func _drowned(w: World, m: float, snug: float) -> void: ## nobody sleeps through that
+	asleep = true; await UI.pass_time("Trying to sleep", m, {energy = snug * .3, hunger = -2.6, hygiene = -1.0, social = -4.0}); asleep = false
+	w.dn.rainy = maxf(w.dn.rainy, .9); w.dn.wet = 1.0; w.weather_t = 90.0; Weather.soaked(); G.s.hp = maxf(12.0, G.s.hp - (14.0 if cold() else 8.0)); G.s.flags.rough = int(G.s.flags.get("rough", 0)) + 1
+	if not Settle.on.is_empty(): await Settle.up(w)
+	var q := Weather.dry_spot(w, w.outside_pos()); G.s.flags.wp = [q.x, q.z]; G.s.flags.gps = "own"; G.save()
+	await UI.note("Soaked through", "It's in your shoes, your collar and your pockets. You can't stay out in this.\n\nThe bus shelter on %s has a roof. It's marked on your map." % w.town.street_at(q) + ("" if G.s.inv.has("tent") else " A tent would sort this for good. The camping shop has one for £65."), UI.CORAL)
 static func rough(w: World, where: String) -> void:
 	if G.stars() > 0: UI.toast("Not with sirens about.", UI.CORAL); return
-	var bag: bool = G.s.inv.has("sleepbag"); var i := await UI.menu({bench = "Sleep here", tent = "In the tent", van = "In the back"}[where], [{t = "UNTIL 7:00"}, {t = "A COUPLE OF HOURS"}], {hue = UI.NAVY.lightened(.25), sub = {bench = "It's hard, it's cold, and anybody could walk past." if not bag else "The sleeping bag helps. It's still a bench.", tent = "Canvas, a groundsheet and the sound of the sea.", van = "A mattress on a board. There's room to sit up, nearly."}[where]})
+	var bag: bool = G.s.inv.has("sleepbag"); var rain := Weather.raining(w); var ops := [{t = "UNTIL 7:00"}, {t = "A COUPLE OF HOURS"}]; if rain and where == "bench": ops.append({t = "FIND SOMEWHERE DRY", sub = "There'll be a bus shelter about", col = UI.ACID})
+	var i := await UI.menu({bench = "Sleep here", shelter = "Under the shelter", tent = "In the tent", van = "In the back"}[where], ops, {hue = UI.NAVY.lightened(.25), sub = {bench = "It's raining. You won't last an hour out in this." if rain else ("It's hard, it's cold, and anybody could walk past." if not bag else "The sleeping bag helps. It's still a bench."), shelter = "Three walls and a roof. The seat's sloped so you can't get comfy, on purpose.", tent = "Canvas, a groundsheet and the sound of the sea.", van = "A mattress on a board. There's room to sit up, nearly."}[where]})
 	if i < 0: return
+	if i == 2: var q := Weather.dry_spot(w, w.outside_pos()); G.s.flags.wp = [q.x, q.z]; G.s.flags.gps = "own"; UI.toast("There's a bus shelter on %s. It's on your map." % w.town.street_at(q), UI.TEAL); return
 	var m := 120.0 if i == 1 else fposmod(420.0 - G.s.min, 1440.0); if m < 60.0: m += 1440.0
-	m = minf(m, 720.0); var snug: float = {bench = 5.2, tent = 8.0, van = 10.0}[where] + (1.6 if bag and where != "van" else 0.0) - (1.2 if cold() and not bag else 0.0); var night_ := G.is_night() or G.h() > 19.0; var ev := ""
-	if where == "bench" and m > 150.0:
+	m = minf(m, 720.0); var snug: float = {bench = 5.2, shelter = 5.6, tent = 8.0, van = 10.0}[where] + (1.6 if bag and where != "van" else 0.0) - (1.2 if cold() and not bag else 0.0); var night_ := G.is_night() or G.h() > 19.0; var ev := ""
+	if where == "bench" and (rain or (m > 200.0 and randf() < .12)): await _drowned(w, minf(m, randf_range(35, 55) if rain else randf_range(90, 170)), snug); return
+	if where in ["bench", "shelter"] and m > 150.0:
 		var x := randf(); if x < .20 and G.s.cash > 8.0: ev = "robbed"
 		elif x < .40: ev = "moved"; m *= randf_range(.3, .6)
 		elif x < .56: ev = "kind"
 	elif where == "tent" and m > 150.0 and randf() < .16: ev = "sheep"
-	asleep = true; await UI.pass_time({bench = "Sleeping rough", tent = "Under canvas", van = "Asleep in the van"}[where], m, {energy = snug, hunger = -2.6, hygiene = -4.4 if where == "bench" else -2.2, social = -2.0}); asleep = false; Groom.slept(G.s.hair, m)
-	if where == "bench": G.s.hp = maxf(20.0, G.s.hp - (3.0 if bag else 9.0) * (1.8 if cold() and night_ else 1.0)); G.s.flags.rough = int(G.s.flags.get("rough", 0)) + 1
+	asleep = true; await UI.pass_time({bench = "Sleeping rough", shelter = "Sleeping in the bus shelter", tent = "Under canvas", van = "Asleep in the van"}[where], m, {energy = snug, hunger = -2.6, hygiene = -4.4 if where in ["bench", "shelter"] else -2.2, social = -2.0}); asleep = false; Groom.slept(G.s.hair, m)
+	if where in ["bench", "shelter"]: G.s.hp = maxf(20.0, G.s.hp - (3.0 if bag else 9.0) * (1.8 if cold() and night_ else 1.0)); G.s.flags.rough = int(G.s.flags.get("rough", 0)) + 1
 	match ev:
 		"robbed": var c := snappedf(G.s.cash * randf_range(.35, .8), .01); G.s.cash -= c; await UI.note("Your pocket's inside out", "Somebody was here while you slept. They took %s and left you your shoes." % G.gbp(c), UI.CORAL)
 		"moved": await UI.talk("PC OKAFOR" if randf() < .5 else "OFFICER", ["You can't sleep there, mate. Come on. Up.", "The hall on Queen Street does breakfast at eight. Nobody asks you anything."], {col = UI.BLUE})

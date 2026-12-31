@@ -58,7 +58,10 @@ func pitch() -> void:
 	mi.scale = Vector3(1, .06, 1); var b0 := mi.transform; await CarDoor.over(w, .8, func(k): mi.transform = b0 * Transform3D(Basis.from_scale(Vector3(1, lerpf(1.0, 1.0 / .06, smoothstep(0, 1, k)), 1)), Vector3.ZERO)); refresh(); Au.play("good"); G.advance(15); G.save(); UI.toast("Up in fifteen minutes. One peg left over.", UI.TEAL)
 func pack() -> void:
 	w.player.h.flex.act("dust", 1.6); Au.play("whoosh", .5, -8); await Settle._hold(w, 1.0); G.s.erase("tent"); refresh(); G.advance(10); UI.toast("Back in its bag. It never fits.", UI.TEAL)
-func ctx(p: Vector3) -> Array: return _pitch(p) + _busk(p) + ([["SET UP A STALL", "stall", null, UI.TEAL, "Sell your paintings"]] if Hung.can(p) else [])
+func ctx(p: Vector3) -> Array: return _pitch(p) + _roof(p) + _busk(p) + ([["SET UP A STALL", "stall", null, UI.TEAL, "Sell your paintings"]] if Hung.can(p) else [])
+func _roof(p: Vector3) -> Array: ## a bus shelter will do, if it has to
+	if not (G.is_night() and (Bills.homeless() or Weather.raining(w))) or G.stars() > 0 or not Weather.covered(w, p): return []
+	return [["SLEEP UNDER HERE", "shelter", null, UI.PAPER, "Rough, but dry"]]
 static func _busk(p: Vector3) -> Array: ## the two or three spots where people stop to listen
 	if not G.s.inv.has("guitar") or G.town == null: return []
 	for k in ["clock", "park", "station", "bill"]: if G.town.places.has(k) and (G.town.places[k].pos as Vector3).distance_to(p) < 9.0: return [["BUSK HERE", "busk", null, UI.TEAL, "Case down, chin up"]]

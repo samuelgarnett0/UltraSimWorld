@@ -26,11 +26,11 @@ func _hidden(p: Vector3, fresh: bool) -> bool: return fresh or not w.on_screen(p
 func _open(i: int) -> bool: return not used.has(i)
 ## Sends spare people to places worth being, closest first, never where the player can see them arrive.
 func assign(fresh := false) -> void:
-	var me := w.outside_pos(); var S: Array = w.town.backs.spots; var h := G.h(); var night := h > 22.0 or h < 6.0; var near := []
+	var me := w.outside_pos(); var S: Array = w.town.backs.spots; var wet := Weather.raining(w); var h := G.h(); var night := h > 22.0 or h < 6.0; var near := []
 	for p: Ped in folk:
 		if p.spot >= 0 and p.state != "off" and (p.global_position.distance_to(me) > 84.0 or (fresh and p.global_position.distance_to(me) > 60.0)): _free(p)
 	for i in S.size():
-		var d: float = S[i][0].distance_to(me); if d < 62.0 and d > 3.0 and not used.has(i) and not (night and S[i][2] in ["dig", "water", "harvest", "yoga", "detect", "sit", "lounge", "swing", "waltz", "paint", "preach", "serve"]) and _hidden(S[i][0], fresh): near.append([d + (14.0 if S[i][2] == "idle" else 0.0) - (30.0 if S[i][2] in ["serve", "yoga", "detect", "waltz", "guitar", "preach", "paint"] else 0.0), i])
+		var d: float = S[i][0].distance_to(me); if d < 62.0 and d > 3.0 and not used.has(i) and not (night and S[i][2] in ["dig", "water", "harvest", "yoga", "detect", "sit", "lounge", "swing", "waltz", "paint", "preach", "serve"]) and not (wet and S[i][2] in Weather.INDOORS) and _hidden(S[i][0], fresh): near.append([d + (14.0 if S[i][2] == "idle" else 0.0) - (30.0 if S[i][2] in ["serve", "yoga", "detect", "waltz", "guitar", "preach", "paint"] else 0.0), i])
 	near.sort_custom(func(a, b): return a[0] < b[0]); var cap := maxi(1, roundi(folk.size() * clampf(Bustle.now(w.dn.rainy) * 1.05, .08, 1.0)))
 	for e in near:
 		var idle := folk.filter(func(p): return p.spot < 0); if folk.size() - idle.size() >= cap or idle.is_empty(): return
@@ -211,6 +211,7 @@ func tick(dt: float, on: bool) -> void:
 	visible = on; if not on: return
 	t += dt; scan -= dt
 	if scan < 0.0: scan = .7; assign()
+	Weather.tick(w, dt)
 	for d in dogs: _dog(d, dt)
 	for c in cats: _cat(c, dt)
 	_leads()

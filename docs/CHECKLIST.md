@@ -16,7 +16,7 @@
 ## 6 World and shops
 - [x] Flats: lobby and staircase · [ ] country lanes, alleyways, bridges, underground, roundabouts, Weymouth layout
 - [ ] Only chains repeat · [x] somebody always on the till · [x] supermarket layout and signs · [x] back rooms and offices in nearly every shop, break-ins after hours · [ ] shop upstairs and cellars · [x] distractions · [ ] open doors and windows look open · [x] gardens: they notice; not in two places at once
-- [x] Shampoo is not food · [x] baskets, carrying, stealing anywhere · [x] shopping bags · [x] muggings · [ ] weather matters · [x] timetables · [ ] bookmaker, launderette, pawn shop, car boot sale
+- [x] Shampoo is not food · [x] baskets, carrying, stealing anywhere · [x] shopping bags · [x] muggings · [x] weather matters (bikes slip, shorter sight, gardens empty, no sleeping on a bench in it) · [x] timetables · [ ] bookmaker with virtual racing · [x] launderette · [x] pawn shop · [x] car boot sale on Sundays
 ## 7 Crime
 - [ ] Easier tutorial, obvious fences · [x] face coverings · [x] police travel, climb, follow indoors, fair chases · [ ] dirty money loop
 ## 8 Casino, fruit machines, arcade (HIGH)
@@ -24,7 +24,7 @@
 - [x] Big casino, VIP · [x] roulette, blackjack, poker, craps, baccarat · [x] video versions, keno · [x] multi-game machines by brand · [x] quiz machine · [x] bingo · [x] change machine
 - [x] 2p and 10p pushers, ticket machines, prize counter, claw, pool, darts, air hockey, linked racers, hoops, pinball, punch bag, lane roller, VR darts, VR sword, shooter, dance, guitar, whack-a-mole, retro cabinets
 ## 9 Mini-games
-- [ ] In the game's own 3D · [x] hotwiring minimal · [ ] workouts · [~] painting: guided and freehand, gallery, online, stall (car boot to come)
+- [ ] In the game's own 3D · [x] hotwiring minimal · [ ] workouts · [~] painting: guided and freehand, gallery, online, stall, car boot
 ## 10 Sport
 - [x] Football, rugby, cricket, golf, played as him (user, 30 Dec: rugby and cricket, no American football) · [x] eSports, five console games on three consoles · [x] player or manager · [x] teammates and fans · [x] watching and ball knowledge
 ## 11 Skills and work
