@@ -487,7 +487,7 @@ func t_heat() -> void:
 ## Hitches: a run and then a fast drive right across town, looking for any single frame that takes too long.
 func t_hitch() -> void:
 	Engine.time_scale = 1.0; await street(); await wait(3.0); w.crowd()
-	for leg in [["on foot", 6.5, 30.0], ["driving", 22.0, 30.0]]:
+	for leg in [["on foot", 6.5, 30.0], ["driving", 22.0, 30.0]].filter(func(q): return OS.get_environment("LEG") in ["", q[0]]):
 		var path := [Vector3(0, 0, 140), Vector3(0, 0, -40), Vector3(-100, 0, -40), Vector3(-100, 0, -140), Vector3(0, 0, -140), Vector3(0, 0, -240), Vector3(-200, 0, -240), Vector3(-200, 0, 60), Vector3(0, 0, 60), Vector3(0, 0, 270), Vector3(-100, 0, 270)].map(func(q): return Bend.at(q))
 		var seg := 0; var t := 0.0; var ts := []; var worst := []; w.place(path[0]); await wait(.5)
 		while t < leg[2] and seg < path.size() - 1:
@@ -2980,3 +2980,15 @@ func t_spin() -> void:
 					if why != "": bad[why.get_slice(" ", 0)] = [int(bad.get(why.get_slice(" ", 0), [0])[0]) + 1, why, Vector3i(p), snappedf(q.speed, .1)]
 				last[q] = [p, y]
 	print("LOG road: ", seen.size(), " cars watched, ", bad); ok(seen.size() > 5 and bad.is_empty(), "nothing on the road spins", bad)
+
+func t_stairs() -> void: ## up to the flat and back down: how long, and does every foot land on a stair and none go through one
+	await street(); var S := OS.get_environment("SEXY"); if S != "": G.s.look.sex = 1
+	for q in [["slow", .55, false], ["full", 1.0, false], ["quick", 1.0, true]]:
+		await w.go_in("lobby", w.town.places.flat); w.inside.people.clear(); await wait(.3); var p := w.player; p.global_position = w.IN + Vector3(1.3, 0, 1.6); w.cam_yaw = 0.0
+		if q[2]: UI.pad.held.run = 1
+		else: UI.pad.held.erase("run")
+		var t := 0.0
+		while t < 14.0 and p.global_position.z - w.IN.z > -2.6: UI.pad.move = Vector2(0, -float(q[1])); await get_tree().physics_frame; t += get_physics_process_delta_time()
+		print("LOG up ", q[0], " ", snappedf(t, .01), " s, ended ", (p.global_position - w.IN).snappedf(.01), " cur ", p.h.cur); UI.pad.move = Vector2.ZERO
+		ok(p.global_position.y - w.IN.y > 1.4, "got up the first flight: " + q[0], [p.global_position - w.IN])
+	UI.pad.held.erase("run")

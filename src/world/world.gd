@@ -107,15 +107,17 @@ func _sim(frame: float) -> void:
 	aim.tick()
 	cam_yaw -= UI.pad.look.x * .0052 * G.settings.sens; cam_pitch = clampf(cam_pitch - UI.pad.look.y * .0036 * G.settings.sens, -1.05 if inside else -.85, .32 if not inside else -.18); UI.pad.look = Vector2.ZERO
 	for i in n:
+		var z := Time.get_ticks_usec()
 		if player.car: _drive(dt)
 		else: player.tick(dt, aim.steer(dt, UI.pad.move), cam_yaw)
-		if not inside: _crowd(dt); _traffic(dt); _police(dt); _hazards(dt)
+		z = _took("player", z)
+		if not inside: _crowd(dt); z = _took("crowd", z); _traffic(dt); z = _took("traffic", z); _police(dt); _hazards(dt); z = _took("police", z)
 		if not reports.is_empty(): _reports(dt)
 		if not burgle.is_empty(): _burgle(dt)
 		if inside: hunt.indoors(dt)
 		if inside and not blocked() and inside.at_door(player.position - IN, player.velocity) and UI.pad.move.length() > .3: acts.run("exit", null)
 		if blocked(): break
-	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07 if UI.pad.move != Vector2.ZERO or player.car or inside else .10; _context(); Haul.tick(self)
+	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07 if UI.pad.move != Vector2.ZERO or player.car or inside else .10; var y := Time.get_ticks_usec(); _context(); y = _took("context", y); Haul.tick(self); _took("haul", y)
 	_buttons()
 func _process(dt: float) -> void:
 	if not live: return
@@ -141,7 +143,8 @@ func _process(dt: float) -> void:
 	if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
 
 func _took(nm: String, a: int) -> int:
-	var b := Time.get_ticks_usec(); if (b - a) * .001 > slowest[1]: slowest = [nm, (b - a) * .001]
+	var b := Time.get_ticks_usec(); if (b - a) * .001 > slowest[1] * (1.25 if nm in ["sim", "crowd", "life"] else 1.0): # the whole of it only when no part explains it
+		slowest = [nm, (b - a) * .001]
 	return b
 var over_cd := 0.0
 var _eyeball: SphereShape3D
@@ -210,7 +213,7 @@ func _crowd(dt: float, calm := false) -> void:
 	for i in peds.size():
 		var p: Ped = peds[i]; var d := p.global_position.distance_to(pp)
 		if calm: pass
-		elif d > 64 and i == scan and not p.resident and not p.together: _place_ped(p, i < n)
+		elif d > 64 and i == scan and not p.resident and not p.together: var pt := Time.get_ticks_usec(); _place_ped(p, i < n); _took("place", pt)
 		elif i >= n and i == scan and not p.resident and p.state == "walk" and d > 34.0 and not on_screen(p.global_position): _place_ped(p, false) # gone home
 		p.visible = d < 75 and p.state != "off"; var ap := p.h.ap; ap.active = p.visible and d < 60
 		var slow := d > 20.0 # further off, limbs are worked out every second or third frame, and not at all behind your back
@@ -219,9 +222,9 @@ func _crowd(dt: float, calm := false) -> void:
 		if p.visible and (not calm or p.state in ["walk", "chat", "spot", "static"]):
 			p.late += dt # somebody going quietly about their day, far off or behind you, thinks every second or third frame, for all the time gone by
 			if d > 24.0 and p.late < .09 and p.lead == null and not p.together and p.state in ["walk", "spot", "static"] and (Engine.get_process_frames() + i) % (2 if on_screen(p.global_position) else 3) != 0: continue
-			var gone := p.late; p.late = 0.0; p.tick(gone)
+			var gone := p.late; p.late = 0.0; var tt := Time.get_ticks_usec(); p.tick(gone); _took("ped " + p.state, tt)
 	if not calm: for c in cops: if c.visible: c.tick(dt)
-	life.tick(dt, true); dazza.tick(dt); dazza.visible = dazza.global_position.distance_to(pp) < 90
+	var lt := Time.get_ticks_usec(); life.tick(dt, true); _took("life", lt); dazza.tick(dt); dazza.visible = dazza.global_position.distance_to(pp) < 90
 func _place_ped(p: Ped, on := true, fresh := false) -> void:
 	## Drops a pedestrian on a pavement near the player, out of sight unless the scene has just loaded.
 	var pp := player.global_position; var near := []

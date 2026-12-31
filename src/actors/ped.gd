@@ -46,6 +46,18 @@ func _natter() -> void:
 	if is_instance_valid(self) and together and state == "walk": said = 0.0; bark([n[1]], 2.6); if h.flex and h.flex.active: h.flex.act(["nod", "shrug", "shake"].pick_random())
 ## Getting on with it, with a glance at anyone who comes near and a chat with whoever they are with.
 static var _seats := {} # what each seat in town is like, looked at once
+static var _fits := {} # being worked out on another thread
+static func benches_done() -> void: # the town is going away: let them finish first
+	for i in _fits: WorkerThreadPool.wait_for_task_completion(_fits[i][0]); _seats[i] = _fits[i][1][0]
+	_fits = {}
+## Is it known yet how to sit there? Working it out takes a tenth of a second, so it is done out of the way and nobody goes till it is ready.
+func bench_known(i: int, p: Vector3, f: Vector3) -> bool:
+	if _seats.has(i): return true
+	if not _fits.has(i):
+		var q := Vector3(p.x, Town.height(p.x, p.z), p.z); var t := Seat.street(w.town.backs, Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.z)), q)); var hz := Seat.joint(h, "sit").z; var o := [{}]
+		_fits[i] = [WorkerThreadPool.add_task(func(): o[0] = Seat.find(t, hz)), o]; return false
+	if not WorkerThreadPool.is_task_completed(_fits[i][0]): return false
+	WorkerThreadPool.wait_for_task_completion(_fits[i][0]); _seats[i] = _fits[i][1][0]; _fits.erase(i); return true
 func _bench(i: int) -> void:
 	at.y = Town.height(at.x, at.z); var x := Transform3D(Basis(Vector3.UP, atan2(-facing.x, -facing.z)), at)
 	if not _seats.has(i): _seats[i] = Seat.find(Seat.street(w.town.backs, x), Seat.joint(h, "sit").z)

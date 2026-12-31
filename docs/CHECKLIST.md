@@ -107,6 +107,15 @@
 - [x] "Work starts at" when sleeping must match the rota and opening hours (said so on a Saturday, shop shut)
 - [x] Rain falling under porches; message cut off at the left edge
 
+### From playing 0.0.27 (more to come)
+- [ ] MAIN ONE: the game freezes for a split second now and then while exploring
+- [ ] Far too easy to get injured
+- [ ] Falling off the bike on a wet corner while almost stopped: must need real speed
+- [ ] Changing outfit: feet go through the floor, so the shoes can't be seen
+- [ ] Going up stairs is far too slow
+- [ ] Legs go through the steps: every step must land a foot on a stair, up and down (asked for from the very beginning)
+- [ ] A quick pace indoors too
+
 ### To go through with the user after the hotfix (ideas, not started)
 - [ ] Coffee shops, energy drinks, caffeine pills; illegal drugs with real benefits, heavy addiction and real side effects; ways of getting clean
 - [ ] Late-night club: door, bar, DJ and manager jobs, own it, launder money, raids, rivals. Fully dressed dancers, nothing sexual

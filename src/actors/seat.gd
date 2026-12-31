@@ -47,7 +47,15 @@ static func way(t: PackedVector3Array, a: Vector3, b: Vector3) -> float:
 		var h: Variant = Geometry3D.segment_intersects_triangle(a, b, t[i], t[i + 1], t[i + 2]); if h != null: g = minf(g, a.distance_to(h) / a.distance_to(b))
 	return g
 ## {y seat height, front (−z), back (+z), x middle}, or nothing if there is no seat there. hz: about where his hips are to begin with
-static func find(t: PackedVector3Array, hz := .10) -> Dictionary:
+static func _strip(t: PackedVector3Array, ax: int, a: float, b: float) -> PackedVector3Array: # only what could be hit between two lines: a bench is thousands of triangles and most of them are legs and ends
+	var o := PackedVector3Array()
+	for i in range(0, t.size(), 3):
+		var p := t[i]; var q := t[i + 1]; var s := t[i + 2]
+		if maxf(p.y, maxf(q.y, s.y)) < .25 or minf(p.y, minf(q.y, s.y)) > .90 or maxf(p[ax], maxf(q[ax], s[ax])) < a or minf(p[ax], minf(q[ax], s[ax])) > b: continue
+		o.append(p); o.append(q); o.append(s)
+	return o
+static func find(all: PackedVector3Array, hz := .10) -> Dictionary:
+	var t := _strip(all, 0, -.08, .08)
 	var H := PackedFloat32Array(); var n := 70; var z0 := hz - 1.05
 	for i in n: # anything higher is a table; the middle one of three, so a button or a seam does not count
 		var l := [top(t, -.07, z0 + i * .03, .68), top(t, 0.0, z0 + i * .03, .68), top(t, .07, z0 + i * .03, .68)]; l.sort(); H.append(l[1])
@@ -67,6 +75,7 @@ static func find(t: PackedVector3Array, hz := .10) -> Dictionary:
 		i = j + 1
 	if best.is_empty(): return best
 	var m: float = (best.front + best.back) * .5; var l := 0.0; var r := 0.0; best.y = maxf(best.y - .015, top(t, 0.0, clampf(hz, best.front + .1, best.back - .1), .68)) # a cushion gives a little
+	t = _strip(all, 2, m - .01, m + .01)
 	while l > -.45 and absf(top(t, l - .03, m, .68) - best.y) < .06: l -= .03
 	while r < .45 and absf(top(t, r + .03, m, .68) - best.y) < .06: r += .03
 	if r - l < .56: best.x = (l + r) * .5

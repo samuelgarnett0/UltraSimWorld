@@ -8,6 +8,7 @@ const CATS := ["Mr Tibbs", "Smudge", "Tinker", "Kevin", "Pudding", "Lord Percy",
 ## What two people standing about might be saying. Pairs: one line, then the answer.
 const NATTER := [["They've put the bins up again.", "Up where?"], ["Eight quid for a sandwich.", "Was it a good one, at least?"], ["He's moved back in with his mum.", "At forty-one?"], ["I said to her, I said, no.", "And what did she say?"], ["Council's digging the road up.", "They only just did it."], ["My knee says rain.", "Your knee always says rain."], ["Did you see that light over Portland?", "Drone, they said. Drone my arse."], ["She's selling. Two hundred and forty.", "For that? It's got damp!"], ["Our Kyle's gone to Southampton.", "Top plate or bottom?"], ["Bloke at work can lift a van.", "They never last, them ones."], ["Gull had my whole bag of chips.", "Mine took a pasty. Hot."], ["You coming down the pub later?", "I'm off it. Till six."], ["Somebody's been over my back fence.", "Get one of them alarms."], ["Forty quid to fill the car.", "I've stopped looking."], ["The doctor said cut down.", "On what?", ], ["They've shut the library Wednesdays.", "Only day I go."], ["He won three grand at the casino.", "And lost four, I heard."], ["Tide's right out.", "Always is when you want a swim."]]
 
+func _exit_tree() -> void: Ped.benches_done()
 func setup(ww: World) -> void:
 	w = ww; var mi := MeshInstance3D.new(); lead = ImmediateMesh.new(); mi.mesh = lead; var m := StandardMaterial3D.new(); m.albedo_color = Color("2b3038"); m.roughness = 1.0; mi.material_override = m; mi.extra_cull_margin = 200.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 	var q: int = G.settings.quality; var kinds := ["lab", "staff", "collie", "jack", "sausage", "grey", "shep", "lab", "jack"]
@@ -25,21 +26,39 @@ func staff(r: RandomNumberGenerator) -> void:
 func _hidden(p: Vector3, fresh: bool) -> bool: return fresh or not w.on_screen(p) or p.distance_to(w.cam.global_position) > 62.0
 func _open(i: int) -> bool: return not used.has(i)
 ## Sends spare people to places worth being, closest first, never where the player can see them arrive.
+## Only the first look round, behind the loading picture, does it all at once. After that it is a few places looked at and one person sent in any frame: a dozen in one go was a stumble every time.
 func assign(fresh := false) -> void:
-	var me := w.outside_pos(); var S: Array = w.town.backs.spots; var wet := Weather.raining(w); var h := G.h(); var night := h > 22.0 or h < 6.0; var near := []
+	_at = 0; _near = []; _clear(fresh)
+	while _look(9999, fresh): pass
+	while _send(fresh): pass
+	_at = -1
+var _at := -1; var _near := []
+func _clear(fresh: bool) -> void:
+	var me := w.outside_pos()
 	for p: Ped in folk:
 		if p.spot >= 0 and p.state != "off" and (p.global_position.distance_to(me) > 84.0 or (fresh and p.global_position.distance_to(me) > 60.0)): _free(p)
-	for i in S.size():
+func _look(n: int, fresh := false) -> bool: # true while there are more places to look at
+	var me := w.outside_pos(); var S: Array = w.town.backs.spots; var wet := Weather.raining(w); var h := G.h(); var night := h > 22.0 or h < 6.0; var near := _near; var end := mini(S.size(), _at + n)
+	for i in range(_at, end):
 		var d: float = S[i][0].distance_to(me); if d < 62.0 and d > 3.0 and not used.has(i) and not (night and S[i][2] in ["dig", "water", "harvest", "yoga", "detect", "sit", "lounge", "swing", "waltz", "paint", "preach", "serve"]) and not (wet and S[i][2] in Weather.INDOORS) and _hidden(S[i][0], fresh): near.append([d + (14.0 if S[i][2] == "idle" else 0.0) - (30.0 if S[i][2] in ["serve", "yoga", "detect", "waltz", "guitar", "preach", "paint"] else 0.0), i])
-	near.sort_custom(func(a, b): return a[0] < b[0]); var cap := maxi(1, roundi(folk.size() * clampf(Bustle.now(w.dn.rainy) * 1.05, .08, 1.0)))
-	for e in near:
-		var idle := folk.filter(func(p): return p.spot < 0); if folk.size() - idle.size() >= cap or idle.is_empty(): return
-		var s: Array = S[e[1]]; var act: String = s[2]
-		if act == "talk":
-			if idle.size() < 2: act = "phone"
-			else: var o: Ped = idle.pop_back(); o.take_spot(int(e[1]), s[0] + s[1] * 1.12, -s[1], "listen"); o.mate = idle[-1]; idle[-1].mate = o
-		if act in ["yoga", "waltz"]: var old := idle.filter(func(p): return p.look.get("old", false)); if not old.is_empty(): idle.erase(old[0]); idle.append(old[0])
-		used[int(e[1])] = true; idle[-1].take_spot(int(e[1]), s[0], s[1], act)
+	_at = end
+	if _at < S.size(): return true
+	near.sort_custom(func(a, b): return a[0] < b[0]); return false
+func _send(fresh := false) -> bool: # one person, or two who are to talk to each other. True while there is more to do
+	var S: Array = w.town.backs.spots; var idle := folk.filter(func(p): return p.spot < 0); var cap := maxi(1, roundi(folk.size() * clampf(Bustle.now(w.dn.rainy) * 1.05, .08, 1.0)))
+	if _near.is_empty() or idle.is_empty() or folk.size() - idle.size() >= cap: _near = []; return false
+	var i: int = _near.pop_front()[1]; if i >= S.size() or used.has(i): return true
+	var s: Array = S[i]; var act: String = s[2]; if not _hidden(s[0], fresh): return true # he has turned round since
+	if act == "sit" and not fresh and not (idle[-1] as Ped).bench_known(i, s[0], s[1]): _near.append([0.0, i]); return true
+	if act == "talk":
+		if idle.size() < 2: act = "phone"
+		else: var o: Ped = idle.pop_back(); o.take_spot(i, s[0] + s[1] * 1.12, -s[1], "listen"); o.mate = idle[-1]; idle[-1].mate = o
+	if act in ["yoga", "waltz"]: var old := idle.filter(func(p): return p.look.get("old", false)); if not old.is_empty(): idle.erase(old[0]); idle.append(old[0])
+	used[i] = true; idle[-1].take_spot(i, s[0], s[1], act); return true
+func _staffing() -> void:
+	if scan < 0.0 and _at < 0: scan = .7; _at = 0; _near = []; _clear(false)
+	elif _at >= 0 and _at < w.town.backs.spots.size(): _look(48)
+	elif _at >= 0 and not _send(): _at = -1
 func _free(p: Ped) -> void:
 	used.erase(p.spot); p.spot = -1; p.mate = null; p.state = "off"; p.visible = false; p.global_position = Vector3(0, -500, 0); p.h.hold(""); p.h.position = Vector3.ZERO
 
@@ -210,8 +229,9 @@ func near_pet(p: Vector3) -> Dictionary: ## a dog or cat close enough to fuss
 func tick(dt: float, on: bool) -> void:
 	visible = on; if not on: return
 	t += dt; scan -= dt
-	if scan < 0.0: scan = .7; assign()
-	Weather.tick(w, dt); Famous.tick(w, dt); Guide.tick(w, dt)
+	var a := Time.get_ticks_usec()
+	_staffing(); a = w._took("staffing", a)
+	Weather.tick(w, dt); a = w._took("weather", a); Famous.tick(w, dt); a = w._took("famous", a); Guide.tick(w, dt); a = w._took("guide", a)
 	for d in dogs: _dog(d, dt)
 	for c in cats: _cat(c, dt)
 	_leads()
