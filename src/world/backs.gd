@@ -140,7 +140,7 @@ func _block(bk: Vector2i, rc: Rect2) -> void:
 	var mine := []; var reach := {n = 0.0, s = 0.0, w = 0.0, e = 0.0}
 	for b in T.buildings: if rc.grow(1.0).has_point(Vector2(b.pos.x, b.pos.z)) and b.kind in DEEP: mine.append(b)
 	if bk == Vector2i(4, 0): occ.append(Rect2(rc.position.x + 23, rc.end.y - 39, 52, 39))
-	var cl: bool = Closes.HOME.has(bk); var ally := 1.2 if cl else 3.2; if cl: var e: Vector3 = Closes.at[bk]; var up: bool = Closes.HOME[bk].side == "n"; occ.append(Rect2(e.x - 4.0, e.z if up else e.z - 30.0, 8.0, 30.0))
+	var cl: bool = Closes.HOME.has(bk); var ally := 1.2 if cl else 3.2; if cl: var e: Vector3 = Closes.at[bk]; var up: bool = Closes.HOME[bk].side == "n"; var el := Closes.elbow_(e, Vector3(0, 0, -1) if up else Vector3(0, 0, 1)); occ.append(Rect2(minf(e.x, el.x) - 4.0, e.z if up else e.z - 24.0, absf(e.x - el.x) + 8.0, 24.0))
 	var dep := {n = 10.7, s = 10.7, w = 10.7, e = 10.7}
 	for b in mine: var f := _foot(b); var s := _side(b.out); dep[s] = maxf(dep[s], {n = f.end.y - rc.position.y, s = rc.end.y - f.position.y, w = f.end.x - rc.position.x, e = rc.end.x - f.position.x}[s])
 	for c: Array in [["w", "n", 0, 0], ["e", "n", 1, 0], ["w", "s", 0, 1], ["e", "s", 1, 1]]: # corner courts stay open

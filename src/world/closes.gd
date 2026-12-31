@@ -62,19 +62,16 @@ static func lay(B: Backs, bk: Vector2i, R: Rect2) -> void:
 	var T := B.T; var h: Dictionary = HOME[bk]; var e: Vector3 = at[bk]; var o := Vector3(0, 0, -1) if h.side == "n" else Vector3(0, 0, 1); var s := Vector3(1, 0, 0); var mid := R.get_center()
 	var deep: float = {cott = 7.0, terr = 11.0}[h.kind]; var W: float = {cott = 6.0, terr = 5.6}[h.kind]; var off := BULB + 2.0
 	var x := clampf(e.x, R.position.x + off + deep, maxf(R.position.x + off + deep, R.end.x - off - deep)); if R.size.x < (off + deep) * 2: x = mid.x
-	var c := Vector3(x, 0, (R.end.y - off - deep) if o.z < 0 else (R.position.y + off + deep)); var A := Vector2(e.x, e.z); var C := Vector2(c.x, c.z); var elbow := Vector2(e.x, e.z - o.z * 15.0)
+	var c := Vector3(x, 0, (R.end.y - off - deep) if o.z < 0 else (R.position.y + off + deep)); var A := Vector2(e.x, e.z); var C := Vector2(c.x, c.z); var el := elbow_(e, o); var elbow := Vector2(el.x, el.z)
 	# ground: grass, then a path all round, then the tarmac
 	B.ground(R, .020, 0, "659a4f")
 	var road := func(w: float, r: float, y: float, st: float, col: String) -> void:
-		var p := A - Vector2(0, o.z * -1.0) * 0.0
-		if absf(A.x - C.x) < 1.0: fill(T, keyhole(p, C, w, r), y, st, Color(col))
-		else: # in off the road, then a gentle bend to the circle
-			fill(T, PackedVector2Array([p + Vector2(-w, 0), p + Vector2(w, 0), elbow + Vector2(w, 0), elbow + Vector2(-w, 0)]), y, st, Color(col)); fill(T, keyhole(elbow, C, w, r), y + .001, st, Color(col))
+		fill(T, PackedVector2Array([A + Vector2(-w, 0), A + Vector2(w, 0), elbow + Vector2(w, 0), elbow + Vector2(-w, 0)]), y, st, Color(col)); fill(T, keyhole(elbow, C, w, r), y + .001, st, Color(col))
 	road.call(LANE + 1.5, BULB + 1.6, .030, 20, "c4baab"); road.call(LANE + .16, BULB + .16, .038, 14, "bdb6aa"); road.call(LANE, BULB, .046, 4, "7f7d79")
 	var g: MK = T.c(e).g; g.kind = 4; g.noline = 1; var ed := e + o * .02; T.quad_to(g, ed - s * LANE + Vector3(0, .046, 0), ed + s * LANE + Vector3(0, .046, 0), ed + o * .8 + s * LANE + Vector3(0, -.112, 0), ed + o * .8 - s * LANE + Vector3(0, -.112, 0), Color("7f7d79"), [], Vector3.UP) # down to the road
 	g.kind = 9; for i in 6: var q := e - o * .5 + s * (-LANE + LANE * 2 * (i + .5) / 6.0); T.quad_to(g, q - s * .24 + Vector3(0, .056, -.09), q + s * .24 + Vector3(0, .056, -.09), q + s * .24 + Vector3(0, .056, .09), q - s * .24 + Vector3(0, .056, .09), Color("e8ebee"), [], Vector3.UP)
 	g.noline = 0
-	B.shut.append(Rect2(e.x - LANE - 1.5, minf(e.z, c.z), LANE * 2 + 3, absf(e.z - c.z)))
+	B.shut.append(Rect2(minf(e.x, el.x) - LANE - 1.5, minf(e.z, c.z), absf(e.x - el.x) + LANE * 2 + 3, absf(e.z - c.z)))
 	# houses on three sides
 	var rows := [[c - s * off, s, 3], [c + s * off, -s, 3], [c - o * off, o, 3]]; var dod: bool = bk.x < 2 and bk.y < 2; var n0 := T.buildings.size()
 	for q in rows:
@@ -87,11 +84,12 @@ static func lay(B: Backs, bk: Vector2i, R: Rect2) -> void:
 	B.occ.append(Rect2(c.x - off, c.z - off, off * 2, off * 2))
 	# somebody lives here
 	for k: float in [-1.0, 1.0]: var p := c + s * k * (BULB - 1.3) + o * 1.5; B.parks.append([p, Vector3(0, 0, 1)])
-	T._lamp(c - o * (BULB + .75) + s * 2.6, o); T._lamp(Vector3(e.x + LANE + .8, 0, lerpf(e.z, c.z, .45)), Vector3.LEFT)
+	T._lamp(c - o * (BULB + .75) + s * 2.6, o); T._lamp(el.lerp(c - (c - el).normalized() * BULB, .5) + s * (LANE + 1.0), Vector3.LEFT)
 	var tp := c - o * (BULB + .9) - s * 3.4; B.put("s:tub", tp); B.put("b:football", c + s * 2.0); B.spots.append([c - o * (BULB - .6) - s * 1.2, o, "talk"]); B.spots.append([c - o * (BULB - 1.7) - s * 1.2, -o, "talk"])
 	sign_dead(T, e - o * 1.2 + s * (LANE + 1.1), o, h.n)
 	lanes.append({n = h.n, r = Rect2(minf(e.x - 4.5, c.x - off - 1.0), minf(e.z - o.z * 3.0, c.z - off - 1), maxf(e.x + 4.5, c.x + off + 1) - minf(e.x - 4.5, c.x - off - 1.0), absf(e.z - o.z * 3.0 - c.z) + off + 1).grow(.01), l = [e + o * Town.HW, elbow_(e, o), c]})
-static func elbow_(e: Vector3, o: Vector3) -> Vector3: return e - o * 15.0
+static func elbow_(e: Vector3, o: Vector3) -> Vector3: ## square to the kerb like the houses either side, wherever that is on the flat plan
+	var q := Bend.un(Bend.frame(e, o) * (e - o * 17.0)); return Vector3(q.x, 0, q.z)
 
 static func sign_dead(T: Town, p: Vector3, face: Vector3, _nm := "") -> void: ## the blue plate with the red bar: no through road
 	var m: MK = T.c(p).t; m.kind = 0; var u := face.cross(Vector3.UP).normalized(); m.cyl(p, p + Vector3(0, 2.62, 0), .034, .034, 7, Color("7d858f")); var h := p + Vector3(0, 2.24, 0)

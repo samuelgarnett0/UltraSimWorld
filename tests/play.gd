@@ -2717,6 +2717,13 @@ func t_hills() -> void: ## no street steeper than a real one, and no kinks
 
 func t_ground() -> void: ## everything in the town sits on the ground it is on
 	w.start(false); await wait(.2); var T := w.town; print("LOG hold ", MK.rid)
+	ok(Closes.lanes.size() == Closes.HOME.size(), "the closes are all there", Closes.lanes.size())
+	for l in Closes.lanes:
+		var hs := T.buildings.filter(func(b): return b.addr.contains(l.n)); var c := Bend.at(l.l[2]); print("LOG close ", l.n, " mid ", T.backs.mids.get(T.lots.find_key(T.lots.values().filter(func(q): return q.has_point(Vector2(l.l[2].x, l.l[2].z)))[0])), " circle ", l.l[2], " homes ", hs.size())
+		ok(hs.size() >= 6, "homes round " + l.n, hs.size())
+		for i in 12: # you can walk in from the street and drive round the end
+			var p: Vector3 = l.l[0].lerp(l.l[1], i / 5.0) if i < 6 else l.l[1].lerp(l.l[2], (i - 5) / 6.0); p = Bend.at(p); p.y = Town.height(p.x, p.z) + 2.4
+			var sq := PhysicsShapeQueryParameters3D.new(); var sp := SphereShape3D.new(); sp.radius = 2.0; sq.shape = sp; sq.transform = Transform3D(Basis(), p); var hit := w.get_world_3d().direct_space_state.intersect_shape(sq).filter(func(q): return q.collider is StaticBody3D and not q.collider.get_parent() is Car); ok(hit.is_empty(), "nothing in the way into " + l.n, [i, p, hit.map(func(q): var o: int = q.collider.shape_find_owner(q.shape); return [q.collider.name, Bend.un(q.collider.shape_owner_get_transform(o).origin), q.collider.shape_owner_get_shape(o, 0).get("size")])])
 	for k in T.places: var p: Vector3 = T.places[k].pos; ok(absf(p.y - Town.height(p.x, p.z)) < 1.2, "on the ground: " + k, [p, Town.height(p.x, p.z), T.places[k].get("b", -9)])
 	for i in T.lamps.size(): var p: Vector3 = T.lamps[i]; if absf(fposmod(p.y - Town.height(p.x, p.z), 20.0) - 5.0) > 6.0: ok(false, "lamp", p)
 	var far := 0; for b in T.buildings: var p: Vector3 = b.door; if absf(p.y - Town.height(p.x, p.z)) > .9: far += 1; if far < 8: print("LOG door ", b.addr, " ", b.kind, " ", p, " ", Town.height(p.x, p.z))
