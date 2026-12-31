@@ -190,7 +190,9 @@ func t_crowd() -> void: # people in shops go about things: walk, queue, pay, lea
 					jump += 1; if jump < 6: print("LOG jump ", k, " ", q.st, " ", h.cur, " ", d, " ", last[id], " ", h.position, " ", f)
 				last[id] = h.position; if not at0.has(id): at0[id] = h.position
 				if not q.clerk: for e in rects: if (e[0] as Rect2).has_point(Vector2(h.position.x, h.position.z)) and h.position.z < w.inside.size.y * .5: deep += 1; hit[e[1]] = hit.get(e[1], 0) + 1; print("LOG in ", e[1], " ", q.st, " ", h.position, " ", f); break
-				if not q.clerk: for o in c.all: if o != q and is_instance_valid(o.h) and o.h.visible and not o.clerk and o.h.position.distance_to(h.position) < .34: close += 1; break
+				if not q.clerk: for o in c.all: if o != q and is_instance_valid(o.h) and o.h.visible and not o.clerk and o.h.position.distance_to(h.position) < .34:
+					close += 1; if close % 300 == 1: print("LOG squash ", k, " ", f, " ", q.st, "/", o.st, " ", h.cur, "/", o.h.cur, " ", h.position, " ", o.h.position)
+					break
 		var moved := far.values().filter(func(d): return d > 2.0).size(); print("LOG ", k, " people ", c.all.size(), " jobs ", c.jobs.size(), " tills ", c.tills.map(func(T): return T.line.size()), " moved ", moved, "/", far.size(), " paid ", c.paid, " left ", c.trips, " in things ", deep, hit, " overlapping ", close, " of ", n, " ", acts)
 		ok(moved >= c.all.size() * .5, k + ": most of them have been somewhere", [moved, c.all.size()]); ok(deep == 0, k + ": nobody inside the furniture", hit); ok(jump == 0, k + ": nobody jumps", jump); ok(close <= n * .004, k + ": nobody inside anybody", [close, n])
 		if k in ["costless", "offie"]: ok(c.paid > 0, k + ": somebody paid", c.paid); ok(c.trips > 0, k + ": somebody went home", c.trips)

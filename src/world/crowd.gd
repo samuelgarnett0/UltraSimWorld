@@ -160,7 +160,9 @@ func _one(q: Who, dt: float) -> void:
 			var z := I.size.y * .5; if not open and q.h.position.z > z - 1.7 and absf(q.h.position.x) < .9: _door()
 			if _walk(q, dt): q.h.visible = false; _solid(q, false); trips += 1; _now(q, "away", r.randf_range(7.0, 26.0))
 		"away":
-			if q.t <= 0.0 and not _near_door(): _arrive(q)
+			if q.t <= 0.0 and not _near_door():
+				if all.any(func(o): return o != q and here(o) and (o.st in ["out", "in"] or absf(o.h.position.x) < .9 and o.h.position.z > I.size.y * .5 - 2.2)): q.t = 1.0 # let them out first
+				else: _arrive(q)
 		"in": if _walk(q, dt): q.left = r.randi_range(2, 5); _next(q)
 func _near_door() -> bool: var p := w.player.global_position - World.IN; return p.z > I.size.y * .5 - 2.2 and absf(p.x) < 1.6
 func _door() -> void: open = true; door_t = 1.5; I.swing(true, .3); Au.play("door", 1.0, -9.0)
@@ -191,12 +193,12 @@ func _walk(q: Who, dt: float) -> bool:
 		return true
 	var a := Vector2(h.position.x, h.position.z); var d := q.path[0] - a; var L := d.length(); if L < .06: q.path.remove_at(0); return false
 	var dir := d / L; var b := _ahead(q, a, dir)
-	if b != null and L > .1:
+	if b != null and L > .1 and (q.wait >= 0.0 or b is Player):
 		q.wait += dt; if Human.stride(h.cur): h.play("idle")
 		if q.wait > 1.1 + float(h.get_instance_id() % 7) * .12:
 			q.wait = 0.0
 			if b is Player: if not q.said and w._bark == null: q.said = true; w.bark(h, SORRY[r.randi() % SORRY.size()], 1.5)
-			var end := q.path[-1]; if q.st in ["out", "in"]: return false # waits by the door
+			var end := q.path[-1]; if q.st in ["out", "in"]: q.wait = 0.0 if b is Player else -1.2; return false # waits by the door, then squeezes past
 			var shut := []; for o in I.people + [w.player]: # the way round everybody who isn't moving
 				if not is_instance_valid(o) or o == h or not o.visible: continue
 				var p: Vector3 = o.position if o is Human else w.player.global_position - World.IN; if p.distance_to(h.position) > 3.0: continue
@@ -206,7 +208,7 @@ func _walk(q: Who, dt: float) -> bool:
 			if np.size() > 0 and np[-1].distance_to(end) < .3: q.path = np; q.path[-1] = end
 			elif q.st == "walk": _next(q)
 		return false
-	q.wait = maxf(0.0, q.wait - dt); var y := atan2(-dir.x, -dir.y); var off := absf(angle_difference(h.rotation.y, y)); h.rotation.y = lerp_angle(h.rotation.y, y, 1.0 - exp(-dt * 8.0)); var near := 0.0 if q.path.size() > 1 else 1.0
+	q.wait = maxf(0.0, q.wait - dt) if q.wait >= 0.0 else minf(0.0, q.wait + dt); var y := atan2(-dir.x, -dir.y); var off := absf(angle_difference(h.rotation.y, y)); h.rotation.y = lerp_angle(h.rotation.y, y, 1.0 - exp(-dt * 8.0)); var near := 0.0 if q.path.size() > 1 else 1.0
 	var s := q.pace * clampf(1.2 - off, .12, 1.0) * lerpf(1.0, clampf(L / .5, .45, 1.0), near); a += dir * minf(L, s * dt); h.position = Vector3(a.x, 0, a.y); h.go(maxf(s, .5), "walk_push" if false else q.gait); return false
 func _ahead(q: Who, a: Vector2, dir: Vector2) -> Variant:
 	var p := w.player.global_position - World.IN; var v := Vector2(p.x, p.z) - a; if v.length() < .72 and v.normalized().dot(dir) > .35: return w.player
