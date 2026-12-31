@@ -35,6 +35,7 @@ static func make() -> void:
 	g.resize(NX * NZ)
 	for j in NZ: for i in NX: g[j * NX + i] = shape(X0 + i * S, Z0 + j * S)
 static func at(x: float, z: float) -> float:
+	if not (absf(x) < 1e5 and absf(z) < 1e5): return 0.0 # nowhere: a number gone wrong must not take the game down with it
 	if z < Land.EDGE and Land.mine(x, z): return Land.soil(x, z) + .25
 	if off(x, z) or g.is_empty(): return 0.0
 	var u := clampf((x - X0) / S, 0.0, NX - 1.001); var v := clampf((z - Z0) / S, 0.0, NZ - 1.001); var i := int(u); var j := int(v); u -= i; v -= j; var k := j * NX + i

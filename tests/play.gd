@@ -20,6 +20,10 @@ func _ready() -> void:
 	m = load("res://src/main.tscn").instantiate(); add_child(m)
 	while not m.booted: await get_tree().process_frame
 	w = m.world; UI.wipe.t = -1; G.s = G.fresh(); w.weather_t = 9999; await call("t_" + suite)
+	if OS.has_environment("COLD"): # and whatever sort of life that made, does it open again
+		if w.player.car: w.player.car = null
+		G.save(); print("LOG reopen ", suite); G.s = G.fresh(); w._drop_inside() if w.inside else null; if G.load_save(): await m.resume(); await wait(3.0)
+		print("LOG reopened ", suite)
 	print("RESULT [%s] %d checks, %d failed" % [suite, n, fails]); get_tree().quit()
 func street(k := "costless", back := 5.0) -> void: w.start(false); var p: Dictionary = w.town.places[k]; w.place(p.pos + p.out * back); w.cam_yaw = 0; await wait(.2)
 
@@ -2808,3 +2812,92 @@ func t_ground() -> void: ## everything in the town sits on the ground it is on
 	for i in T.lamps.size(): var p: Vector3 = T.lamps[i]; if absf(fposmod(p.y - Town.height(p.x, p.z), 20.0) - 5.0) > 6.0: ok(false, "lamp", p)
 	var far := 0; for b in T.buildings: var p: Vector3 = b.door; if absf(p.y - Town.height(p.x, p.z)) > .9: far += 1; if far < 8: print("LOG door ", b.addr, " ", b.kind, " ", p, " ", Town.height(p.x, p.z))
 	ok(far == 0, "doors by the ground", far)
+
+func t_sill() -> void: ## what is drawn under the feet at every way in is what you stand on
+	w.start(false); await wait(.2); var T := w.town; var b: Dictionary = T.buildings[T.places.flat.b]; var bad := []
+	var d: Vector3 = b.door; var o: Vector3 = b.out; var s := o.cross(Vector3.UP); print("LOG rise ", b.rise, " door ", d, " ground ", Town.height(d.x, d.z))
+	ok(absf(d.y - Town.height(d.x, d.z)) < .06, "the way in to Gull Court is solid underfoot", [d.y, Town.height(d.x, d.z)])
+	var p := w.player; var last := d + o * 5.0; w.place(Vector3(last.x, Town.height(last.x, last.z), last.z)); await wait(.2); var y0 := p.global_position.y; var jump := 0.0; var was := y0
+	for i in 160: p.rotation.y = atan2(-(d - p.global_position).x, -(d - p.global_position).z); w.cam_yaw = p.rotation.y; UI.pad.move = Vector2(0, -.6); await get_tree().physics_frame; jump = maxf(jump, absf(p.global_position.y - was)); was = p.global_position.y; if Vector2(p.global_position.x - d.x, p.global_position.z - d.z).length() < .5: break
+	UI.pad.move = Vector2.ZERO; ok(Vector2(p.global_position.x - d.x, p.global_position.z - d.z).length() < .8 and absf(p.global_position.y - d.y) < .1, "he walks up the steps to the door", [p.global_position, d]); ok(jump < .12, "without a lurch", jump)
+	for q in [-1.2, 1.9, 4.0]: # and nobody walks off the edge, or through the wall under it
+		var e: Vector3 = d + s * (q if q > 0.0 else 3.0) + o * 1.4; e.y = Town.height(e.x, e.z); w.place(e); await wait(.1); for i in 60: p.rotation.y = atan2(-o.x, -o.z); w.cam_yaw = p.rotation.y; UI.pad.move = Vector2(0, -.6); await get_tree().physics_frame
+		UI.pad.move = Vector2.ZERO; if q > 0.0: ok(p.global_position.y > d.y - .1, "the rail holds", [q, p.global_position.y - d.y])
+	for c in T.buildings:
+		if c.has("rise") and not is_nan(c.rise): var g := Town.height(c.door.x + c.out.x * .8, c.door.z + c.out.z * .8); if absf(g - float(c.rise)) > .22: bad.append([snappedf(float(c.rise) - g, .01), c.kind, c.addr, c.door.z])
+	ok(bad.filter(func(q): return absf(q[0]) > (.35 if q[3] > TownMap.SEAM else .55)).is_empty(), "every front door is level with the ground outside it", bad.filter(func(q): return absf(q[0]) > (.35 if q[3] > TownMap.SEAM else .55)).slice(0, 9))
+	bad.sort_custom(func(x, y): return absf(x[0]) > absf(y[0])); print("LOG of ", T.buildings.size(), " out of step ", bad.size(), " ", bad.slice(0, 60))
+
+## Every kind of save, opened the way CONTINUE does. PART=i/n takes a share of the places
+func t_cold() -> void:
+	var pt := OS.get_environment("PART").split("/"); var a := int(pt[0]) if pt.size() > 1 else 0; var b := int(pt[1]) if pt.size() > 1 else 1; var r := RandomNumberGenerator.new(); r.seed = 40 + a; var ks: Array = w.town.places.keys(); var t0 := Time.get_ticks_msec(); var done := 0
+	while Time.get_ticks_msec() - t0 < 50000:
+		G.s = G.fresh(); var P: Dictionary = w.town.places[ks[r.randi() % ks.size()] if done > 6 else "flat"]; var p: Vector3 = P.pos + P.get("out", Vector3.ZERO) * r.randf_range(-.5, 4.0); if r.randf() < .3: p += Vector3(r.randf_range(-60, 60), 0, r.randf_range(-60, 60))
+		p.y = Town.height(p.x, p.z); G.s.day = r.randi_range(0, 40) if done > 3 else 7; G.s.min = r.randf_range(0, 1439) if done > 3 else 44.0 + done; G.s.cash = 5.05; G.s.needs.hunger = 8.0; G.s.rain = done % 2; G.s.pos = [p.x, p.y, p.z]
+		w.live = false; if w.inside: w._drop_inside()
+		var f := FileAccess.open(G.SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(G.s)); f.close(); print("LOG open ", done, " ", P.name, " ", p.snappedf(.1), " day ", G.s.day, " min ", int(G.s.min))
+		G.s = G.fresh(); w.dn.apply(19.1, Vector3(120, 0, 0)); w.player.visible = false; w.cam_over = [Transform3D.IDENTITY, 50.0]; for i in 3: await get_tree().process_frame
+		w.cam_over = null; ok(G.load_save(), "opens"); await m.resume(); await wait(1.2); ok(w.player.visible and w.player.global_position.distance_to(p) < 14.0, "and there he is", [w.player.global_position, p]); done += 1
+
+## Saves with something broken in them must still open, and nothing broken may be written
+func t_broken() -> void:
+	G.save(); var good := FileAccess.get_file_as_string(G.SAVE); var k := OS.get_environment("KIND"); var bad: Dictionary = JSON.parse_string(good); bad.pos = [10.0, .1, 60.0]
+	print("LOG writes ", JSON.stringify([NAN, INF, -INF])); var txt := JSON.stringify(bad)
+	match k:
+		"nan": bad.pos = [NAN, NAN, NAN]; txt = JSON.stringify(bad)
+		"inf": bad.pos = [INF, 0.0, INF]; txt = JSON.stringify(bad)
+		"far": bad.pos = [1e12, -1e12, 1e12]; txt = JSON.stringify(bad)
+		"half": txt = txt.left(txt.length() / 2)
+		"needs": bad.needs = {hunger = NAN, energy = INF, hygiene = -INF, fun = 1.0, social = 2.0}; bad.min = NAN; txt = JSON.stringify(bad)
+	var f := FileAccess.open(G.SAVE, FileAccess.WRITE); f.store_string(txt); f.close(); print("LOG pos ", txt.substr(txt.find("\"pos\""), 60)); var got := G.load_save(); print("LOG loads ", got); if got: await m.resume()
+	await wait(3.0); var p := w.player.global_position; print("LOG there ", p); ok(p.is_finite() and p.length() < 6000.0, "he is somewhere real", p)
+
+## Folding and unfolding in the middle of everything: odd sizes for a few frames, thumbs still down
+func t_fold() -> void:
+	await street("flat", 3.0); var R := get_tree().root; var SZ := [Vector2i(2184, 1968), Vector2i(2520, 1080), Vector2i(1, 1), Vector2i(1968, 2184), Vector2i(1080, 2520), Vector2i(8, 2), Vector2i(2184, 1968)]
+	var sane := func(what: String) -> bool:
+		var L := [w.player.global_position, w.player.velocity, w.cam.global_position, w.cam.basis.x, Vector3(w.cam_yaw, w.cam_pitch, w.cam.fov), Vector3(UI.pad.move.x, UI.pad.move.y, 0)]; var g := L.all(func(v): return v.is_finite()); if not g: ok(false, "nothing goes to nonsense: " + what, L)
+		return g
+	print("LOG root ", R.size, " view ", UI.size()); var bad := 0
+	for round_ in 6:
+		var what: String = ["standing", "walking", "phone out", "a menu", "in a car", "the map"][round_]
+		var tch := func(i: int, p: Vector2, on: bool) -> void: var e := InputEventScreenTouch.new(); e.index = i; e.position = p; e.pressed = on; Input.parse_input_event(e)
+		var drg := func(i: int, p: Vector2, r: Vector2) -> void: var e := InputEventScreenDrag.new(); e.index = i; e.position = p; e.relative = r; Input.parse_input_event(e)
+		if round_ == 2: UI.pad.hit.phone = true; await wait(.6)
+		if round_ == 3: UI.yes("Eh?", "Only testing.", "A", "B"); await wait(.4)
+		if round_ == 4: G.s.car = {type = "hatch", col = Car.COLS[0]}; w.refresh_car(); w.enter(w.my_car); await wait(.4); UI.pad.held.gas = true
+		if round_ == 5: MapView.pick(w, w.buses.stops, 0); await wait(.4)
+		for z in SZ:
+			tch.call(0, Vector2(200, 500), true); tch.call(1, Vector2(900, 300), true); R.size = z
+			for q in [0, 1]: R.propagate_notification(NOTIFICATION_APPLICATION_FOCUS_OUT if q == 0 else NOTIFICATION_APPLICATION_FOCUS_IN)
+			G.save()
+			for i in 6: drg.call(0, Vector2(200 + i * 9, 460), Vector2(9, 0)); drg.call(1, Vector2(900 - i * 20, 300), Vector2(-20, 4)); await get_tree().process_frame
+			if not sane.call(what + " %s" % z): bad += 1; return
+		tch.call(0, Vector2.ZERO, false); tch.call(1, Vector2.ZERO, false); print("LOG survived ", what, " depth ", UI.depth); UI.pad.reset()
+		for c in UI.menus.get_children(): c.queue_free()
+		UI.depth = 0; w.busyact = false; if w.player.car: await w.leave_car()
+		await wait(.2)
+	ok(bad == 0, "folding is survived", bad); var d: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(G.SAVE)); ok(d.pos.all(func(v): return v != null and is_finite(v)), "and the save is sound", d.pos)
+
+## How long the game stands still at each point of opening a save, the first time in a session
+func t_first() -> void:
+	Engine.time_scale = 1.0; G.s.pos = [-145.5, 10.1, -304.8]; G.s.min = 44.0; G.save(); G.s = G.fresh(); var L := []; var t0 := Time.get_ticks_usec(); var tick := func(k: String) -> void: var n_ := Time.get_ticks_usec(); L.append([k, snappedf((n_ - t0) / 1000.0, .1)]); t0 = n_
+	G.load_save(); tick.call("read"); w.player.dress(); tick.call("dress"); w.refresh_car(); tick.call("car"); if not TownMap.tex: TownMap.make(w.town)
+	tick.call("map"); Radar.make(w.town); tick.call("tall"); TownMap.county(); tick.call("county"); w.live = true; w.start(false); tick.call("start"); w.place(Vector3(-145.5, 10.4, -304.8)); tick.call("place"); for i in 12: await get_tree().process_frame; tick.call("frame %d" % i)
+	print("LOG ", L); ok(L.all(func(q): return q[1] < 1500.0), "no long freeze", L)
+
+## Out of Gull Court and off to work, any day, any hour, wet or dry, and the save made there opened again. PART=day
+func t_lobbyout() -> void:
+	var day := int(OS.get_environment("PART")); var t0 := Time.get_ticks_msec(); var r := RandomNumberGenerator.new(); r.seed = day * 7 + 1; var i := 0; Engine.time_scale = 2.0; w.start(false)
+	while Time.get_ticks_msec() - t0 < 62000:
+		G.s.day = day + 7 * (i % 3); G.s.min = 60.0 * fposmod(6.0 + i * .75, 24.0); G.s.cash = 5.05; G.s.needs.hunger = 20.0; w.dn.rainy = float(i % 2); w.weather_t = 9999.0; print("LOG out ", i, " day ", G.s.day, " ", G.clock())
+		if w.inside: w._drop_inside()
+		await w.go_in("lobby", w.town.places.flat); await wait(.2); await w.go_out(); w.cam_yaw = r.randf() * TAU; UI.pad.move = Vector2(0, -1); await wait(2.5); UI.pad.move = Vector2.ZERO
+		G.save(); G.s = G.fresh(); G.load_save(); await m.resume(); w.cam_yaw = r.randf() * TAU; await wait(1.5); i += 1
+
+## Phone flat, so no map; charge it at home, leave for work, and the map comes on for the first time. Then open that save
+func t_flatmap() -> void:
+	Engine.time_scale = 1.0; w.start(false); G.s.batt = 0.0; await wait(1.0); ok(UI.pad.up("map") < .05 and not Radar.tall, "no map with a flat phone", [UI.pad.up("map"), Radar.tall])
+	await w.go_in("lobby", w.town.places.flat); G.s.batt = 100.0; G.s.min = 8.0 * 60.0; await wait(.3); var worst := 0.0; var t0 := Time.get_ticks_usec(); w.go_out()
+	for i in 200: await get_tree().process_frame; var n_ := Time.get_ticks_usec(); worst = maxf(worst, (n_ - t0) / 1000.0); t0 = n_
+	ok(UI.pad.up("map") > .9 and Radar.tall != null, "the map is back", UI.pad.up("map")); ok(worst < 1500.0, "without freezing", worst); G.save(); G.s = G.fresh(); ok(G.load_save(), "opens"); await m.resume(); ok(w.player.global_position.distance_to(w.town.places.flat.pos) < 6.0, "back outside the flat", w.player.global_position)

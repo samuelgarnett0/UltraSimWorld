@@ -8,6 +8,7 @@ static func open() -> void:
 	live = false; if not f.is_empty(): return
 	var a := FileAccess.get_file_as_bytes("res://assets/town/bend.bin"); var n := NX * NZ * 8; f = a.slice(8, 8 + n).to_float32_array(); g = a.slice(8 + n, 8 + n * 2).to_float32_array()
 static func _look(t: PackedFloat32Array, x: float, z: float) -> Vector2:
+	if not (absf(x) < 1e5 and absf(z) < 1e5): return Vector2.ZERO
 	if z > END or t.is_empty(): return Vector2(x, z)
 	var u := clampf((x - X0) / S, 0.0, NX - 1.001); var v := clampf((z - Z0) / S, 0.0, NZ - 1.001); var i := int(u); var j := int(v); u -= i; v -= j; var k := (j * NX + i) * 2; var q := k + NX * 2; var a := (1.0 - u) * (1.0 - v); var b := u * (1.0 - v); var c := (1.0 - u) * v; var d := u * v
 	return Vector2(x + t[k] * a + t[k + 2] * b + t[q] * c + t[q + 2] * d, z + t[k + 1] * a + t[k + 3] * b + t[q + 1] * c + t[q + 3] * d)

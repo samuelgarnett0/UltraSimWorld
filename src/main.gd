@@ -66,10 +66,11 @@ func _process(d: float) -> void:
 		world._camera(d); world.dn.follow(d, 19.1, p)
 
 func resume() -> void:
-	world.player.visible = true; world.player.dress(); world.refresh_car(); world.live = true; var p := Vector3(G.s.pos[0], G.s.pos[1], G.s.pos[2])
-	if p.length() < 1 or p.y > 100: world.start(true)
+	Crumbs.drop("opening the save: getting dressed"); world.player.visible = true; world.player.dress(); Crumbs.drop("opening the save: the car"); world.refresh_car(); world.live = true; var p := Vector3(G.s.pos[0], G.s.pos[1], G.s.pos[2])
+	Crumbs.drop("opening the save at %d, %d" % [int(p.x), int(p.z)])
+	if p.length() < 1 or p.y > 100 or Crumbs.opening: Crumbs.opening = false; world.start(true) # it would not open where he was last time: start him at home instead
 	else: world.start(false); world.place(p + Vector3(0, .3, 0))
-	await UI.open_wipe(); UI.toast("Back in Weymouth. %s" % G.clock())
+	await UI.open_wipe(); UI.toast("Back in Weymouth. %s" % G.clock()); await get_tree().create_timer(4.0).timeout; if Crumbs.at.begins_with("opening"): Crumbs.drop("walking about")
 func new_life() -> void:
 	G.s = G.fresh(); G.wanted = 0; G.charges.clear(); UI.open_wipe(); G.become(await Origin.who()); Origin.give(await Origin.run())
 	await UI.close_wipe(); await intro()

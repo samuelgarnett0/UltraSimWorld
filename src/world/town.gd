@@ -160,7 +160,7 @@ const PIT := [-91.6, -24.6, -175.4, -172.0, -182.9, -179.5] # the two railway tr
 static func height(x: float, z: float) -> float:
 	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.height(x, z)
 	if not Bend.live: return _flat(x, z)
-	if z < Bend.END: var q := Bend.back(x, z); return _flat(q.x, q.y) + Hill.at(q.x, q.y)
+	if z < Bend.END: var q := Bend.back(x, z); var g := _flat(q.x, q.y) + Hill.at(q.x, q.y); return g if deck.is_empty() else _up(x, z, g)
 	return _flat(x, z) + Hill.at(x, z)
 static func flat(x: float, z: float) -> float:
 	if z < Land.EDGE and Bend.live and Land.mine(x, z): return Land.height(x, z)
@@ -194,7 +194,7 @@ func c(p: Vector3) -> Dictionary:
 
 var land: Land
 func build() -> void:
-	Touch.wipe(); Land.open(); Clatter.wipe(); rng.seed = 1953; r2.seed = 77; Bend.open(); Closes.open(); MK.stands.clear(); MK.rise = NAN; Hill.make(); MK.laying = true
+	deck = {}; Touch.wipe(); Land.open(); Clatter.wipe(); rng.seed = 1953; r2.seed = 77; Bend.open(); Closes.open(); MK.stands.clear(); MK.rise = NAN; Hill.make(); MK.laying = true
 	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
@@ -560,7 +560,8 @@ func shell(m: MK, w: float, d: float, h: float, z0: float, style: int, side: int
 ## Generic plot. Returns the building record.
 func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictionary:
 	var xf := out_xf(pos, out); kx = xf
-	MK.rise = Hill.at(pos.x, pos.z); MK.seat(pos, out); if kind in ["terr", "geo", "cott", "shop", "pub"]: w *= Bend.wide(pos, out) # a row still fills its street exactly
+	if kind in ["terr", "geo", "cott", "shop", "pub"]: w *= Bend.wide(pos, out) # a row still fills its street exactly
+	MK.rise = _sill(xf, 0.0 if kind in ["villa", "big", "pub", "shop"] else w * .5 - 1.1, {terr = 1.2, semi = 4.0, geo = .8, cott = .5}.get(kind, 0.0)); MK.seat(pos, out)
 	var e := c(pos); var f: MK = e.f; var t: MK = e.t
 	f.xf = xf; t.xf = xf; t.kind = 0; var dq := r2.randf()
 	var sd := rng.randf_range(.02, .97)
@@ -684,6 +685,8 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 	if b.place != "": places[b.place] = {name = b.name, pos = b.door, out = out, kind = o.get("pk", b.place), b = b.id}
 	return b
 
+## A building on a slope is level with its own front door: you step in off the ground, whichever end the door is
+func _sill(xf: Transform3D, x: float, z: float) -> float: var p := xf * Vector3(x, 0, z); return Hill.at(p.x, p.z)
 ## The ground under a building on a slope: a course of stone down to it on the low side, or a level cut into the hill for the big ones.
 func _footing(t: MK, w: float, z0: float, d: float, big := false) -> float:
 	var h: float = MK.rise; var lo := INF; var hi := -INF; var a := Vector2(INF, INF); var b := -a
@@ -698,7 +701,7 @@ static func nice(n: String) -> String: ## a painted sign, written down: capitals
 const STAND := {camping = "surf", nails = "hair"} # trades that borrow another's front, with a board of their own
 ## One of the modelled shops (assets/street/shops.bin). sx stretches it a touch so a row fills its plot exactly.
 func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String, o := {}) -> Dictionary:
-	var art: String = STAND.get(id, id); sx *= Bend.wide(pos, out); var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", art); var inf: Dictionary = Street.info[art]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", art, 1); var box := far.get_aabb(); MK.rise = Hill.at(pos.x, pos.z); MK.seat(pos, out); g = Hill.lift(g)
+	var art: String = STAND.get(id, id); sx *= Bend.wide(pos, out); var xf := out_xf(pos, out); kx = xf; Street.mesh("shops", art); var inf: Dictionary = Street.info[art]; var w: float = inf.w * sx; var g := xf * Transform3D(Basis.from_scale(Vector3(sx, 1, 1)), Vector3.ZERO); var far := Street.mesh("shops", art, 1); var box := far.get_aabb(); MK.rise = _sill(xf, inf.door * sx, -.8); MK.seat(pos, out); g = Hill.lift(g)
 	var key: String = PLACE[id][0] if PLACE.has(id) else id; var nth: int = _nth.get(key, 0)
 	if o.has("nth"): nth = o.nth
 	else: _nth[key] = nth + 1
@@ -1172,8 +1175,45 @@ func _gull_court(pos: Vector3) -> void:
 	for q in 6: col_box(xf * Vector3([-16.85, -10.2, -3.4, 3.4, 10.2, 16.85][q], 1.4, z - 1.74), Vector3(.26, 2.8, .26), rot)
 	col_box(xf * Vector3(w * .5, 3.6, z - .95), Vector3(.1, 1.3, 1.9), rot); col_box(xf * Vector3(w * .5 + 4.0, .85, z + 1.0), Vector3(4.6, 1.7, 2.2), rot) # the bin store
 	var b := {id = buildings.size(), kind = "flat", addr = "Flat 2B, Gull Court", price = 9500, pos = xf * Vector3(0, 0, z + 4), door = xf * Vector3(-w * .5 - 2.75, 0, z - .25), out = out, w = w, d = d, h = 9.0, tier = 0, name = "Flat 2B", place = "flat", dodgy = true, rid = MK.rid}
-	b.rise = MK.rise; MK.rise = NAN
+	_deck(xf, z); b.rise = MK.rise; MK.rise = NAN
 	buildings.append(b); places["flat"] = {name = "Flat 2B, Gull Court", pos = b.door, out = out, kind = "home", b = b.id}
+
+## The paving in front of Gull Court is level and the street is not, so at the low end it is a raised walk: a wall under it, a rail along it, and steps up to the street door.
+static var deck := {}
+const DECK := [-21.5, 23.0, -20.95, -18.55, 3.0, 1.5] # from, to, steps from, steps to, how deep, how deep behind the steps
+func _deck(xf: Transform3D, z: float) -> void:
+	var rot := xf.basis.get_euler().y; var st: Transform3D = MK.stands[MK.rid]; var y0: float = MK.rise; var t: MK = c(xf.origin).t; t.xf = xf; t.kind = 0; var F := z - float(DECK[4]) # the outer edge
+	var low := func(x: float, k: float) -> float: var q := xf * Vector3(x, 0, k); return Hill.at(q.x, q.z) + _flat(q.x, q.z) - y0 # the ground below the paving, there
+	deck = {inv = (st * xf).affine_inverse(), y = y0 + .025, z = z, o = (st * xf).origin, foot = minf(0.0, float(low.call((DECK[2] + DECK[3]) * .5, F - .3)))}
+	var foot: float = deck.foot; var brick := Color("8f7c70"); var stone := Color("b4ada0"); var rail := Color("3f6f7f")
+	var wall_ := func(a: Vector3, b: Vector3) -> void: # brick down to well below the ground, with a stone edge on it
+		var m := (a + b) * .5; var s := (b - a).abs(); var g := minf(float(low.call(a.x, a.z)), float(low.call(b.x, b.z))) - .5; t.box(Vector3(m.x, g * .5 - .02, m.z), Vector3(maxf(s.x, .16), -g, maxf(s.z, .16)), brick); t.box(Vector3(m.x, .005, m.z), Vector3(maxf(s.x, .22) + .02, .075, maxf(s.z, .22) + .02), stone)
+	var x := float(DECK[3]); var ends := x
+	while x < DECK[1] - .1: # along the front, a couple of metres at a time, for as long as there is a drop
+		var x1 := minf(x + 1.9, DECK[1]); if minf(float(low.call(x, F)), float(low.call(x1, F))) < -.05: wall_.call(Vector3(x, 0, F + .08), Vector3(x1, 0, F + .08))
+		if minf(float(low.call(x, F)), float(low.call(x1, F))) < -.24: _handrail(t, Vector3(x, 0, F + .09), Vector3(x1, 0, F + .09), rail); ends = x1
+		x = x1
+	col_box(xf * Vector3((float(DECK[3]) + ends) * .5, 0.0, F + .09), Vector3(ends - float(DECK[3]), 2.1, .12), rot)
+	var L := float(DECK[0]); var L1 := float(DECK[2]); var R := float(DECK[3])
+	wall_.call(Vector3(L, 0, F + .08), Vector3(L1, 0, F + .08)); wall_.call(Vector3(L + .08, 0, F), Vector3(L + .08, 0, z)); _handrail(t, Vector3(L + .09, 0, F + .09), Vector3(L1 - .06, 0, F + .09), rail); _handrail(t, Vector3(L + .09, 0, F + .09), Vector3(L + .09, 0, z - .06), rail, 2)
+	col_box(xf * Vector3((L + L1) * .5, 0, F + .09), Vector3(L1 - L, 2.1, .12), rot); col_box(xf * Vector3(L + .09, 0, z - 1.5), Vector3(.12, 2.1, 3.0), rot)
+	var n := maxi(1, ceili(-foot / .175)); var run := (float(DECK[4]) - float(DECK[5])) / n; var w := R - L1
+	for i in n: # solid treads, each a stone lip on a concrete block
+		var top := foot + (i + 1) * -foot / n + .022; t.box(Vector3((L1 + R) * .5, (top + foot - .4) * .5, F + (i + .5) * run + (.0 if i < n - 1 else .01)), Vector3(w, top - foot + .4, run + .004), Color("9a9488").darkened(.03 * (i % 2))); t.box(Vector3((L1 + R) * .5, top - .018, F + i * run + .02), Vector3(w, .04, .06), Color("c9c2b2"))
+	for s: float in [L1, R]: # cheeks to the steps, and a sloping rail each side
+		wall_.call(Vector3(s, 0, F + .02), Vector3(s, 0, z - float(DECK[5]))); var k := 1.0 if s == L1 else -1.0; var a := Vector3(s + .06 * k, foot, F + .06); var e := Vector3(s + .06 * k, 0, F + float(DECK[4]) - float(DECK[5]))
+		for q in 3: var p := a.lerp(e, q * .5); t.box(p + Vector3(0, .47, 0), Vector3(.05, .98, .05), rail)
+		var v := e - a; t.xf = xf * Transform3D(Basis(Vector3.RIGHT, -atan2(v.y, v.z)), (a + e) * .5 + Vector3(0, .95, 0)); t.box(Vector3.ZERO, Vector3(.05, .05, v.length() + .05), rail); t.box(Vector3(0, -.42, 0), Vector3(.04, .04, v.length()), rail); t.xf = xf
+		col_box(xf * Vector3(s, .1, F + .75), Vector3(.10, 2.0, 1.5), rot)
+	t.xf = Transform3D.IDENTITY
+func _handrail(t: MK, a: Vector3, b: Vector3, col: Color, bays := 1) -> void:
+	var L := a.distance_to(b); var along := (b - a) / L; var flatx := absf(along.x) > .5; for i in bays + 1: t.box(a.lerp(b, i / float(bays)) + Vector3(0, .50, 0), Vector3(.05, 1.0, .05), col)
+	for y: float in [1.0, .55, .16]: t.box((a + b) * .5 + Vector3(0, y, 0), Vector3(L + .05, .045, .045) if flatx else Vector3(.045, .045, L + .05), col)
+static func _up(x: float, z: float, g: float) -> float: ## the height of the walk or its steps there, if that is above the ground
+	var o: Vector3 = deck.o; if absf(x - o.x) > 26.0 or absf(z - o.z) > 26.0: return g
+	var p: Vector3 = deck.inv * Vector3(x, o.y, z); var k: float = deck.z - p.z; if p.x < DECK[0] or p.x > DECK[1] or k < 0.0 or k > DECK[4]: return g
+	if p.x > DECK[2] and p.x < DECK[3] and k > DECK[5]: return maxf(g, deck.y + float(deck.foot) * (k - float(DECK[5])) / (float(DECK[4]) - float(DECK[5])))
+	return maxf(g, deck.y)
 
 # ------------------------------------------------------------- seafront
 ## The rail along the edge of the front, ten metres at a time. Every fifty there's a way down on to the sand.

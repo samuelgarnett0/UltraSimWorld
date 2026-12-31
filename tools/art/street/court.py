@@ -157,9 +157,9 @@ def court(m):
     binstore(m)
     if not LOD: porch(m)
     # the slab out front: cracked, oil-stained, weeds in the joints
-    m.box((.75, -.005, -1.5), (W + 10.5, .06, 3.0), 'a29c90', 0, '-y', 9)
+    for x0, x1, z0, z1 in ((-21.5, 23., -1.5, 0), (-21.5, -20.95, -3, -1.5), (-18.55, 23., -3, -1.5)): m.box(((x0 + x1) / 2, -.005, (z0 + z1) / 2), (x1 - x0, .06, z1 - z0), 'a29c90', 0, '-y', 9) # with a gap where the steps come up (built in town.gd, to suit the slope)
     if not LOD:
-        for i in range(17): m.box((-20 + i * 2.95, .026, -1.5), (.03, .004, 3.0), '77736a', 0, '-y')
+        for i in range(17): m.box((-20 + i * 2.95, .026, -1.5 if i else -.75), (.03, .004, 3.0 if i else 1.5), '77736a', 0, '-y')
         for x, z in ((-12.5, -2.2), (3.8, -2.4), (14.9, -2.0), (21.0, -2.5)):
             r = np.random.default_rng(int(x * 7) + 200)
             for _ in range(9): a = r.uniform(0, 6.28); b = r.uniform(.10, .26); p = np.array([x + r.normal(0, .12), .02, z + r.normal(0, .12)]); m.tube([p, p + [np.cos(a) * b * .4, b * .8, np.sin(a) * b * .4], p + [np.cos(a) * b * .9, b, np.sin(a) * b * .9]], [.008, .006, .002], ['7f8d55', '94955c'][_ % 2], 3)
@@ -250,4 +250,4 @@ def make(n):
     for l in (0, 1): LOD = l; backs.LOD = l; m = Mesh(3); K[n](m); o.update({sf + str(l): d for sf, d in finish(m, Mesh(1), l).items()})
     return n, o
 if __name__ == '__main__':
-    R = dict(map(make, sys.argv[1:] or list(K))); pack(R, H + '/../../../assets/street/court.bin'); print({k: [len(o['a%d' % l][6]) for l in (0, 1)] for k, o in R.items()})
+    R = dict(map(make, sys.argv[1:] or list(K))); pack(R, H + '/../../../assets/street/court.bin'); print({k: [len(o['a%d' % l][6]) for l in (0, 1) if 'a%d' % l in o] for k, o in R.items()})

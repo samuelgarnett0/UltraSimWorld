@@ -304,14 +304,23 @@ func goal(id: String) -> Array:
 	return []
 
 # ---------------------------------------------------------------- saves
+static func somewhere(p: Vector3) -> bool: return p.is_finite() and p.length() < 6000.0
+static func whole(d: Dictionary) -> void: ## a number that went wrong in an old save goes back to what a new life starts with
+	var b: Dictionary = G.fresh(); var good := func(v) -> bool: return (v is float or v is int) and is_finite(v)
+	for k in b:
+		if (b[k] is float or b[k] is int) and d.has(k) and not good.call(d[k]): d[k] = b[k]
+		if k in ["needs", "stats"] and d.get(k) is Dictionary: for q in d[k].keys(): if not good.call(d[k][q]): d[k][q] = b[k].get(q, 0.0)
+	if not (d.get("pos") is Array and d.pos.size() == 3 and d.pos.all(good) and somewhere(Vector3(d.pos[0], d.pos[1], d.pos[2]))): d.pos = [0, 0, 0]
+var _kept := -1
 func save() -> void:
 	TownMap.store_seen()
-	if world and world.player: var p: Vector3 = world.outside_pos(); s.pos = [p.x, p.y, p.z]
+	if world and world.player: var p: Vector3 = world.outside_pos(); if somewhere(p): s.pos = [p.x, p.y, p.z]
 	s.doors = {}
 	if world and world.town: for id in s.props: var bd: Dictionary = world.town.buildings[int(id)]; s.doors[id] = [snappedf(bd.door.x, .1), snappedf(bd.door.z, .1)] # where each home really is, in case the streets are numbered differently one day
 	var f := FileAccess.open(SAVE + ".tmp", FileAccess.WRITE)
 	if not f: return
 	f.store_string(JSON.stringify(s)); f.close()
+	if int(s.day) != _kept and FileAccess.file_exists(SAVE): _kept = int(s.day); DirAccess.copy_absolute(SAVE, SAVE + ".old") # one from the day before
 	DirAccess.rename_absolute(SAVE + ".tmp", SAVE)
 func _renumber(b: Dictionary, doors: Dictionary) -> void: ## homes are found again by where their front doors are
 	var props := {}; var furn := {}; var home: int = b.home
@@ -327,8 +336,10 @@ func has_save() -> bool: return FileAccess.file_exists(SAVE)
 func load_save() -> bool:
 	if not has_save(): return false
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	if not (d is Dictionary) or not d.has("needs"): # half a file: yesterday's is kept beside it
+		d = JSON.parse_string(FileAccess.get_file_as_string(SAVE + ".old")) if FileAccess.file_exists(SAVE + ".old") else null
 	if not (d is Dictionary) or not d.has("needs"): return false
-	var b := fresh()
+	whole(d); var b := fresh()
 	for k in b: # keep new fields from newer versions
 		if d.has(k):
 			if b[k] is Dictionary and d[k] is Dictionary and k in ["needs", "stats", "stash", "job", "course", "friends"]: b[k].merge(d[k], true)
@@ -378,7 +389,7 @@ func load_save() -> bool:
 	return true
 func _notification(w: int) -> void:
 	if w == NOTIFICATION_APPLICATION_PAUSED:
-		_was = Crumbs.at; Crumbs.bye()
+		_was = Crumbs.at; Crumbs.away()
 		if running: save()
 	elif w == NOTIFICATION_APPLICATION_RESUMED and _was != "": Crumbs.drop(_was)
 	elif w == NOTIFICATION_WM_CLOSE_REQUEST: Crumbs.bye()

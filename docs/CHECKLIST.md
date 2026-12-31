@@ -95,7 +95,25 @@
 - [x] Service station on the motorway, fuel stations and chargers dotted around the county
 - [x] Hotels, B&Bs and a rent-a-room phone app, so a trip away doesn't mean a long drive home
 
-### For the update after that (0.0.26)
+### Hotfixes 0.0.26 and 0.0.27 (from playing 0.0.25)
+- [x] Force close leaving the flat for work and again on every load: the minimap, coming on for the first time after the phone was charged, tried to draw the whole county 90,000 times over (sent in 0.0.26). Folding: every screen change declared to Android
+- [x] Floor clipping: raised walk, steps and rails at Gull Court; every building level with its own front door (0.0.26)
+- [ ] Bus spins 90 degrees pulling in (check taxis, traffic, police too)
+- [ ] Bed animations redone and judged harshly: mattress and pillow give, duvet drapes, nothing through the bed, both characters, every bed, phone in bed
+- [ ] Phone charging: socket, charger and cable, cardboard box by the bed, says it's charging, works with naps, offers a time jump
+- [ ] Phone heat (heat 3), and the readout showing 0.0 ms
+- [ ] Rain far too loud and a poor sound: real recording, softer under cover, muffled indoors
+- [ ] Only shops have "customers"
+- [ ] "Work starts at" when sleeping must match the rota and opening hours (said so on a Saturday, shop shut)
+- [ ] Rain falling under porches; message cut off at the left edge
+
+### To go through with the user after the hotfix (ideas, not started)
+- [ ] Coffee shops, energy drinks, caffeine pills; illegal drugs with real benefits, heavy addiction and real side effects; ways of getting clean
+- [ ] Late-night club: door, bar, DJ and manager jobs, own it, launder money, raids, rivals. Fully dressed dancers, nothing sexual
+- [ ] Interior designer and architect careers; build on your own plot, knock through and extend houses you own; planning permission, appeals, angry neighbours, cowboy builders
+- [ ] Calendar at the bed in our own bold style: bank holidays, shifts, bills, dates, birthdays, events
+
+### The update after that (summer and beauty)
 - [x] Livestock in the county's fields: cows, sheep and horses that graze, wander, come over for a look and run off
 - [ ] Surf breaking along the Havenbourne beach, like Weymouth's
 - [ ] Seasons for people: beaches fill up in the hotter months (sunbathing, swimming, surfing, paddleboards, ice creams, windbreaks), near empty in winter; what everybody does and wears changes with the month (user, 31 December)

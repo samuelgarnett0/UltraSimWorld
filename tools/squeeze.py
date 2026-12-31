@@ -7,7 +7,10 @@ with zipfile.ZipFile(p) as a, zipfile.ZipFile(t, 'w') as b:
     was = now = 0
     for i in a.infolist():
         if i.filename.startswith('META-INF/') and i.filename.rsplit('.', 1)[-1] in ('SF', 'RSA', 'MF', 'EC'): continue
-        d = a.read(i.filename); n = zipfile.ZipInfo(i.filename, (1980, 1, 1, 0, 0, 0)); n.external_attr = i.external_attr; n.compress_type = i.compress_type
+        d = a.read(i.filename)
+        if i.filename == 'AndroidManifest.xml': # folding can change the colour mode and touch screen too; undeclared, Android shuts the game to apply them
+            k = struct.pack('<HBBI', 8, 0, 0x11, 0x3ff4); assert d.count(k) == 1, d.count(k); d = d.replace(k, struct.pack('<HBBI', 8, 0, 0x11, 0x5000ffff))
+        n = zipfile.ZipInfo(i.filename, (1980, 1, 1, 0, 0, 0)); n.external_attr = i.external_attr; n.compress_type = i.compress_type
         if i.compress_type == 0 and i.filename.startswith('assets/') and i.filename not in KEEP and len(d) > 4096 and len(zlib.compress(d, 6)) < len(d) * .97: n.compress_type = zipfile.ZIP_DEFLATED
         b.writestr(n, d, compresslevel=9)
 q = p + '.al'; subprocess.check_call([B + 'zipalign', '-f', '-P', '16', '4', t, q]); os.remove(t); E = os.environ

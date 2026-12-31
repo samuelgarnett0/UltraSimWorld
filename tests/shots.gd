@@ -1439,3 +1439,10 @@ func s_stay(w: World) -> void: ## KEY: door,n | room,n | app
 	var P: Dictionary = w.town.places["stay" + q[1]]; var b: Dictionary = w.town.buildings[int(P.b)]
 	if q[0] == "door": w.live = true; w.place(P.pos + P.out * 2.2); w.cam_yaw = atan2(P.out.x, P.out.z); w.player.rotation.y = w.cam_yaw; await wait_(4.0); draw(true); return
 	G.s.stay = {x = b.pos.x, z = b.pos.z, nm = P.name, kind = "hotel" if Stays.HOTEL.has(P.name) else "bnb", till = int(G.s.day) + 1, ate = -1}; w.live = true; await Stays.enter(w, b); await wait_(1.5); draw(true)
+
+## Somebody's front door from the pavement. KEY: address,dist,side,hour
+func s_sill(w: World) -> void:
+	await street(w); UI.hud.visible = false; var q := OS.get_environment("KEY").split(","); G.s.min = float(q[3]) * 60.0; var b: Dictionary
+	for c in w.town.buildings: if c.addr.begins_with(q[0]): b = c; break
+	var o: Vector3 = b.out; var e: Vector3 = b.door + o * float(q[1]) + o.cross(Vector3.UP) * float(q[2]); e.y = Town.height(e.x, e.z); w.place(e); w.player.visible = false; w.cam_over = [Transform3D(Basis(), e + Vector3(0, 1.7, 0)).looking_at(b.door + Vector3(0, 1.0, 0)), 60.0]; w.cam.global_transform = w.cam_over[0]
+	for i in 40: await get_tree().process_frame

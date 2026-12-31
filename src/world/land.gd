@@ -44,7 +44,7 @@ static func open() -> void:
 		halts.append({nm = q[0], i0 = i0 + 1, i1 = i1, s = m, hl = float(q[2]), end = i1 > line.p.size() - 30, p = line.p[c]})
 	on = true
 
-static func mine(x: float, z: float) -> bool: return z < EDGE and on and not (z > -607.0 and x > -283.0 and x < 208.0) # the end of the golf course sticks out over the line
+static func mine(x: float, z: float) -> bool: return z < EDGE and absf(x) < 1e5 and z > -1e5 and on and not (z > -607.0 and x > -283.0 and x < 208.0) # the end of the golf course sticks out over the line
 static func _g(i: int, j: int) -> float: return raw.decode_u16((clampi(j, 0, NZ - 1) * NX + clampi(i, 0, NX - 1)) * 2) * .01 - 20.0
 static func pal(x: float, z: float) -> int: return raw[NX * NZ * 2 + clampi(roundi((z - Z0) / S), 0, NZ - 1) * NX + clampi(roundi((x - X0) / S), 0, NX - 1)]
 static func soil(x: float, z: float) -> float: ## the ground itself, under any road
