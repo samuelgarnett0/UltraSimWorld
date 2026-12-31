@@ -41,7 +41,7 @@ static func named(n: String) -> ShaderMaterial:
 	if not _c.has(n):
 		var m := ShaderMaterial.new()
 		m.shader = shader({"street_shop": "street", "street_shopshut": "street_shut"}.get(n, n)); if n == "street_shopshut": m.set_shader_parameter("shut", 2.0)
-		if n.begins_with("street"): m.set_shader_parameter("signs", load("res://assets/street/%s.png" % ("signs" if not n.begins_with("street_shop") else "boards"))); m.set_shader_parameter("foot", 7168.0 / 8192.0 if not n.begins_with("street_shop") else 1.0)
+		if n.begins_with("street"): m.set_shader_parameter("signs", load("res://assets/street/%s.png" % ("signs" if not n.begins_with("street_shop") else "boards"))); m.set_shader_parameter("foot", 7168.0 / 11264.0 if not n.begins_with("street_shop") else 1.0)
 		if n in ["facade", "ground", "room", "soil"] or n.begins_with("street"): m.set_shader_parameter("surf", load("res://assets/town/surf.png"))
 		if n in ["kit", "street_leaf", "street_leaf_fade", "street_in"]: m.set_shader_parameter("leaf", load("res://assets/town/leaf.png"))
 		_c[n] = m

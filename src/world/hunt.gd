@@ -122,6 +122,10 @@ func _go(o: Ped, u: Dictionary, goal: Vector3, sp: float, dt: float) -> void:
 		if not clear:
 			var f := fl.normalized() if u.path.is_empty() else Vector3(u.path[0].x - me.x, 0, u.path[0].z - me.z).normalized(); var c: Dictionary = w.acts.doors.climb_at(me, f, 1.15)
 			if not c.is_empty() and c.top < 2.3: _climb(o, u, c); return
+			if fl.length() < 16.0: # close enough to want to go over whatever it is, even if he has come at it askew
+				for g: float in [0.0, .6, -.6, 1.15, -1.15]:
+					c = w.acts.doors.climb_at(me, fl.normalized().rotated(Vector3.UP, g), 1.15)
+					if not c.is_empty() and c.top < 2.3 and (c.n as Vector3).dot(-fl.normalized()) > .3: _climb(o, u, c); return
 			if u.path.is_empty() and (fl.length() > 26.0 or u.still > .25): # somebody's house: round by the road
 				u.path = Gps.find(w.town, me, goal); if not u.path.is_empty() and u.path[0].distance_to(me) < 1.0: u.path.remove_at(0)
 		if u.still > 1.5: # going nowhere: try the other shoulder, then let it go

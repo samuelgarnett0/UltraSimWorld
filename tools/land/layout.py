@@ -105,7 +105,7 @@ def carpark(p, o, x0, n, z, turn=0): # bays in a row, noses in
     b = -o; s = np.array([-b[1], b[0]]) * -1
     for i in range(n): q = p + s * (x0 + i * 2.7) + b * z; f = b if not turn else o; parks.append([round(q[0], 2), round(q[1], 2), round(f[0], 4), round(f[1], 4), int(rng.random() < .62)])
 for sx, sz, sox, soz in L['services']: # fuel at one end, then the shops, then somewhere to sleep
-    p = np.array([sx, sz]); o = np.array([sox, soz]); b = -o; s = np.array([-b[1], b[0]]) * -1; keep(corners(p, o, -60, 60, -4, 66)); fuel_at(p, o, 'Fleece Down Fuel', -36); x = -14
+    p = np.array([sx, sz]); o = np.array([sox, soz]); b = -o; s = np.array([-b[1], b[0]]) * -1; keep(corners(p, o, -60, 60, -4, 66)); fuel_at(p + b * 6, o, 'Fleece Down Fuel', -36); x = -14
     for id_ in ['cafe', 'news', 'arcade']: w = info[id_]['w']; q = p + s * (x + w / 2) + b * 38; shops.append(dict(k='shop', x=round(q[0], 2), z=round(q[1], 2), ox=round(o[0], 4), oz=round(o[1], 4), w=round(w, 2), st='Fleece Down Services', y=0, id=id_)); x += w
     q = p + s * (x + 20) + b * 38; homes.append(dict(k='big', x=round(q[0], 2), z=round(q[1], 2), ox=round(o[0], 4), oz=round(o[1], 4), w=34, st='Fleece Down Services', y=0, d=13, h=6.6, name='The Dozy Lodge', col='e6dcc6', style=1, side=8, scol='2a3560', roof='gable', rh=2.4, rs=9, sy=5.4)); fuels[-1]['lot'] = 1
     carpark(p, o, -12, 22, 13); carpark(p, o, -12, 22, 22, 1)

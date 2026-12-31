@@ -702,8 +702,8 @@ func shopfront(id: String, pos: Vector3, out: Vector3, sx: float, street: String
 	var key: String = PLACE[id][0] if PLACE.has(id) else id; var nth: int = _nth.get(key, 0)
 	if o.has("nth"): nth = o.nth
 	else: _nth[key] = nth + 1
-	var fr := {k = key, n = nth, nodes = [], c = 0.0}; var alt: Array = Street.names().get(id, []); if id == "surf": nth = [0, 1, 3, 4][nth % 4]
-	var vn: int = nth % 5 if id == "hair" else (5 + nth % 3 if id == "nails" else nth); if id == "nails": alt = Street.names().get("hair", [])
+	var fr := {k = key, n = nth, nodes = [], c = 0.0}; var alt: Array = Street.names().get(id, []); if id == "surf": nth = [0, 1, 3, 4, 5, 6][nth % 6]
+	var vn: int = (nth if nth < 5 else 8 + (nth - 5) % maxi(1, alt.size() - 7)) if id == "hair" else (5 + nth % 3 if id == "nails" else nth); if id == "nails": alt = Street.names().get("hair", [])
 	var nm: String = o.get("name", nice(inf.name)); var ms := art
 	if id == "camping": nm = "Guy Ropes"; ms = "surf~2"; far = Street.mesh("shops", ms, 1)
 	if vn > 0 and not alt.is_empty() and vn % (alt.size() + 1) > 0:

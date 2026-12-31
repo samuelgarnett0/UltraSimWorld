@@ -25,7 +25,7 @@ static func area_of(town: Town, b: Dictionary) -> String:
 func market() -> Array:
 	var wk := int((G.s.day) / 7); var o := []
 	for b in w.town.buildings:
-		if b.price <= 0 or b.tier <= 0 or b.kind == "flat" or G.s.props.has(str(b.id)): continue
+		if b.price <= 0 or b.tier <= 0 or b.pos.z < TownMap.SEAM or b.kind == "flat" or G.s.props.has(str(b.id)): continue
 		if hash([int(b.id), wk]) % 100 < (17 if b.tier < 5 else 40) or booked(b.id) or G.s.flags.has("deal%d" % b.id): o.append(b)
 	return o
 func diary() -> Array:

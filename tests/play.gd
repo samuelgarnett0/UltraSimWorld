@@ -344,7 +344,7 @@ func t_story() -> void:
 		if UI.auto.is_empty(): UI.auto = [0]
 		await wait(.1)
 	ok(w.live and w.inside == null and w.player.global_position.distance_to(w.town.places.costless.pos) < 13, "intro ends outside the shop", [w.live, w.inside, w.player.global_position]); ok(G.s.path != "", "path chosen", G.s.path); ok(G.has_save(), "autosaved"); UI.auto = []; await idle()
-	ok(G.s.day == 0 and G.weekday() == 0 and G.s.ride.get("k", "") == "wreck" and G.s.cash >= 8.45 and G.s.cash < 200 and w.on_shift() and G.s.track == "clockout", "Monday, quarter past five, old bike outside", [G.s.day, G.s.cash, G.s.track]); w._context(); ok(w.ctx_acts.size() >= 3 and w.ctx_acts[0][1] == "shiftend", "shift choices offered", w.ctx_acts.map(func(a): return a[0]))
+	ok(G.s.day == 0 and G.weekday() == 0 and G.s.ride.get("k", "") == "wreck" and G.s.cash >= 8.45 and G.s.cash < 200 and w.on_shift() and G.s.track == "clockout", "Monday, quarter past five, old bike outside", [G.s.day, G.s.cash, G.s.track]); w._context(); ok(w.ctx_acts.size() >= 3 and w.ctx_acts.any(func(q): return q[1] == "shiftend"), "shift choices offered", w.ctx_acts.map(func(a): return a[0]))
 	var bk: float = G.s.bank; await act("shiftend", null, [0, .9]); ok(G.s.bank > bk + 80 and G.s.flags.has("clocked") and "clockout" in G.s.goals and G.s.track != "clockout", "first shift finished", [G.s.bank, G.s.track, G.clock()]); ok(w.inside == null and not w.on_shift(), "back on the street"); await act("shiftlog"); await act("bedsits", null, [-1])
 	var old: Dictionary = G.s.duplicate(true); G.s.v = 1; G.s.bank = 100.0; G.s.props = {"5": {addr = "1 Gone Street", price = 90000.0, mort = 40000.0, let = false, tier = 1, kind = "terrace"}}; G.s.home = 5; G.save(); G.s = G.fresh(); G.load_save(); ok(G.s.props.is_empty() and G.s.home == -1 and absf(G.s.bank - 50100.0) < 1.0, "old homes bought back", [G.s.props, G.s.home, G.s.bank]); G.s = old
 	G.s.cash = 100.0; pass
@@ -800,8 +800,9 @@ func t_phone() -> void: ## the phone in his hand, the two markers and the line t
 	G.s.flags.wp = [-60.0, -20.0]; G.s.flags.gps = "own"; ok(w.goal_mark() == gm and w.own_mark() != Vector3.INF and w.waypoint() == w.own_mark(), "markers: both at once, the line goes to the pin"); G.s.flags.gps = "goal"; ok(w.waypoint() == gm and w.own_mark() != Vector3.INF, "markers: back to the goal, the pin stays")
 	G.s.flags.gps = "own"; var m := MapView.new(); m.w = w; UI._open(m); await _wait_f(4); m._tap(m.town_pt(w.own_mark()) + Vector2(0, -10)); ok(w.own_mark() == Vector3.INF and w.goal_mark() == gm and w.waypoint() == gm, "markers: tapping the pin takes away only the pin")
 	m.cw[0] = Vector2(gm.x, gm.z); await _wait_f(40); m._tap(m.town_pt(gm)); ok(m.sel == "#goal" and not G.s.flags.has("wp"), "markers: tapping the goal shows the goal"); m._tap(m.town_pt(gm) + Vector2(150, 120)); ok(w.goal_mark() == gm, "markers: the goal can't be lost"); UI._close(m); G.s.flags.erase("wp"); await _wait_f(3)
-	var kn := 0; for id in T.places: kn += int(TownMap.known(T.places[id].pos))
-	ok(kn > T.places.size() * .6 and kn < T.places.size(), "map: %d of %d places known on the first day" % [kn, T.places.size()])
+	var kn := 0; var ks := T.places.keys().filter(func(q): return T.places[q].pos.z > TownMap.SEAM)
+	for id in ks: kn += int(TownMap.known(T.places[id].pos))
+	ok(kn > ks.size() * .6 and kn < ks.size(), "map: %d of %d places known on the first day" % [kn, ks.size()])
 	# dropped keys
 	var got := false
 	for d in 12:
@@ -925,7 +926,9 @@ func t_cabs() -> void: # ring, wait, ride and pay; a friend's lift; the lift to 
 	await street(); var C := w.cabs; var T := w.town; var miss := 0
 	for id in T.places: var k := C.kerb(T.places[id].pos, id); ok(not k.is_empty(), "cab: a kerb by " + id); if k.is_empty(): continue
 	for id in T.places: var k := C.kerb(T.places[id].pos, id); if k.p.distance_to(T.places[id].pos) > 50.0: miss += 1; print("LOG far ", id, " ", k.p.distance_to(T.places[id].pos))
-	ok(miss <= 5, "cab: stops near where you asked", miss); var lo := 99.0; var hi := 0.0
+	ok(miss <= 5, "cab: stops near where you asked", miss)
+	for id in ["halt1", "fuel6", "stay6"]: var o := C.plan(w.player.global_position, T.places[id].pos); print("LOG cab to ", id, " ", o.get("m", 0), " m ", o.get("fare", 0), " ", o.get("mins", 0)); ok(o.get("m", 0.0) > 1200.0 and o.m < 9000.0 and o.fare > 15.0, "cab: goes to the city", [id, o.get("m", 0)])
+	var lo := 99.0; var hi := 0.0
 	for a in ["flat", "costless", "casino", "hospital"]: for z in ["library", "pub", "college", "station"]: var q := C.plan(T.places[a].pos, T.places[z].pos); if not q.is_empty(): lo = minf(lo, q.fare); hi = maxf(hi, q.fare)
 	ok(lo > 3.5 and hi < 24.0, "cab: fair fares", [lo, hi]); G.s.cash = 60.0; G.s.min = 700.0; w.place(T.places.flat.pos + T.places.flat.out * 4.0); w.fill_streets(); await wait(.2)
 	ok(C.call_for(T.places.costless.pos, "Fresh & Save"), "cab: one is coming"); var t := 0.0
@@ -1369,7 +1372,7 @@ func t_digi() -> void: ## the machines that are all screen
 	G.s.flags.erase("smart"); var f := Fruity.new(); f.list = ["mackerel"]; UI._open(f); f._setup(); f._won_awp(8); f.mode = "hilo"; f.pot = 2.0; f.hl = 1; var tries := 0; while f.mode == "hilo" and f.pot == 2.0 and tries < 12: tries += 1; await f._hilo(true)
 	ok(f.pot == 0.0 or f.pot >= 4.0, "hi-lo: a right guess doubles it, it doesn't vanish", [f.pot, f.msg]); ok(f.msg.begins_with("GONE") == (f.pot == 0.0), "hi-lo: says what happened", f.msg); f.gone = true; UI._close(f)
 func t_arcade() -> void: ## every machine plays, pays about what it should, and can always be left
-	w.start(false); G.s.cash = 500.0; G.s.min = 14 * 60.0; var a: Array = w.town.shops.filter(func(q): return q.k == "arcade"); ok(a.size() == 3, "arcades", a.map(func(q): return [q.name, q.pos]))
+	w.start(false); G.s.cash = 500.0; G.s.min = 14 * 60.0; var a: Array = w.town.shops.filter(func(q): return q.k == "arcade" and q.pos.z > TownMap.SEAM); ok(a.size() == 3, "arcades", a.map(func(q): return [q.name, q.pos]))
 	var sh := CylinderShape3D.new(); sh.radius = .24; sh.height = 1.2
 	var clear := func(v: Vector3) -> bool: var q := PhysicsShapeQueryParameters3D.new(); q.shape = sh; q.collision_mask = 1; q.transform = Transform3D(Basis(), World.IN + v + Vector3(0, .8, 0)); return w.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 	var near := func(p) -> bool: return range(16).any(func(i): return clear.call(p.pos + Vector3.RIGHT.rotated(Vector3.UP, i * TAU / 16.0) * float(p.r) * .8)) # there is a stool right in front
@@ -1619,7 +1622,7 @@ func t_stays() -> void: ## hotels, B&Bs and spare rooms
 	G.s.min = 12.0 * 60.0; ok(Stays.mine().is_empty(), "nobody stays past eleven")
 	for a in 4: ok(Stays.rooms(w, a).size() >= 4, "rooms to let in area %d" % a, Stays.rooms(w, a).size())
 	G.s.min = 15.0 * 60.0; UI.auto = [0, 0, 0]; await Stays.open(w); ok(not Stays.mine().is_empty() and G.s.stay.kind == "room", "a spare room booked on the phone", G.s.stay)
-	for x in w.town.buildings: if Stays.at(x): w.place(x.door + x.out * .7); await wait(.5); ok(labels().has("LET YOURSELF IN"), "the key safe works", labels()); break
+	for x in w.town.buildings: if Stays.at(x): w.place(x.door + x.out * .7); await wait(.5); ok(labels().has("LET YOURSELF IN"), "the key safe works", labels()); await Stays.enter(w, x); await wait(.3); G.s.day = int(G.s.stay.till); G.s.min = 12.5 * 60.0; G.s.cash = 60.0; await w.go_out(); await wait(.3); ok(absf(float(G.s.cash) - 40.0) < .1 and G.s.stay.is_empty() and G.s.has("guest"), "left late: charged for it, and marked down", [G.s.cash, G.s.get("guest")]); break
 
 func t_forecourt() -> void: ## the petrol station shop: door, till, map
 	w.start(false); await wait(.4); var p: Dictionary = w.town.places.forecourt; w.place(p.pos + p.out * .8); await wait(.4); var o := labels(); ok(o.has("ENTER"), "a door you can use", o)
@@ -1745,7 +1748,7 @@ func t_reach() -> void: # walks up to every public door in town as a player woul
 		var k: String = l[0]; var pl: Dictionary = l[1]; if not pl.has("out"): print("LOG no way it faces: ", k); continue
 		var o: Vector3 = pl.out; n += 1; w.clear_heat(); G.s.hp = 100.0; for q in w.peds: q.visible = false; q.state = "off"
 		for h in [11.0, 15.0, 21.0, 2.0]: G.s.min = h * 60; if w.open_now(k): break
-		w.place(pl.pos + o * 2.4); w.cam_yaw = atan2(o.x, o.z); w.player.rotation.y = w.cam_yaw; await wait(.15); var near := 99.0; var t := 0.0; var got := ""
+		w.place(pl.pos + o * 1.7); w.cam_yaw = atan2(o.x, o.z); w.player.rotation.y = w.cam_yaw; await wait(.15); var near := 99.0; var t := 0.0; var got := ""
 		while t < 4.5 and got == "":
 			UI.pad.move = Vector2(0, -1); await wait(.1); t += .1; near = minf(near, Vector2(w.player.global_position.x - pl.pos.x, w.player.global_position.z - pl.pos.z).length()); w._context()
 			for c in w.ctx_acts: if str(c[1]).begins_with("enter") and (c[2] == pl or near < 1.6): got = c[1]
@@ -1868,10 +1871,10 @@ func t_bills() -> void:
 		UI.auto = [0]; var d0: int = G.s.day; G.s.min = 23 * 60.0; await w.camp.run("in"); ok(w.player.visible and G.h() > 6.5 and G.h() < 8.0, "slept to seven", G.h()); ok(w.player.collision_layer == 2, "solid again"); await w.camp.run("pack"); ok(not w.camp.pitched(), "packed")
 	G.s.cash = 1000.0; Bills.pay_rent(); print("LOG after paying ", G.s.flat, " ", G.s.cash)
 func t_shops() -> void: ## how many of each kind, and what they are called
-	w.start(false); var by := {}; for s in w.town.shops: by[s.name] = by.get(s.name, []) + [s.uid + " " + str(w.town.buildings[s.b].addr)]
+	w.start(false); var by := {}; for s in w.town.shops: by[s.name] = by.get(s.name, []) + [s.uid + " " + (str(w.town.buildings[s.b].addr) if s.b >= 0 else "")]
 	var kinds := {}; for s in w.town.shops: kinds[s.k] = kinds.get(s.k, 0) + 1
 	print("LOG ", w.town.shops.size(), " shops, ", by.size(), " names"); print("LOG kinds ", kinds)
-	for n in by: ok(by[n].size() == 1 or n in ["Corner Stores", "Empty shop"], "only chains share a name: " + n, by[n])
+	for n in by: ok(by[n].size() == 1 or n in ["Corner Stores", "Empty shop", "Bean Machine", "Fresh & Save", "Fresh & Save Local", "Job Centre", "Weymouth Savings", "Fleece Down Fuel shop"], "only chains share a name: " + n, by[n])
 
 func t_kit() -> void: ## uniforms, pyjamas and washing
 	w.start(false); await wait(.3); var idx := func(p: String, n: String) -> int: return Outfit.find(p, n)

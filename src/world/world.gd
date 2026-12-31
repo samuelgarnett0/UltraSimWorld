@@ -600,7 +600,9 @@ func go_out(win := false) -> void:
 	if in_key == "home" and in_home == -2 and G.stars() <= 0: Lobby.top = true; await go_in("lobby", town.places.flat); return # out of the flat is the landing, not the street
 	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); if win and burgle.has("id"): var bb: Dictionary = town.buildings[int(burgle.id)]; p = bb.back.win; o = -bb.out
 	if inside.back: inside.back.left()
-	_drop_inside(); _away(); burgle = {}; place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2; hunt.came_out(p, in_place.pos, in_place.get("out", o), win)
+	var kept: bool = in_place.has("stay")
+	_drop_inside(); _away(); burgle = {}; if kept: Stays.out(self)
+	place(p + o * .3); player.rotation.y = atan2(-o.x, -o.z); cam_yaw = player.rotation.y; cam_pitch = -.2; hunt.came_out(p, in_place.pos, in_place.get("out", o), win)
 	if my_car: my_car.visible = true
 	fill_streets()
 	for c in cars: c.visible = c.mode != "off"

@@ -14,6 +14,7 @@ func _car(tp: String, col: String) -> void:
 	kind = tp; shade_ = col; var c := Car.make(tp, col); add_child(c); c.process_mode = Node.PROCESS_MODE_DISABLED; c.collision_layer = 0; c.collision_mask = 0; b = c; nose.position.z = -1.4; tail.position.z = 1.4; b.add_child(nose); b.add_child(tail); b.visible = false
 ## The kerb nearest to p, on the side of the road p is on: laid out like a bus stop
 func kerb(p: Vector3, nm: String, over := false) -> Dictionary: # over = across the road from there
+	if p.z < Land.EDGE and w.town.land: return _lane(p, nm, over)
 	var T := w.town; var best := {}; var bd := 1e9; p = Bend.un(p) # worked out on paper, where the streets are straight
 	for i in T.grid.size():
 		for j: int in T.gtadj[i]:
@@ -26,6 +27,22 @@ func kerb(p: Vector3, nm: String, over := false) -> Dictionary: # over = across 
 			var c := T.chain(i, j); var n := clampi(int(q.distance_to(A) / L * (c.size() - 1)), 0, c.size() - 2); var U := Bend.dir(q.x, q.z, u).normalized(); var O := Vector3(-U.z, 0, U.x); q = Bend.at(q); var cl := 99.0
 			for m in c.size() - 1: var dd := Geometry3D.get_closest_point_to_segment(q * Vector3(1, 0, 1), T.nodes[c[m]] * Vector3(1, 0, 1), T.nodes[c[m + 1]] * Vector3(1, 0, 1)).distance_to(q * Vector3(1, 0, 1)); if dd < cl: cl = dd; n = m
 			var k := q - O * Town.HW; var bay := k + O * (Town.HW - pull); bay.y = Town.height(bay.x, bay.z); var at_ := k - O * .75; at_.y = Town.height(at_.x, at_.z); best = {p = at_, out = O, d = U, nm = nm, e = [c[n], c[n + 1]], bay = bay, sh = at_}
+	return best
+## The same out in the county, along whatever road goes by: never on the motorway or a roundabout, and on a slip road only at the services
+func _lane(p: Vector3, nm: String, over: bool) -> Dictionary:
+	var best := {}; var bd := 1e9; var flat := Vector3(1, 0, 1)
+	for r in w.town.land.roads:
+		var one: bool = r.way == 1; if r.ring or (one and over) or r.k in ["m", "p", "w", "d", "t"] or not r.has("nd"): continue
+		var at: Array = r.nd.keys(); at.sort()
+		for e in at.size() - 1:
+			var a: int = at[e]; var z: int = at[e + 1]; if r.nd[a] == r.nd[z]: continue
+			for i in range(a, z):
+				var A: Vector3 = r.p[i]; var B: Vector3 = r.p[i + 1]; var q := Geometry3D.get_closest_point_to_segment(p * flat, A * flat, B * flat); var d := q.distance_to(p * flat) + (60.0 if one else 0.0); if d >= bd: continue
+				var ends := minf(q.distance_to(r.p[0] * flat), q.distance_to(r.p[-1] * flat)); if ends < 9.0 and r.p.size() > 8: continue # clear of the junction
+				var u := ((B - A) * flat).normalized(); if u == Vector3.ZERO: continue
+				var O := Vector3(-u.z, 0, u.x); var n := [r.nd[a], r.nd[z]]
+				if not one and ((p - q).dot(O) > 0.0) != over: u = -u; O = -O; n.reverse()
+				bd = d; var bay := q - O * pull; bay.y = Town.height(bay.x, bay.z); var on := q - O * (float(r.hw) + .75); on.y = Town.height(on.x, on.z); best = {p = on, out = O, d = u, nm = nm, e = n, bay = bay, sh = on}
 	return best
 func _gap(p: Vector3) -> bool:
 	for i in w.parking.slots.size(): if absf(w.parking.slots[i][0].x - p.x) < 5.2 and absf(w.parking.slots[i][0].z - p.z) < 5.2 and w.parking.slots[i][0].distance_to(p) < 4.9: return false
