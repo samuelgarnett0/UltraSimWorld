@@ -235,6 +235,8 @@ func pic(c: CanvasItem, n: String, o0: Vector2, r: float, col := Color.WHITE) ->
 			c.draw_polyline(P.call([Vector2(-.62, -.46), Vector2(0, .02), Vector2(.62, -.46)]), col, w * 1.4, true); c.draw_polyline(P.call([Vector2(-.62, .14), Vector2(0, .62), Vector2(.62, .14)]), col, w * 1.4, true)
 		"g_boost":
 			c.draw_colored_polygon(P.call([Vector2(0, -.92), Vector2(.30, -.36), Vector2(.56, .10), Vector2(.46, .60), Vector2(0, .88), Vector2(-.46, .60), Vector2(-.56, .10), Vector2(-.22, -.18)]), col); c.draw_circle(o0 + Vector2(.02, .42) * r, r * .22, Color(.05, .05, .08, col.a * .8), true, -1, true)
+		"g_club": # a club and a ball
+			c.draw_line(o0 + Vector2(r * .46, -r * .82), o0 + Vector2(-r * .20, r * .52), col, w * 1.3, true); c.draw_line(o0 + Vector2(r * .46, -r * .82), o0 + Vector2(r * .28, -r * .44), col, w * 2.4, true); c.draw_line(o0 + Vector2(-r * .16, r * .50), o0 + Vector2(-r * .58, r * .44), col, w * 3.2, true); c.draw_circle(o0 + Vector2(r * .34, r * .50), r * .17, col)
 		"g_oval": # a rugby ball
 			var pts := PackedVector2Array(); for i in 25: var a := TAU * i / 24.0; pts.append(o0 + Vector2(signf(cos(a)) * pow(absf(cos(a)), 1.25) * r * .86, sin(a) * r * .50).rotated(-.6))
 			c.draw_colored_polygon(pts.slice(0, 24), Color(col, .28)); c.draw_polyline(pts, col, w, true); c.draw_line(o0 + Vector2(-r * .30, 0).rotated(-.6), o0 + Vector2(r * .30, 0).rotated(-.6), col, w, true)

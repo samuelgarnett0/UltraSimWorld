@@ -3,7 +3,7 @@ extends RefCounted
 ## The Rec: Weymouth Anchors' ground, in the last fields before the shingle. A pitch, a stand that lets the rain in, two dugouts, lights, and a pavilion with a kettle.
 const F := Rect2(47.0, 337.0, 128.0, 63.0); const C := Vector3(104.0, 0, 372.0); const OV := Vector3(-88.0, 0, 372.4); const RG := Vector3(-206.0, 0, 372.4); const RUG := Rect2(-250, 349, 92, 47); const OVAL := Rect2(-137, 346, 94, 54); const PITCH := Rect2(62.0, 342.0, 90.0, 54.0); const HL := 31.0; const HW := 21.0
 static func lay(T: Town) -> void:
-	_oval(T); _rugby(T)
+	_oval(T); _rugby(T); Links.lay(T)
 	var B := T.backs; T.gquad(F.position.x, F.position.y, F.end.x, F.end.y, .012, 0, "6d9a4c")
 	for i in 10: T.gquad(C.x - HL + i * HL * .2, C.z - HW, C.x - HL + (i + 1) * HL * .2, C.z + HW, .026, 0, "639250" if i % 2 else "72a457")
 	for s: float in [-1.0, 1.0]: # where the keepers stand

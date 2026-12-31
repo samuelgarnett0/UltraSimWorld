@@ -1255,7 +1255,7 @@ func _outskirts() -> void:
 	while zz < 158: col_box(Vector3(esp(zz) + 56, 1, zz + 10), Vector3(.5, 8, 20.5)) if absf(zz + 60) > 11 else null; zz += 20.0
 	for q in 90:
 		var side := q % 3; var p := Vector3(rng.randf_range(-330, 190), 0, -388 - rng.randf() * 60) if side == 0 else (Vector3(-344 - rng.randf() * 60, 0, rng.randf_range(-340, 150)) if side == 1 else Vector3(rng.randf_range(-330, 170), 0, 352 + rng.randf() * 46))
-		var ts := rng.randf_range(1.3, 2.4); if side != 2 or absf(p.x) > 34.0: _tree(c(p).t, p, ts)
+		var ts := rng.randf_range(1.3, 2.4); if (side != 2 or absf(p.x) > 34.0) and not Links.AREA.has_point(Vector2(p.x, p.z)): _tree(c(p).t, p, ts)
 	# rolling hills with a chalk gull, and an island over the water
 	Downs.build(self); var hm := MK.new()
 	var isl := []

@@ -1268,3 +1268,22 @@ func s_rug(w: World) -> void: # rugby. KEY: out | menu | <mode>,<how many second
 		into = into + 1.0 / 60.0 if on else 0.0; if into >= need: break
 		if c % 3 == 0: await get_tree().process_frame
 	P.free(); g.shake = 0; await get_tree().create_timer(.15).timeout; g.tick(.0001); await get_tree().process_frame; g.tick(.0001); g.hud.queue_redraw(); await get_tree().process_frame
+func s_golf(w: World) -> void: # golf. KEY: out | room | menu | <hole>,<moment>[:secs][,hour][,mode]   moments: intro foe aim pow fly green putt holed end. "far" pins it from the fairway
+	var k := (OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "0,aim").split(","); G.s.min = 60.0 * (float(k[2]) if k.size() > 2 and k[2] != "" else 11.0); G.s.needs.energy = 90.0; G.s.xp.golf = G.xp_for(20); G.earn(200.0)
+	w.start(false); w.place(Vector3(188, .1, -345)); w.player.rotation.y = 0.0; w.cam_yaw = 0.0; await get_tree().create_timer(.5).timeout
+	if k[0] == "out": return
+	if k[0] in ["room", "menu"]:
+		await w.go_in("links", w.town.places.links, 0, -1, false, false); await get_tree().create_timer(.8).timeout; if k[0] == "menu": Golf.room(w); await get_tree().create_timer(.8).timeout
+		return
+	var hn := int(k[0]); Golf.play(w, {mode = k[3] if k.size() > 3 else "match", holes = [hn] if k[1] != "end" else [0, 1, 2, 3, 4, 5], us = 0, foe = 1, skill = .5, bodies = true, mates = [{n = "A B", sk = .5}, {n = "C D", sk = .5}]}); while Vg.on == null or not (Vg.on is Golf) or Vg.on.ph == "": await get_tree().process_frame
+	var g: Golf = Vg.on; g.set_process(false); var want := k[1].get_slice(":", 0); var secs := float(k[1].get_slice(":", 1)) if ":" in k[1] else .4; var t := 0.0; var into := 0.0; var c := 0
+	if want == "green" or want == "putt" or want == "holed": g.ph = "aim"; g.bp = g.pin + Vector3(-4.5, 0, 2.6); g.bp.y = Links.up(g.bp) + .036; g.lie = "green"; g.str_ = 2; g._again()
+	while t < 400.0:
+		c += 1; var d := 1.0 / 60.0
+		if want in ["fly", "end", "putt", "holed", "rest"] and g.ph == "aim" and g.pt > .3: if want == "holed": g.bp = g.pin + Vector3(-1.2, 0, .6); g.bp.y = Links.up(g.bp) + .036; g._pick(); g._stand()
+		if want in ["fly", "end", "putt", "holed", "rest"] and g.ph == "aim" and g.pt > .3: g._bot()
+		if want == "pow" and g.ph == "aim" and g.pt > .3: g._tap()
+		if want == "end" and g.ph in ["intro", "foe", "rest", "holed", "lost"]: g.tapped(Vector2.ZERO)
+		g.tick(d); t += d; into = into + d if g.ph == {green = "aim", putt = "fly"}.get(want, want) else 0.0; if into >= secs: break
+		if c % 3 == 0: await get_tree().process_frame
+	await get_tree().create_timer(.15).timeout; g.tick(.0001); await get_tree().process_frame; g.tick(.0001); g.hud.queue_redraw(); await get_tree().process_frame

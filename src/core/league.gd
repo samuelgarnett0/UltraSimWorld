@@ -1,6 +1,6 @@
 class_name League
 extends RefCounted
-## Four leagues that carry on whether anybody is watching or not: football, rugby, cricket and eSports. Fixtures, scores and tables all come out of the calendar,
+## Five leagues that carry on whether anybody is watching or not: football, rugby, cricket, golf and eSports. Fixtures, scores and tables all come out of the calendar,
 ## so the paper, the phone and the bookies can never tell different stories.
 const S := {
 	foot = {nm = "Football", lg = "South Coast Sevens", days = [1, 5], at = [1185, 900], len = 110, icon = "flag", col = "3b8f6b", draw = true,
@@ -9,6 +9,8 @@ const S := {
 		teams = ["Weymouth Breakers", "Dorchester Barrows", "Salisbury Plainsmen", "Poole Mudlarks", "Yeovil Hides", "Honiton Lace", "Shaftesbury Hill", "Portland Hammers"]},
 	cric = {nm = "Cricket", lg = "Dorset Twenty Over Cup", days = [3, 6], at = [1080, 630], len = 190, icon = "bat", col = "c9a227", draw = false,
 		teams = ["Radipole Reeds", "Chesil Pebbles", "Upwey Wishing Well", "Abbotsbury Swans", "Puddletown Ducks", "Cerne Giants", "Purbeck Marblers", "Maiden Castle"]},
+	golf = {nm = "Golf", lg = "Down and Cliff League", days = [2], at = [1020], len = 130, icon = "flag", col = "2f7a5a", draw = true,
+		teams = ["Wyke Down", "Came Copse", "Lulworth Edge", "Isle of Portland", "Bridport Cliffs", "Purbeck Heath", "Yeovil Meadows", "Lyme Undercliff"]},
 	esp = {nm = "eSports", lg = "Signal Cup: Towerline", days = [2, 4], at = [1200, 1200], len = 90, icon = "laptop", col = "7a6fd0", draw = false,
 		teams = ["Saltwire Five", "Lag Behind", "Null Harbour", "Croissant Division", "Quiet Carriage", "Bin Night", "Seven Second Rule", "Mum's Wi-Fi"]}}
 const AHEAD := 28 # the season was well under way before he took any notice
@@ -45,6 +47,8 @@ static func result(k: String, r: int, i: int) -> Dictionary: ## {h, a scores, w 
 			b = 3 * (x.randi() % 4) + 7 * (x.randi() % 3) + 5 * (x.randi() % 2); a = b if w == 1 else b + [1, 2, 3, 4, 5, 7, 8, 10, 12, 15, 17, 24][x.randi() % 12]
 		"cric":
 			b = x.randi_range(92, 184); a = b + [1, 1, 2, 3, 5, 8, 11, 16, 23, 34, 47][x.randi() % 11]
+		"golf":
+			b = 3 if w == 1 else [2, 2, 2, 1, 1, 0][x.randi() % 6]; a = 6 - b
 		"esp": a = 2; b = x.randi() % 2
 	if w == 2: var s := a; a = b; b = s
 	var me: Array = Pro.wrote(k, r, i); if not me.is_empty(): a = int(me[0]); b = int(me[1]); w = 0 if a > b else (1 if a == b else 2) # he was there

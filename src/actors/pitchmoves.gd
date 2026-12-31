@@ -58,6 +58,7 @@ static func K(n: String) -> Array:
 		"f_up": return [[0, "s", {p = v(.10, -.42, 0), r0 = v(-.40, .1, -.30), r1 = v(-.20, 0, .1), FL = v(-.12, .05, -.16), FR = v(.20, .07, .16), tR = v(-1.1, 0, .6), HL = v(-.10, .72, -.36), HR = v(.54, .34, -.30)}], [.5, "s", {p = v(0, -.26, 0), r0 = v(-.34, 0, 0), HL = v(-.28, .90, -.30), HR = v(.32, .84, -.24)}], [1, "s", {}]]
 	if CricMoves.LEN.has(n): return CricMoves.K(n)
 	if n.begins_with("r_"): return RugMoves.K(n)
+	if n.begins_with("g_"): return GolfMoves.K(n)
 	return [[0, "s", {}]]
 
 static func ctrl(n: String, t: float) -> Dictionary:
@@ -76,13 +77,13 @@ static func ctrl(n: String, t: float) -> Dictionary:
 	return o
 static var done := {}
 static func book(lib: AnimationLibrary) -> void: ## a blank page for every movement before anybody starts moving: a library that grows while people are using it takes the game down with it
-	for L: Dictionary in [LEN, CricMoves.LEN, RugMoves.LEN]: for nm: String in L: if not lib.has_animation(nm): lib.add_animation(nm, Animation.new())
+	for L: Dictionary in [LEN, CricMoves.LEN, RugMoves.LEN, GolfMoves.LEN]: for nm: String in L: if not lib.has_animation(nm): lib.add_animation(nm, Animation.new())
 static func lend(L := LEN) -> void: ## make sure everybody knows them
 	var lib := Human._lib; if lib == null: lib = Anims.library(); Human._lib = lib
 	if done.has(L.keys()[0]): return
 	done[L.keys()[0]] = true; book(lib)
 	for nm: String in L:
-		var len_: float = L[nm]; var a := lib.get_animation(nm); a.length = len_; a.loop_mode = Animation.LOOP_LINEAR if nm in LOOP or nm in CricMoves.LOOP or nm in RugMoves.LOOP else Animation.LOOP_NONE; var tr := {}; var fg := Anims.fingers(nm)
+		var len_: float = L[nm]; var a := lib.get_animation(nm); a.length = len_; a.loop_mode = Animation.LOOP_LINEAR if nm in LOOP or nm in CricMoves.LOOP or nm in RugMoves.LOOP or nm in GolfMoves.LOOP else Animation.LOOP_NONE; var tr := {}; var fg := Anims.fingers(nm)
 		for b in range(17, 27): var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b]); a.rotation_track_insert_key(t, 0, Quaternion.from_euler(fg.get(b, Vector3.ZERO)))
 		for b in Anims.BODY: var t := a.add_track(Animation.TYPE_ROTATION_3D); a.track_set_path(t, "S:" + Human.BN[b]); tr[b] = t
 		var pt := a.add_track(Animation.TYPE_POSITION_3D); a.track_set_path(pt, "S:hips"); var n := maxi(8, int(len_ * 40))

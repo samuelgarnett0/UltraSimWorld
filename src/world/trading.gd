@@ -29,6 +29,7 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"catch": await Angling.sell("CHANDLER" if w.in_place.get("k", "") == "chandler" or (w.inside and w.inside.key == "chandler") else "CHIPPY")
 		"rec": await Gameday.room(w)
 		"hope": await Rugger.club(w)
+		"links": await Golf.room(w)
 		"gig": await Gig.night(w)
 		"seaspray": await Seaspray.desk(w)
 		"busk": await Gig.busk(w)

@@ -26,7 +26,7 @@
 ## 9 Mini-games
 - [ ] In the game's own 3D · [x] hotwiring minimal · [ ] workouts · [~] painting: guided and freehand, gallery, online, stall (car boot to come)
 ## 10 Sport
-- [ ] Football, rugby, cricket, golf, played as him (user, 30 Dec: rugby and cricket, no American football) · [ ] eSports · [ ] player or manager · [ ] teammates and fans · [x] watching and ball knowledge
+- [x] Football, rugby, cricket, golf, played as him (user, 30 Dec: rugby and cricket, no American football) · [x] eSports, five console games on three consoles · [x] player or manager · [x] teammates and fans · [x] watching and ball knowledge
 ## 11 Skills and work
 - [~] Skills to 99 · [x] exact skills (each instrument, singing, comedy, painting…) · [ ] ability tree for each · [x] agency shifts · [ ] careers and promotions · [~] fame
 ## 12 Living
@@ -54,6 +54,6 @@
 - [x] Agency shifts: three a day, one can be covered
 - [x] Feet stand on the floor, not 2 cm into it
 - [x] Hang your own paintings at home; sell them at a stall
-- [ ] Play the sports yourself, with kit
+- [x] Play the sports yourself, with kit: football, rugby sevens, cricket, golf on a six-hole course
 - [x] Music, singing and comedy; gigs; busking; fame
 - [x] Townsfolk: long hair over the coat, bag straps that touch, clean cuffs

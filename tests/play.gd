@@ -2023,12 +2023,11 @@ func t_wire() -> void: # hot-wiring real parked cars the way a thumb does it: no
 				while is_instance_valid(hw) and hw.held and (lose or hw.rev < hw.band): await wait(.03)
 				if is_instance_valid(hw) and hw.held: e = InputEventMouseButton.new(); e.button_index = 1; e.pressed = false; hw._gui_input(e)
 			await wait(.1); t1 += .2
-		t1 = 0.0
+		w.clear_heat(); t1 = 0.0
 		while not out[0] and t1 < 15.0: await wait(.1); t1 += .1
 		ok(out[0], "wire: comes to an end"); ok((w.player.car != null) != lose, "wire: in the car if it started", [lose, w.player.car])
 		if w.player.car: UI.pad.held["gas"] = true; await wait(1.0); UI.pad.held.erase("gas"); await wait(.6); w.player.car.speed = 0.0; await CarDoor.get_out(w)
-		await wait(.5)
-		G.s.heat = 0.0
+		w.clear_heat(); await wait(.5); w.clear_heat() # ten cars in a row gets anybody arrested
 	print("LOG wired ", n, " ", kinds.keys())
 func t_moba() -> void: # a whole 5v5 with nobody at the wheel. SK: how good everyone is
 	await street(); var secs := []; var nk := []; var wins := 0; var n := int(OS.get_environment("GAMES")) if OS.get_environment("GAMES") != "" else 1
@@ -2326,3 +2325,61 @@ func _rugthumb(g: Rugger, c: int) -> void:
 		1: var v := g.me.to - g.me.pos; g.stick = Vector2(v.z * g.D(0), -v.x * g.D(0)).limit_length(1.0); if c % 90 == 0: g.down("s")
 		0:
 			var q := g.own.pos + g.own.vel * .3 if g.own else g.me.to; var v := q - g.me.pos; g.stick = Vector2(v.z * g.D(0), -v.x * g.D(0)).limit_length(1.0); g.held.run = true; if g.own and v.length() < 1.9 and c % 5 == 0: g.down("s")
+
+func t_plan() -> void: # what is where, as numbers, written to $PLAN
+	await street(); var T := w.town; var o := {b = [], r = [], g = [], t = [], blk = [], h = []}
+	for b in T.buildings: var q: Vector3 = b.out; o.b.append([b.pos.x, b.pos.z, b.d if absf(q.x) > .5 else b.w, b.w if absf(q.x) > .5 else b.d])
+	for i in T.nodes.size(): for j in T.adj[i]: if j > i: o.r.append([T.nodes[i].x, T.nodes[i].z, T.nodes[j].x, T.nodes[j].z])
+	for x in T.trees: o.t.append([x.x, x.z])
+	for b in T.blocks: o.blk.append([b.rect.position.x, b.rect.position.y, b.rect.size.x, b.rect.size.y])
+	for v in Portland.outline(): o.g.append([v.x, v.y])
+	for z in range(-470, 1030, 10): for x in range(-460, 1040, 10): o.h.append(snappedf(Town.height(x, z), .1))
+	var f := FileAccess.open(OS.get_environment("PLAN"), FileAccess.WRITE); f.store_string(JSON.stringify(o)); f.close(); ok(true, "plan")
+func t_golf() -> void: # golf: three holes, six, nearest the pin, the medal, a trial, team matches, a clipboard
+	await street(); var out := [false]; Pro.tests = {auto = true, bot = .5}; G.s.min = 10.0 * 60; G.s.needs.energy = 90.0; G.earn(500.0); w.place(Vector3(188, .1, -357)); await wait(.3); await w.go_in("links", w.town.places.links, 0, -1, false, false); var was := Outfit.on(); var x0: float = G.s.xp.get("golf", 0.0)
+	for n in Links.H.size():
+		var q := [Links.lie(Links.tee(n), n)]
+		for k in 5: q.append(Links.lie(Links.pin(n, k), n))
+		ok(q == ["tee", "green", "green", "green", "green", "green"], "golf: hole %d is laid out right" % (n + 1), q)
+	var go := func(): await Golf.room(w); out[0] = true
+	for j in 3:
+		out[0] = false; UI.auto = [j, 0, 0]
+		if w.inside == null: await w.go_in("links", w.town.places.links, 0, -1, false, false)
+		G.s.needs.energy = 90.0; G.s.min = 10.0 * 60; go.call(); await _through(out); ok(out[0] and w.inside == null and Outfit.on() == was and w.player.visible, "golf: played %d, and back in his own clothes" % j)
+	ok(float(G.s.xp.get("golf", 0.0)) > x0 + 60 and int(Golf.st().best) < 99 and float(Golf.st().pin) < 90, "golf: it's in the book", Golf.st()); G.s.day = int(G.s.day) + posmod(5 - G.weekday(), 7); G.s.min = 9.0 * 60; G.s.needs.energy = 90.0; out[0] = false; UI.auto = [3, 0, 0]; await w.go_in("links", w.town.places.links, 0, -1, false, false); go.call(); await _through(out); ok(out[0] and int(Golf.st().medal) >= 0, "golf: the medal")
+	Pro.tests = {auto = true, bot = .6}; var k := "golf"; G.s.xp.golf = G.xp_for(4); UI.auto = [0, 0]; await Pro._look(w, k); ok(not Pro.got(k), "golf: nobody signs a beginner"); G.s.xp.golf = G.xp_for(30); G.s.needs.energy = 90.0; out[0] = false; var tr := func(): await Pro._look(w, k); out[0] = true
+	UI.auto = [0, 0, 0, 0, 0]; tr.call(); await _through(out); ok(out[0], "golf: a trial finishes", Pro.got(k)); if not Pro.got(k): Pro.sign_(k, 0)
+	var m := Pro.me(k); ok(m.mates.size() == 5, "golf: five others"); var c0 := int(m.n)
+	for rd in 2:
+		var r := League.next(k); var f := Pro.fixture(k, r, int(m.team)); var t0 := League.when(k, r); G.s.day = t0 / 1440; G.s.min = float(t0 % 1440 - 40); G.s.needs.energy = 90.0; out[0] = false; var pp := func(): await Pro.play(w, k, r); out[0] = true
+		UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; pp.call(); await _through(out); var q := League.result(k, r, f[0]); ok(out[0] and Pro.wrote(k, r, f[0]) == [q.h, q.a] and q.h + q.a <= 6, "golf: the score goes in the table", q)
+	ok(int(m.n) == c0 + 2, "golf: two played", [m.trust, m.fans]); Pro.sign_(k, 3, "boss"); m = Pro.me(k)
+	for i in 5: var r := League.next(k); G.s.day = League.when(k, r) / 1440; G.s.min = float(League.when(k, r) % 1440 - 20); UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; await Pro.take_charge(w, k, r); if Pro.got(k): var q := League.result(k, r, Pro.fixture(k, r, 3)[0]); ok(q.h + q.a <= 6, "golf: a score with him in charge", q)
+	Pro.tests = {}
+func t_golfbal() -> void: # what does an ordinary thumb go round in? LV level, SH how many seconds out his thumb is
+	await street(); var lv := int(OS.get_environment("LV")) if OS.has_environment("LV") else 10; var sh := float(OS.get_environment("SH")) if OS.has_environment("SH") else .04; G.s.xp.golf = G.xp_for(lv); w.place(Vector3(188, .1, -357)); var N := 12; var hol := {}; var tot := 0; var won := 0; var secs := 0.0; var lost := 0; var putts := 0
+	for i in N:
+		G.s.day = 10 + i; var g := Golf.new(); var out := [false]; var res := [{}]; var pl := func(): res[0] = await Vg.boot(g, {mode = "match", solo = true, skill = .45, us = 0, foe = 1, holes = [0, 1, 2, 3, 4, 5]}); out[0] = true
+		pl.call(); await get_tree().process_frame; var c := 0; var goalp := 0.0; var gz := 0.0; var last := ""
+		while not out[0] and c < 90000:
+			c += 1
+			if is_instance_valid(g) and not g.over:
+				if g.ph != last and g.ph == "lost": lost += 1
+				if g.ph == "swing" and last == "acc" and g.club == 7: putts += 1
+				last = g.ph
+				match g.ph:
+					"intro", "rest", "holed": g.tapped(Vector2.ZERO)
+					"aim":
+						if g.pt > .1: # lines it up by eye: allows for some of the wind and some of the slope
+							var tl := g._tilt(); var q := g._goal(); var d := g._flat(g.bp, q)
+							if g.club == 7: q -= Vector3(tl[0], 0, tl[1]) * (2.0 * d / .95) * .33 * randf_range(.4, 1.2)
+							else: q -= g.wind * .13 * pow(2.6 * d / 150.0, 2.0) * randf_range(.2, 1.2)
+							var v := q - g.bp; g.yaw = atan2(-v.x, -v.z) + randfn(0.0, .008); goalp = minf(g.need, 1.0) + randfn(0.0, sh) * 1.03; gz = randfn(0.0, sh) * 1.03; g.down("s")
+					"pow": if g.needle() >= goalp: g.down("s")
+					"acc": if g.needle() <= gz: g.down("s")
+				if g.ph == "swing" and g.hi == 5 and OS.has_environment("DBG"): print("LOG 6th: ", g.bp.round(), " ", g.lie, " ", Golf.CL[g.club][0], " ", snappedf(g.pw, .01), " need ", snappedf(g.need, .01), " shot ", g.str_)
+				g.tick(1.0 / 60.0)
+				if g.ph == "end": g._after()
+			if c % 60 == 0: await get_tree().process_frame
+		var r: Dictionary = res[0]; tot += r.strokes - r.par; won += int(r.up > 0); secs += c / 60.0; print("LOG ", r.card, " ", r.line, "  %.1f" % r.rate)
+	print("LOG level %d, thumb %.2f: %.1f over par, won %d of %d, %.0f seconds, %d lost balls, %d putts" % [lv, sh, tot / float(N), won, N, secs / N, lost, putts]); ok(true, "golfbal")
