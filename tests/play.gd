@@ -2699,7 +2699,7 @@ func t_loops() -> void: ## the join in each track, heard the way the game plays 
 		var most := 0.0; for i in range(1000, 80000): if absi(i - at) > 400: most = maxf(most, absf(a[i + 1].x - a[i].x))
 		var quiet := 0; var run_ := 0; for i in range(at - 2000, at + 2000): run_ = run_ + 1 if absf(a[i].x) < .00002 and absf(a[i].y) < .00002 else 0; quiet = maxi(quiet, run_)
 		ok(bd < 1.0, k + " comes back to the right place", bd); ok(absi(at - 44100) < 30, k + " with no gap", at - 44100); ok(jump <= most * 1.2 + .01, k + " with no click", [jump, most]); ok(quiet < 60, k + " with no hole in it", quiet)
-	ok(Au.room("costless") == "shop" and Au.room("vape") == "shop" and Au.room("casino") == "grand" and Au.room("pub") == "casino" and Au.room("library") == "" and Au.room("flat") == "", "the right music for the room", ["costless", "vape", "casino", "pub", "library", "flat"].map(func(k): return Au.room(k)))
+	ok(Au.room("costless") == "shop" and Au.room("vape") == "shop" and Au.room("casino") == "grand" and Au.room("pub") == "casino" and Au.room("library") == "study" and Au.room("arcade") == "arcade" and Au.room("cafe") == "eats" and Au.room("flat") == "", "the right music for the room", ["costless", "vape", "casino", "pub", "library", "flat"].map(func(k): return Au.room(k)))
 	Au.cur = ""; Au.music("day"); await wait(1.5); Au.music("casino"); await wait(.3); ok(Au.was.has("day"), "remembers its place"); Au.music("day"); await wait(.2); Au.music("")
 
 func t_hills() -> void: ## no street steeper than a real one, and no kinks

@@ -7,4 +7,4 @@ CC0 1.0 (public domain), no credit required, given gladly:
 Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0):
   Cauldron & Crown: card pictures are cut from icons by the Game-icons.net authors (Lorc, Delapouite and contributors), https://game-icons.net, changed with tools/games/lino.mjs
 
-Town and city music: "Promenade at Noon", "Saltwater Promenade", "Plaza at High Noon" and "Streetlight Pivot"; casino music: "Sunday at the Grand"; shop music: "Aisle Four Drift"; restaurant music: "Evening at the Quay"; all supplied by the game's owner.
+Town and city music: "Promenade at Noon", "Saltwater Promenade", "Plaza at High Noon" and "Streetlight Pivot"; casino music: "Sunday at the Grand"; shop music: "Aisle Four Drift"; restaurant music: "Evening at the Quay"; arcade music: "Midnight Cabinet"; library music: "Between the Stacks"; all supplied by the game's owner.
