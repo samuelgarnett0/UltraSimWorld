@@ -1471,3 +1471,17 @@ func s_bedfilm(w: World) -> void:
 	var cw: int = im[0].get_width() / 2; var ch: int = im[0].get_height() / 2; var cols := 4; var sheet := Image.create_empty(cw * cols, ch * ceili(n / float(cols)), false, Image.FORMAT_RGB8)
 	for i in n: im[i].convert(Image.FORMAT_RGB8); im[i].resize(cw, ch, Image.INTERPOLATE_LANCZOS); sheet.blit_rect(im[i], Rect2i(0, 0, cw, ch), Vector2i(i % cols * cw, i / cols * ch))
 	sheet.save_png("res://shots/film_%s_%s.png" % [q[1], q[4]])
+
+## The charger by the bed. KEY: bed,plugged,side metres,up metres
+func s_plug(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); w.start(false); w.place(w.town.places.flat.pos); G.s.min = 13.0 * 60.0; UI.hud.visible = false; await w.go_in("home", w.town.places.flat, 0, -2, false, false)
+	for e in G.s.furn["-2"]: if e[0].begins_with("bed"): e[0] = q[0]
+	G.s.batt = 43.0; G.s.plug = q[1] == "1"; await w.rebuild_home(); var p := {}; for e in w.inside.pts: if e.act == "charger": p = e
+	print("LOG at ", p); var t: Vector3 = World.IN + p.top; var o := Vector3(p.pos.x - p.top.x, 0, p.pos.z - p.top.z).normalized(); w.player.global_position = World.IN + Vector3(0, 0, 1.6); w.cam_over = [Transform3D(Basis(), t + o * float(q[2]) + Vector3(.3, float(q[3]), 0)).looking_at(t - Vector3(0, .12, 0), Vector3.UP), 46.0]; await get_tree().create_timer(1.6).timeout
+
+## Rain at the flats, under the canopy. KEY: how hard, x off, z off, looking yaw
+func s_porch(w: World) -> void:
+	var q := OS.get_environment("KEY").split(","); w.start(false); G.s.min = 13.0 * 60.0; UI.hud.visible = false; w.dn.rainy = float(q[0]); w.dn.wet = 1.0; w.weather_t = 999.0; var f: Dictionary = w.town.places.flat; w.place(f.pos + f.get("out", Vector3(0, 0, 1)) * .3); var o: Vector3 = f.get("out", Vector3(0, 0, 1)); var c: Vector3 = f.pos + o * float(q[1]) + o.cross(Vector3.UP) * float(q[2]) + Vector3(0, 1.9, 0)
+	if q.size() > 3: w.dn.rain.process_material.collision_mode = int(q[3])
+	if q.size() > 4: G.s.min = 23.0 * 60.0; w.dn.rain.fixed_fps = int(q[4])
+	w.cam_over = [Transform3D(Basis(), c).looking_at(f.pos + Vector3(0, 1.5, 0), Vector3.UP), 62.0]; await get_tree().create_timer(1.6).timeout; print("LOG ", f.pos, " ", o, " roof ", Weather.sheltered(w), " rain ", w.dn.rain.global_position, w.dn.rain.emitting, w.dn.rain.amount_ratio, " me ", w.player.global_position, " ", Au.dull.cutoff_hz)

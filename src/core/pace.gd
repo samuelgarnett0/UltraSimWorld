@@ -8,12 +8,13 @@ extends Node
 ## Behind a menu that covers the screen the town is not drawn at all, and the people in it hold still.
 const CAP := [1.15e6, 2.6e6, 4.6e6]                   # the most dots the 3D picture is drawn with, by graphics setting (the Fold's inner screen has 4.3 million)
 const FLOOR := [.42, .60, .80]                       # never drawn smaller than this much of the screen, each way
-const WARM := [[1.0, 120], [1.0, 60], [.90, 45], [.80, 30]] # by how warm the phone is: size of the picture, most pictures a second
+const WARM := [[1.0, 120], [1.0, 60], [.86, 45], [.72, 30]] # by how warm the phone is: size of the picture, most pictures a second
 const EASE := [[1.0, 1.0], [.72, 1.6], [.50, 2.2]]   # what goes first: how far shadows reach, how many dots a distant model may stray
+const SHED := [[0, 1.0], [0, 1.0], [1, .85], [2, .70]]  # and by the same: the least of EASE, and how many of the people and cars stay out
 const FPS := [30, 40, 60]                            # what each setting starts you on; 40 sits evenly on a 120 Hz screen
 const BUSY := [.50, .75, 1.0]                        # how many people and cars are about
 static var me: Pace
-static func busy() -> float: return BUSY[int(G.settings.quality)]
+static func busy() -> float: return BUSY[int(G.settings.quality)] * (float(SHED[me.warm][1]) if me and not me.trial else 1.0)
 var trim := 0         # how far along EASE
 var size := 1.0       # of the picture, each way, on top of the cap
 var slow := false     # as small as allowed and still late: fewer pictures
@@ -38,11 +39,12 @@ static func target() -> float: return 1000.0 / maxf(1.0, float(me._fps if me and
 
 ## Works out the drawing size again: after folding, unfolding, or a change of settings.
 func fit() -> void:
+	var e := maxi(trim, int(SHED[warm][0])) if not trial else trim
 	var q: int = G.settings.quality; var v := get_viewport(); var s := Vector2(DisplayServer.window_get_size()); if s.x < 8 or s.y < 8: return
 	var sc := clampf(snappedf(maxf(minf(1.0, sqrt(float(CAP[q]) / (s.x * s.y))) * float(WARM[warm][0]) * size, FLOOR[q]), .01), .30, 1.0)
 	if absf(v.scaling_3d_scale - sc) > .004: v.scaling_3d_scale = sc
-	v.mesh_lod_threshold = 1.4 * float(EASE[trim][1]) / sc # models may stray by a dot and a bit of the picture as drawn, not of the screen
-	if G.world and G.world.dn and G.world.dn.sun: G.world.dn.sun.directional_shadow_max_distance = float([24.0, 44.0, 72.0][q]) * float(EASE[trim][0])
+	v.mesh_lod_threshold = 1.4 * float(EASE[e][1]) / sc # models may stray by a dot and a bit of the picture as drawn, not of the screen
+	if G.world and G.world.dn and G.world.dn.sun: G.world.dn.sun.directional_shadow_max_distance = float([24.0, 44.0, 72.0][q]) * float(EASE[e][0])
 	if Vector2i(s) != size0: size0 = Vector2i(s); hold = 2.0; stable = 0.0; bad = 0.0; still = 0.0
 
 func fresh() -> void: trim = 0; size = 1.0; slow = false; worst = 0.0; again = 6.0; hold = 2.0; stable = 0.0; bad = 0.0; fit()

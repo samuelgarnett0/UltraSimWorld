@@ -62,9 +62,13 @@ static func dim() -> void:
 	var w: World = G.world; if w and w.inside and w.in_key == "home" and w.burgle.is_empty(): w.inside.mains(power())
 ## Called with every bit of time that goes by
 static func passed(hr: float) -> void:
-	if not asleep and not flat_out():
+	var plugged := bool(G.s.get("plug", false)); if plugged and G.world and (G.world.inside == null or G.world.in_key != "home"): G.s.plug = false; plugged = false
+	if plugged and power():
+		var b0 := batt(); charge(Charger.RATE * 60.0 * hr); use("electric", .01 * hr)
+		if b0 < 100.0 and batt() >= 100.0 and not asleep: G.say("Your phone's fully charged. It's by the bed.", UI.TEAL)
+	elif not asleep and not flat_out():
 		var was := batt(); G.s.batt = maxf(0.0, was - 100.0 / float(phone()[4]) * hr * (.42 if saver() else 1.0))
-		if was > 15.0 and batt() <= 15.0: G.say("Phone battery: 15%", UI.CORAL)
+		if was > 15.0 and batt() <= 15.0: G.say("Phone battery: 15%. There's a charger by your bed" if not homeless() else "Phone battery: 15%", UI.CORAL)
 		elif flat_out(): G.say("Your phone's died. No map until it's charged.", UI.CORAL); Au.play("no", .6)
 	if not homeless(): use("electric", .052 * hr); use("gas", (.060 if cold() else .028) * hr)
 static var asleep := false
@@ -72,7 +76,7 @@ static var asleep := false
 static func night() -> void:
 	if not power():
 		if batt() < 60.0: G.say("Nothing charged overnight. The electric's off.", UI.CORAL)
-	else: use("electric", .08); G.s.batt = 100.0; if G.s.inv.has("pbank"): G.s.pbank = 160.0
+	else: use("electric", .08); if G.s.inv.has("pbank"): G.s.pbank = 160.0
 static func top_up(what: String, cash_only := false) -> bool:
 	var k := "e" if what == "electric" else "g"; var u := util(); var i := await UI.menu("Top up the %s" % what, [5.0, 10.0, 20.0, 50.0].map(func(a): return {t = G.gbp(a), sub = "About %d days" % int(maxf(0.0, a + minf(0.0, u[k])) / (24.0 * (.052 if k == "e" else (.060 if cold() else .028)) + .25)), off = not G.can_pay(a)}), {hue = UI.TEAL, sub = "On the meter now: %s%s" % [G.gbp(u[k]), ". Emergency credit comes off first." if u[k] < 0 else ""]})
 	if i < 0: return false

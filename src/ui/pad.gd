@@ -221,9 +221,11 @@ func _draw() -> void:
 	if target_hp >= 0:
 		var nw := maxf(92.0, _w(UI.F_BOLD, target_name, 18)); w = nw + 208.0; var bx := s.x * .5 - w * .5; var ty := 40.0 if G.settings.get("compass", false) and not G.world.inside else 0.0; UI.bar(self, Rect2(bx, 24 + ty, w, 30), blk, 1, UI.ACID); _text(UI.F_BOLD, Vector2(bx + 14, 45 + ty), target_name, 18); draw_rect(Rect2(bx + nw + 28, 34 + ty, 156, 9), Color(1, 1, 1, .16)); draw_rect(Rect2(bx + nw + 28, 34 + ty, 156 * clampf(target_hp, 0, 1), 9), UI.CORAL)
 	if hint_t > 0:
-		w = _w(UI.F_BOLD, hint, 21); var a := minf(1, hint_t); var hy := s.y * .25
+		var hf := 21; w = _w(UI.F_BOLD, hint, hf)
+		while w > s.x - 120.0 and hf > 13: hf -= 1; w = _w(UI.F_BOLD, hint, hf)
+		var a := minf(1, hint_t); var hy := s.y * .25
 		if UI.toast_box.get_child_count() > 0: hy = maxf(hy, UI.toast_box.position.y + UI.toast_box.size.y + 34.0) # under whatever else is being said
-		UI.bar(self, Rect2((s.x - w) * .5 - 26, hy - 25, w + 60, 36), Color(0, 0, 0, .88 * a), 1, Color(UI.ACID, a)); _text(UI.F_BOLD, Vector2((s.x - w) * .5, hy), hint, 21, Color(UI.PAPER, a))
+		UI.bar(self, Rect2((s.x - w) * .5 - 26, hy - 25, w + 60, 36), Color(0, 0, 0, .88 * a), 1, Color(UI.ACID, a)); _text(UI.F_BOLD, Vector2((s.x - w) * .5, hy), hint, hf, Color(UI.PAPER, a))
 	# controls
 	if stick_id >= 0: draw_circle(stick_o, 70, Color(0, 0, 0, .22)); draw_arc(stick_o, 70, 0, TAU, 48, Color(UI.PAPER, .55), 2.5, true); draw_circle(stick_o + (stick_p - stick_o).limit_length(62), 29, Color(0, 0, 0, .60)); draw_arc(stick_o + (stick_p - stick_o).limit_length(62), 29, 0, TAU, 36, UI.PAPER, 2.5, true)
 	var keys := Gamepad.names(mode) if Gamepad.on else {}

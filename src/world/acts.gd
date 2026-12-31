@@ -167,6 +167,7 @@ func _do(act: String, d) -> void:
 		"meter": await Bills.open(true)
 		"topup": await topup()
 		"socket": await Bills.socket()
+		"charger": await Charger.use(w, d)
 		"roughsleep": await Bills.rough(w, "bench"); await Settle.up(w)
 		"boot": await w.boot.buy(d)
 		"bootsell": await w.boot.sell()
@@ -365,8 +366,10 @@ func sleep(item: String) -> void:
 	for f in w.inside.get("layout"): if DB.FURN.has(f[0]): cosy += DB.FURN[f[0]][5]
 	if not Bills.power() and Bills.cold(): cosy *= .4
 	if not Settle.on.is_empty() and Settle.on.get("kind", "") == "bed": await Settle.nod_off(w)
-	Bills.asleep = true; Bills.night(); await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); Bills.asleep = false; if i != 2 and Bills.power(): G.s.batt = 100.0
-	G.save(); UI.toast("%s   Mood: %s" % [G.clock(), G.mood_word()]); await evicted(); await Seaspray.warden(w, m); await Stays.woke(w, m)
+	var b0 := Bills.batt(); G.s.plug = Bills.power(); Bills.asleep = true
+	if i != 2: Bills.night()
+	await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); Bills.asleep = false; G.s.plug = false
+	G.save(); UI.toast("%s   Mood: %s   Phone: %s" % [G.clock(), G.mood_word(), Bills.charge_note() if Bills.batt() < 99.5 else ("full" if b0 > 99.0 else "charged")]); await evicted(); await Seaspray.warden(w, m); await Stays.woke(w, m)
 ## The morning the locks get changed
 func evicted() -> void:
 	if not Bills.homeless() or w.inside == null or w.in_key != "home" or w.in_home != -2: return

@@ -8,10 +8,11 @@ func _ready() -> void:
 	for n in ["Music", "Sfx"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), AudioEffectLowPassFilter.new()); AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0, false)
 	for k in ["tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "pluck", "aah", "clap", "claplet", "laugh", "titter", "groan", "cough", "step", "alarm", "horn", "crash", "chime", "whistle", "hiss", "cuffs", "gull", "flap", "coo", "moo", "baa", "bark", "purr", "hiss", "pant", "meow", "knock", "glass", "slide", "wood", "clang", "rattle", "clunk", "thud", "punt", "willow", "drive", "iron", "tap", "cup", "click", "coin", "ding", "drop", "cheer", "ooh"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
+	AudioServer.add_bus(); var rb := AudioServer.bus_count - 1; AudioServer.set_bus_name(rb, "Rain"); AudioServer.set_bus_send(rb, "Sfx"); dull = AudioEffectLowPassFilter.new(); dull.cutoff_hz = 16000.0; dull.resonance = .1; AudioServer.add_bus_effect(rb, dull) # loses its top as soon as there is something overhead
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Sfx"; add_child(p); pool.append(p)
 	ma = _mp("Music"); mb = _mp("Music")
-	for k in ["sea", "rain", "engine", "siren", "train", "crowd"]:
-		var p := _mp("Sfx"); var s: AudioStreamOggVorbis = load("res://assets/audio/l_%s.ogg" % k); s.loop = true; p.stream = s; p.volume_db = -80; loops[k] = p
+	for k in ["sea", "rain", "pour", "pane", "engine", "siren", "train", "crowd"]:
+		var p := _mp("Rain" if k in ["rain", "pour"] else "Sfx"); var s: AudioStreamOggVorbis = load("res://assets/audio/l_%s.ogg" % k); s.loop = true; p.stream = s; p.volume_db = -80; loops[k] = p
 	vol.call_deferred()
 func _mp(b: String) -> AudioStreamPlayer: var p := AudioStreamPlayer.new(); p.bus = b; add_child(p); return p
 func vol() -> void:
@@ -73,8 +74,17 @@ func scene(w: World) -> void: ## called every frame while the world is live
 		if lanes > 0.0 and not city: music("country"); return _rest(w)
 		music(("city_" if city else "") + ("night" if g.is_night() else "day"))
 	_rest(w)
+var dull: AudioEffectLowPassFilter; var roof := 0.0; var _look := 0.0
+## Rain: thin when it is light, a downpour under it when it is heavy, dull under a porch or a shelter, and on the glass and the roof from indoors or in a car
+func _wet(w: World, out: bool) -> void:
+	var r: float = w.dn.rainy; if r < .02: for k in ["rain", "pour", "pane"]: _loop(k, 0.0)
+	if r < .02: return
+	var dt := get_process_delta_time(); var car: bool = w.player.car != null or w.rides.on and w.rides.kind == "bus"; _look -= dt
+	if _look <= 0.0: _look = .3; roof = 1.0 if out and not car and Weather.sheltered(w) else 0.0
+	var cut := 480.0 if not out else (900.0 if car else lerpf(16000.0, 2200.0, roof)); dull.cutoff_hz = lerpf(dull.cutoff_hz, cut, minf(1.0, dt * 5.0)); var heavy := smoothstep(.62, 1.0, r); var open := .20 if not out else (.30 if car else lerpf(1.0, .62, roof))
+	_loop("rain", (.30 + .28 * r) * smoothstep(0.0, .4, r) * open); _loop("pour", heavy * .46 * open); _loop("pane", smoothstep(.1, .6, r) * (.10 + .16 * heavy) if not out else (smoothstep(.1, .6, r) * (.34 + .26 * heavy) if car else (roof * (.10 + .12 * heavy))), 1.0 if not car else .82)
 func _rest(w: World) -> void: ## everything that isn't music
-	var g := get_node("/root/G"); var out := w.inside == null; var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(30.0 - Town.seaward(p)) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
+	var g := get_node("/root/G"); var out := w.inside == null; var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(30.0 - Town.seaward(p)) / 120.0, 0, 1) * .5 if out else 0.0); _wet(w, out)
 	if loops.crowd.playing and not _lent("crowd"): loops.crowd.stop()
 	var c := w.player.car; if not _lent("engine"): _loop("engine", .34 + clampf(absf(c.speed) / 60.0, 0, .3) if c else 0.0, .55 + (fmod(absf(c.speed), 11.0) * .075 + absf(c.speed) * .018 if c else 0.0))
 	var near := 999.0

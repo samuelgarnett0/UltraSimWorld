@@ -32,6 +32,9 @@ static func tick(w: World, dt: float) -> void:
 	var to := door(w, p.global_position); if to == Vector3.INF: return
 	p.h.hold(""); p.h.position = Vector3.ZERO; Seat.off(p.h); p.away = to; p.state = "dash"; p.st = 0.0
 	if p.global_position.distance_to(w.player.global_position) < 12.0: p.bark(["That's me done.", "Typical.", "In! Everybody in!", "I've got washing out!", "It wasn't forecast."])
+static func sheltered(w: World) -> bool: ## the player, from a roof, a porch, a bridge or a bus stop
+	var p := w.player.global_position; if covered(w, p): return true
+	var q := PhysicsRayQueryParameters3D.create(p + Vector3(0, 1.9, 0), p + Vector3(0, 9.0, 0), 1, [w.player.get_rid()]); q.hit_from_inside = true; return not w.get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 static func covered(w: World, p: Vector3) -> bool: ## under something
 	return w.town.stops.any(func(s): return (s[0] as Vector3).distance_to(p) < 2.6)
 static func door(w: World, p: Vector3) -> Vector3: ## somewhere to go in, with nothing in the way

@@ -112,7 +112,7 @@ func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 		for s in 4: if R.k != "studio" or R.ext[s]: _side(i, R, s, wl)
 	if tier == 0 and who != -3: _carve()
 	robbing = burg; _boxes(); _things(burg); _hangings(night)
-	if not burg and own != -1: Hung.dress(self, own)
+	if not burg and own != -1: Hung.dress(self, own); Charger.near_bed(self)
 	if burg: _loot(tier)
 
 func _shop(k: String) -> void:

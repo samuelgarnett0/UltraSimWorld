@@ -55,10 +55,10 @@ const SIDE := {Rf = -90, Rq = -12, Rr = 0, Lf = -90, Lq = -12, Lr = 0}
 ## From his feet into bed. yaw0: which way he is facing to begin with; made: the covers are still up and have to be thrown back
 func get_in(yaw0: float, made: bool, shoes: bool) -> float:
 	var S := stand(); var hs := T + .062; var z := .10; var L := _lying(); var k := Seat.frame(h).basis.get_scale().y; var t := 0.0; var K := []; var up := .92 * k
-	var an := .088 * k; K.append([0.0, {hx = S, hy = up, hz = z + (.24 if made else .0), yaw = yaw0, lean = 0, roll = 0, curl = 0, twist = 0, nod = 0, turn = 0, tip = 0, rp = 0, lp = 0, ks = 0, Rw = 0, Lw = 0, Rg = 0, Lg = 0, cov = 0, q = 1.0 if made else .10}])
+	var an := .088 * k; K.append([0.0, {hx = S, hy = up, hz = z + (.14 if made else .0), yaw = yaw0, lean = 0, roll = 0, curl = 0, twist = 0, nod = 0, turn = 0, tip = 0, rp = 0, lp = 0, ks = 0, Rw = 0, Lw = 0, Rg = 0, Lg = 0, cov = 0, q = 1.0 if made else .10}])
 	if made: # facing the foot of the bed, he takes hold of the edge by the pillow and sweeps it away down the bed
 		K.append([.30, {hy = up - .05, yaw = 14, lean = -14, curl = 24, nod = 14, turn = 26, Lw = .7, Lg = 1, Lx = E - .16, Ly = T + .06, Lz = .46, Lf = 10, Lq = -30, Lr = 0, q = 1.0}])
-		K.append([.50, {hy = up - .13, yaw = 12, lean = -30, curl = 40, nod = 12, turn = 24, Lw = 1, Lg = 1, q = .97, hz = z + .20}])
+		K.append([.50, {hy = up - .13, yaw = 12, lean = -30, curl = 40, nod = 12, turn = 24, Lw = 1, Lg = 1, q = .97, hz = z + .12}])
 		K.append([1.02, {hy = up - .10, yaw = -4, lean = -34, curl = 34, nod = 8, turn = 14, Lw = 1, Lg = 1, q = .20, hz = z + .02}])
 		K.append([1.20, {hy = up - .03, yaw = -22, lean = -12, curl = 14, nod = 8, turn = 8, Lw = .25, Lg = .6, q = .06}]); t = 1.02
 	# the turn and the sitting down are one thing: his feet come round under him while his weight goes back and a hand feels for the mattress
@@ -68,7 +68,7 @@ func get_in(yaw0: float, made: bool, shoes: bool) -> float:
 	K.append([t + 1.16, {hy = hs + .012, lean = -8, curl = 17}]); K.append([t + 1.30, {hx = E - .19, hy = hs, lean = -7, curl = 16, nod = -4, turn = 0}])
 	if T < .35: K.append([t + .66, {Rw = .2, Lw = .2}]); K.append([t + .98, {Rx = E + .12, Ry = .47, Rz = z + .13, Rf = -84, Rq = -34, Rr = 10, Lx = E + .12, Ly = .47, Lz = z - .12, Lf = -96, Lq = -34, Lr = 10, Rw = .9, Lw = .9}])
 	# feet: planted where he stands, one at a time through the turn
-	var hx0 := S; var fz := z + (.24 if made else 0.0); var y0 := deg_to_rad(yaw0); var r0 := Basis(Vector3.UP, y0) * Vector3(.095, 0, .012); K.append([0.0, {rx = hx0 + r0.x, ry = an, rz = fz + r0.z, rw = yaw0 - 8, lx = hx0 - r0.x, ly = an, lz = fz - r0.z, lw = yaw0 + 8}])
+	var hx0 := S; var fz := z + (.14 if made else 0.0); var y0 := deg_to_rad(yaw0); var r0 := Basis(Vector3.UP, y0) * Vector3(.095, 0, .012); K.append([0.0, {rx = hx0 + r0.x, ry = an, rz = fz + r0.z, rw = yaw0 - 8, lx = hx0 - r0.x, ly = an, lz = fz - r0.z, lw = yaw0 + 8}])
 	if made: K.append([.95, {rx = hx0 + r0.x, ry = an, rz = fz + r0.z, rw = yaw0 - 8, lx = hx0 - r0.x, ly = an, lz = fz - r0.z, lw = yaw0 + 8}])
 	K.append([t + .04, {rx = hx0 + r0.x, ry = an, rz = fz + r0.z, rw = yaw0 - 8}]); K.append([t + .18, {ry = an + .055, rp = -14}]); K.append([t + .33, {rx = S + .01, ry = an, rz = z + .115, rw = -98, rp = 0}])
 	K.append([t + .26, {lx = hx0 - r0.x, ly = an, lz = fz - r0.z, lw = yaw0 + 8}]); K.append([t + .40, {ly = an + .055, lp = -14}]); K.append([t + .54, {lx = S + .01, ly = an, lz = z - .105, lw = -82, lp = 0}])

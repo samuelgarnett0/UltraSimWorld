@@ -2931,10 +2931,18 @@ func t_rota() -> void:
 	G.s.job.off = 7; ok(Career.shift_note() == "Day off. Next shift Tuesday at 9:00", "a day booked off", Career.shift_note()); G.s.job = {id = "", rank = 0, perf = 0.0, worked = -1, missed = 0}; ok(Career.shift_note() == "No job to get up for", "no job", Career.shift_note())
 	for k in ["lobby", "hospital", "library", "costless", "cafe"]: print("LOG ", k, " ", w.aim.whom(k, w)); ok((w.aim.whom(k, w) == "Customer") == (k in ["costless", "cafe"]), "only shops have customers", k)
 
-func t_bones() -> void:
-	for sx in 2:
-		if sx: G.become(1); w.player.dress()
-		w.start(false); await get_tree().process_frame; var h: Human = w.player.h; var F := Seat.frame(h); print("LOG sex ", sx, " frame ", F, " hs ", h.scale)
-		for i in h.skel.get_bone_count(): print("LOG b ", i, " ", h.skel.get_bone_name(i), " par ", h.skel.get_bone_parent(i), " ", h.skel.get_bone_global_rest(i).origin.snappedf(.001), " B ", h.skel.get_bone_global_rest(i).basis.get_euler().snappedf(.01))
-		print("LOG kids ", h.skel.get_children())
-	ok(true, "x")
+## The charger by the bed: there in every home of his, reachable, charges while he waits, naps and sleeps, says so, and not without electric
+func t_charger() -> void:
+	await street(); var miss := []
+	for tier in [0, 1, 2, 3, 4]: for i in 3:
+		await w.go_in("home", w.town.places.flat, tier, -2, false, false); break
+	await w.go_home(true); await wait(.3); var q := []; for p in w.inside.pts: if p.act == "charger": q.append(p)
+	ok(q.size() == 1, "one by the bed", w.inside.layout); if q.is_empty(): return
+	var P: Player = w.player; ok(w.inside.plan.can_stand(Vector2(q[0].pos.x, q[0].pos.z)) or Vector2(q[0].pos.x, q[0].pos.z).length() < 9.0, "somewhere to stand"); P.global_position = World.IN + q[0].pos + Vector3(0, .02, 0)
+	G.s.util.e = 9.0 if G.s.has("util") else 9.0; Bills.util().e = 9.0; G.s.batt = 20.0; await act("charger", q[0], [0]); ok(G.s.plug == true, "left on charge"); await wait(.2); ok("ON CHARGE" in q[0].label, "and it says so", q[0].label)
+	G.advance(30.0); ok(absf(G.s.batt - 65.0) < 2.0, "half an hour puts on 45", G.s.batt); await act("charger", q[0], [2]); ok(G.s.batt > 99.9 and not G.s.plug, "waits until it is full", G.s.batt)
+	G.s.batt = 5.0; var t0: float = G.s.min; await act("charger", q[0], [1]); ok(absf(G.s.min - t0 - 60.0) < 3.0 and G.s.batt > 90.0, "or an hour", [G.s.min - t0, G.s.batt]); await act("charger", q[0], [3]); ok(not G.s.plug, "off again")
+	G.s.batt = 5.0; await w.acts._do("sleep:bed_mat", null); await act("dosleep", null, [2]); ok(G.s.batt > 95.0 and not G.s.plug, "a nap charges it", G.s.batt)
+	G.s.batt = 5.0; await w.acts._do("sleep:bed_mat", null); await act("dosleep", null, [0]); ok(G.s.batt > 99.9, "so does a night", G.s.batt)
+	G.s.batt = 30.0; Bills.util().e = -9.0; await act("charger", q[0]); ok(not G.s.get("plug", false) and G.s.batt <= 30.0, "nothing without electric"); G.s.batt = 30.0; await w.acts._do("sleep:bed_mat", null); await act("dosleep", null, [2]); ok(G.s.batt <= 30.0, "nor asleep", G.s.batt)
+	Bills.util().e = 9.0; await act("charger", q[0], [0]); await w.go_out(); G.advance(10.0); ok(not G.s.plug, "goes out with him")

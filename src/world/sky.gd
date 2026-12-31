@@ -7,7 +7,7 @@ var we: WorldEnvironment
 var env: Environment
 var sm: ShaderMaterial
 var omnis := []
-var rain: GPUParticles3D
+var rain: GPUParticles3D; var roofs: GPUParticlesCollisionHeightField3D # what is overhead, looked at again every few steps, so nothing falls through a porch
 var ink: MeshInstance3D # pen lines, drawn over the picture
 var wet := 0.0
 var rainy := 0.0
@@ -45,8 +45,8 @@ func _ready() -> void:
 	var pm := ParticleProcessMaterial.new(); pm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_BOX; pm.emission_box_extents = Vector3(13, .5, 13); pm.direction = Vector3(.12, -1, 0); pm.spread = 1.0; pm.initial_velocity_min = 17; pm.initial_velocity_max = 21; pm.gravity = Vector3.ZERO
 	rain.process_material = pm
 	var q := QuadMesh.new(); q.size = Vector2(.018, .85); var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(.8, .9, 1, .42); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mt.billboard_mode = BaseMaterial3D.BILLBOARD_FIXED_Y; q.material = mt
-	ink = MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; var ih := ShaderMaterial.new(); ih.shader = Mats.shader("ink_hair"); ih.render_priority = 100; im.next_pass = ih; var ik := ShaderMaterial.new(); ik.shader = Mats.shader("ink_skin"); ik.render_priority = 100; ih.next_pass = ik; ink.material_override = im; ink.extra_cull_margin = 16000.0; ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ink)
-	rain.draw_pass_1 = q; rain.emitting = false; rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(rain)
+	ink = MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var im := ShaderMaterial.new(); im.shader = Mats.shader("ink"); im.render_priority = 100; var ih := ShaderMaterial.new(); ih.shader = Mats.shader("ink_hair"); ih.render_priority = 100; im.next_pass = ih; var ik := ShaderMaterial.new(); ik.shader = Mats.shader("ink_skin"); ik.render_priority = 100; ih.next_pass = ik; ink.material_override = im; ink.extra_cull_margin = 16000.0; ink.layers = 1 << 19; ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(ink)
+	rain.draw_pass_1 = q; rain.emitting = false; rain.fixed_fps = 30; rain.collision_base_size = .02; pm.collision_mode = ParticleProcessMaterial.COLLISION_HIDE_ON_CONTACT; roofs = GPUParticlesCollisionHeightField3D.new(); roofs.size = Vector3(36, 40, 36); roofs.resolution = GPUParticlesCollisionHeightField3D.RESOLUTION_256; roofs.update_mode = GPUParticlesCollisionHeightField3D.UPDATE_MODE_WHEN_MOVED; roofs.heightfield_mask = 1; roofs.visible = false; add_child(roofs); rain.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(rain)
 
 ## The colour grade (tools/art/grade.py): day, dusk, night, rain and indoors, mixed on another thread whenever the mix has moved on.
 const CUBE := 17
@@ -118,9 +118,13 @@ func apply(hour: float, focus: Vector3, full := true) -> void:
 	if full: var sm2 := Mats.named("sea"); sm2.set_shader_parameter("tint", mx.call(2).lerp(mx.call(3), .3) * .75); sm2.set_shader_parameter("tint_amt", smoothstep(.0, .35, night) * (1.0 - smoothstep(.7, 1.0, night)) * .6)
 	RenderingServer.global_shader_parameter_set("night", night)
 	RenderingServer.global_shader_parameter_set("wet", 0.0 if indoor else wet)
-	rain.emitting = rainy > .35 and not indoor; rain.global_position = focus + Vector3(0, 9, 0)
+	rain.emitting = rainy > .35 and not indoor; rain.amount_ratio = lerpf(.35, 1.0, smoothstep(.45, 1.0, rainy)); roofs.visible = rain.emitting
+	if rain.emitting: _roofs(focus)
+	rain.global_position = focus + Vector3(0, 9, 0)
 	_omnis(focus, night if not indoor else 0.0)
 
+func _roofs(f: Vector3) -> void:
+	var at := Vector3(snappedf(f.x, 5.0), snappedf(f.y, 4.0), snappedf(f.z, 5.0)); if at != roofs.global_position: roofs.global_position = at
 func _omnis(p: Vector3, night: float) -> void:
 	if not town: return
 	if night < .2:

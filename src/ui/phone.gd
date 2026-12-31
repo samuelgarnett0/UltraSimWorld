@@ -4,6 +4,7 @@ extends RefCounted
 const STORE := [["swap", "SWAPSHOP", "Second-hand anything. Cheaper than the paper, less careful"], ["home", "HOMEFINDER", "Your properties, rent and tenants"], ["kip", "KIPSTER", "Somebody's spare room for the night, wherever you've ended up"], ["biz", "TILLROLL", "Run a business from your pocket"], ["two", "TWO'S COMPANY", "Meet somebody. Properly, in a place, at a time"], ["gigs", "SIDE GIG", "Freelance work by the hour"], ["bus", "GULL LINE", "When the next bus is, from wherever you are"], ["shift", "SHIFTWORK", "Jobs going, and shifts to cover today"], ["ball", "FULL TIME", "Football, rugby, cricket and eSports: scores and tables"], ["wall", "WALLFLOWER", "Sell your paintings to people with bare walls"]]
 static func open(a: Acts) -> void:
 	var w := a.w
+	Charger.unplug(true)
 	if Bills.flat_out(): await dead(w); return
 	var h := await Handset.open(w)
 	while true:
