@@ -151,7 +151,7 @@ static var _low_skin: Skin
 var lows: Array[ShaderMaterial] = [] # what she wears below, and the bare skin of her legs, which has the softer pen of the face and hands
 var low: MeshInstance3D; var lift := 0.0; var _lift := 0.0; static var _lows := {}
 func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
-	var a: Array = Look.FIT.trousers[int(ft.get("trousers", 0)) % Look.FIT.trousers.size()]; var b: Array = Look.FIT.trainers[int(ft.get("trainers", 0)) % Look.FIT.trainers.size()]; var L: Dictionary = a[4] if a.size() > 4 else {}; var S: Dictionary = b[4] if b.size() > 4 else {}
+	var a: Array = Look.FIT.trousers[int(ft.get("trousers", 0)) % Look.FIT.trousers.size()]; var b: Array = Look.FIT.trainers[int(ft.get("trainers", 0)) % Look.FIT.trainers.size()]; var L: Dictionary = a[4] if a.size() > 4 else {}; var S: Dictionary = b[4] if b.size() > 4 else {}; if look.has("strip") and not L.is_empty(): L = L.merged({sock = [look.strip.s, look.strip.b]}, true); cs[4] = Color(look.strip.c)
 	lift = 0.0 if S.is_empty() else {court = .056, heelboots = .046, strappy = .050}.get(S.shoes, 0.0)
 	if L.is_empty() and S.is_empty():
 		if low: low.visible = false
@@ -173,7 +173,7 @@ func _lower(ft: Dictionary, pt: Array, cs: Array) -> void:
 func _topped() -> bool: return Look.FIT.jacket[int(look.get("fit", {}).get("jacket", 0)) % Look.FIT.jacket.size()].size() > 4 # nothing with a pocket in it for that hand
 var ups: Array[ShaderMaterial] = []; var up: MeshInstance3D; static var _upm := {}
 func _upper(ft: Dictionary, pt: Array) -> void:
-	var a: Array = Look.FIT.jacket[int(ft.get("jacket", 0)) % Look.FIT.jacket.size()]; var T: Dictionary = a[4] if a.size() > 4 else {}
+	var a: Array = Look.FIT.jacket[int(ft.get("jacket", 0)) % Look.FIT.jacket.size()]; var T: Dictionary = a[4] if a.size() > 4 else {}; if look.has("strip") and not T.is_empty(): T = T.merged({a = look.strip.a, b = look.strip.b, print = [look.strip.get("pat", 0), look.strip.get("size", 14.0), look.strip.b]}, true) # playing for somebody
 	if T.is_empty():
 		if up: up.visible = false
 		return
@@ -184,7 +184,7 @@ func _upper(ft: Dictionary, pt: Array) -> void:
 	up.mesh = _upm[key]; for i in up.mesh.get_surface_count(): up.set_surface_override_material(i, ups[i])
 	up.skin = People.skin(sex, Vector4(1, .96, 1.02, .98) if sex == 1 else Vector4.ONE); up.visible = true
 	var c := Color(T.a); var d := Color(T.b); var skin := Color(SKIN_LEG if sex == 1 else "efd4b8"); var pr: Array = T.get("print", [0, 1.0, "ffffff"])
-	for m: ShaderMaterial in ups: m.set_shader_parameter("pal", PackedColorArray([c, d, Color("f1ece0"), Color("20202e"), Color("a9afbd"), c, c, d, c, skin, skin, Color("cfe6f2")])); m.set_shader_parameter("top_pat", Vector2(pr[0], pr[1])); m.set_shader_parameter("top_print", Color(pr[2]))
+	for m: ShaderMaterial in ups: m.set_shader_parameter("pal", PackedColorArray([c, d, Color("f1ece0"), Color("20202e"), Color("a9afbd"), c, c, d, c, skin, skin, Color("cfe6f2")])); m.set_shader_parameter("top_pat", Vector2(pr[0], pr[1])); m.set_shader_parameter("top_print", Color(pr[2])); m.set_shader_parameter("num", float(look.strip.get("num", 100)) if look.has("strip") else 0.0); m.set_shader_parameter("num_col", Color(look.strip.get("ink", "f6f6f2")) if look.has("strip") else null)
 const SKIN_LEG := "f3cfae"
 
 ## Which drawing of his face: 0 the first, 1 the one from the four-view polish picture (tools/art/hero/face_b.py).

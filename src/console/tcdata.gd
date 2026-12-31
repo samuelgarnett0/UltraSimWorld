@@ -18,7 +18,9 @@ static func person(r: RandomNumberGenerator, ro: String, q: float, used := {}) -
 	var a := []; for i in 5: a.append(roundf(v.call(i)))
 	return {id = "%s%d" % [nm, r.randi() % 9999], nm = nm, fn = FIRST[r.randi() % FIRST.size()], role = ro, num = 1, pac = a[0], pas = a[1], sho = a[2], dri = a[3], def = a[4], kee = roundf(clampf(q + r.randf_range(-3, 3), 20, 97)) if ro == "k" else 12.0, q = roundf(q)}
 static func worth(e: Dictionary) -> int: return int(pow(maxf(1.0, float(e.q) - 48.0), 2.1) * .9 / 10.0) * 10 + 60
-static func col(id: String, i := 0) -> Color: return Color(CLUBS[id][3][i])
-static func kit(id: String, away := false, keep := 0) -> Dictionary: var k: Array = CLUBS[id][4 if away else 3]; return {a = k[0], b = k[1], c = k[2], s = k[3], pat = k[4], size = {2: 15.0, 3: 26.0}.get(int(k[4]), 14.0), k = KEEP[keep]}
+static var extra := {} # sides that only exist for the match being played
+static func _of(id: String) -> Array: return extra[id] if extra.has(id) else CLUBS[id]
+static func col(id: String, i := 0) -> Color: return Color(_of(id)[3][i])
+static func kit(id: String, away := false, keep := 0) -> Dictionary: var k: Array = _of(id)[4 if away else 3]; return {a = k[0], b = k[1], c = k[2], s = k[3], pat = k[4], size = {2: 15.0, 3: 26.0}.get(int(k[4]), 14.0), k = KEEP[keep]}
 static func clash(a: Dictionary, b: Dictionary) -> bool: var x := Color(a.a); var y := Color(b.a); return Vector3(x.r - y.r, x.g - y.g, x.b - y.b).length() < .42
 static func ids() -> Array: return CLUBS.keys().map(func(k): return str(k))

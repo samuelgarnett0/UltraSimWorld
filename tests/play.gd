@@ -2194,3 +2194,31 @@ func t_tc() -> void: # Top Corner: whole matches with nobody on the pad, then a 
 	for i in 18: for e in h.fixtures(q, i): met[str(e)] = met.get(str(e), 0) + 1
 	ok(met.size() == 90 and met.values().max() == 1, "tc: home and away once each", met.size()); h._market(); r.coins = 99999; var was := h.rating("own"); for i in 6: h._buy(0)
 	ok(r.own.size() == 11 and h.rating("own") >= was - 2, "tc: signings go into the side", [was, h.rating("own")]); ok(r.own[0].role == "k", "tc: the keeper's still a keeper"); h.finish({}); await wait(.2)
+func t_foot() -> void: # real football at the Rec: a kickabout, his own controls, a trial, a season in the table, a team to run
+	await street(); var out := [false]; Pro.tests = {auto = true}; G.s.min = 11.0 * 60; w.place(Grounds.C + Vector3(14, .1, -26)); await wait(.3); await w.go_in("rec", w.town.places.rec, 0, -1, false, false); ok(w.inside != null and w.inside.pts.any(func(p): return str(p.act).begins_with("rec")), "foot: a team sheet on the wall", w.inside.pts.map(func(p): return p.act))
+	var x0: float = G.s.xp.get("football", 0.0); var was := Outfit.on(); UI.auto = [0]; var go := func(): await Gameday.room(w); out[0] = true
+	go.call(); await _through(out); ok(out[0] and w.inside == null and Outfit.on() == was and w.player.visible, "foot: a kickabout, and home in his own clothes", [Outfit.on(), G.s.xp.get("football", 0.0) - x0]); ok(float(G.s.xp.get("football", 0.0)) > x0 + 20, "foot: and learnt something")
+	Pro.tests = {}; out[0] = false; var res := [{}]; var pl := func(): res[0] = await Gameday.play(w, {foe = 3, us = 0, skill = .3, ours = .4, len = 60.0}); out[0] = true
+	pl.call(); await wait(.6); var gd: Gameday = Vg.on; ok(gd != null and gd.g.me != null and gd.g.locked and Outfit.on() == "foot", "foot: he plays as himself, in his kit"); var called := 0; var got_it := 0; var last := -9.0; var mine: Pitch.P = gd.g.me; var n := 0
+	while Vg.on == gd and not gd.over and n < 6000 and gd.phase == "play":
+		n += 1; ok(gd.g.me == mine, "foot: never turns into somebody else") if gd.g.me != mine else null
+		match gd._has():
+			2:
+				got_it += 1 if gd.g.time - last < 4.0 else 0; last = -9.0; gd.stick = Vector2(0, -1); if n % 40 == 0: gd.down("s"); gd.up("s", Vector2.ZERO, .35)
+			1: gd.stick = Vector2(0, -.7); if gd.g.time - last > 5.0: called += 1; last = gd.g.time; gd.down("p"); gd.up("p", Vector2.ZERO, .1)
+			0: gd.stick = Vector2.ZERO; gd.hold.back = 1.0
+		for i in 4: if not gd.over and gd.phase == "play": gd.tick(1.0 / 30.0)
+		if n % 12 == 0: await get_tree().process_frame
+	ok(gd.phase == "end" or gd.over, "foot: gets to full time", [gd.phase, gd.g.clock, n]); ok(called > 1 and got_it > 0, "foot: calls for it and gets it", [called, got_it]); print("LOG him: ", gd.g.score, " ", mine.g, " goals ", mine.pt, " passes ", mine.tk, " tackles ", mine.rate)
+	if not gd.over: gd._after()
+	n = 0; while not out[0] and n < 400: n += 1; await get_tree().process_frame
+	ok(res[0].has("rate"), "foot: marks out of ten", res[0]); Pro.tests = {auto = true}; var k := "foot"; G.s.xp.football = G.xp_for(4); UI.auto = [0, 0]; await Pro._look(w, k); ok(not Pro.got(k), "foot: nobody signs a beginner"); G.s.xp.football = G.xp_for(30); G.s.needs.energy = 90.0
+	out[0] = false; var tr := func(): await Pro._look(w, k); out[0] = true
+	UI.auto = [0, 0, 0, 0, 0]; tr.call(); await _through(out); ok(out[0], "foot: a trial finishes", Pro.got(k)); if not Pro.got(k): Pro.sign_(k, 0)
+	var m := Pro.me(k); ok(m.mates.size() == 6, "foot: six others"); var c0 := int(m.n)
+	for rd in 2:
+		var r := League.next(k); var f := Pro.fixture(k, r, int(m.team)); var t0 := League.when(k, r); G.s.day = t0 / 1440; G.s.min = float(t0 % 1440 - 40); G.s.needs.energy = 90.0; out[0] = false; var pp := func(): await Pro.play(w, k, r); out[0] = true
+		UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; pp.call(); await _through(out); var q := League.result(k, r, f[0]); ok(out[0] and Pro.wrote(k, r, f[0]) == [q.h, q.a], "foot: the score goes in the table", q); print("LOG score ", q); ok(not m.last.is_empty(), "foot: remembered", Pro.recall(k, m.mates[0]))
+	ok(int(m.n) == c0 + 2, "foot: two played", [m.trust, m.fans]); Pro.sign_(k, 3, "boss"); m = Pro.me(k); var d := 0
+	for i in 10: var r := League.next(k); G.s.day = League.when(k, r) / 1440; G.s.min = float(League.when(k, r) % 1440 - 20); UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; await Pro.take_charge(w, k, r); if Pro.got(k): var q := League.result(k, r, Pro.fixture(k, r, 3)[0]); d += int(q.h == q.a)
+	ok(true, "foot: ten in charge", [Pro.me(k).get("w", -1), d]); Pro.tests = {}

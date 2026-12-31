@@ -771,13 +771,15 @@ func _junk(t: MK, p: Vector3) -> void:
 		2: t.box(p + Vector3(0, .42, 0), Vector3(.6, .85, .6), Color("e9e4d2"))
 
 func _tree(t: MK, p: Vector3, s := 1.0) -> void:
-	var gp := t.xf * p; trees.append(gp)
+	var gp := t.xf * p; var bare := Grounds.PITCH.has_point(Vector2(gp.x, gp.z)); if not bare: trees.append(gp) # nothing grows on the football pitch
 	var g := Color(["3f8a50", "57994a", "2f7550", "7aa845"][rng.randi() % 4])
 	var nm: String = ["tree_a", "tree_a", "tree_b", "tree_d"][["3f8a50", "57994a", "2f7550", "7aa845"].find(g.to_html(false))]
 	if nm == "tree_a" and r2.randf() < .22: nm = "tree_c"
 	var pk := absi(hash(Vector2i(roundi(gp.x * 3.0), roundi(gp.z * 3.0)))) % 100 # a pine here, a poplar there, more pines the nearer the sea
 	if pk < (30 if gp.x > 60.0 else 12): nm = "tree_e"
 	elif pk > 88: nm = "tree_f"
+	if bare: for i in 3: r2.randf()
+	if bare: return
 	kit.put(nm, Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * s * r2.randf_range(.92, 1.08)), gp), Color.WHITE, r2.randf())
 	shade(Transform3D.IDENTITY, gp + Vector3(0, .02, 0), 2.6 * s, 2.6 * s, .8, true)
 

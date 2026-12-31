@@ -56,7 +56,7 @@ static func outline() -> PackedVector2Array:
 # ------------------------------------------------------------ building it
 static func lay(T: Town) -> void: ## after the rest, so nothing in Weymouth moves
 	var s0 := T.rng.state; var s1 := T.r2.state; T.rng.seed = 5151; T.r2.seed = 6262
-	_ways(T); _ground(T); _causeway(T); _cliffs(T); _village(T); _castle(T); _prison(T); _quarry(T); _bill(T); _motors(T); _outline(T); _park(T)
+	_ways(T); _ground(T); _causeway(T); _cliffs(T); _village(T); _castle(T); _prison(T); _quarry(T); _bill(T); _motors(T); _outline(T); _park(T); Grounds.lay(T)
 	T.rng.state = s0; T.r2.state = s1
 static func pts() -> Array: ## the causeway, a node every so often
 	var o := [Vector3(0, 0, 320), Vector3(0, 0, 398)]; var z := 414.0; while z < 632.0: o.append(Vector3(cw(z), 0, z)); z += 16.0

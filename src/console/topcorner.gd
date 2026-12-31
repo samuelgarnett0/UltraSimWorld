@@ -58,9 +58,11 @@ func down(id: String) -> void:
 			"t", "sw": g.switch_(); snd("ui", 1.3, -10.0)
 	if id == "sk": g.cmd("skill")
 	if g.phase == "pens" and g.pens.st == "aim" and g.pens.by.side != 0: g.pens.dive = stick.y
+func turn_(v: Vector2) -> Vector2: return v # which way is up, if the camera moves about
+func foot_() -> String: return "+%d coins%s" % [res.coins, "  and the cup" if res.has("cup") else ("  You finish %d%s" % [res.season, ["st", "nd", "rd"][res.season - 1] if res.season < 4 else "th"] if res.has("season") else "")]
 func up(id: String, drag_: Vector2, secs: float) -> void:
 	if phase != "play": return
-	var aim := drag_ if drag_.length() > .3 else Vector2.ZERO; if joyed: aim = Vector2.ZERO
+	var aim := turn_(drag_) if drag_.length() > .3 else Vector2.ZERO; if joyed: aim = Vector2.ZERO
 	if id in ["s", "l"] and hold.has(id): g.cmd("shoot" if id == "s" else "lob", clampf(secs / .85, .12, 1.0), aim); hold.erase(id); return
 	if att and id == "p": g.cmd("pass", clampf(secs / .8, .2, 1), aim)
 	if att and id == "t": g.cmd("thru", clampf(secs / .8, .2, 1), aim)
@@ -84,7 +86,7 @@ func tick(d: float) -> void:
 		if st.play < 0.0: goal_t = 0.0; g.pt = 9.0
 		return
 	var s := stick; if s.length() > 1.0: s = s.normalized()
-	g.ctl.stick = s; g.ctl.sprint = held.has("run"); g.ctl.press = not att and held.has("p"); if g.phase == "pens" and g.pens.st in ["aim", "run"] and g.pens.by != null and g.pens.by.side != 0 and s.length() > .4: g.pens.dive = s.y
+	g.ctl.stick = turn_(s); g.ctl.sprint = held.has("run"); g.ctl.press = not att and held.has("p"); if g.phase == "pens" and g.pens.st in ["aim", "run"] and g.pens.by != null and g.pens.by.side != 0 and s.length() > .4: g.pens.dive = s.y
 	acc += minf(d, .1); while acc >= 1.0 / 60.0: acc -= 1.0 / 60.0; g.tick(1.0 / 60.0); g.mind_me()
 	for e in g.ev: _heard(e)
 	g.ev.clear(); if goal_t > 0.0: goal_t += d; if goal_t > 2.8 and st.play < 0.0 and st.bodies and not o.get("auto", false): st.again(4.9, 1.5); replay = 9.0; g.pt = 0.0
@@ -248,4 +250,4 @@ func _full(c: Control) -> void:
 	var tot := maxf(1.0, g.poss[0] + g.poss[1]); var ps := [0, 0]; for p: Pitch.P in g.all: ps[p.side] += p.pc
 	var rows := [["Possession", "%d%%" % int(g.poss[0] / tot * 100), "%d%%" % int(g.poss[1] / tot * 100), g.poss[0] / tot], ["Shots", g.stat[0].sh, g.stat[1].sh], ["On target", g.stat[0].on, g.stat[1].on], ["Passes", ps[0], ps[1]], ["Corners", g.stat[0].cor, g.stat[1].cor], ["Fouls", g.stat[0].foul, g.stat[1].foul]]
 	for i in rows.size(): var q: Array = rows[i]; var yy := y + 212 * k + i * 32 * k; var f: float = q[3] if q.size() > 3 else (float(q[1]) / maxf(1.0, float(q[1]) + float(q[2])) if q[1] + q[2] > 0 else .5); tx(c, Vector2(mid, yy), q[0], 16, Color("a9b8d4"), 1, UI.F_BOLD, 0); tx(c, Vector2(mid - 210 * k, yy), str(q[1]), 20, Color.WHITE, 2); tx(c, Vector2(mid + 210 * k, yy), str(q[2]), 20, Color.WHITE, 0); c.draw_rect(Rect2(mid - 200 * k, yy + 6 * k, 400 * k * f - 2, 5 * k), Color(kits[0].a)); c.draw_rect(Rect2(mid - 200 * k + 400 * k * f + 2, yy + 6 * k, 400 * k * (1 - f) - 2, 5 * k), Color(kits[1].a))
-	tx(c, Vector2(mid, y + 418 * k), "Best on the pitch: %s, %.1f" % [res.best.nm, res.best.rate], 19, Color("ffd34d"), 1, UI.F_BOLD); tx(c, Vector2(mid, y + 442 * k), "+%d coins%s" % [res.coins, "  and the cup" if res.has("cup") else ("  You finish %d%s" % [res.season, ["st", "nd", "rd"][res.season - 1] if res.season < 4 else "th"] if res.has("season") else "")], 18, UI.ACID, 1, UI.F_BOLD); ib(c, Rect2(mid - 120 * k, minf(y + 458 * k, size.y - 66 * k), 240 * k, 56 * k), "DONE", _after, Color("2f7a4f"), "", false, 26)
+	tx(c, Vector2(mid, y + 418 * k), "Best on the pitch: %s, %.1f" % [res.best.nm, res.best.rate], 19, Color("ffd34d"), 1, UI.F_BOLD); tx(c, Vector2(mid, y + 442 * k), foot_(), 18, UI.ACID, 1, UI.F_BOLD); ib(c, Rect2(mid - 120 * k, minf(y + 458 * k, size.y - 66 * k), 240 * k, 56 * k), "DONE", _after, Color("2f7a4f"), "", false, 26)

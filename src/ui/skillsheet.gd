@@ -2,7 +2,7 @@ class_name SkillSheet
 extends Control
 ## Every skill at once: a wall of tiles, each with its level out of 99 and how far through it he is. Tap one to see what it opens up.
 signal done
-const ICON := {academics = "study", tech = "laptop", business = "biz", law = "paper", charisma = "talk", medicine = "heal", art = "deco", ball = "trophy", music = "music", singing = "mic", comedy = "laugh", stage = "star", esports = "pad", repair = "wrench", fitness = "run", strength = "gym", cooking = "cook", fishing = "worm", driving = "wheel", retail = "shop", gambling = "dice", brawling = "fight", weapons = "bat", pickpocket = "hand", burglary = "lockpick", dealing = "deal", holdups = "rob", stealth = "sneak"}
+const ICON := {academics = "study", tech = "laptop", business = "biz", law = "paper", charisma = "talk", medicine = "heal", art = "deco", ball = "trophy", music = "music", singing = "mic", comedy = "laugh", stage = "star", esports = "pad", football = "g_ball", repair = "wrench", fitness = "run", strength = "gym", cooking = "cook", fishing = "worm", driving = "wheel", retail = "shop", gambling = "dice", brawling = "fight", weapons = "bat", pickpocket = "hand", burglary = "lockpick", dealing = "deal", holdups = "rob", stealth = "sneak"}
 var ks: Array = DB.SKILLS.keys(); var on := 0; var t := 0.0; var down := Vector2.INF; var top := 0.0; var pull := 0.0
 static func open() -> void:
 	if not UI.auto.is_empty(): UI.auto.pop_front(); await UI.get_tree().process_frame; return

@@ -1222,3 +1222,19 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 	if OS.has_environment("NOHUD"): g.hud.visible = false; if K[0] == "hc" and g.vm: g.vm.visible = true
 	draw(true); for i in 14: await get_tree().process_frame
 	if K[0] == "tower" and K.size() > 4: for i in int(K[4]): await get_tree().process_frame
+func s_rec(w: World) -> void: # real football. KEY: room | <secs>,<any|have|def|goal|end|stand>[,us,foe,hour]
+	var k := (OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "4,any").split(","); G.s.min = 60.0 * (float(k[4]) if k.size() > 4 else 15.0); G.s.needs.energy = 90.0; G.s.xp.football = G.xp_for(20)
+	w.start(false); w.place(Grounds.C + Vector3(14, .1, -26)); await get_tree().create_timer(.5).timeout
+	if k[0] == "room" or k[0] == "menu":
+		await w.go_in("rec", w.town.places.rec, 0, -1, false, false); await get_tree().create_timer(.8).timeout; if k[0] == "menu": Gameday.room(w); await get_tree().create_timer(.8).timeout
+		return
+	var mt := Pro.people("foot", 0, 6); Gameday.play(w, {foe = int(k[3]) if k.size() > 3 else 3, us = int(k[2]) if k.size() > 2 else 0, skill = .45, ours = .5, mates = mt, gate = 70, bodies = true}); while Vg.on == null or Vg.on.g == null: await get_tree().process_frame
+	var gd: Gameday = Vg.on; var t := 0.0; var want := k[1] if k.size() > 1 else "any"; if want == "stand": gd.wide = true
+	while t < 260.0:
+		if gd._has() == 2: gd.stick = Vector2(.2, -.9)
+		else: gd.stick = Vector2.ZERO; gd.hold.back = 1.0
+		gd.tick(1.0 / 30.0); t += 1.0 / 30.0
+		if t > float(k[0]) and (want in ["any", "stand"] or (want == "have" and gd.g.own == gd.g.me and gd.g.me.v.length() > 3.0) or (want == "def" and gd._has() == 0 and gd.g.own) or (want == "goal" and gd.g.phase == "goal") or gd.phase == "end"): break
+	if want == "goal": for i in 40: gd.tick(1.0 / 30.0)
+	if gd.phase == "end": for i in 40: gd.tick(1.0 / 30.0)
+	gd.stick = Vector2.ZERO; await get_tree().create_timer(.25).timeout

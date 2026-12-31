@@ -3,7 +3,7 @@ extends RefCounted
 ## Four leagues that carry on whether anybody is watching or not: football, rugby, cricket and eSports. Fixtures, scores and tables all come out of the calendar,
 ## so the paper, the phone and the bookies can never tell different stories.
 const S := {
-	foot = {nm = "Football", lg = "South Coast League", days = [1, 5], at = [1185, 900], len = 110, icon = "flag", col = "3b8f6b", draw = true,
+	foot = {nm = "Football", lg = "South Coast Sevens", days = [1, 5], at = [1185, 900], len = 110, icon = "flag", col = "3b8f6b", draw = true,
 		teams = ["Weymouth Anchors", "Portland Quarry", "Dorchester Ramparts", "Poole Quays", "Swanage Ledges", "Bridport Ropeworks", "Lyme Fossils", "Bournemouth Pines", "Wareham Walls", "Blandford Bells", "Sherborne Abbey", "Southampton Cranes"]},
 	rug = {nm = "Rugby", lg = "Wessex Fifteens", days = [6], at = [840], len = 100, icon = "trophy", col = "b0533f", draw = true,
 		teams = ["Weymouth Breakers", "Dorchester Barrows", "Salisbury Plainsmen", "Poole Mudlarks", "Yeovil Hides", "Honiton Lace", "Shaftesbury Hill", "Portland Hammers"]},

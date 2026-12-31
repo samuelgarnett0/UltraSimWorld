@@ -5,7 +5,10 @@ extends RefCounted
 const J := { # what each sport needs, pays and calls things
 	esp = {skill = "esports", mates = 4, squad = 7, pick = 5, need = 12, boss = 45, pay = [22.0, 120.0], win = [18.0, 110.0], play = "LOG ON FOR THE MATCH", room = "Team call", prize = 1800.0, fan = 1.0, early = 90,
 		train = [["LANES", "Farming, trading blows, and not dying to the first thing you see"], ["FIGHTS", "Five against five, over and over, until it stops being a mess"], ["CALLS", "One voice at a time. It's harder than it sounds"]],
-		style = [["Rush them", "End it before they've got going"], ["Slow squeeze", "Take everything that isn't nailed down, then the nails"], ["Bait and wait", "Look daft. Let them come. Don't be daft"]]}}
+		style = [["Rush them", "End it before they've got going"], ["Slow squeeze", "Take everything that isn't nailed down, then the nails"], ["Bait and wait", "Look daft. Let them come. Don't be daft"]]},
+	foot = {skill = "football", mates = 6, squad = 10, pick = 7, need = 6, boss = 45, pay = [15.0, 95.0], win = [15.0, 90.0], play = "KIT ON", room = "The dressing room", prize = 1200.0, fan = .8, early = 90,
+		train = [["FINISHING", "Forty shots each. The hedge takes most of them"], ["SHAPE", "Standing in the right place. Duller than it sounds and it sounds dull"], ["FITNESS", "Laps. Then, as a treat, more laps"]],
+		style = [["Press them", "In their faces from the whistle. Lungs permitting"], ["Keep the ball", "They can't score if they haven't got it"], ["Sit and break", "Everybody behind the ball, then run like you've left the oven on"]]}}
 const NOUN := {esp = "MATCH"}
 ## Team-mates: [what they're like, what they say when you win, when you lose, when you were the reason]
 const KIND := {
@@ -14,7 +17,8 @@ const KIND := {
 	dry = ["Says about nine words a week. They're usually funny", ["Well. That'll confuse people.", "I've had worse evenings."], ["On the bright side, it's over.", "My nan watched that. She's asked me to stop."], ["You were all right. Don't let it go to your head. It's a small head."]],
 	keen = ["Has a spreadsheet. Would love to show you the spreadsheet", ["I've updated the spreadsheet! We're green! We've never been green!", "Statistically we should have lost that. I love that!"], ["I've found eleven things. Do you want them now, or in order?", "It's all in the numbers. The numbers are horrible."], ["Your numbers tonight broke a formula. I've had to add a column. You've got a column!"]],
 	nerves = ["Brilliant. Sick in a bucket before every match", ["We won? Is it over? Can I look?", "I only felt faint twice!"], ["That was me. Was it me? It felt like me.", "I'm going to go and lie on the kitchen floor for a bit."], ["I stopped being scared about halfway in. That was you. Thanks."]]}
-const FOLK := {esp = [["Priya", "Kestrel"], ["Owen", "Gravy"], ["Tunde", "Tundra"], ["Mei", "Lantern"], ["Callum", "Cal-Zone"], ["Sofia", "Saint"], ["Bartek", "Bartender"], ["Ines", "Inkwell"], ["Harvey", "HRV"], ["Zainab", "Zed"], ["Lowri", "Dragonfruit"], ["Femi", "Fathom"], ["Jools", "Joules"], ["Rosa", "Thorn"], ["Kit", "Caboodle"], ["Dougie", "Spanner"], ["Anya", "Nightbus"], ["Marcus", "Marquee"]]}
+const FOLK := {esp = [["Priya", "Kestrel"], ["Owen", "Gravy"], ["Tunde", "Tundra"], ["Mei", "Lantern"], ["Callum", "Cal-Zone"], ["Sofia", "Saint"], ["Bartek", "Bartender"], ["Ines", "Inkwell"], ["Harvey", "HRV"], ["Zainab", "Zed"], ["Lowri", "Dragonfruit"], ["Femi", "Fathom"], ["Jools", "Joules"], ["Rosa", "Thorn"], ["Kit", "Caboodle"], ["Dougie", "Spanner"], ["Anya", "Nightbus"], ["Marcus", "Marquee"]],
+	foot = [["Dean", "Deano"], ["Kwame", "The Postman"], ["Ollie", "Bins"], ["Yusuf", "Yuss"], ["Tommo", "Two Knees"], ["Carl", "Big Carl"], ["Nathan", "Not That Nathan"], ["Emeka", "Rocket"], ["Gareth", "Gaz"], ["Luca", "Prosecco"], ["Pawel", "The Wall"], ["Jamal", "Jambo"], ["Stu", "Stewpot"], ["Rhys", "Leeky"], ["Danny", "Late Danny"], ["Hari", "Curler"], ["Finn", "Fishfinger"], ["Bruno", "Pastry"]]}
 ## People who turn up for him: [name, who they are]
 const FANS := [["Maureen", "seventy-one, Wyke Regis, never misses one"], ["Little Alfie", "nine, has made a banner"], ["Gaz from the chippy", "puts it on above the fryer"], ["Dr Osei", "listens in between patients"], ["Pearl and Dot", "twins, support opposite sides out of spite"], ["Night Bus Steve", "drives the last 10, honks when you win"]]
 static var tests := {}
@@ -26,7 +30,7 @@ static func me(k: String) -> Dictionary: return all_().get(k, {}) ## his job in 
 static func got(k: String) -> bool: return not me(k).is_empty()
 static func rng(k: String, n: int, x := 0) -> RandomNumberGenerator: var r := RandomNumberGenerator.new(); r.seed = hash([League._seed(), k, n, x, "pro"]); return r
 static func class_of(k: String, team: int) -> float: return clampf(.5 + League.form(k, League.next(k), team) * .28, .08, .95) ## how good a side is, 0 to 1
-static func rating(k: String) -> float: return float(Rigs.lad("tl").e) if k == "esp" else 800.0 + G.lvl(J[k].skill) * 11.0
+static func rating(k: String) -> float: return float(Rigs.lad("tl").e) if k == "esp" else 862.0 + G.lvl(J[k].skill) * 10.5
 static func need(k: String, team: int) -> int: return int(snappedf(lerpf(900.0, 1480.0, class_of(k, team)), 10)) ## how good he has to be before they'll look at him
 static func pay(k: String, team: int, role: int) -> Array: var c := class_of(k, team); var m: float = [1.0, 1.35, 1.8][role]; return [snappedf(lerpf(J[k].pay[0], J[k].pay[1], c) * m, 1), snappedf(lerpf(J[k].win[0], J[k].win[1], c) * m, 1)]
 const ROLE := ["On trial", "First team", "Captain"]
@@ -81,7 +85,7 @@ static func open(w: World, k: String, here := false) -> void:
 	while got(k):
 		var m := me(k); var nx := League.next(k); var lv := League.live(k); var team := int(m.team); var late := lv >= 0 and int(m.seen) < lv and wrote(k, lv, fixture(k, lv, team)[0]).is_empty() and League.now() - League.when(k, lv) <= 25
 		var r := lv if late else nx; var f := fixture(k, r, team); var left := League.when(k, r) - League.now(); var boss: bool = m.job == "boss"; var it := []; var ready: bool = left <= J[k].early; var when_ := "%s, %s" % [League.day_word(League.when(k, r)), Buses.hm(float(League.when(k, r)))]
-		it.append({t = ("TAKE CHARGE" if boss else J[k].play) if ready else "NEXT: " + side(k, f[1]).to_upper(), id = "play", sub = ("They've started without you. Quick" if late else "%s v %s, %s" % ([side(k, team), side(k, f[1]), when_] if f[2] else [side(k, f[1]), side(k, team), when_])) if ready else when_, off = ready and not here and not boss, why = "You'd need to be sat at a machine", col = UI.ACID if ready else UI.PAPER, right = "NOW" if ready else ""})
+		it.append({t = ("TAKE CHARGE" if boss else J[k].play) if ready else "NEXT: " + side(k, f[1]).to_upper(), id = "play", sub = ("They've started without you. Quick" if late else "%s v %s, %s" % ([side(k, team), side(k, f[1]), when_] if f[2] else [side(k, f[1]), side(k, team), when_])) if ready else when_, off = ready and not here and not boss, why = "You'd need to be sat at a machine" if k == "esp" else "Get yourself down to the Rec", col = UI.ACID if ready else UI.PAPER, right = "NOW" if ready else ""})
 		it.append({t = "TRAINING" if boss else "PRACTISE WITH THEM", id = "drill", sub = "Done for today" if int(m.drill) == int(G.s.day) else "An hour and a half. Once a day. Makes the next one easier", off = int(m.drill) == int(G.s.day) or (not here and not boss)})
 		it.append({t = "THE SQUAD" if boss else "THE TEAM", id = "mates", sub = ", ".join((m.mates as Array).map(func(q): return str(q.n)))})
 		it.append({t = "WHO'S WATCHING", id = "fans", sub = _fans_word(float(m.fans)), right = str(int(m.fans))})
@@ -95,7 +99,7 @@ static func open(w: World, k: String, here := false) -> void:
 					if not await UI.yes("Wait for it?", "It starts at %s." % Buses.hm(float(League.when(k, r))), "WAIT", "NOT YET"): continue
 					await UI.pass_time("Waiting for kick-off" if k != "esp" else "Waiting in the lobby", maxf(1.0, left - 5.0), {energy = -.5}); continue
 				if boss: await take_charge(w, k, r)
-				else: await play(w, k, r)
+				else: await play(w, k, r); if k != "esp" and w.inside == null: return # out on the grass now
 			"drill": await _drill(k, m)
 			"mates": await _mates(k, m)
 			"fans": await _fans(k, m)
@@ -106,7 +110,7 @@ static func _place(k: String, team: int) -> int:
 	var t := League.table(k); for i in t.size(): if int(t[i].i) == team: return i + 1
 	return 1
 static func _table(k: String) -> void:
-	var t := League.table(k); await UI.menu("The table", range(t.size()).map(func(i): var q: Dictionary = t[i]; return {t = "%d  %s" % [i + 1, side(k, q.i).to_upper()], sub = "Played %d   Won %d   Lost %d" % [q.p, q.w, q.l], right = str(q.pts), tick = got(k) and int(me(k).team) == q.i}), {hue = Color(League.S[k].col), sub = League.S[k].lg})
+	var t := League.table(k); await UI.menu("The table", range(t.size()).map(func(i): var q: Dictionary = t[i]; return {t = "%d  %s" % [i + 1, side(k, q.i).to_upper()], sub = "Played %d   Won %d%s   Lost %d" % [q.p, q.w, "   Drew %d" % int(q.get("d", 0)) if League.S[k].draw else "", q.l], right = str(q.pts), tick = got(k) and int(me(k).team) == q.i}), {hue = Color(League.S[k].col), sub = League.S[k].lg})
 static func _trust(t: float) -> String: return "On thin ice" if t < 20 else ("Finding your feet" if t < 50 else ("Trusted" if t < 80 else "First name on the sheet"))
 static func _fans_word(n: float) -> String: return "Your mum, probably" if n < 10 else ("A few who know the name" if n < 100 else ("A corner of the internet" if n < 800 else ("They've got scarves" if n < 5000 else "You can't buy milk in peace")))
 static func scout(k: String, r: int, foe: int) -> String: ## what he can tell about who they've got next
@@ -131,37 +135,41 @@ static func _look(w: World, k: String) -> void: ## who would have him
 		if await UI.yes(side(k, t), "They need somebody. You need a job. Nobody's asked for references.", "I'LL DO IT", "HANG ON"): sign_(k, t, "boss"); Au.play("level"); await UI.splash(side(k, t), "You're in charge. Good luck", UI.ACID, 2.0)
 		return
 	if not await UI.yes("A trial", "One match with %s, against people about as good as they are. Win, or lose looking good, and you're in." % side(k, t), "LET'S GO", "ANOTHER DAY"): return
-	var res := await _match(w, k, class_of(k, t) * .85, people(k, t, J[k].mates), 0.0, "Trial for %s" % side(k, t)); if res.get("early", false): tried.erase("%s%d" % [k, t]); return
+	var res := await _match(w, k, class_of(k, t) * .85, people(k, t, J[k].mates), 0.0, "Trial for %s" % side(k, t), {us = t, foe = (t + 5) % League.S[k].teams.size(), gate = 6}); if res.get("early", false): tried.erase("%s%d" % [k, t]); return
 	await UI.pass_time("On trial", 45, {energy = -5.0}); G.add_xp(J[k].skill, 40.0)
 	if bool(res.get("win", false)) or shine(res) >= .5:
 		sign_(k, t); Au.play("level"); await UI.splash("You're in", "%s. First match %s" % [side(k, t), League.day_word(League.when(k, League.next(k)))], UI.ACID, 2.2); var q: Dictionary = me(k).mates[0]; await UI.talk("%s \"%s\"" % [q.n, q.tag], ["So you're the new one.", KIND[q.kind][0] + ". That's what they'll tell you about me.", "Be on time. That's the whole secret."])
 	else: await UI.note("Not this time", "They were nice about it, which is worse. Try them again in a few days.", UI.CORAL)
 static func shine(r: Dictionary) -> float: ## how well he played, whatever the score
 	if r.get("quit", false): return 0.0
+	if r.has("rate"): return clampf((float(r.rate) - 5.6) / 3.4, 0.0, 1.0)
 	var a := float(r.get("k", 0)) + .6 * float(r.get("a", 0)); var d := float(r.get("d", 0)); return clampf((.35 if r.get("mvp", false) else 0.0) + (a / maxf(1.0, d)) * .22, 0.0, 1.0)
 # ------------------------------------------------------------ playing
-static func _match(w: World, k: String, foe: float, mates: Array, lift: float, title: String) -> Dictionary:
+static func _match(w: World, k: String, foe: float, mates: Array, lift: float, title: String, extra := {}) -> Dictionary:
 	await UI.splash(title, "With %s" % ", ".join(mates.slice(0, 4).map(func(q): return str(q.tag))), Color(League.S[k].col), 1.8); var us := 0.0
 	for q in mates: us += float(q.sk) + float(q.bond) * .0018
 	us = us / maxf(1.0, mates.size()) + lift
+	if k == "foot": return await Gameday.play(w, {skill = clampf(foe, .08, .95), ours = clampf(us, .1, .95), mates = mates, gate = 30}.merged(extra, true).merged(tests, true))
 	return await Vg.boot(Towerline.new(), {ranked = true, skill = clampf(foe, .06, 1.0), ours = clampf(us, .1, 1.0), mates = mates.map(func(q): return str(q.tag))}.merged(tests, true))
 static func play(w: World, k: String, r: int) -> void:
 	var m := me(k); var team := int(m.team); var f := fixture(k, r, team); if not wrote(k, r, f[0]).is_empty(): return
 	var left := League.when(k, r) - League.now(); if left > 0: await UI.pass_time("Warming up", left + 1.0, {energy = -1.0})
 	if float(m.trust) < 12.0 and int(m.n) > 2: # left out
 		await UI.note("You're on the bench", "Somebody else has your seat tonight. Practise with them and win it back.", UI.CORAL); m.seen = r; m.trust = float(m.trust) + 8.0; await UI.pass_time("Watching from the bench", J[k].early, {}); return
-	var res := await _match(w, k, class_of(k, f[1]), m.mates, float(m.lift), "%s v %s" % [side(k, team), side(k, f[1])]); if res.get("early", false): res.quit = true
-	var won: bool = res.get("win", false) and not res.get("quit", false); var sh := shine(res); var close: bool = not won or absi(int(res.get("score", [0, 0])[0]) - int(res.get("score", [0, 0])[1])) < 9
-	var us := 2 if won else (1 if sh > .4 else 0); var them := (1 if close else 0) if won else 2; write(k, r, f[0], us if f[2] else them, them if f[2] else us); m.seen = maxi(int(m.seen), r); m.lift = 0.0
-	await UI.pass_time("The rest of the night", maxf(5.0, League.when(k, r) + int(League.S[k].len) - League.now() + 1.0), {energy = -3.0}); await after(k, m, r, f, won, sh, res)
+	var res := await _match(w, k, class_of(k, f[1]), m.mates, float(m.lift), "%s v %s" % [side(k, team), side(k, f[1])], {us = team, foe = f[1], gate = 20 + int(minf(100.0, float(m.fans) * .15))}); if res.get("early", false): res.quit = true
+	var won: bool = res.get("win", false) and not res.get("quit", false); var sh := shine(res); var draw: bool = res.get("draw", false) and not res.get("quit", false); var close: bool = not won or absi(int(res.get("score", [0, 0])[0]) - int(res.get("score", [0, 0])[1])) < 9
+	var us := 2 if won else (1 if sh > .4 else 0); var them := (1 if close else 0) if won else 2
+	if k == "foot": us = int(res.score[0]) if res.has("score") and not res.get("quit", false) else 0; them = int(res.score[1]) if res.has("score") and not res.get("quit", false) else 3
+	write(k, r, f[0], us if f[2] else them, them if f[2] else us); m.seen = maxi(int(m.seen), r); m.lift = 0.0
+	await UI.pass_time("The rest of the night" if k == "esp" else "Showers, and the walk home", maxf(5.0, League.when(k, r) + int(League.S[k].len) - League.now() + 1.0), {energy = -3.0}); await after(k, m, r, f, won, sh, res)
 static func after(k: String, m: Dictionary, r: int, f: Array, won: bool, sh: float, res: Dictionary) -> void: ## wages, who saw it and who'll remember it
 	m.n = int(m.n) + 1; m.here = int(m.here) + 1; m.w = int(m.w) + int(won); m.missed = 0; var quit: bool = res.get("quit", false); var p := pay(k, int(m.team), int(m.role)); var cash: float = 0.0 if quit else p[0] + (p[1] if won else 0.0); if cash > 0.0: G.earn(cash, false, true); m.earned = float(m.earned) + cash
-	var star: bool = res.get("mvp", false); m.trust = clampf(float(m.trust) + (-30.0 if quit else (7.0 if won else -4.0) + sh * 7.0), 0.0, 100.0); var up: float = J[k].fan * (3.0 + 9.0 * sh + (9.0 if won else 0.0) + (12.0 if star else 0.0)) * (.5 + 1.6 * class_of(k, f[1])) * (1.0 + float(m.fans) * .0016); if quit: up = -float(m.fans) * .08
+	var star: bool = res.get("mvp", false); m.trust = clampf(float(m.trust) + (-30.0 if quit else (7.0 if won else (1.5 if res.get("draw", false) else -4.0)) + sh * 7.0), 0.0, 100.0); var up: float = J[k].fan * (3.0 + 9.0 * sh + (9.0 if won else 0.0) + (12.0 if star else 0.0)) * (.5 + 1.6 * class_of(k, f[1])) * (1.0 + float(m.fans) * .0016); if quit: up = -float(m.fans) * .08
 	m.fans = maxf(0.0, float(m.fans) + up); Gig.famed(up * .02); G.add_xp(J[k].skill, (70.0 if won else 40.0) + sh * 50.0); G.add_xp("ball", 15.0); if Gig.state().has("n"): var by: Dictionary = Gig.state().get_or_add("by", {}); by[k] = float(by.get(k, 0)) + .5 + sh
 	var note := {r = r, foe = f[1], t = "quit" if quit else ("star" if star else ("win" if won else ("carry" if sh > .5 else "loss"))), k = int(res.get("k", 0)), d = int(res.get("d", 0)), a = int(res.get("a", 0)), h = str(res.get("hero", ""))}; m.last = note
 	for q in m.mates: q.bond = clampf(float(q.bond) + (-14.0 if quit else (3.0 if won else .5) + sh * 3.0), 0.0, 100.0); q.sk = clampf(float(q.sk) + .004, 0.0, 1.0); q.mem.push_front(note); if q.mem.size() > 5: q.mem.pop_back()
-	await UI.report("Won it" if won else ("You walked out" if quit else "Lost it"), [["Against", side(k, f[1])], ["You", "%d kills, %d deaths, %d assists" % [note.k, note.d, note.a] if k == "esp" else str(res.get("line", ""))], ["Paid (into bank)", G.gbp(cash)], ["New followers", "%+d" % int(round(up))], ["%s now" % side(k, int(m.team)), League.nth(_place(k, int(m.team)))]], UI.TEAL if won else UI.CORAL, "Player of the match" if star else "")
-	var q: Dictionary = m.mates[randi() % m.mates.size()]; var K_: Array = KIND[q.kind]; await UI.talk("%s \"%s\"" % [q.n, q.tag], [(K_[3] if star else (K_[1] if won else K_[2])).pick_random()] if not quit else ["You left. In the middle. We had to finish that with four."])
+	await UI.report("Won it" if won else ("You walked out" if quit else ("Drew it" if res.get("draw", false) else "Lost it")), [["Against", side(k, f[1])], ["You", "%d kills, %d deaths, %d assists" % [note.k, note.d, note.a] if k == "esp" else str(res.get("line", ""))], ["Paid (into bank)", G.gbp(cash)], ["New followers", "%+d" % int(round(up))], ["%s now" % side(k, int(m.team)), League.nth(_place(k, int(m.team)))]], UI.TEAL if won else UI.CORAL, "Player of the match" if star else "")
+	var q: Dictionary = m.mates[randi() % m.mates.size()]; var K_: Array = KIND[q.kind]; await UI.talk("%s \"%s\"" % [q.n, q.tag], [(K_[3] if star else (K_[1] if won else K_[2])).pick_random()] if not quit else ["You left. In the middle. We had to finish that %s." % ("with four" if k == "esp" else "one short")])
 	if int(m.role) == 0 and int(m.n) >= 3 and float(m.trust) >= 50.0: m.role = 1; await _promo(k, m)
 	elif int(m.role) == 1 and int(m.n) >= 12 and float(m.trust) >= 85.0: m.role = 2; await _promo(k, m)
 	if not quit: await _fan_turns_up(k, m, note)
@@ -177,11 +185,11 @@ static func recall(k: String, q: Dictionary) -> String: ## what a team-mate brin
 	for e in q.mem:
 		var who := side(k, int(e.foe))
 		match e.t:
-			"star": return "I still think about you against %s.%s Nobody else on that server was awake." % [who, " %d and %d." % [int(e.k), int(e.d)] if e.has("k") and k == "esp" else ""]
+			"star": return "I still think about you against %s.%s Nobody else %s was awake." % [who, " %d and %d." % [int(e.k), int(e.d)] if e.has("k") and k == "esp" else (" %d goal%s." % [int(e.k), "" if int(e.k) == 1 else "s"] if int(e.get("k", 0)) > 0 else ""), "on that server" if k == "esp" else "on that pitch"]
 			"carry": return "We lost to %s and it wasn't your fault. I want that written down somewhere." % who
 			"gone": return "Where were you for %s? We had Dougie's cousin in. He's eleven. He was fine, actually." % who
 			"quit": return "You walked out on us against %s. I'm not going to go on about it. I'm just going to mention it every time." % who
-	if q.mem.is_empty(): return "We've not played together yet. I've watched your clips, though. All four."
+	if q.mem.is_empty(): return "We've not played together yet. I've %s." % ("watched your clips, though. All four" if k == "esp" else "seen you warm up, though. Brave")
 	return "%s, eh. %s" % [side(k, int(q.mem[0].foe)), "I've had that on in the background all week. Us, winning." if q.mem[0].t == "win" else "I've not watched it back. I've thought about watching it back."]
 static func _mates(k: String, m: Dictionary) -> void:
 	while true:
@@ -216,7 +224,9 @@ static func _fans(k: String, m: Dictionary) -> void:
 static func beats(a: int, b: int) -> int: return 0 if a == b else (1 if (a - b + 3) % 3 == 1 else -1)
 const TURN := {esp = [
 	["Ten minutes in. They've left the left side wide open.", ["Take it. All of you.", "It's a trap. Hold.", "Send one. See what happens."], [.5, .25, .4]], ["Your best player's just died doing something stupid. The call's gone quiet.", ["\"Next one. Heads up.\"", "Say nothing. Let it hang.", "\"What was THAT?\""], [.62, .35, .22]],
-	["It's level. The big one's up in thirty seconds.", ["Fight for it", "Trade it for a tower", "Get behind them"], [.45, .55, .42]], ["You're ahead. They're all bored and brilliant.", ["Finish it now", "Take no chances", "Let them enjoy themselves"], [.52, .55, .25]], ["You're behind. There's eight minutes left in this.", ["Everything on one push", "Make it slow and horrible", "Split up, make them chase"], [.42, .5, .47]]]}
+	["It's level. The big one's up in thirty seconds.", ["Fight for it", "Trade it for a tower", "Get behind them"], [.45, .55, .42]], ["You're ahead. They're all bored and brilliant.", ["Finish it now", "Take no chances", "Let them enjoy themselves"], [.52, .55, .25]], ["You're behind. There's eight minutes left in this.", ["Everything on one push", "Make it slow and horrible", "Split up, make them chase"], [.42, .5, .47]]],
+	foot = [["Quarter of an hour gone. Their left back's got a stitch and he's hiding it badly.", ["Everything down that side", "Leave him. Save it for later", "Tell him you've noticed"], [.52, .42, .35]], ["Your striker's missed two you'd have scored in slippers.", ["\"Next one's yours.\"", "Say nothing. Look at the grass", "Warm somebody up, where they can see"], [.6, .36, .42]],
+	["Level at half time. They're all looking at you. Somebody's peeling an orange.", ["Tell them they're better than this", "Change the shape", "Boot the bucket"], [.55, .5, .3]], ["One up, ten to go, and it's started to rain sideways.", ["Go and get another", "Bodies behind the ball", "Bring on the big one"], [.42, .56, .48]], ["One down. Your keeper's asking if he can come up for corners.", ["Let him", "Absolutely not", "Three up front and hope"], [.35, .48, .5]]]}
 static func take_charge(w: World, k: String, r: int) -> void:
 	var m := me(k); var team := int(m.team); var f := fixture(k, r, team); var foe: int = f[1]; var hue := Color(League.S[k].col); if not wrote(k, r, f[0]).is_empty(): return
 	var M: Array = m.mates; var sel: Array = range(M.size()); sel.sort_custom(func(a, b): return _fit(M[a]) > _fit(M[b])); sel = sel.slice(0, J[k].pick); var st := int(m.style)
@@ -234,11 +244,13 @@ static func take_charge(w: World, k: String, r: int) -> void:
 	await UI.splash("%s v %s" % [side(k, team), side(k, foe)], J[k].style[st][0], hue, 1.8); var T: Array = TURN[k].duplicate(); T.shuffle()
 	for q in T.slice(0, 3):
 		var a := await UI.menu("What do you do?", (q[1] as Array).map(func(z): return {t = z}), {hue = hue, info = q[0], back = false, w = .56}); a = clampi(a, 0, 2); var ok := randf() < float(q[2][a]) + G.lvl("ball") * .003; edge += .42 if ok else -.3; UI.toast(["That worked. Look calm.", "They've listened. Good Lord."].pick_random() if ok else ["That's not worked.", "Nobody say anything."].pick_random(), UI.TEAL if ok else UI.CORAL)
-	var won := randf() < 1.0 / (1.0 + exp(-1.25 * edge)); var them := (1 if randf() < .5 - edge * .12 else 0) if won else 2; var we := 2 if won else (1 if randf() < .5 + edge * .12 else 0); write(k, r, f[0], we if f[2] else them, them if f[2] else we); m.seen = maxi(int(m.seen), r); m.lift = 0.0
+	var won := randf() < 1.0 / (1.0 + exp(-1.25 * edge)); var them := (1 if randf() < .5 - edge * .12 else 0) if won else 2; var we := 2 if won else (1 if randf() < .5 + edge * .12 else 0); var level := false
+	if League.S[k].draw: level = randf() < .24 * exp(-.3 * edge * edge); if level: won = false; we = [0, 1, 1, 2][randi() % 4]; them = we
+	write(k, r, f[0], we if f[2] else them, them if f[2] else we); m.seen = maxi(int(m.seen), r); m.lift = 0.0
 	for i in M.size(): M[i].legs = clampf(float(M[i].legs) + (-22.0 if i in sel else 30.0), 10.0, 100.0); M[i].bond = clampf(float(M[i].bond) + ((3.0 if won else 0.0) if i in sel else -2.0), 0.0, 100.0)
 	await UI.pass_time("The rest of the match", maxf(5.0, League.when(k, r) + int(League.S[k].len) - League.now() + 1.0), {energy = -2.0}); m.n = int(m.n) + 1; m.here = int(m.here) + 1; m.w = int(m.w) + int(won); m.missed = 0; var p := pay(k, team, 1); var cash: float = p[0] + (p[1] if won else 0.0); G.earn(cash, false, true); m.earned = float(m.earned) + cash
-	m.trust = clampf(float(m.trust) + (8.0 if won else -7.0), 0.0, 100.0); var up: float = J[k].fan * (14.0 if won else 3.0) * (.5 + class_of(k, foe)); m.fans = float(m.fans) + up; G.add_xp("ball", 60.0 if won else 35.0); G.add_xp(J[k].skill, 25.0); Gig.famed(up * .02); await _fan_turns_up(k, m, {r = r, foe = foe, t = "boss"})
-	await UI.report("Won it" if won else "Lost it", [["Score", "%d - %d" % [we, them]], ["Against", side(k, foe)], ["Their plan", J[k].style[habit(k, r, foe)][0]], ["Paid (into bank)", G.gbp(cash)], ["%s now" % side(k, team), League.nth(_place(k, team))]], UI.TEAL if won else UI.CORAL, "")
-	if float(m.trust) <= 0.0: await UI.note("A quiet word", "They've asked for your lanyard. You'll get another job. Everybody in this business does.", UI.CORAL); leave(k)
+	m.trust = clampf(float(m.trust) + (8.0 if won else (0.0 if level else -7.0)), 0.0, 100.0); var up: float = J[k].fan * (14.0 if won else 3.0) * (.5 + class_of(k, foe)); m.fans = float(m.fans) + up; G.add_xp("ball", 60.0 if won else 35.0); G.add_xp(J[k].skill, 25.0); Gig.famed(up * .02); await _fan_turns_up(k, m, {r = r, foe = foe, t = "boss"})
+	await UI.report("Won it" if won else ("Drew it" if level else "Lost it"), [["Score", "%d - %d" % [we, them]], ["Against", side(k, foe)], ["Their plan", J[k].style[habit(k, r, foe)][0]], ["Paid (into bank)", G.gbp(cash)], ["%s now" % side(k, team), League.nth(_place(k, team))]], UI.TEAL if won else UI.CORAL, "")
+	if float(m.trust) <= 0.0: await UI.note("A quiet word", "They've asked for your %s back. You'll get another job. Everybody in this business does." % ("lanyard" if k == "esp" else "whistle"), UI.CORAL); leave(k)
 	G.save()
 static func _fit(q: Dictionary) -> float: return float(q.sk) * (.72 + .28 * float(q.legs) / 100.0) + float(q.bond) * .0008

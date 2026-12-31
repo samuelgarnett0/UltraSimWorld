@@ -146,6 +146,7 @@ func cmd(k: String, pow_ := .5, aim := Vector2.ZERO) -> void: ## the person play
 		elif own == null or own.side != p.side: p.want = {k = k, a = a.normalized(), p = pow_, t = .8} # first time, when it gets here
 		return
 	match k:
+		"call": if own != p and own and own.side == p.side: hot.call = time; hot.deep = pow_ > .5 # wants it, in to feet or over the top
 		"poke": _poke(p)
 		"slide": _slide(p, a.normalized())
 		"skill": if own == p: _trick(p, a)
@@ -517,9 +518,11 @@ func _carry(p: P, _d: float) -> void: ## he's got it: what now?
 		var x := flat(q.pos, p.pos); if x < 4.0 or x > 46.0 or (offside and q in _over(s)): continue
 		var op := _near(q.pos + q.v * .5, 1 - s, 5.0); var sh := _shut(p.pos, q.pos + q.v * .5, s); var gain := (up(s, q.pos) - up(s, p.pos)) * 7.5; var qg := flat(q.pos, g); var v := 1.0 + gain - op * 1.15 - sh * 1.5 - maxf(0, x - 22.0) * .06 + (1.0 if qg < 17.0 and absf(q.pos.z) < 10.0 else 0.0); var kd := "pass"
 		if q.run_ > 0.0 and up(s, q.pos) > .5 and sh < 1.2: v += 1.5 + mood[s] * .4; kd = "thru"
+		if q == me and human == s and locked: v += (4.2 - sh * .8 - op * .3) if time - float(hot.get("call", -9.0)) < 1.6 else .5; if hot.get("deep", false) and time - float(hot.get("call", -9.0)) < 1.6: kd = "thru"
 		if (sh > .9 and x > 13.0) or (absf(p.pos.z) > hw * .52 and l < 32.0 and qg < 15.0): var lv := v + sh * 1.5 - .7 - (0.0 if qg > 17.0 else -.9); if lv > v: v = lv; kd = "lob"
 		v += R.randfn(0, .9 * (1.25 - sk)); if v > bs: bs = v; bst = q; kind = kd
 	var stay := 1.05 + (.9 if press_ > 5.0 else (.2 if press_ > 3.0 else -1.4)) - maxf(0.0, held - 1.6) * .55 + p.dri * .006 + (.5 if l < 26.0 and press_ > 2.5 else 0.0)
+	if bst == me and locked and human == s and time - float(hot.get("call", -9.0)) < 1.6: stay -= 2.0; hot.call = -9.0 if bs > stay else hot.call
 	if bst and bs > stay: _swing(p, kind, (bst.pos - p.pos).normalized(), .5, bst)
 	elif press_ < 2.3 and R.randf() < .10 + sk * .22 and p.dri > 52: _trick(p, dir)
 func _over(s: int) -> Array: ## anybody of ours who's off

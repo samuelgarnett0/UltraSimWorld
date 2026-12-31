@@ -1,0 +1,57 @@
+class_name Grounds
+extends RefCounted
+## The Rec: Weymouth Anchors' ground, in the last fields before the shingle. A pitch, a stand that lets the rain in, two dugouts, lights, and a pavilion with a kettle.
+const F := Rect2(47.0, 337.0, 128.0, 63.0); const C := Vector3(104.0, 0, 372.0); const PITCH := Rect2(62.0, 342.0, 90.0, 54.0); const HL := 31.0; const HW := 21.0
+static func lay(T: Town) -> void:
+	var B := T.backs; T.gquad(F.position.x, F.position.y, F.end.x, F.end.y, .012, 0, "6d9a4c")
+	for i in 10: T.gquad(C.x - HL + i * HL * .2, C.z - HW, C.x - HL + (i + 1) * HL * .2, C.z + HW, .026, 0, "639250" if i % 2 else "72a457")
+	for s: float in [-1.0, 1.0]: # where the keepers stand
+		for q in [[2.5, 3.5, .030, "74a84c"], [1.7, 2.6, .032, "84a552"], [.8, 1.5, .034, "9aa060"]]:
+			for i in 14: # in strips, so it has no corners
+				var u := (i + .5) / 14.0 * 2.0 - 1.0; var wd: float = q[0] * sqrt(1.0 - u * u) * (1.0 + .16 * sin(i * 2.4 + q[1])); var zz: float = C.z + u * q[1]; var xx := C.x + s * (HL - 1.5)
+				T.gquad(xx - wd, zz - q[1] / 14.0, xx + wd, zz + q[1] / 14.0, q[2], 0, q[3])
+	var L := func(x0: float, z0: float, x1: float, z1: float) -> void: T.gquad(C.x + x0, C.z + z0, C.x + x1, C.z + z1, .038, 2, "f1f1ea")
+	L.call(-HL, -HW, HL, -HW + .11); L.call(-HL, HW - .11, HL, HW); L.call(-HL, -HW, -HL + .11, HW); L.call(HL - .11, -HW, HL, HW); L.call(-.055, -HW, .055, HW)
+	for s: float in [-1.0, 1.0]:
+		var a := s * HL; var b := s * (HL - 11.0); L.call(minf(b, b), -13.0, b + .11, 13.0); L.call(minf(a, b), -13.0, maxf(a, b), -12.89); L.call(minf(a, b), 12.89, maxf(a, b), 13.0); var q := s * (HL - 4.0); L.call(q, -6.2, q + .11, 6.2); L.call(minf(a, q), -6.2, maxf(a, q), -6.09); L.call(minf(a, q), 6.09, maxf(a, q), 6.2); L.call(s * (HL - 7.6) - .12, -.12, s * (HL - 7.6) + .12, .12)
+	var g: MK = T.c(C).g; g.kind = 2; g.noline = 1
+	for i in 40:
+		var P := []; for q in [[i, 5.6], [i + 1, 5.6], [i + 1, 5.49], [i, 5.49]]: P.append(C + Vector3(cos(TAU * q[0] / 40.0) * q[1], .040, sin(TAU * q[0] / 40.0) * q[1]))
+		g.quad(P[3], P[2], P[1], P[0], Color("f1f1ea"), [], Vector3.UP)
+	for s: float in [-1.0, 1.0]: _goal(T, C + Vector3(s * HL, 0, 0), s); for z: float in [-1.0, 1.0]: _flag(T, C + Vector3(s * HL, 0, z * HW))
+	# the rail round it, open by the dugouts and at the way in
+	var x0 := C.x - HL - 3.2; var x1 := C.x + HL + 3.2; var z0 := C.z - HW - 2.6; var z1 := C.z + HW + 2.6
+	_rail(T, Vector3(x0, 0, z0), Vector3(C.x - 14.6, 0, z0)); _rail(T, Vector3(C.x + 14.6, 0, z0), Vector3(x1, 0, z0)); _rail(T, Vector3(C.x - 3.0, 0, z0), Vector3(C.x + 3.0, 0, z0)); _rail(T, Vector3(x0, 0, z1), Vector3(x1, 0, z1)); _rail(T, Vector3(x0, 0, z0), Vector3(x0, 0, z1)); _rail(T, Vector3(x1, 0, z0), Vector3(x1, 0, z1))
+	for s: float in [-1.0, 1.0]: _dugout(T, Vector3(C.x + s * 8.8, 0, z0 - .2), "2f6fa8" if s < 0 else "8a3b3f")
+	_stand(T, Vector3(x1 + 4.4, 0, C.z)); for q in [[x0 - 1.4, z0 - 1.4], [x1 + 1.2, z0 - 1.4], [x0 - 1.4, z1 + 1.0], [x1 + 1.2, z1 + 1.0]]: _light(T, Vector3(q[0], 0, q[1]))
+	# the pavilion, the path to it and the car park
+	T.gquad(92.0, 325.0, 110.4, 336.6, .020, 4, "8f8b85"); T.gquad(92.0, 336.6, 128.0, 342.2, .020, 2, "b9b4ac"); T.gquad(C.x - 1.4, 342.2, C.x + 1.4, z0, .020, 2, "b9b4ac")
+	T.plot("big", Vector3(118.0, 0, 338.2), Vector3.BACK, 14, {d = 8.4, h = 3.5, style = 5, side = 5, col = "dfe5ea", roof = "gable", rh = 1.7, rs = 9, rc = "4a6a8a", name = "Weymouth Anchors", place = "rec", scol = "1f4f8a", ink = "ffffff", street = "The Rec", sy = 2.95, sz = .62})
+	Portland.board(T, Vector3(112.6, 0, 327.4), Vector3.FORWARD, "THE REC", "1f4f8a", "ffffff"); B.put("b:noticeboard", Vector3(108.6, 0, 339.0), Vector3.BACK); B.put("b:picnic", Vector3(131.6, 0, 342.6), Vector3.BACK); B.solid(Vector3(131.6, 0, 342.6), Vector3(1.7, .8, 1.5)); B.put("b:football", C + Vector3(6.0, .03, 3.4))
+	for i in 3: B.parks.append([Vector3(96.4 + i * 4.8, 0, 332.8), Vector3(0, 0, 1)])
+	for i in 9: B.tree(Vector3(50.0 + i * 15.0 + 3.0 * sin(i * 2.3), 0, 398.4 - (i % 3) * .7), 1.0 + .25 * sin(i * 1.7))
+	for q in [[C + Vector3(-7.0, 0, -HW + 2.0), Vector3.BACK, "talk"], [C + Vector3(-5.6, 0, -HW + 2.4), Vector3.LEFT, "talk"], [Vector3(x1 + 1.0, 0, C.z + 3.0), Vector3.LEFT, "idle"], [Vector3(111.0, 0, 340.6), Vector3.RIGHT, "phone"]]: B.spots.append(q)
+static func _goal(T: Town, p: Vector3, s: float) -> void:
+	var t: MK = T.c(p).t; t.kind = 0; var w := Color("f6f6f2"); var n := Color("cfd6dc"); for z: float in [-3.0, 3.0]: t.cyl(p + Vector3(0, 0, z), p + Vector3(0, 2.2, z), .06, .06, 7, w); t.cyl(p + Vector3(s * 1.0, 2.12, z), p + Vector3(0, 2.2, z), .025, .025, 4, w); t.cyl(p + Vector3(s * 1.8, 0, z), p + Vector3(s * 1.0, 2.12, z), .025, .025, 4, w); T.col_box(p + Vector3(s * .9, 1.0, z), Vector3(1.8, 2.0, .12))
+	t.cyl(p + Vector3(0, 2.2, -3.06), p + Vector3(0, 2.2, 3.06), .06, .06, 7, w); t.cyl(p + Vector3(s * 1.0, 2.12, -3), p + Vector3(s * 1.0, 2.12, 3), .025, .025, 4, w); T.col_box(p + Vector3(s * 1.7, 1.0, 0), Vector3(.12, 2.0, 6.0))
+	for i in 13: var z := -3.0 + i * .5; t.cyl(p + Vector3(s * 1.0, 2.1, z), p + Vector3(s * 1.8, 0, z), .008, .008, 3, n, false)
+	for i in 5: var f := i / 5.0; t.cyl(p + Vector3(s * (1.8 - .8 * f), 2.1 * f, -3), p + Vector3(s * (1.8 - .8 * f), 2.1 * f, 3), .008, .008, 3, n, false)
+static func _flag(T: Town, p: Vector3) -> void: var t: MK = T.c(p).t; t.kind = 0; t.cyl(p, p + Vector3(0, 1.5, 0), .02, .02, 5, Color("f2f2ee")); t.box(p + Vector3(.19, 1.36, 0), Vector3(.36, .26, .02), Color("ffd34d"))
+static func _rail(T: Town, a: Vector3, b: Vector3) -> void:
+	var L := a.distance_to(b); var d := (b - a) / L; var n := maxi(1, roundi(L / 2.4)); var c := Color("eef0ee")
+	for i in n: var u := a + d * L * i / n; var v := a + d * L * (i + 1) / n; var t: MK = T.c((u + v) * .5).t; t.kind = 0; t.cyl(u + Vector3(0, .98, 0), v + Vector3(0, .98, 0), .035, .035, 6, c); t.cyl(u, u + Vector3(0, .98, 0), .035, .035, 6, c)
+	var e: MK = T.c(b).t; e.kind = 0; e.cyl(b, b + Vector3(0, .98, 0), .035, .035, 6, c); T.col_box((a + b) * .5 + Vector3(0, .5, 0), Vector3(L, 1.0, .12), atan2(-d.z, d.x))
+static func _dugout(T: Town, p: Vector3, col: String) -> void: ## faces the pitch, +z
+	var t: MK = T.c(p).t; t.kind = 0; var c := Color(col); t.box(p + Vector3(0, .95, -1.1), Vector3(5.2, 1.9, .08), c); for s: float in [-1.0, 1.0]: t.box(p + Vector3(s * 2.6, .95, -.5), Vector3(.08, 1.9, 1.25), c.lightened(.1))
+	t.box(p + Vector3(0, 1.94, -.45), Vector3(5.4, .08, 1.5), c.darkened(.15)); t.box(p + Vector3(0, .44, -.72), Vector3(4.9, .07, .42), Color("d8c49a")); for s: float in [-2.0, 0.0, 2.0]: t.box(p + Vector3(s, .21, -.72), Vector3(.08, .42, .36), Color("6a7078"))
+	t.box(p + Vector3(1.9, .24, .1), Vector3(.5, .3, .32), Color("e8a13a")); T.col_box(p + Vector3(0, 1.0, -.8), Vector3(5.3, 2.0, .7)); T.shade(Transform3D.IDENTITY, p + Vector3(0, .046, -.5), 5.8, 1.9, .8, true)
+static func _stand(T: Town, p: Vector3) -> void: ## one small covered stand behind the goal, looking down the pitch: four steps of seats and a tin roof
+	var t: MK = T.c(p).t; var con := Color("aeb4bc"); var w := 22.0; t.kind = 0
+	for i in 4: t.box(p + Vector3(i * .9 - 1.4, .2 + i * .2, 0), Vector3(.92, .4 + i * .4, w), con); for j in 34: if (j + 1) % 12 != 0: var z := -w * .5 + .6 + j * .62; t.box(p + Vector3(i * .9 - 1.25, .56 + i * .4, z), Vector3(.40, .07, .48), Color("2f6fa8")); t.box(p + Vector3(i * .9 - 1.03, .78 + i * .4, z), Vector3(.06, .42, .48), Color("2f6fa8") if (i + j / 11) % 2 else Color("e9edf1"))
+	t.box(p + Vector3(2.05, 2.1, 0), Vector3(.12, 4.2, w), Color("7f8c99")); for s: float in [-1.0, 1.0]: t.box(p + Vector3(.2, 1.7, s * w * .5), Vector3(3.6, 3.4, .10), Color("8b98a5"))
+	t.box(p + Vector3(.0, 4.15, 0), Vector3(4.8, .12, w + .8), Color("2f4f72")); t.box(p + Vector3(-2.4, 4.02, 0), Vector3(.10, .5, w + .8), Color("1f4f8a")); for i in 5: t.cyl(p + Vector3(-1.86, 0, -w * .5 + 1.0 + i * 5.0), p + Vector3(-1.86, 4.1, -w * .5 + 1.0 + i * 5.0), .06, .06, 6, Color("e9edf1"))
+	T.sign3("WEYMOUTH ANCHORS", T.out_xf(p, Vector3.LEFT), Vector3(0, 4.02, -2.47), .36, Color.WHITE, 12.0); T.col_box(p + Vector3(.2, 1.0, 0), Vector3(3.8, 2.0, w)); T.shade(Transform3D.IDENTITY, p + Vector3(0, .046, 0), 5.6, w + 1.6, .8, true)
+static func _light(T: Town, p: Vector3) -> void:
+	var t: MK = T.c(p).t; t.kind = 0; var c := Color("9aa3ad"); t.cyl(p, p + Vector3(0, 11.5, 0), .13, .08, 7, c); var d := (C - p); d.y = 0; d = d.normalized(); var x := Vector3(-d.z, 0, d.x); t.cyl(p + Vector3(0, 11.3, 0) - x * 1.3, p + Vector3(0, 11.3, 0) + x * 1.3, .05, .05, 5, c)
+	for i in 3: var q := p + Vector3(0, 11.45, 0) + x * (i - 1) * 1.05 + d * .15; t.box(q, Vector3(.55, .42, .55), Color("dfe6ec")); t.box(q + d * .2 + Vector3(0, -.06, 0), Vector3(.42, .30, .42), Color("fff6d8"))
+	T.col_box(p + Vector3(0, 1.5, 0), Vector3(.35, 3, .35))
