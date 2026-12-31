@@ -28,13 +28,17 @@ func play(n: String, pitch := 1.0, v := 0.0) -> void:
 	last_[n] = now
 	var p: AudioStreamPlayer = pool[pi]; pi = (pi + 1) % pool.size(); p.stream = fx[n]; p.pitch_scale = maxf(.1, pitch * (randf_range(.93, 1.07) if n in ["hit", "whoosh", "step", "shot", "hurt", "jump", "fall", "crash"] else 1.0)); p.volume_db = v; p.play()
 
+## Tracks with an opening that is only heard once: they come back round to here, in seconds, on the beat (tools/audio/loop)
+const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723}
+var was := {} # where each one had got to, so going indoors for a minute doesn't start the day's music again
 func music(n: String) -> void:
 	if n == cur: return
+	if cur != "" and ma.playing: was[cur] = [ma.get_playback_position(), Time.get_ticks_msec()]
 	cur = n; var o := ma; ma = mb; mb = o
 	if tw: tw.kill()
 	tw = create_tween().set_parallel(); tw.tween_property(mb, "volume_db", -60.0, 1.4); tw.chain().tween_callback(mb.stop)
 	if n == "": return
-	var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; ma.stream = s; ma.volume_db = -30; ma.play(); create_tween().tween_property(ma, "volume_db", -5.0 if n != "chase" else -3.0, 1.0)
+	var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; s.loop_offset = ROUND.get(n, 0.0); ma.stream = s; ma.volume_db = -30; var q: Array = was.get(n, [0.0, -999999]); ma.play(q[0] if Time.get_ticks_msec() - int(q[1]) < 240000 and n in ROUND else 0.0); create_tween().tween_property(ma, "volume_db", -5.0 if n != "chase" else -3.0, 1.0)
 
 var claim := {}
 func lend(k: String, v: float, pitch := 1.0) -> void: ## something else has the loop for now: scene() leaves it be until it stops asking

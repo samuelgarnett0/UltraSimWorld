@@ -6,3 +6,5 @@ CC0 1.0 (public domain), no credit required, given gladly:
   Sounds: Kenney. Music: "Battle Theme A" by cynicmusic (opengameart.org)
 Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0):
   Cauldron & Crown: card pictures are cut from icons by the Game-icons.net authors (Lorc, Delapouite and contributors), https://game-icons.net, changed with tools/games/lino.mjs
+
+Town and city music: "Promenade at Noon", "Saltwater Promenade", "Plaza at High Noon" and "Streetlight Pivot", supplied by the game's owner.

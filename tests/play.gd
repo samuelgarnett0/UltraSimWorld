@@ -2683,3 +2683,16 @@ func t_slopes() -> void: ## breath, and what hills do to feet, bikes and cars
 			for i in 90: c.global_position = at_ if m != "flat" else lv; c.rotation = Vector3(0, atan2(-d.x, -d.z), 0); c.drive_step(dt)
 			got[m] = c.speed; c.queue_free()
 		ok(got.up < got.flat - .3 and got.down > got.flat + .3, tp + " feels the hill", got); ok(got.roll > .1 or most < .09, tp + " rolls away with the brake off", got.roll)
+func t_loops() -> void: ## the join in each track, heard the way the game plays it
+	for k in Au.ROUND:
+		var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % k); s.loop = true; s.loop_offset = Au.ROUND[k]; var L := s.get_length(); ok(L > 100.0 and L - s.loop_offset > 100.0, k + " is long enough", [L, s.loop_offset])
+		var p := s.instantiate_playback(); var sr := 44100.0; p.start(L - 1.0); var a := p.mix_audio(1.0, 88200); p.stop(); var q := s.instantiate_playback(); q.start(s.loop_offset); var b := q.mix_audio(1.0, 40000)
+		var at := -1; var bd := 1e9 # where the start of the loop turns up in what was heard
+		for d in range(43000, 45400): 
+			var e := 0.0; for i in range(0, 1200, 7): e += absf(a[d + i].x - b[i + 400].x)
+			if e < bd: bd = e; at = d - 400
+		var jump := 0.0; for i in range(at - 40, at + 40): jump = maxf(jump, absf(a[i + 1].x - a[i].x))
+		var most := 0.0; for i in range(1000, 80000): if absi(i - at) > 400: most = maxf(most, absf(a[i + 1].x - a[i].x))
+		var quiet := 0; var run_ := 0; for i in range(at - 2000, at + 2000): run_ = run_ + 1 if absf(a[i].x) < .00002 and absf(a[i].y) < .00002 else 0; quiet = maxi(quiet, run_)
+		ok(bd < 1.0, k + " comes back to the right place", bd); ok(absi(at - 44100) < 30, k + " with no gap", at - 44100); ok(jump <= most * 1.2 + .01, k + " with no click", [jump, most]); ok(quiet < 60, k + " with no hole in it", quiet)
+	Au.cur = ""; Au.music("day"); await wait(1.5); Au.music("casino"); await wait(.3); ok(Au.was.has("day"), "remembers its place"); Au.music("day"); await wait(.2); Au.music("")

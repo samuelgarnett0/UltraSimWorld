@@ -57,3 +57,13 @@
 - [x] Play the sports yourself, with kit: football, rugby sevens, cricket, golf on a six-hole course
 - [x] Music, singing and comedy; gigs; busking; fame
 - [x] Townsfolk: long hair over the coat, bag straps that touch, clean cuffs
+
+## Next up (user, 31 Dec)
+- [x] Sprint lasts longer, fitness extends it, no jolting on empty (feet and bikes)
+- [x] Hills push and pull feet, bikes and cars
+- [x] Every parked bike answers to a tap
+- [x] Town day and night music, city day and night music, looping without a join
+- [ ] Town rebuilt to the approved map (docs/town_map.jpg): curved bay, crooked old town, inner harbour, hill estate with cul-de-sacs, roundabouts, footpaths, bigger hills
+- [ ] Motorbikes: moped, scooter, road bike. Buy, steal, ride, and see others riding
+- [ ] The city, straight after the town (its music is ready: city_day, city_night)
+- [ ] Combat and police track when the user sends it (replaces chase.ogg)
