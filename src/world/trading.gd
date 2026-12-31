@@ -32,6 +32,8 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"hope": await Rugger.club(w)
 		"links": await Golf.room(w)
 		"gig": await Gig.night(w)
+		"gigpub": await Gig.room(w, "pub")
+		"gigneon": await Gig.room(w, "neon")
 		"seaspray": await Seaspray.desk(w)
 		"busk": await Gig.busk(w)
 		"darts": await darts()

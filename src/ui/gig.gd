@@ -84,6 +84,31 @@ static func night(world: World) -> void:
 	var k: String = ["tune", "song", "joke"][i]; var pick_ := await _what(k); if pick_ == -9: return
 	s.night = int(G.s.day); if UI.auto.is_empty(): await UI.talk("DES", [[["Ladies, gentlemen, and table four.", "Please welcome, for the first time anywhere, and possibly the last..."] if int(s.n) == 0 else ["Settle down. SETTLE down. Thank you.", "You've seen them before. You came back anyway. Please welcome..."]][0]][0])
 	var v := await play(world, k, "club", pick_); await _after(world, k, v, paid, "club")
+## Two more rooms that pay. days 0 is Monday. at: where to stand. need: [how known, stage level]
+const ROOMS := {
+	pub = {n = "The Harbour Inn", days = [3, 6], from = 19.0, till = 22.5, at = Vector3(-4.55, 0, -2.75), need = [0.0, 1], fee = [20.0, 1.1], fame = 5.0, who = "PAT", when = "Thursdays and Sundays, seven till half ten",
+		ask = ["That corner by the fire's yours if you want it. Thirty people and a dog.", "The dog's the one to win over."], no = "", hue = Color("c9853a"),
+		bad = "Pat turned the telly up. Kindly.", good = "Somebody bought you a pint and wouldn't say who. Pat says it was the dog."},
+	neon = {n = "The Neon Herring", days = [4, 5], from = 21.0, till = 27.0, at = Vector3(2.0, .02, -2.15), need = [18.0, 8], fee = [140.0, 6.0], fame = 9.0, who = "ROMAN VASS", when = "Fridays and Saturdays, nine till late",
+		ask = ["Four hundred people. They have paid eleven pounds, and they are not here for you.", "Change that."], no = "\"I don't know your name. When I know your name, we will talk.\"", hue = Color("b03fd0"),
+		bad = "Four hundred people went to the bar at once. Roman watched the till, not you.", good = "They had their phones up. All of them. Roman nodded, once. Imran says that's never happened."}}
+static func room(world: World, k: String) -> void:
+	var R: Dictionary = ROOMS[k]; var s := state(); var h := G.h(); if h < 6.0: h += 24.0
+	var day := (G.weekday() + (6 if h >= 24.0 else 0)) % 7; var on: bool = day in R.days and h >= R.from and h < R.till; var booked: Dictionary = s.get_or_add("rooms", {})
+	if fame() < R.need[0] or G.lvl("stage") < R.need[1]: await UI.note(R.who.capitalize(), "%s\n\nLive on %s. You need Stage level %d, and to be \"%s\" or better." % [R.no, R.when, R.need[1], RANK[_rank_at(R.need[0])][1]]); return
+	if not on: await UI.note(R.n, "Live music and comedy, %s. Turn up and ask." % R.when); return
+	if int(booked.get(k, -1)) == int(G.s.day) or h >= 24.0 and int(booked.get(k, -1)) == int(G.s.day) - 1: UI.toast("You've done your bit tonight.", UI.TEAL); return
+	var paid := snappedf((float(R.fee[0]) + fame() * float(R.fee[1])) * Perk.w("st_fee", 1.15), 5.0); await UI.talk(R.who, R.ask)
+	var i := await UI.menu("Live at %s" % R.n, ["tune", "song", "joke"].map(func(q): return {t = NAME[q], sub = "Level %d" % G.lvl(SKILL[q]), right = G.gbp(paid)}), {hue = R.hue, sub = RANK[rank()][1]}); if i < 0: return
+	var a: String = ["tune", "song", "joke"][i]; var p := await _what(a); if p == -9: return
+	booked[k] = int(G.s.day); var v := await play(world, a, k, p); if v < .3: paid = snappedf(paid * .5, 1.0)
+	var tips := snappedf(maxf(0.0, v - .5) * randf_range(10, 30) * (1.0 + fame() * .02) * Perk.w("st_tip", 1.2), .5); s.n = int(s.n) + 1; var by: Dictionary = s.get_or_add("by", {}); by[a] = float(by.get(a, 0)) + v; famed((v - .4) * float(R.fame) * (_known(a) if v > .4 else 1.0))
+	G.add_xp(SKILL[a], 50 + v * 110); G.add_xp("stage", 40 + v * 80); G.s.needs.social = minf(100, G.s.needs.social + 14); G.s.needs.energy = maxf(0, G.s.needs.energy - 8); G.earn(paid + tips); G.advance(35)
+	await UI.report("Live at %s" % R.n, [["Went down", "%d%%" % int(v * 100)], ["Fee" if v >= .3 else "Fee, less his sympathy", paid], ["Tips", tips], ["Known as", RANK[rank()][1]]], R.hue, R.good if v > .7 else (R.bad if v < .3 else _said(v)))
+static func _rank_at(f: float) -> int:
+	var o := 0
+	for i in RANK.size(): if f >= RANK[i][0]: o = i
+	return o
 static func _what(k: String) -> int: ## which tune
 	if k == "joke": return 0
 	var l := tunes(k); if l.size() < 2: return 0
@@ -141,31 +166,50 @@ func _place() -> void: ## him on the left, whatever he has to do on the right
 		var s := Vector3(-3.2, 0, -5.0)
 		for q in w.inside.layout: if q[0] == "cstage": s = Vector3(q[1], 0, q[2])
 		spot = World.IN + s + Vector3(0, .34, .06)
+	elif ROOMS.has(where) and w.inside:
+		spot = World.IN + ROOMS[where].at; _rig()
 	else: spot = home; out = -p.global_basis.z; out.y = 0; out = out.normalized()
 	if _layer == 0: _layer = p.collision_layer; _mask = p.collision_mask
 	p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.global_position = spot; p.rotation.y = atan2(-out.x, -out.z); if p.h.flex: p.h.flex.stop(); p.h.flex.feet = false
 	p.h.wear("guitar" if act == "tune" else ""); p.h.play("guitar" if act == "tune" else "talk"); _cam(0.0); _grip(1.0)
 	folk = []
-	if w.inside and where == "club":
+	if w.inside and (where == "club" or ROOMS.has(where)):
 		for h: Human in w.inside.people:
 			if not is_instance_valid(h) or h == w.inside.folk.get("clerk"): continue
 			folk.append([h, h.cur, h.rotation.y]); var d := spot - h.global_position; if not h.cur in Seat.SAT and not h.cur in ["use"]: h.rotation.y = atan2(-d.x, -d.z)
 func _cam(dt: float) -> void:
-	if over and where == "club": # from behind the curtain's edge: what he sees
+	if ROOMS.has(where): _clear()
+	if over and (where == "club" or ROOMS.has(where)): # from behind the curtain's edge: what he sees
 		lens += dt; w.cam_over = [Transform3D(Basis(), spot + Vector3(1.35 - lens * .0, 1.72, -.72)).looking_at(spot + Vector3(-.75, .55, 3.4)), 58.0]; return
 	lens += dt; var o := -w.player.global_basis.z; var side := o.cross(Vector3.UP); var wide := size.x / maxf(1.0, size.y) > 1.35; var far := (3.5 if where == "club" else 3.2) + .18 * sin(lens * .16); var c := spot + o * far + side * (.55 * sin(lens * .11)) + Vector3(0, 1.28, 0)
 	var look := spot + Vector3(0, 1.12 if wide else .55, 0) + (Basis(Vector3.UP, atan2(o.x, o.z)) * Vector3(.92 if wide else 0.0, 0, 0)); w.cam_over = [Transform3D(Basis(), c).looking_at(look), 46.0]
 func _leave() -> void:
 	var p := w.player; _grip(0.0); w.cam_over = null; p.h.wear(""); p.h.play("idle"); p.global_position = home; p.rotation.y = turned; p.collision_layer = _layer; p.collision_mask = _mask
-	if w.inside and where == "club": for q in folk: if is_instance_valid(q[0]): q[0].rotation.y = q[2]; if q[0].cur != q[1]: q[0].play(q[1])
+	if is_instance_valid(kit): kit.queue_free()
+	for q in folk:
+		if is_instance_valid(q[0]):
+			q[0].visible = true; q[0].rotation.y = q[2]; if q[0].cur != q[1]: q[0].play(q[1])
 	UI._close(self)
 func _grip(k: float) -> void: ## one hand up on the stand when he sings
-	if where == "club" and act == "song" and stand == null and k > 0.0: stand = Node3D.new(); w.add_child(stand); stand.global_position = spot + Vector3(0, 1.16, .49)
+	if (where == "club" or kit) and act == "song" and stand == null and k > 0.0: stand = Node3D.new(); w.add_child(stand); stand.global_position = spot + Vector3(0, 1.16, .49)
 	if stand: # the palm on the near side of the pole and the fingers round it
 		w.player.h.grasp(0, stand, Vector3.ZERO, w.player.global_basis.x * .92 + w.player.global_basis.z * .38, k)
 		if w.player.h.fing: w.player.h.fing.grip = "bat" if k > 0.0 else ""
 	if stand and k <= 0.0: stand.queue_free(); stand = null
-var stand: Node3D
+var stand: Node3D; var kit: Node3D
+func _rig() -> void: ## a microphone, an amp and a coloured light, wherever there isn't a stage
+	if kit: return
+	kit = Node3D.new(); w.add_child(kit); kit.global_position = spot; var m := MK.new(); var d := Color("22242c"); var z := .49 # the stand
+	m.cyl(Vector3(0, 0, z), Vector3(0, .025, z), .13, .12, 16, d); m.cyl(Vector3(0, .02, z), Vector3(0, 1.44, z), .011, .011, 8, Color("8f98a6")); m.cyl(Vector3(0, 1.43, z), Vector3(0, 1.50, z - .10), .016, .021, 10, d); m.ball(Vector3(0, 1.515, z - .125), Vector3(.030, .030, .034), Color("aab3c0"), 10, 8)
+	m.box(Vector3(-.95, .27, -.12), Vector3(.62, .50, .28), d); m.box(Vector3(-.95, .24, .024), Vector3(.55, .34, .012), Color("4a5160")); m.box(Vector3(-.95, .455, .024), Vector3(.55, .055, .014), Color("c9ced8")); m.box(Vector3(-.95, .54, -.12), Vector3(.18, .03, .04), Color("3a3f4c"))
+	for i in 5: m.cyl(Vector3(-1.15 + i * .1, .455, .03), Vector3(-1.15 + i * .1, .455, .048), .014, .012, 8, d)
+	var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.0035)); kit.add_child(mi); var l := OmniLight3D.new(); l.light_color = (ROOMS[where].hue as Color).lerp(Color.WHITE, .35); l.light_energy = 1.1; l.omni_range = 4.0; l.position = Vector3(.9, 2.3, 1.2); kit.add_child(l)
+func _clear() -> void: ## nobody's head in front of him
+	if w.cam_over == null: return
+	var a: Vector3 = w.cam_over[0].origin
+	for q in folk:
+		if not is_instance_valid(q[0]): continue
+		var p2: Vector3 = q[0].global_position; var c := Geometry2D.get_closest_point_to_segment(Vector2(p2.x, p2.z), Vector2(a.x, a.z), Vector2(spot.x, spot.z)); q[0].visible = over or c.distance_to(Vector2(p2.x, p2.z)) > .62
 var _mask := 0; var _layer := 0
 func say(m: String, c := UI.TEAL, s := .8) -> void: msg = m; msg_c = c; msg_t = s
 func finish() -> void:

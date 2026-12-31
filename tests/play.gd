@@ -2565,3 +2565,16 @@ func t_gym() -> void: ## each workout played well, badly, and walked away from
 			ok(not b.on and b.after != "", "%s %s: ends" % [k, how], [i, b.T]); got.append(b.sc); print("LOG %s %s: %.2f in %.0fs, %s" % [k, how, b.sc, b.T, b.after]); UI._close(b); await wait(.1)
 		ok(got[0] > .7 and got[1] < got[0] - .25, k + ": skill counts", got)
 	var c0: float = G.s.cash; G.s.needs.energy = 90.0; await act("train:brawling", null, [.8]); ok(G.s.cash == c0 or G.lvl("brawling") >= 1, "gym: trained at the bag")
+func t_rooms() -> void: ## The Harbour Inn and the Neon Herring
+	w.start(false); await wait(.1); G.s.day = 1
+	while G.weekday() != 3: G.s.day += 1
+	for k in ["pub", "neon"]:
+		UI.auto = [0]; G.s.min = 12 * 60.0; await w.go_in({pub = "pub", neon = "club"}[k], w.town.places[{pub = "pub", neon = "club"}[k]], 0, -1, false, false); await wait(.2)
+		var pt: Array = w.inside.pts.filter(func(q): return q.act == "gig" + k); ok(pt.size() == 1, k + ": somewhere to play"); 
+		var at: Vector3 = World.IN + Gig.ROOMS[k].at; var q := PhysicsShapeQueryParameters3D.new(); var c := CapsuleShape3D.new(); c.radius = .22; c.height = 1.5; q.shape = c; q.collision_mask = 1; q.transform.origin = at + Vector3(0, .95, 0); ok(w.get_world_3d().direct_space_state.intersect_shape(q).is_empty(), k + ": room to stand", w.get_world_3d().direct_space_state.intersect_shape(q).map(func(z): return [z.collider.name, z.collider.global_position]))
+		Gig.state().fame = 0.0; Gig.state().rooms = {}; G.s.xp.stage = 0.0
+		if k == "neon": G.s.day += 1; G.s.min = 22 * 60.0; var c0: float = G.s.cash; act("gigneon", null, [0]); await wait(.4); ok(G.s.cash == c0, "neon: not until they know you"); Gig.state().fame = 30.0; G.s.xp.stage = G.xp_for(10); UI.auto = []
+		else: G.s.min = 20 * 60.0
+		var was: float = G.s.cash; await act("gig" + k, null, [0, 0, 0, 0, .9, 0, 0]); ok(G.s.cash > was + 15.0, k + ": paid", [was, G.s.cash]); was = G.s.cash; await act("gig" + k, null, [0, 0, .9]); ok(G.s.cash == was, k + ": once a night")
+		UI.auto = []; var g := Gig.new(); g.w = w; g.act = "song"; g.where = k; UI._open(g); g._start(0); for i in 60: g._process(.03); await get_tree().process_frame
+		ok(is_instance_valid(g.kit) and w.player.global_position.distance_to(at) < .3, k + ": he is up there"); var kit_ = g.kit; g._leave(); await wait(.1); ok(not is_instance_valid(kit_) and w.inside.people.all(func(h): return not is_instance_valid(h) or h.visible), k + ": all put back"); await w.go_out(); await wait(.2)

@@ -1086,7 +1086,9 @@ func s_easel(w: World) -> void: # KEY: view,n or free,0 or wall,0
 func s_gig(w: World) -> void: # KEY: tune|song|joke , which , seconds in [, street]
 	var q := OS.get_environment("KEY").split(","); await street(w); G.s.min = 20.0 * 60.0; UI.hud.visible = false
 	if q.size() < 4: await w.go_in("clubhouse", {pos = w.town.places.clubhouse.pos, out = w.town.places.clubhouse.out, name = "x"}, 0, -1, false, false)
-	var g := Gig.new(); g.w = w; g.act = q[0]; g.where = "club" if q.size() < 4 else "street"; UI._open(g); g._start(int(q[1])); var end := float(q[2]); var T := 0.0
+	elif q[3] != "street": var pk: String = {pub = "pub", neon = "club"}[q[3]]; G.s.day = 4; G.s.min = (20.0 if q[3] == "pub" else 22.0) * 60.0; await w.go_in(pk, {pos = w.town.places[pk].pos, out = w.town.places[pk].out, name = "x"}, 0, -1, false, false)
+	if OS.get_environment("SEX") == "1": G.s.look.sex = 1; w.player.dress()
+	var g := Gig.new(); g.w = w; g.act = q[0]; g.where = "club" if q.size() < 4 else q[3]; UI._open(g); g._start(int(q[1])); var end := float(q[2]); var T := 0.0
 	while T < end:
 		T += 1.0 / 60.0
 		if g.act == "tune": for n in g.notes: if n.hit == 0 and g.t > n.a - .01 and randf() < .9: g._tap(n.lane)

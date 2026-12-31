@@ -133,6 +133,7 @@ func _do(act: String, d) -> void:
 		"dosit": await Settle.sit(w)
 		"dosleep":
 			await sleep(Settle.on.item); await Settle.up(w)
+		"practise": Settle.drop(w); await Gig._practise(w, "home")
 		"dotune":
 			G.add_xp("music", 45); G.s.needs.fun = minf(100, G.s.needs.fun + 10); await UI.pass_time("Practising the same four chords", 60, {fun = 7.0})
 		"dorelax": await feet_up(str(d))
