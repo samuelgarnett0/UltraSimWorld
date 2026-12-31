@@ -368,6 +368,14 @@ func s_dogs(w: World) -> void:
 		await get_tree().process_frame; var c: Ped = w.peds[1]; var f := -c.global_basis.z; var t := c.global_position; w.cam_over = [Transform3D(Basis(), t + (f * .8 + f.cross(Vector3.UP) * .75).normalized() * float(q0[1]) + Vector3(0, 1.3, 0)).looking_at(t + f * .5 + Vector3(0, .6, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
 		if i % 20 == 0: print("LOG f%d %d ms proc %.1f phys %.1f" % [i, Time.get_ticks_msec() - tm, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000]); tm = Time.get_ticks_msec()
 
+## A herd in its field, from the hedge. KEY: kind,which,dist,hour
+func s_herd(w: World) -> void:
+	await street(w); UI.hud.visible = false; w.player.visible = false; var q := OS.get_environment("KEY").split(","); G.s.min = float(q[3]) * 60.0; var ks := []
+	for a in range(-8, 26): for b in range(-23, -5): var h := Herds.what(Vector2i(a, b)); if h.get("kind", "") == q[0]: ks.append(h)
+	var h: Dictionary = ks[int(q[1])]; var c := Vector3(h.c.x, Land.level(h.c.x, h.c.y), h.c.y); var e := c + Vector3(float(q[2]) * .8, 0, float(q[2]) * .6); e.y = Land.level(e.x, e.z) + 1.7; w.place(Vector3(e.x, e.y - 1.7, e.z))
+	for i in 90: await get_tree().process_frame; w.herds.tick(.05, true)
+	w.cam_over = [Transform3D(Basis(), e).looking_at(c + Vector3(0, .8, 0)), 50.0]; w.cam.global_transform = w.cam_over[0]; for i in 8: await get_tree().process_frame
+
 ## Farm animals in a line. KEY: kind,yaw,dist,graze(0/1),speed
 func s_beasts(w: World) -> void:
 	await street(w); UI.hud.visible = false; for x in w.peds + w.cars + w.parked: x.global_position = Vector3(0, -300, 0); x.visible = false

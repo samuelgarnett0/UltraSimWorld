@@ -90,12 +90,13 @@
 ### For a long while from now
 - [ ] A creature-catching app on the phone (our own creatures and name): find them out on the streets, challenge other people, turn-based battles in the game
 
-### Wanted in the next APK (0.0.25)
-- [ ] Petrol, diesel and electric cars, each needing the right pump or charger; wrong fuel costs you
-- [ ] Service station on the motorway, fuel stations and chargers dotted around the county
-- [ ] Hotels, B&Bs and a rent-a-room phone app, so a trip away doesn't mean a long drive home
+### Sent in 0.0.25
+- [x] Petrol, diesel and electric cars, each needing the right pump or charger; wrong fuel costs you
+- [x] Service station on the motorway, fuel stations and chargers dotted around the county
+- [x] Hotels, B&Bs and a rent-a-room phone app, so a trip away doesn't mean a long drive home
 
 ### For the update after that (0.0.26)
+- [x] Livestock in the county's fields: cows, sheep and horses that graze, wander, come over for a look and run off
 - [ ] Surf breaking along the Havenbourne beach, like Weymouth's
 - [ ] Seasons for people: beaches fill up in the hotter months (sunbathing, swimming, surfing, paddleboards, ice creams, windbreaks), near empty in winter; what everybody does and wears changes with the month (user, 31 December)
 - [ ] Make-up shops, a make-up skill, basic nails at home, nails that chip and grow

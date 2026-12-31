@@ -1635,6 +1635,8 @@ func t_herds() -> void: ## animals in the fields
 		var o: Dictionary = l[0]; w.place(Vector3(o.p.x + 3.0, 0, o.p.y) * Vector3(1, 0, 1) + Vector3(0, Land.level(o.p.x + 3.0, o.p.y), 0)); var from: Vector2 = o.p
 		var t := 0.0; while t < 3.0: w.player.velocity = Vector3(5, 0, 0); H._one(o, .05, w.player.global_position, false); t += .05
 		ok(o.p.distance_to(from) > 3.0, "%s: gets out of the way of somebody running at it" % kind, [o.st, o.p.distance_to(from)])
+	var a0 := Time.get_ticks_usec(); for i in 60: H.tick(.016, true)
+	print("LOG herds: %.2f ms a frame" % ((Time.get_ticks_usec() - a0) / 60000.0))
 	var most := 0; for i in 10: w.place(Vector3(300 + i * 120, 20, -1100 - i * 40)); await wait(.8); var c := 0; for k in H.herds: c += H.herds[k].l.size(); most = maxi(most, c)
 	ok(most <= Herds.MOST, "never too many at once", most); w.place(Vector3(-60, 0, -20)); await wait(.6); ok(H.herds.is_empty(), "gone when he's back in town")
 	for b in H.get_children(): if b.visible: ok(false, "one left behind"); break
