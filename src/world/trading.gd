@@ -38,8 +38,8 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"ghost": await UI.talk("LANDLORD", [["A smuggler, they say. Drowned in 1784, still comes in for a half.", "He's never paid. Two hundred and forty years, never once paid."], ["You hear a boot on the cellar steps, about closing time.", "We used to go and look. We don't go and look any more."]].pick_random(), {col = UI.BLUE})
 		"sellfurn": await sellfurn()
 		"bets":
-			var q := await UI.menu("Place a bet", [{t = "THE RACES", sub = "One every ten minutes, five runners"}, {t = "THE MATCHES", sub = "Football, rugby, cricket and eSports. %d slips in your pocket" % (G.s.get("slips", []) as Array).size()}], {hue = UI.BLUE, w = .56})
-			if q == 0: await bets()
+			var q := await UI.menu("Place a bet", [{t = "THE DOGS", sub = "Six greyhounds, one lap, every ten minutes"}, {t = "THE MATCHES", sub = "Football, rugby, cricket and eSports. %d slips in your pocket" % (G.s.get("slips", []) as Array).size()}], {hue = UI.BLUE, w = .56})
+			if q == 0: await Booth.play("dogs", w)
 			elif q == 1: await League.bet(w)
 		"cordelia": await Easel.show_her()
 		"shopcat": G.s.needs.social = minf(100, G.s.needs.social + 6); w.player.h.play("pet", 1.0, true); Au.play("good"); UI.toast("The cat allows it, for eleven seconds.", UI.TEAL); await w.get_tree().create_timer(1.4).timeout
@@ -465,22 +465,6 @@ func darts() -> void:
 	if i == 1:
 		if sc > .5: G.earn(10); UI.toast("Double top. Drinks are on them.", UI.TEAL)
 		else: G.pay(10); UI.toast("The wall counts as nothing, apparently.", UI.CORAL)
-const RUNNERS := ["Mother's Kettle", "Low Tide", "Bin Day", "Second Helping", "Grey Heron", "Nine Lives", "Whistling Kate", "Slow News", "Copper Beech", "Mind The Step", "Late Again", "Harbour Master"]
-func bets() -> void:
-	while true:
-		var r := RandomNumberGenerator.new(); r.seed = hash([G.s.day, int(G.s.min / 10)]); var nm := RUNNERS.duplicate(); var l := []; var od := [2.0, 3.0, 5.0, 8.0, 14.0]
-		for q in od: l.append([nm.pop_at(r.randi() % nm.size()), q])
-		var i := await UI.menu("The %s at Chepstow" % G.clock(), l.map(func(q): return {t = q[0], sub = "Favourite" if q[1] < 2.5 else "", right = "%d to 1" % int(q[1] - 1) if q[1] > 2 else "Evens"}), {hue = UI.BLUE, sub = "Five runners. Cash %s" % G.gbp(G.s.cash)}); if i < 0: return
-		var st := [2, 5, 20, 50]; var j := await UI.menu("How much on %s?" % l[i][0], st.map(func(q): return {t = "£%d" % q, right = "wins " + G.gbp(q * l[i][1]), off = not G.can_pay(q)}), {hue = UI.BLUE, w = .5}); if j < 0: continue
-		if not G.pay(st[j]): continue
-		var x := randf() * 1.10; var win := -1; var acc := 0.0 # the shop keeps about a tenth
-		for q in 5:
-			acc += 1.0 / l[q][1] * .92
-			if x < acc: win = q; break
-		if win < 0: win = (i + 1 + randi() % 4) % 5
-		await UI.pass_time("They're off", 8, {}); G.add_xp("gambling", 10 + st[j] * .5); G.s.stats.casino = float(G.s.stats.get("casino", 0.0)) + (st[j] * l[i][1] - st[j] if win == i else -st[j])
-		if win == i: G.earn(st[j] * l[i][1]); Au.play("good"); await UI.splash(l[i][0], "Wins by a nose. %s back" % G.gbp(st[j] * l[i][1]), UI.TEAL, 1.8)
-		else: UI.toast("%s wins it. Yours is still thinking about the first fence." % l[win][0], UI.CORAL)
 func scrabble() -> void:
 	if int(G.s.flags.get("scrab", -9)) == int(G.s.day): await UI.pass_time("Another look behind the boxes", 5); UI.toast(["Dust, and a spider who pays no rent.", "A pen. It doesn't work. You put it back.", "Nothing new since this morning.", "One glove. Always the one."].pick_random(), UI.MUTE); return
 	G.s.flags.scrab = int(G.s.day); await UI.pass_time("Looking behind the boxes", 10)

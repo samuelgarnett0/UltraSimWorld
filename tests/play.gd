@@ -2520,3 +2520,30 @@ func t_carboot() -> void: ## Sunday mornings only: tables, sellers, haggling, bu
 	var e: Vector3 = (B.yours.xf as Transform3D) * Vector3(0, 0, .9); ok(B.ctx(Vector3(e.x, Town.height(e.x, e.z), e.z)).any(func(a): return a[1] == "bootsell"), "boot: a pitch to pay for"); c0 = G.s.cash; UI.auto = [0]; UI.auto.append_array([2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0, 2, 0]); await B.sell(); ok(Carboot.mine().size() < 4 and G.s.cash > c0 - 8.0, "boot: sold some", [Carboot.mine().size(), G.s.cash - c0]); ok(not w.busyact and w.cam_over == null, "boot: back to normal")
 	G.s.loot.drill = 1; var l := Carboot.mine(); var h := Human.make(Look.random(RandomNumberGenerator.new())); w.add_child(h); for q in l: if q.from[0] == "loot": UI.auto = [0, 0]; ok(not await B._that_is_mine(h, q, l), "boot: gives it back"); ok(int(G.s.loot.drill) == 0, "boot: it's theirs again"); break
 	h.queue_free(); UI.auto = []; await wait(.2); G.s.min = 13.5 * 60.0; w.place(Vector3(-61, 0, 100)); await wait(1.5); ok(B.stalls.is_empty(), "boot: packed away by half one")
+func t_dogs() -> void: ## every race finishes, the prices are honest with a slice for the shop, and money goes in and comes back
+	w.start(false); await wait(.1); var r := RandomNumberGenerator.new(); r.seed = 9; var back := 0.0; var place := 0.0; var fav := 0.0; var n := 0; var slowest := 0.0; var quickest := 99.0; var traps := [0, 0, 0, 0, 0, 0]
+	for race in 40:
+		var c := Dogs.card(race * 71 + 5); Dogs.tryout(c, 160, r); var tot := 0; for q in c: tot += q.wins
+		ok(tot == 160, "dogs: a winner every time", tot); var best := 0
+		for i in 6: if c[i].wins > c[best].wins: best = i
+		for go in 6:
+			var m := Dogs.Sim.new(c, r); while not m.over() and m.t < 60.0: m.step(.05)
+			var o := m.order(); var tm: Array = m.home.map(func(q): return q[1]); slowest = maxf(slowest, tm.max()); quickest = minf(quickest, tm.min()); n += 1; traps[o[0]] += 1
+			for i in 6:
+				var f := Dogs.price((c[i].wins + .5) / 163.0); var f2 := Dogs.price((c[i].two + .8) / 162.4)
+				if o[0] == i: back += 1.0 + float(f[0]) / f[1]
+				if o[0] == i or o[1] == i: place += 1.0 + float(f2[0]) / f2[1]
+				if i == best and o[0] == i: fav += 1.0 + float(f[0]) / f[1]
+		await get_tree().process_frame
+	print("LOG back per £1: win %.2f, top two %.2f, favourite %.2f; times %.1f to %.1f; traps %s" % [back / n / 6.0, place / n / 6.0, fav / n, quickest, slowest, traps]); ok(back / n / 6.0 < 1.02 and back / n / 6.0 > .55, "dogs: the shop keeps a slice", back / n / 6.0); ok(place / n / 6.0 < 1.0, "dogs: and on the top two", place / n / 6.0); ok(quickest > 14.0 and slowest < 26.0, "dogs: sensible times", [quickest, slowest]); ok(traps.min() > 8, "dogs: every trap wins", traps)
+	for go in 3: # played on the screen
+		G.s.cash = 500.0; G.s.bank = 0.0; var b := Booth.make("dogs") as Dogs; UI._open(b); b.setup(); b.set_process(false); var i := 0; ok(b.bt.size() == 6, "dogs: six of them")
+		while i < 80: b._process(1.0 / 60.0); i += 1
+		ok(b.ready_(), "dogs: prices up"); b._off(); ok(b.phase == "form", "dogs: pick one first"); b.pick = go * 2; b.two = go == 2; b.stake = 3; b._off(); ok(b.phase == "in" and is_equal_approx(G.s.cash, 490.0), "dogs: paid", G.s.cash)
+		i = 0
+		while b.phase != "done" and i < 4000:
+			b._process(1.0 / 60.0); i += 1
+			if i % 400 == 0: await get_tree().process_frame
+		var hit: bool = b.last[0] == b.pick or (b.two and b.last[1] == b.pick); ok(b.phase == "done", "dogs: finished", i); ok((G.s.cash > 490.0) == hit, "dogs: paid out if it won", [G.s.cash, b.last, b.pick]); ok(is_equal_approx(G.s.cash, 490.0 + b.bet_.got), "dogs: the right amount")
+		for x in b.bt: ok(x.jacket_ok if "jacket_ok" in x else true, "dogs: dressed")
+		b._again(); ok(b.phase == "form" and b.bt.size() == 6, "dogs: another race"); var eye0 := b.old_eye; b.leave(); ok(Beast.eye == eye0, "dogs: street dogs left as they were"); UI._close(b); await wait(.1)

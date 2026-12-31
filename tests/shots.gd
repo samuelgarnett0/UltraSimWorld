@@ -1333,3 +1333,20 @@ func s_boot(w: World) -> void:
 	if k == "menu": G.s.flips = [["Brass table lamp", 20.0], ["Vase, slightly loud", 12.0]]; G.s.gifts = {gull_toy = 2, bear_toy = 1}; G.s.loot = {"drill": 1, "laptop": 1}; B.sell()
 	if k == "aisle": w.place(Vector3(-61, 0, B.stalls[2].xf.origin.z + 5.5)); w.cam_yaw = 0.0
 	t = 0.0; while t < (9.0 if k == "buy" else 3.0): t += w.get_process_delta_time(); await get_tree().process_frame
+
+## The greyhounds. KEY: form | pick | in | <seconds into the race> | done
+func s_dogrun(w: World) -> void:
+	var k := OS.get_environment("KEY"); await street(w); draw(true); for i in 3: await RenderingServer.frame_post_draw
+	G.s.cash = 64.0; Booth.play("dogs", w); await get_tree().process_frame; await get_tree().process_frame; await get_tree().process_frame
+	var b: Dogs = null; while b == null: await get_tree().process_frame; for c in UI.menus.get_children(): if c is Dogs: b = c
+	while not b.is_node_ready() or b.bt.size() < 6: await get_tree().process_frame
+	b.set_process(false); b.R.seed = 4; for i in 70: b._process(.034)
+	if k == "form": return
+	b.pick = 2; b._words(); for i in 60: b._process(.034)
+	if k == "pick": return
+	b._off(); for i in 45: b._process(.034)
+	if k == "in": return
+	while b.phase == "in": b._process(.034)
+	if k == "done": while b.phase != "done": b._process(.034)
+	var n := int(float(k) / .034) if k != "done" else 50
+	for i in n: b._process(.034)

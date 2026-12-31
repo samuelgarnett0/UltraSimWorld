@@ -42,6 +42,7 @@ static func make(k: String) -> Booth:
 		"pin", "pin2": b = Pin.new()
 		"shoot": b = Ride.Shoot.new()
 		"race": b = Ride.Race.new()
+		"dogs": b = Dogs.new()
 		_: return null
 	b.kind = k; return b
 static func play(k: String, world: World = null, own := false) -> void:
@@ -65,7 +66,8 @@ func view() -> void: cam.fov = 50.0; cam.look_at_from_position(Vector3(0, 1.4, 1
 # ------------------------------------------------------------ the stage
 func info() -> Array: return INFO[kind]
 func setup() -> void:
-	R.randomize(); mouse_filter = Control.MOUSE_FILTER_STOP; set_meta("covers", true); var bk := TextureRect.new(); bk.texture = Store.last; bk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bk.modulate = Color(.42, .42, .60); bk.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bk); bk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	R.randomize(); mouse_filter = Control.MOUSE_FILTER_STOP; set_meta("covers", true); if not UI.hush: UI.shush(); set_meta("held", true)
+	var bk := TextureRect.new(); bk.texture = Store.last; bk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bk.modulate = Color(.42, .42, .60); bk.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bk); bk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	vp = SubViewport.new(); vp.own_world_3d = true; vp.transparent_bg = true; vp.msaa_3d = Viewport.MSAA_2X; vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS; vp.size = Vector2i(size * _sharp()); add_child(vp); cam = Camera3D.new(); cam.near = .03; vp.add_child(cam)
 	var e := Environment.new(); e.background_mode = Environment.BG_CLEAR_COLOR; e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color = Color("b4b6d2"); e.ambient_light_energy = .95; cam.environment = e; sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-58, 22, 0); sun.light_energy = .85; sun.light_color = Color("fff0d8"); vp.add_child(sun); _ink()
 	shown = TextureRect.new(); shown.texture = vp.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(shown); shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
