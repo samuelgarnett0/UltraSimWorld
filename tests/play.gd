@@ -2633,3 +2633,45 @@ func t_guide() -> void:
 	for i in Guide.buyers().size(): UI.auto = [i]; G.s.flags.erase("wp"); await Guide.sell(w); ok(G.s.flags.has("wp"), "buyer on the map: " + Guide.buyers()[i][0])
 	UI.auto = []; UI.pad.hint = ""; Guide._t = 0.0; G.s.flags.erase("told"); w.busyact = false; Guide.tick(w, .1); ok(UI.pad.hint != "" and G.s.flags.told.has("loot"), "says so, once", UI.pad.hint); UI.pad.hint = ""; Guide._t = 0.0; G.s.dirty = 0.0; for k in ["hunger", "energy", "hygiene", "social"]: G.s.needs[k] = 90.0
 	G.s.cash = 100.0; Guide.tick(w, .1); ok(UI.pad.hint == "", "and not again", UI.pad.hint)
+func t_slopes() -> void: ## breath, and what hills do to feet, bikes and cars
+	await street(); w.live = false; for q in w.cars + w.parked + w.pcars + w.peds: q.global_position = Vector3(0, -80, 0); q.set_process(false)
+	var p := w.player; var pad := UI.pad; var dt := 1.0 / 60.0; G.s.needs.energy = 90.0; G.s.hp = 100.0; p.set_physics_process(false); p.set_process(false)
+	# the steepest bit of road there is
+	var at_ := Vector3.ZERO; var up := Vector3.ZERO; var most := 0.0
+	for n in w.town.nodes.size():
+		var o: Vector3 = w.town.nodes[n]; if o.z > 390.0: continue
+		for d: Vector3 in [Vector3.FORWARD, Vector3.LEFT]: for k in range(8, 60, 4): var q := o + d * k; if w.town.on_road(q.x, q.z): var s := absf(Hill.grad(q.x, q.z).dot(Vector2(d.x, d.z))); if s > most: most = s; at_ = q; up = d * signf(Hill.grad(q.x, q.z).dot(Vector2(d.x, d.z)))
+	print("LOG steepest ", most, " at ", at_); ok(most > .06, "there's a proper hill", most)
+	var spent := func(where: Vector3, dir: Vector3) -> float:
+		p.blown = false; G.s.stam = 100.0; p.global_position = where + Vector3(0, Town.height(where.x, where.z), 0); p.velocity = Vector3.ZERO; pad.held = {run = true}
+		for i in 40: p.tick(dt, Vector2(0, -1), atan2(-dir.x, -dir.z))
+		return 100.0 - G.s.stam
+	var lv := Vector3(500, 0, 900)
+	if true:
+		var a: float = spent.call(at_, up); var b: float = spent.call(at_, -up); ok(a > b * 1.3, "running up it costs more than running down", [a, b])
+	# empty: it stays empty until there's a lungful back, and no stop-start
+	G.s.stam = 0.4; p.blown = false; var flips := 0; var was := true; var hold := p.drain()
+	for i in 1200:
+		var run: bool = not p.blown; if run != was: flips += 1; was = run
+		p.breathe(dt, p.drain() if run else -5.0)
+	ok(flips <= 4, "twenty seconds with RUN held on empty: no stuttering", flips); p.slope = 0.0; ok(100.0 / p.drain() > 18.0, "sprint lasts", 100.0 / p.drain())
+	var lv0: float = 100.0 / p.drain(); var xs = G.s.xp.get("fitness", 0) if G.s.has("xp") else 0; G.add_xp("fitness", 60000); ok(100.0 / p.drain() > lv0 * 1.3, "fitness makes it longer", [lv0, 100.0 / p.drain(), G.lvl("fitness")])
+	# bikes
+	var r := w.rides
+	for k in Rides.KIND:
+		G.s.ride = {k = k, x = at_.x, z = at_.z, y = 0.0, m = 0.0}; r.refresh(); r.on = true; p.grounded = true; r.v = 0.0; r.slope = -most; var t := 0.0
+		while t < 8.0: G.s.ride.m = 0.0; r.push(dt, 0.0, false, false, false, false); t += dt
+		var free: float = r.v; ok(free > 1.5 and free < 16.0, k + " rolls off down the hill by itself", free)
+		r.v = 0.0; r.slope = 0.0; t = 0.0; while t < 12.0: G.s.ride.m = 0.0; r.push(dt, 0.0, true, false, false, false); t += dt
+		var flat: float = r.v; r.v = 0.0; r.slope = most; t = 0.0; while t < 12.0: G.s.ride.m = 0.0; r.push(dt, 0.0, true, false, false, false); t += dt
+		var climb: float = r.v; r.v = 0.0; r.slope = -most; t = 0.0; while t < 12.0: G.s.ride.m = 0.0; r.push(dt, 0.0, true, false, false, false); t += dt
+		ok(climb < flat - .2 and climb > 1.0, k + " is slower going up", [climb, flat]); ok(r.v > flat * 1.04, k + " is quicker going down", [r.v, flat])
+	r.on = false; G.s.ride = {}; r.refresh()
+	# cars, pushed by hand so the walls don't matter
+	for tp in ["city", "van", "sport"]:
+		var got := {}
+		for m in ["flat", "up", "down", "roll"]:
+			var c := Car.make(tp); w.add_child(c); c.town = w.town; c.firm = m == "flat"; c.speed = 8.0 if m != "roll" else 0.0; var d := up if m == "up" else -up; c.throttle = 1.0 if m != "roll" else 0.0
+			for i in 90: c.global_position = at_ if m != "flat" else lv; c.rotation = Vector3(0, atan2(-d.x, -d.z), 0); c.drive_step(dt)
+			got[m] = c.speed; c.queue_free()
+		ok(got.up < got.flat - .3 and got.down > got.flat + .3, tp + " feels the hill", got); ok(got.roll > .1 or most < .09, tp + " rolls away with the brake off", got.roll)

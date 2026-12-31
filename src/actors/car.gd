@@ -216,8 +216,10 @@ func drive_step(dt: float, skill := 1) -> float:
 	var sp := absf(speed); var gear := fmod(sp / maxf(top, 1.0) * 4.6, 1.0); var a := 0.0
 	if throttle > 0: a = pull * throttle * (1.0 - pow(clampf(sp / top, 0, 1), 1.6)) * (.80 + .28 * sin(gear * PI)) * (2.2 if speed < -.5 else 1.0) * smoothstep(-.4, 1.2, sp + .5)
 	elif brake > 0: a = -(15.0 * spec[7] if speed > .2 else 4.5 * clampf(1.0 + speed / 7.0, 0, 1))
-	if throttle <= 0 and brake <= 0: a = -signf(speed) * minf(1.3 + sp * .05, sp / maxf(dt, .001))
-	if sp > top: a = -signf(speed) * 6.0
+	if throttle <= 0 and brake <= 0: a = -signf(speed) * minf(.80 + sp * .055, sp / maxf(dt, .001))
+	var grade := 0.0 if firm else Hill.grad(global_position.x, global_position.z).dot(Vector2(-global_basis.z.x, -global_basis.z.z)); var g := -9.8 * 1.25 * grade
+	if sp > top * (1.0 + maxf(-grade * signf(speed), 0.0) * 1.6): a = -signf(speed) * 6.0
+	elif absf(grade) > .012 and not (sp < .4 and throttle <= 0 and (brake > 0 or hand or absf(grade) < .03)): a += g # it runs away downhill, and has to be driven up
 	if hand and sp > .1: a -= signf(speed) * minf(6.5, sp / maxf(dt, .001))
 	speed += a * dt
 	# steering: quick at a crawl, calm at speed, and it unwinds faster than it winds on

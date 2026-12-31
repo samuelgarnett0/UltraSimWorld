@@ -59,7 +59,7 @@ func near(p: Vector3) -> bool: return not on and not (G.s.get("ride", {}) as Dic
 static func give(k: String, p: Vector3) -> void: G.s.ride = {k = k, x = p.x, z = p.z, y = 0.0, m = 0.0}
 static func has() -> bool: return G.s.ride.get("k", "") != "" and not G.s.ride.get("broke", false)
 # ---- wear: the old one gives up after two trips to work and back. Decent ones last if somebody looks after them
-var v := 0.0; var bump := 0.0; var bump_v := 0.0; var squeak := 0.0; var told := 0
+var v := 0.0; var slope := 0.0; var stood := false; var bump := 0.0; var bump_v := 0.0; var squeak := 0.0; var told := 0
 func lasts() -> float:
 	if kind != "wreck": return KIND[kind][3]
 	var a: Vector3 = w.town.places.flat.pos; var b: Vector3 = w.town.places.costless.pos; return (absf(a.x - b.x) + absf(a.z - b.z)) * 4.0 * 1.03
@@ -81,9 +81,13 @@ func push(dt: float, steer: float, go: bool, stop: bool, sprint: bool, tired: bo
 	if tired: top *= .7
 	if c < .25: top *= .82 if kind == "wreck" else .75
 	var pull: float = {scoot = 2.8, bike2 = 3.2, bike = 2.6}.get(kind, 1.5) as float
+	var g := -9.8 * slope if grounded_() and absf(slope) > .004 else 0.0 # the hill does its share, either way
+	top /= 1.0 + maxf(slope, 0.0) * (5.0 if kind != "scoot" else 2.5)
+	if g > 0.0: v = maxf(0.0, v + g * dt) # down it goes
+	elif g < 0.0 and v > 0.0 and not (go and v < top): v = maxf(0.0, v + g * dt)
 	if go and v < top: v = minf(top, v + pull * (2.3 if sprint else 1.0) * clampf(1.15 - v / maxf(top, .1), .12, 1.0) * dt)
 	elif stop: v = maxf(0.0, v - (7.5 if kind != "wreck" else 4.2) * dt)
-	else: v = maxf(0.0, v - (.55 + v * .10 + (.35 if kind == "wreck" else 0.0)) * dt)
+	else: v = maxf(0.0, v - (.20 + v * v * .012 + (.16 + v * .03 if kind == "wreck" else 0.0) + (v * .02 if kind == "scoot" else 0.0)) * dt)
 	if v > .3 and grounded_(): wear(v * dt)
 	squeak -= dt
 	if kind == "wreck" and v > 1.0 and squeak < 0.0: squeak = 2.4 / v + randf() * .3; Au.play("wood", randf_range(2.2, 2.6), -20)
@@ -107,7 +111,7 @@ func _steer(dt: float, sp: float, turn: float) -> void:
 	var real := atan(sp * turn / 9.8); var want := signf(real) * minf(maxf(0.0, absf(real) - .13) * .62, .30); lean = lerpf(lean, want, 1.0 - exp(-dt * 5.0))
 	var st := clampf(atan(1.05 * turn / maxf(sp, .9)) * 1.7, -.62, .62); wheel = lerpf(wheel, st, 1.0 - exp(-dt * 11.0)); bar.basis = Basis(axis, wheel); w.player.h.flex.bars = Transform3D(Basis(axis, wheel), pivot - Basis(axis, wheel) * pivot) if absf(wheel) > .004 else Transform3D.IDENTITY
 func _pedal(dt: float) -> void: ## feet stay on the pedals, turning or not
-	var h := w.player.h; var up: bool = kind != "bike2" and UI.pad.held.has("run") and G.s.stam > 1.0 and v > 1.5
+	var h := w.player.h; var up: bool = kind != "bike2" and stood and v > 1.5
 	sway = lerpf(sway, 1.0 if up else 0.0, 1.0 - exp(-dt * 6.0)); body.rotation.z = -.075 * sway * cos(turn_) # the bike rocks from side to side when he stands on the pedals
 	var c := "cycle2" if kind == "bike2" else ("cycle3" if up else "cycle")
 	if h.cur == "mount": h.cur = c; h.ap.play(h._clip(c), 0.0); on_t = 1.0 # already sitting exactly like this

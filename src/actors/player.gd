@@ -29,15 +29,19 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if not over.is_empty(): _over(dt); return
 	if combo_t <= 0: combo = 0; hits = 0
 	if dead: return
-	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and G.s.stam > 1 and mv.length() > .2 and not inside and Harm.can_run()
+	var pad := UI.pad; var inside: bool = w.inside != null; var dir := Vector3(mv.x, 0, mv.y).rotated(Vector3.UP, yaw); var run: bool = pad.held.has("run") and not blown and mv.length() > .2 and not inside and Harm.can_run()
 	if w.rides.on: _wheels(dt, mv); return
 	if pad.take("sneak"): sneaking = not sneaking; Au.play("tick")
 	var sp := 0.0
 	if mv.length() > .05: sp = lerpf(.95, 2.55, smoothstep(.50, .96, mv.length())) if sneaking else (6.3 if run else lerpf(1.35, 3.25, smoothstep(.45, .97, mv.length()))) * (.75 if inside else 1.0) # a slow push creeps without a sound, a full one is a quick crawl
 	if G.s.needs.energy < 8 or G.s.hp < 20: sp *= .75
 	sp *= Harm.speed() * (Perk.w("fi_legs", 1.05) if run and not sneaking else 1.0)
-	if run and not sneaking: G.s.stam = maxf(0, G.s.stam - dt * (.6 if G.wanted > 0.0 and w.hunt.ago < 6.0 else 1.0) * (8.25 if G.s.flags.has("edge_lungs") else 11.0) / (1.4 if G.lvl("fitness") >= 25 else (1.2 if G.lvl("fitness") >= 10 else 1.0)) * Feats.with("runner", .85) * Perk.w("fi_wind", .85)); step_t += dt
-	else: G.s.stam = minf(100, G.s.stam + dt * 13 * Perk.w("fi_back", 1.25))
+	var jog: bool = blown and pad.held.has("run") and mv.length() > .2 and not inside and not sneaking and Harm.can_run()
+	if jog and busy <= 0: sp = maxf(sp, 3.9 * (.75 if G.s.needs.energy < 8 or G.s.hp < 20 else 1.0) * Harm.speed()) # nothing left: a heavy jog, till there is
+	slope = Hill.grad(global_position.x, global_position.z).dot(Vector2(dir.x, dir.z).normalized()) if sp > .1 and grounded and not inside else 0.0
+	sp *= clampf(1.0 - slope * (1.7 if slope > 0.0 else .55), .6, 1.10)
+	if run and not sneaking: breathe(dt, drain()); step_t += dt * (1.0 + maxf(slope, 0.0) * 6.0)
+	else: breathe(dt, -(5.0 if jog else (13.0 if sp < .1 else 10.0)))
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
 	if busy > 0: sp *= .18
 	var tv := dir.normalized() * sp if sp > 0 else Vector3.ZERO
@@ -126,17 +130,28 @@ func _over(dt: float) -> void:
 	if c.t > m.land and not c.has("s2"): c.s2 = true; Au.play("step", .75, -1); Au.play("fall", 1.5, -14); w.birds.startle(global_position, 6)
 	if c.t >= m.len or (c.t > m.land + .15 and UI.pad.move.length() > .3): letgo(); grounded = true; h.play("idle") # push the stick to run straight out of the landing
 
+## Breath. Once it has all gone it stays gone until there is a proper lungful back, so nobody stops and starts
+const BACK := 30.0
+var blown := false; var slope := 0.0
+func breathe(dt: float, k: float) -> void: ## k: how much goes a second. Less than nothing gives it back
+	G.s.stam = clampf(G.s.stam - dt * (k if k > 0.0 else k * Perk.w("fi_back", 1.25)), 0.0, 100.0)
+	if G.s.stam <= 0.0: blown = true
+	elif blown and G.s.stam >= BACK: blown = false
+static func lungs() -> float: return 1.0 + G.lvl("fitness") * .025 ## how much longer he lasts for being fit: half as long again at 20, over three times at 99
+func drain(k := 4.4) -> float: ## what flat out costs him here. 23 seconds on the level to begin with
+	return k * (.6 if G.wanted > 0.0 and w.hunt.ago < 6.0 else 1.0) * (.75 if G.s.flags.has("edge_lungs") else 1.0) * Feats.with("runner", .85) * Perk.w("fi_wind", .85) / lungs() * clampf(1.0 + slope * (9.0 if slope > 0.0 else 5.0), .5, 2.6)
+
 ## On two wheels: pedal, brake, lean into the bend. The stick steers, the camera falls in behind.
 func _wheels(dt: float, mv: Vector2) -> void:
 	var rd := w.rides; var pad := UI.pad; for x in ["sneak", "dodge", "attack", "gas", "brake", "run"]: pad.take(x)
 	if pad.take("horn"): Au.play("chime" if rd.kind != "scoot" else "beep", 2.0, -4); w.birds.startle(global_position, 9); for q: Ped in w.peds: if q.visible and q.state == "walk" and q.global_position.distance_to(global_position) < 9.0: q.minding = self; q.wait = maxf(q.wait, .5)
 	if pad.take("exit"): w.acts.run("getoff", null); return
-	var tired: bool = G.s.needs.energy < 8 or G.s.hp < 20; var sprint: bool = pad.held.has("run") and rd.kind != "scoot" and G.s.stam > 1.0; var go: bool = pad.held.has("gas") or sprint or mv.y < -.45; var stop: bool = pad.held.has("brake") or mv.y > .7
+	var tired: bool = G.s.needs.energy < 8 or G.s.hp < 20; slope = Hill.grad(global_position.x, global_position.z).dot(Vector2(-global_basis.z.x, -global_basis.z.z)) if grounded else 0.0; rd.slope = slope; var sprint: bool = pad.held.has("run") and rd.kind != "scoot" and not blown; rd.stood = sprint; var go: bool = pad.held.has("gas") or pad.held.has("run") or mv.y < -.45; var stop: bool = pad.held.has("brake") or mv.y > .7
 	var was_y := rotation.y; var r := rd.push(dt, mv.x, go, stop, sprint, tired); rotation.y += r
 	if grounded and Weather.slide(w, rd, dt, r / maxf(dt, .001), stop): # the tyres went before he did
 		var out := global_basis.x * signf(r); rd.wear(60.0); Au.play("crash", 1.9, -14); rd.hop_off(); struck(out, 2.3 * (.6 if G.s.inv.has("helmet") else 1.0)); G.s.hp = maxf(8.0, G.s.hp); return
-	if go and rd.kind != "scoot": G.s.stam = clampf(G.s.stam - dt * (11.0 if sprint else -4.0), 0.0, 100.0); step_t += dt * (1.0 if sprint else .4)
-	else: G.s.stam = minf(100.0, G.s.stam + dt * 13.0 * Perk.w("fi_back", 1.25))
+	if go and rd.kind != "scoot": breathe(dt, drain(4.0) if sprint else (3.0 * (slope - .055) / .06 / lungs() if slope > .055 else -4.0)); step_t += dt * ((1.0 if sprint else .4) + maxf(slope, 0.0) * 6.0) # a steep one takes it out of you even sitting down
+	else: breathe(dt, -13.0)
 	if step_t > 12.0: step_t = 0.0; G.add_xp("fitness", 9)
 	var f := -global_basis.z; velocity.x = f.x * rd.v; velocity.z = f.z * rd.v; vy -= 19.0 * dt
 	if pad.take("jump") and grounded and rd.v > 1.5: vy = 3.5; grounded = false; Au.play("jump", 1.3, -8)
