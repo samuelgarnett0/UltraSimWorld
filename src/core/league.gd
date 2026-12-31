@@ -5,9 +5,9 @@ extends RefCounted
 const S := {
 	foot = {nm = "Football", lg = "South Coast Sevens", days = [1, 5], at = [1185, 900], len = 110, icon = "flag", col = "3b8f6b", draw = true,
 		teams = ["Weymouth Anchors", "Portland Quarry", "Dorchester Ramparts", "Poole Quays", "Swanage Ledges", "Bridport Ropeworks", "Lyme Fossils", "Bournemouth Pines", "Wareham Walls", "Blandford Bells", "Sherborne Abbey", "Southampton Cranes"]},
-	rug = {nm = "Rugby", lg = "Wessex Fifteens", days = [6], at = [840], len = 100, icon = "trophy", col = "b0533f", draw = true,
+	rug = {nm = "Rugby", lg = "Wessex Sevens", days = [6], at = [840], len = 100, icon = "trophy", col = "b0533f", draw = true,
 		teams = ["Weymouth Breakers", "Dorchester Barrows", "Salisbury Plainsmen", "Poole Mudlarks", "Yeovil Hides", "Honiton Lace", "Shaftesbury Hill", "Portland Hammers"]},
-	cric = {nm = "Cricket", lg = "Dorset Twenty Over Cup", days = [3, 6], at = [1080, 780], len = 190, icon = "bat", col = "c9a227", draw = false,
+	cric = {nm = "Cricket", lg = "Dorset Twenty Over Cup", days = [3, 6], at = [1080, 630], len = 190, icon = "bat", col = "c9a227", draw = false,
 		teams = ["Radipole Reeds", "Chesil Pebbles", "Upwey Wishing Well", "Abbotsbury Swans", "Puddletown Ducks", "Cerne Giants", "Purbeck Marblers", "Maiden Castle"]},
 	esp = {nm = "eSports", lg = "Signal Cup: Towerline", days = [2, 4], at = [1200, 1200], len = 90, icon = "laptop", col = "7a6fd0", draw = false,
 		teams = ["Saltwire Five", "Lag Behind", "Null Harbour", "Croissant Division", "Quiet Carriage", "Bin Night", "Seven Second Rule", "Mum's Wi-Fi"]}}

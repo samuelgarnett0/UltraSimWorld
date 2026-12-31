@@ -1253,3 +1253,18 @@ func s_cri(w: World) -> void: # cricket. KEY: menu | room | <bat|bowl|match>,<mo
 		var into: float = g.pt if g.st == "play" else (g.ft if g.st == "fly" else (g.end_t if g.st == "end" else (g.stt if g.st != "dead" else 9.0))); if (g.st == q[0] or (q[0] == "play!" and g.st == "play" and g.plan.has("bd"))) and seen_ >= nth and into >= at_: break
 		g.tick(1.0 / 60.0); t += 1.0 / 60.0; if int(t * 60) % 3 == 0: await get_tree().process_frame
 	g.set_process(false); g.shake = 0; await get_tree().create_timer(.25).timeout
+
+func s_rug(w: World) -> void: # rugby. KEY: out | menu | <mode>,<how many seconds into it>[,hour,which time]  modes: have def att ruck try conv kick end
+	var k := (OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "have,.5").split(","); G.s.min = 60.0 * (float(k[2]) if k.size() > 2 else 14.0); G.s.needs.energy = 90.0; G.s.xp.rugby = G.xp_for(20)
+	w.start(false); w.place(Grounds.RG + Vector3(4, .1, -28)); w.player.rotation.y = PI; w.cam_yaw = PI; await get_tree().create_timer(.5).timeout
+	if k[0] == "out": return
+	if k[0] == "menu": await w.go_in("hope", w.town.places.hope, 0, -1, false, false); await get_tree().create_timer(.8).timeout; Rugger.club(w); await get_tree().create_timer(.8).timeout; return
+	Rugger.play(w, {foe = int(k[4]) if k.size() > 4 else 3, us = 0, skill = .45, ours = .5, gate = 50, bodies = true}); while Vg.on == null or not (Vg.on is Rugger) or Vg.on.ref_ == null or Vg.on.ref_.h == null: await get_tree().process_frame
+	var g: Rugger = Vg.on; g.set_process(false); var t := 0.0; var into := 0.0; var need := float(k[1]) if k.size() > 1 else .3; if k[0] == "conv": g.last_side = 0; g.try_x = 9.0; g._conversion(); if need > .9: g._boot()
+	var P := load("res://tests/play.gd").new() as Node; var c := 0; var sc := 0
+	while t < 500.0:
+		c += 1; if not (k[0] == "conv" and g.ph == "conv" and need < 50.0): P._rugthumb(g, c)
+		g.tick(1.0 / 60.0); t += 1.0 / 60.0; var on: bool = {"have": g.own == g.me and g.ph == "play", "def": g.own != null and g.own.s == 1 and g.ph == "play", "att": g.own != null and g.own.s == 0 and g.own != g.me, "ruck": g.ph == "ruck", "try": g.ph == "try", "conv": g.ph == "conv" and g.conv.s == 0, "kick": g.ph == "air" and g.fly.get("k", "") == "kick", "end": g.ph == "end"}.get(k[0], true)
+		into = into + 1.0 / 60.0 if on else 0.0; if into >= need: break
+		if c % 3 == 0: await get_tree().process_frame
+	P.free(); g.shake = 0; await get_tree().create_timer(.15).timeout; g.tick(.0001); await get_tree().process_frame; g.tick(.0001); g.hud.queue_redraw(); await get_tree().process_frame

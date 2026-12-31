@@ -2286,3 +2286,43 @@ func t_cricbal() -> void: # what an ordinary thumb gets. SH = how shaky (seconds
 		for q in Wicket.log_: if q[0] == b_: c[q[1]] = int(c.get(q[1], 0)) + 1
 		print("LOG ", "batting " if b_ else "bowling ", c)
 	for q in Wicket.log_.slice(0, 40): print("LOG ", q)
+
+func t_rug() -> void: # rugby: a training night, matches, a trial, a season, a clipboard
+	await street(); var out := [false]; Pro.tests = {auto = true}; G.s.min = 11.0 * 60; G.s.needs.energy = 90.0; w.place(Grounds.OV + Vector3(-43, .1, 0)); await wait(.3); await w.go_in("hope", w.town.places.hope, 0, -1, false, false); var was := Outfit.on(); var x0: float = G.s.xp.get("rugby", 0.0); UI.auto = [1, 0]; var go := func(): await Rugger.club(w); out[0] = true
+	go.call(); await _through(out); ok(out[0] and w.inside == null and Outfit.on() == was and w.player.visible, "rug: trained, and home in his own clothes"); ok(float(G.s.xp.get("rugby", 0.0)) > x0 + 20, "rug: learnt something"); Pro.tests = {}
+	for z in 3:
+		out[0] = false; var res := [{}]; var pl := func(): res[0] = await Rugger.play(w, {foe = 3, us = 0, skill = .5, ours = .5, auto = true}); out[0] = true
+		pl.call(); await _through(out); var q: Dictionary = res[0]; ok(out[0] and q.has("rate"), "rug: a match finishes", q); print("LOG ", q)
+	Pro.tests = {auto = true}; var k := "rug"; G.s.xp.rugby = G.xp_for(4); UI.auto = [0, 0]; await Pro._look(w, k); ok(not Pro.got(k), "rug: nobody signs a beginner"); G.s.xp.rugby = G.xp_for(30); G.s.needs.energy = 90.0; out[0] = false; var tr := func(): await Pro._look(w, k); out[0] = true
+	UI.auto = [0, 0, 0, 0, 0]; tr.call(); await _through(out); ok(out[0], "rug: a trial finishes", Pro.got(k)); if not Pro.got(k): Pro.sign_(k, 0)
+	var m := Pro.me(k); ok(m.mates.size() == 6, "rug: six others"); var c0 := int(m.n)
+	for rd in 2:
+		var r := League.next(k); var f := Pro.fixture(k, r, int(m.team)); var t0 := League.when(k, r); G.s.day = t0 / 1440; G.s.min = float(t0 % 1440 - 40); G.s.needs.energy = 90.0; out[0] = false; var pp := func(): await Pro.play(w, k, r); out[0] = true
+		UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; pp.call(); await _through(out); var q := League.result(k, r, f[0]); ok(out[0] and Pro.wrote(k, r, f[0]) == [q.h, q.a], "rug: the score goes in the table", q)
+	ok(int(m.n) == c0 + 2, "rug: two played", [m.trust, m.fans]); Pro.sign_(k, 3, "boss"); m = Pro.me(k)
+	for i in 5: var r := League.next(k); G.s.day = League.when(k, r) / 1440; G.s.min = float(League.when(k, r) % 1440 - 20); UI.auto = [0, 0, 0, 0, 0, 0, 0, 0]; await Pro.take_charge(w, k, r); if Pro.got(k): var q := League.result(k, r, Pro.fixture(k, r, 3)[0]); ok(q.h >= 0 and q.a >= 0, "rug: a score with him in charge", q)
+	Pro.tests = {}
+func t_rugbal() -> void: # is it fair with an ordinary thumb? BOT auto | thumb
+	await street(); var bot := OS.get_environment("BOT") if OS.has_environment("BOT") else "auto"; G.s.xp.rugby = G.xp_for(20); G.s.needs.energy = 90.0; w.place(Grounds.OV + Vector3(-43, .1, 0)); var n := [0, 0, 0, 0, 0, 0, 0]
+	for i in 8:
+		var g := Rugger.new(); var out := [false]; var res := [{}]; var pl := func(): res[0] = await Vg.boot(g, {foe = 3, us = 0, skill = .5, ours = .5, auto = bot == "auto"}); out[0] = true
+		pl.call(); await get_tree().process_frame; var c := 0
+		while not out[0] and c < 60000:
+			c += 1; if bot != "auto" and is_instance_valid(g) and not g.over: _rugthumb(g, c)
+			if is_instance_valid(g) and not g.over: g.tick(1.0 / 30.0)
+			if c % 40 == 0: await get_tree().process_frame
+			if is_instance_valid(g) and not g.over and g.ph == "end": g._after()
+		var q: Dictionary = res[0]; print("LOG ", q.get("score"), " ", q.get("line"), " ", q.get("rate")); n[0] += int(q.win); n[1] += int(q.draw); n[2] += q.score[0]; n[3] += q.score[1]; n[4] += q.k
+	print("LOG won ", n[0], " drew ", n[1], " of 8, for ", n[2] / 8.0, " against ", n[3] / 8.0, " his tries ", n[4]); ok(true, "rugbal")
+func _rugthumb(g: Rugger, c: int) -> void:
+	g.held = {}; g.stick = Vector2.ZERO
+	match g.mode_():
+		3: if g.conv.step == 0 and absf(g.conv.aim) < .25 or g.conv.step == 1 and g.conv.pow > .80 and g.conv.pow < .9: g.down("s")
+		4: if c % 6 == 0: g.down("s")
+		2:
+			g.stick = Vector2(0, -1); g.held.run = true; var e := g._space(g.me)
+			if e < 2.4 and c % 10 == 0: g.down(["pl", "pr", "s", "x"][randi() % 4])
+			if absf(g.me.pos.z) > 15.0: g.stick = Vector2(-signf(g.me.pos.z) * g.D(0), -.6)
+		1: var v := g.me.to - g.me.pos; g.stick = Vector2(v.z * g.D(0), -v.x * g.D(0)).limit_length(1.0); if c % 90 == 0: g.down("s")
+		0:
+			var q := g.own.pos + g.own.vel * .3 if g.own else g.me.to; var v := q - g.me.pos; g.stick = Vector2(v.z * g.D(0), -v.x * g.D(0)).limit_length(1.0); g.held.run = true; if g.own and v.length() < 1.9 and c % 5 == 0: g.down("s")

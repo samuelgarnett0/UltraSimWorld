@@ -52,7 +52,7 @@ static func room(world: World) -> void: ## the scorebook, open on the table
 	while true:
 		Pro.hour(); var h := G.h(); var fit: bool = G.s.needs.energy > 12.0; var m := Pro.me("cric"); var dark := h > 20.8; var why := "Not on those legs" if not fit else "You can't hit what you can't see"
 		var it := [{t = "BAT IN THE NETS", sub = "Two overs at you. No score, just the noise it makes", off = not fit or dark, why = why}, {t = "BOWL IN THE NETS", sub = "Two overs at somebody who's meant to be good", off = not fit or dark, why = why},
-			{t = Pro.side("cric", int(m.team)).to_upper() if Pro.got("cric") else "PLAY FOR A CLUB", sub = "Your team. Matches, practice, who's who" if Pro.got("cric") else "Thursday evenings and Sunday afternoons", col = UI.ACID}, {t = "YOU BOWL: " + str(G.s.get("cric_bowl", "pace")).to_upper(), sub = "Fast, and hope it hurts" if str(G.s.get("cric_bowl", "pace")) == "pace" else "Slow, and make them look silly"}]
+			{t = Pro.side("cric", int(m.team)).to_upper() if Pro.got("cric") else "PLAY FOR A CLUB", sub = "Your team. Matches, practice, who's who" if Pro.got("cric") else "Thursday evenings and Sunday mornings", col = UI.ACID}, {t = "YOU BOWL: " + str(G.s.get("cric_bowl", "pace")).to_upper(), sub = "Fast, and hope it hurts" if str(G.s.get("cric_bowl", "pace")) == "pace" else "Slow, and make them look silly"}]
 		var lv := League.live("cric"); if lv >= 0: it.append({t = "WATCH FROM A DECKCHAIR", sub = "There's one on now"})
 		var j := await UI.menu("Hope Road", it, {hue = Color("c9a227"), sub = "Cricket level %d" % G.lvl("cricket")}); if j < 0: return
 		match j:

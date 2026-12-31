@@ -1,9 +1,9 @@
 class_name Grounds
 extends RefCounted
 ## The Rec: Weymouth Anchors' ground, in the last fields before the shingle. A pitch, a stand that lets the rain in, two dugouts, lights, and a pavilion with a kettle.
-const F := Rect2(47.0, 337.0, 128.0, 63.0); const C := Vector3(104.0, 0, 372.0); const OV := Vector3(-88.0, 0, 372.4); const OVAL := Rect2(-137, 346, 94, 54); const PITCH := Rect2(62.0, 342.0, 90.0, 54.0); const HL := 31.0; const HW := 21.0
+const F := Rect2(47.0, 337.0, 128.0, 63.0); const C := Vector3(104.0, 0, 372.0); const OV := Vector3(-88.0, 0, 372.4); const RG := Vector3(-206.0, 0, 372.4); const RUG := Rect2(-250, 349, 92, 47); const OVAL := Rect2(-137, 346, 94, 54); const PITCH := Rect2(62.0, 342.0, 90.0, 54.0); const HL := 31.0; const HW := 21.0
 static func lay(T: Town) -> void:
-	_oval(T)
+	_oval(T); _rugby(T)
 	var B := T.backs; T.gquad(F.position.x, F.position.y, F.end.x, F.end.y, .012, 0, "6d9a4c")
 	for i in 10: T.gquad(C.x - HL + i * HL * .2, C.z - HW, C.x - HL + (i + 1) * HL * .2, C.z + HW, .026, 0, "639250" if i % 2 else "72a457")
 	for s: float in [-1.0, 1.0]: # where the keepers stand
@@ -32,6 +32,22 @@ static func lay(T: Town) -> void:
 	for i in 3: B.parks.append([Vector3(96.4 + i * 4.8, 0, 332.8), Vector3(0, 0, 1)])
 	for i in 9: B.tree(Vector3(50.0 + i * 15.0 + 3.0 * sin(i * 2.3), 0, 398.4 - (i % 3) * .7), 1.0 + .25 * sin(i * 1.7))
 	for q in [[C + Vector3(-7.0, 0, -HW + 2.0), Vector3.BACK, "talk"], [C + Vector3(-5.6, 0, -HW + 2.4), Vector3.LEFT, "talk"], [Vector3(x1 + 1.0, 0, C.z + 3.0), Vector3.LEFT, "idle"], [Vector3(111.0, 0, 340.6), Vector3.RIGHT, "phone"]]: B.spots.append(q)
+## The far field: posts, a rail, and grass that's given up in the middle.
+static func _rugby(T: Town) -> void:
+	var B: Backs = T.backs; var o := RG; var hl := Rugger.HL; var hw := Rugger.HW; var ig := Rugger.INGOAL; T.gquad(o.x - hl - ig - 2.5, o.z - hw - 2.0, o.x + hl + ig + 2.5, o.z + hw + 2.0, .012, 0, "638f47")
+	for i in 11: var x := o.x - hl + i * 6.0; T.gquad(x, o.z - hw, x + 6.0, o.z + hw, .024, 0, "5f8c49" if i % 2 else "6c9a50")
+	for q in [[-16.0, -7.0, 9.0, 5.0], [-4.0, -4.0, 8.0, 9.0], [9.0, 1.0, 8.0, 6.0], [-28.0, -3.0, 6.0, 6.0], [23.0, -4.0, 6.0, 7.0]]: for j in 4: var z: float = o.z + q[1] + j * q[3] * .25; var e: float = [1.6, 0.0, .4, 2.0][j]; T.gquad(o.x + q[0] + e, z, o.x + q[0] + q[2] - e * .7, z + q[3] * .25, .029, 0, "7d8450")
+	var L := func(x0: float, z0: float, x1: float, z1: float) -> void: T.gquad(o.x + x0, o.z + z0, o.x + x1, o.z + z1, .036, 2, "eef2ea")
+	for s: float in [-1.0, 1.0]: L.call(minf(s * hw, s * hw) * 0 - hl - ig, s * hw - .06, hl + ig, s * hw + .06); L.call(s * hl - .07, -hw, s * hl + .07, hw); L.call(s * (hl + ig) - .06, -hw, s * (hl + ig) + .06, hw)
+	L.call(-.06, -hw, .06, hw)
+	for x: float in [-hl + 14.0, hl - 14.0]: L.call(x - .05, -hw, x + .05, hw)
+	for x: float in [-7.0, 7.0]: for i in 10: L.call(x - .05, -hw + 1.0 + i * 3.8, x + .05, -hw + 2.8 + i * 3.8)
+	for s: float in [-1.0, 1.0]:
+		var c := o + Vector3(s * hl, 0, 0); var t: MK = T.c(c).t; for z: float in [-Rugger.POST, Rugger.POST]: t.cyl(c + Vector3(0, 0, z), c + Vector3(0, 8.4, z), .06, .05, 8, Color("f4f4ee")); t.cyl(c + Vector3(0, 0, z), c + Vector3(0, 1.7, z), .17, .17, 10, Color("2a5aa8")); T.col_box(c + Vector3(0, 1.0, z), Vector3(.34, 2.0, .34))
+		t.cyl(c + Vector3(0, Rugger.BARH, -Rugger.POST), c + Vector3(0, Rugger.BARH, Rugger.POST), .05, .05, 8, Color("f4f4ee"))
+		for z: float in [-hw, hw]: var f := o + Vector3(s * hl, 0, z); T.c(f).t.cyl(f, f + Vector3(0, 1.2, 0), .02, .02, 6, Color("f2efe2")); T.c(f).t.box(f + Vector3(.13, 1.08, 0), Vector3(.24, .18, .02), Color("d9482f"))
+	for i in 9: var x := -32.0 + i * 8.0; var p := o + Vector3(x, 0, -hw - 2.6); var t2: MK = T.c(p).t; t2.cyl(p, p + Vector3(0, .95, 0), .035, .035, 6, Color("e9ecef")); if i < 8: t2.cyl(p + Vector3(0, .93, 0), p + Vector3(8.0, .93, 0), .028, .028, 6, Color("e9ecef"))
+	for q in [[o + Vector3(6, 0, -hw - 3.4), Vector3.BACK, "idle"], [o + Vector3(-11, 0, -hw - 3.5), Vector3.BACK, "talk"]]: B.spots.append(q)
 ## The oval behind Hope Road: a square cut short, a rope, a scoreboard and a pavilion with a clock.
 static func _oval(T: Town) -> void:
 	var B: Backs = T.backs; var o := OV; var rx := Wicket.RX; var rz := Wicket.RZ

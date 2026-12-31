@@ -9,6 +9,9 @@ const J := { # what each sport needs, pays and calls things
 	foot = {skill = "football", mates = 6, squad = 10, pick = 7, need = 6, boss = 45, pay = [15.0, 95.0], win = [15.0, 90.0], play = "KIT ON", room = "The dressing room", prize = 1200.0, fan = .8, early = 90,
 		train = [["FINISHING", "Forty shots each. The hedge takes most of them"], ["SHAPE", "Standing in the right place. Duller than it sounds and it sounds dull"], ["FITNESS", "Laps. Then, as a treat, more laps"]],
 		style = [["Press them", "In their faces from the whistle. Lungs permitting"], ["Keep the ball", "They can't score if they haven't got it"], ["Sit and break", "Everybody behind the ball, then run like you've left the oven on"]]},
+	rug = {skill = "rugby", mates = 6, squad = 10, pick = 7, need = 6, boss = 45, pay = [18.0, 105.0], win = [16.0, 95.0], play = "BOOTS ON", room = "The changing room", prize = 1400.0, fan = .8, early = 90,
+		train = [["CONTACT", "Hitting a bag. Then the bag's big brother"], ["HANDS", "Up and down the field in a line until nobody drops it"], ["FITNESS", "Hill sprints. The hill always wins"]],
+		style = [["Up the middle", "Straight at them. Subtlety is for cricketers"], ["Out wide", "Quick hands, fast legs, find the grass"], ["Kick and chase", "Make them turn round. Nobody likes turning round"]]},
 	cric = {skill = "cricket", mates = 10, squad = 14, pick = 11, need = 6, boss = 45, pay = [18.0, 105.0], win = [16.0, 95.0], play = "PAD UP", room = "The pavilion", prize = 1500.0, fan = .8, early = 90,
 		train = [["NETS", "Batting till your hands sting"], ["LINE AND LENGTH", "One stump, one jumper laid on the pitch, two hours"], ["CATCHING", "High ones, low ones, and one in the nettles"]],
 		style = [["Swing at it", "Boundaries or the pavilion. Usually both"], ["Ones and twos", "Run everything. They'll drop something eventually"], ["Bowl them out", "Fields up, bore them until they do something silly"]]}}
@@ -22,6 +25,7 @@ const KIND := {
 	nerves = ["Brilliant. Sick in a bucket before every match", ["We won? Is it over? Can I look?", "I only felt faint twice!"], ["That was me. Was it me? It felt like me.", "I'm going to go and lie on the kitchen floor for a bit."], ["I stopped being scared about halfway in. That was you. Thanks."]]}
 const FOLK := {esp = [["Priya", "Kestrel"], ["Owen", "Gravy"], ["Tunde", "Tundra"], ["Mei", "Lantern"], ["Callum", "Cal-Zone"], ["Sofia", "Saint"], ["Bartek", "Bartender"], ["Ines", "Inkwell"], ["Harvey", "HRV"], ["Zainab", "Zed"], ["Lowri", "Dragonfruit"], ["Femi", "Fathom"], ["Jools", "Joules"], ["Rosa", "Thorn"], ["Kit", "Caboodle"], ["Dougie", "Spanner"], ["Anya", "Nightbus"], ["Marcus", "Marquee"]],
 	foot = [["Dean", "Deano"], ["Kwame", "The Postman"], ["Ollie", "Bins"], ["Yusuf", "Yuss"], ["Tommo", "Two Knees"], ["Carl", "Big Carl"], ["Nathan", "Not That Nathan"], ["Emeka", "Rocket"], ["Gareth", "Gaz"], ["Luca", "Prosecco"], ["Pawel", "The Wall"], ["Jamal", "Jambo"], ["Stu", "Stewpot"], ["Rhys", "Leeky"], ["Danny", "Late Danny"], ["Hari", "Curler"], ["Finn", "Fishfinger"], ["Bruno", "Pastry"]],
+	rug = [["Owain", "Tractor"], ["Bryn", "Little Bryn"], ["Sione", "The Door"], ["Mack", "Ears"], ["Gethin", "Leek"], ["Dom", "Dominoes"], ["Rory", "Lamppost"], ["Tevita", "Tev"], ["Hamish", "Porridge"], ["Barnaby", "Barnstorm"], ["Fraser", "Freezer"], ["Ellis", "Greased Ellis"], ["Kurt", "Short Kurt"], ["Ned", "Head Down Ned"], ["Alfie", "Prop Forward Planning"], ["Zac", "Zigzag"]],
 	cric = [["Arthur", "Sir"], ["Imran", "Zip"], ["Colin", "Teapot"], ["Sanjay", "Sanj"], ["Barney", "Barn Door"], ["Neville", "Nev"], ["Tariq", "Metronome"], ["Hugo", "Third Helping"], ["Des", "Dessie"], ["Joel", "Windmill"], ["Mo", "Mo Knows"], ["Alec", "Smart Alec"], ["Perry", "Winkle"], ["Vik", "Vikram the Great"], ["Reg", "The Roller"], ["Toby", "Jug"], ["Kofi", "Safe Hands"], ["Will", "Wicket Will"]]}
 ## People who turn up for him: [name, who they are]
 const FANS := [["Maureen", "seventy-one, Wyke Regis, never misses one"], ["Little Alfie", "nine, has made a banner"], ["Gaz from the chippy", "puts it on above the fryer"], ["Dr Osei", "listens in between patients"], ["Pearl and Dot", "twins, support opposite sides out of spite"], ["Night Bus Steve", "drives the last 10, honks when you win"]]
@@ -153,8 +157,9 @@ static func _match(w: World, k: String, foe: float, mates: Array, lift: float, t
 	await UI.splash(title, "With %s" % ", ".join(mates.slice(0, 4).map(func(q): return str(q.tag))), Color(League.S[k].col), 1.8); var us := 0.0
 	for q in mates: us += float(q.sk) + float(q.bond) * .0018
 	us = us / maxf(1.0, mates.size()) + lift
-	if k in ["foot", "cric"]:
+	if k in ["foot", "cric", "rug"]:
 		var op := {skill = clampf(foe, .08, .95), ours = clampf(us, .1, .95), mates = mates, gate = 30}.merged(extra, true).merged(tests, true); if k == "foot": return await Gameday.play(w, op)
+		if k == "rug": return await Rugger.play(w, op)
 		return await Wicket.play(w, op)
 	return await Vg.boot(Towerline.new(), {ranked = true, skill = clampf(foe, .06, 1.0), ours = clampf(us, .1, 1.0), mates = mates.map(func(q): return str(q.tag))}.merged(tests, true))
 static func play(w: World, k: String, r: int) -> void:
@@ -166,8 +171,9 @@ static func play(w: World, k: String, r: int) -> void:
 	var won: bool = res.get("win", false) and not res.get("quit", false); var sh := shine(res); var draw: bool = res.get("draw", false) and not res.get("quit", false); var close: bool = not won or absi(int(res.get("score", [0, 0])[0]) - int(res.get("score", [0, 0])[1])) < 9
 	var us := 2 if won else (1 if sh > .4 else 0); var them := (1 if close else 0) if won else 2
 	if k == "foot": us = int(res.score[0]) if res.has("score") and not res.get("quit", false) else 0; them = int(res.score[1]) if res.has("score") and not res.get("quit", false) else 3
-	if k == "cric":
-		us = int(res.score[0]); them = int(res.score[1]); if res.get("quit", false): us = 74; them = 131
+	if k in ["cric", "rug"]:
+		if res.get("quit", false): us = 74 if k == "cric" else 0; them = 131 if k == "cric" else 28
+		else: us = int(res.score[0]); them = int(res.score[1])
 	write(k, r, f[0], us if f[2] else them, them if f[2] else us); m.seen = maxi(int(m.seen), r); m.lift = 0.0
 	await UI.pass_time("The rest of the night" if k == "esp" else "Showers, and the walk home", maxf(5.0, League.when(k, r) + int(League.S[k].len) - League.now() + 1.0), {energy = -3.0}); await after(k, m, r, f, won, sh, res)
 static func after(k: String, m: Dictionary, r: int, f: Array, won: bool, sh: float, res: Dictionary) -> void: ## wages, who saw it and who'll remember it
@@ -193,7 +199,7 @@ static func recall(k: String, q: Dictionary) -> String: ## what a team-mate brin
 	for e in q.mem:
 		var who := side(k, int(e.foe))
 		match e.t:
-			"star": return "I still think about you against %s.%s Nobody else %s was awake." % [who, " %d and %d." % [int(e.k), int(e.d)] if e.has("k") and k == "esp" else (" %d %s%s." % [int(e.k), "goal" if k == "foot" else "wicket", "" if int(e.k) == 1 else "s"] if int(e.get("k", 0)) > 0 else ""), "on that server" if k == "esp" else "on that pitch"]
+			"star": return "I still think about you against %s.%s Nobody else %s was awake." % [who, " %d and %d." % [int(e.k), int(e.d)] if e.has("k") and k == "esp" else (" %d %s." % [int(e.k), (["goal", "goals"] if k == "foot" else (["try", "tries"] if k == "rug" else ["wicket", "wickets"]))[int(int(e.k) != 1)]] if int(e.get("k", 0)) > 0 else ""), "on that server" if k == "esp" else "on that pitch"]
 			"carry": return "We lost to %s and it wasn't your fault. I want that written down somewhere." % who
 			"gone": return "Where were you for %s? We had Dougie's cousin in. He's eleven. He was fine, actually." % who
 			"quit": return "You walked out on us against %s. I'm not going to go on about it. I'm just going to mention it every time." % who
@@ -206,7 +212,7 @@ static func _mates(k: String, m: Dictionary) -> void:
 		q.day = int(G.s.day); var soft: bool = q.kind in ["nerves", "keen"]
 		match a:
 			0: q.bond = minf(100.0, float(q.bond) + 6.0); await UI.talk(q.n, ["Don't be weird about it." if q.kind == "dry" else ("I'M NOT CRYING. IT'S THE FAN. IT'S A DUSTY FAN." if q.kind == "loud" else "Yeah. We do, don't we?")])
-			1: q.bond = minf(100.0, float(q.bond) + 3.0); G.add_xp(J[k].skill, 15.0); await UI.talk(q.n, ["Look at the map more. Everybody thinks they look at the map. Nobody looks at the map." if k == "esp" else "Watch it out of the hand. Not the bowler. The hand." if k == "cric" else "Stop watching the ball. Watch where it's going to be."])
+			1: q.bond = minf(100.0, float(q.bond) + 3.0); G.add_xp(J[k].skill, 15.0); await UI.talk(q.n, ["Look at the map more. Everybody thinks they look at the map. Nobody looks at the map." if k == "esp" else "Watch it out of the hand. Not the bowler. The hand." if k == "cric" else "Hit the line at pace or don't hit it. Nobody ever got tackled for going too fast." if k == "rug" else "Stop watching the ball. Watch where it's going to be."])
 			2: q.bond = maxf(0.0, float(q.bond) - (12.0 if soft else 5.0)); q.sk = minf(1.0, float(q.sk) + (.0 if soft else .015)); await UI.talk(q.n, ["Oh. Right. Okay. Sorry." if soft else "Fair. Annoying. But fair."])
 static func _fan_turns_up(k: String, m: Dictionary, e: Dictionary) -> void: ## a few of them become people he knows
 	var S: Array = m.sup; var room := 1 if float(m.fans) >= 25 else 0; room += int(float(m.fans) >= 90) + int(float(m.fans) >= 250) + int(float(m.fans) >= 700) + int(float(m.fans) >= 1800) + int(float(m.fans) >= 4000)
@@ -235,6 +241,7 @@ const TURN := {esp = [
 	["It's level. The big one's up in thirty seconds.", ["Fight for it", "Trade it for a tower", "Get behind them"], [.45, .55, .42]], ["You're ahead. They're all bored and brilliant.", ["Finish it now", "Take no chances", "Let them enjoy themselves"], [.52, .55, .25]], ["You're behind. There's eight minutes left in this.", ["Everything on one push", "Make it slow and horrible", "Split up, make them chase"], [.42, .5, .47]]],
 	foot = [["Quarter of an hour gone. Their left back's got a stitch and he's hiding it badly.", ["Everything down that side", "Leave him. Save it for later", "Tell him you've noticed"], [.52, .42, .35]], ["Your striker's missed two you'd have scored in slippers.", ["\"Next one's yours.\"", "Say nothing. Look at the grass", "Warm somebody up, where they can see"], [.6, .36, .42]],
 	["Level at half time. They're all looking at you. Somebody's peeling an orange.", ["Tell them they're better than this", "Change the shape", "Boot the bucket"], [.55, .5, .3]], ["One up, ten to go, and it's started to rain sideways.", ["Go and get another", "Bodies behind the ball", "Bring on the big one"], [.42, .56, .48]], ["One down. Your keeper's asking if he can come up for corners.", ["Let him", "Absolutely not", "Three up front and hope"], [.35, .48, .5]]],
+	rug = [["Ten minutes in and their big lad's been through you twice.", ["Two on him, every time", "Go round him. He turns like a bus", "Send somebody bigger"], [.55, .54, .3]], ["You've a kick in front of the posts, or a run at the corner.", ["Take the points", "Go for the corner", "Ask who fancies it"], [.55, .42, .44]], ["Half time. Mud, steam, one missing boot.", ["Keep it simple. Hold the ball", "Throw it about. They're blowing", "Find the boot first"], [.54, .48, .5]], ["Your quickest is limping and says he isn't.", ["Off. Now", "Give him five minutes", "Move him inside"], [.58, .34, .48]], ["Two points down. Last scrum. Everybody's looking at you.", ["Straight over the top of them", "Wide, first time", "Drop goal"], [.5, .5, .34]]],
 	cric = [["You've won the toss. It's cloudy. Everybody has an opinion.", ["Bowl. Look at that sky", "Bat. Runs on the board", "Ask the oldest person here"], [.55, .48, .52]], ["Ten overs gone and your opener has eleven. He's having a lovely time.", ["Send word: get on with it", "Leave him. Wickets in hand", "Send the drinks out with a look"], [.5, .44, .54]], ["Their big hitter's in and he's already lost a ball in the allotments.", ["Slow one, wide of him", "Fastest you've got", "Everybody on the rope"], [.56, .4, .5]], ["Tea. There's a lemon drizzle. Focus is slipping.", ["One slice each, then talk", "Tea after we've won", "Let them have it"], [.58, .32, .44]], ["Eight an over needed and two new batters at the crease.", ["Ones and twos. It'll come", "Swing from the hip", "Tell them it's only six"], [.5, .4, .54]]]}
 static func take_charge(w: World, k: String, r: int) -> void:
 	var m := me(k); var team := int(m.team); var f := fixture(k, r, team); var foe: int = f[1]; var hue := Color(League.S[k].col); if not wrote(k, r, f[0]).is_empty(): return
@@ -255,6 +262,7 @@ static func take_charge(w: World, k: String, r: int) -> void:
 		var a := await UI.menu("What do you do?", (q[1] as Array).map(func(z): return {t = z}), {hue = hue, info = q[0], back = false, w = .56}); a = clampi(a, 0, 2); var ok := randf() < float(q[2][a]) + G.lvl("ball") * .003; edge += .42 if ok else -.3; UI.toast(["That worked. Look calm.", "They've listened. Good Lord."].pick_random() if ok else ["That's not worked.", "Nobody say anything."].pick_random(), UI.TEAL if ok else UI.CORAL)
 	var won := randf() < 1.0 / (1.0 + exp(-1.25 * edge)); var them := (1 if randf() < .5 - edge * .12 else 0) if won else 2; var we := 2 if won else (1 if randf() < .5 + edge * .12 else 0); var level := false
 	if League.S[k].draw: level = randf() < .24 * exp(-.3 * edge * edge); if level: won = false; we = [0, 1, 1, 2][randi() % 4]; them = we
+	if k == "rug": var lose := [0, 5, 7, 10, 12, 14, 17, 19][randi() % 8] as int; var more := [2, 3, 5, 7, 10, 12][randi() % 6] as int; we = lose + (more if won else 0); them = lose + (0 if won or level else more)
 	if k == "cric": var lose := randi_range(96, 172); var more := [2, 5, 9, 14, 22, 37][randi() % 6] as int; we = lose + (more if won else 0); them = lose + (0 if won else more)
 	write(k, r, f[0], we if f[2] else them, them if f[2] else we); m.seen = maxi(int(m.seen), r); m.lift = 0.0
 	for i in M.size(): M[i].legs = clampf(float(M[i].legs) + (-22.0 if i in sel else 30.0), 10.0, 100.0); M[i].bond = clampf(float(M[i].bond) + ((3.0 if won else 0.0) if i in sel else -2.0), 0.0, 100.0)

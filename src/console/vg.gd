@@ -235,6 +235,16 @@ func pic(c: CanvasItem, n: String, o0: Vector2, r: float, col := Color.WHITE) ->
 			c.draw_polyline(P.call([Vector2(-.62, -.46), Vector2(0, .02), Vector2(.62, -.46)]), col, w * 1.4, true); c.draw_polyline(P.call([Vector2(-.62, .14), Vector2(0, .62), Vector2(.62, .14)]), col, w * 1.4, true)
 		"g_boost":
 			c.draw_colored_polygon(P.call([Vector2(0, -.92), Vector2(.30, -.36), Vector2(.56, .10), Vector2(.46, .60), Vector2(0, .88), Vector2(-.46, .60), Vector2(-.56, .10), Vector2(-.22, -.18)]), col); c.draw_circle(o0 + Vector2(.02, .42) * r, r * .22, Color(.05, .05, .08, col.a * .8), true, -1, true)
+		"g_oval": # a rugby ball
+			var pts := PackedVector2Array(); for i in 25: var a := TAU * i / 24.0; pts.append(o0 + Vector2(signf(cos(a)) * pow(absf(cos(a)), 1.25) * r * .86, sin(a) * r * .50).rotated(-.6))
+			c.draw_colored_polygon(pts.slice(0, 24), Color(col, .28)); c.draw_polyline(pts, col, w, true); c.draw_line(o0 + Vector2(-r * .30, 0).rotated(-.6), o0 + Vector2(r * .30, 0).rotated(-.6), col, w, true)
+			for i in 3: var x := (i - 1) * r * .20; c.draw_line(o0 + Vector2(x, -r * .13).rotated(-.6), o0 + Vector2(x, r * .13).rotated(-.6), col, w * .8, true)
+		"g_left", "g_right": # a pass, off that way
+			var s := -1.0 if n == "g_left" else 1.0; c.draw_colored_polygon(PackedVector2Array([o0 + Vector2(s * r * .78, 0), o0 + Vector2(s * r * .16, -r * .52), o0 + Vector2(s * r * .16, r * .52)]), col)
+			for i in 2: c.draw_line(o0 + Vector2(-s * r * (.72 - i * .10), (i - .5) * r * .44), o0 + Vector2(s * r * .06, (i - .5) * r * .44), col, w * 1.3, true)
+		"g_fend": # a flat palm
+			c.draw_circle(o0 + Vector2(0, r * .26), r * .36, col); for i in 4: var x := (i - 1.5) * r * .20; c.draw_line(o0 + Vector2(x, r * .2), o0 + Vector2(x * 1.25, -r * (.58 if i in [1, 2] else .44)), col, r * .16, true)
+			c.draw_line(o0 + Vector2(r * .26, r * .36), o0 + Vector2(r * .64, -r * .02), col, r * .16, true)
 		"g_seam": # a cricket ball
 			c.draw_circle(o0, r * .74, Color(col, .28)); c.draw_arc(o0, r * .74, 0, TAU, 32, col, w, true)
 			for s: float in [-1.0, 1.0]:

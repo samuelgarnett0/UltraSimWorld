@@ -28,7 +28,7 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"look": await sit("Looking, properly looking", 25, {academics = 20, charisma = 12}, {energy = 2.0})
 		"catch": await Angling.sell("CHANDLER" if w.in_place.get("k", "") == "chandler" or (w.inside and w.inside.key == "chandler") else "CHIPPY")
 		"rec": await Gameday.room(w)
-		"hope": await Wicket.room(w)
+		"hope": await Rugger.club(w)
 		"gig": await Gig.night(w)
 		"seaspray": await Seaspray.desk(w)
 		"busk": await Gig.busk(w)
