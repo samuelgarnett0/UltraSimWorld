@@ -297,10 +297,19 @@ static func upper(top: int, sex: int) -> ArrayMesh:
 		return t > .45
 	for i in range(0, I.size(), 3): if arm.call(I[i]) and arm.call(I[i + 1]) and arm.call(I[i + 2]): K.append_array([I[i], I[i + 1], I[i + 2]])
 	var GV: PackedVector3Array = (g.V as PackedVector3Array).duplicate() # hangs clear of whatever the lead has on below
+	var sum := {} # both sides of a seam go the same way, or it opens
+	for i in GV.size(): var c := Vector3i((GV[i] * 4000.0).round()); sum[c] = sum.get(c, Vector3.ZERO) + (g.N[i] as Vector3)
+	var GN: PackedVector3Array = (g.N as PackedVector3Array).duplicate() # and is lit as one, or the pen draws dots down it
+	for i in GV.size(): var s: Vector3 = sum[Vector3i((GV[i] * 4000.0).round())]; if s.length_squared() > .01 and s.normalized().dot(GN[i]) > .4: GN[i] = s.normalized()
+	var GB: PackedInt32Array = (g.B as PackedInt32Array).duplicate(); var GW: PackedFloat32Array = (g.W as PackedFloat32Array).duplicate(); var one := {}
+	for i in GV.size(): # and hangs off the same bones
+		var c := Vector3i((GV[i] * 4000.0).round()); if not one.has(c): one[c] = i; continue
+		var a: int = one[c]; for j in 4: GB[i * 4 + j] = GB[a * 4 + j]; GW[i * 4 + j] = GW[a * 4 + j]
+	g = g.duplicate(); g.N = GN; g.B = GB; g.W = GW
 	for i in GV.size():
 		var v := GV[i]; if v.y > 1.10 or absf(v.x) > .26: continue
-		var q: Vector3 = g.N[i]; q.y = 0.0; GV[i] = v + q.normalized() * smoothstep(1.10, .97, v.y) * ((.030 if v.z > 0.0 else .012) if sex == 0 else (.028 if v.z > 0.0 else .011))
-	_merge(am, [[g, GV, g.I, far(n.top + "0", PackedInt32Array(), 0)]], STEPS[0])
+		var q: Vector3 = sum[Vector3i((v * 4000.0).round())]; q.y = 0.0; GV[i] = v + q.normalized() * smoothstep(1.10, .97, v.y) * ((.030 if v.z > 0.0 else .012) if sex == 0 else (.028 if v.z > 0.0 else .011))
+	_merge(am, [[g, GV, g.I, {}]], []) # the simpler versions come apart down the back
 	if not K.is_empty(): var fitted := _wrist(p.V, K, sex); _merge(am, [[p, fitted[0], fitted[1], {}]], STEPS[0])
 	return am
 ## The end of each bare arm drawn in to meet the lead's own wrist just inside the skin, and cut off past it. Measured along the forearm, in its own space, since the two were built on slightly different bones.

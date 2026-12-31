@@ -14,6 +14,7 @@ static func open(ww: World, in_shop := true, hair := false, kd := "") -> void:
 	if not UI.auto.is_empty(): return
 	if not hair: Outfit.put("own")
 	deal = Trades.salon(ww) if hair and in_shop else [1.0, "", ""]; var m := Wardrobe.new(); m.w = ww; m.kind = kd; m.shop = in_shop; m.hairdo = hair; UI._open(m); Au.play("open"); await m.done; deal = [1.0, "", ""]; ww.cam_over = null; UI._close(m)
+var coat0 := 0
 static func owned(k: String, i: int) -> bool: return i == 0 or k in VARNISH and int(G.s.look.get("fit", {}).get(k, 0)) == i or not k in VARNISH and had(k, i)
 static func had(k: String, i: int) -> bool: return int(G.s.look.get("fit", {}).get(k, 0)) == i or (G.s.get("own", []) as Array).has("%s%d" % [k, i]) or Look.FIT[k][i][2] == 0
 static func cost(f: Dictionary) -> float: # only what is not already yours
@@ -25,7 +26,7 @@ static func unearned(f: Dictionary) -> bool: return f.keys().any(func(k): return
 
 func _ready() -> void:
 	if not UI.hush: UI.shush(); set_meta("held", true)
-	mouse_filter = Control.MOUSE_FILTER_STOP; was = G.s.look.get("fit", {}).duplicate(); fit = was.duplicate(); var p := w.player; back_to = p.global_position; if shop and w.inside and w.inside.stage != null: p.global_position = World.IN + w.inside.stage
+	mouse_filter = Control.MOUSE_FILTER_STOP; was = G.s.look.get("fit", {}).duplicate(); coat0 = int(was.get("jacket", 0)); fit = was.duplicate(); var p := w.player; back_to = p.global_position; if shop and w.inside and w.inside.stage != null: p.global_position = World.IN + w.inside.stage
 	if w.inside: # stood on top of whatever is there, a box in a changing room or a rug, not in it
 		var top := Seat.top(Seat.near(w.inside, Transform3D(Basis(), p.global_position - World.IN)), 0.0, 0.0, .34); if top > .004: p.global_position.y = World.IN.y + top
 	p.h.flex.floor_y = p.global_position.y; p.h.flex.stair = {}; origin = p.global_position; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.hold(""); p.h.play("idle"); base_yaw = p.rotation.y; yaw = 0.0
@@ -43,7 +44,9 @@ func _ready() -> void:
 	UI._back(self, _leave); _cam(); _tab(0); _say((deal[2] if deal[2] != "" else "Have a seat. What are we doing?") if hairdo else "Mirror's there. Take your time. We shut at six." if shop else "Your own clothes. Mostly your own.")
 func _say(s: String) -> void: quip = s; quip_t = 0.0
 func _leave() -> void:
-	G.s.look.fit = was; w.player.h.build(G.s.look); w.player.rotation.y = base_yaw; w.player.global_position = back_to; w.player.arm(); done.emit()
+	G.s.look.fit = was
+	if int(was.get("jacket", 0)) != coat0: G.s.look.bare = false # he walks out in it
+	w.player.dress(); w.player.rotation.y = base_yaw; w.player.global_position = back_to; w.player.arm(); done.emit()
 ## Which bit of him the glass is on: "", "head", "hand" or "foot"
 func near() -> String: var k: String = parts[tab][1]; return "hand" if k == "nails" else "foot" if k == "toes" else "head" if hairdo or k in FACE or k == "beard" else ""
 func _cam() -> void: # look for the side with the most room, then stand him left of the panel
@@ -55,10 +58,10 @@ func _cam() -> void: # look for the side with the most room, then stand him left
 
 func _tab(i: int) -> void:
 	var was_feet: bool = parts[tab][1] == "toes"; tab = i; Au.play("tick"); _fill(); _cam(); w.player.h.play("nails" if near() in ["hand", "foot"] else "idle")
-	if was_feet or parts[tab][1] == "toes": _show()
+	if was_feet or parts[tab][1] in ["toes", "", "jacket", "trim", "tee"]: _show()
 ## What is in the mirror. For the feet, the shoes come off.
 func _show() -> void:
-	var l: Dictionary = G.s.look.duplicate(true); l.fit = fit.duplicate()
+	var l: Dictionary = G.s.look.duplicate(true); l.fit = fit.duplicate(); var pk: String = parts[tab][1]; if pk in ["", "jacket", "trim", "tee"] and not hairdo: l.bare = pk == "tee"; l.hood = false # T-shirts are seen with the coat off, coats with it on
 	if parts[tab][1] == "toes": for i in Look.FIT.trainers.size(): if Look.FIT.trainers[i][0] == "Barefoot": l.fit.trainers = i
 	w.player.h.build(Groom.wear(l, g))
 func _fill() -> void:

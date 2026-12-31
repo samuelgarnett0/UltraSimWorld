@@ -8,7 +8,7 @@ func dress() -> void:
 	if h and int(h.look.get("sex", 0)) != int(G.s.look.get("sex", 0)): remove_child(h); h.queue_free(); h = null
 	if h: h.build(G.s.look)
 	else: h = Human.make(G.s.look); add_child(h)
-	h.loosen(); (h as Hero).mask(masked()) if h is Hero else null
+	h.loosen(); (h as Hero).mask(masked()) if h is Hero else null; if h is Hero: (h as Hero).hood(Coat.hood())
 	arm()
 static func masked() -> bool: return bool(G.s.flags.get("masked", false)) and G.s.inv.has("balaclava")
 ## Bandana up, or down. Coming down out of everybody's sight, half of what they are looking for goes with it.
@@ -240,7 +240,7 @@ func _fidget(dt: float) -> void: # nobody stands perfectly still
 	fid_t -= dt
 	if fid_t > 0.0 or idle_t < 3.0 or h.flex.busy() or h.held: return
 	fid_t = randf_range(5.0, 11.0); var n: Dictionary = G.s.needs; var c := ["watch", "scratch", "roll", "around", "peek", "tap", "sigh"]
-	if w.inside == null and (w.dn.rainy > .4 or G.h() < 7 or G.h() > 21): c += ["shiver", "shiver", "shiver"]
+	if Coat.now() < 34.0: c += ["shiver", "shiver", "shiver"]
 	if n.get("energy", 100) < 40: c += ["yawn", "yawn", "yawn", "stretch"]
 	h.flex.act(c.pick_random())
 

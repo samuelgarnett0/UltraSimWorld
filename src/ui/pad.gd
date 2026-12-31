@@ -41,7 +41,7 @@ func _needed(d: float) -> void:
 	if w.inside == null and _turned("street", w.town.street_at(w.outside_pos())): peek("street", 4.0)
 	if _turned("hp", int(G.s.hp)): peek("health", 6.0)
 	for q in LOW: if _turned("low" + q[0], int(G.s.needs[q[0]] / 12.0)) and G.s.needs[q[0]] < 36.0: peek("n" + str(q[0]), 7.0)
-	var on := {clock = idle, goal = idle, cash = cash_flash > 0.0 or (w.inside != null and w.in_key != "home" and w.burgle.is_empty()), stars = G.stars() > 0, stamina = G.s.stam < 99.0 and mode != "car", health = G.s.hp < 35.0, map = w.inside == null and not Bills.flat_out() and not Bills.saver(), street = false}
+	var on := {clock = idle, goal = idle, cash = cash_flash > 0.0 or (w.inside != null and w.in_key != "home" and w.burgle.is_empty()), stars = G.stars() > 0, stamina = G.s.stam < 99.0 and mode != "car", health = G.s.hp < 35.0, map = w.inside == null and (not Bills.flat_out() or G.s.flags.has("wpc")) and not Bills.saver(), street = false}
 	for q in LOW: on["n" + str(q[0])] = G.s.needs[q[0]] < 15.0
 	for k in on: var y: bool = on[k] or until.get(k, 0.0) > t; show[k] = move_toward(show.get(k, 0.0), 1.0 if y else 0.0, d * (4.6 if y else 2.6))
 const LOW := [["hunger", "HUNGRY"], ["energy", "TIRED"], ["hygiene", "NEED A WASH"], ["social", "LONELY"]]

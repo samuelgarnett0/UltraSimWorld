@@ -61,7 +61,7 @@ static func pass_(g: Dictionary, mins: float) -> void:
 ## Twice a second while he is up and about: rain, being run ragged, and showing it on his head.
 static func live(w: World, p: Player) -> void:
 	var g: Dictionary = G.s.hair
-	if w.inside == null and w.dn.rainy > .4 and p.car == null: g.wet = minf(1.0, float(g.get("wet", 0.0)) + .02 * w.dn.rainy)
+	if w.inside == null and w.dn.rainy > .4 and p.car == null and not Coat.hood(): g.wet = minf(1.0, float(g.get("wet", 0.0)) + .02 * w.dn.rainy)
 	if G.s.stam < 2.0: # run into the ground: once is nothing, all day long shows
 		if not g.get("puffed", false): g.puffed = true; g.mess = minf(.8, float(g.get("mess", 0.0)) + .14)
 	elif G.s.stam > 60.0: g.puffed = false

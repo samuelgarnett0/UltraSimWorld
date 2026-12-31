@@ -111,6 +111,7 @@ func _follow() -> void:
 	if not is_inside_tree() or cut == "" or not is_visible_in_tree(): _fresh = true; return
 	step(clampf(get_process_delta_time(), 0.0, .10))
 
+var hood := false
 func _headpose() -> Transform3D: return skel.get_bone_global_pose(head) * skel.get_bone_global_rest(head).affine_inverse()
 ## Sat in something that moves: the hair goes along with it, and only answers to his own head. Whoever sits him there says so every frame.
 var _cab: Node3D; var _cab_f := -9; var _cab_was := Transform3D()
@@ -163,7 +164,7 @@ static func _out(q: Vector3, nr: PackedFloat32Array, A: Array, B: Array, sc: flo
 ## Turn each link from where it was cut to where it is now.
 func _pose() -> void:
 	if not _rid.is_valid(): return
-	var hd := _headpose(); RenderingServer.skeleton_bone_set_transform(_rid, 0, hd)
+	var hd := _headpose(); RenderingServer.skeleton_bone_set_transform(_rid, 0, hd); if hood and material_override: (material_override as ShaderMaterial).set_shader_parameter("hood_inv", Projection(hd.affine_inverse()))
 	if _fresh:
 		for i in range(1, links): RenderingServer.skeleton_bone_set_transform(_rid, i, hd)
 		return

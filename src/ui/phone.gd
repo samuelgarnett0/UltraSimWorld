@@ -61,7 +61,7 @@ static func open(a: Acts) -> void:
 static func dead(w: World) -> void:
 	while true:
 		var pb: float = G.s.get("pbank", 0.0); var it := [{t = "SETTINGS", sub = "Save, sound, picture"}, {t = "PLUG IN THE POWER BANK", sub = "%d%% left in it" % int(pb) if G.s.inv.has("pbank") else "You haven't got one. The camping shop sells them", off = not G.s.inv.has("pbank") or pb < 1.0}]
-		var i := await UI.menu("No battery", it, {hue = UI.NAVY.lightened(.2), w = .5, sub = "Charge it by the bed, or at a cafe, library or station."}); if i < 0: return
+		var i := await UI.menu("No battery", it, {hue = UI.NAVY.lightened(.2), w = .5, gauges = true, sub = "Charge it by the bed, or at a cafe, library or station."}); if i < 0: return
 		if i == 0:
 			if await settings(w): return
 		else: Bills.bank_use(); if not Bills.flat_out(): return
@@ -76,12 +76,15 @@ static func battery() -> void:
 ## How you are, in full
 static func stats() -> void:
 	var it := []; const SAY := {hp = ["Get to a hospital", "Sore", "Fine"], hunger = ["Eat something, soon", "Peckish", "Full"], energy = ["Go to bed", "Flagging", "Rested"], hygiene = ["People have noticed", "Could do with a wash", "Clean"], social = ["Lonely. Go and talk to somebody", "Quiet lately", "Good company"], stam = ["Out of breath", "Catching your breath", "Ready to run"]}
-	for q in Handset.NEED: var v := Handset.level(q[0]); it.append({t = q[1], right = "%d" % roundi(v * 100), bar = v, sub = SAY[q[0]][0 if v < .25 else (1 if v < .6 else 2)], hot = Color(q[2])})
+	for q in Handset.NEED: if q[0] != "temp": var v := Handset.level(q[0]); it.append({t = q[1], right = "%d" % roundi(v * 100), bar = v, sub = SAY[q[0]][0 if v < .25 else (1 if v < .6 else 2)], hot = Color(q[2])})
+	it.append({t = "STAMINA", right = "%d" % int(G.s.stam), bar = G.s.stam / 100.0, sub = "Comes back when you stop running", hot = Color("6fdc9a")}); var ti := it.size(); it.append({t = "TEMPERATURE", right = Coat.word(), bar = Coat.now() / 100.0, sub = "Coat and hood", hot = Coat.colour()})
 	it.append({t = "CASH", right = G.gbp(G.s.cash)}); it.append({t = "BANK", right = G.gbp(G.s.bank)}); if G.s.dirty > 0.0: it.append({t = "DIRTY CASH", right = G.gbp(G.s.dirty), sub = "Can't go in the bank as it is"})
 	for h in Harm.all(): it.append({t = (Harm.PART[h.p][h.sev - 1] as String).to_upper(), sub = Harm.left(h)})
 	it.append({t = "MOOD", right = G.mood_word()}); it.append({t = "WANTED", right = "%d OF 5" % G.stars() if G.stars() > 0 else "NO"})
 	if Rides.has(): it.append({t = (Rides.KIND[G.s.ride.k][0] as String).to_upper(), sub = "Condition", bar = G.world.rides.cond(), right = "%d%%" % roundi(G.world.rides.cond() * 100), hot = Color("7fb2c4")})
-	while await UI.menu("Stats", it, {sub = "%s, %s" % [G.s.name, "unemployed" if G.s.job.id == "" else (DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][0] as String).to_lower()], hue = UI.TEAL}) >= 0 and UI.auto.is_empty(): pass
+	while true:
+		var pick := await UI.menu("Stats", it, {sub = "%s, %s" % [G.s.name, "unemployed" if G.s.job.id == "" else (DB.CAREERS[G.s.job.id].ranks[G.s.job.rank][0] as String).to_lower()], hue = UI.TEAL}); if pick < 0 or not UI.auto.is_empty(): return
+		if pick == ti: await Coat.page(G.world); it[ti].right = Coat.word()
 ## What's coming up: [icon, heading, line]
 static func today() -> Array:
 	var l := []; var g: Array = G.goal(G.s.track)
@@ -180,6 +183,7 @@ static func bag(a: Acts) -> void:
 		if G.s.has("fishbook"): it.append({t = "FISH BOOK", right = "%d of %d" % [G.s.fishbook.size(), Angling.SEA.size()], col = Color("bfe6f2")})
 		for k in G.s.stash: if G.s.stash[k] > 0: it.append({t = DB.DRUGS[k][0].to_upper(), right = "x%d" % G.s.stash[k], col = Color("bff0bf")})
 		for k in G.s.loot: if G.s.loot[k] > 0: it.append({t = DB.LOOT[k][0].to_upper(), right = "x%d" % G.s.loot[k], sub = "Pawn it", col = Color("ffd9a8")})
+		it.append({t = "COAT AND HOOD", right = "ON" if Coat.on() else "OFF", sub = Coat.word()})
 		it.append({t = "FOOD AT HOME", right = "%d things" % Pantry.stocked()})
 		if G.s.flags.has("binder") or not Cards.mine().is_empty(): it.append({t = "CARD ALBUM", right = "%d cards" % Cards.mine().size(), sub = "Worth about " + G.gbp(Cards.total()), col = Color("d8c8ff")})
 		var i := await UI.menu("Bag", it)
@@ -192,6 +196,7 @@ static func bag(a: Acts) -> void:
 			else: bagged = "tent"; return
 		elif it[i].t == "POWER BANK": Bills.bank_use()
 		elif it[i].t == "CARD ALBUM": await Album.open()
+		elif it[i].t == "COAT AND HOOD": await Coat.page(a.w)
 		elif it[i].t == "COOL BAG": await Angling.bag()
 		elif it[i].t == "FISH BOOK": await Angling.book()
 static func record() -> void:

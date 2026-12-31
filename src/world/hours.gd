@@ -11,7 +11,7 @@ const SUN := {bank = [], jobs = [], college = [], law = [], library = [], estate
 ## Anything with the floor space of a supermarket: six hours and no more on a Sunday, by law. The rest of the high street does the same out of habit.
 const LAW := [10, 16]
 static func keeps(k: String) -> bool: return WEEK.has(k) or (Trades.has(k) and not (Trades.T[k].hrs as Array).is_empty())
-static func always(k: String, pl := {}) -> bool: return not keeps(k) or (k == "costless" and int(pl.get("n", 0)) == 1)
+static func always(k: String, pl := {}) -> bool: return not keeps(k) or k == "kebab" or (k == "costless" and int(pl.get("n", 0)) == 1)
 static func on(k: String, pl := {}, day := -1) -> Array:
 	if always(k, pl): return ALL
 	var wd := G.weekday(day); var a: Array = WEEK[k] if WEEK.has(k) else Trades.T[k].hrs

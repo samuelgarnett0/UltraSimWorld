@@ -21,8 +21,33 @@ static func batt() -> float: return float(G.s.get("batt", 100.0))
 static func flat_out() -> bool: return batt() <= 0.0
 static func saver() -> bool: return bool(G.s.get("saver", false)) and smart()
 static func bars() -> float: return clampf(batt() / 100.0, 0.0, 1.0)
-static func charge(n: float) -> void: G.s.batt = clampf(batt() + n, 0.0, 100.0)
+static func charge(n: float) -> void: _alive(); G.s.batt = clampf(batt() + n, 0.0, 100.0)
 static func charge_note() -> String: return "%d%%" % ceili(batt())
+## The screen goes black. He knows the way home without it, or to somewhere with a socket
+const FAR := 420.0
+static func died() -> void:
+	var w: World = G.world; if w == null: G.say("Your phone's died. No map until it's charged.", UI.CORAL); return
+	var q := refuge(w); if q.is_empty(): G.say("Your phone's died. Charge it in your room.", UI.CORAL); return
+	var f: Dictionary = G.s.flags; if f.has("wp") and not f.has("wpc"): f.wp0 = f.wp
+	f.wp = [q[0].x, q[0].z]; f.wpc = true; f.gps = "wp"; G.say("Your phone's died. %s" % q[1], UI.CORAL)
+## [where, what to say]. Home if it's near enough, then somewhere to eat that never shuts, then whichever socket is closest
+static func refuge(w: World) -> Array:
+	var p := w.outside_pos(); var home := Vector3.INF
+	if not homeless() and power(): home = w.town.places.flat.pos if int(G.s.home) < 0 else w.town.buildings[int(G.s.home)].door
+	if home != Vector3.INF and w.inside and w.in_key == "home" and home.distance_to(p) < 20.0: return []
+	if home != Vector3.INF and home.distance_to(p) < FAR: return [home, "The way home's marked: charge it by the bed"]
+	var eat := Vector3.INF; var any := Vector3.INF; var en := ""; var an := ""; var spots: Array = w.town.shops.filter(func(s): return s.k in Interior.SOCKET and Hours.open(s.k, s))
+	for k in ["station", "hosp", "library", "college"]: if w.town.places.has(k) and Hours.open(k, w.town.places[k]): spots.append({k = k, pos = w.town.places[k].pos, name = w.town.places[k].name})
+	for s in spots:
+		if s.k == "kebab" and (eat == Vector3.INF or s.pos.distance_to(p) < eat.distance_to(p)): eat = s.pos; en = s.name
+		if any == Vector3.INF or s.pos.distance_to(p) < any.distance_to(p): any = s.pos; an = s.name
+	if eat != Vector3.INF and eat.distance_to(p) < FAR: return [eat, "%s never shuts and has a socket. It's marked" % en]
+	if any != Vector3.INF and (home == Vector3.INF or any.distance_to(p) < home.distance_to(p)): return [any, "The nearest socket's at %s. It's marked" % an]
+	return [home, "It's a long way, but home's marked"] if home != Vector3.INF else []
+static func _alive() -> void: # on again: the marker he had set comes back
+	var f: Dictionary = G.s.flags; if not f.has("wpc"): return
+	f.erase("wpc"); f.erase("wp"); if f.has("wp0"): f.wp = f.wp0; f.erase("wp0")
+	else: f.erase("gps")
 ## A socket in a cafe, the library, the station: what most people do about it
 static func socket() -> void:
 	if batt() > 97.0: UI.toast("It's full."); return
@@ -69,7 +94,7 @@ static func passed(hr: float) -> void:
 	elif not asleep and not flat_out():
 		var was := batt(); G.s.batt = maxf(0.0, was - 100.0 / float(phone()[4]) * hr * (.42 if saver() else 1.0))
 		if was > 15.0 and batt() <= 15.0: G.say("Phone battery: 15%. There's a charger by your bed" if not homeless() else "Phone battery: 15%", UI.CORAL)
-		elif flat_out(): G.say("Your phone's died. No map until it's charged.", UI.CORAL); Au.play("no", .6)
+		elif flat_out(): Au.play("no", .6); died()
 	if not homeless(): use("electric", .052 * hr); use("gas", (.060 if cold() else .028) * hr)
 static var asleep := false
 ## A night's sleep in his own bed: everything on the bedside table fills up, if there's any electric

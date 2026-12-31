@@ -345,7 +345,7 @@ func _aisles() -> void:
 		if big: n = mid.find(q) + 1; m.box(p + Vector3(-wide * .5 + .21, 0, .012), Vector3(.42, tall, .030), Color("a9c94d")); _letters(hold, str(n), p + Vector3(-wide * .5 + .21, 0, .030), .36, Color("22303e")); x = .21
 		_letters(hold, a[0], p + Vector3(x, .07 if big else .005, .022), .17 if big else .20, Color("f6f9fb")); if a[1] != "": _letters(hold, a[1], p + Vector3(x, -.13, .022), .092, Color("c9d5dd"))
 		var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.006)); hold.add_child(mi); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; shades.append([hold, p, 1.9])
-const SOCKET := ["cafe", "library", "station", "launderette", "pub", "kipper", "hosp", "college"]
+const SOCKET := ["cafe", "kebab", "library", "station", "launderette", "pub", "kipper", "hosp", "college"]
 ## A small thing on a clear bit of outside wall, somewhere he can stand in front of it: a pair of sockets, or the meters
 func _fixture(what: String) -> void:
 	if plan.reach.is_empty(): plan._walkable(layout)

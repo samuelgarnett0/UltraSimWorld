@@ -69,7 +69,7 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		var hr := st / 60.0; if s.has("units"): s.units = maxf(0.0, float(s.units) - hr) # a unit an hour
 		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, social = -2.2}; Outfit.worn(hr); rate.hygiene *= 1.0 + Outfit.dirt() * .008
 		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
-		rate.hunger *= Feats.with("chef", .85) * Perk.w("ck_slow", .9); rate.energy *= Perk.w("fi_day", .88); Groom.pass_(s.hair, st); Bills.passed(hr)
+		rate.hunger *= Feats.with("chef", .85) * Perk.w("ck_slow", .9); rate.energy *= Perk.w("fi_day", .88); Groom.pass_(s.hair, st); Bills.passed(hr); Coat.passed(hr)
 		for k in rate: s.needs[k] = clampf(s.needs[k] + float(rest.get(k, rate[k])) * hr, 0, 100)
 		if s.needs.hunger <= 0.0: s.hp = maxf(5.0, s.hp - 5.0 * Perk.w("me_gut", .5) * hr)
 		elif s.hp < 100.0: s.hp = minf(100.0, s.hp + 7.0 * Perk.w("me_mend", 1.5) * hr)

@@ -25,7 +25,9 @@ varying vec3 rp;
 float hh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); }
 float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }
 float band(float x, float w) { float f = abs(fract(x) - 0.5); float a = fwidth(x) + 0.001; return smoothstep(w + a, w - a, f); }
-void vertex() { rp = VERTEX; if (pat[int(CUSTOM0.x + 0.5)].x < -0.5) VERTEX = vec3(0.0, 1.2, 0.0); mat = CUSTOM0.x; ao = CUSTOM0.y; limb = CUSTOM0.w; }
+uniform bool cowl = false; // a hood up over the collar
+uniform float thin = 0.0; // no coat: the bag hangs closer in
+void vertex() { if (thin > 0.0 && CUSTOM0.x > 8.5 && CUSTOM0.x < 11.5) { float hi = smoothstep(1.12, 1.36, VERTEX.y); VERTEX.xz -= normalize(VERTEX.xz + 1e-5) * mix(0.012, 0.006, hi) * thin; VERTEX.y -= 0.013 * hi * thin; } rp = VERTEX; if (pat[int(CUSTOM0.x + 0.5)].x < -0.5) VERTEX = vec3(0.0, 1.2, 0.0); mat = CUSTOM0.x; ao = CUSTOM0.y; limb = CUSTOM0.w; }
 float caps(vec3 p, vec3 L) { // shadows of arms, legs and head: smooth at any distance
 	float s = 1.0;
 	for (int i = 0; i < 8; i++) {
@@ -41,6 +43,7 @@ float caps(vec3 p, vec3 L) { // shadows of arms, legs and head: smooth at any di
 	return s;
 }
 void fragment() {
+	if (cowl && abs(mat - 3.0) > 0.5 && (mat < 8.5 || mat > 11.5) && rp.y > 1.446) discard;
 	int m = int(mat + 0.5); vec4 q = prop[m];
 	wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 n = normalize(NORMAL); vec3 c = base[m].rgb; kind = q.w; spec = q.z; glow = kind == 2.0 ? 1.0 : 0.0;

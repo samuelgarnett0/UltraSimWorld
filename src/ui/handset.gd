@@ -16,6 +16,7 @@ var wide := false; var w: World; var kind := 0; var pic: Control; var scr: Contr
 var page := {}; var prev := {}; var slide := 1.0; var way := 1; var trail := []; var going := false; var hands := false # hands: somebody is waiting for a tap
 var finger := -1; var p0 := Vector2.ZERO; var pl := Vector2.ZERO; var moved := 0.0; var drag := ""; var vel := 0.0; var hit := -1; var hx := 0.0; var hy := 0.0; var t := 0.0; var up := 0.0; var dive := false; var cam0 := []; var pit := 0.0; var key_t := {}; var portrait: UI.Stage; var lit := 0.0; var thumb_x := 1.0; var dab := 0.0; var bg: TextureRect; var over_ := 0.0; var below := 0.0; var aimed := false # over_: how much phone there is above the top of the screen, below: how far down it has to go to be out of sight
 
+var bars: Gauges
 static func open(ww: World) -> Handset:
 	if not UI.auto.is_empty() or on: return null
 	var h := Handset.new(); h.w = ww; h.kind = mini(1, int(G.s.phone)); h.wide = Bills.fold(); on = h; await h._in(); return h
@@ -46,7 +47,8 @@ func _in() -> void:
 func shut() -> void:
 	UI.hush = false; UI.unhush()
 	if not is_inside_tree(): on = null; return
-	Au.play("back"); hands = false; remove_meta("covers"); if is_instance_valid(w) and w.pace: w.pace._process(0.0)
+	Au.play("back"); hands = false; if bars: bars.queue_free(); bars = null
+	remove_meta("covers"); if is_instance_valid(w) and w.pace: w.pace._process(0.0)
 	if dive and is_instance_valid(w): # back out over his shoulder while the phone goes down
 		if not Settle.on.is_empty(): w.player.h.play(Settle.rest())
 		w.player.h.visible = true; w.cam_over = null; w.cam_d = .5; w.cam_pitch = -.62; var tq := w.create_tween(); tq.tween_property(w, "cam_pitch", pit, .42).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -122,6 +124,9 @@ func _place() -> void:
 	# the camera is put exactly in front of the glass, so the drawn screen and the modelled one are the same thing
 	var res := clampf(float(get_window().size.x) / s.x, 1.0, 2.2); var whole := s + Vector2(0, over_); rig.position = Vector2(0, -over_); rig.size = whole; rig.vp.size = Vector2i(whole * res); rig.vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	if thumb: var at: AtlasTexture = thumb.texture; at.atlas = rig.vp.get_texture(); at.region = Rect2((scr.position + Vector2(0, over_)) * res, scr.size * res); thumb.position = scr.position; thumb.size = scr.size; (thumb.material as ShaderMaterial).set_shader_parameter("pix", Vector2.ONE / Vector2(rig.vp.size) * res); (thumb.material as ShaderMaterial).set_shader_parameter("reg", Vector2((scr.position.x + scr.size.x) / s.x, scr.position.x / s.x))
+	if kind == 0:
+		if bars == null: bars = Gauges.new(); add_child(bars)
+		bars.side = scr.position.x - half.x * .35 * S
 	_aim_later(mid, front, (top + H * .5 - (s.y - over_) * .5) / S)
 func _aim_later(mid: Vector2, front: float, off: float) -> void:
 	var h := rig.h; h.ap.speed_scale = 1.0; h.play("fp", 1.0, true); h.ap.advance(1.0); h.ap.advance(.01); h.ap.speed_scale = 0.0
@@ -265,8 +270,8 @@ func _wall(s: Vector2) -> void: # and comes with its own wallpaper
 func _page(q: Dictionary, front: bool) -> void:
 	if q.k == "home": _home(q, front)
 	else: _list(q, front)
-const NEED := [["hp", "HEALTH", "ff6b72"], ["hunger", "HUNGER", "f0a24a"], ["energy", "ENERGY", "f3d55b"], ["hygiene", "HYGIENE", "63c9e8"], ["social", "SOCIAL", "b58cf0"], ["stam", "STAMINA", "6fdc9a"]]
-static func level(q: String) -> float: return clampf((float(G.s[q]) if q in ["hp", "stam"] else float(G.s.needs[q])) / 100.0, 0.0, 1.0)
+const NEED := [["hp", "HEALTH", "ff6b72"], ["hunger", "HUNGER", "f0a24a"], ["energy", "ENERGY", "f3d55b"], ["hygiene", "HYGIENE", "63c9e8"], ["social", "SOCIAL", "b58cf0"], ["temp", "TEMPERATURE", "6fdc9a"]]
+static func level(q: String) -> float: return clampf(Coat.now() / 100.0 if q == "temp" else (float(G.s[q]) if q in ["hp", "stam"] else float(G.s.needs[q])) / 100.0, 0.0, 1.0)
 func _home(q: Dictionary, front: bool) -> void:
 	var s := scr.size; var z := []; var x0 := -hx * s.x; var its: Array = q.items; var idx := {}; for i in its.size(): idx[its[i].t] = i
 	# wallpaper: blues, cut on the slant
@@ -277,8 +282,9 @@ func _home(q: Dictionary, front: bool) -> void:
 	_txt(UI.F_TITLE, wd.position + Vector2(18, 50) * k, G.clock(), 42); _txt(UI.F_BOLD, wd.position + Vector2(18, 74) * k, "%s %d %s" % [d[2], d[0], d[1]], 16, SOFT); var a := G.gbp(G.s.cash); var b := "%s in the bank" % G.gbp(G.s.bank)
 	_txt(UI.F_TITLE, Vector2(wd.end.x - 18 * k - _tw(UI.F_TITLE, a, 30), wd.position.y + 44 * k), a, 30, UI.ACID); _txt(UI.F_BOLD, Vector2(wd.end.x - 18 * k - _tw(UI.F_BOLD, b, 15), wd.position.y + 74 * k), b, 15, SOFT)
 	for i in 6:
-		var c := Vector2(wd.position.x + (18 + (i % 2) * (wd.size.x / k * .5 - 6)) * k, wd.position.y + (100 + (i / 2) * 31) * k); var v := level(NEED[i][0]); var bw := wd.size.x * .5 - 30 * k; var col := Color(NEED[i][2]); if v < .25: col = UI.CORAL
-		_txt(UI.F_BOLD, c + Vector2(0, 9) * k, NEED[i][1], 13, SOFT); var n := "%d" % roundi(v * 100); _txt(UI.F_BOLD, c + Vector2(bw - _tw(UI.F_BOLD, n, 13), 9 * k), n, 13); _card(Rect2(c + Vector2(0, 14) * k, Vector2(bw, 7 * k)), Color(1, 1, 1, .13), 4); if v > .02: _card(Rect2(c + Vector2(0, 14) * k, Vector2(maxf(7 * k, bw * v), 7 * k)), col, 4)
+		var c := Vector2(wd.position.x + (18 + (i % 2) * (wd.size.x / k * .5 - 6)) * k, wd.position.y + (100 + (i / 2) * 31) * k); var v := level(NEED[i][0]); var bw := wd.size.x * .5 - 30 * k; var col := Color(NEED[i][2]); if NEED[i][0] == "temp": col = Coat.colour()
+		elif v < .25: col = UI.CORAL
+		_txt(UI.F_BOLD, c + Vector2(0, 9) * k, NEED[i][1], 13, SOFT); var n := "%d" % roundi(v * 100) if NEED[i][0] != "temp" else Coat.word().to_upper(); _txt(UI.F_BOLD, c + Vector2(bw - _tw(UI.F_BOLD, n, 13), 9 * k), n, 13); _card(Rect2(c + Vector2(0, 14) * k, Vector2(bw, 7 * k)), Color(1, 1, 1, .13), 4); if v > .02: _card(Rect2(c + Vector2(0, 14) * k, Vector2(maxf(7 * k, bw * v), 7 * k)), col, 4)
 	if idx.has("STATS"): z.append([wd, idx.STATS])
 	# apps
 	var dock := s.y - 112 * k; var cols := 6 if wide else 4; var cell := (s.x - m * 2) / float(cols); var n := 0

@@ -30,9 +30,9 @@ func play(n: String, pitch := 1.0, v := 0.0) -> void:
 	var p: AudioStreamPlayer = pool[pi]; pi = (pi + 1) % pool.size(); p.stream = fx[n]; p.pitch_scale = maxf(.1, pitch * (randf_range(.93, 1.07) if n in ["hit", "whoosh", "step", "shot", "hurt", "jump", "fall", "crash"] else 1.0)); p.volume_db = v; p.play()
 
 ## Tracks with an opening that is only heard once: they come back round to here, in seconds, on the beat (tools/audio/loop)
-const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451, shop = 13.036145, eats = 49.826327, arcade = 2.711973, study = 11.593061, home = 8.258435, country = 17.693039, menu = 78.520363, date = 81.496621, gym = 8.471791}
+const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451, shop = 13.036145, eats = 49.826327, arcade = 2.711973, study = 11.593061, home = 8.258435, country = 17.693039, menu = 78.520363, date = 81.496621, gym = 8.471791, club = 75.738503, sneak = 10.006190, caught = 10.004308}
 ## What plays in which room. Anywhere not listed that sells things has the shop music; the rest keep the town's own.
-const ROOMS := {casino = "grand", club = "casino", pub = "casino", kipper = "casino", cafe = "eats", chippy = "eats", kebab = "eats", pizza = "eats", curry = "eats", icecream = "eats", kiosk = "eats", clubhouse = "casino", arcade = "arcade", library = "study", college = "study"}
+const ROOMS := {casino = "grand", club = "club", pub = "casino", kipper = "casino", cafe = "eats", chippy = "eats", kebab = "eats", pizza = "eats", curry = "eats", icecream = "eats", kiosk = "eats", clubhouse = "casino", arcade = "arcade", library = "study", college = "study"}
 const HUSH := ["flat", "lobby", "home", "police", "hospital", "docks", "station", "storage", "haulage", "lighthouse", "law", "estate", "jobs", "bank", "gallery", "rec", "links", "hope", "empty", "office"]
 static func room(k: String) -> String: # restaurants and arcades have a track of their own on the way
 	if k in HUSH: return ""
@@ -43,9 +43,9 @@ func music(n: String) -> void:
 	if cur != "" and ma.playing: was[cur] = [ma.get_playback_position(), Time.get_ticks_msec()]
 	cur = n; var o := ma; ma = mb; mb = o
 	if tw: tw.kill()
-	tw = create_tween().set_parallel(); tw.tween_property(mb, "volume_db", -60.0, 1.4); tw.chain().tween_callback(mb.stop)
+	tw = create_tween().set_parallel(); tw.tween_property(mb, "volume_db", -60.0, 1.4 if n != "caught" else .18); tw.chain().tween_callback(mb.stop)
 	if n == "": return
-	var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; s.loop_offset = ROUND.get(n, 0.0); ma.stream = s; ma.volume_db = -30; var q: Array = was.get(n, [0.0, -999999]); ma.play(q[0] if Time.get_ticks_msec() - int(q[1]) < 240000 and n in ROUND and n != "menu" else 0.0); create_tween().tween_property(ma, "volume_db", -5.0 if n != "chase" else -3.0, 1.0)
+	var s: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n); s.loop = true; s.loop_offset = ROUND.get(n, 0.0); ma.stream = s; ma.volume_db = -30 if n != "caught" else -4; var q: Array = was.get(n, [0.0, -999999]); ma.play(q[0] if Time.get_ticks_msec() - int(q[1]) < 240000 and n in ROUND and not n in ["menu", "caught"] else 0.0); create_tween().tween_property(ma, "volume_db", -5.0 if not n in ["chase", "caught"] else -3.0, 1.0)
 
 var claim := {}
 func lend(k: String, v: float, pitch := 1.0) -> void: ## something else has the loop for now: scene() leaves it be until it stops asking
@@ -64,8 +64,10 @@ static func cosy(w: World) -> bool: ## his own four walls, a hotel room, or some
 	return w.inside != null and w.in_key == "home" and w.burgle.is_empty() and w.raid == null and not w.inside.robbing
 func scene(w: World) -> void: ## called every frame while the world is live
 	var g := get_node("/root/G"); var out := w.inside == null
-	if g.stars() >= 2 and out: music("chase")
+	if _nabbed(w, g): music("caught")
+	elif g.stars() >= 2 and out: music("chase")
 	elif Dates.on: music("date")
+	elif _quiet(w): music("sneak")
 	elif w.inside and not w.inside.robbing and room(w.in_key) != "": music(room(w.in_key))
 	elif cosy(w): music("home")
 	else: # the city has its own two. It keeps them until he is properly out of it, so the edge of town does not flicker between songs
@@ -75,6 +77,15 @@ func scene(w: World) -> void: ## called every frame while the world is live
 		if lanes > 0.0 and not city: music("country"); return _rest(w)
 		music(("city_" if city else "") + ("night" if g.is_night() else "day"))
 	_rest(w)
+var creep := 0.0; var nab := 0.0
+func _nabbed(w: World, g: Node) -> bool: ## seen in the act, or the alarm's going. It runs until he has got clean away
+	var b: Dictionary = w.burgle; var d := get_process_delta_time()
+	if w.inside and not b.is_empty(): nab = 14.0 if b.get("seen", false) or b.get("rung", false) or b.get("alarm", false) else 0.0
+	elif nab > 0.0: nab = 0.0 if w.inside and w.in_key == "home" and g.stars() == 0 else maxf(nab - d, 5.0 if g.stars() > 0 else 0.0)
+	return nab > 0.0
+func _quiet(w: World) -> bool: ## up to no good: in somebody's house or a shut shop, or creeping about for more than a moment. It lingers, so standing up for a second doesn't cut it off
+	var d := get_process_delta_time(); var low: bool = w.player.sneaking and w.player.car == null
+	creep = clampf(creep + (d if low else -d * .5), 0.0, 6.0); return w.inside != null and w.inside.robbing or creep > (2.5 if cur != "sneak" else .05)
 var dull: AudioEffectLowPassFilter; var roof := 0.0; var _look := 0.0
 ## Rain: single drops when it is light, steady when it is not, a downpour when it is heavy, dull under a porch or a shelter, and on the glass and the roof from indoors or in a car
 func _wet(w: World, out: bool) -> void:

@@ -46,7 +46,7 @@ static func put(k: String) -> void:
 		for p in PARTS: if f.has(p): q.own[p] = int(f[p])
 	for p in PARTS: f.erase(p)
 	for p in n: f[p] = int(n[p])
-	q.on = k; G.s.look.fit = f
+	q.on = k; G.s.look.fit = f; G.s.look.erase("over")
 	if G.world and G.world.player: G.world.player.dress()
 
 # ---------------------------------------------------------------- getting dirty, getting clean

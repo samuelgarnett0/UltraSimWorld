@@ -751,5 +751,6 @@ func _context() -> void:
 		if o.is_empty() and not Motors.keys().is_empty(): var st := parking.close(pp); if st and Motors.has_key("p%d" % st.at): o.append(["UNLOCK IT", "car", st, UI.ACID, "You have the key"])
 		if o.size() < 3 and not player.sneaking and player.velocity.length() < 2.6: o.append_array(_l(Touch.ctx(self, pp)))
 		if o.size() < 3 and player.velocity.length() < 2.6: o.append_array(_l(Angling.ctx(pp)))
+		if o.size() < 3 and not aim.on: o.append_array(_l(Coat.ctx(self)))
 		if o.size() < 4 and buses.near(pp) >= 0 and not buses.can_board(pp): o.append(["BUS TIMES", "busstop", buses.near(pp), UI.PAPER])
 	ctx_acts = o.slice(0, 4); UI.pad.ctx = ctx_acts.map(func(a): var ent: String = a[1]; return {label = a[0], col = a[3], sub = a[4] if a.size() > 4 else "", icon = icon_for(ent), bad = ent == "shut", place = ent.trim_prefix("enter:") if ent.begins_with("enter:") or ent == "flat" else (town.places.find_key(a[2]) if ent == "shut" else "")})

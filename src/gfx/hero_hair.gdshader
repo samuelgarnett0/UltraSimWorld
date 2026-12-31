@@ -14,7 +14,9 @@ uniform vec4 flash : source_color = vec4(0.0);
 varying vec4 vc; // depth under the hair above, strand, along, outline
 varying flat float sid;
 varying float far;
-void vertex() { vc = CUSTOM0; if (UV.y > 6.0 && !painted) VERTEX += normalize((inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX) * 0.0045;  sid = floor(CUSTOM0.g * 997.0 + 0.5) / 997.0; far = smoothstep(1.2, 5.0, -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z); }
+uniform bool hooded = false; uniform mat4 hood_inv; // under a hood: only what hangs in the opening round the face is seen
+varying vec3 hp;
+void vertex() { hp = hooded ? (hood_inv * vec4(VERTEX, 1.0)).xyz : vec3(0.0); vc = CUSTOM0; if (UV.y > 6.0 && !painted) VERTEX += normalize((inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX) * 0.0045;  sid = floor(CUSTOM0.g * 997.0 + 0.5) / 997.0; far = smoothstep(1.2, 5.0, -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z); }
 float h1(float x) { return fract(sin(x * 91.7) * 4375.5); }
 // short pointed streaks lying in a ring round the head, several to a lock, each its own length
 float streaks(float x, float el, float id, float at_, float len) {
@@ -23,6 +25,8 @@ float streaks(float x, float el, float id, float at_, float len) {
 	return s;
 }
 void fragment() {
+	if (hooded) { float u = hp.y - 1.640, up = max(u, 0.0); vec2 w = vec2(hp.x / 0.135, hp.z < 0.012 ? 0.0 : (hp.z - 0.012) / 0.146) / mix(0.86, 1.0, smoothstep(-0.115, 0.0, u));
+		if (dot(w, w) + up * up / 0.0310 > 1.0 || hp.z < -0.040 && hp.x * hp.x / 0.0172 + up * up / 0.0152 > 1.0 || hp.z > -0.050 && u < -0.10) discard; }
 	if (painted && vc.a > 0.01) { // one smooth mass; the arcs, the zigzag of shade and the torn highlights are a drawing laid round it
 		if (!FRONT_FACING) NORMAL = -NORMAL;
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, K = key_dir(vw); vec2 pu = vec2(UV.x * 0.25 + 0.5, (80.0 - UV.y * 90.0) / 128.0); pu.y = clamp(pu.y, 0.002, 0.996); vec3 p = texture(paint, pu).rgb; vec3 e = clamp(fwidth(p) * 0.75, vec3(0.03), vec3(0.30));

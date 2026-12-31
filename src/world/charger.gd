@@ -72,7 +72,7 @@ static func use(w: World, d: Dictionary) -> void:
 	var i := await UI.menu("Your phone's charging" if not full else "Your phone's full", it, {hue = UI.TEAL, bar = Bills.bars(), sub = "%s.%s" % [Bills.charge_note(), "" if full else " Full in about %s." % left()]})
 	match i:
 		1: await UI.pass_time("Waiting for your phone", 60.0); UI.toast("Phone on %s" % Bills.charge_note(), UI.TEAL)
-		2: await UI.pass_time("Waiting for your phone", maxf(5.0, (100.0 - Bills.batt()) / RATE)); G.s.batt = 100.0; unplug(true)
+		2: await UI.pass_time("Waiting for your phone", maxf(5.0, (100.0 - Bills.batt()) / RATE)); Bills.charge(100.0); unplug(true)
 		3: await _reach(w, d); unplug(true)
 		_: UI.toast("Your phone's on charge. Full in about %s" % left() if not full else "Your phone's full, and still plugged in", UI.TEAL)
 	G.save()

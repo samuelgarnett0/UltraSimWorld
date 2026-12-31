@@ -416,7 +416,7 @@ func phones() -> void:
 				var n: int = ks[i]; var had: bool = n in mine or n == 0; if not had and not G.pay(P[n][2]): continue
 				if not had: mine.append(n)
 				if not int(G.s.phone) in mine: mine.append(int(G.s.phone))
-				G.s.phones = mine; G.s.phone = n; G.s.crack = 0; G.s.batt = 100.0; Au.play("good"); s.shut(); await UI.splash("New phone" if not had else "Swapped over", P[n][0], UI.TEAL, 2.0); return
+				G.s.phones = mine; G.s.phone = n; G.s.crack = 0; Bills.charge(100.0); Au.play("good"); s.shut(); await UI.splash("New phone" if not had else "Swapped over", P[n][0], UI.TEAL, 2.0); return
 	s.shut()
 func bikes() -> void:
 	const P := [["bike", 125, "Steady, quiet, never needs charging"], ["scoot", 330, "No pedalling. Quick off the mark"], ["bike2", 480, "The fastest thing here without a number plate"]]

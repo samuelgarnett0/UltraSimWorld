@@ -1505,3 +1505,16 @@ func s_flight(w: World) -> void: # KEY: flight 0-3 (up, down, up two, down two),
 		draw(true); await get_tree().process_frame
 		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); var sc := 480.0 / im.get_height(); im.resize(int(im.get_width() * sc), 480); out.blit_rect(im, Rect2i((im.get_width() - 260) / 2, 0, 260, 480), Vector2i(i * 260, 0))
 	UI.pad.move = Vector2.ZERO; out.save_png("res://shots/flight_%d.png" % k); print("LOG saved")
+func s_coat(w: World) -> void: # KEY: coat off 0/1, hood 0/1, she 0/1, close 0/1[, tee][, jacket]. Four sides of them
+	await street(w); var q := OS.get_environment("KEY").split_floats(","); if q[2] > 0: G.become(1)
+	w.place(Bend.at(Vector3(-2.5, 0, 79.8))); G.s.min = 13 * 60; UI.hud.visible = false; G.s.look.bare = q[0] > 0; G.s.look.hood = q[1] > 0; if not G.s.look.has("fit"): G.s.look.fit = {}
+	if q.size() > 4: G.s.look.fit.tee = int(q[4])
+	if q.size() > 5: G.s.look.fit.jacket = int(q[5])
+	w.player.dress(); w.live = false; w.player.visible = true; UI.shush(); for e in w.peds: e.visible = false; e.state = "off"
+	var out := Image.create(1600, 700, false, Image.FORMAT_RGB8); w.player.rotation.y = 0.0
+	for i in 4:
+		var y := deg_to_rad([0.0, 40.0, 95.0, 180.0][i]); var p := w.player.global_position + Vector3(0, 1.60 if q[3] > 0 else 1.0, 0); w.cam_over = [Transform3D(Basis(), p + Vector3(sin(y), .03, -cos(y)) * (1.5 if q[3] > 0 else 3.1)).looking_at(p), 28.0 if q[3] > 0 else 40.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = w.cam_over[1]
+		draw(false); for j in 40: await get_tree().process_frame
+		draw(true); for j in 3: await get_tree().process_frame
+		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(int(700.0 * im.get_width() / im.get_height()), 700); im = im.get_region(Rect2i((im.get_width() - 400) / 2, 0, 400, 700)); out.blit_rect(im, Rect2i(0, 0, 400, 700), Vector2i(i * 400, 0))
+	out.save_jpg(OS.get_environment("FLIGHT"), .9)

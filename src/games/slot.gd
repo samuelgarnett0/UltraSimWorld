@@ -14,7 +14,7 @@ const M := {
 		strip = [["px_dice", "px_bin", "px_cheese", "px_heart", "px_dice", "px_bolt", "px_bin", "px_rat", "px_heart", "px_dice", "px_cheese", "px_bin"], ["px_bin", "px_dice", "px_heart", "px_cheese", "px_bin", "px_rat", "px_dice", "px_bolt", "px_heart", "px_bin", "px_dice", "px_cheese"], ["px_heart", "px_dice", "px_bin", "px_bolt", "px_cheese", "px_dice", "px_heart", "px_bin", "px_rat", "px_cheese", "px_bin", "px_dice"]],
 		pays = {px_dice = 4, px_bin = 6, px_heart = 10, px_cheese = 20, px_bolt = 50, px_rat = 120}},
 	geezer = {name = "DIAMOND GEEZER", maker = "BALDWIN", kind = "vid", cols = 3, rows = 3, lines = 5, stakes = [.2, .5, 1.0, 2.0, 5.0], back = .94, k = 1.0, hue = "1d4f9c", blurb = "Three reels, five lines, one very big wheel.", wild = "diamond", scat = "bonus", wildx = 2,
-		w = {diamond = 2, geezer = 3, seven = 4, bar = 6, bell = 7, horseshoe = 8, clover = 9, cherry = 13, bonus = 8}, pays = {diamond = [100], geezer = [25], seven = [12], bar = [6], bell = [4], horseshoe = [3], clover = [2], cherry = [1]}},
+		w = {diamond = 2, geezer = 3, seven = 4, bar = 6, bell = 7, horseshoe = 8, clover = 9, cherry = 13, bonus = 5.7}, pays = {diamond = [100], geezer = [25], seven = [12], bar = [6], bell = [4], horseshoe = [3], clover = [2], cherry = [1]}},
 	gull = {name = "GULLAGEDDON", maker = "TIDEWATER GAMING", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.2, .4, 1.0, 2.0, 5.0], back = .95, k = 1.0, hue = "2f7fb8", blurb = "They came for the chips. Three eggs start the invasion.", wild = "gullboss", scat = "egg",
 		w = {gullboss = 3, egg = 4, chipsbag = 4, cone = 5, bucket = 6, parasol = 7, la = 13, lk = 14, lq = 17, lj = 19, lt = 21}, pays = {gullboss = [2, 10, 50], chipsbag = [1.5, 6, 25], cone = [1, 4, 15], bucket = [.8, 3, 10], parasol = [.8, 3, 10], la = [.4, 1.5, 5], lk = [.4, 1.5, 5], lq = [.3, 1, 4], lj = [.3, 1, 4], lt = [.25, .8, 3]}, frees = {3: 8, 4: 12, 5: 20}},
 	trawl = {name = "NIGHT TRAWL", maker = "TIDEWATER GAMING", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.2, .5, 1.0, 2.0, 5.0], back = .95, k = 1.0, hue = "1c4a6a", blurb = "The fish have prices on. The skipper has a net.", wild = "skipper", scat = "boat",
@@ -22,7 +22,7 @@ const M := {
 	temple = {name = "TEMPLE OF THE TIDES", maker = "KOBO ELECTRONICS", kind = "vid", cols = 6, rows = 5, any = true, stakes = [.2, .4, 1.0, 2.0, 5.0], back = .95, k = 1.0, hue = "0f6a78", blurb = "Eight of anything, anywhere. Then it all falls down.", scat = "shell", orb = "relic",
 		w = {shell = 3, relic = 1, mask = 5, trident = 7, ruby = 9, emerald = 10, sapphire = 11, topaz = 12, lj = 13, lt = 13}, pays = {mask = [8, 20, 40], trident = [2.5, 8, 20], ruby = [1.5, 5, 12], emerald = [1, 3, 10], sapphire = [.8, 1.5, 8], topaz = [.5, 1.2, 6], lj = [.4, 1, 4], lt = [.25, .8, 3]}, frees = {4: 10, 5: 12, 6: 15}},
 	smuggler = {name = "SMUGGLERS' RUN", maker = "KOBO ELECTRONICS", kind = "vid", cols = 6, rows = 6, ways = true, stakes = [.2, .4, 1.0, 2.0, 5.0], back = .95, k = 1.0, hue = "4a2a5c", blurb = "The reels change size every spin. Up to 46,656 ways ashore.", wild = "lantern", scat = "moon",
-		w = {lantern = 2, moon = 4, captain = 5, chest = 6, pistol = 7, barrel = 8, map = 8, la = 11, lk = 11, lq = 12, lj = 12, lt = 12}, pays = {captain = [.5, 1, 2.5, 10], chest = [.3, .6, 1.2, 4], pistol = [.2, .4, .8, 2], barrel = [.15, .3, .6, 1.5], map = [.15, .3, .6, 1.5], la = [.1, .2, .3, .8], lk = [.1, .2, .3, .8], lq = [.08, .15, .25, .6], lj = [.08, .15, .25, .6], lt = [.08, .15, .25, .6]}, frees = {3: 8, 4: 12, 5: 16, 6: 20}},
+		w = {lantern = 2, moon = 2.7, captain = 5, chest = 6, pistol = 7, barrel = 8, map = 8, la = 11, lk = 11, lq = 12, lj = 12, lt = 12}, pays = {captain = [.5, 1, 2.5, 10], chest = [.3, .6, 1.2, 4], pistol = [.2, .4, .8, 2], barrel = [.15, .3, .6, 1.5], map = [.15, .3, .6, 1.5], la = [.1, .2, .3, .8], lk = [.1, .2, .3, .8], lq = [.08, .15, .25, .6], lj = [.08, .15, .25, .6], lt = [.08, .15, .25, .6]}, frees = {3: 14, 4: 18, 5: 22, 6: 28}},
 	locker = {name = "DAVY'S LOCKER", maker = "TIDEWATER GAMING", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.2, .4, 1.0, 2.0, 5.0], back = .95, k = 1.0, hue = "16405c", blurb = "Six chests lock the lid. Fill it for the lot.", wild = "relic", coin = "chest",
 		w = {relic = 3, chest = 13, trident = 4, mask = 5, ring = 6, barrel = 7, la = 13, lk = 14, lq = 17, lj = 19, lt = 21}, pays = {relic = [2, 10, 50], trident = [1.2, 5, 20], mask = [1.2, 5, 20], ring = [.8, 3, 12], barrel = [.6, 2.5, 10], la = [.4, 1.5, 5], lk = [.4, 1.5, 5], lq = [.3, 1, 4], lj = [.3, 1, 4], lt = [.25, .8, 3]}, worth = {chest = [1, 1, 1, 2, 2, 3, 4, 5, 8, 10, 15, 25]}, grand = 500},
 	noon = {name = "HIGH NOON AT WYKE", maker = "SALT & SIX", kind = "vid", cols = 5, rows = 3, lines = 20, stakes = [.1, .2, .5, 1.0, 2.0, 5.0], back = .95, hue = "a8421e", blurb = "Every badge carries a number. Two of them don't get on.", wild = "lawstar", scat = "highnoon",
@@ -56,11 +56,25 @@ func _init(k: String) -> void:
 				for i in roundi(m.w[s] * (10 if m.w.values().any(func(v): return v is float) else 1)): l.append(s)
 			bag.append(l)
 var capx := 0.0 ## the most one go can pay, in stakes. Nought: no limit
-func scale() -> float: return tuned.get(id, TUNE.get(id, 1.0) * boost())
-## a machine that stops at a hundred pounds pays a bit more on the way there, so it still gives back what the plate says
-func boost() -> float:
-	var b: Array = BOOST.get(id, []); if capx <= 0.0 or b.is_empty(): return 1.0
-	var l := log(clampf(capx, 50.0, 1000.0) / 50.0) / log(20.0) * 4.0; var i := mini(int(l), 3); return lerpf(b[i], b[i + 1], l - i) # at 50, 106, 224, 473 and 1000 stakes
+func scale() -> float: return tuned.get(id, TUNE.get(id, 1.0) * share())
+static var flat := false ## tuning: everything at full size
+## Bonuses come round once in 90 to 150 goes. What everything pays is trimmed to suit, so the machine gives back what the plate says.
+## A machine that stops at a hundred pounds is less mean on the way there. At 50, 106, 224, 473 and 1000 stakes, then with no limit
+const LIFT := {geezer = [1.02, .96, .96, .96, .96, .96], smuggler = [1.21, 1.07, 1.03, 1.01, 1.0, .98], pigs = [1.13, 1.06, 1.03, 0.99, 0.93, 0.93], fryup = [1.23, 1.05, 0.96, 0.9, 0.85, 0.83], gull = [.92, .83, .80, .79, .79, .79], locker = [0.94, 0.7, 0.67, 0.67, 0.67, 0.67], rock = [1.08, 0.98, 0.94, 0.92, 0.91, 0.91], binday = [1.43, 1.18, 1.03, 0.96, 0.92, 0.85], trawl = [1.21, 0.9, 0.72, 0.7, 0.7, 0.7], noon = [1.33, 1.11, 1.04, 1.01, 1.0, 0.99], marge = [1.65, 1.18, 1.01, 0.95, 0.95, 0.95], temple = [1.05, 0.97, 0.93, 0.91, 0.91, 0.91], barry = [1.12, 1.02, 0.99, 0.98, 0.98, 0.98], orders = [1.19, 1.07, 1.02, 1.01, 1.0, 1.0]}
+func share() -> float:
+	var b: Array = LIFT.get(id, []); if b.is_empty() or flat: return 1.0
+	if capx <= 0.0: return b[5]
+	var l := log(clampf(capx, 50.0, 1000.0) / 50.0) / log(20.0) * 4.0; var i := mini(int(l), 3); return lerpf(b[i], b[i + 1], l - i)
+## How often, on top of what the reels do by themselves, the bonus is simply given
+const GIVE := {gull = .0049, trawl = .0046, temple = .0013, locker = .0051, noon = .0026, barry = .0010, rock = .0012, marge = .0007, orders = .0028, fryup = .0052, binday = .0031}
+func give(g: Array) -> void:
+	if R.randf() >= GIVE.get(id, 0.0): return
+	var s: String = m.get("scat", m.get("coin", "")); var need := 6 if id == "locker" else int(m.frees.keys().min()) if m.has("frees") else 3
+	var spots := []; for c in g.size(): for r in range(1 if m.has("tray") and not c in [0, 5] else 0, g[c].size()): spots.append([c, r])
+	for z in 200:
+		if count(g, s) >= need: return
+		var q: Array = spots[R.randi() % spots.size()]; if g[q[0]][q[1]] == s or id != "locker" and s in g[q[0]]: continue
+		g[q[0]][q[1]] = s
 ## found by running each one two hundred thousand times (tests: slots)
 const TUNE := {fryup = .338, binday = .546, geezer = .895, gull = 2.52, trawl = 2.25, locker = 2.98, temple = .775, smuggler = 2.2, noon = 1.31, barry = 1.52, pigs = 3.0, marge = 4.4, rock = .98, orders = 1.16}
 
@@ -82,6 +96,7 @@ func fresh(free := false) -> Array:
 		if free and id == "trawl" and c > 0 and R.randf() < .075: col[R.randi() % n] = "skipper"
 		g.append(col)
 	if m.has("tray"): rack(g)
+	if not free: give(g)
 	return g
 var grow := 0 ## Bin Day: how much taller the free spins have made it
 func deep(c: int) -> int: ## how many symbols this reel shows this time
@@ -138,7 +153,7 @@ func tumble(g: Array, w: Array) -> Array:
 func orbs(g: Array) -> Array: ## what each orb on the screen is worth
 	var o := []; for c in g.size(): for r in g[c].size(): if g[c][r] == m.get("orb", ""): o.append([c, r, [2, 2, 3, 3, 4, 5, 6, 8, 10, 15, 25, 50][mini(R.randi() % 12, R.randi() % 12)]])
 	return o
-const WHEEL := [5, 10, 8, 20, 5, 15, 8, 50, 5, 10, 25, 8, 5, 100, 10, 15]
+const WHEEL := [10, 15, 20, 50, 10, 25, 15, 100, 10, 20, 40, 15, 10, 250, 20, 30]
 func wheel() -> int:
 	var w := []; for i in WHEEL.size(): for q in maxi(1, roundi(100.0 / WHEEL[i])): w.append(i)
 	return w[R.randi() % w.size()]
@@ -173,7 +188,7 @@ func auto() -> float:
 func two_nests() -> Dictionary: ## two gulls are already sat there when it starts
 	var o := {}; while o.size() < 2: o[Vector2i(R.randi_range(1, 4), R.randi() % 3)] = true
 	return o
-func fish_k() -> float: return .096
+func fish_k() -> float: return .060 * share()
 func wheel_k() -> float: return 1.0
 func _falls(g: Array, carry: int) -> Array: # drop after drop until nothing pays; the orbs add up and multiply the lot
 	var x := 0.0; var o := orbs(g); var add := 0
@@ -189,14 +204,13 @@ func hold_auto(n: int) -> float:
 		left -= 1; var got := 0; for i in 15 - n: if R.randf() < .055: got += 1; x += worth("chest") * chest_k()
 		if got > 0: n += got; left = 3
 	return x + (float(m.grand) if n >= 15 else 0.0)
-func chest_k() -> float: return 3.0
+func chest_k() -> float: return 2.0 * share()
 func retune(target: float, spins := 60000) -> float: ## try it out and say what the pays should be multiplied by
 	tuned[id] = 1.0; var x := 0.0; for i in spins: x += auto() if capx <= 0.0 else minf(capx, auto())
 	return x / spins
 
 # ------------------------------------------------------------------ the second lot
 const NEW := {fryup = 1, binday = 1, noon = 1, barry = 1, pigs = 1, rock = 1, marge = 1, orders = 1}
-const BOOST := {fryup = [1.39, 1.2, 1.09, 1.03, 1.01], binday = [1.53, 1.28, 1.15, 1.07, 1.03], rock = [1.17, 1.08, 1.04, 1.0, 1.0], geezer = [1.06, 1.0, 1.0, 1.0, 1.0], gull = [1.12, 1.03, 1.0, 1.0, 1.0], trawl = [1.47, 1.32, 1.15, 1.0, 1.0], locker = [1.33, 1.18, 1.04, 1.0, 1.0], temple = [1.12, 1.03, 1.0, 1.0, 1.0], smuggler = [1.21, 1.08, 1.01, 1.0, 1.0], noon = [1.47, 1.22, 1.08, 1.02, 1.0], barry = [1.15, 1.04, 1.0, 1.0, 1.0], pigs = [1.24, 1.18, 1.13, 1.08, 1.0], marge = [1.73, 1.28, 1.04, 1.0, 1.0], orders = [1.29, 1.13, 1.06, 1.01, 1.0]}
 # The Full English: a rack across the top that slides, domes that all lift on the same thing, and a multiplier that never goes cold
 func slice(c: int) -> String: return "sauce" if R.randf() < .07 else draw(c, {c: true})
 func rack(g: Array) -> void:
@@ -314,14 +328,14 @@ func spread(g: Array, sp: String) -> Dictionary: ## {reels, x, at}, or nothing
 # Bank Holiday: a coloured coin goes in the pig that matches. Sooner or later he can't hold any more
 const PIGS := ["coinr", "coinb", "coing"]; const MINIS := {MINI = 10.0, MINOR = 25.0, MAJOR = 100.0}
 func bang(g: Array) -> Array: ## which pigs go off
-	var o := []; for k: String in PIGS: if R.randf() < count(g, k) * .0165: o.append(k)
+	var o := []; for k: String in PIGS: if R.randf() < count(g, k) * .0186: o.append(k)
 	if not o.is_empty(): for k: String in PIGS: if not k in o and R.randf() < .16: o.append(k)
 	return o
 func coin_worth() -> Array: ## [stakes, what it says on it]
 	var q := R.randf(); if q < .0020: return [MINIS.MAJOR, "MAJOR"]
 	if q < .014: return [MINIS.MINOR, "MINOR"]
 	if q < .050: return [MINIS.MINI, "MINI"]
-	return [[.5, .5, 1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 3.0, 5.0][R.randi() % 10], ""]
+	return [[.5, .5, 1.0, 1.0, 1.0, 1.5, 2.0, 2.0, 3.0, 5.0][R.randi() % 10] * share(), ""]
 func vault_open(g: Array, b: Array) -> Dictionary:
 	var at := {}; for c in 5: for r in 3: if (g[c][r] as String).begins_with("coin"): at[Vector2i(c, r)] = coin_worth()
 	while at.size() < 5: var v := Vector2i(R.randi() % 5, R.randi() % 3); if not at.has(v): at[v] = coin_worth()
@@ -389,11 +403,11 @@ func land(f: Dictionary, o: Dictionary) -> Array: ## [stakes, whether the fish j
 	var n := count(o.g, "marge"); var x := 0.0; for v in o.vals: x += o.vals[v] * n
 	var b: int = f.sk / 4; f.sk += n; var up: bool = f.sk / 4 > b and f.sk / 4 <= 3; if up: f.left += 5; f.up += 1
 	return [x, up]
-func net_k() -> float: return .108
+func net_k() -> float: return .108 * share()
 # Last Orders: things happen in a pub
 const CRAWL := [3, 5, 8, 12, 20, 35, 60, 120, 250, 500]
 func crawl_p(i: int) -> float: return [.86, .80, .74, .68, .62, .56, .50, .42, .34][i]
-func crawl_k() -> float: return 1.0
+func crawl_k() -> float: return share()
 func lark(g: Array) -> Dictionary: ## {k: dog, pour or dart, g: what's left behind, at}
 	if R.randf() > .075: return {}
 	var o := {k = ["dog", "pour", "dart"][R.randi() % 3], g = g.duplicate(true), at = []}

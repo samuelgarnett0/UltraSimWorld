@@ -108,7 +108,7 @@ func build(l: Dictionary) -> void:
 
 ## Put on whatever look.fit says: colours, patterns, bag, hair. Works on someone already standing there.
 func fit() -> void:
-	var cs := []; var pt := []; var pc := []; var ft: Dictionary = look.get("fit", {})
+	var cs := []; var pt := []; var pc := []; var ft: Dictionary = Coat.shown(look)
 	for c in colours(): cs.append(Color(c))
 	while cs.size() < 16: cs.append(Color.BLACK)
 	for i in 16: pt.append(Vector4.ZERO); pc.append(Color.WHITE)
@@ -122,7 +122,7 @@ func fit() -> void:
 	_upper(ft, pt); var sd := "stand_h" if look.sex == 1 else "stand_a" if _topped() else "stand_g"
 	if sd != stand and ap: stand = sd; if cur == "idle": play("idle", 1.0, true)
 	if pt[0].x < 0.0 and pt[10].x < 0.0: for i in [9, 12]: pt[i] = Vector4(-1, 0, 0, 0) # the buckles of a bag he is not wearing, and what is printed on the coat
-	_lower(ft, pt, cs); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
+	_lower(ft, pt, cs); cloth.set_shader_parameter("thin", 0.0 if Coat.shirt(look).is_empty() else 1.0); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
 	cloth.set_shader_parameter("recolour", Vector3(1.0 if int(ft.get("trim", 0)) > 0 else 0.0, 1.0 if int(ft.get("trainers", 0)) > 0 else 0.0, 0.0 if int(ft.get("trim", 0)) == 7 else 1.0))
 	visage(int(look.get("visage", int(G.settings.get("visage", 1))))); trim(look.get("cut", "0_1")); beard(int(look.get("hbeard", 0)), float(look.get("grown", 0.0)))
 	var hc: Array = Look.FIT.hair[int(ft.get("hair", 0)) % Look.FIT.hair.size()][1]; hair.set_shader_parameter("base", Color(hc[0]) if hc.size() == 2 else null); hair.set_shader_parameter("sheen", Color(hc[1]) if hc.size() == 2 else null)
@@ -186,10 +186,10 @@ func shoes_alone() -> MeshInstance3D: ## what is on the feet now, as something t
 		A[Mesh.ARRAY_INDEX] = J; A[Mesh.ARRAY_BONES] = null; A[Mesh.ARRAY_WEIGHTS] = null; _alone = ArrayMesh.new(); _alone.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A, [], {}, (D.body2 as ArrayMesh).surface_get_format(0) & ~(Mesh.ARRAY_FORMAT_BONES | Mesh.ARRAY_FORMAT_WEIGHTS)); print_verbose(k)
 	o.mesh = _alone; o.material_override = cloth.duplicate(); return o
 ## The same for a work tabard or a pyjama top, over his own two hands and neck.
-func _topped() -> bool: return Look.FIT.jacket[int(look.get("fit", {}).get("jacket", 0)) % Look.FIT.jacket.size()].size() > 4 # nothing with a pocket in it for that hand
+func _topped() -> bool: return Look.FIT.jacket[int(Coat.shown(look).get("jacket", 0)) % Look.FIT.jacket.size()].size() > 4 or not Coat.shirt(look).is_empty() # nothing with a pocket in it for that hand
 var ups: Array[ShaderMaterial] = []; var up: MeshInstance3D; static var _upm := {}
 func _upper(ft: Dictionary, pt: Array) -> void:
-	var a: Array = Look.FIT.jacket[int(ft.get("jacket", 0)) % Look.FIT.jacket.size()]; var T: Dictionary = a[4] if a.size() > 4 else {}; if look.has("strip") and not T.is_empty(): T = T.merged({a = look.strip.a, b = look.strip.b, print = [look.strip.get("pat", 0), look.strip.get("size", 14.0), look.strip.b]}, true) # playing for somebody
+	var a: Array = Look.FIT.jacket[int(ft.get("jacket", 0)) % Look.FIT.jacket.size()]; var T: Dictionary = a[4] if a.size() > 4 else Coat.shirt(look); if look.has("strip") and not T.is_empty(): T = T.merged({a = look.strip.a, b = look.strip.b, print = [look.strip.get("pat", 0), look.strip.get("size", 14.0), look.strip.b]}, true) # playing for somebody
 	if T.is_empty():
 		if up: up.visible = false
 		return
@@ -251,6 +251,17 @@ func mask(on: bool) -> void:
 			st.index(); st.generate_normals(); _scarf = st.commit()
 		scarf = MeshInstance3D.new(); scarf.mesh = _scarf; scarf.skin = D.skin; scarf.material_override = Mats.toon(); scarf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; scarf.extra_cull_margin = 1.0; skel.add_child(scarf); scarf.skeleton = NodePath("..")
 	scarf.visible = true
+## The coat's hood, in the coat's own cloth. Hair that would be under it is not drawn
+var cowl: MeshInstance3D; var _cowl: ShaderMaterial
+func hood(on: bool) -> void:
+	locks.hood = on; cloth.set_shader_parameter("cowl", on); hair.set_shader_parameter("hooded", on)
+	if not on:
+		if cowl: cowl.visible = false
+		return
+	if cowl == null:
+		cowl = MeshInstance3D.new(); cowl.skin = D.skin; _cowl = ShaderMaterial.new(); _cowl.shader = Mats.shader("hood"); cowl.material_override = _cowl; cowl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cowl.extra_cull_margin = 1.0; skel.add_child(cowl); cowl.skeleton = NodePath("..")
+	cowl.mesh = Hood.mesh(_ix, int(look.get("sex", 0))); cowl.visible = true; var c := Color(colours()[0]); var e: Array = Look.FIT.jacket[int(Coat.shown(look).get("jacket", 0)) % Look.FIT.jacket.size()]; if e[1].has(0): c = Color(e[1][0])
+	_cowl.set_shader_parameter("base", c)
 ## A haircut by file name, <cut>_<length>: 0 short, 1 medium, 2 long.
 func trim(k: String) -> void:
 	var d := locks.wear(k); if d.is_empty(): d = locks.wear("0_1")
@@ -326,4 +337,5 @@ func _shadow(d: float) -> void:
 	var want := Vector3.ZERO; var w := G.world if live else null
 	if w and w.inside == null and is_inside_tree():
 		var sd: Vector3 = w.dn.sun.global_basis.z; for i in 3: want[i] = 1.0 if w.wall_between(global_position + Vector3(0, [.15, .95, 1.6][i], 0) + sd * .35, global_position + Vector3(0, [.15, .95, 1.6][i], 0) + sd * 70.0) else 0.0
-	_sh = _sh.lerp(want, 1.0 - exp(-d * 9.0)); for m in [cloth, face, hair]: m.set_shader_parameter("sh3", _sh); m.set_shader_parameter("y0", global_position.y)
+	_sh = _sh.lerp(want, 1.0 - exp(-d * 9.0)); if _cowl: _cowl.set_shader_parameter("sh3", _sh)
+	for m in [cloth, face, hair]: m.set_shader_parameter("sh3", _sh); m.set_shader_parameter("y0", global_position.y)

@@ -120,7 +120,7 @@
 - [ ] Opening the phone: tiredness, hunger, temperature and loneliness shown beside the phone as part of the screen, on every phone
 - [ ] Phone dies: a waypoint home to charge it. If home is too far, a restaurant open 24 hours; if neither is close, the nearest place to charge a phone
 - [ ] Temperature: he can get too hot or too cold with the season and the weather. The coat is not always needed: take it off, keep it in the bag, put it back on. A hood for the rain
-- [ ] Main theme: Subway Exit Three. Music for dates: Midnight Boulevard. Gym music: The Final Pursuit
+- [ ] Main theme: Subway Exit Three. Music for dates: Midnight Boulevard. Gym: The Final Pursuit. Nightclub: Velvet After Midnight. Sneaking and break-ins: The Locksmith's Waltz, cutting straight to Sudden Evasion the moment he's caught
 
 ### To go through with the user after the hotfix (ideas, not started)
 - [ ] Coffee shops, energy drinks, caffeine pills; illegal drugs with real benefits, heavy addiction and real side effects; ways of getting clean

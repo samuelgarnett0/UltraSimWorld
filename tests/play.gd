@@ -1202,6 +1202,26 @@ func t_portland() -> void: ## you can get there, get about, never fall in the se
 	for i in 3: G.s.day += 1; G.s.min = 11 * 60.0; UI.auto = [0, 0, 0, 0, 0, 0]; await Sights.go(w, "prison")
 	ok(int(G.s.flags.col_visits) == 3, "visits"); UI.auto = [2, 0, 0, 0, 0]; await Sights.go(w, "prison"); ok(G.s.flags.get("col_job", false), "the favour"); UI.auto = [2, 0, 0, 0]; await Sights.go(w, "prison"); ok(not G.s.flags.get("col_job", false), "handed over"); w.clear_heat()
 	UI.auto = [0, 0, 0]; await Sights.go(w, "bill"); ok(TownMap.known(Vector3(0, 0, 780)), "seen from the tower"); UI.auto = []
+func t_slotodds() -> void: ## how often each bonus comes and what it brings. TUNE=1 works out Slot.LIFT
+	var ks := Slot.M.keys().filter(func(k): return Slot.M[k].kind == "vid"); var pt := OS.get_environment("PART").split("/"); if pt.size() == 2: ks = ks.filter(func(k): return ks.find(k) % int(pt[1]) == int(pt[0]))
+	Slot.flat = OS.has_environment("TUNE")
+	for k in ks:
+		var s := Slot.new(k); var hit := 0; var bx := 0.0; var N := 60000 if Slot.flat else 24000; var tot := 0.0; var l := PackedFloat32Array()
+		for i in N: var b := s.base; var x := s.auto(); var y := x - (s.base - b); tot += x; l.append(x); if y > .001: hit += 1; bx += y
+		print("LOG %s 1 in %d, brings %.1f, base %.3f, bonus %.3f, all %.3f" % [k, N / maxi(1, hit), bx / maxi(1, hit), s.base / N, bx / N, tot / N])
+		if not Slot.flat: ok(N / maxi(1, hit) > 70 and N / maxi(1, hit) < 200, k + ": the bonus is rare, but not a myth", N / maxi(1, hit)); continue
+		var out := []
+		for cap: float in [50.0, 106.0, 224.0, 473.0, 1000.0, 1e9]:
+			var lo := .1; var hi := 2.0
+			for z in 14:
+				var mid := (lo + hi) * .5; var q := 0.0
+				for x in l: q += minf(cap, x * mid)
+				if q / N < float(s.m.back): lo = mid
+				else: hi = mid
+			out.append(snappedf(lo, .01))
+		print("LOG LIFT %s = %s," % [k, out])
+	Slot.flat = false
+
 func t_slots() -> void: ## every fruit machine: the odds, the features, the money, the way out
 	for k in Slot.M: if Slot.M[k].kind == "vid":
 		var s := Slot.new(k); var x := 0.0; for i in 25000: x += s.auto()
@@ -3029,3 +3049,52 @@ func t_thumb() -> void: ## turning the camera with a thumb that lands on a butto
 	await w.go_out(); await get_tree().process_frame; await get_tree().process_frame
 	var t0 := 0.0; while D.ctx.is_empty() and t0 < 2.0: await get_tree().process_frame; t0 += .016
 	if not D.ctx.is_empty(): at = D.ctx_rect(0).get_center(); D.born[str(D.ctx[0].label)] = D.t; ev.call(true, at); await wait(.05); ev.call(false, at); await wait(1.0); ok(w.inside == null, "one that has only just come up is not pressed by a thumb already on its way")
+
+func t_socket() -> void: ## a flat phone marks the way to a socket: home, then food that never shuts, then whatever is nearest
+	await street(); var P := w.player; var f: Dictionary = G.s.flags; var at := func(p: Vector3) -> void: w.place(p + Vector3(0, .3, 0))
+	f.wp = [5.0, 5.0]; f.erase("wpc"); f.erase("wp0"); at.call(w.town.places.flat.pos + Vector3(20, 0, 0)); await wait(.05); G.s.batt = 0.0; Bills.died()
+	ok(f.has("wpc") and Vector2(f.wp[0] - w.town.places.flat.pos.x, f.wp[1] - w.town.places.flat.pos.z).length() < 2.0, "socket: close to home, home's marked", f.wp)
+	Bills.charge(20.0); ok(f.get("wp") == [5.0, 5.0] and not f.has("wpc"), "socket: his own marker comes back once it's charged", f.get("wp"))
+	var g := People.part("tee_f0"); var ys := {}; var ed := {}
+	for i in range(0, g.I.size(), 3):
+		for e in 3:
+			var a: Vector3 = g.V[g.I[i + e]]; var b: Vector3 = g.V[g.I[i + (e + 1) % 3]]; var ka := Vector3i((a * 4000.0).round()); var kc := Vector3i((b * 4000.0).round()); var q := [ka, kc] if ka < kc else [kc, ka]; ed[q] = ed.get(q, 0) + 1
+	for q in ed: if ed[q] == 1 and q[0].z > 0 and absi(q[0].x) < 120 and q[0].y > 3700 and q[0].y < 4700: print("LOG open ", q)
+	var kb: Array = w.town.shops.filter(func(s): return s.k == "kebab"); ok(kb.size() >= 2, "socket: there is a kebab shop in both places", kb.size())
+	for s in kb:
+		for hr: float in [3.0, 12.0]: G.s.min = hr * 60.0; ok(Hours.open("kebab", s), "socket: %s is open at %d" % [s.name, int(hr)])
+	G.s.min = 3.0 * 60.0; var city: Dictionary = kb[0]; for s in kb: if s.pos.x > city.pos.x: city = s
+	at.call(city.pos + Vector3(0, 0, 30)); await wait(.05); var q := Bills.refuge(w); ok(not q.is_empty() and q[0].distance_to(city.pos) < 1.0, "socket: a long way from home at three in the morning it's the kebab shop", q)
+	await w.go_in("kebab", city); await wait(.2); ok(w.inside != null and w.inside.pts.any(func(p): return p.act == "socket"), "socket: there's a socket in there", w.inside.pts.map(func(p): return p.act) if w.inside else "outside")
+	f.erase("wp"); f.erase("wpc"); f.erase("gps"); Bills.died(); Bills.charge(100.0); ok(not f.has("wp") and not f.has("gps"), "socket: nothing left on the map if he had no marker")
+
+func t_coat() -> void: ## the seasons, too hot, too cold, on, off, up and down
+	await street(); var l: Dictionary = G.s.look; if not l.has("fit"): l.fit = {}
+	var P := w.player; w.weather_t = 9999.0; w.dn.rainy = 0.0; w.dn.wet = 0.0
+	var mon := func(m: int) -> void:
+		for d in 366: G.s.day = d; if Weather.month() == m and G.date()[0] == 15: return
+	var ends := func(coat: bool, hr: float) -> float: G.s.min = hr * 60.0; l.bare = not coat; return Coat.aim()
+	mon.call(0); ok(ends.call(true, 14.0) > Coat.COLD and ends.call(false, 14.0) < Coat.COLD, "coat: needed in January", [ends.call(true, 14.0), ends.call(false, 14.0)])
+	mon.call(6); ok(ends.call(true, 15.0) > Coat.HOT and ends.call(false, 15.0) < Coat.HOT and ends.call(false, 15.0) > 38.0, "coat: too hot in July, fine without", [ends.call(true, 15.0), ends.call(false, 15.0)])
+	mon.call(4); ok(ends.call(true, 14.0) < Coat.HOT and ends.call(false, 14.0) > Coat.COLD, "coat: please yourself in May", [ends.call(true, 14.0), ends.call(false, 14.0)])
+	mon.call(6); G.s.min = 15.0 * 60; l.bare = false; G.s.temp = 80.0; l.fit.bag = 0; ok(Coat.ctx(w).size() == 1 and Coat.ctx(w)[0][1] == "coat", "coat: he's offered to take it off", Coat.ctx(w))
+	await act("coat"); await wait(.1); ok(bool(l.bare) and not Coat.on(), "coat: off"); ok(P.h.body != null, "coat: he's still dressed")
+	await act("coat"); await wait(.1); ok(Coat.on(), "coat: on again"); w.dn.rainy = 1.0; G.s.temp = 45.0; mon.call(9); ok(Coat.ctx(w).size() == 1 and Coat.ctx(w)[0][1] == "hood", "coat: hood offered in the rain", Coat.ctx(w))
+	await act("hood"); await wait(.1); ok(Coat.hood() and P.h.locks.hood, "coat: hood up"); G.s.hair.wet = 0.0
+	await wait(1.0)
+	ok(float(G.s.hair.get("wet", 0.0)) < .05, "coat: hair stays dry under it", G.s.hair.get("wet")); await act("coat"); await wait(.1); ok(not Coat.hood() and not P.h.locks.hood, "coat: the hood goes with the coat")
+	l.fit.bag = 1; await act("coat"); ok(not Coat.on(), "coat: no bag and not at home, so it's not to hand"); l.fit.bag = 0
+	for c in [["work", true], ["pjs", false]]: Outfit.put(c[0]); await act("coat"); P.dress(); await wait(.1); ok(Coat.on() and l.has("over"), "coat: over the %s kit" % c[0]); await act("coat"); P.dress(); await wait(.1); ok(not Coat.on(), "coat: and off it"); Outfit.put("own"); l.bare = true
+	mon.call(0); G.s.min = 3 * 60.0; l.bare = true; G.s.temp = 50.0; G.s.hp = 100.0; for i in 200: Coat.passed(.05)
+	ok(G.s.temp < 7.0 and G.s.hp > 30.0 and G.s.hp < 100.0, "coat: a January night without one hurts but doesn't kill", [G.s.temp, G.s.hp]); l.bare = false
+	# rain by the month
+	var wet := []; var hard := []
+	for m in 12:
+		mon.call(m); var n := 0; var h := 0
+		for i in 4000: var r := Weather.next(); n += int(r > 0.0); h += int(r > .9)
+		wet.append(n / 4000.0); hard.append(h)
+	ok(wet[0] > wet[6] * 1.4 and wet.min() > .03 and hard.min() > 0, "coat: wetter winters, all three kinds all year", wet)
+	# creeping, caught, away
+	Au.creep = 0.0; Au.nab = 0.0; P.sneaking = true; w.burgle = {}; for i in 400: if Au._quiet(w): break
+	await wait(3.2); P.sneaking = true; ok(Au._quiet(w), "coat: creeping about has its own music", Au.creep); ok(not Au._nabbed(w, G), "coat: not caught yet"); P.sneaking = false
+
