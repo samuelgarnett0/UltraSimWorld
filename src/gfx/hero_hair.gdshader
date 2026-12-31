@@ -14,9 +14,19 @@ uniform vec4 flash : source_color = vec4(0.0);
 varying vec4 vc; // depth under the hair above, strand, along, outline
 varying flat float sid;
 varying float far;
-uniform bool hooded = false; uniform mat4 hood_inv; // under a hood: only what hangs in the opening round the face is seen
+uniform bool hooded = false; uniform mat4 hood_inv; uniform mat4 hood_mat; uniform vec4 hood_t[17]; // under a hood: only what hangs in the opening round the face is seen
 varying vec3 hp;
-void vertex() { hp = hooded ? (hood_inv * vec4(VERTEX, 1.0)).xyz : vec3(0.0); vc = CUSTOM0; if (UV.y > 6.0 && !painted) VERTEX += normalize((inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX) * 0.0045;  sid = floor(CUSTOM0.g * 997.0 + 0.5) / 997.0; far = smoothstep(1.2, 5.0, -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z); }
+vec3 tuck(vec3 p) { // squeezed in under the cloth, more the further out it was
+	float u = p.y - 1.640; if (u < -0.10) return p;
+	float front = smoothstep(0.035, -0.002, p.z - (-0.106 + (0.108 - u) * 0.50)); // out past the edge
+	u = u > 0.075 ? 0.075 + (1.0 - exp(-(u - 0.075) / 0.036)) * mix(0.056, 0.024, front) : u; p.y = 1.640 + u;
+	float i = clamp((u + 0.14) / 0.02, 0.0, 15.99); vec4 t = mix(hood_t[int(i)], hood_t[int(i) + 1], fract(i));
+	float side = mix(t.x * 0.93, t.w * 0.93, front); float zz = p.z - 0.035; if (zz < 0.0) { float fo = (0.141 - (0.108 - u) * 0.50) / sqrt(max(1.0 - t.w * t.w / max(t.x * t.x, 1e-5), 0.05)); side *= mix(sqrt(max(1.0 - zz * zz / (fo * fo), 0.12)), 1.0, front); }
+	vec2 q = vec2(p.x / side, zz > 0.0 ? zz / (t.y * 0.92) : 0.0); float l = length(q);
+	if (l > 0.72) { float k = (0.72 + 0.28 * (1.0 - exp(-(l - 0.72) / 0.28))) / l; p.x *= k; if (zz > 0.0) p.z = 0.035 + zz * k; }
+	return p;
+}
+void vertex() { hp = hooded ? (hood_inv * vec4(VERTEX, 1.0)).xyz : vec3(0.0); vc = CUSTOM0; if (hooded) { hp = tuck(hp); VERTEX = (hood_mat * vec4(hp, 1.0)).xyz; } if (UV.y > 6.0 && !painted) VERTEX += normalize((inverse(MODEL_MATRIX) * vec4(CAMERA_POSITION_WORLD, 1.0)).xyz - VERTEX) * 0.0045;  sid = floor(CUSTOM0.g * 997.0 + 0.5) / 997.0; far = smoothstep(1.2, 5.0, -(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z); }
 float h1(float x) { return fract(sin(x * 91.7) * 4375.5); }
 // short pointed streaks lying in a ring round the head, several to a lock, each its own length
 float streaks(float x, float el, float id, float at_, float len) {
@@ -25,8 +35,7 @@ float streaks(float x, float el, float id, float at_, float len) {
 	return s;
 }
 void fragment() {
-	if (hooded) { float u = hp.y - 1.640, up = max(u, 0.0); vec2 w = vec2(hp.x / 0.135, hp.z < 0.012 ? 0.0 : (hp.z - 0.012) / 0.146) / mix(0.86, 1.0, smoothstep(-0.115, 0.0, u));
-		if (dot(w, w) + up * up / 0.0310 > 1.0 || hp.z < -0.040 && hp.x * hp.x / 0.0172 + up * up / 0.0152 > 1.0 || hp.z > -0.050 && u < -0.10) discard; }
+	if (hooded && hp.z > -0.050 && hp.y < 1.540) discard; // long hair is down the back of the coat
 	if (painted && vc.a > 0.01) { // one smooth mass; the arcs, the zigzag of shade and the torn highlights are a drawing laid round it
 		if (!FRONT_FACING) NORMAL = -NORMAL;
 		float nv = clamp(dot(NORMAL, VIEW), 0.0, 1.0); vec3 wn = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz, vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz, K = key_dir(vw); vec2 pu = vec2(UV.x * 0.25 + 0.5, (80.0 - UV.y * 90.0) / 128.0); pu.y = clamp(pu.y, 0.002, 0.996); vec3 p = texture(paint, pu).rgb; vec3 e = clamp(fwidth(p) * 0.75, vec3(0.03), vec3(0.30));

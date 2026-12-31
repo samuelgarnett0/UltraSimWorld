@@ -254,14 +254,14 @@ func mask(on: bool) -> void:
 ## The coat's hood, in the coat's own cloth. Hair that would be under it is not drawn
 var cowl: MeshInstance3D; var _cowl: ShaderMaterial
 func hood(on: bool) -> void:
-	locks.hood = on; cloth.set_shader_parameter("cowl", on); hair.set_shader_parameter("hooded", on)
+	locks.hood = on; cloth.set_shader_parameter("cowl", on); hair.set_shader_parameter("hooded", on); if on: hair.set_shader_parameter("hood_t", Hood.table())
 	if not on:
 		if cowl: cowl.visible = false
 		return
 	if cowl == null:
 		cowl = MeshInstance3D.new(); cowl.skin = D.skin; _cowl = ShaderMaterial.new(); _cowl.shader = Mats.shader("hood"); cowl.material_override = _cowl; cowl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; cowl.extra_cull_margin = 1.0; skel.add_child(cowl); cowl.skeleton = NodePath("..")
 	cowl.mesh = Hood.mesh(_ix, int(look.get("sex", 0))); cowl.visible = true; var c := Color(colours()[0]); var e: Array = Look.FIT.jacket[int(Coat.shown(look).get("jacket", 0)) % Look.FIT.jacket.size()]; if e[1].has(0): c = Color(e[1][0])
-	_cowl.set_shader_parameter("base", c)
+	_cowl.set_shader_parameter("base", c); var e2: Array = Look.FIT.trim[int(Coat.shown(look).get("trim", 0)) % Look.FIT.trim.size()]; _cowl.set_shader_parameter("trim", Color(e2[1].get(2, colours()[2])))
 ## A haircut by file name, <cut>_<length>: 0 short, 1 medium, 2 long.
 func trim(k: String) -> void:
 	var d := locks.wear(k); if d.is_empty(): d = locks.wear("0_1")

@@ -164,7 +164,7 @@ static func _out(q: Vector3, nr: PackedFloat32Array, A: Array, B: Array, sc: flo
 ## Turn each link from where it was cut to where it is now.
 func _pose() -> void:
 	if not _rid.is_valid(): return
-	var hd := _headpose(); RenderingServer.skeleton_bone_set_transform(_rid, 0, hd); if hood and material_override: (material_override as ShaderMaterial).set_shader_parameter("hood_inv", Projection(hd.affine_inverse()))
+	var hd := _headpose(); RenderingServer.skeleton_bone_set_transform(_rid, 0, hd); if hood and material_override: (material_override as ShaderMaterial).set_shader_parameter("hood_inv", Projection(hd.affine_inverse())); (material_override as ShaderMaterial).set_shader_parameter("hood_mat", Projection(hd))
 	if _fresh:
 		for i in range(1, links): RenderingServer.skeleton_bone_set_transform(_rid, i, hd)
 		return

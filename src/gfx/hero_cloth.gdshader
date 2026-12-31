@@ -43,7 +43,7 @@ float caps(vec3 p, vec3 L) { // shadows of arms, legs and head: smooth at any di
 	return s;
 }
 void fragment() {
-	if (cowl && abs(mat - 3.0) > 0.5 && (mat < 8.5 || mat > 11.5) && rp.y > 1.446) discard;
+	if (cowl && abs(mat - 3.0) > 0.5) { float an = atan(abs(rp.x), 0.012 - rp.z); if (rp.y > ((mat < 8.5 || mat > 11.5) ? 1.468 + 0.019 * exp(-pow((an - 1.6) / 0.6, 2.0)) : 1.495)) discard; }
 	int m = int(mat + 0.5); vec4 q = prop[m];
 	wpos = (INV_VIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 n = normalize(NORMAL); vec3 c = base[m].rgb; kind = q.w; spec = q.z; glow = kind == 2.0 ? 1.0 : 0.0;
