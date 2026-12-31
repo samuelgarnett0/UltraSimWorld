@@ -180,6 +180,7 @@ func steer(dt: float, mv: Vector2) -> Vector2: ## the thumbstick, or his own fee
 const WHOM := {lobby = "Neighbour", home = "Lives here", hospital = "Patient", vet = "Pet owner", school = "Student", college = "Student", uni = "Student", library = "Reader", gym = "Member", police = "Visitor", court = "Visitor", cell = "Inmate", station = "Passenger", casino = "Punter", arcade = "Punter", bingo = "Punter", bookies = "Punter", hotel = "Guest", bnb = "Guest", jobs = "Jobseeker", clubhouse = "Member", hope = "Visitor", lighthouse = "Visitor", dentist = "Patient", chemist = "Customer", pub = "Regular", docks = "Docker", haulage = "Driver", storage = "Visitor", church = "Visitor"}
 static func whom(k: String, w: World) -> String: ## a customer is somebody in a shop
 	if k == "home": return "Guest" if w.in_home != -1 or w.in_place.has("stay") else "Lives here"
+	if Grand.has(k): return {meridian = "Punter", hotel = "Guest", royal = "Patient", uni = "Student", highschool = "Student", block = "Neighbour", leisure = "Member", offices = "Visitor", townhall = "Visitor"}.get(Grand.base(k), "Customer")
 	if WHOM.has(k): return WHOM[k]
 	return "Customer" if Hours.keeps(k) or Trades.has(k) else "Visitor"
 func title(q: Node3D) -> Array: ## the name over their head, and a line under it

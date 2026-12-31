@@ -119,7 +119,7 @@ big('Westover Parade', 1, .10, 22, 22, 57, 'Dolphin Tower', col='e6ebef', style=
 big('Poole Road', 1, .62, 30, 18, 27, 'Wessex Gate', col='b9a58d', style=5, side=5, scol='3f5f7a', back=3)
 big('Undercliff Drive', -1, .60, 34, 18, 30, 'Cliffside Court', col='f4f1ea', style=5, side=5, scol='2f6fa8', back=4)
 big('Undercliff Drive', -1, .36, 30, 18, 24, 'Durley Sands Hotel', col='f3e3c3', style=2, side=2, scol='b3202f', back=4)
-big('Undercliff Drive', -1, .82, 36, 24, 12, 'Havenbourne Pavilion', col='f0e4cf', style=2, side=2, scol='b3202f', ink='ffd23f', sy=4.6, back=5)
+big('Undercliff Drive', -1, .82, 36, 24, 20, 'The Meridian Casino', col='24407a', style=2, side=2, scol='15151f', ink='ffd23f', sy=6.2, back=5)
 big('East Overcliff', -1, .22, 34, 18, 18, 'The Alum Hotel', col='fdfaf0', style=2, side=2, scol='2a3560', back=6)
 big('East Overcliff', 1, .45, 30, 16, 24, 'Overcliff Heights', col='dcd3c2', style=5, side=5, scol='6b4a38', back=5)
 big('Bath Hill', 1, .5, 30, 18, 33, 'Bath Hill Court', col='e8e2d6', style=5, side=5, scol='2d6f5a', back=5)

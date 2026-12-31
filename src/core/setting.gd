@@ -9,7 +9,7 @@ const HOURS := [["Morning.", 4.0, 12.0], ["Enjoy the quiet", 4.0, 8.0], ["Is it 
 	["Been up since three", 4.0, 15.0], ["feet since six", 12.0, 21.0], ["Fog by ten", 14.0, 22.0], ["Whether the eggs", 7.0, 14.0], ["last bus", 18.0, 23.0], ["A good day to you", 6.0, 19.0], ["Good day.", 6.0, 19.0], ["Have a good day", 5.0, 12.0], ["Lovely day", 7.0, 19.0], ["eleven minutes and a sandwich", 10.0, 16.0], ["Did ten miles", 6.0, 20.0]]
 const KIND := {casino = "casino", pub = "bar", kipper = "bar", club = "bar", arcade = "arcade", clubhouse = "bar", library = "library", college = "library", books = "library", hospital = "wait", chemist = "wait", optician = "wait", bank = "wait", jobs = "wait", law = "wait", station = "wait", barber = "wait", hair = "wait", nails = "wait", tattoo = "wait", launderette = "wait", police = "wait",
 	cafe = "cafe", bakery = "cafe", chippy = "cafe", kebab = "cafe", curry = "cafe", pizza = "cafe", icecream = "cafe", gym = "gym", costless = "browse", news = "browse", offie = "browse", grocer = "browse", butcher = "browse"}
-static func key() -> String: var w: World = G.world; return str(w.in_key).get_slice("#", 0) if w and w.inside else ""
+static func key() -> String: var w: World = G.world; return Grand.like(str(w.in_key).get_slice("#", 0)) if w and w.inside else ""
 static func kind() -> String: ## what sort of place: "" outside, "look" for a shop that isn't a food shop
 	var k := key(); return "" if k == "" else str(KIND.get(k, "home" if k in ["home", "lobby"] else "look"))
 static func fits(t: String) -> bool:

@@ -1519,3 +1519,14 @@ func s_coat(w: World) -> void: # KEY: coat off 0/1, hood 0/1, she 0/1, close 0/1
 		draw(true); for j in 3: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; var im := get_viewport().get_texture().get_image(); im.convert(Image.FORMAT_RGB8); im.resize(int(700.0 * im.get_width() / im.get_height()), 700); im = im.get_region(Rect2i((im.get_width() - 400) / 2, 0, 400, 700)); out.blit_rect(im, Rect2i(0, 0, 400, 700), Vector2i(i * 400, 0))
 	out.save_jpg(OS.get_environment("FLIGHT"), .9)
+func s_press(w: World) -> void: # a clean picture for artwork. KEY: place or x/z;metres out;metres along;hour;camera round from his front (deg);metres away;camera height;height looked at;lens;clip
+	var q := OS.get_environment("KEY").split(";"); w.start(false); G.s.min = float(q[3]) * 60.0; var p: Vector3; var o := Vector3(0, 0, -1)
+	if w.town.places.has(q[0]): var P: Dictionary = w.town.places[q[0]]; o = P.out; p = P.pos + o * float(q[1]) + o.cross(Vector3.UP) * float(q[2])
+	else: var c := q[0].split("/"); p = Vector3(float(c[0]), 0, float(c[1]))
+	w.place(p); if q[0].contains("/"): o = Vector3(sin(deg_to_rad(float(q[1]))), 0, cos(deg_to_rad(float(q[1]))))
+	w.player.rotation.y = atan2(-o.x, -o.z); w.cam_yaw = w.player.rotation.y + PI; w.live = true
+	for i in 90: await get_tree().process_frame
+	w.player.rotation.y = atan2(-o.x, -o.z); w.live = false; w.busyact = true; UI.hud.visible = false; UI.shush(); for c in UI.get_children(): if c is CanvasLayer or c is Control: c.visible = false
+	var a := deg_to_rad(float(q[4])); var h: Vector3 = w.player.global_position; var dir := o.rotated(Vector3.UP, a); w.player.h.play(q[9] if q.size() > 9 else "idle"); w.cam_over = [Transform3D(Basis(), h + dir * float(q[5]) + Vector3(0, float(q[6]), 0)).looking_at(h + Vector3(0, float(q[7]), 0) + dir.cross(Vector3.UP) * .55), float(q[8])]
+	for e in w.peds: if e.global_position.distance_to(h) < 1.4 or (e.global_position - h).normalized().dot(dir) > .3 and e.global_position.distance_to(h) < 7.0: e.visible = false
+	for i in 30: await get_tree().process_frame

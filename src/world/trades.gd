@@ -165,6 +165,7 @@ static func look(k: String, n: int) -> Array:
 	return D
 ## How full a place is just now, 0 to 1
 static func full(k: String) -> float:
+	k = Grand.like(k)
 	var h := G.h(); var b := Bustle.now()
 	if has(k) and T[k].has("late") or k in ["pub", "club", "casino", "curry", "pizza", "kebab", "chippy"]: return clampf((.25 if h < 17 else .55) + (b * .5 if h >= 17 or Bustle.out_out() else b * .3), .1, 1.0) if not (G.weekday() < 4 and h > 21.5) else .28
 	return clampf(b * .95, .08, 1.0)

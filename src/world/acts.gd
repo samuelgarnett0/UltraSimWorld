@@ -104,6 +104,7 @@ func _do(act: String, d) -> void:
 		"homestudy": await study("home", a)
 		"casino": G.save(); await Felt.play(a, w)
 		"vip": await vip()
+		"unit", "high", "highm", "members", "raffle", "frontdesk", "lift", "postbox", "porter", "council", "gloves": await Grand.act(w, p[0], a, d)
 		"cab": await coin(a, p[2] if p.size() > 2 else "")
 		"sight": await Sights.go(w, a)
 		"prizes": await Booth.desk()
@@ -373,7 +374,7 @@ func sleep(item: String) -> void:
 	if not Settle.on.is_empty() and Settle.on.get("kind", "") == "bed": await Settle.nod_off(w)
 	var b0 := Bills.batt(); G.s.plug = Bills.power(); Bills.asleep = true
 	if i != 2: Bills.night()
-	await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); Bills.asleep = false; G.s.plug = false
+	await UI.pass_time("Sleeping" if cosy > 60 else "Sleeping, badly", m, {energy = 11.0 + DB.FURN[item][5] * .06, hunger = -2.2, hygiene = -1.5, fun = -1.0 + minf(4.0, cosy * .018), social = -1.0}); G.s.hp = minf(100, G.s.hp + m * .08); Groom.slept(G.s.hair, m); Bills.asleep = false; G.s.plug = false; if m >= 180.0: Harm.treat()
 	G.save(); UI.toast("%s   Mood: %s   Phone: %s" % [G.clock(), G.mood_word(), Bills.charge_note() if Bills.batt() < 99.5 else ("full" if b0 > 99.0 else "charged")]); await evicted(); await Seaspray.warden(w, m); await Stays.woke(w, m)
 ## The morning the locks get changed
 func evicted() -> void:
@@ -398,7 +399,7 @@ func change() -> void: ## notes in, coins out. It does not ask, but it does coun
 		if G.s.flags.get("tray", -1) == G.s.day: UI.toast("Nothing. You've already looked.", UI.MUTE); return
 		G.s.flags.tray = G.s.day; var f: float = [0.0, 0.0, .1, .2, 1.0].pick_random(); G.s.cash += f; UI.toast("%s in the tray." % G.gbp(f) if f > 0.0 else "Fluff, and a button.", UI.TEAL if f > 0.0 else UI.MUTE); Au.play("till" if f > 0.0 else "no"); return
 	var v: float = [10.0, 20.0][i]; G.s.dirty -= v; G.s.cash += v * .9; G.s.stats.laundered += v * .9; G.s.flags.changed = [G.s.day, 60.0 - left_ + v]; Au.play("cash"); UI.toast("%s in coins. Your pocket weighs as much as a cat." % G.gbp(v * .9), UI.TEAL); G.advance(2)
-	if randf() < .05 + .10 * (60.0 - left_) / 20.0 and w.inside and w.in_key == "casino": UI.toast("A man in an earpiece has started counting along with you.", UI.CORAL); w.report("Money laundering", 1.2, 30.0)
+	if randf() < .05 + .10 * (60.0 - left_) / 20.0 and w.inside and Grand.like(w.in_key) == "casino": UI.toast("A man in an earpiece has started counting along with you.", UI.CORAL); w.report("Money laundering", 1.2, 30.0)
 func coin(k: String, games := "") -> void: ## stands at it properly, then the screen fills with it
 	var p := w.player; if k == "video": k = "retro"
 	p.h.play("use"); if w.in_home == -1: G.save()

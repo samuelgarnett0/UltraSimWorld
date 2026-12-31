@@ -203,7 +203,7 @@ func left() -> void:
 	took = 0.0
 
 ## ---- after hours
-static func can(k: String, pl: Dictionary) -> bool: return not k in SKIP and Interior.has(k) and (G.s.inv.has("lockpick") or G.s.inv.has("crowbar")) and not Hours.open(k, pl)
+static func can(k: String, pl: Dictionary) -> bool: return not k in SKIP and not Grand.has(k) and Interior.has(k) and (G.s.inv.has("lockpick") or G.s.inv.has("crowbar")) and not Hours.open(k, pl)
 static func force(ww: World, key: String, pl: Dictionary) -> void:
 	if int(G.s.day) - int(G.s.flags.get("bk_job_%s%d" % [key, int(pl.get("n", 0))], -99)) < 6: await UI.note("New locks", "They had a man in after last time. Big ones, and a sign with a dog on it."); return
 	var it := []; if G.s.inv.has("lockpick"): it.append({t = "PICK THE LOCK", sub = "Quiet, if your hands are"})

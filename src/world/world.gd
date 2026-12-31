@@ -552,7 +552,7 @@ static func icon_for(act: String) -> String:
 func _drop_inside() -> void:
 	raid = null; if inside: inside.queue_free(); inside = null
 	hunt._shed(); town.visible = true; in_home = -1; Bills.van = false; dn.indoor = false; dazza.visible = true
-func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true, who := -1) -> void:
+func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true, who := -1, spot = null, look := Vector3.ZERO) -> void:
 	busyact = true; Crumbs.drop("going into " + key)
 	if wipe: Au.play("door"); await UI.close_wipe(.34)
 	raid = null; if inside: inside.queue_free()
@@ -562,6 +562,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	if home == -2 and not burg and G.s.furn.has("-2"): Charger.budge(G.s.furn["-2"])
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.set("own", home if key == "home" and not burg else -1); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; Bills.van = home == -3 or pl.has("stay"); town.visible = false; dn.indoor = true
 	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, herds, parking, trains, rail, buses, cabs, fixer, dates, tales, camp, boot]]: for q in a: if q: q.visible = false
+	if spot != null: inside.spawn = spot; inside.way = -look
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	var sl: Dictionary = inside.sill() if burg and who >= 0 and town.buildings[who].has("back") else {}; in_place = pl.duplicate()
 	if not sl.is_empty(): inside.pts.append({pos = sl.stand, label = "CLIMB OUT", act = "exitwin", r = .85, room = sl.room}); in_place.sill = sl # both ways out always work
@@ -604,6 +605,10 @@ func go_out(win := false) -> void:
 	else: await _sill_out(sl)
 	if inside == null: busyact = false; return
 	if sl.is_empty() and (inside.front == null or inside.front.rotation.y > -.01): Au.play("door")
+	if in_place.has("hall"): # out of a shop in the mall is the mall; out of a hotel room is the hotel
+		var pl := in_place; if inside.back: inside.back.left()
+		await go_in(pl.hall, town.places[pl.hall], 0, -1, false, true, -1, pl.spot, pl.look); if pl.has("stay"): Stays.out(self)
+		return
 	if in_key == "home" and in_home == -2 and G.stars() <= 0: Lobby.top = true; await go_in("lobby", town.places.flat); return # out of the flat is the landing, not the street
 	await UI.close_wipe(.34); var p: Vector3 = in_place.pos; var o: Vector3 = in_place.get("out", Vector3.FORWARD); if win and burgle.has("id"): var bb: Dictionary = town.buildings[int(burgle.id)]; p = bb.back.win; o = -bb.out
 	if inside.back: inside.back.left()

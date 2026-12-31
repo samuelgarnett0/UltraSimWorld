@@ -20,13 +20,14 @@ var tins := []; var mine := -1; var open_ := []; var opening := {}; var offer :=
 
 static func play(games: Array, world: World = null, where := "") -> void:
 	if not UI.auto.is_empty(): UI.auto.pop_front(); await UI.get_tree().process_frame; return
-	var f: Fruity = Digi.new() if Digi.GAME.has(games[0]) else Reels.new(); f.list = games; f.w = world; f.place = where if where != "" else (world.in_key if world else ""); f.high = f.place in ["casino", "vip"]; var im: Image
+	var f: Fruity = Digi.new() if Digi.GAME.has(games[0]) else Reels.new(); f.list = games; f.w = world; f.place = where if where != "" else (Grand.like(world.in_key) if world else ""); f.high = f.place in ["casino", "vip"]; var im: Image
 	if DisplayServer.get_name() != "headless": await RenderingServer.frame_post_draw; im = UI.get_viewport().get_texture().get_image()
 	if im and im.get_width() > 8: Store.last = Store.soft(im)
 	UI._open(f); f._setup(); await f.left; f.gone = true; f._out(); UI._close(f)
 ## what stands against which wall. Every place has its own, and it stays the same every time he goes in
 static func fit(place: String, seed_: int, nth: int) -> Array:
 	var one := ["mackerel", "binday", "orders", "rat", "geezer", "pigs", "tins", "fryup"]; var o := absi(seed_) % 11 + nth; var B := Slot.BRAND; var tide: Array = B["TIDEWATER GAMING"]; var salt: Array = B["SALT & SIX"]
+	place = Grand.like(place)
 	match place:
 		"casino": return [["pigs"], tide, ["noon"], ["fryup"], ["rock", "temple", "smuggler"], ["marge"], ["barry"], ["gull"], ["fryup", "locker"], ["binday", "orders", "geezer"], ["rock"], ["trawl"], salt, ["smuggler"], ["temple"], ["vpoker"], ["vroul", "vbj"], ["keno", "bingo"], ["vbj", "vpoker", "vroul"]][o % 19]
 		"vip": return ["fryup", "noon", "barry", "pigs", "marge", "rock", "gull", "trawl", "temple", "smuggler", "locker"]

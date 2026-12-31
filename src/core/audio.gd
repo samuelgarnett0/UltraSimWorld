@@ -35,7 +35,7 @@ const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_nig
 const ROOMS := {casino = "grand", club = "club", pub = "casino", kipper = "casino", cafe = "eats", chippy = "eats", kebab = "eats", pizza = "eats", curry = "eats", icecream = "eats", kiosk = "eats", clubhouse = "casino", arcade = "arcade", library = "study", college = "study"}
 const HUSH := ["flat", "lobby", "home", "police", "hospital", "docks", "station", "storage", "haulage", "lighthouse", "law", "estate", "jobs", "bank", "gallery", "rec", "links", "hope", "empty", "office"]
 static func room(k: String) -> String: # restaurants and arcades have a track of their own on the way
-	if k in HUSH: return ""
+	k = Grand.like(k); if k in HUSH: return ""
 	var n: String = ROOMS.get(k, "shop" if Interior.has(k) else ""); return n if n != "" and ResourceLoader.exists("res://assets/audio/%s.ogg" % n) else ""
 var was := {} # where each one had got to, so going indoors for a minute doesn't start the day's music again
 func music(n: String) -> void:

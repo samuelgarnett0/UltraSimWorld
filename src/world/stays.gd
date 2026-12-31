@@ -52,7 +52,8 @@ static func ctx(w: World, pp: Vector3) -> Array: ## at a front door
 	if _town != w.town: setup(w)
 	for id in w.town.places:
 		if not str(id).begins_with("stay") or w.town.places[id].pos.distance_to(pp) > 2.6: continue
-		var b: Dictionary = w.town.buildings[int(w.town.places[id].b)]; return [["GO UP TO YOUR ROOM", "stayin", b, UI.ACID, left()] if at(b) else ["RECEPTION", "stay", b, UI.ACID, w.town.places[id].name]]
+		var b: Dictionary = w.town.buildings[int(w.town.places[id].b)]; if HOTEL.has(str(b.name)): return [] # it has a proper way in, and a desk
+		return [["GO UP TO YOUR ROOM", "stayin", b, UI.ACID, left()] if at(b) else ["RECEPTION", "stay", b, UI.ACID, w.town.places[id].name]]
 	return []
 static func desk(w: World, b: Dictionary) -> void:
 	var i: int = _bnb.get(int(b.id), -1); var nm: String = BNB[i][3] if i >= 0 else str(b.name); var pr: float = BNB[i][4] if i >= 0 else HOTEL[nm][0]; var say: String = BNB[i][5] if i >= 0 else HOTEL[nm][3]
@@ -68,7 +69,10 @@ static func _nights(w: World, b: Dictionary, nm: String, pr: float, kind: String
 static func enter(w: World, b: Dictionary) -> void:
 	var v := mine(); if v.is_empty(): UI.toast("Your booking's run out.", UI.CORAL); return
 	var t: int = HOTEL[v.nm][2] if HOTEL.has(v.nm) else (0 if v.kind == "bnb" else int(b.tier) if int(b.tier) < 3 else 2)
-	await w.go_in("home", {pos = b.door, out = b.out, name = v.nm, stay = true, style = "" if v.kind == "room" else ("inn" if v.kind == "bnb" else ("lodge" if v.nm == "The Dozy Lodge" else "suite"))}, t, -1, false, true, int(b.id))
+	var hall := ""; for k in w.town.places: if Grand.base(k) == "hotel" and int(w.town.places[k].b) == int(b.id): hall = k
+	var P := {pos = b.door, out = b.out, name = v.nm, stay = true, style = "" if v.kind == "room" else ("inn" if v.kind == "bnb" else ("lodge" if v.nm == "The Dozy Lodge" else "suite"))}
+	if hall != "": P.hall = hall; P.spot = Vector3(.8, 0, -5.2); P.look = Vector3(0, 0, 1) # back out by the lift
+	await w.go_in("home", P, t, -1, false, true, int(b.id))
 	if not G.s.flags.has("stayed"): G.s.flags.stayed = 1; UI.toast("Sleep here and it saves, same as home.", UI.TEAL)
 ## The morning: breakfast if there is one, and what they thought of you
 static func woke(w: World, m: float) -> void:

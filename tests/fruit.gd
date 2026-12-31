@@ -9,15 +9,16 @@ func _ready() -> void:
 	get_tree().quit()
 ## KEY=@blackjack:play  : the tables. States: bet, play, spin, end
 func table(k: String) -> Felt:
-	var q := k.substr(1).split(":"); var f := Felt.new(); f.kind = q[0]; f.R.seed = 3; if q.size() > 3: f.vip = 2; f.chips = [500, 1000, 5000, 25000]; G.s.cash = 400000.0
+	var q := k.substr(1).split(":"); var f: Felt = Salon.new() if q[0] in Salon.KINDS else Felt.new(); f.kind = q[0]; f.R.seed = 3; if q.size() > 3: f.vip = 2; f.chips = [500, 1000, 5000, 25000]; G.s.cash = 400000.0
 	UI._open(f); f._setup(); f.R.seed = int(q[2]) if q.size() > 2 else 3
 	for i in 20: await get_tree().process_frame
-	var st: String = q[1] if q.size() > 1 else "bet"; var put: Array = {blackjack = [Vector3(0, 0, .4)], baccarat = [Vector3(.7, 0, .4), Vector3(0, 0, .4)], roulette = [Vector3(.2, 0, -.2), Vector3(.44, 0, -.25), Vector3(.1, 0, .24), Vector3(.5, 0, .1)], craps = [Vector3(-.5, 0, .48), Vector3(-.5, 0, .05)], poker = []}[f.kind]
+	var st: String = q[1] if q.size() > 1 else "bet"; var put: Array = {blackjack = [Vector3(0, 0, .4)], baccarat = [Vector3(.7, 0, .4), Vector3(0, 0, .4)], roulette = [Vector3(.2, 0, -.2), Vector3(.44, 0, -.25), Vector3(.1, 0, .24), Vector3(.5, 0, .1)], craps = [Vector3(-.5, 0, .48), Vector3(-.5, 0, .05)], poker = [], brag = [Vector3(.3, 0, .45), Vector3(-.4, 0, .45)], sicbo = [Vector3(-1.1, 0, .1), Vector3(.3, 0, .15), Vector3(-1.2, 0, .5)], bigwheel = [Vector3(-1.2, 0, .3), Vector3(.7, 0, .3)], war = [Vector3(-.4, 0, .45)]}[f.kind]
 	for v in put: for z in 3: f.tapped(v)
 	if st != "bet":
 		if f.kind == "poker": f._sit()
 		else: f.go()
 	var n: int = {play = 190, spin = 90, end = 330}.get(st, 20); for i in n: await get_tree().process_frame
+	if OS.has_environment("WHEEL"): (f as Salon).disc.get_texture().get_image().save_webp("res://assets/slots/bigwheel.webp", true, .9)
 	return f
 func one(key: String) -> Fruity: # stood at a fruit machine. KEY=game[+game]|state : idle, spin, win, held, ladder, board, hilo, wheel, tins, offer, lobby, info, free
 	var q := key.split(":"); var l := Array(q[0].split("+")); var f: Fruity = Digi.new() if Digi.GAME.has(l[0]) else Reels.new(); f.list = l; f.place = q[2] if q.size() > 2 else ""; f.high = f.place in ["casino", "vip"]; if f.high: G.s.pots = Slot.pots(30.0, {})

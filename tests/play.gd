@@ -1777,6 +1777,42 @@ func t_county() -> void: ## everything north of the hill: stations, crossings, d
 	TownMap.mark(Vector3(2080, 0, -1500), 60.0); ok(TownMap.known(Vector3(2080, 0, -1500)) and not TownMap.known(Vector3(100, 0, -2400)), "the county uncovers as you see it"); TownMap.store_seen(); TownMap.load_seen(); ok(TownMap.known(Vector3(2080, 0, -1500)), "and is remembered")
 	var way := Gps.find(T, T.places.flat.pos, Vector3(2080, 0, -1440), true); ok(way.size() > 20 and Gps.length(way) < 5200.0, "there is a way to the city by road", [way.size(), Gps.length(way)])
 
+func t_grand() -> void: ## the city's big buildings: every one found, everything in them within reach, nothing standing in anything else
+	w.start(false); await wait(.4); G.s.min = 13.0 * 60.0; G.s.day = 1; var only := OS.get_environment("ONLY"); var ks := w.town.places.keys().filter(func(k): return Grand.has(k) and (only == "" or Grand.base(k) in only.split(","))); ok(only != "" or ks.size() == Grand.OF.size() + 1, "all of them on the map", ks)
+	for k in ks:
+		var P: Dictionary = w.town.places[k]; w.place(P.pos + P.out * .8); await wait(.3); ok(labels().has("ENTER"), "%s: the door says go in" % P.name, labels())
+		await w.go_in(k, P, 0, -1, false, false); await get_tree().process_frame; var I := w.inside; ok(I != null and I.key == k, "%s: in" % k); if I == null: continue
+		w.busyact = false; print("LOG ", k, " size ", I.size, " people ", I.people.size(), " points ", I.pts.size(), " rooms ", I.plan.rooms.size())
+		I.plan._walkable(I.layout); var rects := []
+		for it in I.layout: if Plan.box_has(it[0]) and not Plan.flat(it[0]) and not Plan.mesh_of(it[0]) in ["dball"]: rects.append([Plan.rect_of(it[0], it[1], it[2], it[3]).grow(-.04), it])
+		for i in rects.size():
+			for j in i: if rects[i][0].intersects(rects[j][0]) and not (rects[i][1][0] in Interior.ONWALL or rects[j][1][0] in Interior.ONWALL): ok(false, "%s: two things in one place" % k, [rects[i][1], rects[j][1]])
+			var c: Vector2 = rects[i][0].get_center(); var home := false; for R in I.plan.rooms: if (R.r as Rect2).grow(-.02).encloses(rects[i][0]): home = true
+			if not home: ok(false, "%s: in the wall" % k, [rects[i][1], rects[i][0]])
+		for h: Human in I.people:
+			var q := Vector2(h.position.x, h.position.z); if h.cur in Seat.SAT or h.cur in ["sleep", "sit", "dine", "chatsit", "run", "use", "lift", "read"] or h.position.y > .05: continue
+			for e in rects: if (e[0] as Rect2).has_point(q): ok(false, "%s: somebody standing in something" % k, [h.cur, q, e[1]])
+		# walk it: a flood from the door over the floor he can stand on
+		var seen := {}; var st := [Vector2i(roundi(I.spawn.x / .3), roundi(I.spawn.z / .3))]; var sp := w.get_world_3d().direct_space_state; var shp := SphereShape3D.new(); shp.radius = .24
+		while not st.is_empty():
+			var c: Vector2i = st.pop_back(); if seen.has(c): continue
+			var at := Vector3(c.x * .3, 0, c.y * .3); if absf(at.x) > I.size.x * .5 or absf(at.z) > I.size.y * .5: continue
+			var q := PhysicsShapeQueryParameters3D.new(); q.shape = shp; q.transform.origin = World.IN + at + Vector3(0, .6, 0); q.collision_mask = 1; seen[c] = sp.intersect_shape(q, 1).is_empty(); if not seen[c]: continue
+			for v in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: st.append(c + v)
+		for p in I.pts:
+			var got := false; for c in seen: if seen[c] and Vector2(c.x * .3 - p.pos.x, c.y * .3 - p.pos.z).length() < p.r - .1: got = true; break
+			ok(got, "%s: can get to %s" % [k, p.label], p.pos)
+		for i in I.plan.rooms.size(): var R: Rect2 = I.plan.rooms[i].r; ok(seen.keys().any(func(c): return seen[c] and R.grow(-.6).has_point(Vector2(c.x * .3, c.y * .3))), "%s: into room %d" % [k, i])
+		if k == "priory":
+			var u = I.pts.filter(func(q): return q.act.begins_with("unit:")); ok(u.size() >= 20, "shops in the mall", u.size())
+			for q in u.slice(0, 3 if only == "" else 99):
+				var t: String = q.act.get_slice(":", 1); await w.acts.run(q.act, q); ok(w.in_key == t, "into " + q.label, [w.in_key, t]); w.busyact = false; await w.go_out(); ok(w.in_key == "priory" and w.player.position.distance_to(World.IN + q.spot) < .6, "back out into the mall by the same shop", [w.in_key, w.player.position - World.IN, q.spot])
+		if Grand.base(k) == "hotel" and k == "hotel":
+			G.s.cash = 900.0; UI.auto = [0]; await Grand.act(w, "frontdesk", "", null); var b: Dictionary = w.town.buildings[int(P.b)]; ok(Stays.at(b), "a room booked at the desk", G.s.get("stay")); await Grand.act(w, "lift", "", null); ok(w.in_key == "home" and Stays.inside(w), "up in the lift", w.in_key); w.busyact = false; await w.go_out(); ok(w.in_key == k, "and down again", w.in_key)
+		w.busyact = false; await w.go_out(); await wait(.3); ok(w.inside == null and w.player.global_position.distance_to(P.pos) < 3.0, "%s: out by the front" % k, [w.in_key if w.inside else "", w.player.global_position])
+	if only == "" or "meridian" in only:
+		G.s.min = 21.0 * 60.0; await w.go_in("meridian", w.town.places.meridian, 0, -1, false, false); G.s.cash = 20.0; UI.auto = [0]; await Grand.act(w, "members", "", null); ok(G.s.cash > 20.0, "a card on the house", G.s.cash); G.s.cash = 1000.0; UI.auto = [1]; await Grand.act(w, "raffle", "", null); ok(G.s.cash == 750.0 and G.s.flags.raffle[1] == 5, "five tickets", [G.s.cash, G.s.flags.raffle]); G.s.day += 7; UI.auto = [0]; await Grand.act(w, "raffle", "", null); ok(int(G.s.flags.raffle[1]) <= 1, "last week's are spent", G.s.flags.raffle); print("LOG machines ", w.inside.pts.filter(func(q): return q.act.begins_with("cab:") or q.act.begins_with("highm:")).size(), " tables ", w.inside.pts.filter(func(q): return q.act.begins_with("casino:") or q.act.begins_with("high:")).size())
+
 func t_stays() -> void: ## hotels, B&Bs and spare rooms
 	w.start(false); await wait(.4); Stays.setup(w); G.s.bank = 5000.0; G.s.cash = 0.0; var ks := w.town.places.keys().filter(func(k): return str(k).begins_with("stay")); ok(ks.size() == Stays.BNB.size() + 6, "all of them found a building", ks.size())
 	for k in ks: var P: Dictionary = w.town.places[k]; ok(absf(Town.height(P.pos.x, P.pos.z) - P.pos.y) < .5, "%s: door on the ground" % P.name, [P.pos, Town.height(P.pos.x, P.pos.z)])
@@ -2336,6 +2372,29 @@ func t_sides() -> void: ## somebody who's hopeless, or put the thing down, with 
 		else: log_.append([g.side, int(g.clock), g.phase] + (["me %d/%d" % [g.me.k, g.me.d]] if kd == "hc" else [g.cars.map(func(q): return q.touch)])); wins += int(g.side[0] > g.side[1])
 		g.finish({}); await wait(.2)
 	print("LOG ", kd, " ", log_); ok(wins * (2 if E.call("IDLE", "0") == "0" else 3) >= n, "sides: his own side carry him", [wins, n]); G.settings.vgease = 0
+func t_salon() -> void: ## the city's four tables: the odds, every one played, the money
+	var H := func(q: String) -> Array: return Array(q.split(" ")).map(func(x): return [{"A": 1, "J": 11, "Q": 12, "K": 13}.get(x.left(-1), int(x.left(-1))), "shdc".find(x.right(1))])
+	var up := ["2s 5h 9d", "As Kh 9d", "2s 2h 9d", "Ks Kh 9d", "2s 5s 9s", "As 2h 3d", "10s Jh Qd", "5s 6s 7s", "2s 2h 2d", "As Ah Ad"]
+	for i in up.size() - 1: ok(Salon.over(Salon.brag(H.call(up[i + 1])), Salon.brag(H.call(up[i]))) == 1, up[i + 1] + " beats " + up[i])
+	var R := RandomNumberGenerator.new(); R.seed = 9; var n := 40000; var a := 0.0; var pl := 0.0; var put := 0.0
+	for i in n:
+		var d := []; while d.size() < 6: var c := [R.randi_range(1, 13), R.randi() % 4]; if not c in d: d.append(c)
+		var me := Salon.brag(d.slice(0, 3)); var him := Salon.brag(d.slice(3)); var go := Salon.over(me, [0, 12, 6, 4]) >= 0; var q := Salon.bpays(me, him, go); a += q.ante + q.play; put += 2.0 if go else 1.0; pl += q.plus
+	ok(a / put > .96 and a / put < 1.0, "brag gives back what it should", a / put); ok(pl / n > .93 and pl / n < 1.01, "and pair or better", pl / n)
+	for z in ["small", "big", "triple", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t17", "d1", "d6"]:
+		var x := 0.0; for i in 216: x += Salon.spays(z, [i % 6 + 1, i / 6 % 6 + 1, i / 36 + 1])
+		ok(x / 216.0 > .82 and x / 216.0 < .98, "sic bo gives back what it should: " + z, x / 216.0)
+	ok(Salon.RIM.size() == 48, "the wheel has its 48 pieces", Salon.RIM.size()); for z in Salon.PAYS: var x: float = Salon.RIM.count(z) * (Salon.PAYS[z] + 1.0) / 48.0; ok(x > .84 and x < .97, "the wheel gives back what it should: " + z, x)
+	for k in Salon.KINDS:
+		G.s.cash = 5000.0; G.s.flags.erase("chips"); var f := Salon.new(); f.kind = k; UI._open(f); f._setup(); f.R.seed = 5; var spots: Array = {brag = ["ante", "plus"], sicbo = ["small", "t9", "d3"], bigwheel = ["1", "gull"], war = ["main", "tie"]}[k]; var asked := 0; var cash: float = G.s.cash; var paid := 0.0
+		for i in 16 if k in ["brag", "war"] else 6:
+			for q in spots: f.bet(q, Vector3.ZERO)
+			f.go(); var g := 0.0; while f.busy or f.stage != "bet":
+				g += get_process_delta_time(); f.quick = true; await get_tree().process_frame; if g > 60.0: break
+				if f.stage == "play": asked += 1; f.chose.emit([{brag = "play", war = "war"}[k], {brag = "fold", war = "half"}[k]][i % 2])
+			ok(g < 60.0 and f.bets.is_empty() and f.hits.is_empty(), k + " finishes a go", [g, f.bets, f.stage]); if g > 60.0: break
+		ok(absf(G.s.cash - cash - f.night) < .01, k + " counts the money", [G.s.cash - cash, f.night]); if k == "brag": ok(asked >= 14, "brag asks", asked)
+		f.again(); ok(not f.bets.is_empty() and not f.bets.has("play") and not f.bets.has("raise"), k + " same again", f.bets); f._out(); ok(absf(G.s.cash - cash - f.night) < .01, k + " gives back what was not played"); UI._close(f); await wait(.2)
 func t_point() -> void: ## Boostball with a thumb that only ever pushes towards the ball: does the car get there, and hit it the right way
 	await street(); G.settings.vgease = 0; G.settings.vgsteer = 0; var g := Boostball.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {size = 2, mode = "match_", skill = .5})
 	go.call(); await wait(.1); g.set_process(false); var n := 0; var still := 0; g.me.bot = false
@@ -3294,3 +3353,34 @@ func t_coat() -> void: ## the seasons, too hot, too cold, on, off, up and down
 	Au.creep = 0.0; Au.nab = 0.0; P.sneaking = true; w.burgle = {}; for i in 400: if Au._quiet(w): break
 	await wait(3.2); P.sneaking = true; ok(Au._quiet(w), "coat: creeping about has its own music", Au.creep); ok(not Au._nabbed(w, G), "coat: not caught yet"); P.sneaking = false
 
+
+func t_gait() -> void: ## is his walk even when nothing is wrong with him, whatever has happened before
+	Engine.time_scale = 1.0; await street(); w.set_process(true)
+	var spots := {flat = Vector3(-2.5, 0, 90.0), kerb = Vector3(-6.2, 0, 60.0), prom = Vector3(-60, 0, 172.0), far = Vector3(-120, 0, -40.0), hill = Vector3(-190, 0, -60.0)}
+	for sex in ([0, 1] if not OS.has_environment("SEX") else [int(OS.get_environment("SEX"))]):
+		G.become(sex); w.player.dress(); G.s.hurts = []
+		for how in ["fresh", "treated", "slept", "old", "ward", "tired", "kerb", "prom", "far", "hill"]:
+			G.s.hp = 100.0; G.s.needs.energy = 80.0; var at: Vector3 = spots.get(how, spots.flat)
+			match how:
+				"treated":
+					Harm.add("leg", 3); Harm.add("back", 3); ok(Harm.limp(), "gait: a broken leg limps"); Harm.treat()
+				"slept":
+					Harm.add("leg", 3); Harm.treat()
+				"old": # a save where it never went away
+					G.s.hurts = [{p = "leg", sev = 3.0, t = 1e9}, {p = "back", sev = 3.0, t = 1e9}]
+					for i in 20:
+						G.s.min += 60.0
+						if G.s.min >= 1440.0: G.s.min -= 1440.0; G.s.day += 1
+						Harm.mend()
+					ok(not Harm.limp(), "gait: no limp outlives the day", G.s.hurts); G.s.hurts = [{p = "leg", sev = "x"}]; Harm.mend(); ok(Harm.all().is_empty(), "gait: a broken record is dropped"); G.s.min = 720.0
+				"ward":
+					G.s.hurts = [{p = "leg", sev = 3.0, t = 1e9}]; UI.auto = [1, 0, 0, 0, 0, 0, 0, 0]; w.harm.cause = {k = "car", v = 8.0}; await w.harm._ward(false); UI.auto = []; ok(not Harm.limp(), "gait: the hospital cures it"); await w.go_out(); await street(); Engine.time_scale = 1.0; G.s.min = 720.0
+				"tired":
+					G.s.hp = 15.0; G.s.needs.energy = 5.0
+			w.place(Bend.at(at)); w.cam_yaw = PI; UI.pad.move = Vector2(0, -.7); await wait(1.2); var sk := w.player.h.skel; var lo := [INF, INF]; var hi := [-INF, -INF]; var up := [-INF, -INF]; var clips := {}
+			for i in 150:
+				await get_tree().process_frame; clips[w.player.h.cur] = 1
+				for k in 2:
+					var p := sk.get_bone_global_pose(Human.FT_R if k == 0 else Human.FT_L).origin; lo[k] = minf(lo[k], p.z); hi[k] = maxf(hi[k], p.z); up[k] = maxf(up[k], p.y)
+			UI.pad.move = Vector2.ZERO; var bad := maxf(absf(lo[0] - lo[1]), maxf(absf(hi[0] - hi[1]), absf(up[0] - up[1])))
+			ok(not clips.has("walk_limp") and bad < .05, "gait: even steps, %d %s" % [sex, how], [clips.keys(), snappedf(bad, .001), snappedf(w.player.gone, .01), Vector3(lo[0], hi[0], up[0]).snapped(Vector3.ONE * .01), Vector3(lo[1], hi[1], up[1]).snapped(Vector3.ONE * .01), w.player.global_position.snapped(Vector3.ONE)])

@@ -10,9 +10,11 @@ const SUN := {bank = [], jobs = [], college = [], law = [], library = [], estate
 	arcade = [10, 21], icecream = [11, 20], station = [7, 23], storage = [9, 16], lighthouse = [10, 17], bookies = [11, 18], flowers = [9, 14], cards = [11, 17]}
 ## Anything with the floor space of a supermarket: six hours and no more on a Sunday, by law. The rest of the high street does the same out of habit.
 const LAW := [10, 16]
-static func keeps(k: String) -> bool: return WEEK.has(k) or (Trades.has(k) and not (Trades.T[k].hrs as Array).is_empty())
+static func keeps(k: String) -> bool: return Grand.HRS.has(Grand.base(k)) or WEEK.has(k) or (Trades.has(k) and not (Trades.T[k].hrs as Array).is_empty())
 static func always(k: String, pl := {}) -> bool: return not keeps(k) or k == "kebab" or (k == "costless" and int(pl.get("n", 0)) == 1)
 static func on(k: String, pl := {}, day := -1) -> Array:
+	if pl.has("hall") and not pl.has("stay"): return Grand.hours(pl.hall, G.weekday(day)) # a shop in the mall keeps the mall's hours
+	if Grand.has(k): return Grand.hours(k, G.weekday(day))
 	if always(k, pl): return ALL
 	var wd := G.weekday(day); var a: Array = WEEK[k] if WEEK.has(k) else Trades.T[k].hrs
 	return SUN.get(k, LAW) if wd == 6 else (SAT.get(k, a) if wd == 5 else a)

@@ -157,7 +157,7 @@ static func open(at_meter := false) -> void:
 # ---------------------------------------------------------------- nowhere to go
 ## A night outdoors. `where`: bench, tent or van
 static func _drowned(w: World, m: float, snug: float) -> void: ## nobody sleeps through that
-	asleep = true; await UI.pass_time("Trying to sleep", m, {energy = snug * .3, hunger = -2.6, hygiene = -1.0, social = -4.0}); asleep = false
+	asleep = true; await UI.pass_time("Trying to sleep", m, {energy = snug * .3, hunger = -2.6, hygiene = -1.0, social = -4.0}); asleep = false; Harm.treat()
 	w.dn.rainy = maxf(w.dn.rainy, .9); w.dn.wet = 1.0; w.weather_t = 90.0; Weather.soaked(); G.s.hp = maxf(12.0, G.s.hp - (14.0 if cold() else 8.0)); G.s.flags.rough = int(G.s.flags.get("rough", 0)) + 1
 	if not Settle.on.is_empty(): await Settle.up(w)
 	var q := Weather.dry_spot(w, w.outside_pos()); G.s.flags.wp = [q.x, q.z]; G.s.flags.gps = "own"; G.save()
@@ -176,7 +176,7 @@ static func rough(w: World, where: String) -> void:
 		elif x < .40: ev = "moved"; m *= randf_range(.3, .6)
 		elif x < .56: ev = "kind"
 	elif where == "tent" and m > 150.0 and randf() < .16: ev = "sheep"
-	asleep = true; await UI.pass_time({bench = "Sleeping rough", shelter = "Sleeping in the bus shelter", tent = "Under canvas", van = "Asleep in the van"}[where], m, {energy = snug, hunger = -2.6, hygiene = -4.4 if where in ["bench", "shelter"] else -2.2, social = -2.0}); asleep = false; Groom.slept(G.s.hair, m)
+	asleep = true; await UI.pass_time({bench = "Sleeping rough", shelter = "Sleeping in the bus shelter", tent = "Under canvas", van = "Asleep in the van"}[where], m, {energy = snug, hunger = -2.6, hygiene = -4.4 if where in ["bench", "shelter"] else -2.2, social = -2.0}); asleep = false; Harm.treat(); Groom.slept(G.s.hair, m)
 	if where in ["bench", "shelter"]: G.s.hp = maxf(20.0, G.s.hp - (3.0 if bag else 9.0) * (1.8 if cold() and night_ else 1.0)); G.s.flags.rough = int(G.s.flags.get("rough", 0)) + 1
 	match ev:
 		"robbed": var c := snappedf(G.s.cash * randf_range(.35, .8), .01); G.s.cash -= c; await UI.note("Your pocket's inside out", "Somebody was here while you slept. They took %s and left you your shoes." % G.gbp(c), UI.CORAL)

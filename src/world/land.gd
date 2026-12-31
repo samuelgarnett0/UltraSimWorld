@@ -213,7 +213,7 @@ func _homes(T: Town) -> void: # everybody else is on the books from the start, w
 		T.pumps.append_array(q.pumps); T.chargers.append_array(q.ev); var n := T.places.keys().filter(func(k): return str(k).begins_with("fuel")).size(); TownMap.KIND["fuel%d" % n] = "car"; T.places["fuel%d" % n] = {name = q.nm, pos = q.at, out = q.out, kind = "fuel", b = -1}; T.shops.append({k = "forecourt", n = n, uid = "forecourt#%d" % n, name = q.nm + " shop", pos = q.door, out = q.out, b = -1})
 	for s in d.signs: var l := Label3D.new(); l.text = s[0]; l.font = UI.F_TITLE; l.font_size = 64; l.outline_size = 0; l.modulate = s[3]; l.pixel_size = s[2]; l.transform = s[1]; l.double_sided = false; l.visibility_range_end = 130.0; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; l.shaded = false; T.signs.add_child(l)
 	for i in halts.size(): var h: Dictionary = halts[i]; var s: Vector3 = line.s[h.i0 + 8] * (1.0 if i == 0 else -1.0); var b: Vector3 = h.p + s * 30.0; b.y = height(b.x, b.z); TownMap.KIND["halt%d" % i] = "bus"; T.places["halt%d" % i] = {name = h.nm + (" station" if i == 0 else ""), pos = b, out = s, kind = "halt", b = -1}
-	var box := BoxMesh.new(); box.size = Vector3.ONE; box.material = Mats.named("county_box"); var by := {}
+	Grand.open(T); var box := BoxMesh.new(); box.size = Vector3.ONE; box.material = Mats.named("county_box"); var by := {}
 	for b in d.homes: by.get_or_add(Vector2i(floori(b.pos.x / 800.0), floori(b.pos.z / 800.0)), []).append(b)
 	for k in by:
 		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = box; mm.instance_count = by[k].size(); var i := 0

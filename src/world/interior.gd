@@ -87,7 +87,7 @@ var front: MeshInstance3D # the front door's leaf, which swings
 var lid: MeshInstance3D # the ceiling: only there when the camera is under it
 var shades := []    # ceiling lights, put away when they would hang in front of the camera
 
-static func has(k: String) -> bool: return SETS.has(k) or SHOPS.has(k) or Trades.has(k)
+static func has(k: String) -> bool: return SETS.has(k) or SHOPS.has(k) or Trades.has(k) or Grand.has(k)
 var way := Vector3(0, 0, 1) # from where he stands once in, back towards the door he came by
 var at := 0         # which one of its kind: the second bakery is not the first bakery
 static func friend_look(k: String) -> Dictionary: var l := Look.default(); l.detail = 0; l.top_col2 = 7; l.merge(DB.FRIENDS[k].look, true); return l
@@ -97,6 +97,7 @@ func build(k: String, tier := 0, lay := [], burgle := false, who := -1) -> void:
 	key = k; robbing = burgle; body = StaticBody3D.new(); body.collision_layer = 1; add_child(body); mat = Mats.named("street_in").duplicate(); mat.set_shader_parameter("signs", load("res://assets/street/boards.png")); mat.set_shader_parameter("foot", 1.0)
 	whose = who
 	if k == "home": _home(tier, lay, burgle, who)
+	elif Grand.has(k): _grand(k); crowd = Crowd.make(self)
 	else: _shop(k); crowd = Crowd.make(self)
 	spawn = Vector3(0, 0, size.y / 2 - 1.2); pts.append({pos = Vector3(0, 0, size.y / 2 - .6), label = "LEAVE", act = "exit", r = 1.0}); see(World.IN + Vector3(0, 6, size.y), World.IN + spawn, 9.0)
 
@@ -115,6 +116,11 @@ func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 	if not burg and own != -1: Hung.dress(self, own); Charger.near_bed(self)
 	if burg: _loot(tier)
 
+var fronts_ := []; var spin_: MeshInstance3D ## shopfronts standing indoors, and the big wheel
+func _grand(k: String) -> void: ## one of the city's big ones, several rooms of it
+	var g := Grand.lay(k, at); size = g.size; hi = g.hi; plan = Plan.new(); plan.size = size; _pal(g.pal); Grand.rooms(self, g); layout = g.f + g.lamps.map(func(q): return [q[0], q[1], q[2], 0]); _boxes(); _things(false); _hangings(false)
+	for p in g.pts: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
+	_lamps(); _coins(k); Grand.dress(self, g); var f := clampf(Trades.full(k) * 1.2, .25, 1.0); var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5)]); _cast(Grand.like(k), g.p.filter(func(p): return p[4] != "" or r.randf() < f), g.f)
 func _shop(k: String) -> void:
 	if Trades.has(k): _trade(k); return
 	var st: Array = SETS[SHOPS[k][0]] if SHOPS.has(k) else SETS[k]; size = Vector2(st[0][0], st[0][1]); hi = 3.5; var D: Array = DRESS.get(k, DRESS.get(SHOPS[k][0] if SHOPS.has(k) else k)); _pal(D[2]); stage = STAGE.get(k)
@@ -168,7 +174,9 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	if not robbing and k in Trading.SELF: _racks(k)
 	if k in ["offie", "news"]: pts.append({pos = Vector3(-1.6, 0, -.4), label = "TOP UP GAS OR ELECTRIC", act = "topup", r = .9})
 	if k in SOCKET: _fixture("socket")
-	if true: # anything with a coin slot can be played
+	_coins(k); _cast(k, ppl, fur)
+func _coins(k: String) -> void: # anything with a coin slot can be played
+	if true:
 		var nth := 0; var nr := 0; var pn := 0
 		for it in layout:
 			if COIN.has(it[0]): var xx := Plan.xf(it[1], it[2], it[3]); var at2 := xx * Vector3(0, 0, float(Plan.bb(it[0])[3]) - .62); pts.append({pos = Vector3(at2.x, 0, at2.z), label = COIN[it[0]][0], act = "cab:" + COIN[it[0]][1], r = .85})
@@ -177,7 +185,8 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 			if it[0] == "pinball":
 				if pn % 2 == 1: pts[-1].act = "cab:pin2"
 				pts[-1].label = Booth.INFO["pin2" if pn % 2 == 1 else "pin"][0]; pn += 1
-			if it[0] == "slotm": var gm := Fruity.fit(k, hash([k, at]), nth); nth += 1; Fronts.put(self, it, gm[nth % gm.size()], nth); pts[-1].act += ":" + "+".join(gm); var gi: Dictionary = Digi.GAME[gm[0]] if Digi.GAME.has(gm[0]) else Slot.M[gm[0]]; pts[-1].label = gi.name if gm.size() == 1 else gi.maker
+			if it[0] == "slotm": var gm := Fruity.fit(k, hash([k, at]), nth); nth += 1; Fronts.put(self, it, gm[nth % gm.size()], nth); pts[-1].act = ("highm:" if k == "meridian" and it[2] < -4.0 and absf(it[1]) < 11.0 else "cab:fruit:") + "+".join(gm); var gi: Dictionary = Digi.GAME[gm[0]] if Digi.GAME.has(gm[0]) else Slot.M[gm[0]]; pts[-1].label = gi.name if gm.size() == 1 else gi.maker
+func _cast(k: String, ppl: Array, fur: Array) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5), 7]); var crew := Trades.staff(k, at).duplicate(); var steady := RandomNumberGenerator.new(); steady.seed = hash([k, at])
 	if k == "hospital": # somebody asleep in most of the beds
 		var bn := 0
@@ -234,7 +243,7 @@ func _side(i: int, R: Dictionary, s: int, look: Array) -> void:
 		if R.ext[s] and lo: f.quad(P.call(rr, 0, -T), P.call(l, 0, -T), P.call(l, .22, -T), P.call(rr, .22, -T), Vector2(0, 0), Vector2(1, 1), Vector2(9, 9), cap)
 	for q in cuts + [[sp.y, sp.y]]:
 		if q[0] - a > .01: piece.call(a, q[0], 0.0, hi, true); _wall(s, at, a, q[0], v)
-		if q[1] - q[0] > .01: piece.call(q[0], q[1], 2.06, hi, false)
+		if q[1] - q[0] > .01 and (q.size() < 3 or q[2] < hi - .05): piece.call(q[0], q[1], q[2] if q.size() > 2 else 2.06, hi, false)
 		a = q[1]
 	var mi := f.node(); add_child(mi); sides.append({n = n, at = P.call(0.0, 0.0, 0.0), room = i, s = s, nodes = [mi], cut = 0.0, list = []})
 func _wall(_s: int, at: float, a: float, b: float, v: bool) -> void:
@@ -310,7 +319,7 @@ func at_door(p: Vector3, v: Vector3) -> bool: return not shut and absf(p.x) < .6
 
 func _boxes() -> void:
 	_col(Vector3(0, -.1, 0), Vector3(size.x + 8.0, .2, size.y + 8.0)); _col(Vector3(0, 1.5, size.y * .5 + .02), Vector3(1.5, 3.6, .14)) # the doorway itself is only passed through on purpose, and the ground goes on outside it
-	var f := Shell.new(); var s := size * .5; f.quad(Vector3(-s.x, hi, -s.y), Vector3(s.x, hi, -s.y), Vector3(s.x, hi, s.y), Vector3(-s.x, hi, s.y), Vector2.ZERO, size, Vector2(99, 99), [0, "e6e8e8" if key != "casino" and key != "club" else "2a2036", "000000"]); lid = f.node(); lid.visible = false; add_child(lid)
+	var f := Shell.new(); var s := size * .5; f.quad(Vector3(-s.x, hi, -s.y), Vector3(s.x, hi, -s.y), Vector3(s.x, hi, s.y), Vector3(-s.x, hi, s.y), Vector2.ZERO, size, Vector2(99, 99), [0, "e6e8e8" if not key in ["casino", "club", "meridian"] else "2a2036", "000000"]); lid = f.node(); lid.visible = false; add_child(lid)
 func _col(p: Vector3, s: Vector3, rot := 0.0) -> CollisionShape3D:
 	var c := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = s; c.shape = b; c.position = p; c.rotation.y = rot; body.add_child(c); return c
 
@@ -462,6 +471,7 @@ func see(cam: Vector3, who: Vector3, dt: float) -> void:
 	for q in sides:
 		var a: float = (c - q.at).dot(q.n); var b: float = (p - q.at).dot(q.n); var down: bool = over or (a < -.02) != (b < 0.0)
 		q.cut = move_toward(q.cut, 1.0 if down else 0.0, dt * 4.2); var h := lerpf(hi + .3, .222, smoothstep(0.0, 1.0, q.cut)); if h != q.get("h", -1.0): q.h = h; for n in q.nodes: n.set_instance_shader_parameter("lop", World.IN.y + h)
+	for q in fronts_: q.n.visible = not over and (c - q.at).dot(q.out) > -.02
 var dark_peek := false
 
 ## Free places to stand, for looking round.

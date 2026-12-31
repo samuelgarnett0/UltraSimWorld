@@ -7,14 +7,18 @@ const REDS := [1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36
 const WHEEL := [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26]
 const CHIP := [1, 5, 10, 25, 100, 500, 1000, 5000, 25000]; const CC := ["dfe6ee", "d8323c", "2f6fc4", "2f9c5a", "2a2f44", "7a3fb0", "f0b020", "e8f4f0", "101420"]
 const FW := 2.9; const FD := 1.5; const PX := 640.0; const GOLD := Color("ffd23c"); const CREAM := Color("fff6e4")
-const NAME := {blackjack = "BLACKJACK", roulette = "ROULETTE", baccarat = "BACCARAT", craps = "CRAPS", poker = "HOLD'EM"}
-const CLOTH := {blackjack = "1c7a5a", roulette = "17705a", baccarat = "7a1f3c", craps = "1f4f8a", poker = "4a2468"}
+const NAME := {blackjack = "BLACKJACK", roulette = "ROULETTE", baccarat = "BACCARAT", craps = "CRAPS", poker = "HOLD'EM", brag = "THREE CARD BRAG", sicbo = "SIC BO", bigwheel = "THE BIG WHEEL", war = "HIGH CARD"}
+const CLOTH := {blackjack = "1c7a5a", roulette = "17705a", baccarat = "7a1f3c", craps = "1f4f8a", poker = "4a2468", brag = "214a7a", sicbo = "7a1f2c", bigwheel = "2a2450", war = "3a5a2a"}
 ## who deals what. [name, look, how they talk: start, win, lose, big]
 const DEALER := {
 	blackjack = ["SORAYA", {sex = 1, skin = 3, hair = 9, hair_col = 1, eyes = 1, eye_col = 1, brow = 1, top = 9, top_col = "3a1a34", top_col2 = "ffffff", legs = 4, legs_col = "1a1a26", height = .5, makeup = 1, seed = 12}, ["Place your bets, love.", "In your own time.", "Lucky or good? We'll see."], ["Very nice.", "He's awake, then.", "Don't tell the boss."], ["House wins. It does that.", "Unlucky.", "Better out than in."], ["Security, stand down. He's just good."]],
 	roulette = ["DES POCOCK", {sex = 0, skin = 1, hair = 3, hair_col = 6, eyes = 0, eye_col = 2, brow = 0, top = 3, top_col = "f2f2ee", top_col2 = "8a1c34", legs = 4, legs_col = "1a1a26", height = .6, weight = .6, old = true, beard = 3, seed = 31}, ["Any more for any more?", "Eleven years I've spun this.", "Place your bets, please."], ["Paid. Try not to look surprised.", "There it is.", "She likes you."], ["Not this time, sir.", "The wheel has no memory. I do.", "Round again?"], ["Straight up! Thirty-five to one!"]],
 	baccarat = ["MISS ABARA", {sex = 1, skin = 5, hair = 12, hair_col = 0, eyes = 1, eye_col = 1, brow = 2, top = 9, top_col = "1c2a52", top_col2 = "ffffff", legs = 4, legs_col = "1a1a26", height = .7, makeup = 2, seed = 8}, ["Player, banker or tie.", "Whenever you're ready.", "The shoe is fresh."], ["Beautifully judged.", "Paid.", "As you said."], ["The other side has it.", "Not tonight.", "Close."], ["A tie. You called a tie."]],
-	craps = ["LENNY", {sex = 0, skin = 2, hair = 5, hair_col = 3, eyes = 0, eye_col = 0, brow = 3, beard = 3, top = 3, top_col = "f2f2ee", top_col2 = "1f4f8a", legs = 4, legs_col = "1a1a26", height = .8, weight = .7, seed = 77}, ["New shooter! That's you!", "Give 'em a rattle!", "Dice are out!"], ["Winner! Front line winner!", "Get in!", "Hot hand, hot hand!"], ["Seven out. Ouch.", "Line away.", "Happens to my nan."], ["Boxcars! Look at that!"]]}
+	craps = ["LENNY", {sex = 0, skin = 2, hair = 5, hair_col = 3, eyes = 0, eye_col = 0, brow = 3, beard = 3, top = 3, top_col = "f2f2ee", top_col2 = "1f4f8a", legs = 4, legs_col = "1a1a26", height = .8, weight = .7, seed = 77}, ["New shooter! That's you!", "Give 'em a rattle!", "Dice are out!"], ["Winner! Front line winner!", "Get in!", "Hot hand, hot hand!"], ["Seven out. Ouch.", "Line away.", "Happens to my nan."], ["Boxcars! Look at that!"]],
+	brag = ["VESPER LANE", {sex = 1, skin = 1, hair = 12, hair_col = 5, eyes = 1, eye_col = 2, brow = 1, top = 9, top_col = "14304a", top_col2 = "ffffff", legs = 4, legs_col = "1a1a26", height = .65, makeup = 2, seed = 41}, ["Ante up when you're ready.", "Three cards. No excuses.", "Pair or better pays, whatever I've got."], ["Nicely held.", "Paid in full.", "You kept your nerve."], ["The house has it.", "Better to fold those, darling.", "Next hand."], ["Well now. The room's gone quiet."]],
+	sicbo = ["MR. OKONJO", {sex = 0, skin = 5, hair = 2, hair_col = 0, eyes = 0, eye_col = 0, brow = 2, beard = 2, top = 3, top_col = "f2f2ee", top_col2 = "7a1f2c", legs = 4, legs_col = "1a1a26", height = .75, weight = .5, seed = 19}, ["Three dice, one glass.", "Big or small?", "Listen to them rattle."], ["Called it.", "The dice like you.", "Paid."], ["Not under that glass.", "They fall how they fall.", "Again?"], ["He called the three! He called it!"]],
+	bigwheel = ["CANDICE", {sex = 1, skin = 2, hair = 9, hair_col = 7, eyes = 1, eye_col = 3, brow = 1, top = 9, top_col = "b8842a", top_col2 = "2a2450", legs = 4, legs_col = "1a1a26", height = .6, makeup = 2, seed = 63}, ["Where's she going to stop?", "Round and round she goes!", "Pick a number, any number!"], ["There she is!", "We have a winner!", "Told you she liked you!"], ["Oh, so close!", "She's stubborn tonight.", "One more push?"], ["Ring the bell! RING THE BELL!"]],
+	war = ["OLD TOMASZ", {sex = 0, skin = 1, hair = 3, hair_col = 6, eyes = 0, eye_col = 2, brow = 0, top = 3, top_col = "f2f2ee", top_col2 = "3a5a2a", legs = 4, legs_col = "1a1a26", height = .5, weight = .5, old = true, beard = 1, seed = 88}, ["One card each. That's all.", "My granddaughter plays this.", "Simple is best."], ["Yours is higher.", "Good card.", "So."], ["Mine is higher.", "It happens.", "Again?"], ["Same card. You said so."]]}
 const LOUD := {poker = ["tony", "dot", "roman", "ricky", "inka", "clement", "ruth", "mags", "col"]}
 var kind := "blackjack"; var w: World; var vp: SubViewport; var cam: Camera3D; var cloth: Cab.Glass; var dealer: Human; var folk := []; var shown: TextureRect; var hud: Control
 var R := RandomNumberGenerator.new(); var deck := []; var stage := "bet"; var busy := false; var gone := false; var msg := ""; var line := ""; var line_t := 0.0; var clock := 0.0; var chip := 1; var chips := [1, 5, 25, 100]; var btns := {}
@@ -25,7 +29,7 @@ static var cardart: Texture2D; static var chipart: Texture2D; static var wheelar
 var vip := 0; const LIMIT := [1000.0, 10000.0, 250000.0]
 static func play(k: String, world: World = null, vip := 0) -> void:
 	if not UI.auto.is_empty(): UI.auto.pop_front(); await UI.get_tree().process_frame; return
-	var f := Felt.new(); f.kind = k; f.w = world
+	var f: Felt = Salon.new() if k in Salon.KINDS else Felt.new(); f.kind = k; f.w = world
 	if G.lvl("gambling") >= (15 if Perk.on("ga_rope") else 25) or G.s.friends.vinny[0] >= 3: f.chips = [5, 25, 100, 500]
 	f.vip = vip; if vip > 0: f.chips = [[25, 100, 500, 1000], [500, 1000, 5000, 25000]][vip - 1]
 	if DisplayServer.get_name() != "headless":
@@ -46,7 +50,7 @@ func _setup() -> void:
 	cloth = Cab.Glass.new(Vector2i(int(FW * PX), int(FD * PX)), _cloth); cloth.transparent_bg = false; cloth.render_target_update_mode = SubViewport.UPDATE_ONCE; vp.add_child(cloth); _table(); _people()
 	shown = TextureRect.new(); shown.texture = vp.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(shown); shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = Control.new(); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.draw.connect(_hud); add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); chip = chips[1] if G.s.cash >= chips[1] * 4 else chips[0]
-	UI._back(self, func(): if not busy: left.emit()); Au.play("open"); _aim(); _say(0); msg = {blackjack = "TAP THE CLOTH TO BET", roulette = "TAP THE CLOTH TO BET", baccarat = "PLAYER, BANKER OR TIE", craps = "PASS LINE TO START", poker = "SIT DOWN AND ANTE UP"}[kind]; _buttons()
+	UI._back(self, func(): if not busy: left.emit()); Au.play("open"); _aim(); _say(0); msg = {blackjack = "TAP THE CLOTH TO BET", roulette = "TAP THE CLOTH TO BET", baccarat = "PLAYER, BANKER OR TIE", craps = "PASS LINE TO START", poker = "SIT DOWN AND ANTE UP", brag = "TAP THE ANTE TO PLAY", sicbo = "BIG OR SMALL?", bigwheel = "TAP WHERE SHE'LL STOP", war = "TAP THE CLOTH TO BET"}[kind]; _buttons()
 	if kind == "poker": _seats()
 func _ink() -> void: # the same drawn lines the rest of the game has
 	var ink := MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var last_: ShaderMaterial = null
@@ -206,7 +210,7 @@ func _b(k: String, tx: String, slot: int, f: Callable, col := UI.PAPER, wd := 19
 func _buttons() -> void:
 	for k in btns: btns[k].queue_free()
 	btns.clear(); redraw(); if stage == "bet" and not busy and kind != "poker":
-		if not bets.is_empty() or (kind == "craps" and point > 0): _b("go", {blackjack = "DEAL", roulette = "SPIN", baccarat = "DEAL", craps = "THROW"}[kind], 0, go, UI.CORAL)
+		if not bets.is_empty() or (kind == "craps" and point > 0): _b("go", {blackjack = "DEAL", roulette = "SPIN", baccarat = "DEAL", craps = "THROW", brag = "DEAL", sicbo = "SHAKE", bigwheel = "SPIN", war = "DEAL"}[kind], 0, go, UI.CORAL)
 		if not hits.is_empty(): _b("undo", "UNDO", 1, undo)
 		elif not last.is_empty() and bets.is_empty(): _b("again", "SAME AGAIN", 0, again)
 	elif stage == "play": _choices()
@@ -223,6 +227,7 @@ func go() -> void:
 		"roulette": await _roulette()
 		"baccarat": await _baccarat()
 		"craps": await _craps()
+		_: await _more()
 	if gone: return
 	busy = false; stage = "bet"; quick = false; _buttons()
 func _process(d: float) -> void:
@@ -387,8 +392,9 @@ func _roulette() -> void:
 # ------------------------------------------------------------ craps
 var point := 0; var dice := []; var hold_ := {}
 const BOX := [4, 5, 6, 8, 9, 10]; const PAY := {4: 1.8, 5: 1.4, 6: 1.166, 8: 1.166, 9: 1.4, 10: 1.8}; const TRUE_ := {4: 2.0, 5: 1.5, 6: 1.2, 8: 1.2, 9: 1.5, 10: 2.0}
-func _dice3d() -> void:
-	for q in 2:
+func _more() -> void: pass ## the city's tables: src/games/salon.gd
+func _dice3d(many := 2) -> void:
+	for q in many:
 		var m := MK.new(); var h := .040; m.box(Vector3.ZERO, Vector3.ONE * h * 2, Color("e8323c")); var face := [[Vector3.UP, 1], [Vector3.DOWN, 6], [Vector3.RIGHT, 3], [Vector3.LEFT, 4], [Vector3.BACK, 2], [Vector3.FORWARD, 5]]
 		for f in face: var n: Vector3 = f[0]; var u := Vector3.RIGHT if absf(n.y) > .5 else Vector3.UP; var v := n.cross(u); for p in [[[0, 0]], [[-1, -1], [1, 1]], [[-1, -1], [0, 0], [1, 1]], [[-1, -1], [1, 1], [-1, 1], [1, -1]], [[-1, -1], [1, 1], [-1, 1], [1, -1], [0, 0]], [[-1, -1], [1, 1], [-1, 1], [1, -1], [-1, 0], [1, 0]]][f[1] - 1]: var o: Vector3 = n * h + u * p[0] * h * .5 + v * p[1] * h * .5; m.cyl(o, o + n * .0015, .0092, .0092, 12, Color.WHITE)
 		var d := MeshInstance3D.new(); d.mesh = m.commit(Mats.toon(.003)); vp.add_child(d); d.position = Vector3(.95 + q * .11, .041, .50); d.rotation.y = q * .5; dice.append(d)

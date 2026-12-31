@@ -15,20 +15,25 @@ static func add(p: String, sev: int) -> String: ## the same place twice is worse
 	sev = clampi(sev, 1, 3); var l: Array = all().duplicate(); var t: float = now() + DAYS[sev - 1] * 1440.0
 	for h in l: if h.p == p: h.sev = clampi(maxi(h.sev, sev), 1, 3); h.t = maxf(h.t, t); G.s.hurts = l; hint(); return PART[p][h.sev - 1]
 	l.append({p = p, sev = sev, t = t}); G.s.hurts = l; hint(); return PART[p][sev - 1]
+const LIMP := 480.0 # minutes. However it happened, nobody limps longer than this
 static func mend() -> void: ## bad ones ease off to milder ones on the way
+	if G.s.has("hurts") and not (G.s.hurts is Array and G.s.hurts.all(func(h): return h is Dictionary and PART.has(h.get("p")) and (h.get("sev") is float or h.get("sev") is int) and (h.get("t") is float or h.get("t") is int))): G.s.hurts = [] # a record that can't be read can't mend either
+	if limp():
+		var a = G.s.get("lame", -1.0); if not (a is float or a is int) or a < 0.0 or a > now(): G.s.lame = now()
+		elif now() - a > LIMP: treat()
+	else: G.s.erase("lame")
 	for h in all(): h.t = minf(h.t, now() + DAYS[int(h.sev) - 1] * 1440.0) # ones from an older save, when they took days
 	var l := []; if all().is_empty(): return
 	for h in all():
 		if h.t > now(): l.append(h)
 		elif h.sev > 1: h.sev -= 1; h.t = now() + DAYS[h.sev - 1] * 720.0; l.append(h)
 	G.s.hurts = l
-## Strapped up, or seen to: everything drops to nothing worse than sore. No limp, straight away
-static func treat() -> void:
-	for h in all(): h.sev = 1; h.t = minf(h.t, now() + DAYS[0] * 720.0)
+## Strapped up, seen to, or slept off: mended, all of it, straight away
+static func treat() -> void: G.s.hurts = []; G.s.erase("lame")
 static func rest(hr: float) -> void: ## asleep or put to bed: it mends four times as fast
 	for h in all(): h.t -= hr * 180.0
 	mend()
-static func hint() -> void: if limp(): UI.pad.tip("You're limping. A night's sleep sorts it, or a chemist will sell you a support for it", 8.0)
+static func hint() -> void: if limp(): UI.pad.tip("You're limping. Any sleep or the hospital cures it, and so does a support from the chemist", 8.0)
 static func bad() -> int: return maxi(maxi(lv("leg"), lv("ankle")), lv("back") - 1)
 static func speed() -> float: return [1.0, .96, .80, .58][maxi(0, bad())]
 static func can_run() -> bool: return bad() < 2 and lv("ribs") < 3
