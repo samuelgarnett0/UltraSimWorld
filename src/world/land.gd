@@ -391,6 +391,7 @@ static func _plant(k: Vector2i, plants: Dictionary, solid: Array) -> void:
 	var put := func(nm: String, xf: Transform3D, tint: Color) -> void: plants.get_or_add(nm, []).append([xf, tint, r.randf()])
 	var tree := func(p: Vector2, s: float) -> void:
 		var h := soil(p.x, p.y); if h < 2.2 or not road(p.x, p.y, 2.4).is_empty(): return
+		for q: Vector2 in [Vector2(.6, 0), Vector2(-.6, 0), Vector2(0, .6), Vector2(0, -.6)]: h = minf(h, soil(p.x + q.x * s, p.y + q.y * s)) # on a bank the roots go in on the low side
 		put.call(["tree_a", "tree_b", "tree_a", "tree_e", "tree_d", "tree_c"][r.randi() % 6], Transform3D(Basis(Vector3.UP, r.randf() * TAU) * Basis.from_scale(Vector3(s, s * r.randf_range(.9, 1.15), s)), Vector3(p.x, h - .1, p.y)), Color.WHITE); solid.append([Vector3(p.x, h + 1.5, p.y), Vector3(.5 * s, 3.4, .5 * s), 0.0])
 	for e in _hed.get(k, []):
 		var a: Vector2 = e[0]; var b: Vector2 = e[1]; var L := a.distance_to(b); var n := maxi(1, roundi(L / 2.0)); var d := (b - a) / L; var tall := 1.25 + .25 * sin(a.x * .05) + .2 * sin(a.y * .083)
