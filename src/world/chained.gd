@@ -41,6 +41,10 @@ func tick(dt: float, pp: Vector3) -> void:
 			var d := at(i); if d.is_empty(): continue
 			here[i] = _stand(d, slots[i][0], slots[i][1])
 		elif here.has(i) and (not near or at(i).is_empty()): (here[i] as Node3D).queue_free(); here.erase(i)
+	for i in w.town.racks.size(): # rows of them, every one with a lock round it
+		var q: Vector3 = w.town.racks[i][0]; var k := "r%d" % i; var near: bool = q.distance_to(pp) < 30.0 and w.inside == null
+		if near and not here.has(k): var b := Bike.new(); b.d = {rack = w.town.racks[i][1]}; add_child(b); b.position = Vector3(q.x, Town.height(q.x, q.z), q.z); here[k] = b
+		elif not near and here.has(k): (here[k] as Node3D).queue_free(); here.erase(k)
 	var o: Dictionary = G.s.get("ride_left", {})
 	if o.is_empty() == (left != null) or left and Vector2(left.position.x - o.x, left.position.z - o.z).length() > .1:
 		if left: left.queue_free(); left = null
@@ -54,9 +58,11 @@ func _stand(d: Dictionary, p: Vector3, y: float) -> Bike:
 static func value(k: String) -> int: return {bike = 38, bike2 = 135, scoot = 95}.get(k, 5)
 func title(q: Bike) -> Array:
 	if q.d.get("mine", false): return ["Your " + (Rides.KIND[q.d.k][0] as String).to_lower(), "Where you left it"]
+	if q.d.has("rack"): return {one = ["Somebody's bike", "Padlocked"], trike = ["A child's trike", "Too small, and too low"]}.get(q.d.rack, ["Parked bikes", "All of them padlocked"])
 	return [Rides.KIND[q.d.k][0], LOCK[q.d.lock][0]]
 func options(q: Bike) -> Array:
 	if q.d.get("mine", false): return [["GET ON", "bikeback", q, UI.ACID, "Leave the other one here" if not (G.s.ride as Dictionary).is_empty() and w.rides.global_position.distance_to(q.global_position) < 40.0 else ""]]
+	if q.d.has("rack"): return [["LOOK AT IT" if q.d.rack in ["one", "trike"] else "LOOK AT THE LOCKS", "bikelook", q, UI.MUTE, "Padlocked" if q.d.rack != "trike" else ""]]
 	if q.d.lock == 0: return [["TAKE IT", "biketake", q, UI.CORAL, "Nobody locked it"]]
 	var o := []
 	if G.s.inv.has("cutters"): o.append(["CUT THE LOCK", "bikecut", q, UI.CORAL, "Quick, and loud" if q.d.lock == 1 else "A D-lock takes some cutting"])
@@ -66,6 +72,7 @@ func options(q: Bike) -> Array:
 func take(how: String, q: Bike) -> void:
 	var p := w.player; var d := q.d; var to := q.global_position - p.global_position; p.rotation.y = atan2(-to.x, -to.z)
 	match how:
+		"bikelook" when d.has("rack"): await UI.note("A child's trike", "You'd get as far as the gate, and you'd deserve everything that happened next.", UI.BLUE) if d.rack == "trike" else await UI.note("Padlocked", ["Chained to the wall, with a tarpaulin over the saddle.", "There's a padlock on it, and rust on the padlock. Nobody's ridden this in a while."].pick_random() if d.rack == "one" else ["Every one of them. Chains, cables, and on the end one a lock that cost more than the bike.", "All padlocked. Somebody has even locked up a wheel with no bike on it.", "Locked, front and back. They've been nicked before, this lot."].pick_random(), UI.BLUE); return
 		"bikelook": await UI.note(LOCK[d.lock][0], "A pair of bolt cutters goes through a cable in one bite, and a D-lock in a few. The hardware shop sells them. Somebody patient with a set of picks would make less noise."); return
 		"bikeback": _swap(d); return
 		"bikecut", "bikepick":

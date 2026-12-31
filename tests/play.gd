@@ -1126,6 +1126,14 @@ func t_bikes() -> void: ## other people's bikes can be taken, and so can his
 	var a: Dictionary = G.s.ride; G.s.ride_left = {k = "bike", x = a.x + 3.0, z = a.z, y = 0.0, m = 0.0}; await wait(.8); ok(C.left != null, "the old one waits"); C._swap(C.left.d); await wait(1.4); ok(G.s.ride.k == "bike" and G.s.has("ride_left"), "swapped"); w.rides.hop_off()
 	UI.auto = [0]; var c0: float = G.s.cash + G.s.dirty if G.s.has("dirty") else G.s.cash; await C.lenny(); ok((G.s.ride as Dictionary).is_empty(), "sold to Lenny")
 	Rides.give("bike", w.player.global_position); w.rides.refresh(); C.lose(); ok((G.s.ride as Dictionary).is_empty(), "his own goes"); UI.auto = [2]; await C.missed(w.player.global_position); ok(not G.s.has("ride_gone"), "and he notices"); G.s.flags.bikeback = {k = "bike", col = "", day = 0, ok = true}; C.daily(); ok(G.s.ride.k == "bike", "the police find it"); UI.auto = []
+func t_racks2() -> void:
+	w.start(false); G.s.min = 13 * 60.0; var C := w.chained; var kinds := {}; for q in w.town.racks: kinds[q[1]] = int(kinds.get(q[1], 0)) + 1
+	print("LOG racks ", kinds); ok(w.town.racks.size() > 8, "rows of bikes known about", w.town.racks.size())
+	for k in kinds:
+		var i := -1; for j in w.town.racks.size(): if w.town.racks[j][1] == k: i = j; break
+		w.place(w.town.racks[i][0] + Vector3(1.4, 0, 1.4)); await wait(1.1); var b: Node3D = C.here.get("r%d" % i); ok(b != null, "there to be tapped: " + k)
+		if b == null: continue
+		ok(b in w.aim.all(), "can be picked: " + k); w.aim._pick(b); var o: Array = C.options(b); ok(o.size() == 1 and o[0][1] == "bikelook" and C.title(b).size() == 2, "something to do with it: " + k); UI.auto = [0]; await C.take("bikelook", b); ok(b.is_inside_tree(), "still there after")
 func t_dealers() -> void: ## every lot has cars, prices make sense, and buying, finance, test drives and selling all work
 	w.start(false); G.s.bank = 60000.0; G.s.min = 12 * 60.0; UI.auto = []
 	for k in Dealers.LOT: var l := Dealers.stock(w, k); ok(l.size() >= 3, "stock at " + k, l.map(func(q): return [q.name, Dealers.price(q)])); ok(l.all(func(q): return Dealers.price(q) > 100), "prices at " + k)

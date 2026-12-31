@@ -40,6 +40,7 @@ func build(t: Town) -> void:
 func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, turn := 0.0) -> void:
 	var k := Vector2i(floori(p.x / CELL), floori(p.z / CELL))
 	if not cells.has(k): cells[k] = {list = [], mi = null, mid = Vector3((k.x + .5) * CELL, 0, (k.y + .5) * CELL)}
+	if nm in ["b:bike", "b:trike", "r:bikerow", "r:bikeshed"]: T.racks.append([p, {"b:bike": "one", "b:trike": "trike"}.get(nm, "row")])
 	if nm.begins_with("r:truck_"): spots.append([T.out_xf(p, face) * Vector3(.1, .55, -.42), face, "serve"])
 	if nm == "s:marquee": spots.append([T.out_xf(p, face) * Vector3(.4, 0, -.42), face, "serve"])
 	if nm == "s:bench" and r.randf() < .42: var bd := T.out_xf(p, face); spots.append([bd * Vector3(r.randf_range(-.45, .45), 0, .06), face, "sit"])

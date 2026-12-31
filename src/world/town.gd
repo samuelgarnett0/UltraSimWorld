@@ -26,6 +26,7 @@ const FILL := ["bakery", "charity", "shoes", "music", "hair", "toys", "antiques"
 var yards := {}        # car dealers' lots: id -> rectangle
 var stops := []       # bus shelters: [where, which way the road is]
 var fronts := []      # their windows and the card in the door: {k, n, nodes, card, c}
+var racks := [] ## where rows of bikes stand locked up
 var shops := []       # every shop with a door you can use: {k what kind, n which one of that kind, uid, name, pos, out, b}
 var _nth := {}
 var ch := {}          # chunk key -> {f, g, t, l}
@@ -937,7 +938,7 @@ func _street_bits(rc: Rect2) -> void:
 			elif r < .43 and r >= .38 and _rare("phone", p, 120.0): _prop("phonebox", p - out * .12, -out, .45)
 			elif r < .32 + .06: _prop("bin_", p, out, .25)
 			elif r < .50: _prop("cabinet", p, -out, .5)
-			elif r < .58: _prop("bikes", p, d, 1.0, Vector3(1, 1, .8)); step = 7.0
+			elif r < .58: _prop("bikes", p, d, 1.0, Vector3(1, 1, .8)); racks.append([p, "row"]); step = 7.0
 			elif r < .66: _prop("meter", p, -out, .15)
 			elif r < .74: _prop("planter", p, -out, .7)
 			elif r < .80:
