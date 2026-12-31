@@ -7,6 +7,10 @@ const CELL := 12.0
 const N := 150
 const LAND := Color("c3c8cb"); const BLOCK := Color("cfd3d5"); const BUILD := Color("aab0b5"); const ROAD := Color("ffffff"); const OLD := 80; const SEA := Color("9ec3d6"); const SAND := Color("f0e2b7"); const PARK := Color("bcd3b4")
 static var tex: Texture2D
+## North of the hill there is a second sheet, ready drawn (tools/land/layout.py), and a coarser record of what has been seen on it
+const R2 := Rect2(-1000, -2800, 4400, 2210); const SEAM := -600.0; const C2 := 25.0; const NX := 176; const NZ := 89; const ALL := Rect2(-1000, -2800, 4400, 3980)
+static var seen2: Image; static var seen2_tx: ImageTexture
+static func county() -> Texture2D: return load("res://assets/land/map.png")
 static var seen_im: Image
 static var seen_tx: ImageTexture
 var town: Town
@@ -57,13 +61,21 @@ static func load_seen() -> void:
 		for y in was: for x in was: if raw[y * was + x] > 0: var q := (Bend.w(-460.0 + (x + .5) * CELL, -470.0 + (y + .5) * CELL) - R.position) / CELL; for i in range(-1, 2): for j in range(-1, 2): var c := Vector2i(int(q.x) + i, int(q.y) + j); if c.x >= 0 and c.y >= 0 and c.x < N and c.y < N: wide[c.y * N + c.x] = maxi(wide[c.y * N + c.x], raw[y * was + x])
 		raw = wide
 	if raw.size() != N * N: raw = PackedByteArray(); raw.resize(N * N)
+	var r2 := Marshalls.base64_to_raw(str(G.s.get("seen2", ""))) if str(G.s.get("seen2", "")) != "" else PackedByteArray(); r2 = r2.decompress(NX * NZ, FileAccess.COMPRESSION_DEFLATE) if r2.size() else r2
+	if r2.size() != NX * NZ: r2 = PackedByteArray(); r2.resize(NX * NZ)
+	seen2 = Image.create_from_data(NX, NZ, false, Image.FORMAT_L8, r2); seen2_tx = ImageTexture.create_from_image(seen2)
 	seen_im = Image.create_from_data(N, N, false, Image.FORMAT_L8, raw); seen_tx = ImageTexture.create_from_image(seen_im)
 static func hometown(tw: Town) -> void: ## he has lived here all his life: the streets round home, the centre and the front are no mystery. The edges still are
 	if G.s.flags.get("hometown", false): return
 	G.s.flags.hometown = true; var h: Vector3 = tw.places.flat.pos; mark(h, 170.0); mark(Vector3(-20, 0, -40), 230.0); mark(Vector3(-60, 0, 120), 170.0)
-static func store_seen() -> void: if seen_im: G.s.seen_n = N; G.s.seen = Marshalls.raw_to_base64(seen_im.get_data().compress(FileAccess.COMPRESSION_DEFLATE))
+static func store_seen() -> void: if seen_im: G.s.seen2 = Marshalls.raw_to_base64(seen2.get_data().compress(FileAccess.COMPRESSION_DEFLATE)); G.s.seen_n = N; G.s.seen = Marshalls.raw_to_base64(seen_im.get_data().compress(FileAccess.COMPRESSION_DEFLATE))
 static func mark(p: Vector3, r := 46.0) -> void:
 	if not seen_im: load_seen()
+	if p.z < SEAM + 130.0: # out in the open you see further
+		var o := maxf(r, 120.0); var d := (Vector2(p.x, p.z) - R2.position) / C2; var n := int(ceil(o / C2)) + 1; var new := false
+		for y in range(maxi(0, int(d.y) - n), mini(NZ, int(d.y) + n + 1)): for x in range(maxi(0, int(d.x) - n), mini(NX, int(d.x) + n + 1)): var v := smoothstep(o / C2 + 1.0, o / C2 - 1.0, Vector2(x + .5, y + .5).distance_to(d)); if v > seen2.get_pixel(x, y).r + .01: seen2.set_pixel(x, y, Color(v, v, v)); new = true
+		if new: seen2_tx.update(seen2)
+		if p.z < SEAM - 60.0: return
 	var c := (Vector2(p.x, p.z) - R.position) / CELL; var q := int(ceil(r / CELL)) + 1; var ch := false
 	for y in range(maxi(0, int(c.y) - q), mini(N, int(c.y) + q + 1)): for x in range(maxi(0, int(c.x) - q), mini(N, int(c.x) + q + 1)):
 		var v := smoothstep(r / CELL + .8, r / CELL - .8, Vector2(x + .5, y + .5).distance_to(c)); var old := seen_im.get_pixel(x, y).r
@@ -71,6 +83,7 @@ static func mark(p: Vector3, r := 46.0) -> void:
 	if ch: seen_tx.update(seen_im)
 static func known(p: Vector3) -> bool:
 	if not seen_im: load_seen()
+	if p.z < SEAM: var d := (Vector2(p.x, p.z) - R2.position) / C2; return Rect2(0, 0, NX, NZ).has_point(d) and seen2.get_pixelv(Vector2i(d)).r > .35
 	var c := (Vector2(p.x, p.z) - R.position) / CELL; return Rect2(0, 0, N, N).has_point(c) and seen_im.get_pixelv(Vector2i(c)).r > .35
 
 # ------------------------------------------------------------ small drawn symbols (black, white edge)
@@ -78,6 +91,11 @@ static func pin(ci: CanvasItem, c: Vector2, r: float, fill := Color.BLACK, dot :
 	var p := PackedVector2Array()
 	for i in 21: var a := PI * .82 + (TAU - PI * .64) * i / 20.0; p.append(c + Vector2(cos(a), sin(a)) * r + Vector2(0, -r * .9))
 	p.append(c + Vector2(0, r * .75)); var o := p.duplicate(); o.append(o[0]); ci.draw_polyline(o, Color.WHITE, r * .34, true); ci.draw_colored_polygon(p, fill); ci.draw_circle(c + Vector2(0, -r * .9), r * .52, dot); ci.draw_circle(c + Vector2(0, -r * .9), r * .24, fill)
+static func ride(ci: CanvasItem, kind: String, c: Vector2, r: float) -> void: ## something of yours, left where you left it
+	ci.draw_circle(c, r * 1.2, Color.BLACK, true, -1, true); ci.draw_circle(c, r, Color("35c48f"), true, -1, true); var u := r * .1; var k := Color.BLACK
+	if kind == "car": icon(ci, "car", c, r, k, k, false); return
+	for s: float in [-1.0, 1.0]: ci.draw_arc(c + Vector2(s * 3.6, 1.8) * u, 2.5 * u, 0, TAU, 14, k, maxf(1.2, u * 1.1), true)
+	ci.draw_polyline(PackedVector2Array([c + Vector2(-3.6, 1.8) * u, c + Vector2(-1.6, -2.2) * u, c + Vector2(2.2, -2.2) * u, c + Vector2(-.2, 1.8) * u, c + Vector2(-3.6, 1.8) * u]), k, maxf(1.2, u * 1.1), true); ci.draw_polyline(PackedVector2Array([c + Vector2(3.6, 1.8) * u, c + Vector2(1.9, -4.0) * u, c + Vector2(3.6, -4.4) * u]), k, maxf(1.2, u * 1.1), true)
 static func icon(ci: CanvasItem, kind: String, c: Vector2, r: float, fg := Color.WHITE, bg := Color.BLACK, disc := true) -> void:
 	if disc: ci.draw_circle(c, r * 1.16, fg, true, -1, true); ci.draw_circle(c, r, bg, true, -1, true)
 	var u := r * .1; var w := maxf(1.4, r * .15); var P := func(q: Array) -> PackedVector2Array: return PackedVector2Array(q.map(func(v): return c + Vector2(v[0], v[1]) * u))
@@ -124,7 +142,7 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, r: float, fg := Color
 		"horn": ci.draw_colored_polygon(P.call([[-4.6, -1.4], [-1.8, -1.4], [2.6, -4.4], [2.6, 4.4], [-1.8, 1.4], [-4.6, 1.4]]), fg); ci.draw_arc(c + Vector2(2.8, 0) * u, 2.4 * u, -.9, .9, 8, fg, w, true)
 		"exit": ci.draw_rect(Rect2(c + Vector2(-4.6, -4.4) * u, Vector2(5, 8.8) * u), fg, false, w); ci.draw_line(c + Vector2(-1.4, 0) * u, c + Vector2(4.6, 0) * u, fg, w * 1.2, true); ci.draw_polyline(P.call([[2.4, -2.2], [4.8, 0], [2.4, 2.2]]), fg, w * 1.2, true)
 	if kind == "food": ci.draw_line(c + Vector2(-2.2, -1.5) * u, c + Vector2(-2.2, 5) * u, fg, w, true); ci.draw_line(c + Vector2(2.6, -5) * u, c + Vector2(2.6, 5) * u, fg, w * 1.2, true)
-const KIND := {links = "flag", rec = "gym", hope = "gym", clubhouse = "drink", halcyon = "car", banger = "car", bill = "home", castle = "book", prison = "law", quarry = "tool", costless = "cart", chippy = "food", cafe = "food", kebab = "food", pub = "drink", college = "book", library = "book", law = "law", tech = "tool", jobs = "bag", hospital = "health", estate = "home", bank = "cash", furniture = "bag", dealer = "car", fuel = "car", pawn = "cash", hardware = "tool", offie = "drink", casino = "dice", club = "drink", gym = "gym", flat = "home", station = "bus", clothes = "bag", barber = "bag"}
+static var KIND := {links = "flag", rec = "gym", hope = "gym", clubhouse = "drink", halcyon = "car", banger = "car", bill = "home", castle = "book", prison = "law", quarry = "tool", costless = "cart", chippy = "food", cafe = "food", kebab = "food", pub = "drink", college = "book", library = "book", law = "law", tech = "tool", jobs = "bag", hospital = "health", estate = "home", bank = "cash", furniture = "bag", dealer = "car", fuel = "car", pawn = "cash", hardware = "tool", offie = "drink", casino = "dice", club = "drink", gym = "gym", flat = "home", station = "bus", clothes = "bag", barber = "bag"}
 
 ## The smaller shops: what is on their sign, and what sort of thing they are
 const SHOP := {bakery = "food", charity = "hanger", shoes = "style", music = "music", hair = "hair", nails = "style", toys = "dice", antiques = "clock", pizza = "food", optician = "eye", travel = "bus", sweets = "shop", flowers = "star", surf = "shop", butcher = "food", tattoo = "style", chemist = "heal", icecream = "food", curry = "food", books = "study", gallery = "deco", chandler = "wrench", kipper = "drink", grocer = "food", white = "wash", brown = "stats", secondhand = "relax", bookies = "list", pets = "pet", cards = "cards", forecourt = "car", station = "bus", storage = "boot", haulage = "car", lighthouse = "eye", diy = "wrench", kiosk = "drink", news = "paper", cycles = "bike", phones = "phone", vape = "shop", comics = "cards"}

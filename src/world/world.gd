@@ -69,6 +69,12 @@ func own_mark() -> Vector3:
 	var m: Array = G.s.flags.get("wp", []); if m.size() != 2: return Vector3.INF
 	var v := Vector3(m[0], Town.height(m[0], m[1]), m[1]); if v.distance_to(outside_pos()) > 7: return v
 	G.s.flags.erase("wp"); return Vector3.INF
+func owned() -> Array: ## [where, car or bike, what] for everything of his that is stood about outside
+	var o := []; if my_car and my_car != player.car and my_car.visible: o.append([my_car.global_position, "car", Motors.NAMES.get(my_car.type, "Car")])
+	if my_car and not my_car.visible and inside: o.append([my_car.global_position, "car", Motors.NAMES.get(my_car.type, "Car")])
+	var r: Dictionary = G.s.ride; if not r.is_empty() and rides and not rides.on: o.append([Vector3(r.x, 0, r.z), "bike", Rides.KIND.get(r.get("k", ""), ["Bike"])[0]])
+	var l: Dictionary = G.s.get("ride_left", {}); if l.has("x"): o.append([Vector3(l.x, 0, l.z), "bike", Rides.KIND.get(l.get("k", ""), ["Bike"])[0]])
+	return o
 func goal_mark() -> Vector3:
 	if not Row.today().is_empty(): return town.places.law.pos # court comes first
 	var dm := Dates.mark(self); if dm != Vector3.INF: return dm # somebody is waiting for him
@@ -647,8 +653,9 @@ func _context() -> void:
 	var o := []; var pp := player.global_position; var wl = acts.doors.climbable(.95 + Vector2(player.velocity.x, player.velocity.z).length() * .24) if player.car == null and not rides.on and inside == null else {}; player.ahead = wl if wl is Dictionary else {}
 	if player.car:
 		var yd := Motors.yard(self); if player.car != my_car and yd.distance_to(pp) < 14.0 and absf(player.car.speed) < 1.5: o.append(["SELL IT TO LENNY", "chop", null, UI.CORAL, "Cash, no questions"])
-		if Motors.at_pump(self, player.car): o.append(["FILL UP", "petrol", null, UI.ACID, G.gbp(Motors.fill_cost(self, player.car)) + " to fill it"])
-		if absf(player.car.speed) < .6 and (Motors.fuel(self, player.car) <= 0.0 or player.car == my_car and G.s.car.get("broke", false)): o.append(["IT WON'T GO", "stranded", null, UI.CORAL])
+		if Motors.at_pump(self, player.car): o.append(["FILL UP", "petrol", null, UI.ACID, "It takes " + Motors.juice(player.car)])
+		elif Motors.at_charger(self, player.car): o.append(["PLUG IN", "plug", null, UI.TEAL, "%d%% charged" % int(Motors.fuel(self, player.car) * 100.0) if Motors.juice(player.car) == "electric" else "Electric cars only"])
+		if absf(player.car.speed) < .6 and (Motors.fuel(self, player.car) <= 0.0 or Motors.wrong(self, player.car) < 0.0 or player.car == my_car and G.s.car.get("broke", false)): o.append(["IT WON'T GO", "stranded", null, UI.CORAL])
 	elif rides.on: pass
 	elif not Settle.on.is_empty(): o = Settle.ctx(self)
 	elif inside:

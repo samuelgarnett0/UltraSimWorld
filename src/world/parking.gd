@@ -40,6 +40,7 @@ class Stood extends StaticBody3D:
 func setup(world: World) -> void:
 	w = world; var r := RandomNumberGenerator.new(); r.seed = 60607
 	for p in w.town.backs.parks: add(p[0], p[1], p[2] if p.size() > 2 else KINDS[r.randi() % KINDS.size()], p[3] if p.size() > 3 else PAINT[r.randi() % PAINT.size()])
+	for q in JSON.parse_string(FileAccess.get_file_as_string("res://assets/land/parks.json")): if q[4]: add(Vector3(q[0], Town.height(q[0], q[1]), q[1]), Vector3(q[2], 0, q[3]), KINDS[r.randi() % KINDS.size()], PAINT[r.randi() % PAINT.size()])
 	_kerbs(r)
 func add(p: Vector3, f: Vector3, kind: String, paint: String) -> void:
 	if not Buses.bay_clear(w.town, p): return

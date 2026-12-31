@@ -114,6 +114,7 @@ func _do(act: String, d) -> void:
 		"lotcar": await Dealers.look(w, d)
 		"swapcar": await Dealers.swap(w)
 		"workshop": await Motors.workshop(w)
+		"plug": await Motors.plug(w)
 		"petrol": await Motors.fill(w)
 		"stranded": await Motors.stranded(w)
 		"biz": await biz(a)

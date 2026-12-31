@@ -92,6 +92,23 @@ def big(n, s, a, w, d, h, name='', i=0, **o):
             j = int(np.clip(a + da * sg, 0, .999) * N); back = o.get('back', 0)
             if put('big', P[j] - O[j] * back, O[j], w, r['n'], dict(d=d, h=h, name=name, **{k: v for k, v in o.items() if k != 'back'}), d=d): return
     print('no room for', name or n)
+fuels = []; parks = []
+def fuel_at(p, o, name, x=0.): b = -o; s = np.array([-b[1], b[0]]) * -1; p = p + s * x; fuels.append(dict(x=round(p[0], 2), z=round(p[1], 2), ox=round(o[0], 4), oz=round(o[1], 4), nm=name, w=30, d=25))
+def fuel(n, s, a, name, i=0): # a filling station with its side to the street
+    r = road(n, i); P, O = side(r, s); N = len(P)
+    for da in np.arange(0, .6, .01):
+        for sg in (1, -1):
+            j = int(np.clip(a + da * sg, .02, .98) * N); A = corners(P[j], O[j], -15, 15, .0, 25)
+            if land(A, .6) and not taken(A): keep(A); fuel_at(P[j], O[j], name); return
+    print('no room for', name)
+def carpark(p, o, x0, n, z, turn=0): # bays in a row, noses in
+    b = -o; s = np.array([-b[1], b[0]]) * -1
+    for i in range(n): q = p + s * (x0 + i * 2.7) + b * z; f = b if not turn else o; parks.append([round(q[0], 2), round(q[1], 2), round(f[0], 4), round(f[1], 4), int(rng.random() < .62)])
+for sx, sz, sox, soz in L['services']: # fuel at one end, then the shops, then somewhere to sleep
+    p = np.array([sx, sz]); o = np.array([sox, soz]); b = -o; s = np.array([-b[1], b[0]]) * -1; keep(corners(p, o, -60, 60, -4, 66)); fuel_at(p, o, 'Fleece Down Fuel', -36); x = -14
+    for id_ in ['cafe', 'news', 'arcade']: w = info[id_]['w']; q = p + s * (x + w / 2) + b * 38; shops.append(dict(k='shop', x=round(q[0], 2), z=round(q[1], 2), ox=round(o[0], 4), oz=round(o[1], 4), w=round(w, 2), st='Fleece Down Services', y=0, id=id_)); x += w
+    q = p + s * (x + 20) + b * 38; homes.append(dict(k='big', x=round(q[0], 2), z=round(q[1], 2), ox=round(o[0], 4), oz=round(o[1], 4), w=34, st='Fleece Down Services', y=0, d=13, h=6.6, name='The Dozy Lodge', col='e6dcc6', style=1, side=8, scol='2a3560', roof='gable', rh=2.4, rs=9, sy=5.4)); fuels[-1]['lot'] = 1
+    carpark(p, o, -12, 22, 13); carpark(p, o, -12, 22, 22, 1)
 # ================================================================ who goes where
 # --- the city
 big('Westover Parade', 1, .55, 40, 26, 21, 'The Royal Dolphin Hotel', col='f3ead6', style=2, side=2, scol='7a2f3c', sy=4.6, back=6)
@@ -118,6 +135,8 @@ for (n, x, hl), (w, d, h, col, st, sd) in zip(L['stations'], [(17, 6.5, 4.2, 'b7
     f = ln['f']; i = int(np.abs(f[:, 0] - x).argmin()); u = f[i + 1] - f[i]; u /= np.hypot(*u); s = np.array([-u[1], u[0]]) * (1 if n == 'Little Fleece' else -1); s = s if n != 'Little Fleece' or s[1] > 0 else -s
     if n != 'Little Fleece': s = s if s[1] < 0 else -s
     p = f[i] + s * (8.4 + d) - u * (6 if n == 'Little Fleece' else 4); homes.append(dict(k='big', x=round(p[0], 2), z=round(p[1], 2), ox=round(s[0], 4), oz=round(s[1], 4), w=w, st='Station Approach', y=0, d=d, h=h, name=n, col=col, style=st, side=sd, roof='gable', rh=2.6, rs=9, scol='15151f', sz=.8, sy=3.6, stn=1)); keep(corners(p, s, -w / 2, w / 2, 0, d)); keep(corners(p + s * 26, s, -w / 2 - 3, w / 2 + 3, 0, 26)); keep(corners(f[i] + s * 13, s, -hl, hl, 0, 26))
+fuel('Poole Road', 1, .36, 'Saltway Fuel, Poole Road'); fuel('Charminster Avenue', 1, .55, 'Pegasus Fuels'); fuel('Quay Road', -1, .72, 'Harbourside Fuel'); fuel('East Overcliff', -1, .8, 'Overcliff Garage')
+fuel('Dorchester Road', 1, .18, 'Fleece Bridge Garage'); fuel('Goldcroft', -1, .3, 'Glovers Garage')
 row('Old Priory Road', 1, .13, ['bank', 'clothes', 'shoes', 'phones', 'chemist', 'cafe', 'books', 'optician', 'toys', 'bakery', 'travel', 'cards', 'jobs'])
 row('Old Priory Road', -1, .17, ['music', 'hair', 'super', 'tech', 'charity', 'pizza', 'barber', 'sweets', 'antiques', 'estate', 'vape'])
 row('Westover Parade', -1, .52, ['club', 'pub', 'arcade', 'icecream', 'chippy', 'gallery', 'surf'])
@@ -206,6 +225,7 @@ for n, x, hl in L['stations']: # canopies, lamps and benches on the platforms, b
         c_, u, sd, y = at(-3); bit('r:plat1' if s < 0 else 'r:plat2', c_ + sd * s * 6.6, face(u), 1, y); c_, u, sd, y = at(8); bit('r:vending', c_ + sd * s * 7.8, face(-sd * s), 1, y)
         c_, u, sd, y = at(3 if not big else 14); bit('r:clockpost', c_ + sd * s * 5.4, face(u), 1, y)
 c_, u, sd, y = at(-50); bit('r:signalbox', c_ + sd * 9, face(-sd), 1); bit('r:buffer', f[-1] - u * 0 + sd * 1.75, face(-u), 1, p3[-1, 1] - .3); bit('r:buffer', f[-1] - sd * 1.75, face(-u), 1, p3[-1, 1] - .3)
+json.dump(fuels, open('tools/land/fuels.json', 'w'), separators=(',', ':')); json.dump(parks, open('assets/land/parks.json', 'w'), separators=(',', ':'))
 json.dump(bits, open('tools/land/bits.json', 'w'), separators=(',', ':')); print('bits', len(bits), Counter(b[0] for b in bits) if 'Counter' in globals() else '')
 def post(n, end, back):
     b2 = n.endswith(' back'); r = [q for q in R if q['n'] == n.replace(' back', '') and q['k'] != 'r'][1 if b2 else 0]; f = r['f']; L_ = len(f); i = L_ - 1 - back if end else back; i = int(np.clip(i, 3, L_ - 4)); d = f[i + 1] - f[i]; d = d / np.hypot(*d); d = d if end else -d
@@ -226,3 +246,26 @@ if len(sys.argv) > 1:
     for h in homes + shops:
         z0, dd, _ = DIM[h['k']]; dd = h.get('d', dd); d.polygon(f(corners(np.array([h['x'], h['z']]), np.array([h['ox'], h['oz']]), -h['w'] / 2, h['w'] / 2, z0, z0 + dd)), fill=C[h['k']], outline=(40, 40, 50))
     big_.crop((2950, 1000, 4560, 2050)).save(sys.argv[2], quality=88); big_.crop((820, 500, 1700, 1340)).save(sys.argv[2].replace('.jpg', '_g.jpg'), quality=88)
+
+# ================================================================ the printed map of it, and how tall everything on it is
+from PIL import Image, ImageDraw
+MW, MH, K = 3520, 1768, .8; q2 = 2; X9, Z9 = X0, Z0 # pictures cover x0..x0+4400, z0..z0+2210
+hx = lambda s: tuple(int(s[i:i + 2], 16) for i in (0, 2, 4)); MP = np.array([hx(c) for c in ['c9d6bf', 'cbd8c0', 'c6d3bb', 'ccd8c2', 'dad8bc', 'dedcb8', 'd3ccbd', 'd8d4bf', 'afc6a6', 'cdcbb4', 'c9cfca', 'f0e2b7', 'dcdcd4', 'c8d4be', 'c8d4be', 'c8d4be']], float)
+nr = int(2210 / S) + 1; hh = H[:nr]; gy, gx9 = np.gradient(hh, S); lit = np.clip(1 + (gx9 * .55 + gy * .35), .86, 1.1); im = MP[np.minimum(pal[:nr], 15)] * lit[..., None]; im = np.where((hh < 0)[..., None], np.array(hx('9ec3d6'), float), im); im = Image.fromarray(np.clip(im, 0, 255).astype(np.uint8)).resize((int(nx * S * K * q2), int(nr * S * K * q2)), Image.BICUBIC).crop((0, 0, MW * q2, MH * q2)); dr = ImageDraw.Draw(im)
+px = lambda a: [((x - X0) * K * q2, (z - Z0) * K * q2) for x, z in a]
+def lineof(a, w, c): p = px(a); dr.line(p, fill=c, width=max(1, int(w * K * q2)), joint='curve'); r_ = w * K; [dr.ellipse((x - r_, y - r_, x + r_, y + r_), fill=c) for x, y in p[::3] + p[-1:]]
+for r in L['rivers']: lineof(np.array(r['p']).reshape(-1, 3)[:, [0, 2]], 7, hx('9ec3d6'))
+for c, r in PARKS: dr.ellipse((*px([(c[0] - r[0], c[1] - r[1])])[0], *px([(c[0] + r[0], c[1] + r[1])])[0]), fill=hx('bcd3b4'))
+order_ = 'pwctbsram'; col_ = dict(p='e6dcc6', w='e6dcc6', d='e6dcc6', c='f3f1ea', b='ffffff', s='ffffff', r='ffffff', a='ffffff', m='7ea6dc')
+def boxes(im_, tall):
+    d_ = ImageDraw.Draw(im_); hs = dict(terr=8.2, semi=7.6, geo=12, cott=5.6, villa=8.5, shop=8.5)
+    for q in homes + shops:
+        p = np.array([q['x'], q['z']]); o = np.array([q['ox'], q['oz']]); z0, dd, _ = DIM[q['k']]; dd = q.get('d', dd); A = corners(p, o, -q['w'] / 2, q['w'] / 2, z0, z0 + dd); d_.polygon(px(A), fill=tall(q.get('h', hs.get(q['k'], 8))) if tall else hx('aab0b5'))
+for k in 'dpwctbsram':
+    for r in sorted([r for r in R if r['k'] == k], key=lambda r: r['n']):
+        a = np.array(r['p']).reshape(-1, 3)[:, [0, 2]]
+        if k == 't': lineof(a, 3.2, hx('6d7780')); [dr.line(px([f_ - n_ * 3, f_ + n_ * 3]), fill=hx('6d7780'), width=3) for f_, n_ in ((r['f'][i], np.array([-(r['f'][i + 1] - r['f'][i])[1], (r['f'][i + 1] - r['f'][i])[0]])) for i in range(4, len(r['f']) - 2, 22))]; continue
+        if k in 'bcam': lineof(a, dict(c=8, b=11.5, a=13.5, m=13).get(k), hx('a9b4b4') if k != 'm' else hx('5d86bf'))
+        lineof(a, dict(p=3.5, w=7, d=10, c=5.6, b=8.6, s=8.6, r=10, a=10.4, m=10)[k], hx(col_[k]))
+boxes(im, None); im.resize((MW, MH), Image.LANCZOS).quantize(200, dither=Image.NONE).save('assets/land/map.png', optimize=True)
+ta = Image.new('L', (MW * q2, MH * q2), 0); boxes(ta, lambda h_: int(min(max(h_, 3), 23) / 32 * 255)); ta.resize((MW // 2, MH // 2), Image.BOX).save('assets/land/tall.png', optimize=True); print('map', os.path.getsize('assets/land/map.png') // 1024, 'kB')

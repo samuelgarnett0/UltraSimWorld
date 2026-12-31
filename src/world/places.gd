@@ -118,7 +118,7 @@ func diy(rc: Rect2) -> void:
 	B.bays(area(Q.position.x, Q.position.y, Q.end.x, Q.end.y), true, .66); var ex := rc.end.x - .15; var z0 := rc.position.y + .2; var z1 := rc.end.y - .2
 	B.run(Vector3(ex, 0, z0), Vector3(ex, 0, z1), "b:hedge", 1.1, [[-118.7 - z0, 7.6], [-68.7 - z0, 7.6], [-94.0 - z0, 2.0]]); B.run(Vector3(x0 + 5.0, 0, z0), Vector3(ex, 0, z0), "b:ironrail", 1.2, [[7.0, 1.5]]); B.run(Vector3(x0 + 5.0, 0, z1), Vector3(ex, 0, z1), "b:ironrail", 1.2, [[7.0, 1.5]])
 	for i in 2: u("r:trolleybay", Vector3(Q.position.x + 8.3, 0, z - 13.0 + i * 27.0), Vector3.RIGHT if false else Vector3.FORWARD, Vector3(2.4, 2.0, 4.6), 5.0)
-	for i in 4: u("r:evc", Vector3(rc.end.x - .8, 0, rc.position.y + 24.4 + i * 2.7), Vector3.LEFT, Vector3(.4, 1.5, .4), .8)
+	for i in 4: T.chargers.append(Vector3(rc.end.x - .8, 0, rc.position.y + 24.4 + i * 2.7)); u("r:evc", Vector3(rc.end.x - .8, 0, rc.position.y + 24.4 + i * 2.7), Vector3.LEFT, Vector3(.4, 1.5, .4), .8)
 	u("r:bank", Vector3(x0 + 6.4, 0, rc.end.y - 1.6), Vector3.FORWARD, Vector3(5.6, 1.5, 1.2), 6.4); u("r:truck_c", Vector3(x0 + 2.0, 0, rc.end.y - 12.0), Vector3.RIGHT, Vector3(5.6, 2.8, 2.1), 6.6); who(Vector3(x0 + 4.2, 0, rc.end.y - 12.4), Vector3.LEFT, "use"); who(Vector3(x0 + 5.0, 0, rc.end.y - 11.0), Vector3.LEFT, "phone")
 	# along the shop front
 	u("s:trolleys", Vector3(x0 + .2, 0, z + 6.0), Vector3.RIGHT, Vector3(1.0, 1.0, 2.6), 3.0)
@@ -184,6 +184,7 @@ func fuel(rc: Rect2) -> void:
 	var F := fuel_lot(rc); B.keep.append(F); B.ground(F, .02, 9, "a9a69e"); var z := F.get_center().y; var x := F.position.x + 11.0
 	B.put("b:fuelroof", Vector3(x, 0, z), Vector3.LEFT); for s: float in [-1.0, 1.0]: for q: float in [-1.0, 1.0]: B.solid(Vector3(x + q * 1.5, 0, z + s * 3.4), Vector3(.4, 4.0, .4))
 	for q: float in [-1.0, 1.0]: u("b:fuelpump", Vector3(x + q * 1.5, 0, z), Vector3.LEFT, Vector3(3.2, 1.8, .9), 3.6); T.pumps.append(Vector3(x + q * 1.5, 0, z))
+	for i in 3: var v := Vector3(F.end.x - 9.0 + i * 3.0, 0, F.position.y + 1.0); T.chargers.append(v); u("r:evc", v, Vector3.BACK, Vector3(.4, 1.5, .4), .8)
 	u("b:fuelshop", Vector3(F.end.x - 5.6, 0, z), Vector3.LEFT); B.solid(Vector3(F.end.x - 3.2, 0, z), Vector3(9, 3.4, 4.8), Vector3.LEFT); u("b:fuelpole", Vector3(F.position.x + 4.2, 0, F.end.y - 1.6), Vector3.BACK, Vector3(1.9, 2, .7), 2.4)
 	var gl: MK = T.c(Vector3(x, 0, z)).l; for q: Vector3 in [Vector3(x, .06, z), Vector3(F.end.x - 7.4, .05, z)]: # lit like a stage all night
 		var r := 8.6 if q.x == x else 4.6; gl.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("cfe6f4").darkened(.05))

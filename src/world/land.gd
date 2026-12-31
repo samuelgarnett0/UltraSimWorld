@@ -110,7 +110,10 @@ func _homes(T: Town) -> void: # everybody else is on the books from the start, w
 	var d := _packed(); var off: int = T.buildings.size() - int(d.n0); if off != 0: push_warning("the county was built for %d buildings in town and there are %d: run tools/land/raise.tscn again" % [d.n0, T.buildings.size()])
 	for b: Dictionary in d.homes: var q := b.duplicate(); q.id = int(b.id) + off; T.buildings.append(q)
 	T.lamps.append_array(d.lamps)
+	for q in d.get("fuels", []):
+		T.pumps.append_array(q.pumps); T.chargers.append_array(q.ev); var n := T.places.keys().filter(func(k): return str(k).begins_with("fuel")).size(); TownMap.KIND["fuel%d" % n] = "car"; T.places["fuel%d" % n] = {name = q.nm, pos = q.at, out = q.out, kind = "fuel", b = -1}; T.shops.append({k = "forecourt", n = n, uid = "forecourt#%d" % n, name = q.nm + " shop", pos = q.door, out = q.out, b = -1})
 	for s in d.signs: var l := Label3D.new(); l.text = s[0]; l.font = UI.F_TITLE; l.font_size = 64; l.outline_size = 0; l.modulate = s[3]; l.pixel_size = s[2]; l.transform = s[1]; l.double_sided = false; l.visibility_range_end = 130.0; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; l.shaded = false; T.signs.add_child(l)
+	for i in halts.size(): var h: Dictionary = halts[i]; var s: Vector3 = line.s[h.i0 + 8] * (1.0 if i == 0 else -1.0); var b: Vector3 = h.p + s * 30.0; b.y = height(b.x, b.z); TownMap.KIND["halt%d" % i] = "bus"; T.places["halt%d" % i] = {name = h.nm + (" station" if i == 0 else ""), pos = b, out = s, kind = "halt", b = -1}
 	var box := BoxMesh.new(); box.size = Vector3.ONE; box.material = Mats.named("county_box"); var by := {}
 	for b in d.homes: by.get_or_add(Vector2i(floori(b.pos.x / 800.0), floori(b.pos.z / 800.0)), []).append(b)
 	for k in by:
@@ -173,6 +176,12 @@ func link(T: Town) -> void:
 				var n := R.size() - 1; var into: int = R[(b + 1) % n]; var from: int = R[(b - 1 + n) % n]
 				if o.k == "m": way.call(me if e else R[b], R[b] if e else me, true)
 				else: way.call(me, into, true); way.call(from, me, true)
+	for o in roads: # slip roads: off the motorway at one end and on again at the other
+		if o.k != "b" or o.way != 1: continue
+		for e in 2:
+			var me: int = o.l[-1] if e else o.l[0]; var b := -1
+			for m in roads: if m.k == "m": for i in m.l: if T.nodes[i].distance_to(T.nodes[me]) < 2.5: b = i
+			if b >= 0: way.call(me if e else b, b if e else me, true)
 	for o in roads: if o.open and o.b != Vector2.ZERO and not rounds.any(func(c): return absf(c.x - o.b.x) < 1.5 and absf(c.z - o.b.y) < 1.5): # past the barrier they turn and come back
 		for q in roads: if q != o and q.open and q.l[0] != o.l[0] and T.nodes[q.l[0]].distance_to(T.nodes[o.l[-1]]) < 40.0: way.call(o.l[-1], q.l[0], true)
 	var last := 0; for i in n0: if T.nodes[i].distance_squared_to(Vector3(-300, 11, EDGE)) < T.nodes[last].distance_squared_to(Vector3(-300, 11, EDGE)): last = i

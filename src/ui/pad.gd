@@ -248,7 +248,6 @@ func _goal() -> void: ## gold diamond over the goal, cyan pin over your own mark
 func _mark3(w: Node, wp: Vector3, gold: bool, lead: bool) -> void:
 	var me: Vector3 = w.outside_pos(); var d := me.distance_to(wp); if d < 14.0: return
 	var at3 := wp + Vector3(0, 2.6 + minf(d * .02, 2.0), 0); var l: Vector3 = w.cam.global_transform.affine_inverse() * at3; var p: Vector2 = w.cam.unproject_position(at3) * (size / Vector2(w.get_viewport().get_visible_rect().size)); var m := 74.0 + UI.margin(); var box := Rect2(m, 200, size.x - m * 2, size.y - 500)
-	if not lead and (l.z > -.5 or not box.has_point(p)): return
 	if l.z > -.5: p = Vector2(size.x - m if l.x > 0 else m, size.y * .5)
 	p = p.clamp(box.position, box.end); var r := (8.5 + sin(t * 3.0) * .8) * (1.0 if lead else .8)
 	if gold: Gps.diamond(self, p, r)

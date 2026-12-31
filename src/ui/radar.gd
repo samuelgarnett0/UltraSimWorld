@@ -6,12 +6,14 @@ const W := 268.0; const H := 172.0; const TOP := 20.0; const TILT := .80; const 
 const ZOOM := [.74, 1.30, .42]; const TALL := 32.0; const HP := 1792
 static var tall: ImageTexture
 const CODE := """shader_type canvas_item; render_mode unshaded;
-uniform sampler2D map : filter_linear, repeat_disable; uniform sampler2D tall : filter_linear, repeat_disable;
+uniform sampler2D map : filter_linear, repeat_disable; uniform sampler2D tall : filter_linear, repeat_disable; uniform sampler2D map2 : filter_linear, repeat_disable; uniform sampler2D tall2 : filter_linear, repeat_disable;
 uniform vec2 at; uniform vec2 turn; uniform vec2 hub; uniform float k = .6; uniform float back = 236.0; uniform float tilt = .8; uniform float span = 1500.0; uniform float alpha = 1.0; uniform vec3 far_col : source_color;
 varying vec2 p;
 void vertex() { p = VERTEX; }
 vec2 uv(vec2 q) { return at + vec2(turn.x * q.x - turn.y * q.y, turn.y * q.x + turn.x * q.y) / span; }
-float hgt(vec2 q) { return texture(tall, uv(q)).r * 32.0; }
+const float SEAM = 0.0111111; // where the town's sheet stops and the county's carries on
+vec2 up(vec2 u) { return (u * 1800.0 + vec2(-780.0 + 1000.0, -620.0 + 2800.0)) / vec2(4400.0, 2210.0); }
+float hgt(vec2 q) { vec2 u = uv(q); return (u.y < SEAM ? textureLod(tall2, up(u), 0.0).r : textureLod(tall, u, 0.0).r) * 32.0; }
 void fragment() {
 	float s = sin(tilt); float c = cos(tilt); vec2 e = (hub - p) / back; float D = back / k;
 	vec3 dir = vec3(-e.x, c + e.y * s, -s + e.y * c); vec3 eye = vec3(0.0, -c * D, s * D);
@@ -24,16 +26,16 @@ void fragment() {
 		float gx = hgt(g + vec2(1.2, 0.0)) - hgt(g - vec2(1.2, 0.0)); float gy = hgt(g + vec2(0.0, 1.2)) - hgt(g - vec2(0.0, 1.2)); float side = clamp(gx / (abs(gx) + abs(gy) + .01), -1.0, 1.0);
 		vec3 wall = mix(vec3(.20, .29, .41), vec3(.38, .48, .60), .5 + .5 * side) * mix(.72, 1.0, clamp(q.z / 7.0, 0.0, 1.0));
 		col = mix(wall, vec3(.90, .94, .97) + .03 * clamp((h - 8.0) / 12.0, 0.0, 1.0), roof);
-	} else { vec2 g = vec2(q.x, -q.y); col = texture(map, uv(g)).rgb; float sh = hgt(g + vec2(-3.0, 1.6)); col *= sh > 2.5 ? .74 : .95; }
+	} else { vec2 g = vec2(q.x, -q.y); vec2 u = uv(g); col = u.y < SEAM ? textureLod(map2, up(u), 0.0).rgb : textureLod(map, u, 0.0).rgb; float sh = hgt(g + vec2(-3.0, 1.6)); col *= sh > 2.5 ? .74 : .95; }
 	float d = length(q.xy) * k; col = mix(col, far_col, smoothstep(170.0, 400.0, d) * .9); COLOR = vec4(col, alpha * COLOR.a);
 }"""
 ## The brick's version of it: a green screen, square dots, north at the top. Buildings, water, the way there, and that is your lot.
 const OLD := """shader_type canvas_item; render_mode unshaded;
-uniform sampler2D map : filter_linear, repeat_disable; uniform sampler2D tall : filter_nearest, repeat_disable; uniform vec2 at; uniform vec2 box; uniform float cell = 4.0; uniform float k = .74; uniform float span = 1500.0; uniform vec3 lit : source_color; uniform vec3 dark : source_color;
+uniform sampler2D map : filter_linear, repeat_disable; uniform sampler2D tall : filter_nearest, repeat_disable; uniform sampler2D map2 : filter_linear, repeat_disable; uniform sampler2D tall2 : filter_nearest, repeat_disable; uniform vec2 at; uniform vec2 box; uniform float cell = 4.0; uniform float k = .74; uniform float span = 1500.0; uniform vec3 lit : source_color; uniform vec3 dark : source_color;
 varying vec2 p;
 void vertex() { p = VERTEX; }
 void fragment() {
-	vec2 c = floor((p - box * .5) / cell); vec2 step_ = vec2(cell / k / span); vec2 u = (floor(at / step_) + c + .5) * step_; vec3 m = texture(map, u).rgb; float on = step(.09, texture(tall, u).r);
+	vec2 c = floor((p - box * .5) / cell); vec2 step_ = vec2(cell / k / span); vec2 u = (floor(at / step_) + c + .5) * step_; vec2 u2 = (u * 1800.0 + vec2(220.0, 2180.0)) / vec2(4400.0, 2210.0); bool far = u.y < .0111111; vec3 m = far ? textureLod(map2, u2, 0.0).rgb : textureLod(map, u, 0.0).rgb; float on = step(.09, far ? textureLod(tall2, u2, 0.0).r : textureLod(tall, u, 0.0).r); if (far && m.b > m.r + .25 && m.b > m.g + .1) on = max(on, step(.5, mod(floor(p.x / 4.0), 2.0)));
 	if (m.b > m.r + .10 && m.b > m.g + .015) { vec2 g = floor(at / step_) + c; on = max(on, step(mod(g.x + 2.0 * mod(g.y, 2.0), 4.0), .5) * (1.0 - step(.5, mod(g.y, 2.0)) * .0)); }
 	vec2 f = fract((p - box * .5) / cell); float gap = step(.16, f.x) * step(.16, f.y); COLOR = vec4(mix(lit, dark, on * mix(.55, 1.0, gap)) * mix(.95, 1.0, gap), COLOR.a);
 }"""
@@ -70,8 +72,10 @@ func _marks_old(w: World) -> void:
 		for c in w.pcars + w.cops: if c.visible: var v := _old_at(c.global_position); if b.has_point(v): _bits(o, v, ["ooooo", "o#o#o", "oo#oo", "o#o#o", "ooooo"])
 	var home: Dictionary = w.town.places.get("flat", {}); if not home.is_empty(): var v := _old_at(home.pos); if b.grow(-10).has_point(v): _bits(o, v, ["...o...", "..o#o..", ".o###o.", "o#####o", "o##o##o", "o##o##o", "ooooooo"])
 	for p: Vector3 in Guide.pounds(w): _bits(o, _old_rim(p), ["ooooooo", "oo###oo", "oo#oooo", "o####oo", "oo#oooo", "o#####o", "ooooooo"])
-	var gm := w.goal_mark(); if gm != Vector3.INF and fmod(t, 1.0) < .68: _bits(o, _old_rim(gm), ["ooooooo", "o#####o", "o#ooo#o", "o#o#o#o", "o#ooo#o", "o#####o", "ooooooo"])
-	var wp := w.own_mark(); if wp != Vector3.INF and fmod(t + .5, 1.0) < .68: _bits(o, _old_rim(wp), ["ooooooo", "o#ooo#o", "oo#o#oo", "ooo#ooo", "oo#o#oo", "o#ooo#o", "ooooooo"])
+	for e in w.owned(): var v := _old_at(e[0]); if b.grow(-10).has_point(v): _bits(o, v, ["ooooooo", "oo###oo", "o#ooo#o", "o#####o", "o##o##o", "ooooooo"] if e[1] == "car" else ["ooooooo", "ooo#o#o", "oo###oo", "o#o#o#o", "o#ooo#o", "ooooooo"])
+	var gm := w.goal_mark(); if not w.to_goal(): gm = Vector3.INF # one square looks much like another on this screen, so only the one being followed
+	if gm != Vector3.INF and fmod(t, 1.0) < .68: _bits(o, _old_rim(gm), ["ooooooo", "o#####o", "o#ooo#o", "o#o#o#o", "o#ooo#o", "o#####o", "ooooooo"])
+	var wp := w.own_mark(); if gm == Vector3.INF and wp != Vector3.INF and fmod(t + .5, 1.0) < .68: _bits(o, _old_rim(wp), ["ooooooo", "o#ooo#o", "oo#o#oo", "ooo#ooo", "oo#o#oo", "o#ooo#o", "ooooooo"])
 	var dir := posmod(roundi(-w.player_yaw() / (PI * .5)), 4); var rows: Array = ARROW # up, right, down, left
 	for i in dir:
 		var nx := []
@@ -117,7 +121,7 @@ func rim(p: Vector3) -> Vector2:
 func tend(w: World, e: float, mode: String, d: float) -> void:
 	visible = e > .01; if not visible or w == null or not w.live: return
 	if not TownMap.tex: TownMap.make(w.town)
-	_style(); make(w.town); if mat.get_shader_parameter("map") != TownMap.tex: mat.set_shader_parameter("map", TownMap.tex); mat.set_shader_parameter("tall", tall)
+	_style(); make(w.town); if mat.get_shader_parameter("map") != TownMap.tex: mat.set_shader_parameter("map", TownMap.tex); mat.set_shader_parameter("tall", tall); for q: ShaderMaterial in [mat, mat2]: q.set_shader_parameter("map2", TownMap.county()); q.set_shader_parameter("tall2", load("res://assets/land/tall.png"))
 	position = Vector2(UI.margin() - 4 - (1.0 - e) * (W + 80.0), TOP); var want: float = ZOOM[int(G.settings.get("mapz", 0)) % 3] * (1.0 if mode == "foot" else .72); k = lerpf(k, want, 1.0 - exp(-7.0 * d)); yaw = w.cam_yaw; me = w.outside_pos()
 	if old: mat2.set_shader_parameter("map", TownMap.tex); mat2.set_shader_parameter("tall", tall); mat2.set_shader_parameter("at", TownMap.uv(me)); k = [.80, 1.33, .50][int(G.settings.get("mapz", 0)) % 3] * (1.0 if mode == "foot" else .75); mat2.set_shader_parameter("k", k); yaw = 0.0; over.queue_redraw(); return
 	mat.set_shader_parameter("at", TownMap.uv(me)); mat.set_shader_parameter("turn", Vector2(cos(-yaw), sin(-yaw))); mat.set_shader_parameter("k", k); over.queue_redraw()
@@ -152,6 +156,7 @@ func _marks() -> void:
 	for e in Motors.keys(): var q := on(Vector3(e.x, 0, e.z)); if has(q, 9.0): var v := Vector2(q.x, q.y); o.draw_circle(v, 9.4, Color.WHITE, true, -1, true); o.draw_circle(v, 8.0, Color("20507a"), true, -1, true); Icons.put(o, "key", v, 5.6)
 	for p: Vector3 in Guide.pounds(w):
 		var q := on(p); var v := Vector2(q.x, q.y) if has(q, 9.0) else rim(p); Guide.pound(o, v, 8.0)
+	for e in w.owned(): var q := on(e[0]); if has(q, 8.0): TownMap.ride(o, e[1], Vector2(q.x, q.y), 7.6)
 	for c: Vector3 in w.tales.calls(): var q := on(c); if has(q, 7.0): Gps.diamond(o, Vector2(q.x, q.y), 5.2, Color("bfeaf2")) # somebody wants a word
 	var gm := w.goal_mark(); if gm != Vector3.INF: Gps.diamond(o, rim(gm), 6.6)
 	var wp := w.own_mark(); if wp != Vector3.INF: TownMap.pin(o, rim(wp), 7.0, UI.INK, UI.ACID)

@@ -235,6 +235,7 @@ func _raise() -> void:
 	for i in lamps.size(): lamps[i] = up.call(lamps[i])
 	for i in trees.size(): trees[i] = up.call(trees[i])
 	for i in pumps.size(): pumps[i] = up.call(pumps[i])
+	for i in chargers.size(): chargers[i] = up.call(chargers[i])
 	for l in [stops, backs.spots, backs.parks]: for q in l: var p: Vector3 = q[0]; q[0] = up.call(p); if q[1] is Vector3: q[1] = way.call(p, q[1])
 	for q in racks: q[0] = up.call(q[0])
 	for i in backs.cats.size(): backs.cats[i] = up.call(backs.cats[i])
@@ -1146,7 +1147,7 @@ func _park(rc: Rect2) -> void:
 	places["park"] = {name = "Greenhill Park", pos = p + Vector3(0, 0, 9), out = Vector3(0, 0, 1), kind = "park", b = -1}
 	for q in 60: var g2 := p + Vector3(r2.randf_range(-40, 40), 0, r2.randf_range(-40, 40)); kit.put("tuft" if q % 5 or g2.x < p.x else "shrub", Transform3D(Basis(Vector3.UP, r2.randf() * TAU), g2), Color.WHITE, r2.randf()) if absf(g2.x - p.x) > 3 and absf(g2.z - p.z) > 3 and Vector2(g2.x - p.x, g2.z - p.z).length() > 9.5 and Vector2((g2.x - p.x + 22) / 22, (g2.z - p.z - 22) / 18).length() > 1.0 else null
 	for q in 4: _prop("bin_", p + Vector3([-3, 3, -3, 3][q], 0, [-12, -12, 12, 12][q]), Vector3(0, 0, 1), .25)
-var park_rc := Rect2(); var pumps := []
+var park_rc := Rect2(); var pumps := []; var chargers := []
 
 func _gull_court(pos: Vector3) -> void:
 	# deck-access council block; the player's flat is 2B on the first deck

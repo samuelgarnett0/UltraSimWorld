@@ -40,7 +40,7 @@ func _ready() -> void:
 	fog = ColorRect.new(); fog.set_anchors_preset(Control.PRESET_FULL_RECT); fog.mouse_filter = Control.MOUSE_FILTER_IGNORE; var sm := ShaderMaterial.new(); sm.shader = Mats.shader("fogmap"); fog.material = sm; add_child(fog)
 	over_ui = Control.new(); over_ui.set_anchors_preset(Control.PRESET_FULL_RECT); over_ui.mouse_filter = Control.MOUSE_FILTER_IGNORE; over_ui.draw.connect(_paint); add_child(over_ui)
 	for i in 2:
-		var b := UI.Btn.new(["WEYMOUTH", "UNITED KINGDOM"][i]); b.big = 23; b.pressed.connect(func(): Au.play("tick"); _level(i)); add_child(b); tabs.append(b)
+		var b := UI.Btn.new(["AROUND HERE", "UNITED KINGDOM"][i]); b.big = 23; b.pressed.connect(func(): Au.play("tick"); _level(i)); add_child(b); tabs.append(b)
 	find = UI.Btn.new("FIND A PLACE"); find.big = 22; find.pressed.connect(_find); add_child(find)
 	go = UI.Btn.new("SET MARKER"); go.big = 22; go.col = UI.ACID; go.visible = false; go.pressed.connect(_mark); add_child(go)
 	UI._back(self, func(): done.emit()); _sheet(); _count()
@@ -52,7 +52,8 @@ func _level(i: int) -> void:
 	else: k[TOWN] = .45; kw[TOWN] = 1.7; var p := w.outside_pos(); c[TOWN] = Vector2(p.x, p.z); cw[TOWN] = c[TOWN]
 	_sheet(); _count()
 func _sheet() -> void:
-	var m: ShaderMaterial = fog.material; m.set_shader_parameter("sheet", TownMap.tex if lv == TOWN else Nation.tex); m.set_shader_parameter("seen", TownMap.seen_tx if lv == TOWN else Nation.seen())
+	var m: ShaderMaterial = fog.material; m.set_shader_parameter("sheet", TownMap.tex if lv == TOWN else Nation.tex); m.set_shader_parameter("seen", TownMap.seen_tx if lv == TOWN else Nation.seen()); var a := TownMap.R; var b := TownMap.R2
+	m.set_shader_parameter("sheet2", TownMap.county()); m.set_shader_parameter("seen2", TownMap.seen2_tx); m.set_shader_parameter("two", Vector4(a.size.x / b.size.x, a.size.y / b.size.y, (a.position.x - b.position.x) / b.size.x, (a.position.y - b.position.y) / b.size.y) if lv == TOWN else Vector4.ZERO); m.set_shader_parameter("seam", (TownMap.SEAM - a.position.y) / a.size.y)
 func _count() -> void:
 	if lv == TOWN:
 		var n := 0; var all := 0
@@ -62,11 +63,11 @@ func _count() -> void:
 		var n := 0; for id in Nation.TOWNS: if Nation.been(id): n += 1
 		stat = "%d OF %d TOWNS AND CITIES FOUND" % [n, Nation.TOWNS.size()]
 
-func area() -> Rect2: return TownMap.R if lv == TOWN else Nation.KM
+func area() -> Rect2: return TownMap.ALL if lv == TOWN else Nation.KM
 func pt(v: Vector2) -> Vector2: return size * .5 + (v - c[lv]) * k[lv]
 func un(p: Vector2) -> Vector2: return c[lv] + (p - size * .5) / k[lv]
 func town_pt(p: Vector3) -> Vector2: return pt(Vector2(p.x, p.z))
-func _lim() -> Vector2: return Vector2(.62, 6.0) if lv == TOWN else Vector2(maxf(.5, size.y / Nation.KM.size.y * .92), 7.0)
+func _lim() -> Vector2: return Vector2(.24, 6.0) if lv == TOWN else Vector2(maxf(.5, size.y / Nation.KM.size.y * .92), 7.0)
 func _zoom(f: float, at: Vector2) -> void:
 	var l := _lim(); var o: float = kw[lv]; var n := clampf(o * f, l.x, l.y)
 	if lv == TOWN and o * f < l.x: over += 1.0 - f
@@ -199,6 +200,8 @@ func _paint_town() -> void:
 	for id in G.s.props: var b: Dictionary = tw.buildings[int(id)]; TownMap.icon(o, "home", town_pt(b.door), r * .85, Color.WHITE, UI.BLUE)
 	for id in ids: var p := town_pt(tw.places[id].pos); var q := r * (1.25 + .06 * sin(t * 5.0)) if id == sel else r; TownMap.icon(o, TownMap.KIND[id], p, q, Color.WHITE if id != sel else UI.INK, Color.BLACK if id != sel else UI.ACID)
 	for e in Motors.keys(): var p := town_pt(Vector3(e.x, 0, e.z)); o.draw_circle(p, r + 2.0, Color.WHITE, true, -1, true); o.draw_circle(p, r, Color("20507a"), true, -1, true); Icons.put(o, "key", p, r * .68); if k[TOWN] > 1.3: _name(p, str(e.nm).to_upper(), 14, r, used, false)
+	for e in w.owned(): var p := town_pt(e[0]); TownMap.ride(o, e[1], p, r * 1.05); if k[TOWN] > .9: _name(p, ("YOUR " + str(e[2])).to_upper(), 14, r, used, false)
+	if k[TOWN] < 1.5: for q in Land.places + [{n = "Weymouth", x = -40.0, z = -60.0}]: if TownMap.known(Vector3(q.x, 0, q.z)): _name(town_pt(Vector3(q.x, 0, q.z)), str(q.n).to_upper(), 22, -20, [], true, false, Color.WHITE)
 	for p3: Vector3 in Guide.pounds(w): Guide.pound(o, town_pt(p3) + Vector2(0, -r * 1.7), r * 1.1)
 	var pu := fmod(t * .8, 1.0); var gm := w.goal_mark(); var om := w.own_mark()
 	if gm != Vector3.INF: var p := town_pt(gm); o.draw_arc(p, 12 + pu * 22, 0, TAU, 36, Color(Gps.GOAL, 1.0 - pu), 3, true); Gps.diamond(o, p, 11.0 if sel != "#goal" else 13.5); _name(p, str(G.goal(G.s.track)[2]).to_upper(), 16, 14, used, true, false, Gps.GOAL)

@@ -74,10 +74,17 @@ static func mot_left() -> int: return 0 if G.s.car.is_empty() else int(G.s.car.g
 static var cough := 0.0; static var watch := 0.0
 ## Every frame at the wheel: burn some, wear some. False when it has nothing left to give
 static func run_(w: World, c: Car, dt: float) -> bool:
-	var m := absf(c.speed) * dt; var f := fuel(w, c); var was := f; f -= (m * (1.0 + .5 * smoothstep(12.0, 24.0, absf(c.speed))) + dt * .25) / TANK * Perk.w("dr_eco", .8) * float(LITRES.get(c.type, 50)) / 50.0; put_fuel(w, c, f)
-	if was > .15 and f <= .15: UI.pad.tip("Low on fuel. Saltway Fuel is by the DIY shop, open all hours", 7.0); Au.play("beep", .8, -8)
+	var m := absf(c.speed) * dt; var f := fuel(w, c); var was := f; f -= (m * (1.0 + .5 * smoothstep(12.0, 24.0, absf(c.speed))) + dt * .25) / (TANK if juice(c) != "electric" else TANK * .72) * Perk.w("dr_eco", .8) * float(LITRES.get(c.type, 50)) / 50.0; put_fuel(w, c, f)
+	if was > .15 and f <= .15: UI.pad.tip("Low on charge. %s is nearest" % near_name(w, true) if juice(c) == "electric" else "Low on %s. %s is nearest" % [juice(c), near_name(w)], 7.0); Au.play("beep", .8, -8)
+	var bad := wrong(w, c)
+	if bad != 0.0:
+		var now := bad - m; if bad > 0.0 and now <= 0.0: now = -1.0; Au.play("hiss", .5, -2); UI.toast("It judders, smokes and dies. That was the wrong fuel.", UI.CORAL)
+		if bad < 0.0: now = -1.0
+		if mine(w, c): G.s.car.wrong = now
+		else: c.set_meta("wrong", now)
+		if now < 0.0: return false
 	if f <= 0.0:
-		if was > 0.0: Au.play("hiss", .6, -4); UI.toast("It coughs twice and that's the last of the petrol.", UI.CORAL)
+		if was > 0.0: Au.play("hiss", .6, -4); UI.toast({petrol = "It coughs twice and that's the last of the petrol.", diesel = "It shudders to a stop. Not a drop of diesel left.", electric = "Nought percent. It rolls to a stop without a sound."}[juice(c)], UI.CORAL)
 		return false
 	if not mine(w, c): return true
 	var k0 := cond(w, c); G.s.car.m = float(G.s.car.get("m", 0.0)) + m * (1.6 if absf(c.speed) > 20.0 else 1.0) * Perk.w("re_car", .75); var k := cond(w, c)
@@ -93,24 +100,54 @@ static func run_(w: World, c: Car, dt: float) -> bool:
 static func _pulled(w: World) -> void:
 	var f := 100.0; await UI.talk("OFFICER", ["This car's MOT ran out %d days ago. It came up on the camera." % -mot_left(), "That's a hundred pounds. Kingfisher Motors can test it the same day."], {col = Color("3f7bff")}); var ok := G.can_pay(f); G.fine(f)
 	if not ok: G.s.record += .3
+static func near_name(w: World, ev := false) -> String: ## the closest place to fill up
+	var o := w.outside_pos(); var b := ""; var bd := 1e9
+	for k in w.town.places: if str(k).begins_with("fuel"): var d: float = w.town.places[k].pos.distance_squared_to(o); if d < bd: bd = d; b = w.town.places[k].name
+	return b
 ## Stood at a pump
 static func at_pump(w: World, c: Car) -> bool: return absf(c.speed) < 1.2 and w.town.pumps.any(func(p): return Vector2(p.x - c.global_position.x, p.z - c.global_position.z).length() < 4.4)
-static func fill_cost(w: World, c: Car) -> float: return snappedf((1.0 - fuel(w, c)) * float(LITRES.get(c.type, 50)) * 1.429, .01)
+## What it runs on. Fixed by the car itself, so the one you looked at in the street is the one you end up driving
+const PRICE := {petrol = 1.429, diesel = 1.519, electric = .79}
+static func juice(c: Node3D) -> String:
+	var ty := str(c.get("type")); var h := absi(hash([ty, str(c.get("col"))])) % 10
+	if ty in ["van", "pickup", "taxi", "camper", "ambulance"]: return "diesel" if h < 9 or ty == "camper" else "electric"
+	if ty in ["suv", "estate"]: return "diesel" if h < 6 else ("petrol" if h < 8 else "electric")
+	return "electric" if h < 2 and ty != "hatch" else ("diesel" if h == 9 and ty == "saloon" else "petrol")
+static func at_charger(w: World, c: Car) -> bool: return absf(c.speed) < 1.2 and w.town.chargers.any(func(p): return Vector2(p.x - c.global_position.x, p.z - c.global_position.z).length() < 4.6)
+static func size(c: Car) -> float: return float(LITRES.get(c.type, 50)) * (1.1 if juice(c) == "electric" else 1.0) ## litres, or units of electricity
+static func fill_cost(w: World, c: Car) -> float: return snappedf((1.0 - fuel(w, c)) * size(c) * PRICE[juice(c)], .01)
+static func plug(w: World) -> void:
+	var c := w.player.car
+	if juice(c) != "electric": await UI.note("Charging point", "It's got a filler cap, not a socket. This one's no use to you.", UI.TEAL); return
+	var all := fill_cost(w, c); if all < 1.0: UI.toast("It's full.", UI.MUTE); return
+	var q := lerpf(4.0, 34.0, 1.0 - fuel(w, c)); var part := maxf(0.0, .8 - fuel(w, c)) * size(c) * PRICE.electric
+	var i := await UI.menu("Rapid charger", [{t = "CHARGE TO FULL", sub = "%d minutes. The last bit always drags" % int(q * 1.6), right = G.gbp(all)}, {t = "CHARGE TO 80%", sub = "%d minutes" % int(q), right = G.gbp(part), off = part < 1.0}], {hue = UI.TEAL, sub = "79p a unit. It says %d%% on the dash" % int(fuel(w, c) * 100.0)}); if i < 0: return
+	if not G.pay(all if i == 0 else part): return
+	await UI.pass_time("Plugged in, watching the number go up", int(q * (1.6 if i == 0 else 1.0)), {energy = 3.0}); put_fuel(w, c, 1.0 if i == 0 else .8); Au.play("good")
 static func fill(w: World) -> void:
-	var c := w.player.car; var all := fill_cost(w, c); if all < 1.0: UI.toast("It's full.", UI.MUTE); return
-	var i := await UI.menu("Pump %d" % (1 + randi() % 4), [{t = "FILL IT UP", sub = "%d litres" % int(all / 1.429), right = G.gbp(all)}, {t = "£10 WORTH", right = G.gbp(minf(10.0, all)), sub = "Seven litres"}, {t = "FILL UP AND DRIVE OFF", sub = "There are cameras on the roof", col = UI.CORAL}], {hue = UI.TEAL, sub = "Unleaded, 142.9 a litre"}); if i < 0: return
+	var c := w.player.car; var own := juice(c)
+	if own == "electric": await UI.note("Pump", "You walk all the way round it looking for the flap. It's electric. There isn't one.", UI.TEAL); return
+	var room := (1.0 - fuel(w, c)) * size(c); if room < .8: UI.toast("It's full.", UI.MUTE); return
+	var h := await UI.menu("Pump %d" % (1 + randi() % 4), [{t = "UNLEADED", sub = "The green one", right = "142.9 a litre", col = Color("3fae5a")}, {t = "DIESEL", sub = "The black one", right = "151.9 a litre", col = UI.MUTE}], {hue = UI.TEAL, w = .5, sub = "The sticker inside the flap says %s" % own.to_upper()}); if h < 0: return
+	var k: String = ["petrol", "diesel"][h]; var all := snappedf(room * PRICE[k], .01)
+	var i := await UI.menu("Unleaded" if h == 0 else "Diesel", [{t = "FILL IT UP", sub = "%d litres" % int(room), right = G.gbp(all)}, {t = "£10 WORTH", right = G.gbp(minf(10.0, all)), sub = "Seven litres"}, {t = "FILL UP AND DRIVE OFF", sub = "There are cameras on the roof", col = UI.CORAL}], {hue = UI.TEAL}); if i < 0: return
 	var a := all if i != 1 else minf(10.0, all); if i < 2 and not G.pay(a): return
-	await UI.pass_time("At the pump", 4); put_fuel(w, c, fuel(w, c) + a / 1.429 / float(LITRES.get(c.type, 50))); Au.play("good")
+	await UI.pass_time("At the pump", 4); put_fuel(w, c, fuel(w, c) + a / PRICE[k] / size(c)); Au.play("good")
+	if k != own: c.set_meta("wrong", 160.0); if mine(w, c): G.s.car.wrong = 160.0
 	if i == 2: w.report("Making off without payment", .9, 9.0); G.add_xp("driving", 20)
+static func wrong(w: World, c: Car) -> float: return float(G.s.car.get("wrong", 0.0)) if mine(w, c) else float(c.get_meta("wrong", 0.0)) ## metres left before the wrong fuel gets to the engine; below nothing, it has
 ## Not going anywhere
 static func stranded(w: World) -> void:
-	var c := w.player.car; var dry := fuel(w, c) <= 0.0; var own := mine(w, c)
-	var it := [{t = "RING FOR HELP", sub = "A van with an orange light and a can of petrol" if dry else "They'll get it going and book it in", right = G.gbp(42 if dry else 95), off = not own and not dry}, {t = "MEND IT YOURSELF", sub = "Repair level 15", off = dry or G.lvl("repair") < 15}, {t = "PUSH IT TO THE KERB AND WALK", sub = ""}]
-	var i := await UI.menu("Out of petrol" if dry else "Broken down", it, {hue = UI.CORAL}); if i < 0: return
+	var c := w.player.car; var dry := fuel(w, c) <= 0.0; var ev := juice(c) == "electric"; var bad := wrong(w, c) < 0.0; var own := mine(w, c)
+	var it := [{t = "RING FOR HELP", sub = "They'll drain the tank at the roadside and put the right stuff in" if bad else ("A van with a big battery in the back" if ev else "A van with an orange light and a can of " + juice(c)) if dry else "They'll get it going and book it in", right = G.gbp(180 if bad else (42 if dry else 95)), off = not own and not dry and not bad}, {t = "MEND IT YOURSELF", sub = "Repair level 15", off = dry or bad or G.lvl("repair") < 15}, {t = "PUSH IT TO THE KERB AND WALK", sub = ""}]
+	var i := await UI.menu("Wrong fuel" if bad else ("Out of charge" if ev else "Out of " + juice(c)) if dry else "Broken down", it, {hue = UI.CORAL}); if i < 0: return
 	if i == 0:
-		if not G.pay(42 if dry else 95): return
+		if not G.pay(180 if bad else (42 if dry else 95)): return
 		await UI.pass_time("Sat on the bonnet, waiting", 40)
-		if dry: put_fuel(w, c, .22)
+		if bad:
+			put_fuel(w, c, .35); c.remove_meta("wrong") if c.has_meta("wrong") else null
+			if own: G.s.car.erase("wrong")
+		elif dry: put_fuel(w, c, .22)
 		else: G.s.car.erase("broke"); G.s.car.m = SERVICE * .6
 	elif i == 1: await UI.pass_time("Under the bonnet", 70, {hygiene = -16.0}); G.add_xp("repair", 160); G.s.car.erase("broke"); G.s.car.m = SERVICE * .5
 	else: w.leave_car(); return
