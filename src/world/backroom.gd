@@ -191,11 +191,11 @@ func caught() -> void:
 			else: await _out("They've seen the front of your coat. \"Stay there.\"")
 		2:
 			if took > 0.0: G.fine(minf(took, 150.0)); UI.toast("You pay for the lot. They hold the door for you, in a way.", UI.MUTE); took = 0.0
-			await w.go_out()
+			w.acts.trade.basket = {}; await w.go_out()
 		_: G.add_xp("fitness", 20); await _out("")
 func _out(msg: String) -> void:
 	if msg != "": UI.toast(msg, UI.CORAL)
-	var v := took; took = 0.0; w.report("Theft from a shop" if v > 0.0 else "Trespass", 1.4 if v > 0.0 else .5, 8.0); await w.go_out() # leaving takes this room with it, so that comes last
+	var v := took; took = 0.0; w.acts.trade.basket = {}; w.report("Theft from a shop" if v > 0.0 else "Trespass", 1.4 if v > 0.0 else .5, 8.0); await w.go_out() # leaving takes this room with it, so that comes last
 ## He's left. Did the cameras get him?
 func left() -> void:
 	if w == null or took <= 0.0 or wiped or not w.burgle.is_empty(): return

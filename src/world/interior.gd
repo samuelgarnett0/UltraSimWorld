@@ -164,6 +164,7 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	for p in points: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
 	if k == "costless" and at > 0: pts = pts.filter(func(q): return q.act != "work:retail") # his job is at the other one
 	if k == "costless": _aisles()
+	if not robbing and k in Trading.SELF: _racks(k)
 	if k in ["offie", "news"]: pts.append({pos = Vector3(-1.6, 0, -.4), label = "TOP UP GAS OR ELECTRIC", act = "topup", r = .9})
 	if k in SOCKET: _fixture("socket")
 	if true: # anything with a coin slot can be played
@@ -286,6 +287,16 @@ func sill() -> Dictionary:
 			var c := p + n * (j * .18) + n.cross(Vector3.UP) * (i * .18); if room_at(c) != q[0] or not plan.can_stand(Vector2(c.x, c.z)): continue
 			var sc := c.distance_to(p); if sc < bs: bs = sc; o = {p = p, n = n, stand = c, room = q[0]}
 	return o
+## Up to three shelves he can walk up to and help himself from
+func _racks(k: String) -> void:
+	plan._walkable(layout); var l := []
+	for it in layout:
+		if not it[0] in Crowd.SHELF or it[2] < -size.y * .5: continue
+		var rc := Plan.rect_of(it[0], it[1], it[2], it[3]); var f := -Plan.xf(it[1], it[2], it[3]).basis.z; var c := rc.get_center(); var p := Vector3(c.x, 0, c.y) + f * ((rc.size.x if absf(f.x) > .5 else rc.size.y) * .5 + .38)
+		if not plan.can_stand(Vector2(p.x, p.z)) or pts.any(func(q): return (q.pos as Vector3).distance_to(p) < 1.0) or l.any(func(q): return (q as Vector3).distance_to(p) < 1.7): continue
+		l.append(p)
+	l.sort_custom(func(a, b): return a.z > b.z); l = l.slice(0, mini(3, ceili(G.world.acts.trade.rows(k).size() / 4.0)))
+	for i in l.size(): pts.append({pos = l[i], label = "LOOK ALONG THE SHELF", act = "rack:%d/%d" % [i, l.size()], r = 1.0})
 ## However hard he's pushed, he stays inside the walls: the shop's, or the back room's, or the doorway between them
 func keep(p: Vector3) -> Vector3:
 	var h := size * .5 - Vector2.ONE * .2

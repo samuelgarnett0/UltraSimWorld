@@ -12,6 +12,7 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"buy": await buy(a)
 		"shop": await shop(a)
 		"aisle": await aisle(a)
+		"rack": await rack(a)
 		"till": await till()
 		"goods": await goods(a)
 		"phoneshop": await phones()
@@ -127,14 +128,19 @@ func _here(k: String) -> String: return str(w.in_place.get("name", k.capitalize(
 func buy(k: String) -> void:
 	if k == "charity": await goods("charity"); return
 	if k == "kipper" and Round.can(w) and await Round.open(w, true) != "food": return
+	if count() > 0: await till(); return
 	var src := "station" if k == "kiosk" else k; if not Trades.has(src): return
-	await sell("Platform kiosk" if k == "kiosk" else _here(k), G.s.flags.get("line_" + k, Trades.BLURB.get(src, "")), hue(k), func() -> Array:
-		var l: Array = (Trades.T[src].get("goods", []) as Array).filter(func(g): return g[0] != "One Pan, Six Suppers").map(_good)
+	await sell("Platform kiosk" if k == "kiosk" else _here(k), G.s.flags.get("line_" + k, Trades.BLURB.get(src, "")), hue(k), _stock.bind(k))
+## Everything a shop has for sale, as lines for the shop screen
+func _stock(k: String) -> Array:
+	if Trades.has("station" if k == "kiosk" else k):
+		var src := "station" if k == "kiosk" else k; var l: Array = (Trades.T[src].get("goods", []) as Array).filter(func(g): return g[0] != "One Pan, Six Suppers").map(_good)
 		if k == "books":
 			for b in Pantry.BOOKS: l.append(_book(b))
 		elif Pantry.SOLD.has(k):
 			for q in Pantry.SOLD[k]: l.append(_kit(q))
-		return l)
+		return l
+	return _first(k)
 ## The first shops on the street: chippy, café, kebab shop, pub, off-licence, vape shop, newsagent, tool shop
 func shop(k: String) -> void:
 	if k == "costless": await aisle("ready"); return
@@ -142,7 +148,9 @@ func shop(k: String) -> void:
 		if Round.can(w): await Round.open(w)
 		return
 	if k == "pub" and Round.can(w) and await Round.open(w, true) != "food": return
-	await sell(_here(k), {chippy = "Fried to order. Mind the vinegar.", cafe = "Sit in or take away.", kebab = "Open till the last taxi goes.", pub = "What can I get you?", offie = "Think of your neighbours.", vape = "Over eighteens only.", hardware = "If we haven't got it, you don't need it.", news = "Papers, sweets, and a bit of everything."}.get(k, ""), UI.TEAL if k in ["cafe", "news"] else UI.BLUE, func() -> Array:
+	if count() > 0: await till(); return
+	await sell(_here(k), {chippy = "Fried to order. Mind the vinegar.", cafe = "Sit in or take away.", kebab = "Open till the last taxi goes.", pub = "What can I get you?", offie = "Think of your neighbours.", vape = "Over eighteens only.", hardware = "If we haven't got it, you don't need it.", news = "Papers, sweets, and a bit of everything."}.get(k, ""), UI.TEAL if k in ["cafe", "news"] else UI.BLUE, _stock.bind(k))
+func _first(k: String) -> Array:
 		var l := []
 		for f in DB.FOOD: var q: Array = DB.FOOD[f]; if q[4] == k: l.append({t = q[0], price = q[1], sub = _say(f), m = Wares.FOOD.get(f, "takeaway"), e = _eff(f)})
 		for g in DB.GEAR: var q: Array = DB.GEAR[g]; if q[2] == k: l.append({t = q[0], price = q[1], sub = "Needs Weapons level %d to swing it well" % q[3] if q[4] > 0 else "Harder to recognise, harder to explain", m = Wares.GEAR.get(g, "fixit"), gear = g, own = G.s.inv.has(g), tags = ["to keep"]})
@@ -150,7 +158,7 @@ func shop(k: String) -> void:
 		if Pantry.SOLD.has(k):
 			for q in Pantry.SOLD[k]: l.append(_kit(q))
 		if k == "hardware": l.append({t = "Repair kit", price = 14.0, sub = "Tape, glue, screws, a spanner that fits most things", m = "fixit", e = {inv = "fixit"}, own = G.s.inv.has("fixit"), tags = ["to keep"]})
-		return l)
+		return l
 static func _say(f: String) -> String: return {chips = "Cod, golden, hanging over the edge of the box", chips_s = "A bag of hot chips. Salt and vinegar on everything", sausage = "Nobody ever regretted one", scampi = "Little and crisp, with a wedge of lemon", peas = "Green. Very green", curry = "For dipping, or for drinking, nobody's judging", kebab = "Half a foot long and leaning", falafel = "Crisp outside, soft inside", pint = "Cold, brown, and local", half = "Cloudy, from up the road", pie = "Gravy to the edges", v_mint = "Like brushing your teeth in a hurry", v_blue = "Tastes blue", v_kit = "Charger, spare coil, a bottle of mango", coffee = "Two shots, warm milk", teac = "Strong enough to stand up in", fry = "Two of everything", toastie = "Burnt cheese is the best bit", energy = "Tastes of batteries"}.get(f, "Hits the spot")
 static func _eff(f: String) -> Dictionary:
 	var q: Array = DB.FOOD[f]; var e := {h = q[2]}
@@ -187,11 +195,12 @@ func caught(price: float) -> void:
 		0: if G.pay(price * 1.0): UI.toast("Paid. Barely looked you in the eye.", UI.MUTE)
 		1:
 			if randf() < .30 + G.lvl("charisma") * .015: G.add_xp("charisma", 40); UI.toast("They let it go. This once.", UI.TEAL)
-			else: w.report("Shoplifting", 1.0, 9.0); await w.go_out()
-		_: G.add_xp("fitness", 20); await w.go_out(); w.report("Shoplifting", 1.2, 7.0)
+			else: basket = {}; w.report("Shoplifting", 1.0, 9.0); await w.go_out()
+		_: basket = {}; G.add_xp("fitness", 20); await w.go_out() # the basket hits the floor; w.report("Shoplifting", 1.2, 7.0)
 
 # ---------------------------------------------------------------- the supermarket: aisle by aisle, then the till
 func _key(k: String) -> Dictionary: ## what a basket line is
+	if k.begins_with("g:"): return picked[k]
 	var a := k.get_slice(":", 0); var b := k.get_slice(":", 1)
 	if a == "i": var q: Array = Pantry.ING[b]; return {t = q[0], price = q[1], m = q[4], n = q[2]}
 	if a == "k": var q: Array = Pantry.KIT[b]; return {t = q[0], price = q[1], m = q[2], n = 1}
@@ -200,7 +209,7 @@ func _key(k: String) -> Dictionary: ## what a basket line is
 func total() -> float:
 	var s := 0.0
 	for k in basket: s += float(_key(k).price) * int(basket[k])
-	return snappedf(s * (.75 if G.s.friends.priya[0] >= 4 else 1.0), .01)
+	return snappedf(s * (.75 if G.s.friends.priya[0] >= 4 and w.in_key == "costless" else 1.0), .01)
 func count() -> int:
 	var n := 0
 	for k in basket: n += int(basket[k])
@@ -236,6 +245,9 @@ static func _uses(id: String, n := 2) -> String: ## which dishes he knows it goe
 	for r in Pantry.R: if Pantry.known(r) and Pantry.R[r][1].has(id): l.append((Pantry.R[r][0] as String).to_lower())
 	return "" if l.is_empty() else "For " + ", ".join(l.slice(0, n)) + (" and more" if l.size() > n else "")
 func _bag(k: String, n: int) -> void:
+	if k.begins_with("g:"):
+		for i in n: _keep(picked[k])
+		return
 	var id := k.get_slice(":", 1)
 	match k[0]:
 		"i": Pantry.add(id, n); G.s.flags.shopped = 1
@@ -249,7 +261,7 @@ func till() -> void:
 	while true:
 		var it := []; var ks := basket.keys()
 		for k in ks: var q := _key(k); it.append({t = q.t, sub = "", right = G.gbp(q.price * basket[k]), m = q.m, n = int(basket[k]), verb = "PUT ONE BACK"})
-		var s := Store.open("The till", "%d things in the basket" % count(), UI.TEAL); var i := await s.pick(it, {leave = "KEEP SHOPPING", foot = "To pay: " + G.gbp(total()), more = ["PAY " + G.gbp(total())]}); s.shut()
+		var s := Store.open("The till", "%d things in the basket" % count(), UI.TEAL); var i := await s.pick(it, {rack = false, leave = "KEEP SHOPPING", foot = "To pay: " + G.gbp(total()), more = ["PAY " + G.gbp(total())]}); s.shut()
 		if i == -1: return
 		if i == -2:
 			if await pay_up(): return
@@ -258,9 +270,15 @@ func till() -> void:
 			if count() == 0: return
 func pay_up() -> bool:
 	var t := total(); if not G.pay(t): Au.play("no"); return false
-	var l := basket.keys().map(func(k): return [k, int(basket[k])]); Carry.got("costless", l, t)
+	Au.play("beep")
+	if count() == 1 and w.in_key != "costless": # one thing: no bag, thanks. Food goes straight down
+		var one: Dictionary = picked[basket.keys()[0]]; basket = {}
+		if _food(one): take(one); await eat(one.m, one.t, 8)
+		else: _home([["-", 1]], t); _keep(one)
+		G.check_goals(); return true
+	_home(_lines(), t)
 	for k in basket: _bag(k, int(basket[k]))
-	basket = {}; Au.play("beep"); G.advance(6); G.add_xp("retail", 5); UI.toast("Paid %s. It's all in the bag for home." % G.gbp(t), UI.TEAL); G.check_goals(); return true
+	basket = {}; G.advance(6); G.add_xp("retail", 5); UI.toast("Paid %s. It's all in the bag for home." % G.gbp(t), UI.TEAL); G.check_goals(); return true
 ## Heading for the door with things he has not paid for. True if he can go.
 func at_door() -> bool:
 	if count() == 0: coat = 0; return true
@@ -271,16 +289,55 @@ func at_door() -> bool:
 		2:
 			var seen := eyes(); var n := count(); var p := clampf(.14 + n * .05 + seen * .30 - G.lvl("stealth") * .010 - Perk.p("pi_sleeve", .08), .05, .96); var t := total(); G.add_xp("stealth", 20 + n * 4)
 			if randf() < p: basket = {}; await caught(t); return false
-			Carry.got("costless", basket.keys().map(func(k): return [k, int(basket[k])]), t)
+			_home(_lines(), t)
 			for k in basket: _bag(k, int(basket[k]))
 			basket = {}; G.commit("Shoplifting", .6, false); UI.toast("Out of the door. Keep walking.", UI.TEAL); return true
 	return false
+
+# ---------------------------------------------------------------- shelves you can walk up to, in every shop that has them
+const SELF := ["offie", "vape", "hardware", "news", "books", "music", "toys", "sweets", "antiques", "surf", "camping", "chemist", "grocer", "flowers", "pets", "chandler", "shoes", "bakery"]
+var picked := {} ## "g:Name" -> the line it came from
+static func _food(r: Dictionary) -> bool: var e: Dictionary = r.get("e", {}); return e.has("h") and not e.has("meals") and not Wares.PACK.has(r.t)
+static func shelved(r: Dictionary) -> bool: return float(r.price) > 0.0 and not r.has("furn") and not r.get("own", false) and not (r.m as String).contains(":") and not r.get("e", {}).has("mins")
+func rows(k: String) -> Array: return _stock(k).filter(Trading.shelved)
+func _lines() -> Array: return basket.keys().map(func(k): return [k if not (k as String).begins_with("g:") else "-", int(basket[k])])
+func _home(l: Array, t: float) -> void: Carry.got(w.in_key, l, t)
+func _keep(r: Dictionary) -> void: ## his now. Food waits in his bag until he fancies it; everything else goes where it always goes
+	if _food(r): var b: Array = G.s.get("treats", []); b.append([r.t, r.m, r.e]); G.s.treats = b
+	else: take(r)
+## a = "2/3": the second shelf of three
+func rack(a: String) -> void:
+	var k := w.in_key; var all := rows(k); var i0 := int(a.get_slice("/", 0)); var of := maxi(1, int(a.get_slice("/", 1))); var l := []
+	for j in all.size(): if j % of == i0: l.append(all[j])
+	if l.is_empty(): UI.toast("You've had the last of what was on here.", UI.MUTE); return
+	var s := Store.open(_here(k), "Tap once to look, twice for the basket", hue(k)); var at := 0
+	while true:
+		var it := []
+		for r in l: it.append({t = r.t, sub = r.get("sub", ""), info = r.get("info", ""), m = r.m, right = G.gbp(r.price), n = int(basket.get("g:" + str(r.t), 0)), tags = r.get("tags", Wares.tags(r.get("e", {})))})
+		var i := await s.pick(it, {at = at, verb = "INTO THE BASKET", leave = "BACK", foot = "Basket: %d things, %s. Pay at the counter" % [count(), G.gbp(total())] if count() > 0 else "Your basket is empty", more = ["PUT ONE BACK", "UP YOUR SLEEVE"]})
+		if i == -1: break
+		at = clampi(s.at if i < 0 else i, 0, l.size() - 1); var r: Dictionary = l[at]; var id := "g:" + str(r.t); picked[id] = r; var one: bool = r.has("gear") or r.has("kit") or r.has("book") or r.get("e", {}).has("inv") or r.get("e", {}).has("flag")
+		if i == -2:
+			if int(basket.get(id, 0)) > 0: basket[id] -= 1; Au.play("tick")
+			if int(basket.get(id, 0)) <= 0: basket.erase(id)
+		elif i == -3:
+			var res := nick(r.t, r.price)
+			if res == 0:
+				_keep(r)
+				if one: l.erase(r)
+			elif res == 2: s.shut(); await caught(r.price); return
+			if l.is_empty(): break
+		elif one and int(basket.get(id, 0)) > 0: UI.toast("One of those will do you.", UI.MUTE)
+		elif count() >= 20: UI.toast("The basket's full. So are your arms.", UI.MUTE)
+		else: basket[id] = int(basket.get(id, 0)) + 1; Au.play("tick")
+	s.shut()
 
 # ---------------------------------------------------------------- big things for the house
 const STOCK := {white = [["ck_new", "wm_new", "td_new", "dw_new", "ff_new", "ff_us"], "Cookers, washers, fridges, and small things with plugs"], brown = [["tv_unit", "tvstage", "tv2", "gb_pip", "gb_tide", "gb_loom", "hifi", "record", "console"], "Tellies, sound, and leads for all of it"], diy = [["shelf_cu", "ladders", "airer", "ironb", "coffee_c", "table_s", "lamp", "lamp_c", "shelf", "hoover"], "Flat-packed. The missing screw is extra"]}
 const USED := ["gb_pip", "gb_tide", "sofa", "sofa_3", "arm", "arm_w", "bean", "bed1", "bed2", "bed_iron", "coffee_w", "table", "table_s", "drawers", "wardrobe", "shelf", "tv1", "tv_unit", "record", "guitar", "desk", "rug", "rug_r", "lamp", "hallt", "trunk", "ck_new", "wm_new", "td_new", "ff_new", "sidet", "pouffe", "hoover"]
 const WORN := ["One owner, no pets", "Bit of a wobble", "Smells faintly of toast", "Scratch on the back, nobody will see", "Works, we plugged it in", "Barely used", "Older than you are", "Somebody loved this"]
 func goods(k: String) -> void:
+	if count() > 0: await till(); return
 	if k == "furniture": await showroom(); return
 	if k == "secondhand":
 		var wy := await UI.menu(_here(k), [{t = "BUY", sub = "What's on the floor today"}, {t = "SELL", sub = "Cash for nearly anything that works"}], {hue = UI.TEAL}); if wy < 0: return
@@ -471,6 +528,7 @@ func fridge() -> void:
 		if int(G.s.beer) > 0: it.append({t = "One beer", sub = "The only thing in there" if ks.is_empty() else "Still in there", m = "cola", verb = "DRINK IT", info = "Warm. The fridge might be on its way out too."}); id.append("beer")
 		for k in G.s.get("tubs", {}): if int(G.s.tubs[k]) > 0: it.append({t = Pantry.R[k][0], sub = "Yesterday's, in a tub", m = "tub2", right = "x%d" % int(G.s.tubs[k]), verb = "WARM IT UP", tags = ["+%d food" % int(Pantry.R[k][4] * .9)]}); id.append("t:" + k)
 		for k in G.s.get("snacks", {}): if int(G.s.snacks[k]) > 0 and Wares.EXTRA.has(k) and Wares.EXTRA[k][4] != "home": it.append({t = Wares.EXTRA[k][0], m = Wares.EXTRA[k][2], right = "x%d" % int(G.s.snacks[k]), verb = "HAVE IT", tags = Wares.tags(Wares.EXTRA[k][3])}); id.append("s:" + k)
+		var tr: Array = G.s.get("treats", []); for j in tr.size(): it.append({t = tr[j][0], sub = "In your bag", m = tr[j][1], verb = "HAVE IT", tags = Wares.tags(tr[j][2])}); id.append("r:%d" % j)
 		for k in ks: it.append({t = Pantry.ING[k][0], sub = _uses(k), info = _uses(k, 4), m = Pantry.ING[k][4], right = "%d left" % int(b[k]), verb = "COOK WITH IT"}); id.append("i:" + k)
 		if it.is_empty(): it.append({t = "Nothing at all", sub = "One light bulb", m = "f:fridge_o", verb = "OH DEAR", info = "You need to do a food shop. Fresh & Save has everything."}); id.append("none")
 		var s := Store.open("Fridge and cupboards", "You need to do a food shop." if ks.is_empty() else "%d kinds of thing to cook with" % ks.size(), UI.TEAL); var i := await s.pick(it, {fin = "fridge", foot = " ", leave = "CLOSE IT", more = ["COOK", "SHOP: MAP"]}); s.shut()
@@ -481,6 +539,7 @@ func fridge() -> void:
 		if q == "beer": G.s.beer = 0; await eat("cola", "beer", 12); UI.toast("Warm. The fridge might be on its way out too."); return
 		if q.begins_with("t:"): await warm(q.substr(2)); return
 		if q.begins_with("s:"): await snack(q.substr(2)); return
+		if q.begins_with("r:"): var tr2: Array = G.s.treats[int(q.substr(2))]; G.s.treats.remove_at(int(q.substr(2))); have(tr2[2], tr2[0], tr2[1]); await eat(tr2[1], tr2[0]); return
 		if q == "none": continue
 		await kitchen(""); return
 func snack(k: String) -> void:

@@ -1312,3 +1312,11 @@ func s_backroom(w: World) -> void: # KEY: place,out|in|open|menu|night|cams
 	if k[1] in ["open"]: B.swing(true)
 	if k[1] == "menu": B._menu(w.inside.people[0])
 	await get_tree().create_timer(2.5).timeout
+func s_rack(w: World) -> void: # KEY: place,at|shelf|till|walk
+	await street(w); var k := OS.get_environment("KEY").split(","); w.live = true; G.s.min = 780.0; var pl: Dictionary = w.town.places[k[0]] if w.town.places.has(k[0]) else w.town.shops.filter(func(q): return q.k == k[0])[0]
+	await w.go_in(k[0], pl, 0, -1); var l: Array = w.inside.pts.filter(func(p): return str(p.act).begins_with("rack:")); if l.is_empty(): return
+	w.player.global_position = World.IN + (l[0].pos if k[1] != "walk" else Vector3(0, 0, w.inside.size.y * .5 - 1.6)); w.player.rotation.y = 0.0 if k[1] != "walk" else 2.4; w.cam_yaw = 0.0; var tr: Trading = w.acts.trade
+	if k[1] != "at": var i := 0; for r in tr.rows(k[0]).slice(0, 4): tr.picked["g:" + str(r.t)] = r; tr.basket["g:" + str(r.t)] = 1 + i % 2; i += 1
+	if k[1] == "shelf": tr.rack(str(l[0].act).substr(5))
+	if k[1] == "till": tr.till()
+	await get_tree().create_timer(2.5).timeout

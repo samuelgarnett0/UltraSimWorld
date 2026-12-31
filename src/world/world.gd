@@ -527,7 +527,7 @@ func _closing() -> void:
 	var m := Hours.left(in_key, in_place); var tag := "%s:%d" % [in_key, G.s.day]
 	if m > 0.0: in_place.opened = true
 	elif not in_place.get("opened", false): return # it was shut when he came in: a scene, or he has no business being here anyway
-	if m <= 0.0: UI.toast("They're shutting. Out you go", UI.MUTE); if in_key == "costless": acts.trade.basket = {}
+	if m <= 0.0: UI.toast("They're shutting. Out you go", UI.MUTE); acts.trade.basket = {}
 	if m <= 0.0: await go_out()
 	elif m <= 10.0 and warned != tag: warned = tag; Au.play("tick"); UI.toast("Last orders. They shut in %d minutes" % maxi(1, int(m)) if in_key in ["pub", "club", "kipper"] else "\"We're shutting in %d minutes, everybody\"" % maxi(1, int(m)), UI.CORAL)
 func open_now(k: String, pl := {}) -> bool: return Hours.open(k, pl)
@@ -583,7 +583,7 @@ func _step_out() -> void: # hand to the handle, door swings away, off he goes
 	if inside == room: steps(at + Vector3(0, 0, 1.5), .95)
 func go_out(win := false) -> void:
 	if inside == null: return
-	if in_key == "costless" and acts.trade.count() > 0 and not await acts.trade.at_door():
+	if acts.trade.count() > 0 and not await acts.trade.at_door():
 		if inside: player.position.z -= .9
 		return
 	busyact = true; Crumbs.drop("coming out of " + in_key); var sl: Dictionary = in_place.get("sill", {}) if win else {}

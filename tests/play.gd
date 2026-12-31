@@ -704,6 +704,7 @@ func t_trades() -> void: ## every shop, every shelf, the basket, the kitchen, th
 			if p.act == "exit" or (p.act as String).begins_with("casino") or w.inside == null: continue
 			var c1: float = G.s.cash; await act(p.act, p, [0, 0, .7, 0]); if OS.has_environment("V"): print("LOG    %s %s %.2f" % [q.uid, p.act, c1 - G.s.cash])
 			if w.inside == null: await w.go_in(q.k, q, 0, -1, false, false)
+		w.acts.trade.basket = {}
 		if not Trades.hold(q.k).is_empty() and w.inside: ok(Trades.hold(q.k).size() == 3, "hold-up " + q.k)
 	if w.inside: await w.go_out()
 	# selling the furniture it all came as, and cards
@@ -2459,3 +2460,24 @@ func t_backroom() -> void: # the staff door in every shop, and what is behind it
 	ok(G.stars() > 0 or not w.reports.is_empty(), "back: the alarm brings them", [s, w.burgle, w.inside != null]); w.clear_heat()
 	G.s.min = 13.0 * 60; if w.inside: await w.go_out()
 	w.place(pb.pos + pb.out * .9); await wait(.6); w._context(); ok(not w.ctx_acts.any(func(c): return str(c[1]).begins_with("shopbreak")), "back: but not when it's open")
+func t_racks() -> void: # a shelf to walk up to in every shop that has them; a basket; the counter; up the sleeve; out of the door
+	await street(); G.s.min = 13.0 * 60; G.s.day = 2; G.s.cash = 5000.0; var tr: Trading = w.acts.trade; var none := []; var seen_ := {}; var all: Array = w.town.shops.duplicate()
+	for k in Trading.SELF: if w.town.places.has(k): all.append(w.town.places[k].merged({k = k}))
+	for q in all:
+		if not q.k in Trading.SELF or seen_.has(q.k): continue
+		seen_[q.k] = 1; await w.go_in(q.k, q, 0, -1, false, false); var r: Array = w.inside.pts.filter(func(p): return str(p.act).begins_with("rack:")); if r.is_empty(): none.append(q.k); continue
+		ok(not tr.rows(q.k).is_empty(), "racks: something on the shelves, " + q.k); tr.basket = {}
+		for p in r:
+			ok(w.inside.plan.can_stand(Vector2(p.pos.x, p.pos.z)), "racks: can stand at it, " + q.k); var n0 := tr.count(); await act(p.act, p, [0]); ok(tr.count() == n0 + 1, "racks: into the basket, " + q.k, [p.act, tr.rows(q.k).size()])
+		var c0: float = G.s.cash; var tot := tr.total(); var b: Array = w.inside.pts.filter(func(p): return str(p.act).get_slice(":", 0) in ["buy", "shop", "goods"]); ok(not b.is_empty(), "racks: a counter, " + q.k, w.inside.pts.map(func(p): return p.act)); if b.is_empty(): continue
+		await act(b[0].act, b[0], [-2]); ok(absf(c0 - G.s.cash - tot) < .02 and tr.count() == 0, "racks: paid, " + q.k, [c0 - G.s.cash, tot, tr.count()])
+	print("LOG no shelves: ", none, " of ", seen_.size()); ok(none.size() <= 2, "racks: nearly all have them", none)
+	await w.go_in("offie", w.town.places.offie, 0, -1, false, false); G.s.treats = []; await act("rack:0/1", null, [0, 1, 0]); ok(tr.count() == 3, "racks: three things"); await act("shop:offie", null, [-2]); ok((G.s.treats as Array).size() > 0, "racks: in his bag for later", G.s.treats); var hn: int = G.s.treats.size(); G.s.beer = 0; G.s.larder = {}; G.s.tubs = {}; G.s.snacks = {}; await act("fridge", null, [0]); ok(G.s.treats.size() == hn - 1, "racks: has one at home")
+	await act("rack:0/1", null, [0, 1]); await act("exit", null, [1]); ok(w.inside == null and tr.count() == 0, "racks: put it back and left")
+	G.s.xp.stealth = G.xp_for(99); await w.go_in("offie", w.town.places.offie, 0, -1, false, false); for h in w.inside.people: h.visible = false; h.position = Vector3(50, 0, 50)
+	await act("rack:0/1", null, [0]); var c1: float = G.s.cash; var out := 0
+	for i in 12:
+		if w.inside == null: await w.go_in("offie", w.town.places.offie, 0, -1, false, false); await act("rack:0/1", null, [0])
+		if tr.count() == 0: await act("rack:0/1", null, [0])
+		await act("exit", null, [2, 0]); if w.inside == null: out += 1
+	ok(out > 3, "racks: walked out with it", out); w.clear_heat(); var j := JSON.parse_string(JSON.stringify(G.s.get("treats", []))) as Array; ok(j.size() == (G.s.treats as Array).size(), "racks: saves")
