@@ -2901,3 +2901,32 @@ func t_flatmap() -> void:
 	await w.go_in("lobby", w.town.places.flat); G.s.batt = 100.0; G.s.min = 8.0 * 60.0; await wait(.3); var worst := 0.0; var t0 := Time.get_ticks_usec(); w.go_out()
 	for i in 200: await get_tree().process_frame; var n_ := Time.get_ticks_usec(); worst = maxf(worst, (n_ - t0) / 1000.0); t0 = n_
 	ok(UI.pad.up("map") > .9 and Radar.tall != null, "the map is back", UI.pad.up("map")); ok(worst < 1500.0, "without freezing", worst); G.save(); G.s = G.fresh(); ok(G.load_save(), "opens"); await m.resume(); ok(w.player.global_position.distance_to(w.town.places.flat.pos) < 6.0, "back outside the flat", w.player.global_position)
+
+## Every bus stop, pulling in, pulling out and riding on: it may never turn quicker than a bus can
+func t_swing() -> void:
+	w.start(false); await wait(.2); var B: Buses = w.buses; var bad := []; var worst := 0.0; var N := B.stops.size()
+	var run := func(what: String, i: int) -> void:
+		var x := 0.0; B._put(0.0, true); var y0 := B.b.rotation.y; var top := 0.0; var where := 0.0; var from_ := y0; var back := 0.0
+		while x < B.cum[-1] - .3:
+			x += .25; B._put(x); var a := absf(angle_difference(y0, B.b.rotation.y)) / .25; y0 = B.b.rotation.y; if a > top: top = a; where = x
+			var u := B._pt(x + .5) - B._pt(x - .5); u.y = 0; var f := -B.b.global_basis.z; f.y = 0; back = minf(back, f.normalized().dot(u.normalized()) if u.length() > .01 else 0.0)
+		worst = maxf(worst, top); if top > .22 or back < 0.0: bad.append([snappedf(top, .01), what, i, B.stops[i].nm, "at %d of %d" % [where, B.cum[-1]], snappedf(back, .01)])
+	for i in N: B.arrive_way(i); run.call("in", i); B.leave_way(i); run.call("out", i); var j := (i + 3) % N; B.ride_way(i, j); run.call("ride", i)
+	for i in N: # and the join between pulling in and pulling out again
+		B.arrive_way(i); B._put(B.cum[-1], true); var y0 := B.b.rotation.y; var p0 := B.b.global_position; B.leave_way(i); B._put(0.0, true); var d := absf(angle_difference(y0, B.b.rotation.y)); if d > .06 or p0.distance_to(B.b.global_position) > .4: bad.append([snappedf(d, .01), "join", i, B.stops[i].nm, snappedf(p0.distance_to(B.b.global_position), .01)])
+	bad.sort_custom(func(p, q): return p[0] > q[0]); print("LOG stops ", N, " bad ", bad.size(), " ", bad.slice(0, 40)); ok(bad.is_empty(), "no bus spins", bad.size())
+
+## What the bed says about work, every hour of the week, against what the shop and the manager say
+func t_rota() -> void:
+	w.start(false); var bad := []
+	for id in DB.CAREERS: # nobody is ever wanted when the doors are shut
+		var c: Dictionary = DB.CAREERS[id]; for d in 5: var hrs: Array = Hours.on(c.place, {}, d); ok(Hours.always(c.place) or (not hrs.is_empty() and hrs[0] <= c.start + .01 and hrs[1] >= c.start + c.hours - .01), "%s is open for its own shift" % c.name, [d, hrs, c.start, c.hours])
+		G.s.job = {id = id, rank = 0, perf = 40.0, worked = -1, missed = 0}
+		for d in 7: for h in 24:
+			G.s.day = 14 + d; G.s.min = h * 60.0 + 5.0; var t := Career.shift_note(); var wake := d if h < 7 else (d + 1) % 7; var on := wake < 5
+			if t.begins_with("Work starts at") and not t.ends_with("today") and not on: bad.append([id, d, h, t])
+			if on and t.begins_with("Day off"): bad.append([id, d, h, t])
+	ok(bad.is_empty(), "the bed knows the rota", bad.slice(0, 6)); G.s.job = {id = "retail", rank = 0, perf = 40.0, worked = -1, missed = 0}
+	G.s.day = 4; G.s.min = 23.0 * 60.0; ok(Career.shift_note() == "Day off. Next shift Monday at 9:00", "Friday night", Career.shift_note()); G.s.day = 5; ok(Career.shift_note() == "Day off. Next shift Monday at 9:00", "Saturday night", Career.shift_note()); G.s.day = 6; ok(Career.shift_note() == "Work starts at 9:00", "Sunday night", Career.shift_note())
+	G.s.job.off = 7; ok(Career.shift_note() == "Day off. Next shift Tuesday at 9:00", "a day booked off", Career.shift_note()); G.s.job = {id = "", rank = 0, perf = 0.0, worked = -1, missed = 0}; ok(Career.shift_note() == "No job to get up for", "no job", Career.shift_note())
+	for k in ["lobby", "hospital", "library", "costless", "cafe"]: print("LOG ", k, " ", w.aim.whom(k, w)); ok((w.aim.whom(k, w) == "Customer") == (k in ["costless", "cafe"]), "only shops have customers", k)

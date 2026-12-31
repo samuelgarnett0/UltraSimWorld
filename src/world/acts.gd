@@ -355,7 +355,7 @@ func pawn() -> void: await Goods.counter(w, "Pawnbroker", .55, true, UI.ACID)
 
 # ---------------------------------------------------------------- home
 func sleep(item: String) -> void:
-	var i := await UI.menu("Sleep", [{t = "UNTIL 7:00", sub = "Shift starts at nine"}, {t = "UNTIL 21:00", sub = "Night work"}, {t = "TWO-HOUR NAP"}], {hue = UI.NAVY.lightened(.25), sub = "Bed, blackout curtains, denial"})
+	var i := await UI.menu("Sleep", [{t = "UNTIL 7:00", sub = Career.shift_note()}, {t = "UNTIL 21:00", sub = "Night work"}, {t = "TWO-HOUR NAP"}], {hue = UI.NAVY.lightened(.25), sub = "Bed, blackout curtains, denial"})
 	if i < 0: return
 	if G.stars() > 0: UI.toast("Can't sleep with sirens outside.", UI.CORAL); return
 	var tgt: float = [420.0, 1260.0, 0.0][i]; var m := 120.0 if i == 2 else fposmod(tgt - G.s.min, 1440.0); var cosy := 0.0

@@ -88,6 +88,21 @@ static func has(q: String) -> bool: return q == "" or q in G.s.quals or (q == "d
 static func paper(q: String) -> String: return "any degree" if q == "deg" else DB.COURSES[q].name
 static func rate() -> float: return float(c().ranks[int(j().rank)][1]) * (1.0 + float(j().get("rise", 0.0))) * (1.12 if spec("pay") else 1.0)
 static func hours() -> float: return c().hours - (1.5 if spec("short") else 0.0)
+## The next time he is expected: [days from today, hour], or nothing. The one place that knows; the bed, the phone and the goal all ask here
+static func shift(from_h := -1.0) -> Array:
+	if str(j().id) == "": return []
+	var h: float = G.h() if from_h < 0.0 else from_h; var today := int(G.s.day)
+	for d in 9:
+		if (G.weekday() + d) % 7 > 4 or int(j().get("off", -1)) == today + d: continue
+		if d == 0 and (int(j().worked) == today or h > float(c().start) + float(c().hours) - 1.5): continue
+		return [d, float(c().start)]
+	return []
+static func shift_note() -> String: ## for somebody about to go to bed: what tomorrow, or the rest of today, wants of him
+	var s := shift(); if s.is_empty(): return "No job to get up for"
+	var wakes := 0 if G.h() < 7.0 else 1; var d := int(s[0]); var t := "%d:00" % int(s[1])
+	if d == 0 and wakes == 1: return "Your shift started at %s" % t if G.h() > s[1] else "Work starts at %s today" % t
+	if d == wakes: return "Work starts at %s" % t
+	return "Day off. Next shift %s at %s" % ["tomorrow" if d == 1 else str(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][(G.weekday() + d) % 7]), t]
 static func title() -> String: return c().ranks[int(j().rank)][0] + (", " + (J[j().id].spec[int(j().spec)][0] as String).to_lower() if j().has("spec") else "")
 static func col() -> Color: return Color(DB.SKILLS[c().skill][2])
 

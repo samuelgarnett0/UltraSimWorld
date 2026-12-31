@@ -177,6 +177,11 @@ func steer(dt: float, mv: Vector2) -> Vector2: ## the thumbstick, or his own fee
 		w.acts.run(g.act, g.d); return Vector2.ZERO
 	var v := Vector2(to.x, to.z).normalized().rotated(w.cam_yaw); return v * (.95 if to.length() > 2.6 else .7)
 
+const WHOM := {lobby = "Neighbour", home = "Lives here", hospital = "Patient", vet = "Pet owner", school = "Student", college = "Student", uni = "Student", library = "Reader", gym = "Member", police = "Visitor", court = "Visitor", cell = "Inmate", station = "Passenger", casino = "Punter", arcade = "Punter", bingo = "Punter", bookies = "Punter", hotel = "Guest", bnb = "Guest", jobs = "Jobseeker", clubhouse = "Member", hope = "Visitor", lighthouse = "Visitor", dentist = "Patient", chemist = "Customer", pub = "Regular", docks = "Docker", haulage = "Driver", storage = "Visitor", church = "Visitor"}
+static func whom(k: String, w: World) -> String: ## a customer is somebody in a shop
+	if k == "home": return "Guest" if w.in_home != -1 or w.in_place.has("stay") else "Lives here"
+	if WHOM.has(k): return WHOM[k]
+	return "Customer" if Hours.keeps(k) or Trades.has(k) else "Visitor"
 func title(q: Node3D) -> Array: ## the name over their head, and a line under it
 	if q is Ped:
 		if q == w.dazza: return ["Dazza Pike", "Boxing gloves, bad ideas"]
@@ -185,7 +190,8 @@ func title(q: Node3D) -> Array: ## the name over their head, and a line under it
 	if q is Human:
 		var m: Dictionary = q.get_meta("who", {}); if m.get("friend", "") != "": return [DB.FRIENDS[m.friend].name, "Rank %d" % int(G.s.friends[m.friend][0])]
 		var c: String = m.get("cast", ""); if c != "" and Cast.P.has(c): return [Cast.P[c][0], Cast.P[c][3]]
-		return ["Staff" if m.get("on", false) else "Customer", ""]
+		if m.get("on", false): return ["Staff", ""]
+		return [whom(w.in_key, w), ""]
 	if q is Spot: return [q.nm, q.sub]
 	if bike(q): return w.chained.title(q)
 	var i := Motors.info(w, q); return [i.name, i.line]

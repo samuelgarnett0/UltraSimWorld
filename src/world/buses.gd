@@ -90,7 +90,19 @@ func _star(a: int, z: int, not_a: Array, not_z: Array) -> Array: ## the way from
 	var m := Gps._map(w.town, true); var cut := []
 	for q in [not_a, not_z]: if m.are_points_connected(q[0], q[1]): m.disconnect_points(q[0], q[1]); cut.append(q)
 	var o := Array(m.get_id_path(a, z)); for q in cut: m.connect_points(q[0], q[1])
-	return o
+	return o if not o.is_empty() or a == z else _round(not_a[0], a, z, not_z[1])
+func _round(from_: int, a: int, z: int, to: int) -> Array: ## the stop across the road: round the block and back down the other side, never about-turn in the street
+	var N := w.town.nodes; var T := w.town.tadj; var open := [[0.0, from_, a]]; var cost := {Vector2i(from_, a): 0.0}; var prev := {}; var n := 0
+	while not open.is_empty() and n < 6000:
+		n += 1; var e: Array = open.pop_back(); var k := Vector2i(e[1], e[2]); if -float(e[0]) > cost[k] + .01: continue
+		if k.y == z and k.x != to:
+			var o := []; while prev.has(k): o.push_front(k.y); k = prev[k]
+			o.push_front(a); return o
+		for j: int in T[k.y]:
+			if j == k.x and T[k.y].size() > 1: continue
+			var q := Vector2i(k.y, j); var c: float = cost[k] + N[k.y].distance_to(N[j]) + (200.0 if j == k.x else 0.0); if c >= float(cost.get(q, 1e9)): continue
+			cost[q] = c; prev[q] = k; var x := [-c, k.y, j]; open.insert(open.bsearch_custom(x, func(p, r): return p[0] < r[0]), x)
+	return []
 func _lay(pts: Array, from_kerb: bool, to_kerb: bool) -> void: ## a line along the left of the road, round the corners, in to the kerb at a stop
 	var P := []; for q in pts: if P.is_empty() or (P[-1] as Vector3).distance_to(q) > .5: P.append(q)
 	var o := PackedVector3Array(); var L := []
@@ -100,7 +112,9 @@ func _lay(pts: Array, from_kerb: bool, to_kerb: bool) -> void: ## a line along t
 		if i + 1 < L.size():
 			var d1: Vector3 = L[i][1]; var d2: Vector3 = L[i + 1][1]; var c: float = d1.x * d2.z - d1.z * d2.x
 			if absf(c) < .05: o.append(L[i][2]); continue
-			var r: Vector3 = L[i + 1][0] - L[i][0]; var X: Vector3 = L[i][0] + d1 * ((r.x * d2.z - r.z * d2.x) / c); var R := clampf((X - o[-1]).dot(d1) * .95, 1.5, 6.5 if c < 0 else 8.0) # left turns are tight, and a stop can be close to the corner
+			var r: Vector3 = L[i + 1][0] - L[i][0]; var X: Vector3 = L[i][0] + d1 * ((r.x * d2.z - r.z * d2.x) / c)
+			if d1.dot(d2) > .86 or (X - o[-1]).dot(d1) < 1.6: o.append((L[i][2] + L[i + 1][0]) * .5); continue # the road only curves: two lines that nearly agree cross miles away, or behind the bus
+			var R := clampf((X - o[-1]).dot(d1) * .95, 1.5, 6.5 if c < 0 else 8.0) # left turns are tight, and a stop can be close to the corner
 			for q in 11: var u := q / 10.0; o.append((X - d1 * R).lerp(X, u).lerp(X.lerp(X + d2 * R, u), u))
 		else: o.append(L[i][2])
 	var f := PackedVector3Array([o[0]])
@@ -136,16 +150,19 @@ func _along(a: int, b: int, far: float, back := false) -> Array:
 func arrive_way(i: int) -> void:
 	var q: Dictionary = stops[i]; var z: int = q.e[0]; var pts := _along(q.e[1], z, 46.0, true); pts.reverse()
 	if (_road(i, 2.25) - w.town.nodes[z]).dot(q.d) > 4.0: pts.append(w.town.nodes[z])
-	pts.append(_road(i, -4.0)); pts.append(_road(i, 2.25)); _lay(pts, false, true)
+	_trim(pts, i); pts.append(_road(i, -6.0)); pts.append(_road(i, 2.25)); _lay(pts, false, true)
+func _trim(pts: Array, i: int, keep := 0) -> void: ## corners of the road that are level with the stop or past it are not on the way to it
+	while pts.size() > keep and (_road(i, -6.0) - (pts[-1] as Vector3)).dot(stops[i].d) < 4.0 and _road(i, 0.0).distance_to(pts[-1]) < 24.0: pts.pop_back()
+func _off_from(i: int, l: Array) -> Array: ## straight off the stop first, and then on from the first corner that is properly ahead
+	while not l.is_empty() and ((l[0] as Vector3) - _road(i, 9.0)).dot(stops[i].d) < 4.0 and _road(i, 0.0).distance_to(l[0]) < 24.0: l.pop_front()
+	return [_road(i, 2.25), _road(i, 9.0)] + l
 func leave_way(i: int) -> void:
-	var q: Dictionary = stops[i]; var pts := [_road(i, 2.25)]
-	if (w.town.nodes[q.e[1]] - _road(i, 2.25)).dot(q.d) > 4.0: pts.append(w.town.nodes[q.e[1]])
-	pts.append_array(_along(q.e[0], q.e[1], 60.0)); _lay(pts, true, false)
+	var q: Dictionary = stops[i]; _lay(_off_from(i, [w.town.nodes[q.e[1]]] + _along(q.e[0], q.e[1], 60.0)), true, false)
 func ride_way(i: int, j: int) -> void: ## the whole journey between two stops
-	var a: Dictionary = stops[i]; var z: Dictionary = stops[j]; var pts := [_road(i, 2.25)]
+	var a: Dictionary = stops[i]; var z: Dictionary = stops[j]; var pts := []
 	if a.e == z.e and (z.bay - a.bay).dot(a.d) > 12.0: pass
 	else: for n in _star(a.e[1], z.e[0], [a.e[0], a.e[1]], [z.e[0], z.e[1]]): pts.append(w.town.nodes[n])
-	pts.append(_road(j, 2.25)); _lay(pts, true, true)
+	pts = _off_from(i, pts); _trim(pts, j, 2); pts.append(_road(j, -6.0)); pts.append(_road(j, 2.25)); _lay(pts, true, true)
 func mins(i: int, j: int) -> float: ride_way(i, j); return ceilf(3.0 + cum[-1] / 26.0)
 
 # ------------------------------------------------------------ every frame
