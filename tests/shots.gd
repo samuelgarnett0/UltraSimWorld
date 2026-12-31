@@ -1408,3 +1408,12 @@ func s_eye(w: World) -> void: # KEY: paper x,z,yaw(deg),height: stood in the str
 	await street(w); var K := OS.get_environment("KEY").split(","); if K[0].begins_with("c"): var q: Vector3 = Closes.lanes[int(K[0].substr(1))].l[int(K[1])]; K[0] = str(q.x); K[1] = str(q.z)
 	var c := Bend.at(Vector3(float(K[0]), 0, float(K[1]))); var y := deg_to_rad(float(K[2])); c.y = Town.height(c.x, c.z) + (float(K[3]) if K.size() > 3 else 1.7)
 	w.town.backs.now(c, 90.0); UI.hud.visible = false; w.player.global_position = Vector3(c.x, Town.height(c.x, c.z), c.z); w.player.visible = false; var d := Vector3(-sin(y), -.05, -cos(y)); w.cam_over = [Transform3D(Basis(), c).looking_at(c + d, Vector3.UP), 58.0]; for i in 40: await get_tree().process_frame
+func s_cmap(w: World) -> void: ## the county on the maps. KEY: x,z,zoom (nothing: the corner map while walking about),brick
+	var q := OS.get_environment("KEY").split(","); await street(w); UI.auto = []; var p := Vector3(float(q[0]), 0, float(q[1])); p.y = Town.height(p.x, p.z)
+	for i in 60: TownMap.mark(Vector3(-330, 0, -800).lerp(Vector3(2100, 0, -1500), i / 59.0), 260.0)
+	G.s.ride_left = {k = "wreck", x = p.x + 30.0, z = p.z + 20.0}; G.s.phone = 0 if q.size() > 3 else 2; w.place(p); await wait_(3.0)
+	G.s.flags.wp = [p.x - 60.0, p.z - 70.0]
+	if float(q[2]) > 0.0:
+		var m := MapView.new(); m.w = w; m.set_meta("covers", true); UI._open(m); m.kw[0] = float(q[2]); m.k[0] = float(q[2]); await wait_(1.8)
+	else: w.live = true; UI.pad.set("map_t", 99.0); await wait_(2.0)
+	draw(true)

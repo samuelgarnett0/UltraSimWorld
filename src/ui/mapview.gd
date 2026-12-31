@@ -147,6 +147,7 @@ func _process(d: float) -> void:
 	t += d; open_t = minf(1.0, open_t + d * 1.9); fade = maxf(0.0, fade - d * 3.0); card = minf(1.0, card + d * 5.0); over = maxf(0.0, over - d * .4)
 	if pinch.is_empty() and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): cw[lv] -= vel * d / k[lv]; vel *= exp(-d * 5.0)
 	var a := area(); cw[lv] = cw[lv].clamp(a.position, a.end); var e := 1.0 - exp(-d * 11.0); k[lv] = lerpf(k[lv], kw[lv], e); c[lv] = c[lv].lerp(cw[lv], e)
+	if lv == TOWN: a = TownMap.R # the first sheet is what everything is measured from; the county's hangs off the top of it
 	var m: ShaderMaterial = fog.material; m.set_shader_parameter("c", (c[lv] - a.position) / a.size); m.set_shader_parameter("span", size / k[lv] / a.size); m.set_shader_parameter("px", size); m.set_shader_parameter("t", t); m.set_shader_parameter("open", 1.0 - pow(1.0 - open_t, 3) if fade <= 0 else 1.0 - fade * .55)
 	var mg := UI.margin(); var x := mg
 	for i in 2: var b: UI.Btn = tabs[i]; b.visible = picks.is_empty() and cab == null; b.size = Vector2(UI.F_TITLE.get_string_size(b.t, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x + 74, 50); b.position = Vector2(x, 92); b.col = UI.ACID if i == lv else UI.PAPER; x += b.size.x - 6; b.queue_redraw()
@@ -174,7 +175,7 @@ func _paint() -> void:
 	if lv == TOWN: _paint_town()
 	else: _paint_uk()
 	# heading, in the same black slabs as the street view
-	var ti := "WHERE TO?" if cab else ("WHERE TO?" if not only else "TOWN LOOP") if not picks.is_empty() else "TOWN MAP" if lv == TOWN else "THE COUNTRY"; UI.bar(o, Rect2(0, 24, (mg + _w(UI.F_TITLE, ti, 38) + 40) * ez, 56), Color(0, 0, 0, .97), 1, UI.ACID); UI.ransom(o, ti, Vector2(mg, 66), 38, 5, [UI.PAPER], clampf(t * 3.0, 0, 1))
+	var ti := "WHERE TO?" if cab else ("WHERE TO?" if not only else "TOWN LOOP") if not picks.is_empty() else "THE MAP" if lv == TOWN else "THE COUNTRY"; UI.bar(o, Rect2(0, 24, (mg + _w(UI.F_TITLE, ti, 38) + 40) * ez, 56), Color(0, 0, 0, .97), 1, UI.ACID); UI.ransom(o, ti, Vector2(mg, 66), 38, 5, [UI.PAPER], clampf(t * 3.0, 0, 1))
 	var sw := _w(UI.F_BOLD, stat, 18); UI.bar(o, Rect2(0, 148, (mg + sw + 26) * ez, 28), Color(0, 0, 0, .90), 1); _tx(UI.F_BOLD, Vector2(mg, 168), stat, 18, Color(UI.ACID, ez))
 	if sel != "": _card()
 	else:
