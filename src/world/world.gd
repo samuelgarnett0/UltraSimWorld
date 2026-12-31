@@ -154,17 +154,17 @@ func _camera(dt: float) -> void:
 		look_away()
 	Human.lens = Vector3.INF if cam_over != null or cam_hard.is_valid() else cam.global_position
 	if cam_hard.is_valid(): var c: Array = cam_hard.call(); if c.size() == 2: cam.global_transform = c[0]; cam.fov = c[1]; return
-	if cam_over != null: cam.global_transform = cam.global_transform.interpolate_with(cam_over[0], 1.0 - exp(-dt * 9)); cam.fov = lerpf(cam.fov, cam_over[1], minf(1.0, dt * 9)); return
+	if cam_over != null: cam.global_transform = cam.global_transform.interpolate_with(cam_over[0], 1.0 - exp(-dt * 9)); cam.fov = lerpf(cam.fov, cam_over[1], minf(1.0, minf(1.0, dt * 9))); return
 	var foc: Vector3; var want: float
 	if player.car:
 		foc = player.car.global_position + Vector3(0, 1.5, 0); want = 6.4 + absf(player.car.speed) * .07
 		if absf(player.car.speed) > 3 and UI.pad.look_id < 0: cam_yaw = lerp_angle(cam_yaw, player.car.rotation.y + (PI if player.car.speed < -2 else 0.0), 1.0 - exp(-dt * 2.6)); cam_pitch = lerpf(cam_pitch, -.20, dt * 1.5)
-		cam.fov = lerpf(cam.fov, 62 + absf(player.car.speed) * .55, dt * 3)
+		cam.fov = lerpf(cam.fov, 62 + absf(player.car.speed) * .55, minf(1.0, dt * 3))
 	elif rides.on:
-		foc = player.global_position + Vector3(0, 1.42, 0); want = 3.7 + rides.v * .06; cam.fov = lerpf(cam.fov, 54 + rides.v * 1.1, dt * 3)
+		foc = player.global_position + Vector3(0, 1.42, 0); want = 3.7 + rides.v * .06; cam.fov = lerpf(cam.fov, 54 + rides.v * 1.1, minf(1.0, dt * 3))
 		if rides.v > 1.0 and UI.pad.look_id < 0: cam_yaw = lerp_angle(cam_yaw, player.rotation.y, 1.0 - exp(-dt * 2.2)); cam_pitch = lerpf(cam_pitch, -.13, dt * 1.2)
-	elif inside: foc = player.global_position + Vector3(0, 1.15, 0); want = 5.6; cam.fov = lerpf(cam.fov, 50, dt * 6)
-	else: foc = player.global_position + Vector3(0, 1.47 if not player.sneaking else 1.1, 0); want = 3.4 if not player.sneaking else 2.9; cam.fov = lerpf(cam.fov, 50, dt * 5)
+	elif inside: foc = player.global_position + Vector3(0, 1.15, 0); want = 5.6; cam.fov = lerpf(cam.fov, 50, minf(1.0, dt * 6))
+	else: foc = player.global_position + Vector3(0, 1.47 if not player.sneaking else 1.1, 0); want = 3.4 if not player.sneaking else 2.9; cam.fov = lerpf(cam.fov, 50, minf(1.0, dt * 5))
 	var b := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch - (.24 if inside else 0.0)); var back := b.z; foc += b.x * (.06 if not player.car and not inside else 0.0)
 	if not inside:
 		if _eyeball == null: _eyeball = SphereShape3D.new(); _eyeball.radius = .22

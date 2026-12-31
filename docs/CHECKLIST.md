@@ -107,20 +107,21 @@
 - [x] "Work starts at" when sleeping must match the rota and opening hours (said so on a Saturday, shop shut)
 - [x] Rain falling under porches; message cut off at the left edge
 
-### From playing 0.0.27 (more to come)
-- [ ] MAIN ONE: the game freezes for a split second now and then while exploring
-- [ ] Far too easy to get injured
-- [ ] Falling off the bike on a wet corner while almost stopped: must need real speed
-- [ ] Changing outfit: feet go through the floor, so the shoes can't be seen
-- [ ] Going up stairs is far too slow
-- [ ] Legs go through the steps: every step must land a foot on a stair, up and down (asked for from the very beginning)
-- [ ] A quick pace indoors too
-- [ ] The big buttons above the interact button get pressed by accident when moving the camera (going straight back into a building)
-- [ ] Rain still sounds like static: find real rain recordings. Three levels, light, medium and heavy, and how often each comes depends on the time of year
-- [ ] Opening the phone: tiredness, hunger, temperature and loneliness shown beside the phone as part of the screen, on every phone
-- [ ] Phone dies: a waypoint home to charge it. If home is too far, a restaurant open 24 hours; if neither is close, the nearest place to charge a phone
-- [ ] Temperature: he can get too hot or too cold with the season and the weather. The coat is not always needed: take it off, keep it in the bag, put it back on. A hood for the rain
-- [ ] Main theme: Subway Exit Three. Music for dates: Midnight Boulevard. Gym: The Final Pursuit. Nightclub: Velvet After Midnight. Sneaking and break-ins: The Locksmith's Waltz, cutting straight to Sudden Evasion the moment he's caught
+### 0.0.28 (from playing 0.0.27)
+- [x] MAIN ONE: the game freezes for a split second now and then while exploring
+- [x] Far too easy to get injured
+- [x] Falling off the bike on a wet corner while almost stopped: must need real speed
+- [x] Changing outfit: feet go through the floor, so the shoes can't be seen
+- [x] Going up stairs is far too slow
+- [x] Legs go through the steps: every step must land a foot on a stair, up and down (asked for from the very beginning)
+- [x] A quick pace indoors too
+- [x] The big buttons above the interact button get pressed by accident when moving the camera (going straight back into a building)
+- [x] Rain still sounds like static: find real rain recordings. Three levels, light, medium and heavy, and how often each comes depends on the time of year
+- [x] Opening the phone: tiredness, hunger, temperature and loneliness shown beside the phone as part of the screen, on every phone
+- [x] Phone dies: a waypoint home to charge it. If home is too far, a restaurant open 24 hours; if neither is close, the nearest place to charge a phone
+- [x] Temperature: he can get too hot or too cold with the season and the weather. The coat is not always needed: take it off, keep it in the bag, put it back on. A hood for the rain
+- [x] Main theme: Subway Exit Three. Music for dates: Midnight Boulevard. Gym: The Final Pursuit. Nightclub: Velvet After Midnight. Sneaking and break-ins: The Locksmith's Waltz, cutting straight to Sudden Evasion the moment he's caught
+- [x] Slot bonuses were once in 110 to 640 goes: now all about once in 90 to 150, and worth having when they come
 
 ### To go through with the user after the hotfix (ideas, not started)
 - [ ] Coffee shops, energy drinks, caffeine pills; illegal drugs with real benefits, heavy addiction and real side effects; ways of getting clean
