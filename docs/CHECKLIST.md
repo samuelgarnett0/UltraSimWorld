@@ -63,6 +63,8 @@
 - [x] Hills push and pull feet, bikes and cars
 - [x] Every parked bike answers to a tap
 - [x] Town day and night music, city day and night music, looping without a join
+- [x] Casino music: "Sunday at the Grand" (the older tune still plays in the pub and the club)
+- [ ] LATER, once the city and its casinos are in: ask whether "Sunday at the Grand" is still the right casino music. The user wasn't sure about it (31 Dec)
 - [ ] Town rebuilt to the approved map (docs/town_map.jpg): curved bay, crooked old town, inner harbour, hill estate with cul-de-sacs, roundabouts, footpaths, bigger hills
 - [ ] Motorbikes: moped, scooter, road bike. Buy, steal, ride, and see others riding
 - [ ] GROUNDWORK FIRST (user, 31 Dec): land, roads and buildings before characters or one-off interiors
