@@ -47,11 +47,22 @@ ROADS = [
     dict(n="Queens Park Road", kind="s", p=[(2600, -1470), (2620, -1550), (2570, -1620), (2480, -1650), (2400, -1620)]),
     dict(n="Durley Chine", kind="s", p=[(1890, -1312), (1905, -1370), (1870, -1470)]),
     dict(n="Meyrick Close", kind="s", p=[(2200, -1592), (2215, -1640)], end=1),
-    dict(n="Talbot Close", kind="s", p=[(1900, -1625), (1905, -1560), (1885, -1525)], end=1),
+    dict(n="Talbot Close", kind="s", p=[(1900, -1625), (1905, -1600), (1895, -1578)], end=1),
     dict(n="Knyveton Close", kind="s", p=[(2490, -1275), (2500, -1330), (2480, -1375)], end=1),
+    # the railway: out of the tunnel under the Ridgeway, through Little Fleece and on to the city
+    dict(n="South Shore Line", kind="t", p=[(62, -905), (150, -930), (270, -985), (420, -1040), (570, -1078), (700, -1088), (800, -1090), (900, -1100), (1000, -1138), (1100, -1205), (1210, -1292), (1330, -1372), (1460, -1440), (1580, -1492), (1690, -1524), (1790, -1536), (1870, -1540), (1938, -1540)]),
+    # on foot: p = path, w = promenade, d = pier
+    dict(n="The Promenade", kind="w", p=[(1745, -1150), (1850, -1186), (1980, -1200), (2120, -1206), (2230, -1207), (2290, -1235)]),
+    dict(n="Havenbourne Pier", kind="d", p=[(2120, -1206), (2121, -1150), (2122, -1090), (2122, -1020)], end=1),
+    dict(n="Priory Gardens", kind="p", p=[(2092, -1385), (2140, -1395), (2190, -1385), (2225, -1345), (2225, -1295), (2190, -1262), (2140, -1262)]),
+    dict(n="Priory Gardens", kind="p", p=[(2140, -1395), (2150, -1340), (2140, -1262), (2120, -1225)]),
+    dict(n="Priory Gardens", kind="p", p=[(2225, -1345), (2190, -1330), (2150, -1340)]),
+    dict(n="Meyrick Park", kind="p", p=[(1962, -1570), (2010, -1560), (2060, -1600), (2050, -1650), (1995, -1640), (1975, -1605)]),
+    dict(n="Meyrick Park", kind="p", p=[(2010, -1560), (2020, -1610), (1995, -1640)]),
+    dict(n="Goose Green", kind="p", p=[(60, -1940), (75, -1985), (110, -2030), (150, -2050), (200, -2050)]),
     # more of the villages
     dict(n="Quarr Close", kind="s", p=[(770, -1012), (764, -960), (782, -915)], end=1),
-    dict(n="Duck Street", kind="s", p=[(930, -1004), (944, -1060), (935, -1115)], end=1),
+    dict(n="Duck Street", kind="s", p=[(930, -1004), (942, -1040), (938, -1074)]),
     dict(n="Vicarage Close", kind="s", p=[(-80, -2190), (-70, -2140), (-85, -2105)], end=1),
     dict(n="Goldcroft", kind="s", p=[(10, -1830), (-60, -1840), (-110, -1880), (-126, -1974)]),
 ]
@@ -61,5 +72,15 @@ RIVERS = [
 COAST = [(200, -500), (285, -600), (330, -650), (430, -705), (560, -742), (700, -772), (850, -800), (900, -800), (1000, -850), (1070, -900), (1110, -950), (1165, -930), (1300, -985), (1450, -1045), (1540, -1080), (1700, -1110), (1850, -1150), (2050, -1165), (2300, -1165), (2600, -1205), (2900, -1300), (3150, -1420), (3500, -1600)]
 HARBOUR = dict(c=(1545.0, -1215.0), r=(165.0, 88.0), mouth=(1500.0, 1585.0))
 CLIFF = [(960, 1180), (1230, 1440), (2300, 2560)] # where the land ends in a drop and not in a beach
+PARKS = [((2170, -1330), (62, 72)), ((2015, -1605), (62, 58)), ((115, -2020), (62, 52))]
 PLACES = [ # built-up ground: gentle, no fields
     dict(n="Little Fleece", c=(850, -1040), r=(210, 130)), dict(n="Glovestock", c=(30, -2070), r=(290, 290)), dict(n="Havenbourne", c=(2150, -1450), r=(620, 330))]
+
+STATIONS = [("Little Fleece", 934, 34), ("Havenbourne Central", 1897, 36)] # name, how far east its middle is, half the length of its platforms
+# road signs: road, which end of it (0 start, 1 finish: the traffic that has just come that way reads it), how far back, lines, colours
+SIGNS = [("Ridgeway Hill", 1, 60, ["Havenbourne  M39", "Little Fleece  B3071", "Glovestock  A37"], "g"), ("M39", 1, 160, ["Havenbourne", "Glovestock  A3088"], "b"), ("M39 back", 1, 160, ["Weymouth", "Portland"], "b"),
+    ("Fleece Road", 0, 60, ["Weymouth", "Havenbourne  M39", "Glovestock  A37"], "w"), ("Long Ash Lane", 0, 60, ["Weymouth", "Havenbourne  M39", "Little Fleece"], "w"), ("Long Ash Lane", 1, 70, ["Town centre", "Havenbourne  A3088"], "w"),
+    ("Sherborne Way", 1, 70, ["Havenbourne", "Weymouth  M39"], "g"), ("Sherborne Way", 0, 60, ["Town centre", "Weymouth  A37"], "w"), ("Wessex Way", 0, 60, ["Weymouth  M39", "Glovestock  A3088"], "g"), ("Wessex Way", 1, 60, ["Beaches", "Town centre", "Harbour"], "w"),
+    ("Heath Road", 1, 70, ["Town centre", "Harbour", "Hospital"], "w"), ("Poole Road", 0, 50, ["Little Fleece  B3071", "Harbour"], "w")]
+NAMES = [("Fleece Road", 1, 40, "Little Fleece", "Thank you for driving carefully"), ("Heath Road", 0, 40, "Little Fleece", "Best kept village 1987"), ("Long Ash Lane", 1, 190, "Glovestock", "Home of the glove"), ("Sherborne Way", 0, 190, "Glovestock", "Home of the glove"),
+    ("Heath Road", 1, 150, "Havenbourne", "Please park prettily"), ("Wessex Way", 0, 110, "Havenbourne", "Please park prettily"), ("Ridgeway Hill", 0, 60, "Weymouth", "You're nearly in the sea")]

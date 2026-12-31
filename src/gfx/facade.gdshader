@@ -19,7 +19,7 @@ vec3 tex(float l, vec2 uv) { return texture(surf, vec3(uv.x, -uv.y, l)).rgb; }
 vec3 toned(vec3 c, float t) { return t < 0.5 ? mix(c * vec3(0.40, 0.38, 0.42), c, t * 2.0) : c * (1.0 + (t - 0.5) * 1.1); }
 void vertex() {
 	style = floor(UV2.x + 0.001); seed = fract(UV2.x + 0.001); wide = abs(UV2.y); noedge = step(UV2.y, 0.0);
-	float k = floor(COLOR.a * 255.0 + 0.5); hgt = floor(k / 4.0) * 0.5; first = k - floor(k / 4.0) * 4.0; if (k > 254.0) { hgt = 99.0; first = 0.0; }
+	float k = floor(COLOR.a * 255.0 + 0.5); hgt = floor(k / 4.0) * 0.5; first = k - floor(k / 4.0) * 4.0; if (hgt > 30.9 && hgt < 40.0) hgt = 59.0; if (k > 254.0) { hgt = 99.0; first = 0.0; } // 31 m stands for any tower at all
 	vec2 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xz; grim = step(rough.x, w.x) * step(rough.y, w.y) * step(w.x, rough.z) * step(w.y, rough.w);
 }
 void fragment() {

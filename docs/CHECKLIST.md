@@ -78,3 +78,17 @@
 - [ ] Country road to the city through little places on the way, a Wool dupe first
 - [ ] Another route to the city through a Yeovil dupe
 - [ ] Combat and police track when the user sends it (replaces chase.ogg)
+
+### Asked for on 31 December
+- [ ] No big blank grass behind houses: fields right up to the gardens, allotments, copses, long gardens
+- [ ] Razor, shaver and scissors to buy: clean shave and basic trim only, more styles as the barber skill goes up
+- [ ] Owned cars and bikes marked on the map; your marker and the mission marker shown together (one at a time on the old phone)
+- [ ] Trains from Weymouth station through Little Fleece to the city
+
+### For a long while from now
+- [ ] A creature-catching app on the phone (our own creatures and name): find them out on the streets, challenge other people, turn-based battles in the game
+
+### Wanted in the next APK (0.0.25)
+- [ ] Petrol, diesel and electric cars, each needing the right pump or charger; wrong fuel costs you
+- [ ] Service station on the motorway, fuel stations and chargers dotted around the county
+- [ ] Hotels, B&Bs and a rent-a-room phone app, so a trip away doesn't mean a long drive home

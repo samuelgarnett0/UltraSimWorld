@@ -1,6 +1,7 @@
 """Puts the buildings along the streets of the county -> assets/land/lots.json (shops, built with the town) and tools/land/homes.json (everything else, built by tools/land/raise.tscn).
 Run after bake.py."""
 import json, zlib, sys, os, numpy as np
+from collections import Counter
 from scipy.spatial import cKDTree
 from scipy.ndimage import map_coordinates
 sys.path.insert(0, os.path.dirname(__file__)); from county import *
@@ -8,7 +9,7 @@ L = json.load(open('assets/land/land.json')); nx, nz = L['nx'], L['nz']; raw = z
 info = json.load(open('assets/street/shops.json')); rng = np.random.default_rng(7); soil = lambda p: map_coordinates(H, [(p[:, 1] - Z0) / S, (p[:, 0] - X0) / S], order=1, mode='nearest')
 def fine(p, st=1.0): p = np.asarray(p, float); d = np.r_[0, np.cumsum(np.hypot(*np.diff(p, axis=0).T))]; q = np.arange(0, d[-1], st); return np.c_[np.interp(q, d, p[:, 0]), np.interp(q, d, p[:, 1])], q
 R = []
-for r in L['roads']: p = np.array(r['p']).reshape(-1, 3)[:, [0, 2]]; f, q = fine(p); r['f'] = f; r['pv'] = 2.7 if r['k'] == 's' else 1.2; R.append(r)
+for r in L['roads']: p = np.array(r['p']).reshape(-1, 3)[:, [0, 2]]; f, q = fine(p); r['f'] = f; c3 = np.array(r['p']).reshape(-1, 3); r['p3'] = np.c_[f[:, 0], np.interp(q, np.r_[0, np.cumsum(np.hypot(*np.diff(c3[:, [0, 2]], axis=0).T))], c3[:, 1])]; r['pv'] = dict(s=2.7, p=.3, w=.4, d=.4, t=5.6).get(r['k'], 1.2); R.append(r)
 allp = np.vstack([r['f'] for r in R]); allw = np.concatenate([np.full(len(r['f']), r['hw'] + r['pv']) for r in R]); rt = cKDTree(allp); own = np.concatenate([np.full(len(r['f']), i) for i, r in enumerate(R)])
 riv = cKDTree(np.vstack([fine(np.array(r['p']).reshape(-1, 3)[:, [0, 2]])[0] for r in L['rivers']])); coast = np.array(L['coast'], float)
 def clear(p): # how far past the back of the pavement each point is
@@ -112,6 +113,11 @@ big('Alder Road', 1, .35, 56, 26, 18, 'Havenbourne Royal Hospital', col='dfe7ea'
 big('Charminster Avenue', -1, .62, 40, 26, 9, 'Cherries Leisure Centre', col='cfd6e4', style=6, side=6, scol='b3202f', back=8)
 big('Queens Park Road', 1, .45, 40, 20, 9, 'Queens Park School', col='a4553e', style=1, side=8, roof='gable', rh=3, rs=9, scol='2a3560', back=8)
 big('Quay Road', -1, .30, 22, 14, 12, 'The Old Customs Rooms', col='b7694c', style=1, side=8, scol='15151f', back=1)
+ln = next(r for r in R if r['k'] == 't')
+for (n, x, hl), (w, d, h, col, st, sd) in zip(L['stations'], [(17, 6.5, 4.2, 'b7694c', 1, 8), (48, 12, 7.5, 'b7694c', 1, 8)]): # the station buildings, their backs to the platform
+    f = ln['f']; i = int(np.abs(f[:, 0] - x).argmin()); u = f[i + 1] - f[i]; u /= np.hypot(*u); s = np.array([-u[1], u[0]]) * (1 if n == 'Little Fleece' else -1); s = s if n != 'Little Fleece' or s[1] > 0 else -s
+    if n != 'Little Fleece': s = s if s[1] < 0 else -s
+    p = f[i] + s * (8.4 + d) - u * (6 if n == 'Little Fleece' else 4); homes.append(dict(k='big', x=round(p[0], 2), z=round(p[1], 2), ox=round(s[0], 4), oz=round(s[1], 4), w=w, st='Station Approach', y=0, d=d, h=h, name=n, col=col, style=st, side=sd, roof='gable', rh=2.6, rs=9, scol='15151f', sz=.8, sy=3.6, stn=1)); keep(corners(p, s, -w / 2, w / 2, 0, d)); keep(corners(p + s * 26, s, -w / 2 - 3, w / 2 + 3, 0, 26)); keep(corners(f[i] + s * 13, s, -hl, hl, 0, 26))
 row('Old Priory Road', 1, .13, ['bank', 'clothes', 'shoes', 'phones', 'chemist', 'cafe', 'books', 'optician', 'toys', 'bakery', 'travel', 'cards', 'jobs'])
 row('Old Priory Road', -1, .17, ['music', 'hair', 'super', 'tech', 'charity', 'pizza', 'barber', 'sweets', 'antiques', 'estate', 'vape'])
 row('Westover Parade', -1, .52, ['club', 'pub', 'arcade', 'icecream', 'chippy', 'gallery', 'surf'])
@@ -139,9 +145,79 @@ for q in (1, -1):
 row('Dorchester Road', -1, .30, ['pub', 'news']); row('Dorchester Road', 1, .58, ['cafe', 'antiques'])
 for q in (1, -1):
     fill('Dorchester Road', q, .03, .97, ['cott'], (2, 4), dict(th=1)); fill('Spring Lane', q, .06, .97, ['cott'], (2, 4), dict(th=1)); fill('Duck Street', q, .06, 1, ['cott', 'semi'], (2, 4), dict(th=1))
-def isl(n): return any(q['n'] == n for q in PLACES)
+# ---- everything else that stands about: [what, x, z, turn, size, height to stand at or None]
+bits = []; pal = np.frombuffer(raw[nx * nz * 2:], np.uint8).reshape(nz, nx); P_ = lambda p: pal[np.clip(np.round((p[:, 1] - Z0) / S).astype(int), 0, nz - 1), np.clip(np.round((p[:, 0] - X0) / S).astype(int), 0, nx - 1)]
+def free(p, m): return not taken(np.array([p + [-m, -m], p + [m, -m], p + [m, m], p + [-m, m]]))
+def bit(n, p, turn=0., s=1., y=None): bits.append([n, round(float(p[0]), 2), round(float(p[1]), 2), round(float(turn), 3), round(float(s), 2), y])
+def face(o): return float(np.arctan2(-o[0], -o[1]))
+TREE = ['tree_a', 'tree_a', 'tree_b', 'tree_d', 'tree_c', 'tree_e']
+for pl in PLACES:
+    n = int(pl['r'][0] * pl['r'][1] * 3.14 / 210); c = np.array(pl['c'], float); r = np.array(pl['r'], float); q = c + r * 1.02 * (rng.random((n, 2)) * 2 - 1); q = q[(((q - c) / r) ** 2).sum(1) < 1.05]; ok = (clear(q) > 1.6) & (P_(q) == 10) & (soil(q) > 2.6) & (riv.query(q)[0] > 7); near = clear(q)
+    for p in q[ok]:
+        if free(p, 1.6): bit(TREE[rng.integers(6)], p, rng.random() * 6.28, rng.uniform(.75, 1.5))
+    for p in (c + r * (rng.random((n // 2, 2)) * 2 - 1)):
+        if clear(p[None])[0] > .8 and P_(p[None])[0] == 10 and soil(p[None])[0] > 2.6 and free(p, .7): bit('shrub', p, rng.random() * 6.28, rng.uniform(.7, 1.4))
+for pl in PLACES: # allotments: a grid of plots with a shed each, rows of green, water butts
+    c = np.array(pl['c'], float); r = np.array(pl['r'], float)
+    for gx_ in np.arange(c[0] - r[0], c[0] + r[0], 9.0):
+        for gz_ in np.arange(c[1] - r[1], c[1] + r[1], 13.0):
+            p = np.array([gx_, gz_]); pr = np.array([p, p + [4, 0], p - [4, 0], p + [0, 6], p - [0, 6]])
+            if (((p - c) / r) ** 2).sum() > .64 or (P_(pr) != 6).any() or not free(p, 4): continue
+            if rng.random() < .7: bit('hut', p + [2.4, -4.4], rng.integers(4) * 1.571, rng.uniform(.75, .95))
+            for row in range(int(rng.integers(2, 5))):
+                for q in range(5): rng.random() < .85 and bit('shrub', p + [-3.0 + row * 1.5, -2.6 + q * 1.5], rng.random() * 6.28, rng.uniform(.35, .7))
+for c, r in PARKS: # flower beds, benches along the paths, and more trees than anywhere
+    for k in range(int(r[0] * r[1] / 95)):
+        p = np.array(c) + np.array(r) * (rng.random(2) * 2 - 1)
+        if clear(p[None])[0] > 1.4 and free(p, 1.5): bit(TREE[rng.integers(6)] if rng.random() < .8 else 'tree_p', p, rng.random() * 6.28, rng.uniform(.8, 1.6))
+for r in R:
+    if r['k'] not in 'pw': continue
+    f = r['f']; t = np.gradient(f, axis=0); t /= np.hypot(*t.T)[:, None]; sd = np.c_[-t[:, 1], t[:, 0]]
+    if r['k'] == 'p':
+        for i in range(9, len(f) - 9, 19): s = 1 if (i // 19) % 2 else -1; o = -sd[i] * s; bit(['bench', 'bed', 'bed', 'bench', 'bin_', 'bed'][(i // 19) % 6], f[i] + sd[i] * s * (r['hw'] + .75), face(o))
+        for i in range(4, len(f) - 4, 24): bit('lamp_vic', f[i] - sd[i] * (r['hw'] + .5), face(sd[i]))
+    else: # the promenade: railings to seaward, huts and benches behind
+        for i in range(6, len(f) - 6, 1):
+            if i % 44 > 5: bit('rail', f[i] + sd[i] * (r['hw'] + .1), face(-sd[i]), 1.02)
+        for i in range(10, len(f) - 10, 22): bit('bench', f[i] - sd[i] * (r['hw'] - .7), face(sd[i])); bit('lamp_vic', f[i + 8] - sd[i + 8] * (r['hw'] - .4), face(sd[i + 8]))
+        for i in range(12, len(f) - 30, 3):
+            if (i // 60) % 3 != 2: p = f[i] - sd[i] * (r['hw'] + 1.6); (clear(p[None])[0] > .7) and bit('hut', p, face(sd[i]))
+sx = np.arange(1770, 2560, 7.0)
+for x in sx:
+    z = np.interp(x, coast[:, 0], coast[:, 1]) - rng.uniform(14, 34); p = np.array([x + rng.uniform(-3, 3), z])
+    if soil(p[None])[0] < 2.6 and clear(p[None])[0] > 2 and rng.random() < .6: k = rng.random(); bit('parasol' if k < .4 else 'deckchair', p, rng.uniform(-.5, .5) + 3.14, 1); k < .4 and bit('deckchair', p + [1.1, .3], rng.uniform(-.4, .4) + 3.14, 1)
+for i in range(3): bit('lifeguard', np.array([1840 + i * 170, np.interp(1840 + i * 170, coast[:, 0], coast[:, 1]) - 20]), 3.14)
+c = np.array(HARBOUR['c']); hr = np.array(HARBOUR['r'])
+for a in np.arange(-1.1, 1.2, .13): # moorings along the quay side
+    for k in (.80, .62): p = c + hr * k * [np.cos(a), np.sin(a)]; soil(p[None])[0] < -2.6 and rng.random() < .8 and bit('boat', p, a + rng.uniform(-.2, .2), rng.uniform(1, 1.5), -1.42)
+for r in R: # what you find on any pavement
+    if r['k'] != 's': continue
+    f = r['f']; t = np.gradient(f, axis=0); t /= np.hypot(*t.T)[:, None]; sd = np.c_[-t[:, 1], t[:, 0]]; shop = any(q['st'] == r['n'] for q in shops)
+    for i in range(16, len(f) - 12, 31 if shop else 74):
+        s = 1 if rng.random() < .5 else -1; p = f[i] + sd[i] * s * (r['hw'] + .62)
+        if clear(p[None])[0] > -2.75: bit(rng.choice(['bin_', 'bench', 'planter', 'cabinet', 'postbox', 'phonebox'] if shop else ['cabinet', 'postbox', 'bin_', 'cabinet', 'bin_', 'phonebox'], p=[.3, .2, .2, .1, .1, .1]), p, face(-sd[i] * s))
+for n, x, hl in L['stations']: # canopies, lamps and benches on the platforms, both sides
+    p3 = np.array(ln['p3']); f = ln['f']; ds = np.r_[0, np.cumsum(np.hypot(*np.diff(f, axis=0).T))]; m = ds[int(np.abs(f[:, 0] - x).argmin())]; big = n != 'Little Fleece'
+    def at(d): i = int(np.clip(np.searchsorted(ds, m + d), 1, len(f) - 2)); u = f[i + 1] - f[i - 1]; u /= np.hypot(*u); return f[i], u, np.array([-u[1], u[0]]), p3[i, 1] + .90
+    for s in (-1, 1):
+        for d in np.arange(-24 if big else -9, 25 if big else 10, 6.0): c_, u, sd, y = at(d); bit('r:canopy', c_ + sd * s * 6.1, face(-sd * s), 1, y)
+        for d in np.arange(-hl + 6, hl - 3, 13.0): c_, u, sd, y = at(d); bit('r:railbench', c_ + sd * s * 7.2, face(-sd * s), 1, y)
+        for d in np.arange(-hl + 3, hl, 16.0): c_, u, sd, y = at(d); bit('r:platlamp', c_ + sd * s * 7.9, face(-sd * s), 1, y)
+        c_, u, sd, y = at(-3); bit('r:plat1' if s < 0 else 'r:plat2', c_ + sd * s * 6.6, face(u), 1, y); c_, u, sd, y = at(8); bit('r:vending', c_ + sd * s * 7.8, face(-sd * s), 1, y)
+        c_, u, sd, y = at(3 if not big else 14); bit('r:clockpost', c_ + sd * s * 5.4, face(u), 1, y)
+c_, u, sd, y = at(-50); bit('r:signalbox', c_ + sd * 9, face(-sd), 1); bit('r:buffer', f[-1] - u * 0 + sd * 1.75, face(-u), 1, p3[-1, 1] - .3); bit('r:buffer', f[-1] - sd * 1.75, face(-u), 1, p3[-1, 1] - .3)
+json.dump(bits, open('tools/land/bits.json', 'w'), separators=(',', ':')); print('bits', len(bits), Counter(b[0] for b in bits) if 'Counter' in globals() else '')
+def post(n, end, back):
+    b2 = n.endswith(' back'); r = [q for q in R if q['n'] == n.replace(' back', '') and q['k'] != 'r'][1 if b2 else 0]; f = r['f']; L_ = len(f); i = L_ - 1 - back if end else back; i = int(np.clip(i, 3, L_ - 4)); d = f[i + 1] - f[i]; d = d / np.hypot(*d); d = d if end else -d
+    left = np.array([d[1], -d[0]]); p = f[i] + left * (r['hw'] + 2.3); return dict(x=round(p[0], 2), z=round(p[1], 2), ox=round(-d[0], 4), oz=round(-d[1], 4)) # on the left, facing whoever is coming
+sg = [dict(post(n, e, b), t=l, c=c) for n, e, b, l, c in SIGNS] + [dict(post(n, e, b), t=[a, s], c='v') for n, e, b, a, s in NAMES]
+for n, x, hl in L['stations']:
+    f = ln['f']; p3 = np.array(ln['p3']); ds = np.r_[0, np.cumsum(np.hypot(*np.diff(f, axis=0).T))]; m = ds[int(np.abs(f[:, 0] - x).argmin())]
+    for s in (-1, 1):
+        for d in (-hl + 8, 0, hl - 9): i = int(np.searchsorted(ds, m + d)); u = f[i + 1] - f[i - 1]; u /= np.hypot(*u); sd = np.array([-u[1], u[0]]) * s; p = f[i] + sd * 8.05; sg.append(dict(x=round(p[0], 2), z=round(p[1], 2), ox=round(-sd[0], 4), oz=round(-sd[1], 4), t=[n], c='r', y=round(p3[i, 1] + .9, 2)))
+json.dump(sg, open('tools/land/signs.json', 'w'), separators=(',', ':'))
 json.dump(shops, open('assets/land/lots.json', 'w'), separators=(',', ':')); json.dump(homes, open('tools/land/homes.json', 'w'), separators=(',', ':'))
-from collections import Counter; print('homes', len(homes), Counter(h['k'] for h in homes), 'shops', len(shops), 'gardens', sum(h['y'] > 0 for h in homes))
+print('homes', len(homes), Counter(h['k'] for h in homes), 'shops', len(shops), 'gardens', sum(h['y'] > 0 for h in homes))
 if len(sys.argv) > 1:
     from PIL import Image, ImageDraw
     im = Image.open(sys.argv[1]); d = ImageDraw.Draw(im); k = 2 / S; f = lambda A: [((x - X0) * k, (z - Z0) * k) for x, z in A]

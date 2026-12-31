@@ -29,6 +29,22 @@ func _ready() -> void:
 			var j := int(d / 5.0); var s := 1.0 if i % 2 else -1.0; var p: Vector3 = o.p[j].lerp(o.p[j + 1], fmod(d, 5.0) / 5.0) + o.s[j] * s * (o.hw + .55); p.y = 0; i += 1; d += 27.0
 			if not Land.road(p.x, p.z).is_empty(): continue
 			T._lamp(p, -o.s[j] * s, o.n in ["Westover Parade", "Undercliff Drive", "Old Priory Road", "Dorchester Road", "Princes Street"])
+	for q in JSON.parse_string(FileAccess.get_file_as_string("res://tools/land/bits.json")):
+		var p := Vector3(q[1], 0, q[2]); if q[5] != null: p.y = float(q[5]) - Hill.at(p.x, p.z)
+		var nm: String = q[0]; var bs := Basis(Vector3.UP, q[3]); if nm == "lamp_vic": T._lamp(p, -bs.z, true); continue
+		if not Kit.man.has(nm): Kit.mesh("bench"); 
+		if nm[1] != ":" and not Kit.man.has(nm): print("LOG no ", nm); continue
+		T.kit.put(nm, Transform3D(bs * Basis.from_scale(Vector3.ONE * float(q[4])), p), Color(["d94f4f", "3f8fc9", "f2c14e", "4fae7a", "f4f1ea", "ef8fb0"][r.randi() % 6]) if nm in ["hut", "parasol", "deckchair", "boat"] else Color.WHITE, r.randf())
+		if nm.begins_with("tree"): T.col_box(p + Vector3(0, 1.4, 0), Vector3(.45, 3.2, .45)); T.shade(Transform3D.IDENTITY, p + Vector3(0, .02, 0), 2.6 * q[4], 2.6 * q[4], .8, true)
+		elif nm in ["hut", "bench", "bed", "postbox", "phonebox", "cabinet", "bin_", "rail"]: var z: Vector3 = {hut = Vector3(2.0, 2.6, 2.0), bench = Vector3(1.6, .8, .6), bed = Vector3(1.8, .5, 1.2), rail = Vector3(1.04, 1.2, .12), cabinet = Vector3(.9, 1.2, .4)}.get(nm, Vector3(.7, 1.6, .7)); T.col_box(p + Vector3(0, z.y * .5, 0), z, q[3])
+	for q in JSON.parse_string(FileAccess.get_file_as_string("res://tools/land/signs.json")):
+		var p := Vector3(q.x, 0, q.z); var t: MK = T.c(p).t; MK.rise = float(q.y) if q.has("y") else Hill.at(p.x, p.z); var xf := T.out_xf(p, Vector3(q.ox, 0, q.oz)); if q.has("y"): xf = Transform3D(Basis.looking_at(-Vector3(q.ox, 0, q.oz), Vector3.UP), Vector3(p.x, 0, p.z)); MK.seat(p, Vector3(q.ox, 0, q.oz)); t.xf = xf; t.kind = 0
+		var vil: bool = q.c in ["v", "r"]; var n: int = q.t.size(); var lh := .40; var w := 1.0; for s: String in q.t: w = maxf(w, UI.F_TITLE.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 64).x / 64.0 * lh * .82 + .5)
+		var h := n * lh + .26; var y := 1.0 if vil else 1.9; var back := Color({g = "0f6b46", b = "1f5fb0", w = "f4f5f2", v = "f4f5f2", r = "16324f"}[q.c]); var ink := Color("ffffff") if q.c in ["g", "b", "r"] else Color("15151f")
+		t.box(Vector3(0, y + h * .5, 0), Vector3(w, h, .06), ink if not vil else Color("2a3560" if q.c == "v" else "16324f")); t.box(Vector3(0, y + h * .5, -.02), Vector3(w - .08, h - .08, .05), back)
+		for s: float in [-1.0, 1.0]: t.cyl(Vector3(s * w * .34, -.6, .07), Vector3(s * w * .34, y + h - .05, .07), .045, .045, 6, Color("8b939b"))
+		for i in n: T.sign3(q.t[i], xf, Vector3(0, y + (float(q.y) - Hill.at(p.x, p.z) if q.has("y") else 0.0) + h - .13 - (i + .5) * lh, -.06), lh * (.72 if not (vil and i) else .44), ink if not (vil and i) else Color("4a5568"), w - .3)
+		t.xf = Transform3D.IDENTITY; T.col_box(xf * Vector3(0, 1, 0), Vector3(w * .8, 2, .15), xf.basis.get_euler().y); MK.rise = NAN
 	var up := func(p: Vector3) -> Vector3: return Hill.lift(Transform3D(Basis(), p)).origin
 	var out := {n0 = n0, homes = [], lamps = [], signs = [], far = []}
 	for i in range(n0, T.buildings.size()):
@@ -47,7 +63,8 @@ func _ready() -> void:
 	for k in T.kit.q: 
 		for row in T.kit.q[k]:
 			var x: Transform3D = row[0]; var c: Dictionary = cell.call(x.origin); var O := Vector3(floorf(x.origin.x / 100.0) * 100.0, 0, floorf(x.origin.z / 100.0) * 100.0); var tn: Color = row[1].srgb_to_linear(); var b := x.basis; var p := x.origin - O
-			(c.kit.get_or_add(k[1], PackedFloat32Array()) as PackedFloat32Array).append_array(PackedFloat32Array([b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z, tn.r, tn.g, tn.b, row[2]]))
+			if not c.kit.has(k[1]): c.kit[k[1]] = PackedFloat32Array()
+			c.kit[k[1]].append_array(PackedFloat32Array([b.x.x, b.y.x, b.z.x, p.x, b.x.y, b.y.y, b.z.y, p.y, b.x.z, b.y.z, b.z.z, p.z, tn.r, tn.g, tn.b, row[2]]))
 	for s: CollisionShape3D in T.sbody.get_children(): var x := s.transform; var c: Dictionary = cell.call(x.origin); var z: Vector3 = (s.shape as BoxShape3D).size; c.col.append_array(PackedFloat32Array([x.origin.x, x.origin.y, x.origin.z, x.basis.get_euler().y, z.x, z.y, z.z]))
 	var f := FileAccess.open("res://assets/land/homes.bin", FileAccess.WRITE); var blob := PackedByteArray(); out.cells = {}
 	for k in cells:

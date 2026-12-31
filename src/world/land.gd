@@ -4,7 +4,7 @@ const EDGE := -600.0 # north of this line it is all the county's
 const SQ := 100.0; const NEAR := 330.0; const DROP := 430.0; const FARSQ := 400.0
 const PAL := ["6aa04e", "76a854", "609648", "82ac5c", "dec466", "e8d63c", "926c4e", "cab47c", "4c7a40", "96825a", "6ea850", "ecdaa8", "e8e6dc", "709c4c", "b8b184"]
 static var on := false; static var raw := PackedByteArray(); static var X0 := 0.0; static var Z0 := 0.0; static var S := 5.0; static var NX := 0; static var NZ := 0
-static var roads := []; static var rounds := []; static var rivers := []; static var hedges := []; static var places := []; static var coast := []; static var aprons := []
+static var roads := []; static var rounds := []; static var rivers := []; static var hedges := []; static var places := []; static var coast := []; static var aprons := []; static var cross := []; static var halts := []; static var line := {}
 static var _seg := {} # 20 m square -> [road, segment]
 static var _hed := {}; static var _riv := {}; static var _rd := {}; static var _ap := {} # 100 m square -> what is in it
 static var _lin := PackedColorArray()
@@ -33,6 +33,15 @@ static func open() -> void:
 		rivers.append({n = r.n, w = float(r.w), p = p}); for i in p.size() - 1: _riv.get_or_add(Vector2i(floori(p[i].x / SQ), floori(p[i].z / SQ)), []).append(Vector2i(rivers.size() - 1, i))
 	for h in d.hedges: for i in range(0, h.size() - 2, 2): var a := Vector2(h[i], h[i + 1]); _hed.get_or_add(Vector2i(floori(a.x / SQ), floori(a.y / SQ)), []).append([a, Vector2(h[i + 2], h[i + 3])])
 	for a in aprons: _ap.get_or_add(Vector2i(floori(a[0] / SQ), floori(a[2] / SQ)), []).append(a)
+	cross = d.cross
+	for o in roads: if o.k == "t": line = o
+	for q in d.stations: # [name, first piece, last piece, middle of it along the line, half its length, whether the line ends there]
+		var c := 0; for i in line.p.size(): if absf(line.p[i].x - q[1]) < absf(line.p[c].x - q[1]): c = i
+		var m: float = line.L[c]; var i0 := 0; var i1 := 0
+		for i in line.p.size() - 1:
+			if line.L[i] < m - q[2]: i0 = i
+			elif line.L[i] < m + q[2]: i1 = i
+		halts.append({nm = q[0], i0 = i0 + 1, i1 = i1, s = m, hl = float(q[2]), end = i1 > line.p.size() - 30, p = line.p[c]})
 	on = true
 
 static func mine(x: float, z: float) -> bool: return z < EDGE and on and not (z > -607.0 and x > -283.0 and x < 208.0) # the end of the golf course sticks out over the line
@@ -49,16 +58,34 @@ static func road(x: float, z: float, by := 0.0) -> Array:
 		var o: Dictionary = roads[e.x]; var a: Vector3 = o.p[e.y]; var b: Vector3 = o.p[e.y + 1]; var A := Vector2(a.x, a.z); var D := Vector2(b.x - a.x, b.z - a.z); var t := clampf((q - A).dot(D) / D.length_squared(), 0.0, 1.0); var d: float = q.distance_to(A + D * t) - o.hw
 		if d < bd: bd = d; best = [d, lerpf(a.y, b.y, t), e.x, e.y]
 	return best
+const PLAT := .90 # a platform stands this far above the rails
+static func plat(x: float, z: float) -> float: ## the top of the platform here, or a long way down if there is none
+	for h in halts:
+		if absf(x - h.p.x) > h.hl + 16.0 or absf(z - h.p.z) > 30.0: continue
+		var b := -1; var bd := 1e9; for i in range(maxi(0, h.i0 - 6), mini(line.p.size(), h.i1 + 8)): var d := Vector2(line.p[i].x - x, line.p[i].z - z).length_squared(); if d < bd: bd = d; b = i
+		var q := Vector3(x, 0, z) - (line.p[b] as Vector3); var s: Vector3 = line.s[b]; var ac := absf(q.x * s.x + q.z * s.z); var al: float = line.L[b] + q.x * s.z - q.z * s.x; if ac > 12.6: continue
+		var y: float = line.p[b].y + PLAT; if ac > 8.3: return lerpf(y, soil(x, z) + .03, (ac - 8.3) / 4.3) if b >= h.i0 and b <= h.i1 else -99.0
+		var e: float = line.L[-1]
+		if h.end and al > e: return y if al < e + 9.0 else -99.0
+		if ac < 3.3: continue
+		var over := maxf(line.L[h.i0] - al, al - (e + 9.0 if h.end else line.L[h.i1 + 1])); if over <= 0.0: return y
+		if over < 7.0: return lerpf(y, line.p[b].y - .1, over / 7.0)
+	return -99.0
+static func crossing(i: int) -> bool: ## whether a road goes over the line at this piece of it
+	for c in cross: if absf(line.L[i] + .8 - line.L[int(c[5])]) < c[4] + 1.0: return true
+	return false
 static func on_road(x: float, z: float) -> bool: return not road(x, z).is_empty()
 static func height(x: float, z: float) -> float:
-	var r := road(x, z, 3.0)
-	if r.is_empty(): 
+	var pf := plat(x, z); if pf > -90.0: return pf
+	var r := road(x, z, 3.0); if not r.is_empty() and roads[r[2]].k == "t" and not crossing(r[3]): return r[1] - .14 if r[0] <= 0.0 else lerpf(r[1] - .14, soil(x, z), clampf(r[0], 0.0, 1.0))
+	if r.is_empty():
 		var g := soil(x, z)
 		for c in rounds: if absf(c.x - x) < c.r and absf(c.z - z) < c.r: var d := Vector2(c.x - x, c.z - z).length(); if d < c.r - c.hw: return c.y + .16 + .9 * smoothstep(c.r - c.hw, 0.0, d)
 		return g
 	if r[0] <= 0.0: return r[1]
 	var o: Dictionary = roads[r[2]]
 	if o.ring: var c: Dictionary = rounds.filter(func(q): return q.n == o.n)[0]; var d := Vector2(c.x - x, c.z - z).length(); if d < c.r: return c.y + .16 + .9 * smoothstep(c.r - c.hw, 0.0, d)
+	if o.k in ["w", "d"]: return r[1]
 	if o.k == "s": return r[1] + .13 if r[0] < 2.7 else lerpf(r[1] + .13, soil(x, z), clampf((r[0] - 2.7) / .3, 0, 1))
 	if o.deck.has(r[3]) and r[0] < 1.0: return r[1] + .1
 	return lerpf(r[1], soil(x, z), clampf(r[0], 0.0, 1.0))
@@ -124,8 +151,9 @@ func link(T: Town) -> void:
 		if not one and not T.tadj[b].has(a): T.tadj[b].append(a)
 	var n0 := T.nodes.size(); var cuts := {} # where some other road starts, partway along this one
 	for ri in roads.size():
+		if roads[ri].k in ["p", "w", "d", "t"]: continue
 		var o: Dictionary = roads[ri]; var l := []; var N: int = o.p.size(); o.nd = {}
-		var must := {}; for q in roads: for e in [q.a, q.b]: if q != o and not o.ring: for i in N: if absf(o.p[i].x - e.x) < 1.1 and absf(o.p[i].z - e.y) < 1.1: must[i] = true
+		var must := {}; for q in roads: if not q.k in ["p", "w", "d", "t"]: for e in [q.a, q.b]: if q != o and not o.ring: for i in N: if absf(o.p[i].x - e.x) < 1.1 and absf(o.p[i].z - e.y) < 1.1: must[i] = true
 		for i in N:
 			if not (i == 0 or i == N - 1 or must.has(i) or (i % 3 == 0 and not must.has(i - 1) and not must.has(i + 1) and i < N - 2)): continue
 			if o.ring and i == N - 1: l.append(l[0]); continue
@@ -136,7 +164,7 @@ func link(T: Town) -> void:
 		for i in l.size() - 1: way.call(l[i], l[i + 1], o.way == 1)
 		o.l = l; if o.ring: rings[o.n] = l
 	for o in roads: # and in and out of the roundabouts
-		if o.ring: continue
+		if o.ring or o.k in ["p", "w", "d", "t"]: continue
 		for e in 2:
 			var k: Vector2 = o.b if e else o.a
 			for c in rounds:
@@ -238,6 +266,8 @@ static func _strip(g: MK, a: Vector3, sa: Vector3, b: Vector3, sb: Vector3, x0: 
 	g.kind = kind; g.noline = wide; g.quad(a + sa * x0 + Vector3(0, y0, 0), a + sa * x1 + Vector3(0, y1, 0), b + sb * x1 + Vector3(0, y1, 0), b + sb * x0 + Vector3(0, y0, 0), col, [Vector2(x0 * uvk, l0), Vector2(x1 * uvk, l0), Vector2(x1 * uvk, l1), Vector2(x0 * uvk, l1)], Vector3.UP)
 static func _piece(g: MK, t: MK, solid: Array, e: Vector2i, O: Vector3) -> void:
 	var o: Dictionary = roads[e.x]; var i := e.y; var a: Vector3 = o.p[i] - O; var b: Vector3 = o.p[i + 1] - O; var sa: Vector3 = o.s[i]; var sb: Vector3 = o.s[i + 1]; var hw: float = o.hw; var l0: float = o.L[i]; var l1: float = o.L[i + 1]; if o.hide.has(i): return
+	if o.k == "t": _track(g, t, solid, o, i, a, b, sa, sb, O); return
+	if o.k in ["p", "w", "d"]: _walk(g, t, solid, o, i, a, b, sa, sb, O); return
 	var tar := Color(Town.TAR); var W := Color("e6e8ea"); var worn := {m = .0, a = .02, b = .09, c = .17, s = .06, r = .02}[o.k] as float
 	if o.k == "c" or o.k == "r": _strip(g, a, sa, b, sb, -hw, hw, 0, 0, 4, hw, tar.lightened(.05) if o.k == "c" else tar, l0, l1)
 	else: _strip(g, a, sa, b, sb, -hw, hw, 0, 0, 1.0 + worn, 3.95 if o.k != "s" else hw, tar, l0, l1, 3.95 / hw if o.k != "s" else 1.0)
@@ -272,6 +302,69 @@ static func _piece(g: MK, t: MK, solid: Array, e: Vector2i, O: Vector3) -> void:
 			if o.open: t.box(Vector3(x, .42, 0), Vector3(1.4, .84, .5), Color("c8242c") if q % 2 else Color("f1f2f3"), Vector2(1, .55))
 			else: t.box(Vector3(x, .95, 0), Vector3(1.5, .14, .08), Color("7a5c42")); t.box(Vector3(x, .55, 0), Vector3(1.5, .12, .07), Color("7a5c42")); t.box(Vector3(x, .5, 0), Vector3(.12, 1.1, .12), Color("6a4e38"))
 		t.xf = Transform3D.IDENTITY; solid.append([a + O + Vector3(0, .6, 0), Vector3(hw * 2, 1.6, .5), bs.get_euler().y])
+static func _behind(g: MK, A: Vector3, B: Vector3, C: Vector3, D: Vector3, O: Vector3, right: bool) -> void: # the way on to a platform from the back
+	A.y += PLAT; B.y += PLAT; C.y = soil(C.x + O.x, C.z + O.z) + .03; D.y = soil(D.x + O.x, D.z + O.z) + .03; g.kind = 9; g.noline = 1
+	if right: g.quad(A, C, D, B, Color("b9b2a4"), [], Vector3.UP)
+	else: g.quad(C, A, B, D, Color("b9b2a4"), [], Vector3.UP)
+static func _track(g: MK, t: MK, solid: Array, o: Dictionary, i: int, a: Vector3, b: Vector3, sa: Vector3, sb: Vector3, O: Vector3) -> void:
+	var over := crossing(i); var l0: float = o.L[i]; var l1: float = o.L[i + 1]; var f := (b - a).normalized(); var bs := Basis.looking_at(f, Vector3.UP); var L := a.distance_to(b); var X := Transform3D(bs, (a + b) * .5); var halt := {}
+	for h in halts: if i >= h.i0 - 5 and i <= h.i1 + 5: halt = h
+	if not over: _strip(g, a, sa, b, sb, -3.3, 3.3, -.14, -.14, 4, 1, Color("7d766c"), l0, l1)
+	t.xf = X
+	for q: float in [-1.75, 1.75]:
+		for r: float in [-.74, .74]: t.box(Vector3(q + r, -.05 if not over else -.02, 0), Vector3(.075, .14, L + .02), Color("9aa0a6"))
+		if over: t.box(Vector3(q, -.02, 0), Vector3(1.26, .07, L + .02), Color("34373c")); t.box(Vector3(q * 1.62, -.02, 0), Vector3(.55, .07, L + .02), Color("34373c"))
+		else: for z: float in [-.25, .25]: t.box(Vector3(q, -.13, z * L), Vector3(2.45, .10, .26), Color("a39c90") if o.p[i].x > 1300.0 else Color("7a6a5a"))
+	t.xf = Transform3D.IDENTITY
+	if halt.is_empty() or i < halt.i0 or i > halt.i1:
+		var ramp := func(n: int) -> float: return 0.0 if halt.is_empty() else clampf(1.0 - (halt.i0 - n if n < halt.i0 else n - halt.i1 - 1) / 5.0, 0.0, 1.0)
+		var ya := lerpf(-.12, PLAT, ramp.call(i) as float); var yb := lerpf(-.12, PLAT, ramp.call(i + 1) as float); var up := ya > -.1 or yb > -.1
+		if up: # the slope at the end of a platform
+			for q: float in [-1.0, 1.0]:
+				var x0 := 3.3 if q > 0 else -8.3; var u0 := Vector3(0, ya, 0); var u1 := Vector3(0, yb, 0); g.kind = 9; g.noline = 1; g.quad(a + sa * x0 + u0, a + sa * (x0 + 5.0) + u0, b + sb * (x0 + 5.0) + u1, b + sb * x0 + u1, Color("a9a69f"), [], Vector3.UP); var A := a + sa * 3.3 * q; var B := b + sb * 3.3 * q; var d := Vector3(0, -.2, 0)
+				if q > 0: g.quad(A + d, B + d, B + u1, A + u0, Color("8b8378"), [], -sa)
+				else: g.quad(B + d, A + d, A + u0, B + u1, Color("8b8378"), [], sa)
+		elif not over: _strip(g, a, sa, b, sb, 3.3, 4.6, -.14, -.34, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, -4.6, -3.3, -.34, -.14, 0, 1, Color("709c4c"))
+		var deck: bool = o.deck.has(i) or o.deck.has(i + 1)
+		if deck: # iron girders over the river
+			for q: float in [-1.0, 1.0]: t.xf = X; t.box(Vector3(q * 3.9, .3, 0), Vector3(.3, 1.9, L + .05), Color("4f6b5c")); t.box(Vector3(q * 3.9, 1.25, 0), Vector3(.5, .14, L + .05), Color("5d7a6a")); t.xf = Transform3D.IDENTITY; solid.append([X.origin + O + sa * q * 3.9 + Vector3(0, .5, 0), Vector3(.4, 2.2, L + .1), bs.get_euler().y])
+			t.xf = X; t.box(Vector3(0, -.75, 0), Vector3(8.0, 1.1, L + .1), Color("4f6b5c")); t.xf = Transform3D.IDENTITY
+		elif halt.is_empty() and i % 3 == 0 and i > 6 and i < o.p.size() - 4 and not (crossing(i) or crossing(mini(i + 3, o.p.size() - 2)) or crossing(maxi(i - 2, 0))): # fenced in, the way every line is
+			var c: Vector3 = o.p[mini(i + 3, o.p.size() - 1)] - O; var sc: Vector3 = o.s[mini(i + 3, o.p.size() - 1)]
+			for q: float in [-6.2, 6.2]:
+				var A := a + sa * q; var B := c + sc * q; A.y = soil(A.x + O.x, A.z + O.z); B.y = soil(B.x + O.x, B.z + O.z); var M := (A + B) * .5; var l := A.distance_to(B); if l < .5: continue
+				t.xf = Transform3D(Basis.looking_at((B - A).normalized(), Vector3.UP), M); for y: float in [.45, .85, 1.2]: t.box(Vector3(0, y, 0), Vector3(.03, .05, l + .02), Color("8d8678"))
+				t.box(Vector3(0, .55, l * .5), Vector3(.12, 1.5, .12), Color("7a6a52")); t.xf = Transform3D.IDENTITY; solid.append([M + O + Vector3(0, .5, 0), Vector3(.12, 1.5, l), Basis.looking_at((B - A).normalized(), Vector3.UP).get_euler().y])
+	else: # the platforms, a yellow line along each
+		for q: float in [-1.0, 1.0]:
+			var y := PLAT; var P := func(x0: float, x1: float, h: float, c: Color, k: float) -> void: _strip(g, a, sa, b, sb, minf(x0 * q, x1 * q), maxf(x0 * q, x1 * q), h, h, k, 1, c, l0, l1)
+			P.call(3.3, 3.75, y, Color("d9d6cd"), 14.0); P.call(3.75, 4.1, y, Color("c9a27a"), 20.0); P.call(4.1, 4.2, y + .003, Color("f0c93a"), 9.0); P.call(4.1, 8.3, y, Color("a9a69f"), 9.0)
+			var A := a + sa * 3.3 * q; var B := b + sb * 3.3 * q; var u := Vector3(0, y, 0); var d := Vector3(0, -.3, 0); g.kind = 9; g.noline = 1
+			if q > 0: g.quad(A + d, B + d, B + u, A + u, Color("8f6a58"), [], -sa)
+			else: g.quad(B + d, A + d, A + u, B + u, Color("8f6a58"), [], sa)
+			A = a + sa * 8.3 * q; B = b + sb * 8.3 * q; d = Vector3(0, -1.6, 0); _behind(g, A, B, a + sa * 12.6 * q, b + sb * 12.6 * q, O, q > 0)
+			if q > 0: g.quad(B + d, A + d, A + u, B + u, Color("8f6a58"), [], sa)
+			else: g.quad(A + d, B + d, B + u, A + u, Color("8f6a58"), [], -sa)
+			solid.append([X.origin + O + sa * q * 3.55 + Vector3(0, y - .72, 0), Vector3(.4, 1.36, L + .05), bs.get_euler().y])
+	if i == o.p.size() - 2: # the end of the line: a wide floor across the buffers
+		var E := b + f * 9.0; _strip(g, b, sb, E, sb, -8.3, 8.3, PLAT, PLAT, 20, 1, Color("b9ae9f"), 0, 9); g.kind = 9; var u := Vector3(0, PLAT, 0); var d := Vector3(0, -.3, 0); var A := b - sb * 3.3; var B := b + sb * 3.3; g.quad(B + d, A + d, A + u, B + u, Color("8f6a58"), [], -f); solid.append([b + O + f * .25 + Vector3(0, PLAT - .72, 0), Vector3(6.6, 1.36, .4), bs.get_euler().y])
+	if i == 2: # out of the hill
+		t.xf = Transform3D(bs, a); var S1 := Color("b8ad98"); var S2 := Color("a39884"); var n := 12
+		for q: float in [-1.0, 1.0]: t.box(Vector3(q * 6.4, 2.6, .5), Vector3(4.4, 7.4, 1.4), S1); t.box(Vector3(q * 10.6, 1.2, -.9), Vector3(4.4, 4.6, .9), S2); solid.append([a + O + sa * q * 6.4 + Vector3(0, 2.6, 0), Vector3(4.4, 7.4, 1.4), bs.get_euler().y])
+		for j in n: var a0 := PI * j / n; var a1 := PI * (j + 1) / n; var m := (a0 + a1) * .5; var hh := 2.7 + sin(m) * 2.9; t.box(Vector3(cos(m) * 4.2, (hh + 7.2) * .5, .5), Vector3(absf(cos(a0) - cos(a1)) * 4.2 + .06, 7.2 - hh, 1.4), S1)
+		t.box(Vector3(0, 7.3, .4), Vector3(17.6, .5, 1.8), S1.lightened(.12)); t.box(Vector3(0, 2.4, 1.9), Vector3(9.4, 7.0, .1), Color("08090c")); t.box(Vector3(0, 7.9, .6), Vector3(2.2, .8, .5), S2); t.xf = Transform3D.IDENTITY
+static func _walk(g: MK, t: MK, solid: Array, o: Dictionary, i: int, a: Vector3, b: Vector3, sa: Vector3, sb: Vector3, O: Vector3) -> void:
+	var hw: float = o.hw; var l0: float = o.L[i]; var l1: float = o.L[i + 1]
+	if o.k == "p": _strip(g, a, sa, b, sb, -hw, hw, .02, .02, 10, 1, Color("d8c39a")); _strip(g, a, sa, b, sb, hw, hw + .5, .02, -.2, 0, 1, Color("6ea850")); _strip(g, a, sa, b, sb, -hw - .5, -hw, -.2, .02, 0, 1, Color("6ea850")); return
+	if o.k == "w": _strip(g, a, sa, b, sb, -hw, hw, .02, .02, 20, 1, Color("cdbfa6"), l0, l1); _strip(g, a, sa, b, sb, hw, hw + .3, .02, .02, 14, 1, Color("bdb6aa")); _strip(g, a, sa, b, sb, hw + .3, hw + .9, .02, -1.0, 14, 1, Color("aaa396")); _strip(g, a, sa, b, sb, -hw - .5, -hw, -.2, .02, 0, 1, Color("6ea850")); return
+	_strip(g, a, sa, b, sb, -hw, hw, .02, .02, 7, 1, Color("b08a62"), l0, l1); var f := (b - a).normalized(); var bs := Basis.looking_at(f, Vector3.UP); var L := a.distance_to(b); t.xf = Transform3D(bs, (a + b) * .5); var W := Color("eef1ee"); var last: bool = i >= o.p.size() - 2 # the pier
+	t.box(Vector3(0, -.22, 0), Vector3(hw * 2 + .3, .34, L + .02), Color("8a6b4c"))
+	for q: float in [-1.0, 1.0]:
+		t.box(Vector3(q * hw, 1.08, 0), Vector3(.09, .08, L + .02), W); t.box(Vector3(q * hw, .55, 0), Vector3(.04, .05, L + .02), W); for z in 5: t.box(Vector3(q * hw, .5, (z - 2) * L / 5.0), Vector3(.05, 1.1, .05), W)
+		solid.append([(a + b) * .5 + O + sa * q * hw + Vector3(0, .5, 0), Vector3(.2, 1.6, L + .1), bs.get_euler().y]); if i % 2 == 0: t.cyl(Vector3(q * (hw - .7), -9.0, 0), Vector3(q * (hw - .7), -.3, 0), .17, .17, 6, Color("5d6a70"))
+	if i % 2 == 0: t.box(Vector3(0, -.62, 0), Vector3(hw * 2, .18, .18), Color("5d6a70"))
+	if last: for z: float in [1.08, .55]: t.box(Vector3(0, z, -L * .5), Vector3(hw * 2, .08, .08), W)
+	t.xf = Transform3D.IDENTITY; if last: solid.append([b + O + Vector3(0, .5, 0), Vector3(hw * 2, 1.6, .2), bs.get_euler().y])
 static func _disc(g: MK, c: Vector3, r: float, kind: float, col: Color, rim := 0.0) -> void:
 	g.kind = kind; g.noline = 1; for i in 28: var a := TAU * i / 28.0; var b := TAU * (i + 1) / 28.0; g.quad(c, c + Vector3(cos(b) * r, -rim, sin(b) * r), c + Vector3(cos(a) * r, -rim, sin(a) * r), c, col, [], Vector3.UP)
 static func _island(g: MK, t: MK, solid: Array, c: Dictionary, O: Vector3) -> void:

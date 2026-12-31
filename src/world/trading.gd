@@ -21,7 +21,7 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 		"donate": await donate()
 		"value": await value()
 		"eyetest": await eyetest()
-		"trips", "platform": await UI.note("Weymouth station", "Trains to Dorchester, Poole, Bournemouth and Southampton stop here. Tickets go on sale when the line reopens after the engineering works.")
+		"trips", "platform": await w.rail.tickets(0)
 		"surf": await lesson("Surf lesson", "Two hours in the bay with Kit. Board and wetsuit thrown in.", 35.0, 120, {fitness = 70, strength = 30}, "Up on two feet. Once.", {energy = -14.0, hygiene = -4.0})
 		"ink": await lesson("Tattoo", "A small wave on the shoulder. About an hour, and it stings.", 80.0, 60, {charisma = 90}, "Keep it clean, keep it dry, don't pick it.", {energy = -3.0})
 		"ache": await ache()

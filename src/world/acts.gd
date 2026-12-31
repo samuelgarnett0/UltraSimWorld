@@ -60,6 +60,7 @@ func _do(act: String, d) -> void:
 		"chat": await chat(d)
 		"chatin": await chatin(d)
 		"broken": await broken()
+		"railgo": await w.rail.tickets(d)
 		"busstop": await w.buses.stop_menu(d)
 		"busboard": await w.buses.board()
 		"cabin": await w.cabs.board()

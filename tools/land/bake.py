@@ -26,6 +26,7 @@ for q in PLACES:
     e = ell(q['c'], q['r']); lvl = {'Little Fleece': 5.0, 'Glovestock': 21.0, 'Havenbourne': 13.0}[q['n']]; k = 1 - sm(.75, 1.5, e); base = base * (1 - k) + (lvl + (.30 if q['n'] != 'Little Fleece' else .15) * (base - lvl)) * k
 # down to the town's own ground at its northern edge, exactly
 hx = np.maximum(gx, -762.5); town = np.maximum(swell((-372 - hx) / 200) * 22, 11 * (1 - swell((hx + 60) / 185)) * np.where(hx > -312, 1, 1 - swell((-312 - hx) / 44))); town = np.where(gx > 128, 0, town)
+base += 17 * np.exp(-((gx - 14) / 42) ** 2 - ((gz + 893) / 36) ** 2)   # what the tunnel comes out of
 k = sm(-600, -760, gz); base = town * (1 - k) + base * k
 rimx = np.maximum(sm(-860, -1000, gx), np.maximum(sm(-2680, -2800, gz), sm(3300, 3400, gx) * 0)); base += 42 * rimx * (1 - sm(-700, -600, gz))   # the edges climb away
 # ---- the sea
@@ -38,7 +39,7 @@ near = (off > -400) & (gx > 200); h = np.where(near, flat * (1 - cl) + cliffy * 
 hb = ell(HARBOUR['c'], HARBOUR['r']) + .10 * noise(70, 14); m0, m1 = HARBOUR['mouth']; chan = np.where((gx > m0) & (gx < m1) & (gz > HARBOUR['c'][1]), np.minimum(gx - m0, m1 - gx) / 14, 0); wet = np.maximum(sm(1.12, .94, hb), np.clip(chan, 0, 1)); h = h * (1 - wet) + -3.4 * wet
 P = lambda x, z: map_coordinates(h, [(np.asarray(z) - Z0) / S, (np.asarray(x) - X0) / S], order=1, mode='nearest')
 # ---- roads: where they run, then how high
-HW = dict(a=4.6, b=3.9, c=2.7, m=4.6, s=4.2); SM = dict(a=16, b=9, c=6, m=34, s=12); GR = dict(a=.07, b=.09, c=.11, m=.045, s=.07)
+HW = dict(a=4.6, b=3.9, c=2.7, m=4.6, s=4.2, p=1.3, w=3.4, d=5.0, t=3.4); SM = dict(a=16, b=9, c=6, m=34, s=12, p=4, w=20, d=4, t=36); GR = dict(a=.07, b=.09, c=.11, m=.045, s=.07, p=.12, w=.03, d=0, t=.022)
 lines = []; joints = {}
 def key(p): return (round(float(p[0])), round(float(p[1])))
 rounds = {key(r['c']): r for r in ROUND}
@@ -46,6 +47,12 @@ for r in ROADS:
     p = spline(r['p']); y = P(p[:, 0], p[:, 1]).clip(1.2); s = SM[r['kind']]; y = gaussian_filter1d(y, s, mode='nearest'); lines.append(dict(r, xz=p, y=y))
 def dist2line(q, p): d = np.hypot(p[:, 0] - q[0], p[:, 1] - q[1]); i = int(d.argmin()); return d[i], i
 fix = {}   # every place two roads meet gets one height
+cross = []
+RL = next(L for L in lines if L['kind'] == 't')
+for L in lines: # level crossings
+    if L is RL or L['kind'] == 'm': continue
+    d = np.hypot(*np.moveaxis(L['xz'][:, None] - RL['xz'][None], 2, 0)); i, j = np.unravel_index(d.argmin(), d.shape)
+    if d[i, j] < 4.5 and 2 < i < len(L['xz']) - 3: m = (L['xz'][i] + RL['xz'][j]) / 2; RL['xz'][j] = m; L['xz'][i] = m; cross.append([L, i, j]); print('level crossing on', L['n'], m.round(1))
 for L in lines:
     for e in (0, -1):
         q = L['xz'][e]; k = key(q); fix.setdefault(k, []).append((L, e % len(L['y'])))
@@ -54,6 +61,7 @@ for k, l in list(fix.items()):
         if not any(L is a for a, _ in l):
             d, i = dist2line(k, L['xz'])
             if d < 6: l.append((L, i)); L['xz'][i] = k
+for q, (L, i, j) in enumerate(cross): fix[('x', q)] = [(L, i), (RL, j)]
 for it in range(4):
     for k, l in fix.items():
         v = np.mean([L['y'][i] for L, i in l]); 
@@ -75,6 +83,8 @@ for L in lines: # smooth out what the pinning left behind
         for i, v in pin.items(): y[i] = v
         L['y'] = y
 for r in ROUND: r['y'] = float(np.mean([L['y'][i] for L, i in fix[key(r['c'])]]))
+for L in lines:
+    if L['kind'] == 'd': L['y'][:] = L['y'][0]; L.setdefault('mid', {})
 # roads flatten out as they come up to a roundabout, and stop at its edge
 out = []
 for L in lines:
@@ -123,14 +133,21 @@ def carve(h, xz, y, inner, slope, floor=None, drop=.12):
     f = np.linspace(0, len(xz) - 1, (len(xz) - 1) * 4 + 1); i = np.arange(len(xz)); X = np.c_[np.interp(f, i, xz[:, 0]), np.interp(f, i, xz[:, 1])]; Y = np.interp(f, i, y); lo = X.min(0) - 90; hi = X.max(0) + 90; sel = np.flatnonzero((pts[:, 0] > lo[0]) & (pts[:, 0] < hi[0]) & (pts[:, 1] > lo[1]) & (pts[:, 1] < hi[1]))
     d, j = cKDTree(X).query(pts[sel], distance_upper_bound=85); ok = np.isfinite(d); sel = sel[ok]; d = d[ok]; yy = Y[j[ok]] - drop; H = h.ravel(); dh = H[sel] - yy; reach = inner + 6 + np.abs(dh) * slope; k = 1 - sm(0, 1, (d - inner) / (reach - inner)); H[sel] = H[sel] * (1 - k) + yy * k; return H.reshape(h.shape)
 rd = cKDTree(np.vstack([r['xz'] for r in rivers])).query(pts)[0].reshape(h.shape)
-order = sorted(out, key=lambda o: 'csbamr'.index(o['kind'])); dry = h.copy()
-for o in order: h = carve(h, o['xz'], o['y'], o['hw'] + (3.6 if o['kind'] != 's' else 20), 2.2)
+order = sorted(out, key=lambda o: 'pwdcstbamr'.index(o['kind'])); dry = h.copy()
+for o in order:
+    if o['kind'] == 'd': continue
+    if o['kind'] != 's': h = carve(h, o['xz'], o['y'], o['hw'] + dict(p=.8, w=2.0, t=6.0).get(o['kind'], 3.6), 2.2); continue
+    if o is not next(q for q in order if q['kind'] == 's'): continue
+    st = [q for q in order if q['kind'] in 'sa' and (q['kind'] == 's' or q['n'] == 'Wessex Way')]; W_ = np.zeros(h.size); Y_ = np.zeros(h.size); M_ = np.full(h.size, 99.) # the streets settle it between them, so that plots at a corner are not cut twice
+    for q in st:
+        f = np.linspace(0, len(q['xz']) - 1, (len(q['xz']) - 1) * 4 + 1); i = np.arange(len(q['xz'])); X = np.c_[np.interp(f, i, q['xz'][:, 0]), np.interp(f, i, q['xz'][:, 1])]; Y = np.interp(f, i, q['y']); lo = X.min(0) - 80; hi = X.max(0) + 80; sel = np.flatnonzero((pts[:, 0] > lo[0]) & (pts[:, 0] < hi[0]) & (pts[:, 1] > lo[1]) & (pts[:, 1] < hi[1])); d, j = cKDTree(X).query(pts[sel]); e = np.maximum(d - q['hw'] - 1.5, 0); w = 1 / (e + .6) ** 3; W_[sel] += w; Y_[sel] += w * Y[j]; M_[sel] = np.minimum(M_[sel], e)
+    on_ = M_ < 70; yy = np.where(on_, Y_ / np.maximum(W_, 1e-9), 0) - .12; Hh = h.ravel(); dh = Hh - yy; reach = 18 + 6 + np.abs(dh) * 2.2; k = np.where(on_, 1 - sm(0, 1, (M_ - 18) / (reach - 18)), 0); h = (Hh * (1 - k) + yy * k).reshape(h.shape)
 for r in ROUND: d = np.hypot(gx - r['c'][0], gz - r['c'][1]); h = np.where(d < r['r'] + r['hw'] + 4, r['y'] - .12, h)
 for r in rivers: h = carve(h, r['xz'], r['y'] - 1.3, r['w'] * .5, 1.6, drop=0)
 # ---- which bits of road are bridges
 rx = np.vstack([r['xz'] for r in rivers]); ry = np.r_[tuple(r['y'] for r in rivers)]; R = cKDTree(rx)
 for o in out:
-    d, j = R.query(o['xz']); o['deck'] = (d < 13.0) & (o['kind'] != 'r')
+    d, j = R.query(o['xz']); o['deck'] = (d < 13.0) & (o['kind'] not in 'rd')
     if o['deck'].any(): # high enough over the water, with ramps either side
         i = np.arange(len(o['y'])); need = np.where(o['deck'], ry[j] + 1.9, -99); up = np.maximum(need - o['y'], 0); up = np.array([(up * np.exp(-((i - q) / 7.0) ** 2)).max() for q in i]); up[0] = up[-1] = 0; o['y'] = o['y'] + up
 h0 = h.copy()
@@ -139,20 +156,27 @@ for o in out:
         i = np.flatnonzero(o['deck']); a = max(0, i[0] - 24); b = min(len(o['y']), i[-1] + 25)
         for q0, q1 in ((a, i[0] + 1), (i[-1], b)):
             if q1 - q0 > 1: t = carve(h.copy(), o['xz'][q0:q1], o['y'][q0:q1], o['hw'] + 2.6, 1.8); h = np.where(rd > 9, t, h)
+ln = next(o for o in out if o['kind'] == 't'); oth = np.min([cKDTree(o['xz']).query(pts, distance_upper_bound=30)[0] - o['hw'] for o in out if o['kind'] != 't'], 0) # the ground comes up level with the platforms
+for n, x, hl in STATIONS:
+    i = int(np.abs(ln['xz'][:, 0] - x).argmin()); u = ln['xz'][i + 1] - ln['xz'][i]; u /= np.hypot(*u); q = pts - ln['xz'][i]; al = q @ u; ac = q @ np.array([-u[1], u[0]]); up = ac if n == 'Little Fleece' else -ac; e = ln['xz'][-1]; end = n != 'Little Fleece'
+    out_ = np.maximum(np.maximum(np.abs(al + (0 if not end else -4)) - hl - (0 if not end else 8), 0), np.maximum(np.maximum(-up - 9, up - 32), 0)); d, j = cKDTree(ln['xz']).query(pts); lip = d > 7 if not end else (d > 7) | (al > hl + 9)
+    bed = (d < 4.6) & (np.abs(al) < hl + 12) & (al < hl + (3 if end else 12)); h = np.where(bed.reshape(h.shape), np.minimum(h, (ln['y'][np.minimum(j, len(ln['xz']) - 1)] - .7).reshape(h.shape)), h); k = (1 - sm(0, 16, out_)) * sm(1, 9, oth) * lip; h = (h.ravel() * (1 - k) + (ln['y'][np.minimum(j, len(ln['xz']) - 1)] + .78) * k).reshape(h.shape)
 # ---- where one road runs into another only the bigger one is drawn
-rank = dict(r=5, m=4, a=3, b=2, s=1.5, c=1)
+rank = dict(r=5, m=4, a=3, b=2, s=1.5, c=1, w=.5, d=.4, p=.3)
 def segd(q, p):
     a, b = p[:-1], p[1:]; d = b - a; k = np.clip(((q[:, None] - a) * d).sum(2) / (d * d).sum(1), 0, 1); return np.hypot(*np.moveaxis(q[:, None] - a - d * k[..., None], 2, 0)).min(1)
 for i, o in enumerate(out):
     m = (o['xz'][:-1] + o['xz'][1:]) * .5; o['hide'] = np.zeros(len(m), bool)
     for j, u in enumerate(out):
-        if j != i and not (o['kind'] == 'm' and u['kind'] == 'm') and (rank[u['kind']], -j) > (rank[o['kind']], -i):
+        if j != i and 't' not in o['kind'] + u['kind'] and not (o['kind'] == 'm' and u['kind'] == 'm') and (rank[u['kind']], -j) > (rank[o['kind']], -i):
             lo = u['xz'].min(0) - 12; hi = u['xz'].max(0) + 12
             if ((m > lo) & (m < hi)).all(1).any(): o['hide'] |= segd(m, u['xz']) < u['hw'] - 1.6
 aprons = []
 for k, l in fix.items():
-    if k in rounds or len(l) < 2: continue
+    if k in rounds or len(l) < 2 or k[0] == 'x': continue
     aprons.append([k[0], round(float(l[0][0]['y'][l[0][1]]), 2), k[1], max(HW[L['kind']] for L, _ in l) + 1.6, int(any(L['kind'] == 's' for L, _ in l))])
+aprons.append([938, round(float(map_coordinates(h, [[(-1075 - Z0) / S], [(938 - X0) / S]], order=1)[0]) + .13, 2), -1075, 9, 1])
+aprons.append([1896.5, round(float(map_coordinates(h, [[(-1579 - Z0) / S], [(1896.5 - X0) / S]], order=1)[0]) + .13, 2), -1579, 13, 1])  # the turning circle outside the city station
 # ---- fields
 site = []; 
 for a in np.arange(X0 - 200, X1 + 200, 118):
@@ -162,7 +186,10 @@ site = np.array(site); wx = gx + 14 * noise(150, 21); wz = gz + 14 * noise(150, 
 kind = rng.choice(9, len(site), p=[.17, .17, .13, .11, .12, .07, .06, .07, .10]); kind[np.hypot((site[:, 0] - 1250) / 260, (site[:, 1] + 1230) / 140) < 1] = 9; pal = kind[fid].astype(np.uint8)
 allp = np.vstack([o['xz'] for o in out]); allw = np.concatenate([np.full(len(o['xz']), o['hw']) for o in out]); D, I = cKDTree(allp).query(pts); D = (D - allw[I]).reshape(h.shape)
 built = np.min([ell(q['c'], q['r']) for q in PLACES], 0); gy, gxx = np.gradient(h, S); steep = np.hypot(gy, gxx)
-pal[built < 1.0] = 10; pal[(gz > -650) | (np.hypot(gx + 330, gz + 700) < 60)] = 1; pal[(D < 5.5)] = 13
+park = np.zeros(h.shape, bool)
+for c, r in PARKS: park |= np.hypot((gx - c[0]) / r[0], (gz - c[1]) / r[1]) < 1.12
+back = (D > 38) & ~park; tn = (built < 1.0) & ~back; deep = (built < .8) & back; pick = fid % 3; pal[deep] = np.choose(pick, [6, 8, 1])[deep] # behind the gardens it is all in use: farmland round the outside, allotments, copses and paddocks within
+pal[tn] = 10; pal[(gz > -650) | (np.hypot(gx + 330, gz + 700) < 60)] = 1; pal[(D < 5.5)] = 13
 for r in ROUND: pal[np.hypot(gx - r['c'][0], gz - r['c'][1]) < r['r'] + 9] = 13
 for r in ROUND: D = np.where(np.hypot(gx - r['c'][0], gz - r['c'][1]) < r['r'], 0, D)
 pal[rd < 11] = 13; pal[(h < 2.6) & (off > -48) & (gx > 200)] = 11; pal[(steep > .62)] = 12; pal[(h < -.8)] = 11
@@ -173,7 +200,7 @@ for (a, b), (s, t) in zip(v.ridge_points, v.ridge_vertices):
     if s < 0 or t < 0 or (kind[a] == 8 and kind[b] == 8) or kind[a] == 9 or kind[b] == 9: continue
     p, q = v.vertices[s], v.vertices[t]; n = int(np.hypot(*(q - p)) / 4) + 2
     if n > 120 or n < 7: continue
-    l = T(p + (q - p) * np.linspace(0, 1, n)[:, None]); ok = (l[:, 0] > X0 + 8) & (l[:, 0] < X1 - 8) & (l[:, 1] > Z0 + 8) & (l[:, 1] < Z1 - 45); ok &= (at(D, l) > 4.2) & (at(built, l) > 1.03) & (at(rd, l) > 12) & (at(h, l) > 3.2) & (at(steep, l) < .5) & ((at(off, l) < -60) | (l[:, 0] < 200)); g = rng.integers(4, n - 1); ok[g - 1:g + 1] = False   # a gateway somewhere
+    l = T(p + (q - p) * np.linspace(0, 1, n)[:, None]); ok = (l[:, 0] > X0 + 8) & (l[:, 0] < X1 - 8) & (l[:, 1] > Z0 + 8) & (l[:, 1] < Z1 - 45); ok &= (at(D, l) > 4.2) & (at(tn, l) < .3) & (at(rd, l) > 12) & (at(h, l) > 3.2) & (at(steep, l) < .5) & ((at(off, l) < -60) | (l[:, 0] < 200)); g = rng.integers(4, n - 1); ok[g - 1:g + 1] = False   # a gateway somewhere
     i = 0
     while i < n:
         if not ok[i]: i += 1; continue
@@ -196,7 +223,7 @@ for o in out:
 # ---- out it goes
 q = np.round((h + 20) * 100).clip(0, 65535).astype('<u2'); raw = q.tobytes() + pal.astype(np.uint8).tobytes(); open('assets/land/land.bin', 'wb').write(zlib.compress(raw, 9))
 r2 = lambda a: np.round(np.asarray(a, float), 2).tolist()
-js = dict(aprons=aprons, coast=[list(p) for p in COAST], x0=X0, z0=Z0, s=S, nx=nx, nz=nz, roads=[dict(n=o['n'], k=o['kind'], hw=o['hw'], way=o['way'], open=o['open'], end=o.get('end', 0), ring=o.get('ring', 0), a=list(o['ends'][0]), b=list(o['ends'][1]), p=np.round(np.c_[o['xz'][:, 0], o['y'], o['xz'][:, 1]], 2).ravel().tolist(), deck=np.flatnonzero(o['deck']).tolist(), hide=np.flatnonzero(o['hide']).tolist()) for o in out],
+js = dict(cross=[[round(float(L['xz'][i][0]), 2), round(float(L['y'][i]), 2), round(float(L['xz'][i][1]), 2), L['n'], HW[L["kind"]], int(j)] for L, i, j in cross], stations=[list(q) for q in STATIONS], aprons=aprons, coast=[list(p) for p in COAST], x0=X0, z0=Z0, s=S, nx=nx, nz=nz, roads=[dict(n=o['n'], k=o['kind'], hw=o['hw'], way=o['way'], open=o['open'], end=o.get('end', 0), ring=o.get('ring', 0), a=list(o['ends'][0]), b=list(o['ends'][1]), p=np.round(np.c_[o['xz'][:, 0], o['y'], o['xz'][:, 1]], 2).ravel().tolist(), deck=np.flatnonzero(o['deck']).tolist(), hide=np.flatnonzero(o['hide']).tolist()) for o in out],
     rounds=[dict(n=r['n'], x=r['c'][0], z=r['c'][1], r=r['r'], hw=r['hw'], y=round(r['y'], 2)) for r in ROUND], rivers=[dict(n=r['n'], w=r['w'], p=np.round(np.c_[r['xz'][:, 0], r['y'], r['xz'][:, 1]], 2).ravel().tolist()) for r in rivers], hedges=[np.ravel(l).tolist() for l in hedges], places=[dict(n=p['n'], x=p['c'][0], z=p['c'][1], rx=p['r'][0], rz=p['r'][1]) for p in PLACES])
 json.dump(js, open('assets/land/land.json', 'w'), separators=(',', ':')); print('bin', os.path.getsize('assets/land/land.bin'), 'json', os.path.getsize('assets/land/land.json'), 'hedges', len(hedges), 'high', h.max())
 for o in out: s = np.abs(np.diff(o['y'])) / np.hypot(*np.diff(o['xz'], axis=0).T); len(sys.argv) > 1 and print(o['n'], o['kind'], len(o['y']) * 5, 'm  steepest %.3f' % s.max(), 'y', o['y'].min().round(1), o['y'].max().round(1), 'bridge' if o['deck'].any() else '')
