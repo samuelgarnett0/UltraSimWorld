@@ -67,6 +67,7 @@
 - [x] Shop music: "Aisle Four Drift" in everywhere that sells things (not while robbing it)
 - [x] Restaurant music: "Evening at the Quay"
 - [x] Arcade music: "Midnight Cabinet". Library and college music: "Between the Stacks"
+- [x] "Broken Barricade": Towerline's music for now. A battle theme the user may want moved once there is a place for it (31 Dec)
 - [ ] Tracks coming from the user: combat/police (goes in place of chase.ogg). Suggested after that: country roads, sneaking, title theme, motorway/radio, nightclub, pub, home, sad, date, gym/sports. Add their loop points to Au.ROUND
 - [ ] Countryside animals (user asked 31 Dec): cows, sheep and lambs, pigs, horses, goats, chickens and geese in the fields and farmyards. They graze, wander, lie down, herd, look up as you pass and scatter if you run or beep; the odd bull that won't; sheep blocking the lane. Rabbits, pheasants, crows, deer at dusk, foxes at night. Gates, stiles, troughs, bales, tractors
 - [ ] LATER, once the city and its casinos are in: ask whether "Sunday at the Grand" is still the right casino music. The user wasn't sure about it (31 Dec)

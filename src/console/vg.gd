@@ -45,10 +45,11 @@ func snd(n: String, p := 1.0, v := 0.0) -> void: ## one of the games' own noises
 		if _ears.size() >= 12: return
 		a = AudioStreamPlayer.new(); add_child(a); _ears.append(a)
 	a.stream = load("res://assets/games/s/%s.ogg" % n); a.pitch_scale = maxf(.1, p * R.randf_range(.96, 1.04)); a.volume_db = v - 3.0; a.bus = "Sfx" if AudioServer.get_bus_index("Sfx") >= 0 else "Master"; a.play()
+const ROUND := {barricade = 14.829} # where a tune that came with an intro goes back to
 func tune(n: String, v := -14.0) -> void:
-	var f := "res://assets/games/s/%s.mp3" % n; if headless() or not ResourceLoader.exists(f): return
+	var f := "res://assets/games/s/%s.%s" % [n, "ogg" if ROUND.has(n) else "mp3"]; if headless() or not ResourceLoader.exists(f): return
 	if _tune == null: _tune = AudioStreamPlayer.new(); add_child(_tune)
-	var s: AudioStreamMP3 = load(f); s.loop = true; _tune.stream = s; _tune.volume_db = v; _tune.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"; _tune.play()
+	var s: AudioStream = load(f); s.set("loop", true); s.set("loop_offset", ROUND.get(n, 0.0)); _tune.stream = s; _tune.volume_db = v; _tune.bus = "Music" if AudioServer.get_bus_index("Music") >= 0 else "Master"; _tune.play()
 # ------------------------------------------------------------ the stage
 func sharp() -> float: return clampf((1500.0 if G.settings.quality > 0 else 1080.0) / maxf(size.x, 1.0), .4, 1.0)
 func _stage() -> void:

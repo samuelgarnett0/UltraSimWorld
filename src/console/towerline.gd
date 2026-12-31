@@ -31,7 +31,7 @@ var skill := [.5, .5]; var ind := {}; var sel := "knight"; var lane := 0; var st
 func build() -> void:
 	auto = o.get("auto", false); var sk: float = o.get("skill", .3); skill = [o.get("ours", clampf(sk + .05, 0, 1)), sk]; mini = load(Toys.T + "tl_map.png"); quick = G.s.get("vg_auto", true); env.background_color = Color("16243a"); sel = o.get("hero", G.s.get("tl_hero", "knight")); lane = TlData.H[sel].lane; cam.fov = 34.0
 	pads = {JOY_BUTTON_A: "atk", JOY_BUTTON_X: "a0", JOY_BUTTON_Y: "a1", JOY_BUTTON_B: "a2", "rt": "a3", JOY_BUTTON_LEFT_SHOULDER: "s0", JOY_BUTTON_RIGHT_SHOULDER: "s1", JOY_BUTTON_DPAD_DOWN: "rec", JOY_BUTTON_DPAD_UP: "shop", JOY_BUTTON_BACK: "tab", "lt": "tow"}
-	music("battle", -14.0)
+	music("barricade", -13.0)
 	if auto or o.has("hero"): _go()
 	else: _show()
 func _show() -> void:
