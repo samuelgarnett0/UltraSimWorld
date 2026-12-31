@@ -368,6 +368,14 @@ func s_dogs(w: World) -> void:
 		await get_tree().process_frame; var c: Ped = w.peds[1]; var f := -c.global_basis.z; var t := c.global_position; w.cam_over = [Transform3D(Basis(), t + (f * .8 + f.cross(Vector3.UP) * .75).normalized() * float(q0[1]) + Vector3(0, 1.3, 0)).looking_at(t + f * .5 + Vector3(0, .6, 0)), 46.0]; w.cam.global_transform = w.cam_over[0]
 		if i % 20 == 0: print("LOG f%d %d ms proc %.1f phys %.1f" % [i, Time.get_ticks_msec() - tm, Performance.get_monitor(Performance.TIME_PROCESS) * 1000, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000]); tm = Time.get_ticks_msec()
 
+## Farm animals in a line. KEY: kind,yaw,dist,graze(0/1),speed
+func s_beasts(w: World) -> void:
+	await street(w); UI.hud.visible = false; for x in w.peds + w.cars + w.parked: x.global_position = Vector3(0, -300, 0); x.visible = false
+	var q := OS.get_environment("KEY").split(","); var o := Vector3(-60, 0, -1400); w.place(o); var cs := Beast.coats(q[0]); var l := []; var H := 1.0
+	for i in cs.size(): var b := Beast.make(q[0], cs[i]); w.add_child(b); H = b.H; b.position = o + Vector3((i - (cs.size() - 1) * .5) * H * 2.1, 0, -float(q[2]) * H * 1.5); b.position.y = Town.height(b.position.x, b.position.z); b.rotation.y = deg_to_rad(float(q[1])); b.pose({sniff = float(q[3]), wag = .1, up = .42}); b.snap(); l.append(b)
+	for i in 40: await get_tree().process_frame; for b in l: b.tick(.05, float(q[4]))
+	var c := o + Vector3(0, Town.height(o.x, o.z) + H * 1.1, 0); w.player.visible = false; w.cam_over = [Transform3D(Basis(), c).looking_at(Vector3(o.x, l[1].position.y + H * .65, l[1].position.z)), 46.0]; w.cam.global_transform = w.cam_over[0]; for i in 6: await get_tree().process_frame
+
 ## Everything people get up to, in a row. KEY: start index
 func s_doing(w: World) -> void:
 	await street(w); UI.hud.visible = false; for x in w.peds + w.cars + w.parked: x.global_position = Vector3(0, -300, 0); x.visible = false; if x is Ped: x.state = "off"; x.spot = -1

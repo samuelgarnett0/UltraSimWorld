@@ -7,7 +7,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for n in ["Music", "Sfx"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), AudioEffectLowPassFilter.new()); AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0, false)
-	for k in ["tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "pluck", "aah", "clap", "claplet", "laugh", "titter", "groan", "cough", "step", "alarm", "horn", "crash", "chime", "whistle", "hiss", "cuffs", "gull", "flap", "coo", "bark", "purr", "hiss", "pant", "meow", "knock", "glass", "slide", "wood", "clang", "rattle", "clunk", "thud", "punt", "willow", "drive", "iron", "tap", "cup", "click", "coin", "ding", "drop", "cheer", "ooh"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
+	for k in ["tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "pluck", "aah", "clap", "claplet", "laugh", "titter", "groan", "cough", "step", "alarm", "horn", "crash", "chime", "whistle", "hiss", "cuffs", "gull", "flap", "coo", "moo", "baa", "bark", "purr", "hiss", "pant", "meow", "knock", "glass", "slide", "wood", "clang", "rattle", "clunk", "thud", "punt", "willow", "drive", "iron", "tap", "cup", "click", "coin", "ding", "drop", "cheer", "ooh"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Sfx"; add_child(p); pool.append(p)
 	ma = _mp("Music"); mb = _mp("Music")
 	for k in ["sea", "rain", "engine", "siren", "train", "crowd"]:
@@ -29,7 +29,7 @@ func play(n: String, pitch := 1.0, v := 0.0) -> void:
 	var p: AudioStreamPlayer = pool[pi]; pi = (pi + 1) % pool.size(); p.stream = fx[n]; p.pitch_scale = maxf(.1, pitch * (randf_range(.93, 1.07) if n in ["hit", "whoosh", "step", "shot", "hurt", "jump", "fall", "crash"] else 1.0)); p.volume_db = v; p.play()
 
 ## Tracks with an opening that is only heard once: they come back round to here, in seconds, on the beat (tools/audio/loop)
-const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451, shop = 13.036145, eats = 49.826327, arcade = 2.711973, study = 11.593061}
+const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451, shop = 13.036145, eats = 49.826327, arcade = 2.711973, study = 11.593061, home = 8.258435, country = 17.693039}
 ## What plays in which room. Anywhere not listed that sells things has the shop music; the rest keep the town's own.
 const ROOMS := {casino = "grand", club = "casino", pub = "casino", kipper = "casino", cafe = "eats", chippy = "eats", kebab = "eats", pizza = "eats", curry = "eats", icecream = "eats", kiosk = "eats", clubhouse = "casino", arcade = "arcade", library = "study", college = "study"}
 const HUSH := ["flat", "lobby", "home", "police", "hospital", "gym", "docks", "station", "storage", "haulage", "lighthouse", "law", "estate", "jobs", "bank", "gallery", "rec", "links", "hope", "empty", "office"]
@@ -58,15 +58,23 @@ func _loop(k: String, v: float, pitch := 1.0) -> void:
 	if not p.playing: p.play()
 	p.volume_db = lerpf(p.volume_db, linear_to_db(v), .15) if p.volume_db > -60 else linear_to_db(v); p.pitch_scale = clampf(pitch, .2, 4)
 
-var city := false
+var city := false; var lanes := 0.0
+static func cosy(w: World) -> bool: ## his own four walls, a hotel room, or somebody's who asked him in. Not while he's robbing the place
+	return w.inside != null and w.in_key == "home" and w.burgle.is_empty() and w.raid == null and not w.inside.robbing
 func scene(w: World) -> void: ## called every frame while the world is live
 	var g := get_node("/root/G"); var out := w.inside == null
 	if g.stars() >= 2 and out: music("chase")
 	elif w.inside and not w.inside.robbing and room(w.in_key) != "": music(room(w.in_key))
+	elif cosy(w): music("home")
 	else: # the city has its own two. It keeps them until he is properly out of it, so the edge of town does not flicker between songs
 		var a := w.outside_pos(); var near := Vector2((a.x - 2200.0) / 640.0, (a.z + 1500.0) / 420.0).length(); city = near < (1.12 if city else .98)
+		var wheels := w.player.car != null or w.rides.on # on the road out in the county: it stays on for a bit if he gets out to look at something
+		lanes = 25.0 if wheels and a.z < Land.EDGE else (0.0 if a.z >= Land.EDGE + 40.0 else maxf(0.0, lanes - get_process_delta_time()))
+		if lanes > 0.0 and not city: music("country"); return _rest(w)
 		music(("city_" if city else "") + ("night" if g.is_night() else "day"))
-	var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(30.0 - Town.seaward(p)) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
+	_rest(w)
+func _rest(w: World) -> void: ## everything that isn't music
+	var g := get_node("/root/G"); var out := w.inside == null; var p := w.outside_pos(); _loop("sea", clampf(1.0 - absf(30.0 - Town.seaward(p)) / 120.0, 0, 1) * .5 if out else 0.0); _loop("rain", w.dn.rainy * (.6 if out else .16))
 	if loops.crowd.playing and not _lent("crowd"): loops.crowd.stop()
 	var c := w.player.car; if not _lent("engine"): _loop("engine", .34 + clampf(absf(c.speed) / 60.0, 0, .3) if c else 0.0, .55 + (fmod(absf(c.speed), 11.0) * .075 + absf(c.speed) * .018 if c else 0.0))
 	var near := 999.0

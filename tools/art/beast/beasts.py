@@ -1,4 +1,4 @@
-"""Dogs and cats, sculpted from soft shapes and skinned to one shared skeleton. python beasts.py -> assets/beast/beasts.bin
+"""Dogs, cats and what stands in the fields, sculpted from soft shapes and skinned to one shared skeleton. python beasts.py -> assets/beast/beasts.bin
 Metres, standing square, facing -Z, right = +X."""
 import numpy as np, json, struct, zlib, os, sys, ctypes as ct
 from skimage.measure import marching_cubes
@@ -28,11 +28,15 @@ def shape(s):
     for sd, x in (('l', -w), ('r', w)):
         J['f' + sd + '1'] = (x, H * .70, -L * .52); J['f' + sd + '2'] = (x * 1.02, H * .48, -L * .36); J['f' + sd + '3'] = (x * 1.0, H * .17, -L * .42)
         J['b' + sd + '1'] = (x * .92, H * .78, L * .60); J['b' + sd + '2'] = (x * 1.05, H * .47, L * .38); J['b' + sd + '3'] = (x * 1.0, H * .27, L * .86)
-    foot = {'f': (H * .0, -L * .52), 'b': (H * .0, L * .74)}; pr = [] # [bone, fn]
+    foot = {'f': (H * .0, -L * .52), 'b': (H * .0, L * .74)}; pr = []
+    if s.get('farm'): # straighter behind, and up on their toes
+        foot = {'f': (0., -L * .50), 'b': (0., L * .72)}
+        for sd, x in (('l', -w), ('r', w)): J['f' + sd + '2'] = (x * 1.02, H * .43, -L * .50 + H * .035); J['f' + sd + '3'] = (x, H * .16, -L * .50); J['b' + sd + '2'] = (x * 1.05, H * .50, L * .52); J['b' + sd + '3'] = (x, H * .30, L * .72 + H * .055)
+    toe = (lambda P, t, q: cap(P, t + [0, H * .02, 0], t + [0, -H * .045, -H * .018], H * .040 * k, H * .058 * k)) if s.get('farm') else (lambda P, t, q: ell(P, t + [0, -H * .012, -H * .045], q)) # [bone, fn]
     A = lambda b, f: pr.append((b, f)); by = H * (.70 if not cat else .74); r = H * g
     A('chest', lambda P: ell(P, (0, by, -L * .46), (r * .70, r * 1.0, L * .50))); A('spine', lambda P: ell(P, (0, by + H * .05 * (2 - s['waist']), L * .10), (r * .60 * s['waist'], r * .70 * s['waist'], L * .55))); A('hips', lambda P: ell(P, (0, H * .76, L * .60), (r * .64, r * .74, L * .38)))
     A('neck', lambda P: cap(P, (0, H * .80, -L * .62), hx + [0, -hd * .05, hd * .25], r * .62 * s.get('nt', 1.), hd * .66 * s.get('nt', 1.)))
-    A('head', lambda P: ell(P, hx + [0, hd * .10, -hd * .05], (hd * .78, hd * .74, hd * .88))); mz = hx + np.array([0, -hd * .16, -hd * .55]); mt = mz + np.array([0, -hd * .10, -m])
+    A('head', lambda P: ell(P, hx + [0, hd * .10, -hd * .05], (hd * .78, hd * .74, hd * .88))); mz = hx + np.array([0, -hd * .16, -hd * .55]); dr = s.get('droop', 0.); mt = mz + np.array([0, -hd * .10 - m * np.sin(dr), -m * np.cos(dr)])
     A('head', lambda P: cap(P, mz + [0, hd * .04, 0], mt + [0, hd * .06, 0], hd * .40 * mw, hd * .25 * mw)); A('jaw', lambda P: cap(P, mz + [0, -hd * .20, 0], mt + [0, -hd * .13, hd * .10], hd * .26 * mw, hd * .15 * mw))
     for sg in (-1, 1): A('head', lambda P, sg=sg: ell(P, hx + [sg * hd * .40, -hd * .12, -hd * .22], (hd * .40, hd * .40, hd * .44)))
     ears = []
@@ -40,21 +44,33 @@ def shape(s):
         o = np.array(J[sd])
         if e == 'drop': ears.append((sd, lambda P, o=o, sg=sg: ell(P, o + [sg * hd * .16, -hd * .42, hd * .02], (hd * .13, hd * .60, hd * .36), rot(0, 0, sg * 13))))
         elif e == 'fold': ears.append((sd, lambda P, o=o, sg=sg: np.minimum(ell(P, o + [sg * hd * .06, hd * .10, 0], (hd * .13, hd * .32, hd * .26), rot(0, 0, -sg * 24)), ell(P, o + [sg * hd * .20, hd * .16, -hd * .20], (hd * .12, hd * .30, hd * .20), rot(-40, 0, sg * 20)))))
+        elif e == 'side': ears.append((sd, lambda P, o=o, sg=sg: ell(P, o + [sg * hd * .50, -hd * .22, hd * .06], (hd * .56, hd * .20, hd * .11), rot(0, sg * -18, sg * s.get('er', -14)))))
         elif e == 'back': ears.append((sd, lambda P, o=o, sg=sg: ell(P, o + [sg * hd * .02, -hd * .02, hd * .32], (hd * .14, hd * .20, hd * .46), rot(-22, sg * 14, 0))))
         else: hh = s.get('eh', 1.0); ears.append((sd, lambda P, o=o, sg=sg, hh=hh: np.maximum(cap(P, o + [sg * -hd * .04, -hd * .20, 0], o + [sg * hd * .12, hd * .78 * hh, hd * .02], hd * .40, hd * .035), np.abs((P - o) @ (rot(0, sg * -28, 0) @ np.array([0, .10, 1.]))) - hd * .10)))
+    if s.get('mane'): # along the crest and falling to one side, and a forelock
+        a0 = np.array([0, H * 1.00, -L * .52]); b0 = hx + [0, hd * .72, hd * .30]; ears.append(('neck', lambda P: np.maximum(cap(P, a0, b0, hd * .46, hd * .40), np.abs(P[:, 0]) - H * .022)))
+        for q in range(5): c0 = a0 + (b0 - a0) * (.12 + .19 * q); ears.append(('neck', lambda P, c0=c0: ell(P, c0 + [hd * .74, -hd * .52, 0], (hd * .20, hd * .88, hd * .44), rot(0, 0, 22))))
+        ears.append(('head', lambda P: ell(P, hx + [0, hd * .66, -hd * .52], (hd * .26, hd * .20, hd * .50), rot(-38, 0, 0))))
     for sd, x in (('l', -w), ('r', w)):
-        a, b, c = [np.array(J['f' + sd + str(i)]) for i in (1, 2, 3)]; t = np.array([x, H * .055, foot['f'][1]]); A('f' + sd + '1', lambda P, a=a, b=b: cap(P, a + [0, H * .03, 0], b, H * .135 * k, H * .078 * k)); A('f' + sd + '2', lambda P, b=b, c=c: cap(P, b, c, H * .070 * k, H * .046 * k)); A('f' + sd + '3', lambda P, c=c, t=t: cap(P, c, t, H * .046 * k, H * .050 * k)); A('f' + sd + '3', lambda P, t=t: ell(P, t + [0, -H * .012, -H * .045], (H * .062 * k, H * .046 * k, H * .092 * k)))
-        a, b, c = [np.array(J['b' + sd + str(i)]) for i in (1, 2, 3)]; t = np.array([x, H * .055, foot['b'][1]]); A('b' + sd + '1', lambda P, a=a, b=b: cap(P, a + [0, -H * .02, 0], b, H * .185 * k, H * .095 * k)); A('b' + sd + '2', lambda P, b=b, c=c: cap(P, b, c, H * .088 * k, H * .046 * k)); A('b' + sd + '3', lambda P, c=c, t=t: cap(P, c, t, H * .044 * k, H * .046 * k)); A('b' + sd + '3', lambda P, t=t: ell(P, t + [0, -H * .012, -H * .045], (H * .060 * k, H * .044 * k, H * .090 * k)))
+        a, b, c = [np.array(J['f' + sd + str(i)]) for i in (1, 2, 3)]; t = np.array([x, H * .055, foot['f'][1]]); A('f' + sd + '1', lambda P, a=a, b=b: cap(P, a + [0, H * .03, 0], b, H * .135 * k, H * .078 * k)); A('f' + sd + '2', lambda P, b=b, c=c: cap(P, b, c, H * .070 * k, H * .046 * k)); A('f' + sd + '3', lambda P, c=c, t=t: cap(P, c, t, H * .046 * k, H * .050 * k)); A('f' + sd + '3', lambda P, t=t: toe(P, t, (H * .062 * k, H * .046 * k, H * .092 * k)))
+        a, b, c = [np.array(J['b' + sd + str(i)]) for i in (1, 2, 3)]; t = np.array([x, H * .055, foot['b'][1]]); A('b' + sd + '1', lambda P, a=a, b=b: cap(P, a + [0, -H * .02, 0], b, H * .185 * k, H * .095 * k)); A('b' + sd + '2', lambda P, b=b, c=c: cap(P, b, c, H * .088 * k, H * .046 * k)); A('b' + sd + '3', lambda P, c=c, t=t: cap(P, c, t, H * .044 * k, H * .046 * k)); A('b' + sd + '3', lambda P, t=t: toe(P, t, (H * .060 * k, H * .044 * k, H * .090 * k)))
     tr = s['tr'] * H; T = [ta - td * L * .04, np.array(J['tail2']), np.array(J['tail3']), tend]; fl = s.get('brush', 1.)
     for i, b in enumerate(('tail1', 'tail2', 'tail3')): R0 = [1., .95 * fl, .85 * fl, .30 * fl]; A(b, lambda P, i=i, R0=R0: cap(P, T[i], T[i + 1], tr * R0[i], tr * R0[i + 1]))
     if s.get('ruff'): q = s['ruff']; A('neck', lambda P: ell(P, (0, H * .84, -L * .72), (r * .82 * q, r * 1.02 * q, L * .34))); A('chest', lambda P: ell(P, (0, H * .56, -L * .50), (r * .5, r * .62, L * .34)))
+    if s.get('udder'): A('hips', lambda P: ell(P, (0, H * .47, L * .46), (H * .105, H * .10, H * .13)))
     eye = [hx + [sg * hd * (.40 if not cat else .37), hd * (.16 if not cat else .10), -hd * (.66 if not cat else .74)] for sg in (-1, 1)]; nose = mt + [0, hd * .16, -hd * .20 * mw]
+    if s.get('farm'): eye = [hx + [sg * hd * .74, hd * .16, -hd * .46] for sg in (-1, 1)]; nose = mt + [0, hd * .02 - hd * .12 * np.sin(dr), -hd * .20 * mw]
+    if s.get('jowl'): A('head', lambda P: ell(P, hx + [0, -hd * .42, -hd * .20], (hd * .52, hd * .66, hd * .74), rot(np.degrees(-dr * .5), 0, 0)))
     return J, pr, ears, foot, eye, nose, hx, tend
 def build(name, s, paint, n0, n1):
     J, pr, ears, foot, eye, nose, hx, tend = shape(s); H, L = s['H'], s['L']; hd = s['head']; res = H * .0155; k = H * .024
     lo = np.array([-H * .42, -H * .02, hx[2] - hd * 1.4 - s['muz']]); hi = np.array([H * .42, max(hx[1] + hd * 2.0, H * 1.12), max(tend[2], L) + H * .10]); N = np.ceil((hi - lo) / res).astype(int); G = np.stack(np.meshgrid(*[lo[i] + np.arange(N[i]) * res for i in range(3)], indexing='ij'), -1).reshape(-1, 3)
+    WB = [i for i, (b, _) in enumerate(pr) if b in ('chest', 'spine', 'hips', 'neck')]
+    def woolly(P, D): # a fleece: rounded tufts, on the body only
+        if not s.get('wool'): return 0.
+        f = 2 * np.pi / (H * .21); q = P + H * .02 * np.sin(P[:, [1, 2, 0]] * f * .6); b = np.abs(np.sin(q[:, 0] * f * .5) * np.sin(q[:, 1] * f * .5 + 1) ) + np.abs(np.sin(q[:, 2] * f * .5 + .5) * np.sin(q[:, 1] * f * .5 + q[:, 0] * f * .3)); return H * .026 * b * np.clip((D.min(1) - D[:, WB].min(1)) / (H * .03) + 1, 0, 1)
     def field(P):
-        D = np.stack([f(P) for _, f in pr], 1); m = D.min(1); d = m - k * np.log(np.exp(-(D - m[:, None]) / k).sum(1)) + k * .35; E = np.stack([f(P) for _, f in ears], 1); return -.0 + np.minimum(d, E.min(1)), D, E
+        D = np.stack([f(P) for _, f in pr], 1); m = D.min(1); d = m - k * np.log(np.exp(-(D - m[:, None]) / k).sum(1)) + k * .35; E = np.stack([f(P) for _, f in ears], 1); return -.0 + np.minimum(d, E.min(1)) - woolly(P, D), D, E
     F = np.concatenate([field(G[i:i + 200000])[0] for i in range(0, len(G), 200000)]).reshape(N); V, T, _, _ = marching_cubes(F, 0.0); V = V * res + lo; V[:, 1] = np.maximum(V[:, 1], 0)
     e = H * .004; Nn = np.stack([field(V + np.eye(3)[i] * e)[0] - field(V - np.eye(3)[i] * e)[0] for i in range(3)], 1); Nn /= np.linalg.norm(Nn, axis=1, keepdims=True) + 1e-9
     f = np.einsum('ij,ij->i', np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), Nn[T].sum(1)) > 0; T[f] = T[f][:, ::-1] # clockwise = front in the engine
@@ -66,7 +82,7 @@ def build(name, s, paint, n0, n1):
     par = X.argmin(1); part = np.array(names)[par]; ao = np.clip(field(V + Nn * H * .10)[0] / (H * .10), 0, 1) ** .7
     outs = {}; geo = None
     for pn, fn in paint.items():
-        C = np.clip(fn(V, Nn, part, dict(H=H, L=L, hx=hx, hd=hd, eye=eye, nose=nose, tend=tend, foot=foot)), 0, 1); outs[pn] = C
+        C = np.clip(fn(V, Nn, part, dict(mane=(par >= len(pr) + 2), H=H, L=L, hx=hx, hd=hd, eye=eye, nose=nose, tend=tend, foot=foot)), 0, 1); outs[pn] = C
     C0 = list(outs.values())[0]; lods = []
     for n in (n0, n1):
         t = lean(V, T, n, C0); u = np.unique(t); r = np.zeros(len(V), int); r[u] = np.arange(len(u)); parts = [(V[u], Nn[u], {p: c[u] for p, c in outs.items()}, ao[u], W[u], r[t])]
@@ -81,9 +97,9 @@ def build(name, s, paint, n0, n1):
             return o + d * a_
         ej = [surf(q, hx + [0, hd * .06, -hd * .10]) for q in eye]; nz = surf(nose, nose + [0, -hd * .05, hd * .25])
         for sg, e_ in zip((-1, 1), ej):
-            R = rot(-8, -sg * (30 if not cat else 20), 0); er = hd * (.175 if not cat else .225); blob(e_ + R @ np.array([0, 0, er * (.30 if not cat else .42)]), (er * 1.18, er * 1.12, er * .7), '191615', 'head', (10, 6), R); blob(e_ + R @ np.array([0, 0, er * (.22 if not cat else .34)]), (er, er * .96, er * .7), ec, 'head', (12, 7), R)
+            R = rot(-8, -sg * (62 if s.get('farm') else 30 if not cat else 20), 0); er = hd * (.180 if s.get('farm') else .175 if not cat else .225); blob(e_ + R @ np.array([0, 0, er * (.30 if not cat else .42)]), (er * 1.18, er * 1.12, er * .7), '191615', 'head', (10, 6), R); blob(e_ + R @ np.array([0, 0, er * (.22 if not cat else .34)]), (er, er * .96, er * .7), ec, 'head', (12, 7), R)
             blob(e_ + R @ np.array([0, 0, er * (-.16 if not cat else -.06)]), (er * (.58 if not cat else .34), er * (.60 if not cat else .74), er * .36), '14110f', 'head', (10, 6), R); blob(e_ + R @ np.array([-er * .24, er * .36, er * (-.36 if not cat else -.24)]), er * .22, 'ffffff', 'head', (6, 4))
-        blob(nz, (hd * (.17 if not cat else .085), hd * (.125 if not cat else .06), hd * (.10 if not cat else .05)), s.get('nosec', '1d1a1b'), 'head', (9, 6))
+        if not s.get('farm'): blob(nz, (hd * (.17 if not cat else .085), hd * (.125 if not cat else .06), hd * (.10 if not cat else .05)), s.get('nosec', '1d1a1b'), 'head', (9, 6))
         if s.get('collar'): # ring round the neck
             a = np.array([0, H * .80, -L * .62]); b = hx + [0, -hd * .05, hd * .25]; c = a + (b - a) * s.get('cl', .62); d = (b - a) / np.linalg.norm(b - a); x = np.array([1., 0, 0]); y = np.cross(d, x); n = 18; P = []
             for i in range(n):
@@ -105,6 +121,23 @@ def noise(V, f, seed=0):
     return o / 5
 def mixc(a, b, t): t = np.clip(t, 0, 1)[:, None]; return a * (1 - t) + b * t
 st = lambda x, a, b: np.clip((x - a) / (b - a), 0, 1)
+def farm(base, face=None, legs=None, blotch=None, white=0, muzzle=None, hoof='2c2825', mane=None, pink=None, belly=None):
+    def f(V, N, part, k):
+        H, L, hx, hd = k['H'], k['L'], k['hx'], k['hd']; c = np.tile(rgb(base), (len(V), 1)) * (1 + .05 * noise(V, 20 / H, 1))[:, None]; q = noise(V, 14 / H, 4) * H * .02; leg = np.array([p[:2] in ('fl', 'fr', 'bl', 'br') for p in part]); head = np.isin(part, ['head', 'jaw']); ears = np.array([p.startswith('ear') for p in part]); tail = np.array([p.startswith('tail') for p in part])
+        if belly: c = mixc(c, rgb(belly), st(-N[:, 1], .1, .7) * ~head)
+        if blotch: b = noise(V * [1, .8, 1], 4.2 / H, blotch[1]) + .35 * noise(V, 9 / H, 5); c = mixc(c, rgb(blotch[0]), st(b, .02, .06) * np.where(leg, st(V[:, 1], H * .42, H * .5), 1) * ~head); c = mixc(c, rgb(blotch[0]), (head | ears) * st(np.abs(V[:, 0]) + q, hd * .20, hd * .27))
+        if legs: c = mixc(c, rgb(legs), leg * st(H * .47 - V[:, 1] + q, 0, H * .05))
+        if face: c = mixc(c, rgb(face), (head | ears) * st(hx[2] + hd * 1.0 - V[:, 2] + q, 0, hd * .2))
+        if white: w = rgb('f1ebe0'); c = mixc(c, w, head * st(hd * (.26 if white == 1 else 9) - np.abs(V[:, 0]) + q * .3, 0, hd * .08) * (V[:, 2] < hx[2] + hd * .3)); c = mixc(c, w, leg * st(H * .20 - V[:, 1] + q, 0, H * .03))
+        if white == 2: c = mixc(c, w, np.isin(part, ['neck', 'chest']) * st(-N[:, 1] - N[:, 2] * .5 + q / H * 2, .5, .8))
+        mz = hx[2] - hd * .55
+        if muzzle: c = mixc(c, rgb(muzzle), head * st((mz - V[:, 2]) - (mz - k['nose'][2]) * .62, 0, hd * .22))
+        for sg in (-1, 1): c = mixc(c, rgb('1d1717'), head * st(hd * .10 - np.linalg.norm((V - (k['nose'] + [sg * hd * .20, hd * .02, 0])) * [1, 1, .6], axis=1), 0, hd * .04)) # nostrils
+        if pink: c = mixc(c, rgb(pink), (part == 'hips') * st(H * .52 - V[:, 1], 0, H * .03) * st(H * .15 - np.abs(V[:, 0]), 0, H * .02) * (np.abs(V[:, 2] - L * .46) < H * .16))
+        if mane: c = mixc(c, rgb(mane) * (1 + .10 * np.sign(noise(V * [1, .3, 1], 60 / H, 9)))[:, None], (k['mane'] | tail) * 1.)
+        elif blotch or tail.any(): c = mixc(c, rgb(base if not blotch else 'efe9dc'), tail * .6)
+        c = mixc(c, rgb(hoof), leg * st(H * .050 - V[:, 1], 0, H * .008)); return c
+    return f
 def coat(base, belly=None, ear=None, white=None, saddle=None, patch=None, stripes=None, mask=None, socks=None, tip=None, points=None):
     def f(V, N, part, k):
         H, L, hx, hd = k['H'], k['L'], k['hx'], k['hd']; c = np.tile(rgb(base), (len(V), 1)) * (1 + .05 * noise(V, 40 / H * .5, 1))[:, None]; q = noise(V, 14 / H, 4) * H * .03; leg = np.array([p[:2] in ('fl', 'fr', 'bl', 'br') for p in part]); body = np.isin(part, ['chest', 'spine', 'hips', 'neck']); head = np.isin(part, ['head', 'jaw']); tail = np.array([p.startswith('tail') for p in part]); ears = np.array([p.startswith('ear') for p in part])
@@ -125,7 +158,11 @@ def coat(base, belly=None, ear=None, white=None, saddle=None, patch=None, stripe
         return c
     return f
 DOG = dict(waist=.90, up=.74, fw=.72, eyec='7a4a26', collar='b8413c', td=-.62)
+FARM = dict(farm=1, eyec='3a2417', td=-6.)
 S = {
+ 'cow': (dict(FARM, H=1.38, L=.98, w=.235, bulk=.345, waist=1.28, leg=.80, droop=.55, jowl=1, neck=.50, up=.26, fw=.98, head=.205, muz=.270, mw=1.42, nt=1.02, ear='side', tail=.80, tr=.020, brush=1.3, udder=1), dict(friesian=farm('efe9dc', blotch=('26242a', 3), muzzle='c99a90', pink='d9a59a'), friesian2=farm('efe9dc', blotch=('2b282c', 11), muzzle='4a4040', pink='d9a59a'), hereford=farm('9a4f30', white=2, muzzle='d9a99c', pink='cf9c90'), angus=farm('2c2a2f', muzzle='3a3536', pink='4a4042')), 3600, 700),
+ 'sheep': (dict(FARM, H=.66, L=.45, w=.115, bulk=.375, waist=1.36, leg=.72, neck=.17, up=.66, fw=.72, droop=.5, jowl=1, head=.108, muz=.098, mw=1.08, nt=1.18, ear='side', er=-24, tail=.20, tr=.060, wool=1), dict(suffolk=farm('ece5d2', face='2f2c2f', legs='2f2c2f'), white=farm('eee7d6', face='e6dccb', legs='ded3c0', muzzle='b98f86'), grey=farm('b3aa9c', face='46403f', legs='46403f')), 5200, 700),
+ 'horse': (dict(FARM, H=1.54, L=.90, w=.180, bulk=.290, waist=1.10, leg=.80, droop=.85, jowl=1, neck=.66, up=.84, fw=.76, head=.200, muz=.360, mw=1.12, nt=1.22, ear='prick', eh=.75, tail=.86, tr=.050, brush=1.7, mane=1), dict(bay=farm('7d4a2c', legs='2a2422', mane='241f1e', muzzle='3a2c28'), grey=farm('c3c2c0', legs='8d8c90', mane='e6e3dc', muzzle='6a666a'), chestnut=farm('a05c30', white=1, mane='c98a50', muzzle='b98a78'), pinto=farm('efe8da', blotch=('6a4028', 7), mane='3a2a22', muzzle='c9a094')), 4800, 820),
  'lab': (dict(DOG, H=.56, L=.33, w=.085, bulk=.285, leg=1.05, neck=.15, head=.110, muz=.085, mw=1.08, ear='drop', tail=.36, tr=.050), dict(golden=coat('d9b277', 'ecd3a3', 'c4935a'), black=coat('2b2a2e', '3a383c'), choc=coat('6a4430', '7d5640', '57372a')), 3000, 700),
  'staff': (dict(DOG, H=.40, L=.27, w=.090, bulk=.36, leg=1.35, neck=.10, head=.112, muz=.050, mw=1.25, ear='fold', tail=.24, tr=.042, waist=.90, nt=1.15, collar='4f7f9a'), dict(blue=coat('6f757e', None, None, 1), brindle=coat('6b4a34', None, None, 1, stripes='3a2a22'), red=coat('a8683f', None, None, 1)), 2800, 650),
  'collie': (dict(DOG, H=.52, L=.32, w=.075, bulk=.27, leg=.92, neck=.14, head=.096, muz=.092, mw=.86, ear='fold', tail=.40, tr=.060, brush=1.6, ruff=1.12, collar='3f78a8'), dict(black=coat('29292e', None, None, 2, socks='f1eee6', tip='f1eee6'), red=coat('8a4f30', None, None, 2, socks='f1eee6', tip='f1eee6')), 3000, 700),
@@ -140,6 +177,11 @@ if __name__ == '__main__':
     ks = sys.argv[1:] or list(S)
     with ProcessPoolExecutor(3) as ex: R = list(ex.map(one, ks))
     idx, blob = {}, b''
+    old = H_ + '/../../../assets/beast/beasts.bin'
+    if sys.argv[1:] and os.path.exists(old): # only some of them: the others stay as they are
+        o = open(old, 'rb').read(); n0 = struct.unpack('<I', o[:4])[0]; was = json.loads(o[4:4 + n0])
+        for q, e in was.items():
+            if q not in ks: z = o[4 + n0 + e['o']:4 + n0 + e['o'] + e['z']]; idx[q] = dict(e, o=len(blob)); blob += z
     for n, info, lods in R:
         raw, e = b'', []
         for V, N, C, B, W, T in lods:

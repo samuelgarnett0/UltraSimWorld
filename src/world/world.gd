@@ -7,7 +7,7 @@ var town: Town; var dn: DayNight; var player: Player; var cam: Camera3D; var act
 var peds := []; var cars := []; var cops := []; var pcars := []; var parked := []; var parking: Parking; var camp: Camp; var boot: Carboot; var trains: Trains; var rail: Rail; var buses: Buses; var cabs: Cabs; var fixer: Fixer; var dates: Dates; var tales: Tales; var harm: Harm; var row: Row; var hunt := Hunt.new(self); var turf := Turf.new(self); var bust_by: Ped; var cam_hard := Callable(); var dazza: Ped
 var inside: Interior; var in_key := ""; var in_place := {}; var in_home := -1; var burgle := {}; var raid: Raid; var rides: Rides; var chained: Chained; var aim := Aim.new()
 var gulls: Gulls
-var life: Life
+var life: Life; var herds: Herds
 var birds: Birds; var clatter: Clatter
 var drift: Drift
 var slowest := ["", 0.0] # which job took longest lately, for the hitch test
@@ -20,7 +20,7 @@ func build() -> void:
 	aim.w = self; player = Player.new(); player.w = self; add_child(player); player.dress(); acts = Acts.new(); acts.w = self; add_child(acts)
 	var so := Soles.new(); add_child(so); so.setup(self)
 	rides = Rides.new(); rides.w = self; add_child(rides); rides.visible = false
-	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); clatter = Clatter.new(self); add_child(clatter); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
+	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); herds = Herds.new(); add_child(herds); herds.setup(self); clatter = Clatter.new(self); add_child(clatter); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
 
 func populate(step := Callable()) -> void:
@@ -131,7 +131,7 @@ func _process(dt: float) -> void:
 	dates.beside(dt)
 	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); town.land.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); boot.tick(dt, outside_pos()); Dealers.tick(self, dt); chained.tick(dt, outside_pos()); Dealers.weekly(self); a = _took("parking", a); trains.tick(dt, outside_pos()); rail.tick(dt, outside_pos()); a = _took("trains", a); buses.tick(dt, outside_pos()); cabs.tick(dt, outside_pos()); fixer.tick(outside_pos()); dates.tick(dt); tales.tick(dt); tales.clock(dt); a = _took("buses", a)
 	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
-	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); drift.tick(dt, not inside and dn.wet < .5)
+	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); herds.tick(dt, not inside); drift.tick(dt, not inside and dn.wet < .5)
 	Au.scene(self)
 	Motors.drop(self)
 	if player.car and absf(player.car.speed) > 4.0 and float(G.s.get("units", 0.0)) > 3.0: # driving over the limit, and somebody in uniform has noticed the line he's taking
@@ -554,7 +554,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = pl.style if str(pl.get("style", "")) != "" else acts.doors.who(town.buildings[who]).k
 	if home == -2 and not burg and not G.s.furn.has("-2"): G.s.furn["-2"] = Plan.bare()
 	var layout: Array = G.s.furn.get(str(home), []) if home != -1 and not burg else []; inside.at = pl.get("n", 0); inside.set("own", home if key == "home" and not burg else -1); inside.build(key, tier, layout, burg, who if who >= 0 else home); in_key = key; in_place = pl; in_home = home; Bills.van = home == -3 or pl.has("stay"); town.visible = false; dn.indoor = true
-	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, parking, trains, rail, buses, cabs, fixer, dates, tales, camp, boot]]: for q in a: if q: q.visible = false
+	for a in [peds, cars, parked, cops, pcars, [dazza, my_car, life, herds, parking, trains, rail, buses, cabs, fixer, dates, tales, camp, boot]]: for q in a: if q: q.visible = false
 	place(IN + inside.spawn); player.rotation.y = 0; cam_yaw = 0; cam_pitch = -.30; cam_d = 6; player.sneaking = false; dn.apply(G.h(), IN)
 	var sl: Dictionary = inside.sill() if burg and who >= 0 and town.buildings[who].has("back") else {}; in_place = pl.duplicate()
 	if not sl.is_empty(): inside.pts.append({pos = sl.stand, label = "CLIMB OUT", act = "exitwin", r = .85, room = sl.room}); in_place.sill = sl # both ways out always work

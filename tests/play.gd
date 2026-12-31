@@ -1624,6 +1624,21 @@ func t_stays() -> void: ## hotels, B&Bs and spare rooms
 	G.s.min = 15.0 * 60.0; UI.auto = [0, 0, 0]; await Stays.open(w); ok(not Stays.mine().is_empty() and G.s.stay.kind == "room", "a spare room booked on the phone", G.s.stay)
 	for x in w.town.buildings: if Stays.at(x): w.place(x.door + x.out * .7); await wait(.5); ok(labels().has("LET YOURSELF IN"), "the key safe works", labels()); await Stays.enter(w, x); await wait(.3); G.s.day = int(G.s.stay.till); G.s.min = 12.5 * 60.0; G.s.cash = 60.0; await w.go_out(); await wait(.3); ok(absf(float(G.s.cash) - 40.0) < .1 and G.s.stay.is_empty() and G.s.has("guest"), "left late: charged for it, and marked down", [G.s.cash, G.s.get("guest")]); break
 
+func t_herds() -> void: ## animals in the fields
+	w.start(false); await wait(.4); var n := {}; var ks := []; for a in range(-8, 26): for b in range(-23, -5): var h := Herds.what(Vector2i(a, b)); if not h.is_empty(): n[h.kind] = int(n.get(h.kind, 0)) + 1; ks.append(h)
+	ok(n.size() == 3 and ks.size() > 40, "cows, sheep and horses across the county", n); var H := w.herds
+	for kind in ["cow", "sheep", "horse"]:
+		var h: Dictionary = ks.filter(func(q): return q.kind == kind)[0]; var p: Vector2 = h.c + Vector2(24, 0); w.player.velocity = Vector3.ZERO; w.place(Vector3(p.x, Land.level(p.x, p.y), p.y)); await wait(3.0)
+		var l := []; for k in H.herds: if H.herds[k].c == h.c: l = H.herds[k].l
+		ok(l.size() >= (2 if kind == "horse" else 4) - int(kind == "horse"), "%s: the herd is there" % kind, [l.size(), H.herds.size()]); var bad := 0; for o in l: bad += int(not Herds.pasture(o.p.x, o.p.y) or absf(o.b.position.y - Land.soil(o.p.x, o.p.y)) > .3)
+		ok(bad == 0, "%s: standing in their field" % kind, bad); if l.is_empty(): continue
+		var o: Dictionary = l[0]; w.place(Vector3(o.p.x + 3.0, 0, o.p.y) * Vector3(1, 0, 1) + Vector3(0, Land.level(o.p.x + 3.0, o.p.y), 0)); var from: Vector2 = o.p
+		var t := 0.0; while t < 3.0: w.player.velocity = Vector3(5, 0, 0); H._one(o, .05, w.player.global_position, false); t += .05
+		ok(o.p.distance_to(from) > 3.0, "%s: gets out of the way of somebody running at it" % kind, [o.st, o.p.distance_to(from)])
+	var most := 0; for i in 10: w.place(Vector3(300 + i * 120, 20, -1100 - i * 40)); await wait(.8); var c := 0; for k in H.herds: c += H.herds[k].l.size(); most = maxi(most, c)
+	ok(most <= Herds.MOST, "never too many at once", most); w.place(Vector3(-60, 0, -20)); await wait(.6); ok(H.herds.is_empty(), "gone when he's back in town")
+	for b in H.get_children(): if b.visible: ok(false, "one left behind"); break
+
 func t_forecourt() -> void: ## the petrol station shop: door, till, map
 	w.start(false); await wait(.4); var p: Dictionary = w.town.places.forecourt; w.place(p.pos + p.out * .8); await wait(.4); var o := labels(); ok(o.has("ENTER"), "a door you can use", o)
 	await w.go_in("forecourt", p, 0, -1, false, false); await wait(.2); ok(w.inside != null and w.inside.people.size() >= 1, "somebody at the till"); G.s.cash = 50.0; await w.go_out(); await wait(.2); ok(w.player.global_position.distance_to(p.pos) < 3.0, "back out by the pumps", w.player.global_position)
@@ -2758,6 +2773,9 @@ func t_loops() -> void: ## the join in each track, heard the way the game plays 
 		ok(bd < 1.0, k + " comes back to the right place", bd); ok(absi(at - 44100) < 30, k + " with no gap", at - 44100); ok(jump <= most * 1.2 + .01, k + " with no click", [jump, most]); ok(quiet < 60, k + " with no hole in it", quiet)
 	ok(Au.room("costless") == "shop" and Au.room("vape") == "shop" and Au.room("casino") == "grand" and Au.room("pub") == "casino" and Au.room("library") == "study" and Au.room("arcade") == "arcade" and Au.room("cafe") == "eats" and Au.room("flat") == "", "the right music for the room", ["costless", "vape", "casino", "pub", "library", "flat"].map(func(k): return Au.room(k)))
 	Au.cur = ""; Au.music("day"); await wait(1.5); Au.music("casino"); await wait(.3); ok(Au.was.has("day"), "remembers its place"); Au.music("day"); await wait(.2); Au.music("")
+	w.start(false); await wait(.5); w.clear_heat(); G.s.min = 13 * 60.0; await w.go_in("home", w.town.places.flat, 0, -2, false, false); await wait(.3); ok(Au.cur == "home", "his own music at home", [Au.cur, w.in_key]); await w.go_out(); await wait(.3); if w.inside: await w.go_out(); await wait(.3)
+	ok(Au.cur == "day", "the town's outside", [Au.cur, w.in_key]); G.s.car = {type = "hatch", col = Car.COLS[0]}; w.refresh_car(); var c := w.my_car
+	for q in [[Vector3(-60, 0, -1400), "country"], [Vector3(850, 0, -1040), "country"], [Vector3(2200, 0, -1500), "city_day"], [Vector3(0, 0, 60), "day"]]: w.place(q[0] + Vector3(0, Town.height(q[0].x, q[0].z), 0)); c.global_position = w.player.global_position + Vector3(2, 0, 0); w.enter(c); await wait(.4); ok(Au.cur == q[1], "driving: %s" % q[1], [Au.cur, q[0]]); await w.leave_car() if w.has_method("leave_car") else null; w.player.car = null
 
 func t_hills() -> void: ## no street steeper than a real one, and no kinks
 	w.start(false); await wait(.2); var L := []
