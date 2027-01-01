@@ -422,6 +422,7 @@ func coin(k: String, games := "") -> void: ## stands at it properly, then the sc
 	else: await Cabinet.play(k, w.in_home != -1)
 	p.h.play("idle")
 func relax(item: String) -> void:
+	if item == "desk_pc": await Rigs.play(w, "gb_loom"); return
 	if Rigs.BOX.has(item): await Rigs.play(w, item); return
 	if item in ["console", "pinball", "tv1", "tv2", "tvstage", "tv_unit", "hifi", "record"] and not Bills.power(): UI.toast("The electric's off.", UI.CORAL); return
 	var f: Array = DB.FURN[item]; if Folk.perk("artist"): G.s.needs.fun = minf(100, G.s.needs.fun + 6)

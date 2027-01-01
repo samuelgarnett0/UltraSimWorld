@@ -205,6 +205,7 @@ Asked for while that was going on:
 - [ ] Never yet tried on a real phone
 
 ## The clothes update (the one AFTER the hotfix; the user's drawings are in /home/user/art/clothes, 4 sheets)
+- [ ] New loading screens (player's mock-ups, more coming, saved in /home/user/art/loading): one picked at random each time the game opens. Characters cut out as their own layer over a background that fills any screen shape (Fold open 1484x1224, shut 2400x1080). Words drawn by the game, not part of the picture
 - [ ] 20 outfits for him and for her, every piece separate and mixable: streetwear, date night, gym, loungewear, swimwear, formal/gala, techwear, winter, grunge, trench coat, punk, prep, workwear, summer, tracksuit, skater, knitwear, martial arts, racing, clubwear
 - [ ] Our own colours and patterns of each; all of it moves with physics; the T-shirt alone done right along with them
 - [ ] The pyjamas, tabard, polo, hi-vis, blazer, football and gym kits rebuilt to the same standard, to the two sheets c108c1f8 and 0cc83b98. His chest sticks out too far seen from the side: flatten it

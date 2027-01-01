@@ -388,6 +388,7 @@ func load_save() -> bool:
 	for k in ["larder", "tubs", "snacks", "gifts"]: if b.get(k) is Dictionary: for q in b[k]: b[k][q] = int(b[k][q])
 	if b.furn.get("-2") is Array: for it in b.furn["-2"]: if it[0] == "kitchen_s": it[0] = "kitchen_f"
 	b.v = SAVE_V
+	if b.has("flags") and b.flags.has("onl_held"): Rigs.home_again(b)
 	if b.get("van") is Array: b.drops = b.van; b.erase("van") # 0.0.32 kept the food deliveries where the holiday caravan is kept
 	s = b; wanted = 0.0; charges.clear()
 	if int(s.get("larder_from", 0)) > 0: Pantry.basics(int(s.larder_from)); s.erase("larder_from")

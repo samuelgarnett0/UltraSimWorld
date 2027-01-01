@@ -3787,3 +3787,20 @@ func t_straps() -> void: ## bags, straps, scarves and lanyards lie on the person
 		if aw > .25: bad["arm %s on %d/%d" % [l.bag, l.sex, l.top]] = snappedf(aw, .01)
 		if worst > .37: bad["%s on %d/%d" % [l.bag, l.sex, l.top]] = [snappedf(worst, .01), at]
 	print("LOG looked at ", n); ok(bad.is_empty(), "straps lie flat", bad)
+
+func t_pc() -> void: ## the PC: every game, a casino with a purse of its own, and any amount into a machine
+	await street(); ok(Rigs.BOX.gb_loom.games.size() == Rigs.GAME.size(), "every game is on the PC"); G.s.bank = 500.0; G.s.cash = 33.0; G.s.dirty = 12.0
+	UI.auto = [120.0]; await Rigs._site(w, "in"); ok(G.s.bank == 380.0 and Rigs.purse() == 120.0, "money goes in", [G.s.bank, Rigs.purse()])
+	for g in ["pigs", "blackjack", "vpoker"]: UI.auto = ["x"]; await Rigs._site(w, g); ok(G.s.cash == 33.0 and G.s.dirty == 12.0 and absf(Rigs.purse() - 120.0) < .01, "his pocket is left alone: " + g, [G.s.cash, G.s.dirty, Rigs.purse()])
+	var s: Dictionary = G.s.duplicate(true); s.flags.onl_held = [33.0, 12.0]; s.cash = 80.0; s.dirty = 0.0; Rigs.home_again(s); ok(s.cash == 33.0 and s.dirty == 12.0 and s.flags.onl == 80.0, "shut halfway through: nothing lost", [s.cash, s.flags.onl])
+	await Rigs._site(w, "out"); ok(G.s.bank == 500.0 and Rigs.purse() == 0.0, "and out again", G.s.bank)
+	for p: String in ["desk", "home", "game", "cup", "site"]:
+		var h := Rigs.new(); h.box = "gb_loom"; h.page = p; Vg.boot(h, {}); for i in 4: await get_tree().process_frame
+		h.back(); for i in 2: await get_tree().process_frame
+		ok(not is_instance_valid(h) or h.page != p or p == "desk", "back works from " + p); if is_instance_valid(h) and h.is_inside_tree(): h.quit_()
+		for i in 4: await get_tree().process_frame
+	UI.auto = []; var box_ := []; var go := func(): box_.append(await Amount.ask("Test", 340.0, .1))
+	go.call(); await get_tree().process_frame
+	var a: Amount = null; for q in UI.find_children("*", "Control", true, false): if q is Amount: a = q
+	for q in ["1", "2", "7", ".", "5", "0", "9"]: a._key(q)
+	ok(absf(a.val() - 127.5) < .01, "typed in", a.s); a._key("DEL"); a._key("DEL"); a._key("DEL"); a._key("9"); a._key("9"); ok(a.val() <= 340.0, "never more than he's got", a.s); a._ok(); await get_tree().process_frame; ok(box_.size() == 1 and box_[0] == 340.0, "and in it goes", box_)

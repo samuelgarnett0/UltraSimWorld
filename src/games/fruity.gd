@@ -101,11 +101,12 @@ func _short(v: float) -> void:
 func _credit(v: float) -> void: credit = snappedf(credit + v, .01); G.s.stats.casino += v
 func _note() -> void:
 	if busy: return
-	var o := []; var v := []; var big := place == "vip"
-	for q: float in ([50.0, 250.0, 1000.0, 5000.0] if big else [1.0, 5.0, 10.0, 20.0, 50.0]): o.append({t = G.gbp(q) + (" IN COINS" if q < 5.0 else (" NOTE" if q <= 50.0 else " IN NOTES")), sub = "From your pocket", off = G.s.cash < q}); v.append([q, false])
+	var o := [{t = "ANY AMOUNT", sub = "All in one go. Type it in", col = UI.ACID, off = G.s.cash < .1}]; var v := [[-1.0, false]]; var big := place == "vip"
+	for q: float in ([50.0, 250.0, 1000.0, 5000.0] if big else [1.0, 5.0, 10.0, 20.0, 50.0]): o.append({t = G.gbp(q) + (" IN COINS" if q < 5.0 else (" NOTE" if q <= 50.0 else " IN NOTES")), sub = "From your balance" if place == "online" else "From your pocket", off = G.s.cash < q}); v.append([q, false])
 	for q: float in [20.0, 100.0]: if G.s.dirty >= q: o.append({t = "%s OF DIRTY MONEY" % G.gbp(q), sub = "In dirty, out clean. The machine counts notes, and somebody reads the count", col = UI.CORAL}); v.append([q, true])
 	if place in ["casino", "vip"]: o.append({t = "THE CASH MACHINE BY THE DOOR", sub = "It charges £1.99, because of course it does", right = "Bank " + G.gbp(G.s.bank), off = G.s.bank < 11.99, col = UI.TEAL}); v.append([0.0, false])
-	busy = true; var i := await UI.menu("Put money in", o, {sub = "In your pocket: %s%s" % [G.gbp(G.s.cash), "   Dirty: " + G.gbp(G.s.dirty) if G.s.dirty > 0.0 else ""]}); busy = false
+	busy = true; var i := await UI.menu("Put money in", o, {sub = ("Your balance: %s%s" if place == "online" else "In your pocket: %s%s") % [G.gbp(G.s.cash), "   Dirty: " + G.gbp(G.s.dirty) if G.s.dirty > 0.0 else ""]}); busy = false
+	if i == 0 and not gone: busy = true; var a := await Amount.ask("Put money in", G.s.cash, .1, "%s %s" % ["Your balance:" if place == "online" else "In your pocket:", G.gbp(G.s.cash)]); busy = false; v[0][0] = a; if a <= 0.0: i = -1
 	if i < 0 or gone or i >= v.size(): _lights(); return
 	if v[i][0] == 0.0: await draw_out(); _lights(); return
 	if v[i][1]: G.s.dirty -= v[i][0]; dirty_in += v[i][0]; notes += maxi(1, int(v[i][0] / 20.0))
@@ -113,8 +114,9 @@ func _note() -> void:
 	Au.play("notes"); await W(.25); Au.play("whirr", 1.2, -2); _credit(v[i][0]); G.s.stats.casino -= v[i][0]; msg = "%s IN" % G.gbp(v[i][0]); _lights()
 ## Money out of the bank and into his pocket
 static func draw_out() -> void:
-	var a := [10.0, 20.0, 50.0, 100.0, 500.0]; var j := await UI.menu("Cash machine", a.map(func(q): return {t = G.gbp(q), off = G.s.bank < q + 1.99}), {hue = UI.TEAL, w = .5, sub = "In the bank: %s" % G.gbp(G.s.bank)})
-	if j >= 0: G.s.bank -= a[j] + 1.99; G.s.cash += a[j]; Au.play("cash"); UI.toast("%s in your pocket. £1.99 to the machine" % G.gbp(a[j]), UI.TEAL)
+	var a := [10.0, 20.0, 50.0, 100.0, 500.0]; var j := await UI.menu("Cash machine", a.map(func(q): return {t = G.gbp(q), off = G.s.bank < q + 1.99}) + [{t = "ANOTHER AMOUNT", off = G.s.bank < 6.99}], {hue = UI.TEAL, w = .5, sub = "In the bank: %s" % G.gbp(G.s.bank)})
+	if j == a.size(): a.append(await Amount.ask("Cash machine", G.s.bank - 1.99, 5.0, "In the bank: %s" % G.gbp(G.s.bank)))
+	if j >= 0 and a[j] > 0.0: G.s.bank -= a[j] + 1.99; G.s.cash += a[j]; Au.play("cash"); UI.toast("%s in your pocket. £1.99 to the machine" % G.gbp(a[j]), UI.TEAL)
 ## What the machine tells the office about somebody who feeds it and leaves
 static func alarm(fed: float, count: int, played: float, luck: float) -> float: ## the chance that anybody looks up
 	if fed <= 0.0: return 0.0

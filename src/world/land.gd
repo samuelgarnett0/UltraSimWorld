@@ -113,6 +113,11 @@ static func over(x: float, z: float, me := -1, by := .1) -> bool:
 		var o: Dictionary = roads[e.x]; if e.x == me or o.k in ["t", "p", "w", "d"]: continue
 		var a: Vector3 = o.p[e.y]; var b: Vector3 = o.p[e.y + 1]; var A := Vector2(a.x, a.z); var D := Vector2(b.x - a.x, b.z - a.z); var q := Vector2(x, z); if q.distance_to(A + D * clampf((q - A).dot(D) / D.length_squared(), 0.0, 1.0)) < o.hw + by: return true
 	return false
+static func paved(x: float, z: float, me: int) -> bool: ## on the pavement of some street
+	for e: Vector2i in _seg.get(Vector2i(floori(x / 20.0), floori(z / 20.0)), []):
+		var o: Dictionary = roads[e.x]; if e.x == me or o.k != "s": continue
+		var a: Vector3 = o.p[e.y]; var b: Vector3 = o.p[e.y + 1]; var A := Vector2(a.x, a.z); var D := Vector2(b.x - a.x, b.z - a.z); var q := Vector2(x, z); if q.distance_to(A + D * clampf((q - A).dot(D) / D.length_squared(), 0.0, 1.0)) < o.hw + 2.45: return true
+	return false
 ## How high the kerb stands: it drops to nothing where a street opens on to a roundabout
 static func kerb(x: float, z: float) -> float:
 	var k := .13; for c in rounds: if absf(c.x - x) < c.r + 14.0 and absf(c.z - z) < c.r + 14.0: k = minf(k, .13 * smoothstep(c.r + c.hw + 1.0, c.r + c.hw + 8.0, Vector2(c.x - x, c.z - z).length()))
@@ -450,7 +455,11 @@ static func _piece(g: MK, t: MK, solid: Array, e: Vector2i, O: Vector3) -> void:
 				if cut: var M := (A0 + B0) * .5; var V := M + s0 * mid; var W2 := M + s0 * out; if over(V.x + O.x, V.z + O.z, e.x) or over(W2.x + O.x, W2.z + O.z, e.x): continue
 				_side(g, A0, s0, B0, s1, hw, q, m0, m1)
 	elif not deck:
-		_strip(g, a, sa, b, sb, hw, hw + 1.1, 0, -.18, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, -hw - 1.1, -hw, -.18, 0, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, hw + 1.1, hw + 1.9, -.18, -1.9, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, -hw - 1.9, -hw - 1.1, -1.9, -.18, 0, 1, Color("709c4c"))
+		for q: float in [-1.0, 1.0]: # the verge, as far as anybody's paving
+			var M := (a + b) * .5 + O; var skip := false; for z: Vector3 in [a + O, M, b + O]: for f: float in [.2, 1.0, 1.8]: skip = skip or paved(z.x + sa.x * (hw + f) * q, z.z + sa.z * (hw + f) * q, e.x)
+			if skip: continue
+			if q > 0.0: _strip(g, a, sa, b, sb, hw, hw + 1.1, 0, -.18, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, hw + 1.1, hw + 1.9, -.18, -1.9, 0, 1, Color("709c4c"))
+			else: _strip(g, a, sa, b, sb, -hw - 1.1, -hw, -.18, 0, 0, 1, Color("709c4c")); _strip(g, a, sa, b, sb, -hw - 1.9, -hw - 1.1, -1.9, -.18, 0, 1, Color("709c4c"))
 	if deck: # over the river: parapets, and the thickness of the bridge
 		var x := hw + (2.7 if o.k == "s" else .1); var L := a.distance_to(b); var stone := Color("b8ad98") if o.k != "m" else Color("b4b8bc")
 		for q: float in [-1.0, 1.0]:

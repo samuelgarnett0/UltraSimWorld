@@ -5,7 +5,7 @@ extends Vg
 const BOX := {
 	gb_pip = {n = "PIP", tag = "Press anything. Smile.", bg = ["f7efdc", "ffd9b0"], ink = "3a2a2a", hue = "ff7a5c", card = "ffffff", games = ["bb", "cc"]},
 	gb_tide = {n = "TIDEBOX 3", tag = "Come in deeper.", bg = ["050a18", "10356a"], ink = "f2f7ff", hue = "4fb4ff", card = "0f1f3d", games = ["hc", "tc"]},
-	gb_loom = {n = "LOOM", tag = "Good evening. You are 214th in the queue.", bg = ["0d0b16", "241a44"], ink = "f0eaff", hue = "a884ff", card = "2c2350", games = ["tl", "cc"]}}
+	gb_loom = {n = "LOOM", tag = "Good evening. You are 214th in the queue.", bg = ["0d0b16", "241a44"], ink = "f0eaff", hue = "a884ff", card = "2c2350", games = ["tl", "hc", "bb", "cc", "tc"]}}
 const GAME := { # name, price on the console's own shop, what it is, minutes a match takes out of his day, how the ladder is played
 	tl = ["Towerline", 0, "Five a side, three lanes. Pick a hero, take their towers, break the keep.", 35, "Five a side"],
 	hc = ["Hard Contact", 48, "Quick, loud and close. Team battles, flags, and something at night that won't lie down.", 20, "Team deathmatch or flags"],
@@ -21,7 +21,7 @@ static var tests := {} # added to every match, for testing
 static func rec() -> Dictionary:
 	if not G.s.has("rigs"): G.s.rigs = {games = [], r = {}, cups = {}, won = []}
 	return G.s.rigs
-static func plays(k: String) -> String: return "Plays %s%s" % [" and ".join((BOX[k].games as Array).map(func(q): return str(GAME[q][0]))), "" if k == "gb_loom" else ". Needs a telly"]
+static func plays(k: String) -> String: return "Plays %s%s" % [" and ".join((BOX[k].games as Array).map(func(q): return str(GAME[q][0]))), " and the casino sites" if k == "gb_loom" else ". Needs a telly"]
 static func own(g: String) -> bool: return int(GAME[g][1]) == 0 or g in rec().games
 static func lad(g: String) -> Dictionary: ## his place on a game's ladder
 	var r: Dictionary = rec().r; if not r.has(g): r[g] = {e = 820.0, best = 820.0, w = 0, l = 0, d = 0, run = 0, n = 0, last = []}
@@ -50,15 +50,36 @@ static func play(w: World, k: String) -> void:
 	var out := w.inside != null and w.in_key != "home"; if out and not await _hire(k): return
 	if not out and not Bills.power(): UI.toast("The electric's off.", UI.CORAL); return
 	if not out and k != "gb_loom" and not telly(w): await UI.note("Nothing to plug it into", "The %s needs a telly that works. Mend yours, or buy one, and it'll find the lead by itself." % (BOX[k].n as String).capitalize()); return
-	w.player.h.play("sit_pad" if w.player.h.ap.has_animation("sit_pad") else "idle"); var at := "home"; var g := ""; var first := true
+	w.player.h.play("sit_pad" if w.player.h.ap.has_animation("sit_pad") else "idle"); var at := "desk" if k == "gb_loom" else "home"; var g := ""; var first := true
 	while true:
 		var h := Rigs.new(); h.box = k; h.page = at; h.pick = g; h.intro = 1.9 if first else 0.0; first = false; var r: Dictionary = await Vg.boot(h, {}); if not r.has("go"): break
 		g = r.game; at = r.get("page", "game"); if r.go == "menu": await _casual(g)
 		elif r.go == "rank": await _ranked(g)
 		elif r.go == "cup": await _cup(g, r.n)
+		elif r.go == "old": await _old(w)
+		elif r.go == "site": await _site(w, g)
 		elif r.go == "team": await Pro.open(w, "esp", true)
 		if G.s.needs.energy < 4.0: UI.toast("Your eyes are closing on their own.", UI.CORAL); break
 	w.player.h.play("idle"); G.save()
+# ------------------------------------------------------------ the PC: old games, and a casino that never shuts
+const SITE := [["SLOTS", [["pigs", "Pigs"], ["gull", "Gull"], ["trawl", "Trawl"], ["locker", "Locker"], ["temple", "Temple"], ["smuggler", "Smuggler"], ["rock", "Rock"], ["marge", "Marge"], ["noon", "Noon"], ["barry", "Barry"]]], ["TABLES", [["blackjack", "Blackjack"], ["roulette", "Roulette"], ["baccarat", "Baccarat"], ["poker", "Poker"], ["craps", "Craps"], ["brag", "Three card brag"], ["sicbo", "Sic bo"], ["bigwheel", "The big wheel"], ["war", "War"], ["vpoker", "Video poker"]]]]
+static func purse() -> float: return float(G.s.flags.get("onl", 0.0))
+static func _old(w_: World) -> void:
+	var i := await UI.menu("Old games", Retro.ALL.map(func(q): return {t = Booth.INFO[q][0], sub = Booth.INFO[q][3]}), {hue = UI.TEAL}); if i >= 0: await Booth.play(Retro.ALL[i], w_, true)
+static func _site(w_: World, g: String) -> void: ## what he has online is a purse of its own: his pocket is put to one side while he plays
+	if g == "in":
+		var a := await Amount.ask("Deposit", G.s.bank, 1.0, "From your bank: %s" % G.gbp(G.s.bank)); if a > 0.0: G.s.bank -= a; G.s.flags.onl = snappedf(purse() + a, .01); Au.play("cash"); UI.toast("%s deposited" % G.gbp(a), UI.TEAL)
+		return
+	if g == "out":
+		if purse() <= 0.0: return
+		G.s.bank += purse(); UI.toast("%s back in your bank" % G.gbp(purse()), UI.TEAL); G.s.flags.onl = 0.0; Au.play("cash"); return
+	G.s.flags.onl_held = [G.s.cash, G.s.dirty]; G.s.cash = purse(); G.s.dirty = 0.0; var t0 := Time.get_ticks_msec(); var b: float = G.s.cash
+	if SITE[1][1].any(func(q): return q[0] == g) and g != "vpoker": await Felt.play(g, w_)
+	else: await Fruity.play([g], w_, "online")
+	home_again(G.s); await UI.pass_time("Online", clampf((Time.get_ticks_msec() - t0) / 15000.0, 5.0, 120.0), {energy = -1.5}); var d := purse() - b; if absf(d) >= .01: UI.toast("%s %s this sitting" % ["Up" if d > 0 else "Down", G.gbp(absf(d))], UI.TEAL if d > 0 else UI.CORAL)
+static func home_again(s: Dictionary) -> void: ## the pocket back where it was, even if the game was shut halfway through
+	if not s.flags.has("onl_held"): return
+	var h: Array = s.flags.onl_held; s.flags.onl = snappedf(float(s.cash), .01); s.cash = float(h[0]); s.dirty = float(h[1]); s.flags.erase("onl_held")
 static func _hire(k: String) -> bool: ## a seat in the arcade
 	if not await UI.yes("A seat on the %s" % (BOX[k].n as String).capitalize(), "£4 and it's yours till you get up. Your own games and your own ranks, wherever you sign in.", "PAY £4", "NOT NOW"): return false
 	return G.pay(4.0)
@@ -115,7 +136,8 @@ func _pz() -> Vector2: return Vector2(-999, -999) # nothing to pause
 func quit_() -> void: finish({quit = true})
 func back() -> void:
 	if intro > 0.0: intro = 0.0
-	elif page == "home": quit_()
+	elif page == "desk" or (page == "home" and box != "gb_loom"): quit_()
+	elif box == "gb_loom" and page != "cup": page = "desk"; zi = 0
 	else: page = "home" if page != "cup" else "game"; zi = 0
 func _press(i: int, p: Vector2) -> void:
 	if intro > 0.0: intro = 0.0; return
@@ -158,9 +180,14 @@ func paint(c: Control) -> void:
 			"gb_loom": for i in 9: c.draw_line(p + Vector2((i - 4) * 26 * k, -90 * k * clampf(f * 3 - i * .15, 0, 1)), p + Vector2((i - 4) * 26 * k, 0), Color(Color(B.hue), a), 5 * k)
 		if box == "gb_pip": c.draw_arc(p + Vector2(0, -20 * k), 40 * k, .5, PI - .5, 20, Color(1, 1, 1, a), 8 * k, true)
 		tx(c, p + Vector2(0, 118 * k), B.n, 62, Color(ink, a), 1, null, 0); tx(c, p + Vector2(0, 150 * k), B.tag, 21, Color(ink, a * .7), 1, UI.F_BOLD, 0); return
+	if box == "gb_loom":
+		_wall(c); _taskbar(c)
+		if page == "desk": _desk(c); return
+		_round(c, Rect2(m * .45, 8 * k, size.x - m * .9, size.y - 70 * k), Color(.055, .045, .095, .97), 12.0)
+		if page == "site": _web(c); return
 	tx(c, Vector2(m, 52 * k), B.n if page == "home" else GAME[pick][0], 40, ink, 0, null, 0); tx(c, Vector2(m, 78 * k), "%s   Bank %s" % [G.clock(), G.gbp(G.s.bank)], 18, Color(ink, .65), 0, UI.F_BOLD, 0)
-	var br := Rect2(size.x - m - (150 if page == "home" else 98) * k, 20 * k, (150 if page == "home" else 98) * k, 50 * k); _but(c, br, "TURN OFF" if page == "home" else "BACK", "", back)
-	var y := 100 * k; var h := size.y - y - 24 * k
+	var br := Rect2(size.x - m - (150 if page == "home" else 98) * k, 20 * k, (150 if page == "home" else 98) * k, 50 * k); _but(c, br, ("CLOSE" if box == "gb_loom" else "TURN OFF") if page == "home" else "BACK", "", back)
+	var y := 100 * k; var h := size.y - y - (24 if box != "gb_loom" else 78) * k
 	match page:
 		"home":
 			var gs: Array = B.games; var gap := 26 * k; var x0 := m; var ch := minf(minf(h - 72 * k, 600 * k), (size.x - m * 2 - gap * 2 - 250 * k) / gs.size() / .75); var cw := ch * .75; y += (h - 72 * k - ch) * .3
@@ -185,6 +212,62 @@ func paint(c: Control) -> void:
 				elif not G.can_pay(q[2]): why = "%s to enter" % G.gbp(q[2])
 				var r := Rect2(m, y + i * (hh + 10 * k), wd, hh); _but(c, r, (q[0] as String).to_upper(), why if why != "" else ("Free to enter" if q[2] == 0 else "%s to enter" % G.gbp(q[2])), _leave.bind("cup", i), false, why != ""); tx(c, Vector2(r.end.x - 24 * k, r.get_center().y + 4 * k), G.gbp(q[3]), 34, Color(Color(B.hue), .5 if why != "" else 1.0), 2, null, 0); tx(c, Vector2(r.end.x - 24 * k, r.get_center().y + 26 * k), _times(i), 15, Color(ink, .6), 2, UI.F_BOLD, 0)
 	if big_t > 0.0: tx(c, size * Vector2(.5, .46), big, 54, big_c, 1, null, 10); tx(c, size * Vector2(.5, .46) + Vector2(0, 32 * k), big_sub, 22, Color.WHITE, 1, UI.F_BOLD, 8)
+func _wall(c: Control) -> void: # his wallpaper: the bay at dusk
+	var H := size.y; var W := size.x; var n := 24; for i in n: var f := i / (n - 1.0); c.draw_rect(Rect2(0, H * .7 * i / n, W, H * .7 / n + 1.0), Color("1b1740").lerp(Color("7b4f9a"), minf(f * 1.7, 1.0)).lerp(Color("ffa873"), maxf(0.0, f * 2.0 - 1.0)))
+	var s := Vector2(W * .68, H * .60); for i in 4: c.draw_circle(s, H * (.20 - i * .035), Color(1, .86, .62, .10 + i * .12))
+	c.draw_rect(Rect2(0, H * .69, W, H * .31), Color("2b2a63")); for i in 16: var y := H * (.70 + i * .019); var ww := H * (.05 + i * .010) * (1.0 + .3 * sin(t * .8 + i * 1.7)); c.draw_rect(Rect2(s.x - ww, y, ww * 2.0, 2.0 + i * .25), Color(1, .74, .52, .42 - i * .02))
+	for l in 3:
+		var P := PackedVector2Array(); for i in 33: var x := i / 32.0; P.append(Vector2(W * x, H * (.66 + l * .085 - (.10 - l * .01) * pow(absf(sin(x * (2.1 + l) + l * 1.9 + .6)), 1.6) * (1.0 - smoothstep(.30 + l * .10, .62 + l * .16, x)))))
+		P.append(Vector2(W, H)); P.append(Vector2(0, H)); if l > 0: for i in 33: P[i].y += H * .12 * smoothstep(.45, .75, i / 32.0)
+		if l < 2: for i in 33: if i > 20: P[i].y = H
+		c.draw_colored_polygon(P, [Color("4a3a78"), Color("2f2757"), Color("171533")][l])
+func _taskbar(c: Control) -> void:
+	var k := K(); var h := 54 * k; var y := size.y - h; c.draw_rect(Rect2(0, y, size.x, h), Color(.04, .035, .08, .93)); c.draw_rect(Rect2(0, y, size.x, 1.5), Color(1, 1, 1, .12)); var m := UI.margin(); var x := m * .6 + 8 * k
+	for i in 5: c.draw_rect(Rect2(x + i * 6.5 * k, y + 15 * k, 4 * k, 24 * k), Color("a884ff") if i % 2 else Color("f0eaff")) # the maker's mark is the start button
+	zones.append([Rect2(x - 8 * k, y, 54 * k, h), func(): page = "desk"; zi = 0]); x += 66 * k
+	for q in [["game", "home", "LIBRARY"], ["dice", "site", "JACKPOT GULL"]]:
+		var on_: bool = page == q[1] or (q[1] == "home" and page in ["game", "cup"]); var wd: float = UI.F_BOLD.get_string_size(q[2], 0, -1, int(17 * k)).x + 30 * k; var r := Rect2(x, y + 7 * k, wd, h - 14 * k); _round(c, r, Color(1, 1, 1, .16 if on_ else .05), 6.0); if on_: c.draw_rect(Rect2(r.position.x + 10 * k, r.end.y - 3 * k, r.size.x - 20 * k, 3 * k), Color("a884ff"))
+		tx(c, Vector2(r.get_center().x, r.get_center().y + 6 * k), q[2], 17, Color("f0eaff"), 1, UI.F_BOLD, 0); zones.append([r, _to.bind(q[1])]); x += wd + 8 * k
+	var ex := size.x - m * .6 - 8 * k; tx(c, Vector2(ex, y + 25 * k), str(G.clock()).split(" ")[-1], 18, Color("f0eaff"), 2, UI.F_BOLD, 0); tx(c, Vector2(ex, y + 45 * k), "Bank %s" % G.gbp(G.s.bank), 15, Color("b9aede"), 2, UI.F_BOLD, 0)
+	for i in 3: c.draw_rect(Rect2(ex - 150 * k + i * 7 * k, y + (33 - i * 6) * k, 5 * k, (6 + i * 6) * k), Color("f0eaff")) # wifi, full bars for once
+func _desk(c: Control) -> void:
+	var k := K(); var m := UI.margin() + 6 * k; var l := []; for g: String in BOX.gb_loom.games: l.append([GAME[g][0], g, _to.bind("game", g)])
+	l.append(["Jackpot Gull", "#dice", _to.bind("site")]); l.append(["Old games", "#old", _leave.bind("old")]); l.append(["Library", "#lib", _to.bind("home")]); l.append(["Shut down", "#off", quit_])
+	var rows := maxi(2, int((size.y - 84 * k) / (146 * k))); var s := 84 * k
+	for i in l.size():
+		var p := Vector2(m + (i / rows) * 150 * k, 26 * k + (i % rows) * 146 * k); var r := Rect2(p + Vector2(28 * k, 0), Vector2(s, s)); var box_ := Rect2(p, Vector2(140, 136) * k); if zi == zones.size() and joyed: _round(c, box_, Color(1, 1, 1, .18), 8.0)
+		var id: String = l[i][1]; var ic := r.get_center()
+		if not id.begins_with("#"):
+			var tt: Texture2D = art[id]; var z := tt.get_size(); _round(c, r.grow(3 * k), Color(0, 0, 0, .45), 12.0); c.draw_texture_rect_region(tt, r, Rect2(0, z.y * .10, z.x, z.x)); if not own(id): _round(c, Rect2(r.end - Vector2(50, 26) * k, Vector2(56, 28) * k), Color("a884ff"), 6.0); tx(c, r.end - Vector2(22, 5) * k, G.gbp(GAME[id][1]), 17, Color("0d0b16"), 1, null, 0)
+		else:
+			_round(c, r, {"#dice": Color("12805c"), "#old": Color("d9772f"), "#lib": Color("5a43b0"), "#off": Color("3a3f55")}[id], 18.0)
+			match id:
+				"#dice": _gull(c, ic, s * .40)
+				"#old": for q in [[-2, -2], [2, -2], [-1, -1], [0, -1], [1, -1], [-2, 0], [0, 0], [2, 0], [-2, 1], [-1, 1], [0, 1], [1, 1], [2, 1], [-1, 2], [1, 2]]: c.draw_rect(Rect2(ic + Vector2(q[0] - .5, q[1] - .5) * s * .14, Vector2.ONE * s * .145), Color("fff3dc"))
+				"#lib": for j in 3: c.draw_rect(Rect2(ic + Vector2(-s * .28 + j * s * .20, -s * .26), Vector2(s * .15, s * .52)), [Color("f0eaff"), Color("c9b8ff"), Color("8f78e0")][j])
+				"#off": c.draw_arc(ic, s * .24, -PI * .5 + .55, PI * 1.5 - .55, 30, Color("f0eaff"), s * .07, true); c.draw_line(ic - Vector2(0, s * .32), ic - Vector2(0, s * .04), Color("f0eaff"), s * .07, true)
+		tx(c, Vector2(box_.get_center().x, r.end.y + 26 * k), l[i][0], _fits(l[i][0], 18, 138 * k), Color.WHITE, 1, UI.F_BOLD, 5); zones.append([box_, l[i][2]])
+	var nt := Rect2(size.x - UI.margin() - 300 * k, size.y - 176 * k, 290 * k, 104 * k); if size.x > 900 * k and t < 9.0: _round(c, nt, Color(.06, .05, .11, .93), 10.0); tx(c, nt.position + Vector2(16, 32) * k, "Jackpot Gull", 20, Color("7fe0b4"), 0, null, 0); para(c, nt.position + Vector2(16, 56) * k, "We miss you! Come back and lose a bit more. 18+. Nobody has ever been sent here by a friend.", 16, 262 * k)
+func _gull(c: Control, p: Vector2, r: float) -> void: # in a top hat
+	c.draw_circle(p + Vector2(0, r * .15), r * .62, Color.WHITE, true, -1, true); c.draw_colored_polygon(PackedVector2Array([p + Vector2(r * .35, 0), p + Vector2(r * 1.15, r * .28), p + Vector2(r * .35, r * .48)]), Color("ffb52e")); c.draw_circle(p + Vector2(r * .18, 0), r * .11, Color("14181f"), true, -1, true); c.draw_rect(Rect2(p + Vector2(-r * .78, -r * .50), Vector2(r * 1.4, r * .15)), Color("14181f")); c.draw_rect(Rect2(p + Vector2(-r * .48, -r * 1.12), Vector2(r * .84, r * .66)), Color("14181f")); c.draw_rect(Rect2(p + Vector2(-r * .48, -r * .68), Vector2(r * .84, r * .14)), Color("ff4f5e"))
+func _web(c: Control) -> void: # a browser window with a casino in it
+	var k := K(); var m := UI.margin(); var x0 := m * .45; var W := size.x - m * .9; var y := 8 * k; _round(c, Rect2(x0 + 14 * k, y + 9 * k, 210 * k, 40 * k), Color("2c2350"), 8.0); tx(c, Vector2(x0 + 32 * k, y + 35 * k), "Jackpot Gull", 18, Color("f0eaff"), 0, UI.F_BOLD, 0)
+	_round(c, Rect2(x0 + 236 * k, y + 11 * k, W - 360 * k, 36 * k), Color(1, 1, 1, .09), 18.0); tx(c, Vector2(x0 + 256 * k, y + 35 * k), "www.jackpotgull.bet/lobby", 17, Color("b9aede"), 0, UI.F_BOLD, 0)
+	_but(c, Rect2(x0 + W - 108 * k, y + 7 * k, 96 * k, 44 * k), "CLOSE", "", back); y += 58 * k; var bot := size.y - 62 * k; c.draw_rect(Rect2(x0, y, W, bot - y), Color("0c3b2e")); c.draw_rect(Rect2(x0, y, W, 78 * k), Color("0f5a44")); _gull(c, Vector2(x0 + 50 * k, y + 44 * k), 27 * k); tx(c, Vector2(x0 + 90 * k, y + 42 * k), "JACKPOT GULL", 32, Color("ffe28a"), 0, null, 0); tx(c, Vector2(x0 + 90 * k, y + 64 * k), "Steal a chip. 18+", 16, Color("bfe9d6"), 0, UI.F_BOLD, 0)
+	var bx := x0 + W - 14 * k; var bw := 142 * k; ib(c, Rect2(bx - bw, y + 14 * k, bw, 50 * k), "WITHDRAW", _cash.bind("out"), Color("1d4f40"), "", false, 21.0); ib(c, Rect2(bx - bw * 2 - 8 * k, y + 14 * k, bw, 50 * k), "DEPOSIT", _cash.bind("in"), Color("ffb52e"), "", true, 21.0); tx(c, Vector2(bx - bw * 2 - 24 * k, y + 32 * k), "BALANCE", 15, Color("bfe9d6"), 2, UI.F_BOLD, 0); tx(c, Vector2(bx - bw * 2 - 24 * k, y + 60 * k), G.gbp(purse()), 28, Color.WHITE, 2, null, 0); y += 90 * k
+	var broke := purse() < .1; var rows := 4; var hh := (bot - y - 34 * k) / rows - 9 * k; var cw := (W - 24 * k) / 5.0
+	for g in 2:
+		tx(c, Vector2(x0 + 16 * k, y + 18 * k + g * ((hh + 9 * k) * 2 + 8 * k)), SITE[g][0], 20, Color("ffe28a"), 0, null, 0); var yy := y + 26 * k + g * ((hh + 9 * k) * 2 + 8 * k) - 2 * k
+		for i in (SITE[g][1] as Array).size():
+			var q: Array = SITE[g][1][i]; var r := Rect2(x0 + 12 * k + (i % 5) * cw, yy + (i / 5) * (hh + 6 * k) - g * 4 * k, cw - 8 * k, hh - 2 * k); var col := Color.from_hsv(fposmod(.02 + i * .137 + g * .43, 1.0), .62, .56); _round(c, r, col, 10.0); var tt: Texture2D = null; var pth := "res://assets/slots/bg_%s.webp" % q[0]
+			var nm: String = str(Slot.M[q[0]].get("name", q[1])).to_upper() if g == 0 else (q[1] as String).to_upper()
+			if not art.has(pth): art[pth] = load(pth) if ResourceLoader.exists(pth) else null
+			if art[pth]: tt = art[pth]; var z := tt.get_size(); var hh2 := z.x * r.size.y / r.size.x; c.draw_texture_rect_region(tt, r, Rect2(0, maxf(0.0, (z.y - hh2) * .5), z.x, minf(z.y, hh2))); c.draw_rect(Rect2(r.position.x, r.end.y - 40 * k, r.size.x, 40 * k), Color(0, 0, 0, .62))
+			tx(c, Vector2(r.get_center().x, r.end.y - 13 * k if tt else r.get_center().y + 7 * k), nm, _fits(nm, 21, r.size.x - 16 * k), Color.WHITE, 1, null, 4)
+			if broke: c.draw_rect(r, Color(.05, .2, .16, .55)); zones.append([r, func(): say("DEPOSIT FIRST", Color("ffe28a"), 1.4, "Nothing in your balance")])
+			else: zones.append([r, _cash.bind(q[0])])
+	if big_t > 0.0: tx(c, size * Vector2(.5, .46), big, 54, big_c, 1, null, 10); tx(c, size * Vector2(.5, .46) + Vector2(0, 32 * k), big_sub, 22, Color.WHITE, 1, UI.F_BOLD, 8)
+func _cash(g: String) -> void: finish({go = "site", game = g, page = "site"})
 func _team_sub() -> String:
 	if not Pro.got("esp"): return "The Signal Cup, Wednesdays and Fridays at eight. Teams pay"
 	var n := League.next("esp"); return "Next match %s, %s" % [League.day_word(League.when("esp", n)).to_lower(), Buses.hm(float(League.when("esp", n)))]

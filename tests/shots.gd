@@ -1619,3 +1619,9 @@ func s_walkies(w: World) -> void: # every kind of dog with its owner, close to. 
 	var b := Basis.looking_at(Vector3(0, -.28, -1).rotated(Vector3.UP, p.rotation.y + 2.3)); w.cam_over = [Transform3D(b, p.global_position + Vector3(0, .9, 0) + b.z * 4.2), 45.0]; UI.hud.visible = false; draw(true)
 	for i in 6: await get_tree().process_frame
 	print("LOG ", d.st, " ", d.b.visible, " ", d.b.kind if "kind" in d.b else "", " ", d.b.mi.is_visible_in_tree())
+
+func s_pc(w: World) -> void: # KEY: desk|home|game|site|pad
+	await street(w); var k := OS.get_environment("KEY"); G.s.bank = 1840.0; G.s.flags.onl = 62.5; G.s.cash = 340.0
+	if k == "pad": Amount.ask("Put money in", 340.0, .1, "In your pocket: £340"); await get_tree().process_frame; (UI.get_children().filter(func(q): return q is Amount) + [null])[0]
+	else: var h := Rigs.new(); h.box = "gb_loom"; h.page = k; h.pick = "tl"; Vg.boot(h, {})
+	draw(true); for i in 12: await get_tree().process_frame
