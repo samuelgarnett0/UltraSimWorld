@@ -49,7 +49,8 @@ func full() -> bool: return ven.jack > 0.0 and win >= ven.jack - .001
 func stake() -> float: return stakes()[mini(si, stakes().size() - 1)]
 func _setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP; set_meta("covers", true); Cab.art(); var bk := TextureRect.new(); bk.texture = Store.last; bk.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; bk.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; bk.modulate = Color(.42, .44, .62); bk.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(bk); bk.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	UI._back(self, func(): if not busy or auto_ > 0: left.emit()); Au.play("open"); lobby = list.size() > 1; _load(list[0]); if not lobby: _marquee()
+	UI._back(self, func(): if not busy or auto_ > 0: left.emit()); Au.play("open"); lobby = list.size() > 1; _load(list[0]); if place == "online": credit = snappedf(G.s.cash, .01); G.s.cash = 0.0; _lights()
+	if not lobby: _marquee()
 var ttl: Marquee ## its front, over everything until he touches it
 func _marquee() -> void:
 	if ttl and is_instance_valid(ttl): ttl.queue_free()
@@ -59,7 +60,7 @@ func _load(k: String) -> void:
 	for q in list: logo[q] = load("res://assets/slots/logo_%s.webp" % q)
 	if cab: cab.queue_free()
 	if shown: shown.queue_free()
-	Cab.made = s.m.maker; cab = Cab.new(s.m.get("skin", "video"), Color(s.m.hue), _face, _sign); if s.m.kind == "vid": cab.face.over(_d_vid, _well().grow(-5))
+	Cab.made = s.m.maker; cab = _cab(s.m.get("skin", "video"), Color(s.m.hue), bg[k]); if s.m.kind == "vid": cab.face.over(_d_vid, _well().grow(-5))
 	cab.face.over(_front); cab.size = Vector2i(size * _sharp()); add_child(cab); shown = TextureRect.new(); shown.texture = cab.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(shown); shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); move_child(shown, 1)
 	msg = s.m.blurb; won = []; fs = {}; mode = ""; vals = {}; banner = []; _deck()
 	if s.m.kind == "vid": grid = s.fresh(); while not s.wins(grid).is_empty(): grid = s.fresh()
@@ -69,6 +70,14 @@ func _load(k: String) -> void:
 		if s.m.skin != "dot": cab.reels(s.m.strip, [-.30625, 0.0, .30625], .27, .185); for i in 3: cab.turn(i, dpos[i])
 	if s.m.kind == "box": tins = []; mine = -1; open_ = []; offer = -1.0
 func _sharp() -> float: return clampf(1500.0 / maxf(size.x, 1.0), .6, 1.0) if G.settings.quality > 0 else clampf(1100.0 / maxf(size.x, 1.0), .5, 1.0)
+func _cab(sk: String, c: Color, pic: Texture2D) -> Cab:
+	if place != "online": return Cab.new(sk, c, _face, _sign)
+	var o := WebCab.new("video", c, _face, _sign); o.own = self; o.back(pic); return o
+func _web_deck() -> void:
+	if cab is WebCab and cab.btn.has("stake"): for k in ["less", "more"]: cab.button(k, "", 0, 0, Color.WHITE)
+func _step(d: int) -> void: ## minus or plus by the stake
+	var n := clampi(mini(si, stakes().size() - 1) + d, 0, stakes().size() - 1); if n == si: Au.play("no", 1.0, -8); return
+	si = n; _lid(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .08, -8); _lights()
 func _deck() -> void:
 	for k in cab.btn: cab.btn[k].node.queue_free()
 	cab.btn.clear(); var red := Color("e8323c"); var yel := Color("f2b51c"); var blu := Color("2f7fd6"); var grn := Color("2fae6a"); var gry := Color("7d8aa0")
@@ -76,9 +85,10 @@ func _deck() -> void:
 	elif s.m.kind == "box": for e in [["collect", "COLLECT", .08, .155, blu], ["note", "NOTE", .225, .12, gry], ["stake", "STAKE", .37, .13, gry], ["info", "RULES", .52, .13, gry], ["take", "TAKE IT", .69, .17, grn]]: cab.button(e[0], e[1], e[2], e[3], e[4])
 	else: for e in [["collect", "COLLECT", .08, .155, blu], ["note", "NOTE", .225, .12, gry], ["info", "PAYS", .365, .13, gry], ["stake", "STAKE", .515, .14, yel], ["auto", "AUTO", .665, .13, grn]]: cab.button(e[0], e[1], e[2], e[3], e[4])
 	if list.size() > 1 and s.m.kind != "awp" and s.m.kind != "box": cab.button("games", "GAMES", .792, .095, gry)
-	cab.button("go", "START", .915, .185, red, true); _lights()
+	cab.button("go", "START", .915, .185, red, true); _web_deck(); _lights()
 func _lights() -> void:
 	if cab == null: return
+	for k in ["less", "more"]: cab.lit(k, not busy and mode == "" and (si > 0 if k == "less" else si < stakes().size() - 1))
 	var idle := not busy; cab.lit("collect", credit > 0.0 and idle or mode in ["win", "board", "hilo", "ladder"], mode != ""); cab.lit("note", idle); cab.lit("info", true); cab.lit("stake", idle); cab.lit("auto", s.m.kind == "vid" and (idle or auto_ > 0), auto_ > 0); cab.lit("games", idle)
 	cab.lit("go", true, mode in ["board"] or offer >= 0.0)
 	if s.m.kind == "awp":
@@ -95,6 +105,7 @@ func _pay() -> bool:
 	credit = snappedf(credit - stake(), .01); staked += stake(); G.s.stats.casino -= stake(); G.add_xp("gambling", 3 + int(minf(stake(), 5.0) * 2)); return true
 ## It only ever plays with what has been put in it. Nothing comes out of his pocket or his bank by itself.
 func _short(v: float) -> void:
+	if place == "online": auto_ = 0; Au.play("no"); msg = "NOT ENOUGH IN YOUR BALANCE FOR %s" % G.gbp(v); return
 	auto_ = 0; Au.play("no"); msg = "%s A GO. PUT SOME MONEY IN" % G.gbp(v) if credit < .01 else "NOT ENOUGH IN FOR %s" % G.gbp(v)
 	if G.s.cash < minf(v, 1.0) and credit < .01: msg = "YOU'VE NO CASH ON YOU"
 	if not busy and mode == "": _note.call_deferred()
@@ -102,7 +113,7 @@ func _credit(v: float) -> void: credit = snappedf(credit + v, .01); G.s.stats.ca
 func _note() -> void:
 	if busy: return
 	var o := [{t = "ANY AMOUNT", sub = "All in one go. Type it in", col = UI.ACID, off = G.s.cash < .1}]; var v := [[-1.0, false]]; var big := place == "vip"
-	for q: float in ([50.0, 250.0, 1000.0, 5000.0] if big else [1.0, 5.0, 10.0, 20.0, 50.0]): o.append({t = G.gbp(q) + (" IN COINS" if q < 5.0 else (" NOTE" if q <= 50.0 else " IN NOTES")), sub = "From your balance" if place == "online" else "From your pocket", off = G.s.cash < q}); v.append([q, false])
+	for q: float in ([50.0, 250.0, 1000.0, 5000.0] if big else ([10.0, 20.0, 50.0, 100.0, 500.0] if place == "online" else [1.0, 5.0, 10.0, 20.0, 50.0])): o.append({t = G.gbp(q) + (" IN COINS" if q < 5.0 else (("" if place == "online" else (" NOTE" if q <= 50.0 else " IN NOTES")))), sub = "From your balance" if place == "online" else "From your pocket", off = G.s.cash < q}); v.append([q, false])
 	for q: float in [20.0, 100.0]: if G.s.dirty >= q: o.append({t = "%s OF DIRTY MONEY" % G.gbp(q), sub = "In dirty, out clean. The machine counts notes, and somebody reads the count", col = UI.CORAL}); v.append([q, true])
 	if place in ["casino", "vip"]: o.append({t = "THE CASH MACHINE BY THE DOOR", sub = "It charges £1.99, because of course it does", right = "Bank " + G.gbp(G.s.bank), off = G.s.bank < 11.99, col = UI.TEAL}); v.append([0.0, false])
 	busy = true; var i := await UI.menu("Put money in", o, {sub = ("Your balance: %s%s" if place == "online" else "In your pocket: %s%s") % [G.gbp(G.s.cash), "   Dirty: " + G.gbp(G.s.dirty) if G.s.dirty > 0.0 else ""]}); busy = false
@@ -123,7 +134,8 @@ static func alarm(fed: float, count: int, played: float, luck: float) -> float: 
 	return clampf(.04 + .035 * maxi(0, count - 2) + .55 * clampf(1.0 - played / (fed * .6), 0.0, 1.0) * clampf(fed / 60.0, .3, 1.0), 0.0, .95) * clampf(1.0 - luck, .25, 1.0)
 func _out() -> void:
 	if pot > 0.0: _credit(pot); s.paid(pot); pot = 0.0
-	if credit > 0.0: G.s.cash += credit; Au.play("coins"); UI.toast("%s out of the machine" % G.gbp(credit), UI.TEAL)
+	if credit > 0.0: G.s.cash += credit; if place != "online": Au.play("coins"); UI.toast("%s out of the machine" % G.gbp(credit), UI.TEAL)
+	G.s.flags.erase("onl_in")
 	var all: Dictionary = G.s.get("slots", {}); all[id] = {i = s.bank.i, o = s.bank.o, s = s.bank.get("s", .2), t = trail}; G.s.slots = all; G.s.needs.fun = clampf(G.s.needs.fun + minf(8.0, staked * .8), 0, 100); G.advance(4)
 	if dirty_in > 0.0:
 		G.s.stats.laundered += minf(credit, dirty_in); G.add_xp("business", int(minf(60.0, dirty_in * .3)))
@@ -151,6 +163,10 @@ func push(k: String) -> void:
 		"collect": _collect()
 		"note": if not busy: _note()
 		"info": info = true
+		"less": _step(-1)
+		"more": _step(1)
+		"go" when place == "online" and auto_ > 0: auto_ = 0; _lights()
+		"stake" when place == "online": if not busy and mode == "": _pick()
 		"stake": if not busy and mode == "": si = (si + 1) % stakes().size(); _lid(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
 		"auto": auto_ = 0 if auto_ > 0 else 25; if auto_ > 0 and not busy: go()
 		"games": if not busy: lobby = true; auto_ = 0; Au.play("open")
@@ -216,7 +232,14 @@ func _touch(q: Vector2) -> void:
 		if not busy and mode == "": push("stake") if cab.btn.has("stake") else _restake()
 	elif s.m.kind == "box": _tin_tap(q)
 	elif s.m.kind == "awp" and q.y > 150 and q.y < 640: for i in 3: if absf(q.x - (395.0 + 245.0 * i)) < 115.0: var k := "h%d" % i; if cab.btn[k].on: cab.press(k); push(k)
-func _restake() -> void: si = (si + 1) % stakes().size(); _lid(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
+func _pick() -> void: ## online there are too many to go round one at a time
+	busy = true; var o := []; var l := stakes(); for v: float in l: o.append({t = G.gbp(v), sub = "What you're on now" if v == stake() else ""})
+	var i := await UI.menu("Stake a go", o, {sub = "Your balance: %s" % G.gbp(credit)}); busy = false
+	if gone or i < 0 or i >= l.size(): return
+	si = i; _lid(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .08, -8)
+func _restake() -> void:
+	if place == "online": _pick(); return
+	si = (si + 1) % stakes().size(); _lid(); msg = "STAKE %s" % G.gbp(stake()); Au.play("beep", 1.0 + si * .12, -8)
 func _pick_game(q: Vector2) -> void:
 	for i in list.size(): if _tile(i).has_point(q): lobby = false; Au.play("ok"); if list[i] != id: var c := credit; _keep(); credit = 0.0; _load(list[i]); credit = c; _lights(); _marquee()
 func _keep() -> void: var all: Dictionary = G.s.get("slots", {}); all[id] = {i = s.bank.i, o = s.bank.o, s = s.bank.get("s", .2), t = trail}; G.s.slots = all
@@ -468,6 +491,7 @@ func _process(d: float) -> void:
 	sparks = sparks.filter(func(p): return p[0].y < 960.0 or p[1].y < 0.0)
 	for f in fly: f.t += d / .5
 	fly = fly.filter(func(f): return f.t < 1.0)
+	if place == "online" and not gone: G.s.flags.onl_in = credit + pot # shut halfway through, it is still his
 	if cab == null: return
 	if s.m.kind == "awp" and not cab.drums.is_empty(): for i in 3: cab.turn(i, dpos[i])
 	cab.face.again(); if Engine.get_process_frames() % 8 == 0: cab.sign_.again()
@@ -510,7 +534,7 @@ func _front(c: Control) -> void:
 	if info: _d_info(c)
 	if lobby: _d_lobby(c)
 func _meters(c: Control) -> void:
-	for e in [[265, "CREDIT", G.gbp(credit), 330], [640, "WIN", G.gbp(tally), 356], [1015, "STAKE", G.gbp(stake()), 330]]: T(c, e[1], Vector2(e[0] - e[3] * .5 + 16, 763), 22, Color("8fb0d6"), false, 0, UI.F_BOLD); T(c, e[2], Vector2(e[0] + e[3] * .10, 768), 44, GOLD if e[1] == "WIN" and win > 0.0 else CREAM, true, 0)
+	for e in [[265, "BALANCE" if place == "online" else "CREDIT", G.gbp(credit), 330], [640, "WIN", G.gbp(tally), 356], [1015, "STAKE", G.gbp(stake()), 330]]: T(c, e[1], Vector2(e[0] - e[3] * .5 + 16, 763), 22, Color("8fb0d6"), false, 0, UI.F_BOLD); T(c, e[2], Vector2(e[0] + e[3] * .10, 768), 44, GOLD if e[1] == "WIN" and win > 0.0 else CREAM, true, 0)
 func _msg(c: Control, y: float, z := 40) -> void:
 	var t := msg; if fs.has("on"): t = "FREE SPINS %d%s   %s" % [fs.left, "   x%d" % fs.mult if fs.mult > 1 else "", ""]
 	if t != "": T(c, t, Vector2(640, y), z, GOLD if win > 0.0 or fs.has("on") else CREAM, true, 10, null, 1040.0)

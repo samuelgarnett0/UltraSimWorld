@@ -423,6 +423,7 @@ static func venue(place: String) -> Dictionary:
 	match place:
 		"casino": return {jack = 0.0, most = 50.0, more = [10.0, 25.0, 50.0], pots = true}
 		"vip": return {jack = 0.0, most = 1000.0, more = [10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0], pots = true}
+		"online": return {jack = 0.0, most = 100.0, more = [10.0, 20.0, 50.0, 100.0], pots = false} # up to a hundred a go, and no lid on what it pays
 		"arcade": return {jack = 500.0, most = 2.0, more = [], pots = false}
 	return {jack = 100.0, most = 1.0, more = [], pots = false}
 const POTS := [{k = "BRASS", col = "d98a4a", from = 10.0, hour = 3.0, lid = 60.0, c = .012}, {k = "SILVER", col = "c8d6e8", from = 100.0, hour = 12.0, lid = 500.0, c = .010}, {k = "GOLD", col = "ffd23c", from = 2500.0, hour = 60.0, lid = 12000.0, c = .008}, {k = "HIGH WATER", col = "4fd6c6", from = 50000.0, hour = 340.0, lid = 0.0, c = .008}]

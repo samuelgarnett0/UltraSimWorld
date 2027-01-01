@@ -3793,6 +3793,17 @@ func t_pc() -> void: ## the PC: every game, a casino with a purse of its own, an
 	UI.auto = [120.0]; await Rigs._site(w, "in"); ok(G.s.bank == 380.0 and Rigs.purse() == 120.0, "money goes in", [G.s.bank, Rigs.purse()])
 	for g in ["pigs", "blackjack", "vpoker"]: UI.auto = ["x"]; await Rigs._site(w, g); ok(G.s.cash == 33.0 and G.s.dirty == 12.0 and absf(Rigs.purse() - 120.0) < .01, "his pocket is left alone: " + g, [G.s.cash, G.s.dirty, Rigs.purse()])
 	var s: Dictionary = G.s.duplicate(true); s.flags.onl_held = [33.0, 12.0]; s.cash = 80.0; s.dirty = 0.0; Rigs.home_again(s); ok(s.cash == 33.0 and s.dirty == 12.0 and s.flags.onl == 80.0, "shut halfway through: nothing lost", [s.cash, s.flags.onl])
+	UI.auto = []
+	for g in Rigs.SITE[0][1].map(func(q): return q[0]) + ["vpoker"]:
+		var f: Fruity = Digi.new() if Digi.GAME.has(g) else Reels.new(); f.list = [g]; f.w = w; f.place = "online"; UI._open(f); f._setup(); await get_tree().process_frame; if f.ttl and is_instance_valid(f.ttl): f.ttl.queue_free(); f.ttl = null
+		var l := f.stakes(); ok(l[-1] == 100.0 and l[0] <= .5, "online, up to a hundred a go: " + g, l); f.si = l.size() - 1; f._lid(); f.credit = 250.0; if g != "vpoker": ok(f._pay() and absf(f.credit - 150.0) < .01, "and it takes a hundred: " + g, f.credit)
+		if g == "pigs": # with a finger: minus, plus, spin
+			f.cab.size = Vector2i(1200, 540); f.si = 2; f._lights(); var tap := func(k: String): f.push(f.cab.hit(f.cab.R[k][0]))
+			tap.call("more"); ok(f.si == 3, "plus goes up", f.si); tap.call("less"); tap.call("less"); ok(f.si == 1, "minus goes down", f.si); var c0: float = f.credit; tap.call("go"); await get_tree().process_frame; ok(f.credit < c0 and f.busy, "the spin icon spins", [c0, f.credit]); var z := 0
+			while f.busy and z < 2400: z += 1; await get_tree().process_frame
+			ok(not f.busy, "and it stops"); f.mode = ""
+		if g == "pigs": UI.auto = [3]; f.place = "online"; await f._pick(); ok(f.stake() == l[3], "picked off a list", f.stake()); f.si = l.size() - 1
+		ok(f.stake() == 100.0 and f.ven.jack == 0.0, "a hundred on: " + g, f.stake()); f._out(); ok(not G.s.flags.has("onl_in"), "nothing left behind"); f.credit = 0.0; f.gone = true; UI._close(f); G.s.cash = 33.0; await get_tree().process_frame
 	await Rigs._site(w, "out"); ok(G.s.bank == 500.0 and Rigs.purse() == 0.0, "and out again", G.s.bank)
 	for p: String in ["desk", "home", "game", "cup", "site"]:
 		var h := Rigs.new(); h.box = "gb_loom"; h.page = p; Vg.boot(h, {}); for i in 4: await get_tree().process_frame

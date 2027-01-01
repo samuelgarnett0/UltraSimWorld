@@ -79,7 +79,7 @@ static func _site(w_: World, g: String) -> void: ## what he has online is a purs
 	home_again(G.s); await UI.pass_time("Online", clampf((Time.get_ticks_msec() - t0) / 15000.0, 5.0, 120.0), {energy = -1.5}); var d := purse() - b; if absf(d) >= .01: UI.toast("%s %s this sitting" % ["Up" if d > 0 else "Down", G.gbp(absf(d))], UI.TEAL if d > 0 else UI.CORAL)
 static func home_again(s: Dictionary) -> void: ## the pocket back where it was, even if the game was shut halfway through
 	if not s.flags.has("onl_held"): return
-	var h: Array = s.flags.onl_held; s.flags.onl = snappedf(float(s.cash), .01); s.cash = float(h[0]); s.dirty = float(h[1]); s.flags.erase("onl_held")
+	var h: Array = s.flags.onl_held; s.flags.onl = snappedf(float(s.cash) + float(s.flags.get("onl_in", 0.0)), .01); s.flags.erase("onl_in"); s.cash = float(h[0]); s.dirty = float(h[1]); s.flags.erase("onl_held")
 static func _hire(k: String) -> bool: ## a seat in the arcade
 	if not await UI.yes("A seat on the %s" % (BOX[k].n as String).capitalize(), "£4 and it's yours till you get up. Your own games and your own ranks, wherever you sign in.", "PAY £4", "NOT NOW"): return false
 	return G.pay(4.0)

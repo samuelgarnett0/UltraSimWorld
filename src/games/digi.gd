@@ -30,7 +30,7 @@ func _load(k: String) -> void:
 	if not bg.has(k): bg[k] = load("res://assets/slots/bg_%s.webp" % k)
 	if cab: cab.queue_free()
 	if shown: shown.queue_free()
-	Cab.made = s.m.maker; cab = Cab.new("video", Color(s.m.hue).lightened(.25), _face, _sign); cab.face.over(_front); cab.size = Vector2i(size * _sharp()); add_child(cab); shown = TextureRect.new(); shown.texture = cab.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; shown.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shown); move_child(shown, 1)
+	Cab.made = s.m.maker; cab = _cab("video", Color(s.m.hue).lightened(.25), bg[k]); cab.face.over(_front); cab.size = Vector2i(size * _sharp()); add_child(cab); shown = TextureRect.new(); shown.texture = cab.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; shown.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(shown); move_child(shown, 1)
 	msg = s.m.blurb; won = []; fs = {}; mode = ""; banner = []; picks = []; out_ = []; bets = {}; hand = []; foe = []; q = []; grid = []; if k == "bingo": _cards()
 	if k == "vpoker": deck = Pack.shoe(1, s.R)
 	_deck()
@@ -48,9 +48,12 @@ func _deck() -> void:
 		"quiz": l.append_array([["info", "RULES", .32, .12, gry], ["stake", "STAKE", .45, .12, yel], ["half", "50:50", .59, .13, grn], ["skip", "SKIP", .73, .13, grn]])
 	for e in l: cab.button(e[0], e[1], e[2], e[3], e[4])
 	if list.size() > 1 and id != "vpoker": cab.button("games", "GAMES", .822, .075, gry)
-	cab.button("go", "START", .925, .165, red, true); _lights()
+	cab.button("go", "START", .925, .165, red, true)
+	if cab is WebCab: cab.button("stake", "STAKE", 0, 0, yel); _web_deck()
+	_lights()
 func _lights() -> void:
 	if cab == null: return
+	for k in ["less", "more"]: cab.lit(k, not busy and mode == "" and (si > 0 if k == "less" else si < stakes().size() - 1))
 	var idle := not busy and mode == ""; cab.lit("collect", (credit > 0.0 and idle) or mode in ["won", "double"] or (mode == "ask" and pot > 0.0), mode in ["won", "double"]); for k in ["note", "stake", "clear", "lucky", "games", "info"]: cab.lit(k, idle)
 	cab.lit("again", idle and bets.is_empty() and not last_.is_empty()); cab.lit("auto", true, auto_ > 0); var g := "START"
 	match id:
