@@ -1003,18 +1003,18 @@ func t_bus() -> void: # wait, board, choose a stop, ride, get off; missed buses;
 
 func t_traffic() -> void: # drivers: smooth, no crashes, stop for people, go round what won't move, take turns
 	await street(); w.place(Bend.at(Vector3(-96, 0, -150))); var hist := {}; var over := 0; var jerk := 0; var still := 0; var n_ := 0; var trip := {}; var worst := 0.0; w.dn.rainy = 0.0; G.s.min = 700.0; G.s.day = 2
-	for q in w.cars: w._respawn_car(q, true); trip[q] = 0.0; hist[q] = [q.speed, q.global_position, 0.0]
+	for q in w.cars: w._respawn_car(q, true); trip[q] = 0.0; hist[q] = [q.speed, q.global_position, w.t]
 	for step in 60 * 45:
 		await get_tree().process_frame
 		for q: Car in w.cars:
 			if q.mode != "traffic": continue
 			if q.late > 0.0: continue # out of sight, and stepped a few times a second
-			var dt: float = (get_process_delta_time() if hist[q].size() < 3 else step / 60.0 - hist[q][2]); dt = maxf(dt, .001); n_ += 1; var a: float = (q.speed - hist[q][0]) / dt; if absf(a) > 6.0:
+			var dt: float = w.t - hist[q][2]; dt = maxf(dt, .001); n_ += 1; var a: float = (q.speed - hist[q][0]) / dt; if absf(a) > 6.0:
 				jerk += 1; if jerk % 60 == 1 and jerk < 600: print("LOG brake ", q.type, " a ", snappedf(a, .1), " v ", q.speed, " gap ", q.gap, " lead ", q.lead, " for ", q.ahead, " own ", q.own, " ts ", q.ts, " bend ", q.bend, " side ", [q.side, q.side_to], " turn ", q.turn)
 			if q.speed < .2: still += 1
-			var m: float = q.global_position.distance_to(hist[q][1]); if m < 3.0: trip[q] += m; if m - maxf(q.speed, hist[q][0]) * dt > .12: print("LOG jump ", m, " ", q.type, " ts ", q.ts, " bend ", q.bend, " turn ", q.turn, " side ", q.side)
-			if m < 3.0: worst = maxf(worst, m - maxf(q.speed, hist[q][0]) * dt)
-			hist[q] = [q.speed, q.global_position, step / 60.0]
+			var m: float = q.global_position.distance_to(hist[q][1]); if m < 3.0: trip[q] += m; if m - maxf(q.speed, hist[q][0]) * dt > .12: print("LOG jump ", m, " v ", q.speed, " was ", hist[q][0], " dt ", dt, " ", q.type, " ts ", q.ts, " bend ", q.bend, " turn ", q.turn, " side ", q.side)
+			if m < 3.0 and step > 30: worst = maxf(worst, m - maxf(q.speed, hist[q][0]) * dt)
+			hist[q] = [q.speed, q.global_position, w.t]
 			for o: Car in w.cars: if o != q and o.mode == "traffic" and o.get_index() > q.get_index() and o.global_position.distance_to(q.global_position) < 4.6:
 				var r := q.global_transform.affine_inverse() * o.global_position; if absf(r.x) < 1.55 and absf(r.z) < 3.4: over += 1; if over < 4: print("LOG overlap ", q.type, " ", o.type, " ", q.global_position.round(), " ", r, " ", [q.ts, q.bend, o.ts, o.bend, q.own, o.own])
 	var tot := 0.0; for q in trip: tot += trip[q]

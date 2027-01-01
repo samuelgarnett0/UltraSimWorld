@@ -118,7 +118,7 @@ func crew(d: float) -> void:
 const LANE := 1.25
 static var claims := {}      # junction -> the cars going through it
 var trk := PackedVector3Array(); var tcum := PackedFloat32Array(); var ts := 0.0; var bend := [0.0, 0.0]; var turn := 0.0; var node_c := -1
-var gap := 99.0; var lead := 0.0; var ahead: Node3D; var look_t := 0.0; var side := 0.0; var side_to := 0.0; var own := false; var out_of := -1; var queue := 0.0; var held := 0.0; var shaken := 0.0; var offs := Vector3.ZERO; var knock := Vector3.ZERO
+var knot := 0.0; var freed := 0.0; var gap := 99.0; var lead := 0.0; var ahead: Node3D; var look_t := 0.0; var side := 0.0; var side_to := 0.0; var own := false; var out_of := -1; var queue := 0.0; var held := 0.0; var shaken := 0.0; var offs := Vector3.ZERO; var knock := Vector3.ZERO
 
 func enter_traffic(tw: Town, a: int, b: int, tt: float) -> void:
 	_let_go(); town = tw; mode = "traffic"; node_a = a; node_b = b; elen = town.nodes[a].distance_to(town.nodes[b]); t = tt * elen; cruise = randf_range(8.0, 11.0); side = 0.0; side_to = 0.0; shaken = 0.0; offs = Vector3.ZERO; knock = Vector3.ZERO; held = 0.0; gap = 99.0; own = false; look_t = randf() * .1
@@ -204,6 +204,9 @@ func traffic_step(dt: float, blockers: Array) -> void:
 	var hl: float = spec[0] * .5; look_t -= dt; var curve: bool = town.fork[node_b] == 0 # a bend, not a junction
 	if look_t <= 0.0:
 		var every := .10 if near else .25; look_t = every; var q := _scan(blockers, ts + hl * .7, ts + hl + 6.0 + speed * 2.4, side_to, .10 if side_to == 0.0 else -.05); gap = maxf(0.0, q[0]); lead = q[1]; ahead = q[2]
+		freed = maxf(0.0, freed - every); knot = knot + every if speed < .3 and ahead is Car and (ahead as Car).ahead == self and gap < 3.0 else 0.0
+		if knot > 1.5 and get_index() < ahead.get_index(): freed = 3.0; knot = 0.0
+		if freed > 0.0 and ahead is Car: gap = 99.0; lead = 0.0; ahead = null # each waiting for the other: one of them edges out of it
 		if side_to > 0.0 and _scan(blockers, ts - hl - 1.5, ts + hl + 7.0, 0.0)[2] == null: side_to = 0.0 # past it: back to our own side
 		zebra = _zebra(hl)
 		if speed < .3 and gap < 5.0 and idle_thing(ahead): held += every
@@ -217,6 +220,7 @@ func traffic_step(dt: float, blockers: Array) -> void:
 	if far < 90.0: want = minf(want, sqrt(27.0 + 3.4 * (maxf(0.0, bend[1] - ts) + far))) # easing off for the junction ahead
 	if (side_to > 0.0 or side > .5) and not quick: want = minf(want, 5.0)
 	elif side_to > 0.0 and ahead == null: want *= 1.12
+	if freed > 0.0: want = minf(want, 3.0)
 	elif quick and side_to == 0.0 and side < .2 and lead > 4.0 and lead < want - 1.5 and gap < 34.0 and look_t > .2 - .12 and _scan(blockers, ts - hl - 12.0, ts + hl + 30.0, 2.6, -.05)[2] == null: side_to = 2.6; gap = 99.0 # out to overtake
 	if zebra < 90.0: zebra = maxf(0.0, zebra - speed * dt)
 	var g := gap; var v1 := lead; var s0 := 3.4 if idle_thing(ahead) else 1.8

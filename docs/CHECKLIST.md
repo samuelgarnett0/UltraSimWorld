@@ -212,27 +212,27 @@ Asked for while that was going on:
 - [ ] More clothes shops, some as part of shops there already; different parts of the shop for different clothes
 - [ ] Accessories: glasses, jewellery, hats, scarves, gloves, belts, chains; jewellers and the like with a real purpose
 
-## Next hotfix (waiting for the player's go, do not build yet)
-- [ ] FIRST: 0.0.32 force closed twice at random moments, not in the city (1 Jan). Nothing on screen, it just quit. Suspects to check: memory running out, something freed and still used, new 0.0.32 code (crowd hand-over, fights, deliveries, house searches)
-- [ ] City runs at 13 of 40 FPS on the Fold (0.0.32, unfolded, Thu 17:10): picture 27.9 ms, game 73.4 ms, heat 1, 771 mA. The game side is what's slow. Measure what in it first
-- [ ] City people pop in and out: fade, and only swap them out of sight
-- [ ] Same screenshot: a man holding a lead with no dog on the end of it
-- [ ] Map, UNITED KINGDOM page: only Weymouth and Portland show (2 of 65) even after visiting Havenbourne, Glovestock and Little Fleece. Show every town you've been to, and carry the zoom from one page to the other
-- [ ] Map: clear a wider strip either side as you travel
-- [ ] Map: unexplored land is a very dull, faded grey you can still make out, not black. Both pages
-- [ ] Same screenshots: the top heading and tabs cover Glovestock, a black marker with no picture in it (north-east Weymouth), a small black hole in explored Weymouth
-- [ ] Taxi: make it obvious which one is yours (marker over it and on the map, its plate and colour in the text, driver pulls up and flashes the lights)
-- [ ] Bus stops: a clear gap between shelter and bus. Nobody waiting gets hit, and the way to the doors is open without walking round the shelter. Check every stop
-- [ ] Getting off the bus: at the moment a floating speed walk that ignores the ground. Step down off the bus properly, feet on the step then the pavement, then cut back to the game. Look at getting on too
-- [ ] Crash note: opening the game and putting it in the background on the title screen wrote over the real crash. Keep the last few crashes, never let an "(away)" note replace one, and note what's going on far more often. The note he sent: title screen, away, Android reason 1 status 1 (the app closed itself), pictures 667 MB, 0.0.32
+## Hotfix 0.0.33
+- [x] FIRST: 0.0.32 force closed twice at random moments, not in the city (1 Jan). Nothing on screen, it just quit. Suspects to check: memory running out, something freed and still used, new 0.0.32 code (crowd hand-over, fights, deliveries, house searches)
+- [x] City runs at 13 of 40 FPS on the Fold (0.0.32, unfolded, Thu 17:10): picture 27.9 ms, game 73.4 ms, heat 1, 771 mA. The game side is what's slow. Measure what in it first
+- [x] City people pop in and out: fade, and only swap them out of sight
+- [x] Same screenshot: a man holding a lead with no dog on the end of it (it was most likely a green strip of verge run over the pavement: removed there, not seen happening again yet)
+- [x] Map, UNITED KINGDOM page: only Weymouth and Portland show (2 of 65) even after visiting Havenbourne, Glovestock and Little Fleece. Show every town you've been to, and carry the zoom from one page to the other
+- [x] Map: clear a wider strip either side as you travel
+- [x] Map: unexplored land is a very dull, faded grey you can still make out, not black. Both pages
+- [x] Same screenshots: the top heading and tabs cover Glovestock, a black marker with no picture in it (north-east Weymouth), a small black hole in explored Weymouth
+- [x] Taxi: make it obvious which one is yours (marker over it and on the map, its plate and colour in the text, driver pulls up and flashes the lights)
+- [x] Bus stops: a clear gap between shelter and bus. Nobody waiting gets hit, and the way to the doors is open without walking round the shelter. Check every stop
+- [x] Getting off the bus: at the moment a floating speed walk that ignores the ground. Step down off the bus properly, feet on the step then the pavement, then cut back to the game. Look at getting on too
+- [x] Crash note: opening the game and putting it in the background on the title screen wrote over the real crash. Keep the last few crashes, never let an "(away)" note replace one, and note what's going on far more often. The note he sent: title screen, away, Android reason 1 status 1 (the app closed itself), pictures 667 MB, 0.0.32
 - [ ] T-shirt with no jacket looks bad on both of them (puffed shoulders, pinched armpits, sack shape, flares at her hips, hands through the hem). Waiting for the Gemini reference from him; sheets made with tests/tees.tscn
-- [ ] Player idle looks odd and the jacket goes through itself. Redo the idle and fix the jacket at the arms and hem
-- [ ] Movement in all clothing: jackets, T-shirts, skirts, hoods, coats. Hem, sleeves and open fronts swing and settle, without adding to the city slowdown (full movement for the player, lighter for people close by, none far off)
+- [x] Player idle looks odd and the jacket goes through itself. Redo the idle and fix the jacket at the arms and hem
+- [x] Movement in all clothing: jackets, T-shirts, skirts, hoods, coats. Hem, sleeves and open fronts swing and settle, without adding to the city slowdown (full movement for the player, lighter for people close by, none far off)
 - [ ] (T-shirts and the other outfits: moved to the update AFTER this one, the user is drawing references for more clothes)
-- [ ] Roundabouts, road markings, how cars act, how people on foot act, above all at crossings
-- [ ] PC: looks like a real PC home screen, online gambling on it, every game in the game playable on it (unlike the consoles)
-- [ ] Your own vehicle: the map says it is somewhere it is not; taking it can leave a second one behind; mark the LAST USED vehicle; a marker floating over it, same as the taxi
-- [ ] Fruit machines: a button to put in any amount at once instead of note by note
+- [x] Roundabouts, road markings, how cars act, how people on foot act, above all at crossings
+- [x] PC: looks like a real PC home screen, online gambling on it, every game in the game playable on it (unlike the consoles)
+- [x] Your own vehicle: the map says it is somewhere it is not; taking it can leave a second one behind; mark the LAST USED vehicle; a marker floating over it, same as the taxi
+- [x] Fruit machines: a button to put in any amount at once instead of note by note
 
 ## Ideas to go through with the player
 - [ ] TV shows (player's idea, 1 Jan): sit and watch proper programmes on the telly, and apply to be a contestant on some of them: quiz shows, and our own made-up take on The Apprentice. Do not start until the list has been gone through
