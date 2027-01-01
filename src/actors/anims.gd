@@ -124,8 +124,8 @@ static func gait(n: String, t: float) -> Dictionary:
 	return o
 
 ## Bend a two-bone limb so its end lands on `to`, with the joint in the middle pointing towards `pole`. All in the space of the bone it hangs from. s: +1 bends forward (elbow), -1 backward (knee).
-static func limb(from: Vector3, to: Vector3, pole: Vector3, l1: float, l2: float, s: float) -> Array:
-	var d := to - from; var r := clampf(d.length(), absf(l1 - l2) + .01, (l1 + l2) * .9985); var bend := PI - acos(clampf((l1 * l1 + l2 * l2 - r * r) / (2.0 * l1 * l2), -1, 1)); var e1 := Vector3(0, -l1 - l2 * cos(bend), -l2 * sin(bend) * s).normalized(); var el := (Vector3.DOWN - e1 * Vector3.DOWN.dot(e1)).normalized() if bend > .02 else Vector3(0, 0, s)
+static func limb(from: Vector3, to: Vector3, pole: Vector3, l1: float, l2: float, s: float, most := .9985) -> Array:
+	var d := to - from; var r := clampf(d.length(), absf(l1 - l2) + .01, (l1 + l2) * most); var bend := PI - acos(clampf((l1 * l1 + l2 * l2 - r * r) / (2.0 * l1 * l2), -1, 1)); var e1 := Vector3(0, -l1 - l2 * cos(bend), -l2 * sin(bend) * s).normalized(); var el := (Vector3.DOWN - e1 * Vector3.DOWN.dot(e1)).normalized() if bend > .02 else Vector3(0, 0, s)
 	var w1 := d.normalized(); var w2 := (pole - w1 * pole.dot(w1)).normalized(); var A := Basis(e1, el, e1.cross(el)); var B := Basis(w1, w2, w1.cross(w2)); return [(B * A.transposed()).orthonormalized(), bend * s]
 ## Standing about, the way people do: weight on one leg, feet planted while the hips drift over them, hands somewhere.
 static func stance(k: String, t: float) -> Dictionary:
@@ -138,15 +138,15 @@ static func stance(k: String, t: float) -> Dictionary:
 	if k == "c": o[1].x -= .05; o[2].x -= .02; o[4].x += .03
 	if k in ["a", "g", "d", "e", "f"]: o.p.z = -.016; o[0].x = -.012; o[1].x += .022; o[2].x += .018 # hips over the front of the feet, not hanging back
 	var H := Basis.from_euler(o[0]); var fb := Vector3(side * (.10 if k == "c" else (.062 if k in ["h", "i"] else .078)), .088, .010 if tall else .012 + (.02 if k == "c" else 0.0)); var hj: Vector3 = Vector3(0, .95, 0) + o.p + H * Vector3(side * .083, -.03, 0); var flat := Vector2(hj.x - fb.x, hj.z - fb.z).length() # the leg he stands on is straight, so that is how high the hips are
-	o.p.y += fb.y + sqrt(maxf(.01, pow((THIGH + SHIN) * .9994, 2) - flat * flat)) - hj.y - .0015 * absf(dr)
+	o.p.y += fb.y + sqrt(maxf(.01, pow((THIGH + SHIN) * .9994, 2) - flat * flat)) - hj.y + .0004 - .0012 * absf(dr)
 	var hp: Vector3 = Vector3(0, .95, 0) + o.p; var Q1 := H * Basis.from_euler(o[1]); var Q2 := Q1 * Basis.from_euler(o[2]); var cp := hp + H * Vector3(0, .13, 0) + Q1 * Vector3(0, .17, 0)
 	for i in 2:
 		var sx := 1.0 if i == 0 else -1.0; var busy := sx == side; var ft := Vector3(sx * (.078 if busy else .138), .088, .012 if busy else -.112) + (Vector3(0, 0, .02) if k == "c" else Vector3.ZERO); var out := sx * (-.12 if busy else -.36)
 		if k == "c": ft = Vector3(sx * .10, .088, .012); out = -sx * .22
 		if tall: ft = Vector3(.062, .088, .010) if busy else Vector3(-.088, .088, -.040); out = sx * (-.10 if busy else -.26)
-		var q := limb(Vector3(sx * .083, -.03, 0), H.transposed() * (ft - hp), Vector3(sx * (.12 if busy else (-.05 if tall else .34)), 0, -1), THIGH, SHIN, -1.0); var S: Basis = q[0] * Basis(Vector3.RIGHT, q[1]); o[11 + i * 3] = (q[0] as Basis).get_euler(); o[12 + i * 3] = v(q[1]); o[13 + i * 3] = ((H * S).transposed() * Basis(Vector3.UP, out)).orthonormalized().get_euler()
+		var q := limb(Vector3(sx * .083, -.03, 0), H.transposed() * (ft - hp), Vector3(sx * (.12 if busy else (-.05 if tall else .34)), 0, -1), THIGH, SHIN, -1.0, .9997); var S: Basis = q[0] * Basis(Vector3.RIGHT, q[1]); o[11 + i * 3] = (q[0] as Basis).get_euler(); o[12 + i * 3] = v(q[1]); o[13 + i * 3] = ((H * S).transposed() * Basis(Vector3.UP, out)).orthonormalized().get_euler()
 	for i in 2: # arms: hanging by default. F: where the fingers point, U: where the thumb points
-		var sx := 1.0 if i == 0 else -1.0; var at := Vector3(sx * .200, .912, -.030 - .006 * dr * sx); var pole := Vector3(sx * .45, 0, 1); var F := Vector3(-sx * .10, -1, -.16); var U := Vector3(-sx * .55, 0, -.85)
+		var sx := 1.0 if i == 0 else -1.0; var at := Vector3(sx * .218, .914, -.022 - .006 * dr * sx); var pole := Vector3(sx * .45, 0, 1); var F := Vector3(-sx * .10, -1, -.16); var U := Vector3(-sx * .55, 0, -.85)
 		match k:
 			"b": at = Vector3(sx * .178, .955, -.055); pole = Vector3(sx * .8, 0, .9); F = Vector3(-sx * .30, -1, -.30)
 			"c": at = Vector3(sx * .070, .915 + .016 * sx, .135); pole = Vector3(sx, 0, .35); F = Vector3(-sx * .75, -.65, .0); U = Vector3(-sx * .7, .7, 0)

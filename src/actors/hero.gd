@@ -104,7 +104,7 @@ func build(l: Dictionary) -> void:
 	mi.set_surface_override_material(0, cloth); locks.material_override = hair; mf.set_surface_override_material(0, face); mf.set_surface_override_material(1, eyes)
 	fit(); hand = BoneAttachment3D.new(); skel.add_child(hand); hand.bone_idx = HA_R; fing = Fingers.new(skel)
 	ap = AnimationPlayer.new(); add_child(ap); if not _lib: _lib = Anims.library()
-	ap.add_animation_library("", _lib); ap.add_animation_library("own", own_()); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_h" if look.sex == 1 else "stand_a" if _topped() else "stand_g"; play("idle")
+	ap.add_animation_library("", _lib); ap.add_animation_library("own", own_()); ap.playback_default_blend_time = .22; rng.randomize(); stand = "stand_h" if look.sex == 1 else "stand_a"; play("idle")
 
 ## Put on whatever look.fit says: colours, patterns, bag, hair. Works on someone already standing there.
 func fit() -> void:
@@ -119,7 +119,7 @@ func fit() -> void:
 			if o[i] == "": pt[i] = Vector4(-1, 0, 0, 0)
 			else: cs[i] = Color(o[i])
 		if e.size() > 3 and not e[3].is_empty(): var sl: int = {jacket = 0, tee = 3, trousers = 4}.get(k, 0); pt[sl] = Vector4(e[3][0], e[3][1], 0, 0); pc[sl] = Color(e[3][2])
-	_upper(ft, pt); var sd := "stand_h" if look.sex == 1 else "stand_a" if _topped() else "stand_g"
+	_upper(ft, pt); var sd := "stand_h" if look.sex == 1 else "stand_a"
 	if sd != stand and ap: stand = sd; if cur == "idle": play("idle", 1.0, true)
 	if pt[0].x < 0.0 and pt[10].x < 0.0: for i in [9, 12]: pt[i] = Vector4(-1, 0, 0, 0) # the buckles of a bag he is not wearing, and what is printed on the coat
 	_lower(ft, pt, cs); cloth.set_shader_parameter("thin", 0.0 if Coat.shirt(look).is_empty() else 1.0); cloth.set_shader_parameter("base", cs); cloth.set_shader_parameter("pat", pt); cloth.set_shader_parameter("patc", pc)
