@@ -203,3 +203,8 @@ Asked for while that was going on:
 - [x] Towerline: eight more champions (18)
 - [x] Hard Contact: five classes, things to bolt on, two perks, changed from the menu or between lives
 - [ ] Never yet tried on a real phone
+
+## Next hotfix (waiting for the player's go, do not build yet)
+- [ ] City runs at 13 of 40 FPS on the Fold (0.0.32, unfolded, Thu 17:10): picture 27.9 ms, game 73.4 ms, heat 1, 771 mA. The game side is what's slow. Measure what in it first
+- [ ] City people pop in and out: fade, and only swap them out of sight
+- [ ] Same screenshot: a man holding a lead with no dog on the end of it
