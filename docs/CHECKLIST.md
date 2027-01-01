@@ -212,3 +212,6 @@ Asked for while that was going on:
 - [ ] Map: clear a wider strip either side as you travel
 - [ ] Map: unexplored land is a very dull, faded grey you can still make out, not black. Both pages
 - [ ] Same screenshots: the top heading and tabs cover Glovestock, a black marker with no picture in it (north-east Weymouth), a small black hole in explored Weymouth
+- [ ] Taxi: make it obvious which one is yours (marker over it and on the map, its plate and colour in the text, driver pulls up and flashes the lights)
+- [ ] Bus stops: a clear gap between shelter and bus. Nobody waiting gets hit, and the way to the doors is open without walking round the shelter. Check every stop
+- [ ] Getting off the bus: at the moment a floating speed walk that ignores the ground. Step down off the bus properly, feet on the step then the pavement, then cut back to the game. Look at getting on too
