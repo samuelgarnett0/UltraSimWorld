@@ -249,5 +249,8 @@ Order when they're back: roundabout jams, the clothes update, then the rival and
 - [ ] Property developing (auction, do up, sell or rent); run for council; social media fame
 - [ ] Life goals picked at the start, each with its own ending; new game plus as your own child; one odd event a day
 - [ ] THE TEAR (player's idea): a tower in the city tears the universe. Step through and it becomes a different game, an action RPG with powers, sword and guns, JRPG feel. A big part of the city in the real world. Entirely optional, and you can go back at any point. Design still being talked through
+  - Decided by the player: the other side is a twisted version of the real places. The tower crashed SEVERAL realities together, so different tears lead to different versions, each its own kind of game (one a ghost realm laid over the real place)
+  - Decided: the ending is the player's choice of game. Contain it: worlds stay apart. Let it spread: everything merges, powers and two swords at the supermarket till
+  - Suggested, not agreed: each reality has one rule; an in-between ending; merging reversible; first version = twisted supermarket, boss fight
 
 - [ ] TV shows (player's idea, 1 Jan): sit and watch proper programmes on the telly, and apply to be a contestant on some of them: quiz shows, and our own made-up take on The Apprentice. Do not start until the list has been gone through
