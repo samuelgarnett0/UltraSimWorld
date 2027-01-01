@@ -73,7 +73,7 @@ func wear(m: float) -> void:
 	if st == 3 and (kind == "wreck" or randf() < .7): snap()
 	elif st == 3: G.s.ride.m = lasts() * .9; G.s.ride.st = 2
 func snap() -> void: ## that's that
-	G.s.ride.broke = true; Au.play("wood", .7, 0); Au.play("crash", 1.9, -12); v = 0.0; w.player.h.flex.stagger(-w.player.global_basis.z, .4, .5); hop_off(); w.acts.run("broken", null)
+	G.s.ride.broke = true; Au.play("spring", .7, 2); Au.play("crash", 1.9, -12); v = 0.0; w.player.h.flex.stagger(-w.player.global_basis.z, .4, .5); hop_off(); w.acts.run("broken", null)
 func jolt(k: float) -> void: bump_v += k
 ## Speed and steering for one step. Returns how far he turned.
 func push(dt: float, steer: float, go: bool, stop: bool, sprint: bool, tired: bool) -> float:
@@ -94,7 +94,7 @@ func push(dt: float, steer: float, go: bool, stop: bool, sprint: bool, tired: bo
 	var rad := 1.5 + v * v * .085; var rate := (v / rad) if v > .7 else (.9 if go or absf(steer) > .3 else 0.0); hand = lerpf(hand, steer * absf(steer), 1.0 - exp(-dt * (9.0 if absf(steer) > .05 else 13.0))); return -hand * rate * dt
 func grounded_() -> bool: return w.player.grounded
 func hop_on() -> void:
-	on = true; v = 0.0; slip = 0.0; w.aim.clear(); w.player.sneaking = false; w.player.global_position = Vector3(global_position.x, w.player.global_position.y, global_position.z); w.player.rotation.y = rotation.y; Au.play("tick"); w.player.h.flex.stop()
+	on = true; v = 0.0; slip = 0.0; w.aim.clear(); w.player.sneaking = false; w.player.global_position = Vector3(global_position.x, w.player.global_position.y, global_position.z); w.player.rotation.y = rotation.y; Au.play("clunk", 1.4, -6); w.player.h.flex.stop()
 func hop_off() -> void:
 	if not on: return
 	on = false; wheel = 0.0; hand = 0.0; bar.basis = Basis.IDENTITY; w.player.h.flex.bars = Transform3D.IDENTITY; var p := w.player; var q := p.global_position; G.s.ride.x = q.x; G.s.ride.z = q.z; G.s.ride.y = p.rotation.y; refresh(); p.global_position += p.global_basis * Vector3(-.42, 0, .12); p.h.position = Vector3.ZERO; p.h.rotation = Vector3.ZERO; p.h.play("idle")
@@ -127,9 +127,9 @@ func mount() -> void:
 	if far > .12:
 		var s := clampf(far / 2.6, .12, .6); var d := to - p.global_position; h.play("walk", 1.0); p.rotation.y = atan2(-d.x, -d.z); var tw := create_tween(); tw.tween_property(p, "global_position", to, s)
 		tw.parallel().tween_property(p, "rotation:y", p.rotation.y + wrapf(rotation.y - p.rotation.y, -PI, PI), .14).set_delay(s - .12); await tw.finished
-	p.global_position = Vector3(global_position.x, to.y, global_position.z); p.rotation.y = rotation.y; h.play("mount", 1.0, true); Au.play("tick", .8, -8); await get_tree().create_timer(.88).timeout; turn_ = 0.0; turn_was = 0.0; hop_on()
+	p.global_position = Vector3(global_position.x, to.y, global_position.z); p.rotation.y = rotation.y; h.play("mount", 1.0, true); Au.play("clunk", 1.3, -8); await get_tree().create_timer(.88).timeout; turn_ = 0.0; turn_was = 0.0; hop_on()
 func dismount() -> void:
 	if not on: return
 	var h := w.player.h
 	if kind == "scoot" or v > 4.0 or not w.player.grounded: hop_off(); return
-	v = 0.0; w.player.velocity = Vector3.ZERO; h.flex.stop(); lean = 0.0; wheel = 0.0; bar.basis = Basis.IDENTITY; h.flex.bars = Transform3D.IDENTITY; h.rotation.z = 0.0; body.rotation.z = 0.0; rotation.z = 0.0; h.play("mount", 1.0, true); h.ap.play_backwards(h._clip("mount"), .12); Au.play("tick", .7, -8); await get_tree().create_timer(.88).timeout; hop_off()
+	v = 0.0; w.player.velocity = Vector3.ZERO; h.flex.stop(); lean = 0.0; wheel = 0.0; bar.basis = Basis.IDENTITY; h.flex.bars = Transform3D.IDENTITY; h.rotation.z = 0.0; body.rotation.z = 0.0; rotation.z = 0.0; h.play("mount", 1.0, true); h.ap.play_backwards(h._clip("mount"), .12); Au.play("clunk", 1.2, -8); await get_tree().create_timer(.88).timeout; hop_off()

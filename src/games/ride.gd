@@ -45,7 +45,7 @@ class Shoot extends Booth:
 	func tick(d: float) -> void:
 		var v := 6.5 if on else 3.0; for n in road: n.position.z -= v * d; if n.position.z < -108.0: n.position.z += 126.0
 		if load_ > 0.0:
-			load_ -= d; if load_ <= 0.0: mag = MAG; Au.play("tick", .8)
+			load_ -= d; if load_ <= 0.0: mag = MAG; Au.play("clunk", 1.5, -6)
 		fl -= d; flash.visible = fl > 0.0; hurt = maxf(0.0, hurt - d); shake = maxf(0.0, shake - d * 2.4); cam.h_offset = sin(t * 1.7) * .012 + sin(t * 61.0) * shake * .05; cam.v_offset = sin(t * 9.0) * .010 + cos(t * 53.0) * shake * .05
 		for g in goo: if g.t > 0.0: g.t -= d; g.v.y -= 9.0 * d; g.n.position += g.v * d; g.n.visible = g.t > 0.0 and g.n.position.y > 0.0
 		if not on: return
@@ -108,7 +108,7 @@ class Shoot extends Booth:
 			Au.play("hit", 1.3 if head else 1.0, -5); pop(("HEAD  %d" if head else "%d") % v, p, GOLD if head else CREAM, 44 if head else 32); return
 		combo = 0; Au.play("glass" if absf(p.x / size.x - .5) > .34 else "tick", 1.4, -12)
 	func _mag() -> Rect2: return Rect2(size.x - UI.margin() - 210, size.y - 120, 210, 110)
-	func _load() -> void: if load_ <= 0.0 and mag < MAG: load_ = .55; Au.play("slide", 1.4)
+	func _load() -> void: if load_ <= 0.0 and mag < MAG: load_ = .55; Au.play("ratchet")
 	func draw_(_c: Control) -> void:
 		if not on: return
 		var r := _mag(); UI.bar(hud, r, Color(0, 0, 0, .72), 1, UI.TEAL, .2); for i in MAG: var q := Vector2(r.position.x + 26 + i * 21, r.position.y + 26); hud.draw_rect(Rect2(q, Vector2(13, 42)), GOLD if i < mag and load_ <= 0.0 else Color(CREAM, .18)); if i < mag and load_ <= 0.0: hud.draw_circle(q + Vector2(6.5, 1), 6.5, Color("e88a4a"))

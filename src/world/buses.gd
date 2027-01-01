@@ -186,7 +186,7 @@ func tick(dt: float, p: Vector3) -> void:
 			_go(dt, 9999.0); var d := p.distance_to(b.global_position)
 			if s >= cum[-1] - .5 or d > 130.0: _show(false); st = "off"; t = 6.0
 	if st in ["come", "go"] and v > 2.6 and w.player.car == null and not w.inside: # it is a bus
-		var l := b.global_transform.affine_inverse() * p; if absf(l.x) < 1.5 and absf(l.z) < 5.3 and absf(l.y) < 2.0: w.player.struck((-b.global_basis.z + b.global_basis.x * signf(l.x) * .6).normalized(), v); v *= .3; Au.play("crash", 1.0, -6)
+		var l := b.global_transform.affine_inverse() * p; if absf(l.x) < 1.5 and absf(l.z) < 5.3 and absf(l.y) < 2.0: w.player.struck((-b.global_basis.z + b.global_basis.x * signf(l.x) * .6).normalized(), v); v *= .3; Au.play("thud", .8, 2)
 func _show(on: bool) -> void:
 	b.visible = on; if not on: body.global_position.y = -90.0
 	for h in crew: h.visible = on

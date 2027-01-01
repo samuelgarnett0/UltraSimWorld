@@ -173,11 +173,11 @@ func act(d: Array) -> void:
 			await go(i, st.n)
 		"drop":
 			var st := step_of(i); var g: Array = of(i).got; if d[2] in g: return
-			g.append(d[2]); p.h.play(st.get("anim", "pick"), 1.0, true); Au.play("ok"); var l: Array = st.get("lines", []); var k: int = (st.to as Array).find(d[2]); if k < l.size() and l[k] != "": UI.toast(l[k], UI.TEAL)
+			g.append(d[2]); p.h.play(st.get("anim", "pick"), 1.0, true); Au.play("paper"); var l: Array = st.get("lines", []); var k: int = (st.to as Array).find(d[2]); if k < l.size() and l[k] != "": UI.toast(l[k], UI.TEAL)
 			G.advance(3); if g.size() >= (st.to as Array).size(): fx(st.get("fx", {})); await go(i, st.n)
 		"bit":
 			var st := step_of(i); var g: Array = of(i).got; if d[2] in g: return
-			g.append(d[2]); p.h.play("pick", 1.0, true); Au.play("ok"); for b in bits: if b.n == d[2]: b.m.visible = false
+			g.append(d[2]); p.h.play("pick", 1.0, true); Au.play("paper"); for b in bits: if b.n == d[2]: b.m.visible = false
 			var l: Array = st.get("lines", []); if g.size() <= l.size(): UI.toast(l[g.size() - 1], UI.TEAL)
 			if g.size() >= int(st.n_): fx(st.get("fx", {})); await go(i, st.n)
 		"took": var st := step_of(i); p.h.play("pick", 1.0, true); Au.play("good"); UI.toast("Got it. Now walk away.", UI.TEAL); fx(st.get("fx", {})); await go(i, st.n)

@@ -138,7 +138,7 @@ func _go(o: Ped, u: Dictionary, goal: Vector3, sp: float, dt: float) -> void:
 func _climb(o: Ped, u: Dictionary, c: Dictionary) -> void:
 	var n: Vector3 = c.n; var m := Act.hop(c.top, c.over.y - c.y, absf((c.over - c.wall).dot(n))); var b := Basis(Vector3.UP, atan2(n.x, n.z)); var org := Vector3(c.wall.x, c.y, c.wall.z)
 	u.over = {m = m, t = 0.0, o = org, b = b, yaw = o.rotation.y, d = o.global_position - (org + b * (m.root[0] as Vector3)), y = c.over.y}; if o.h.flex: o.h.flex.stop()
-	o.h.once("over", m.anim); Au.play("wood", 1.1, -8); u.puff -= .10
+	o.h.once("over", m.anim); Au.play("thud", 1.1, -8); u.puff -= .10
 func _over(o: Ped, u: Dictionary, dt: float) -> void:
 	var c: Dictionary = u.over; c.t += dt * .86; var m: Dictionary = c.m; var f: float = clampf(c.t * 30.0, 0.0, m.root.size() - 1.001); var i := int(f); var r: Vector3 = (m.root[i] as Vector3).lerp(m.root[i + 1], f - i); var e := smoothstep(0.0, .26, c.t); o.h.ap.speed_scale = .86
 	o.rotation.y = lerp_angle(c.yaw, (c.b as Basis).get_euler().y, e); o.global_position = c.o + (c.b as Basis) * r + c.d * (1.0 - e)
@@ -156,7 +156,7 @@ func indoors(dt: float) -> void:
 	var I := w.inside; var p := w.player.global_position - World.IN
 	if guest == null:
 		follow -= dt; if follow > 0.0: return
-		follow = 0.0; var l: Dictionary = w.cops[0].look; guest = Human.make(l, 1); I.add_child(guest); guest.position = Vector3(0, 0, I.size.y * .5 - .7); guest.rotation.y = 0.0; grid = Raid.new(); grid.w = w; grid.I = I; grid._grid(); guest_t = 0.0; Au.play("door"); I.swing(true, .2)
+		follow = 0.0; var l: Dictionary = w.cops[0].look; guest = Human.make(l, 1); I.add_child(guest); guest.position = Vector3(0, 0, I.size.y * .5 - .7); guest.rotation.y = 0.0; grid = Raid.new(); grid.w = w; grid.I = I; grid._grid(); guest_t = 0.0; Au.play("dooropen"); I.swing(true, .2)
 		UI.toast("\"Police! Stay where you are!\"", UI.CORAL); get_tree_timer(1.2, func(): if is_instance_valid(I): I.swing(false, .4)); return
 	guest_t -= dt; var g := Vector2(guest.position.x, guest.position.z); var to := Vector2(p.x, p.z) - g; ago = 0.0; at = w.outside_pos()
 	if guest_t <= 0.0: guest_t = .4; way = grid.way(guest.position, p)

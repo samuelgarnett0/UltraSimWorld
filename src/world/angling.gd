@@ -138,9 +138,9 @@ func _land() -> void:
 func _done(kept: bool) -> void:
 	if card.get("junk", false): pass
 	elif kept:
-		keep(on, kg); Au.play("ok")
+		keep(on, kg); Au.play("splash")
 		if card.small and randf() < .22 and not G.is_night(): quit = true; G.fine(80.0); G.add_xp("law", 20); UI.toast("A fisheries officer measured it. £80 fine, and it went back.", UI.CORAL); var l: Array = G.s["catch"]; l.pop_back()
-	else: G.add_xp("fishing", 10); Au.play("slide", 1.4, -8); say("Off it goes.", UI.TEAL)
+	else: G.add_xp("fishing", 10); Au.play("splash", 1.1, 0); say("Off it goes.", UI.TEAL)
 	if got: got.queue_free(); got = null
 	w.player.h.hold("rod_p"); w.player.h.play("fish"); w.player.h.express("rest"); _view(false)
 	card = {}; st = "ready"; t = 0.0
@@ -286,7 +286,7 @@ static func sell(who: String) -> void:
 	var l := mine(); if l.is_empty(): await UI.talk(who, ["Bring me something with fins and we'll talk. Kept cold, mind.", "There's always somebody on the pier who'll show you how."]); return
 	var bad := l.filter(func(q): return small(q[0], q[1])).size(); var a := snappedf(total() * (.85 + minf(.25, G.lvl("charisma") * .005)) * Perk.w("fs_trade", 1.15), .1)
 	var i := await UI.talk(who, ["%d fish. %s for the lot, cash." % [l.size(), G.gbp(a)] if bad == 0 else "%d of these want putting back. I never saw them. %s for the rest." % [bad, G.gbp(a)]], {choices = ["Done.", "I'll hang on to them."]})
-	if i == 0: G.s["catch"] = []; G.earn(a); G.add_xp("business", 12); Au.play("cash"); UI.toast("Sold the catch. %s" % G.gbp(a), UI.TEAL)
+	if i == 0: G.s["catch"] = []; G.earn(a); G.add_xp("business", 12); Au.play("notes"); UI.toast("Sold the catch. %s" % G.gbp(a), UI.TEAL)
 ## Every kind there is, and your best of each
 class Book extends Control:
 	signal done

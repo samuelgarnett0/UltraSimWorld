@@ -11,6 +11,7 @@ static func mode_of(k: String) -> String: return "sip" if k in DRINKS else ("puf
 static func play(world: World, model: String, secs := 4.4) -> void:
 	if not UI.auto.is_empty() or world.player.car or world.player.dead or DisplayServer.get_name() == "headless": return
 	var b := Bite.new(); b.w = world; world.add_child(b); await b._go(model, secs); b.queue_free()
+var armed := true; var last_near := 9.0
 func _go(model: String, secs: float) -> void:
 	mode = mode_of(model); var p := w.player; var h := p.h; m = Turn.build(model); add_child(m); var bb := Turn.box(m); var big := maxf(bb.size.x, bb.size.z); low = bb.position.y; long = 1.25 if bb.size.x > bb.size.z * 1.5 else 0.0
 	size = 1.0 if mode != "bite" else minf(1.0, .15 / maxf(big, .01)); if mode == "fork": size = minf(1.0, .235 / maxf(big, .01))
@@ -22,7 +23,10 @@ func _go(model: String, secs: float) -> void:
 	while t < secs:
 		var d := get_process_delta_time(); t += d; p.rotation.y = lerp_angle(y0, a, smoothstep(0, .35, t)); var e := t / secs; w.cam_over = [Transform3D(Basis.IDENTITY, eye - fw * .16 * e).looking_at(look, Vector3.UP), 34.0]
 		if t < d * 2.0: w.cam.global_transform = w.cam_over[0]; w.cam.fov = 34.0
-		_follow(); await get_tree().process_frame
+		_follow(); var near := _bone(7).origin.distance_to(_bone(4).origin) if mode != "fork" else (fork.global_position.distance_to(_bone(4).origin) if fork else 9.0)
+		if near < .34 and near > last_near and armed: armed = false; Au.play({sip = "gulp", puff = "puff"}.get(mode, "bite"), 1.0, -2.0) # the moment it stops coming up is the moment of the bite
+		if near > .40 and not armed: armed = true; if mode == "fork": Au.play("plate", 1.1, -9.0)
+		last_near = near; await get_tree().process_frame
 		if not is_instance_valid(p) or w.inside == null and p.global_position.distance_to(o) > 1.0: break
 	w.cam_over = c0; UI.hud.visible = vis; h.play("idle"); if held != "": h.hold(held)
 ## A way to face with room for the camera in front: x how far off, y which way, z which side. Towards the street first, so the shop is behind him.

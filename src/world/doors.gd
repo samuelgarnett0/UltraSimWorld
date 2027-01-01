@@ -61,7 +61,7 @@ func _open(b: Dictionary) -> void:
 	var tone := RandomNumberGenerator.new(); tone.seed = int(b.id) * 37; sm.set_shader_parameter("paper", Color(["b9c9c2", "d9c9a8", "a9bccb", "c9b2a6", "cfd4c0", "b8a9bf"][tone.randi() % 6])); sm.set_shader_parameter("seed", tone.randf() * 9.0); sm.set_shader_parameter("lamp", 1.0 if G.h() > 16.5 or G.h() < 8.0 else .55)
 	sm.set_shader_parameter("leaf", b.get("dc", Color("3f6f8a")))
 	var q := Ped.make(w, who(b).look); w.add_child(q); q.reset(); q.state = "door"; q.fid = "door"; q.global_position = Vector3(face.x, Town.height(face.x, face.z) + .235, face.z) + out * .16; q.rotation.y = atan2(-out.x, -out.z); q.h.play("idle"); q.h.loosen().aim = w.player; q.h.flex.active = true; q.h.flex.feet = false
-	at_door = {b = b, ped = q, hall = hall}; Au.play("door", 1.1); w.player.h.flex.aim = q; await _t(.45); q.h.flex.act("nod")
+	at_door = {b = b, ped = q, hall = hall}; Au.play("unlock"); Au.play("dooropen", 1.0, -2); w.player.h.flex.aim = q; await _t(.45); q.h.flex.act("nod")
 func _shut() -> void:
 	if at_door.is_empty(): return
 	var d := at_door; at_door = {}; if is_instance_valid(d.hall): d.hall.queue_free(); Au.play("door", .95)
@@ -196,14 +196,14 @@ func window(b: Dictionary) -> void:
 	match it[i].a:
 		"in": await enter(b, "window")
 		"try":
-			_mark(b, "tr"); w.player.h.play("push", .8); Au.play("slide" if k.unlocked else "wood", 1.0, -4); await _t(.7); w.player.h.play("idle")
+			_mark(b, "tr"); w.player.h.play("push", .8); Au.play("slide" if k.unlocked else "jiggle", 1.0, -4); await _t(.7); w.player.h.play("idle")
 			if k.unlocked: _ease(b, 14.0); UI.toast("It gives. Of course it does.", UI.ACID); G.add_xp("burglary", 14); await window(b)
 			else: UI.toast("Locked.", UI.MUTE)
 		"jemmy":
 			if not _able(b): return
 			var sc := await Mini.play("lock", {rounds = 2, zone = .15 + G.lvl("burglary") * .002 + Perk.p("bg_pins", .03), title = "Jemmy the window"})
-			if sc < .55: Au.play("wood", .8); G.add_xp("burglary", 10); UI.toast("It shrieks like a gull. Somebody heard that.", UI.CORAL); w.crime("Attempted burglary", 1.0, 26); return
-			Au.play("slide", .9, -4); k.unlocked = true; _ease(b, 10.0, .3); await _t(.3); await enter(b, "window")
+			if sc < .55: Au.play("pickpin", .9); G.add_xp("burglary", 10); UI.toast("It shrieks like a gull. Somebody heard that.", UI.CORAL); w.crime("Attempted burglary", 1.0, 26); return
+			Au.play("unlock", .9, -2); Au.play("slide", .9, -5); k.unlocked = true; _ease(b, 10.0, .3); await _t(.3); await enter(b, "window")
 		"smash": if not _able(b): return
 		"bell": await _kill(b)
 		"peer": w.player.h.flex.act("peek"); await _t(1.6); var s := state(b); G.s.flags["seen%d" % b.id] = int(G.s.day); G.add_xp("stealth", 8); UI.toast(("Somebody's asleep in there." if s.asleep else "Somebody's in. They nearly saw you.") if s.home else "Nobody home. Nice telly.", UI.CORAL if s.home else UI.ACID); if s.home and not s.asleep and randf() < .18: w.crime("Trespass", .6, 14)
@@ -226,7 +226,7 @@ func backdoor(b: Dictionary) -> void:
 	match it[i].a:
 		"try":
 			if key: await enter(b, "backkey"); return
-			w.player.h.play("use"); Au.play("wood", 1.2, -6); await _t(.6)
+			w.player.h.play("use"); Au.play("jiggle", 1.0, -3); await _t(.6)
 			if hash(int(b.id) * 17 + int(G.s.day)) % 100 < 14: UI.toast("It's open. It's actually open.", UI.ACID); await enter(b, "back")
 			else: UI.toast("Locked. Worth a try.", UI.MUTE)
 		"pick":

@@ -216,7 +216,7 @@ static func desk() -> void:
 		var n := int(G.s.get("tix", 0)); if not said and UI.auto.is_empty(): said = true; await UI.talk("BEV", [["Tickets on the glass, love, where I can see them." if n > 0 else "No tickets, no teddies. It's not personal.", "%d. Don't spend them all on the bear." % n if n >= 320 else ("%d. That's a start." % n if n > 0 else "You can look, though. Looking's free.")][G.s.day % 2]], bev)
 		var it := []; for p in PRIZE: it.append({t = (p[1] as String).to_upper(), sub = "Somebody would like that" if (p[0] as String).ends_with("_toy") else "", right = "%d TICKETS" % p[2], off = n < p[2]})
 		var i := await UI.menu("Prize desk", it, {sub = "You have %d ticket%s" % [n, "" if n == 1 else "s"], hue = UI.CORAL}); if i < 0 or i >= PRIZE.size() or n < PRIZE[i][2]: return
-		var k: String = PRIZE[i][0]; G.s.tix = n - int(PRIZE[i][2]); Au.play("cash")
+		var k: String = PRIZE[i][0]; G.s.tix = n - int(PRIZE[i][2]); Au.play("paper"); Au.play("good", 1.0, -3)
 		if k == "cards": await Album.unwrap(Cards.pack())
 		elif k.ends_with("_toy"): var g: Dictionary = G.s.get("gifts", {}); g[k] = int(g.get(k, 0)) + 1; G.s.gifts = g; UI.toast("%s is yours. Somebody would like that." % PRIZE[i][1], UI.TEAL)
 		else: Goods.take(k, 1); UI.toast("%s. All yours." % PRIZE[i][1], UI.TEAL)

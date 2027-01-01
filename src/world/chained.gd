@@ -77,7 +77,7 @@ func take(how: String, q: Bike) -> void:
 		"bikeback": _swap(d); return
 		"bikecut", "bikepick":
 			var cut := how == "bikecut"; p.h.flex.feet = true; p.h.play("browse"); var hard: int = d.lock; var sc := await Mini.play("lift" if cut else "lock", {rounds = (2 if hard == 1 else 4) if cut else (2 if hard == 1 else 3), zone = (.20 if cut else .14) + G.lvl("burglary") * .003, title = "Through the lock" if cut else "Pick the lock", sub = "Tap in the zone to squeeze" if cut else "Tap in the zone"}); p.h.play("idle")
-			if cut: Au.play("crash", 2.2, -10)
+			if cut: Au.play("clang", 1.1, 0)
 			w.crime("Bike theft", 1.0, 24.0 if cut else 13.0)
 			if sc < .5: UI.toast("The lock's still winning.", UI.MUTE); return
 	if d.lock == 0: w.crime("Bike theft", 1.0, 15.0)

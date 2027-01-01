@@ -389,7 +389,7 @@ static func _members(w: World) -> void:
 	var l: int = G.lvl("gambling"); var had: bool = int(G.s.flags.get("mer_day", -1)) == int(G.s.day)
 	var i := await UI.menu("Members' desk", [{t = "TODAY'S FREE CARD", sub = "Turn one over. It's always worth something" if not had else "You've had today's. Back tomorrow", off = had, col = UI.ACID}, {t = "THE HIGH ROOM", sub = "It's yours whenever you like. Chips from £25 to £1,000" if member() else "Gambling level %d of 25, or a word from Vinny" % l}, {t = "THE BLACK ROOM", sub = "Ask at the far end of the high room, with £5,000 on you"}], {hue = Color("c8a040"), sub = "\"Good evening. Welcome to the Meridian.\"" if G.h() >= 17.0 else "\"Good to see you. Welcome to the Meridian.\""})
 	if i == 0:
-		G.s.flags.mer_day = int(G.s.day); var v: float = [2.0, 2.0, 5.0, 5.0, 5.0, 10.0, 10.0, 20.0, 50.0, 200.0].pick_random() * (2.0 if member() else 1.0); Au.play("flip"); G.s.cash += v; await UI.splash(G.gbp(v), "On the house. They'll have it back by nine", Color("c8a040"), 1.5)
+		G.s.flags.mer_day = int(G.s.day); var v: float = [2.0, 2.0, 5.0, 5.0, 5.0, 10.0, 10.0, 20.0, 50.0, 200.0].pick_random() * (2.0 if member() else 1.0); Au.play("coin"); G.s.cash += v; await UI.splash(G.gbp(v), "On the house. They'll have it back by nine", Color("c8a040"), 1.5)
 	elif i == 1 and not member(): UI.toast("Play a bit. They notice.", UI.MUTE)
 const TICKET := 50.0
 static func _raffle(w: World) -> void: ## a car on a plinth, drawn every Sunday night

@@ -147,7 +147,7 @@ static func _use(q: Dictionary) -> String:
 func _deal(S: Dictionary, q: Dictionary, late: bool) -> void:
 	if S.who[3] == "food": # nobody haggles with the tea tent
 		if not G.pay_street(q.ask): return
-		G.s.needs.hunger = minf(100.0, G.s.needs.hunger + float((q.get_ as String).get_slice(":", 1))); G.s.needs.energy = minf(100.0, G.s.needs.energy + 5.0); G.s.needs.social = minf(100.0, G.s.needs.social + 3.0); Au.play("till"); snack = q.m; return
+		G.s.needs.hunger = minf(100.0, G.s.needs.hunger + float((q.get_ as String).get_slice(":", 1))); G.s.needs.energy = minf(100.0, G.s.needs.energy + 5.0); G.s.needs.social = minf(100.0, G.s.needs.social + 3.0); Au.play("coin"); snack = q.m; return
 	var p := ask(q, late); var nm: String = S.who[0]; var lo := maxf(.5, snappedf(p * .75, .5)); var cheek := maxf(.5, snappedf(p * .5, .5)); if int(q.tries) >= 2: UI.toast("\"%s. That's the price now.\"" % said(p), UI.MUTE)
 	var ch := ["%s. Done." % said(p)]; if int(q.tries) < 2 and p > 1.0: ch += ["Would you take %s?" % said(lo), "%s, and I'll take it off your hands." % said(cheek)]
 	ch.append("I'll leave it."); var j := await UI.talk(nm, [S.who[4][1], "%s? %s to you." % [q.t, said(p)]], {col = UI.TEAL, choices = ch}); if j < 0 or j == ch.size() - 1: return
@@ -228,7 +228,7 @@ func _bargain(h: Human, b: Array, q: Dictionary) -> float:
 	if a <= top: got = a; await UI.talk(b[0], [["Go on, then.", "Done. Got a bag?", "Lovely. Don't tell my wife."].pick_random()], {mood = .8})
 	else:
 		var bid := maxf(.5, snappedf(minf(top, a * .8), .5)); var j := await UI.talk(b[0], ["Hmm. %s. I've got it here in my hand." % said(bid)], {choices = ["%s. Fine." % said(bid), "No. It's worth more than that."], mood = .3}); if j == 0: got = bid
-	if got > 0.0: G.earn(got); G.add_xp("charisma", 10); Au.play("cash")
+	if got > 0.0: G.earn(got); G.add_xp("charisma", 10); Au.play("notes")
 	if UI.auto.is_empty(): w.look_away()
 	return got
 func _that_is_mine(h: Human, q: Dictionary, out: Array) -> bool: ## the trouble with selling it eight streets from where you got it. True = pack up

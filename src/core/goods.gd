@@ -66,4 +66,4 @@ static func opened() -> void:
 	G.s.loot.phone = int(G.s.loot.phone) - 1; _tidy("phone"); var d := age("phone"); G.s.loot.phone_u = int(G.s.loot.get("phone_u", 0)) + 1; var q: Dictionary = G.s.get("loot_day", {}); q.phone_u = int(G.s.day) - d; G.s.loot_day = q
 static func keep() -> void: ## one for himself, if he's still on the brick
 	if int(G.s.phone) > 0 or int(G.s.loot.get("phone_u", 0)) <= 0: return
-	if await UI.yes("Keep this one?", "It's a proper smartphone with a cracked corner. Better than the brick.", "KEEP IT", "SELL IT LATER"): G.s.loot.phone_u -= 1; _tidy("phone_u"); G.s.phone = 1; G.s.crack = 1; G.s.crack_at = randi() % 1000; Au.play("good"); UI.toast("New phone. Somebody else's wallpaper.", UI.TEAL)
+	if await UI.yes("Keep this one?", "It's a proper smartphone with a cracked corner. Better than the brick.", "KEEP IT", "SELL IT LATER"): G.s.loot.phone_u -= 1; _tidy("phone_u"); G.s.phone = 1; G.s.crack = 1; G.s.crack_at = randi() % 1000; Au.play("cloth"); Au.play("good", 1.0, -4); UI.toast("New phone. Somebody else's wallpaper.", UI.TEAL)

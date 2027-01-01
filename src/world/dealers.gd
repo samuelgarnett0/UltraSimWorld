@@ -102,7 +102,7 @@ static func inspect(s: Dictionary) -> void:
 static func argue(s: Dictionary, L: Array) -> void:
 	var n := note(s); n.argued = int(G.s.day); var pts: int = n.found.size(); var i := await UI.talk(L[1], [["Go on, then. Everyone does.", "I've got a mortgage, a boat and a daughter at drama school. Be gentle.", "The price is the price. Within reason. Try me."][int(G.s.day + s.age) % 3]], {choices = ["Point at what's wrong with it" if pts else "Say you've seen one cheaper", "Be nice about it", "Go quiet and look at the clock"]})
 	var k: float = .22 + G.lvl("charisma") * .010 + [.14 * pts + (.0 if pts else -.05), .10, .06 + G.lvl("business") * .008][maxi(0, i)]; G.add_xp("charisma", 22)
-	if randf() < k: var cut: float = randf_range(.04, .09) + .02 * pts; n.off = minf(.28, float(n.off) + cut); Au.play("cash"); await UI.talk(L[1], ["Fine. Fine! %d per cent, and you never tell anyone it was me." % roundi(cut * 100)])
+	if randf() < k: var cut: float = randf_range(.04, .09) + .02 * pts; n.off = minf(.28, float(n.off) + cut); Au.play("ok"); await UI.talk(L[1], ["Fine. Fine! %d per cent, and you never tell anyone it was me." % roundi(cut * 100)])
 	else: await UI.talk(L[1], [["No. But I enjoyed that.", "I'd be robbing myself, and I've done that before.", "You were nearly there. You blinked."][randi() % 3]])
 static func take(w: World, s: Dictionary, now: float, per: float, weeks: int) -> bool:
 	var old: Dictionary = G.s.car; var back := 0.0
@@ -122,14 +122,14 @@ static func own(w: World, s: Dictionary) -> void:
 static func sell(w: World, k: String) -> void:
 	var v := snappedf(worth(G.s.car) * (1.0 if k != "banger" else .9), 5.0); if not await UI.yes("Sell your %s?" % Car.T[G.s.car.type][-1], "%s offers %s. Cash, now." % [str(LOT[k][1]).capitalize(), G.gbp(v)], "SELL IT", "KEEP IT"): return
 	if not G.s.get("hp_car", {}).is_empty(): UI.toast("Not while there's finance on it.", UI.CORAL); return
-	G.earn(v, false, true); G.s.car = {}; next(w); G.add_xp("business", 20); Au.play("cash")
+	G.earn(v, false, true); G.s.car = {}; next(w); G.add_xp("business", 20); Au.play("notes")
 static func next(w: World) -> void: ## the next one out of the lock-up, if there is one
 	var g: Array = G.s.get("garage", []); if G.s.car.is_empty() and not g.is_empty(): G.s.car = g.pop_front(); UI.toast("The %s is out of the lock-up." % Car.T[G.s.car.type][-1], UI.TEAL)
 	w.refresh_car()
 static func swap(w: World) -> void:
 	var g: Array = G.s.get("garage", []); if g.is_empty(): return
 	var i := await UI.menu("The lock-up", g.map(func(c): return {t = str(Car.T[c.type][-1]).to_upper(), sub = "%d years old" % int(c.get("age", 5)), col = Color(c.col)}), {sub = "Which one comes out?"}); if i < 0: return
-	var c: Dictionary = g[i]; g[i] = G.s.car; G.s.car = c; var p := w.my_car.global_transform; w.refresh_car(); w.my_car.global_transform = p; Au.play("good")
+	var c: Dictionary = g[i]; g[i] = G.s.car; G.s.car = c; var p := w.my_car.global_transform; w.refresh_car(); w.my_car.global_transform = p; Au.play("keys", .7); Au.play("good", 1.0, -3)
 
 # ------------------------------------------------------------ what a tired car does to you
 static func faulty(f: String) -> bool: return not G.s.car.is_empty() and f in G.s.car.get("faults", [])

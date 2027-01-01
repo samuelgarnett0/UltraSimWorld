@@ -14,7 +14,7 @@ static func masked() -> bool: return bool(G.s.flags.get("masked", false)) and G.
 ## Bandana up, or down. Coming down out of everybody's sight, half of what they are looking for goes with it.
 func mask() -> void:
 	var on := not masked(); if on and not G.s.inv.has("balaclava"): return
-	busy = maxf(busy, .75); h.flex.act("cover", 1.0); Au.play("whoosh", 1.7, -12); await get_tree().create_timer(.42).timeout; if not is_inside_tree(): return
+	busy = maxf(busy, .75); h.flex.act("cover", 1.0); Au.play("cloth", 1.1, -2); await get_tree().create_timer(.42).timeout; if not is_inside_tree(): return
 	G.s.flags.masked = on; if h is Hero: (h as Hero).mask(on)
 	if on or G.stars() == 0: return
 	if w.police_near() or w.reports.any(func(q): return q.by != null): UI.toast("They watched you take it off.", UI.CORAL)
@@ -126,7 +126,7 @@ func _launch(up: float) -> void:
 func climb(c: Dictionary) -> void:
 	var n: Vector3 = c.n; var D := absf((c.over - c.wall).dot(n)); var fy: float = c.get("y", global_position.y); var m := Act.hop(c.top, c.over.y - fy, D); over = c.duplicate(); over.m = m; over.t = 0.0; over.tall = c.top > 1.15; over.dur = m.len; over.o = Vector3(c.wall.x, fy, c.wall.z); over.yaw = rotation.y
 	var b := Basis(Vector3.UP, atan2(n.x, n.z)); over.b = b; over.d = global_position - (over.o + b * (m.root[0] as Vector3)) # where we really are when it starts, eased away in the first strides
-	velocity = Vector3.ZERO; vy = 0.0; h.flex.stop(); h.flex.feet = false; h.once("over", m.anim); G.s.stam = maxf(0, G.s.stam - (14 if over.tall else 6)); G.add_xp("fitness", 6 if over.tall else 2); Au.play("step", .8, -4); collision_mask = 0
+	velocity = Vector3.ZERO; vy = 0.0; h.flex.stop(); h.flex.feet = false; h.once("over", m.anim); G.s.stam = maxf(0, G.s.stam - (14 if over.tall else 6)); G.add_xp("fitness", 6 if over.tall else 2); Au.play("thud", 1.2, -4); collision_mask = 0
 func letgo() -> void: # whatever moved him, he's no longer on the wall
 	if over.is_empty(): return
 	over = {}; collision_mask = 3; h.flex.feet = true
@@ -192,9 +192,9 @@ func _touch(_dt: float, pre: Vector3, sp: float) -> void:
 				if h is Hero: (h as Hero).wince(.7)
 				get_tree().create_timer(.75).timeout.connect(func(): if is_instance_valid(self) and velocity.length() < 1.0: h.flex.act(["dust", "roll", "clutch"].pick_random()))
 		elif imp > 1.3 and ang < 70.0: # at an angle: that shoulder takes it and we slide off along the wall
-			var tg := (pre + n * imp).normalized(); bump_t = .7; f.act("barge_r" if r else "barge_l", clampf(imp / 3.0, .5, 1.0)); f.shove((n * .85 + tg * .3).normalized(), clampf(imp * .32, .6, 1.4)); velocity = tg * fast * .55 + Vector3(0, velocity.y, 0); Au.play("step", .6, thud)
+			var tg := (pre + n * imp).normalized(); bump_t = .7; f.act("barge_r" if r else "barge_l", clampf(imp / 3.0, .5, 1.0)); f.shove((n * .85 + tg * .3).normalized(), clampf(imp * .32, .6, 1.4)); velocity = tg * fast * .55 + Vector3(0, velocity.y, 0); Au.play("thud", 1.3, thud)
 		elif imp > .3 and fast > 2.6: # brushing past
-			bump_t = .6; f.act("graze_r" if r else "graze_l"); f.shove(n, .35); Au.play("step", .75, -5)
+			bump_t = .6; f.act("graze_r" if r else "graze_l"); f.shove(n, .35); Au.play("cloth", .9, -5)
 		if c and imp > 1.0: c.rock(-n, imp)
 	if w.inside: return
 	for q: Ped in w.peds + w.cops + [w.dazza]:
@@ -206,7 +206,7 @@ func _touch(_dt: float, pre: Vector3, sp: float) -> void:
 			var dir := to / d; var into := pre.dot(dir)
 			if into > .9 and into < 3.6 and q.bump_t <= 0.0 and q.state != "fight": _brush(q, dir, into, fw)
 			elif into > .9 and q.bump_t <= 0.0 and q.state != "fight":
-				var lat := global_basis.x.dot(dir); var ahead := fw.dot(dir); q.bumped(dir, into, self); Au.play("step", .6, 2.0)
+				var lat := global_basis.x.dot(dir); var ahead := fw.dot(dir); q.bumped(dir, into, self); Au.play("thud", 1.15, -4.0)
 				if ahead > .80: # face to face
 					f.shove(-dir, clampf(into * .30, .4, 1.5)); f.act("fend_r" if lat > 0 else "fend_l", clampf(into / 4.0, .35, .8))
 					if into > 2.2: f.stagger(-dir if into < 4.4 else dir, .20 if into < 4.4 else .55, .36 if into < 4.4 else .55); busy = maxf(busy, .26 if into < 4.4 else .44)
@@ -219,7 +219,7 @@ func _touch(_dt: float, pre: Vector3, sp: float) -> void:
 ## Walking past somebody a bit close: shoulders turn, both carry on.
 func _brush(q: Ped, dir: Vector3, k: float, fw: Vector3) -> void:
 	var r := global_basis.x.dot(dir) > 0.0; h.flex.act("graze_r" if r else "graze_l", .8); q.brushed(dir, k, self); var sd := dir.cross(Vector3.UP); if sd.dot(fw) < 0.0: sd = -sd
-	velocity = velocity.lerp(sd * velocity.length(), .35); Au.play("step", .7, -8)
+	velocity = velocity.lerp(sd * velocity.length(), .35); Au.play("cloth", .9, -8)
 ## Ran flat into somebody: both of them go over.
 func _over_he_goes(dir: Vector3, k: float, square: bool) -> void:
 	Au.play("hit", .8, -4); w.kick(.12); if not square: h.flex.act("stumble", 1.0); return

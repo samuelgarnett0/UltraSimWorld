@@ -10,3 +10,12 @@ Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0):
 Rain (CC0, opengameart.org): "rain-gutter-loop", "amb-rain-loop-1", "amb-rain-loop-2", "rain-loopable", "rain-on-window-loop" and "Rainy" by Ove Melaa, layered and joined with tools/audio/rain.py
 
 Town and city music: "Promenade at Noon", "Saltwater Promenade", "Plaza at High Noon" and "Streetlight Pivot"; casino music: "Sunday at the Grand"; shop music: "Aisle Four Drift"; restaurant music: "Evening at the Quay"; arcade music: "Midnight Cabinet"; library music: "Between the Stacks"; music in Towerline: "Broken Barricade"; at home and in hotel rooms: "Blueprints at Midnight"; driving in the country: "Midday Promenade"; main menu: "Subway Exit Three"; on a date: "Midnight Boulevard"; in the gym: "The Final Pursuit"; in the nightclub: "Velvet After Midnight"; breaking in: "The Locksmith's Waltz"; caught breaking in: "Sudden Evasion"; all supplied by the game's owner.
+
+SOUND EFFECTS (all CC0, from opengameart.org; cut, levelled and mixed by tools/real_audio.py)
+54 Casino Sound Effects; Interface Sounds - Kenney (kenney.nl)
+100 CC0 SFX; 100 CC0 SFX #2; 100 CC0 Metal and Wood SFX - rubberduck
+202 More Sound Effects - OwlishMedia
+Door Lock Sounds; General Household Sounds; Workshop Sounds; 37 Hits/Punches; Walking on Snow and Gravel; Footsteps (leather, cloth, metal)
+Impact - qubodup
+Footsteps, sand and stone - Fantozzi
+Everything else (fruit machines, roulette ball, scratch cards, eating, whistles, crowd and so on) was made for this game.

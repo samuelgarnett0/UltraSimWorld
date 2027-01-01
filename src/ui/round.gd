@@ -56,7 +56,7 @@ func _look(i: int) -> void:
 	at = i
 	for k in things.size(): if things[k].kind == "bottle": things[k].n.global_position = things[k].home + (Vector3(0, 0, .045) if k == i else Vector3.ZERO) # the one he means comes to the front
 	if i < 0: var c := (bar + shelf) * .5; w.cam_over = [Transform3D(Basis(), Vector3(bar.x + .25, World.IN.y + 1.72, bar.z + 1.42)).looking_at(Vector3(c.x + .15, World.IN.y + 1.13, shelf.z)), 52.0]
-	else: var t: Dictionary = things[i]; var m: Vector3 = t.mid; var far := .62 if t.kind == "pump" else .80; w.cam_over = [Transform3D(Basis(), m + Vector3(.10, .10, far)).looking_at(m + Vector3(.10, -.10 if t.kind == "pump" else -.05, 0)), 34.0]; Au.play("whoosh", 1.3, -10)
+	else: var t: Dictionary = things[i]; var m: Vector3 = t.mid; var far := .62 if t.kind == "pump" else .80; w.cam_over = [Transform3D(Basis(), m + Vector3(.10, .10, far)).looking_at(m + Vector3(.10, -.10 if t.kind == "pump" else -.05, 0)), 34.0]; Au.play("clink", .9, -4)
 	_place()
 func _money(full: bool) -> float: var q: Array = things[at].q; return snappedf(float(q[3] if full else q[2]) * (1.25 if w.in_key == "club" else 1.0), .1)
 func _place() -> void:
@@ -103,10 +103,10 @@ func _order(full: bool) -> void:
 		var lv := maxf(.001, k * top); fill.scale.y = lv; head.visible = pump and k > .08; head.position.y = .007 + lv; head.scale.y = .35 + k * (1.0 if q[1] != "Dry cider" else .1)
 		jet.visible = on; if on: jet.global_position = lip; jet.scale = Vector3(1, maxf(.01, lip.y - (spot.y + .007 + lv)), 1)
 		if e0 < .7 and e >= .7: Au.play("slide", 1.5, -12)
-		if ice and e0 < .45 and e >= .45: Au.play("glass", 1.5, -12)
+		if ice and e0 < .45 and e >= .45: Au.play("clink", 1.2, -3)
 		await get_tree().process_frame
 	if not is_inside_tree(): return
-	n.global_position = t.home; n.rotation = Vector3.ZERO; jet.queue_free(); g.queue_free(); Au.play("glass", 1.1, -8); bought += 1
+	n.global_position = t.home; n.rotation = Vector3.ZERO; jet.queue_free(); g.queue_free(); Au.play("clink", 1.0, 0); bought += 1
 	var alc := float(q[7]) * (1.0 if full else .5) * (1.0 if pump else 1.1); G.s.units = float(G.s.get("units", 0.0)) + alc * 2.0
 	w.acts.trade.have({h = 4 if big else 1, so = 9 if alc > 0 else 5, e = -4 if alc > 0 else 3}, q[0], q[8])
 	visible = false; w.player.visible = was_vis; w.cam_over = null; await w.acts.trade.eat(q[8], q[0], 12); if not is_inside_tree(): return

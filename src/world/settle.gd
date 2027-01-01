@@ -101,7 +101,7 @@ static func change(w: World, to_bed: bool) -> void:
 		_wore = Outfit.on()
 	elif _wore == "" or Outfit.on() != "pjs": return
 	var k := "pjs" if to_bed else (_wore if not Outfit.damp(_wore) else "own"); var l := CanvasLayer.new(); l.layer = 40; var r := ColorRect.new(); r.color = Color(.05, .06, .11, 0.0); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; l.add_child(r); w.add_child(l)
-	await CarDoor.over(w, .20, func(g): r.color.a = g); Au.play("whoosh", .8, -14); Outfit.put(k); _wore = "" if not to_bed else _wore
+	await CarDoor.over(w, .20, func(g): r.color.a = g); Au.play("cloth", .9, -3); Outfit.put(k); _wore = "" if not to_bed else _wore
 	if to_bed: _bag(w.player, false)
 	await CarDoor.over(w, .12, func(_g): pass); await CarDoor.over(w, .26, func(g): r.color.a = 1.0 - g); l.queue_free()
 static func into(w: World, o: Dictionary, right: bool) -> void:
@@ -115,9 +115,9 @@ static func _follow(w: World, o: Dictionary, t: float) -> void:
 	var hip := a.bed * Vector3(float(c.hx) * a.sd, 0, c.hz); hip.y = lerpf(World.IN.y, float(o.seat.y), up); p.global_position = hip; p.rotation.y = a.bed.basis.get_euler().y + deg_to_rad(float(c.yaw)) * a.sd
 	if up > .5 and p.h.cur != "sleep": p.h.cur = "sleep"; p.h.ap.play(p.h._clip("sleep"), .5)
 	elif up < .4 and p.h.cur == "sleep" and int(o.did) > 3: p.h.play("idle")
-	if int(o.did) == 0 and float(c.q) < .8 and float(o.k0) > .5: o.did = 1; Au.play("whoosh", .6, -13)
+	if int(o.did) == 0 and float(c.q) < .8 and float(o.k0) > .5: o.did = 1; Au.play("cloth", .7, -1)
 	if int(o.did) < 2 and a.off > 0.0 and t > a.off: o.did = 2; shoes(w, o, true)
-	if int(o.did) in [0, 1, 2] and up > .15 and t > 1.5: o.did = 3; Au.play("whoosh", .55, -12)
+	if int(o.did) in [0, 1, 2] and up > .15 and t > 1.5: o.did = 3; Au.play("cloth", .65, -1)
 static func shoes(w: World, o: Dictionary, off: bool) -> void: ## off, and left by the bed where he will find them
 	var h: Hero = w.player.h as Hero; if h == null: return
 	if off:

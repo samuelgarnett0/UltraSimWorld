@@ -47,7 +47,7 @@ func _haul(dx: float, at: float) -> void:
 	pull = clampf(dx / 190.0, -1.0, 1.0)
 	if absf(pull) < 1.0 or int(signf(pull)) == side: return
 	side = int(signf(pull)); hauls += 1; x0 = at; glow = 1.0; Au.play("wood", .55 + hauls * .08); Input.vibrate_handheld(25)
-	if hauls >= 4 + hard: mode = "wires"; held = false; pull = 0.0; Au.play("crash", 1.6, -12); _say("THE LOCK'S GONE")
+	if hauls >= 4 + hard: mode = "wires"; held = false; pull = 0.0; Au.play("clunk"); _say("THE LOCK'S GONE")
 func _let_go() -> void:
 	var d := absf(rev - band)
 	if d < zone * .5:
@@ -62,7 +62,7 @@ func _finish(ok: bool) -> void:
 	over = true; held = false; if ok: G.s.flags.wired = int(G.s.flags.get("wired", 0)) + 1; Au.play("good", .8)
 	var tw := create_tween(); tw.tween_interval(.75 if ok else .35); tw.tween_callback(func(): done.emit(ok)); if ok: rev = 1.0
 func _spark(n: int) -> void:
-	flash = 1.0; Au.play("tick", 1.9, -4); for i in n: bits.append([Vector2.ZERO, Vector2.from_angle(R.randf() * TAU) * R.randf_range(90, 330), R.randf_range(.12, .34)])
+	flash = 1.0; Au.play("snip"); for i in n: bits.append([Vector2.ZERO, Vector2.from_angle(R.randf() * TAU) * R.randf_range(90, 330), R.randf_range(.12, .34)])
 func _process(d: float) -> void:
 	t += d; said_t -= d; flash = maxf(0.0, flash - d * 7.0); glow = maxf(0.0, glow - d * 3.0)
 	if held and mode == "wires":

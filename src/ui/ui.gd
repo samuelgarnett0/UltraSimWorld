@@ -392,7 +392,7 @@ class Passing extends Control:
 		draw_set_transform(Vector2.ZERO); var hh := int(fmod(m, 1440.0) / 60); var mm := int(fmod(m, 60.0)); UI.ransom(self, "%02d:%02d" % [hh, mm], Vector2(c.x - 118, s.y - 74), 84, 2, [UI.PAPER, UI.INK, UI.TEAL]); draw_string(UI.F_HAND, Vector2(UI.margin() + 10, 80), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 40, UI.ACID)
 
 func pass_time(txt: String, mins: float, rest := {}) -> void:
-	var p := Passing.new(); p.txt = txt; p.a = G.s.min; p.b = G.s.min + mins; p.day = G.s.day; p.dur = clampf(.9 + mins / 500.0, 1.0, 2.2) if auto.is_empty() else .05; p.set_meta("film", true); _open(p); Au.play("time"); await get_tree().create_timer(p.dur + .25).timeout
+	var p := Passing.new(); p.txt = txt; p.a = G.s.min; p.b = G.s.min + mins; p.day = G.s.day; p.dur = clampf(.9 + mins / 500.0, 1.0, 2.2) if auto.is_empty() else .05; p.set_meta("film", true); _open(p); Au.play("time"); Au.during(txt, p.dur); await get_tree().create_timer(p.dur + .25).timeout
 	var reps := []
 	var cb := func(r): reps.append(r)
 	G.day_started.connect(cb); G.advance(mins, false, rest); G.day_started.disconnect(cb)

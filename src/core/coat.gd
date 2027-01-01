@@ -41,7 +41,7 @@ static func _home() -> bool: var w: World = G.world; return w != null and w.insi
 static func _can() -> bool: return true # always to hand: in the bag, or rolled up under his arm
 static func swap(w: World) -> void:
 	var l: Dictionary = G.s.look; var was := on()
-	w.player.h.flex.act("shrug", 1.0); Au.play("whoosh", .8, -9)
+	w.player.h.flex.act("shrug", 1.0); Au.play("cloth", .85, 0)
 	if not kitted(l): l.bare = was
 	elif was: l.erase("over")
 	else: l.over = int(Outfit.kit().own.get("jacket", 0))
@@ -49,7 +49,7 @@ static func swap(w: World) -> void:
 	_dress(w); UI.toast(("Coat off, and in your bag" if _own_bag() != 1 else "Coat off") if was else "Coat on", UI.TEAL); _shook(w)
 static func flip(w: World) -> void:
 	if not on(): return
-	G.s.look.hood = not hood(); Au.play("whoosh", 1.3, -10); w.player.h.flex.act("roll", .9); _dress(w); _shook(w)
+	G.s.look.hood = not hood(); Au.play("cloth", 1.2, -1); w.player.h.flex.act("roll", .9); _dress(w); _shook(w)
 static func _dress(w: World) -> void: if w and w.player: w.player.dress()
 # ---- what the police have to go on
 static var wore := "" # what he had on when they last had a proper look at him

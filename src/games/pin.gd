@@ -77,13 +77,13 @@ func tick(d: float) -> void:
 	if on: # the plunger
 		var l := balls.filter(in_lane); var pull := pulling >= 0 or Input.is_action_pressed("ui_down"); if not l.is_empty() and l[0].v.length() < .05 and l[0].p.y < .05:
 			if pull: plunge = minf(1.0, plunge + d * .95)
-			elif plunge > .05: l[0].v.y = 1.05 + plunge * 1.25 + R.randf_range(-.02, .02); plunge = 0.0; Au.play("whoosh", 1.2, -6); if save_ < -5.0: save_ = 13.0
+			elif plunge > .05: l[0].v.y = 1.05 + plunge * 1.25 + R.randf_range(-.02, .02); plunge = 0.0; Au.play("spring", .8, 0); if save_ < -5.0: save_ = 13.0
 		elif not pull: plunge = 0.0
 	lever.position.z = .02 + plunge * .06
 	var S := 8; var h := minf(d, .034) / S; for i in S:
 		for f in fl: var to: float = 1.0 if f.on else 0.0; var was: float = f.a; f.a = move_toward(f.a, to, h * (17.0 if to > .5 else 9.0)); f.w = (f.a - was) / maxf(h, .00001) * 1.02
 		if on: for b_ in balls: _move(b_, h)
-	for f in fl: if f.on and flick[f.s] == 0.0: Au.play("knock", 1.7, -10)
+	for f in fl: if f.on and flick[f.s] == 0.0: Au.play("clunk", 1.5, -8)
 	for f in fl: flick[f.s] = 1.0 if f.on else 0.0; f.n.rotation.y = _ang(f)
 	for q in bumps: q.t = maxf(0.0, q.t - d * 5.0); q.n.position.y = -.007 * q.t; (q.g.material_override as StandardMaterial3D).albedo_color = Color(tb.hue[1]).lerp(Color.WHITE, q.t); q.g.scale = Vector3.ONE * (1.0 + q.t * .7)
 	for q in slings: q.t = maxf(0.0, q.t - d * 6.0); (q.g.material_override as StandardMaterial3D).albedo_color = Color(tb.hue[1]).darkened(.4 - q.t * .4)
@@ -123,11 +123,11 @@ func _move(b_: Dictionary, h: float) -> void:
 		var v: float = _seg(b_, s.a, s.b, .0085, .3)
 		if v > .25:
 			var n: Vector2 = (s.b - s.a).orthogonal().normalized(); if n.dot(b_.p - s.a) < 0.0: n = -n
-			b_.v += n * 1.0; s.t = 1.0; pts(50); Au.play("knock", 1.4, -6)
-	for q in bumps: var n: Vector2 = b_.p - q.p; var l := n.length(); if l < BR + .031 and l > .0001: n /= l; b_.p = q.p + n * (BR + .031); _hit(b_, n, .4); b_.v += n * 1.05; q.t = 1.0; pts(100 if not multi else 300, q.p); Au.play("hit", 1.7, -8)
+			b_.v += n * 1.0; s.t = 1.0; pts(50); Au.play("spring", 1.4, -6)
+	for q in bumps: var n: Vector2 = b_.p - q.p; var l := n.length(); if l < BR + .031 and l > .0001: n /= l; b_.p = q.p + n * (BR + .031); _hit(b_, n, .4); b_.v += n * 1.05; q.t = 1.0; pts(100 if not multi else 300, q.p); Au.play("ding", 1.3, -8)
 	for q in drops:
 		if q.down: continue
-		var e := Vector2(.025, 0) if q.up else Vector2(0, .019); var v: float = _seg(b_, q.p - e, q.p + e, .004, .35); if v > .10: q.down = true; pts(500, q.p); Au.play("wood", 1.3); if drops.all(func(z): return z.down): _bank()
+		var e := Vector2(.025, 0) if q.up else Vector2(0, .019); var v: float = _seg(b_, q.p - e, q.p + e, .004, .35); if v > .10: q.down = true; pts(500, q.p); Au.play("clank", 1.3); if drops.all(func(z): return z.down): _bank()
 	for q in lanes: if not q.on and (b_.p as Vector2).distance_to(q.p) < .026: q.on = true; pts(250, q.p); Au.play("chime", 1.2); if lanes.all(func(z): return z.on): mult = mini(6, mult + 1); shout("BONUS x%d" % mult); Au.play("level", 1.2); for z in lanes: z.on = false
 	if absf(b_.p.x - spin.p.x) < .024 and (p.y - spin.p.y) * (p.y - b_.v.y * h - spin.p.y) <= 0.0: spin.v = clampf(b_.v.y * 26.0, -60, 60)
 	for f in fl:
@@ -146,7 +146,7 @@ func _caught(q: Dictionary) -> void:
 	else: pts(1000 + 250 * (R.randi() % 8), q.p)
 func _pit(q: Dictionary, d: float) -> void:
 	if q.b.is_empty(): q.t = maxf(-1.0, q.t - d); return
-	q.t -= d; if q.t <= 0.0: q.b.held = false; q.b.v = Vector2(-signf(q.p.x - CX) * R.randf_range(.5, .9), R.randf_range(-.5, -.1)); q.b = {}; q.t = .5; Au.play("knock", .8)
+	q.t -= d; if q.t <= 0.0: q.b.held = false; q.b.v = Vector2(-signf(q.p.x - CX) * R.randf_range(.5, .9), R.randf_range(-.5, -.1)); q.b = {}; q.t = .5; Au.play("clunk", .8)
 var held_ := {}
 func tap(p: Vector2, i: int) -> void:
 	if not on: return

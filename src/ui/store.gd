@@ -72,7 +72,7 @@ func _restock(ok: bool) -> void: ## everything on one shelf, to look along befor
 	turn.show_rack(racked, at); _place()
 func _from_shelf(i: int) -> void:
 	if i >= items.size(): return
-	Au.play("tick"); racked = false; turn.show_rack(false); turn.what = "?"; at = i; t = maxf(t, 1.0); _place(); _fill(); sc.ensure_control_visible(btns[at])
+	Au.play("drop"); racked = false; turn.show_rack(false); turn.what = "?"; at = i; t = maxf(t, 1.0); _place(); _fill(); sc.ensure_control_visible(btns[at])
 func _to_shelf() -> void: racked = true; turn.show_rack(true, at); _place(); _look(); Au.play("back")
 func shut() -> void: if is_inside_tree(): UI._close(self)
 func _fill() -> void:

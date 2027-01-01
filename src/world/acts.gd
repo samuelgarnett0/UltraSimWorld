@@ -203,7 +203,7 @@ static func use_up(k: String) -> bool:
 func swap() -> void:
 	var o := [""]
 	for g in ["bat", "crowbar", "knife", "pistol"]: if G.s.inv.has(g) and G.lvl("weapons") >= DB.GEAR[g][3]: o.append(g)
-	G.s.weapon = o[(o.find(G.s.weapon) + 1) % o.size()]; w.player.arm(); Au.play("tick"); UI.toast(DB.GEAR[G.s.weapon][0] if G.s.weapon != "" else "Fists")
+	G.s.weapon = o[(o.find(G.s.weapon) + 1) % o.size()]; w.player.arm(); Au.play("clank", 1.2, -4); UI.toast(DB.GEAR[G.s.weapon][0] if G.s.weapon != "" else "Fists")
 
 # ---------------------------------------------------------------- work
 func shiftend() -> void: ## the last hour of the first shift, three ways to play it
@@ -398,8 +398,8 @@ func change() -> void: ## notes in, coins out. It does not ask, but it does coun
 	o.append({t = "HAVE A FEEL IN THE TRAY", sub = "Somebody always leaves one"}); var i := await UI.menu("Change machine", o, {sub = "It'll take %s more off you today" % G.gbp(left_)}); if i < 0: return
 	if i == 2:
 		if G.s.flags.get("tray", -1) == G.s.day: UI.toast("Nothing. You've already looked.", UI.MUTE); return
-		G.s.flags.tray = G.s.day; var f: float = [0.0, 0.0, .1, .2, 1.0].pick_random(); G.s.cash += f; UI.toast("%s in the tray." % G.gbp(f) if f > 0.0 else "Fluff, and a button.", UI.TEAL if f > 0.0 else UI.MUTE); Au.play("till" if f > 0.0 else "no"); return
-	var v: float = [10.0, 20.0][i]; G.s.dirty -= v; G.s.cash += v * .9; G.s.stats.laundered += v * .9; G.s.flags.changed = [G.s.day, 60.0 - left_ + v]; Au.play("cash"); UI.toast("%s in coins. Your pocket weighs as much as a cat." % G.gbp(v * .9), UI.TEAL); G.advance(2)
+		G.s.flags.tray = G.s.day; var f: float = [0.0, 0.0, .1, .2, 1.0].pick_random(); G.s.cash += f; UI.toast("%s in the tray." % G.gbp(f) if f > 0.0 else "Fluff, and a button.", UI.TEAL if f > 0.0 else UI.MUTE); Au.play("coin" if f > 0.0 else "cloth"); return
+	var v: float = [10.0, 20.0][i]; G.s.dirty -= v; G.s.cash += v * .9; G.s.stats.laundered += v * .9; G.s.flags.changed = [G.s.day, 60.0 - left_ + v]; Au.play("coins"); UI.toast("%s in coins. Your pocket weighs as much as a cat." % G.gbp(v * .9), UI.TEAL); G.advance(2)
 	if randf() < .05 + .10 * (60.0 - left_) / 20.0 and w.inside and Grand.like(w.in_key) == "casino": UI.toast("A man in an earpiece has started counting along with you.", UI.CORAL); w.report("Money laundering", 1.2, 30.0)
 func coin(k: String, games := "") -> void: ## stands at it properly, then the screen fills with it
 	var p := w.player; if k == "video": k = "retro"
@@ -424,8 +424,8 @@ func relax(item: String) -> void:
 	G.s.needs.fun = minf(100, G.s.needs.fun + 14 + f[5] * .7); await UI.pass_time("Doing nothing, beautifully", 60, {fun = 6.0, energy = 1.0})
 func safe() -> void:
 	var st: float = G.s.flags.get("safe", 0.0); var i := await UI.menu("Floor safe", [{t = "STASH ALL DIRTY CASH", right = G.gbp(G.s.dirty), off = G.s.dirty <= 0}, {t = "TAKE IT ALL OUT", right = G.gbp(st), off = st <= 0}], {info = "The police take every penny you're carrying. They can't take what they don't find."})
-	if i == 0: G.s.flags.safe = st + G.s.dirty; G.s.dirty = 0.0; Au.play("door")
-	elif i == 1: G.s.dirty += st; G.s.flags.safe = 0.0; Au.play("cash")
+	if i == 0: G.s.flags.safe = st + G.s.dirty; G.s.dirty = 0.0; Au.play("clang", .7, -4)
+	elif i == 1: G.s.dirty += st; G.s.flags.safe = 0.0; Au.play("notes")
 func train(k: String, gym: bool) -> void:
 	if G.s.needs.energy < 12: await UI.note("Knackered", "You'd drop it on your own face. Rest first."); return
 	if gym and not G.s.get("biz", {}).has("gym") and not G.can_pay(3.5): UI.toast("It's £3.50 a session.", UI.CORAL); return
@@ -497,13 +497,13 @@ func supplier() -> void:
 const FOUND := ["Socks. So many socks.", "A drawer of takeaway menus and one single glove.", "Batteries. All dead. Kept anyway.", "Love letters. You read one. You feel worse.", "A birthday card that says 'To Grandad'. You put it back.", "Three sets of keys to nothing.", "Somebody's teeth.", "A half-finished jigsaw of this exact street.", "A diary. Tuesday: 'mince'. That's all it says.", "Custard creams, 2019."]
 func rummage(d: Dictionary) -> void:
 	w.inside.pts.erase(d); if w.raid: w.raid.touch(); w.raid.noise(w.player.global_position - World.IN, 2.4 if w.player.sneaking else 4.2)
-	w.player.busy = 1.0; var p: Vector3 = d.pos + World.IN; w.player.rotation.y = atan2(-(p.x - w.player.global_position.x), -(p.z - w.player.global_position.z)); w.player.h.play("kneel" if randf() < .4 else "use"); Au.play("tick"); await get_tree().create_timer(.95).timeout
+	w.player.busy = 1.0; var p: Vector3 = d.pos + World.IN; w.player.rotation.y = atan2(-(p.x - w.player.global_position.x), -(p.z - w.player.global_position.z)); w.player.h.play("kneel" if randf() < .4 else "use"); Au.play("cloth"); await get_tree().create_timer(.95).timeout
 	if not is_instance_valid(w.inside) or w.burgle.is_empty(): return
 	w.player.h.play("idle"); var r := randf(); var t: int = w.burgle.tier; G.add_xp("burglary", 14 + t * 6)
-	if r < .34: var c := 5 + randi() % (20 + 25 * (t + 1)); G.earn(c, true); Au.play("cash"); UI.toast("%s, folded very small." % G.gbp(c), UI.ACID)
+	if r < .34: var c := 5 + randi() % (20 + 25 * (t + 1)); G.earn(c, true); Au.play("notes"); UI.toast("%s, folded very small." % G.gbp(c), UI.ACID)
 	elif r < .48:
 		var k: String = ["shades", "phone", "perfume", "watch", "ring", "coins", "jewels"][mini(6, randi() % (3 + t))]
-		Goods.take(k); w.burgle.got += 1; Au.play("cash"); UI.toast("Found: " + DB.LOOT[k][0], UI.ACID)
+		Goods.take(k); w.burgle.got += 1; Au.play("drop"); Au.play("good", 1.1, -8); UI.toast("Found: " + DB.LOOT[k][0], UI.ACID)
 	else: UI.toast(FOUND.pick_random())
 
 ## A sealed-up council house: an evening's noise for whatever got left behind.
@@ -511,7 +511,7 @@ func boards(b: Dictionary) -> void:
 	if G.s.flags.get("b%d" % b.id, -99) > G.s.day - 21: await UI.note(b.addr, "You've already been through it. Damp, a dead pigeon and somebody's gas bill from 2019."); return
 	var i := await UI.menu(b.addr, [{t = "PRISE A BOARD OFF", sub = "Loud. Quieter with Strength and Burglary.", col = UI.CORAL}, {t = "LEAVE IT", sub = "It's boarded up for a reason."}], {sub = "Empty since the last tenants went"})
 	if i != 0: return
-	G.s.flags["b%d" % b.id] = G.s.day; w.player.h.play("pick", .8, true); Au.play("wood"); await UI.pass_time("Working the nails out", 25, {energy = 14}); G.add_xp("strength", 45); G.add_xp("burglary", 35)
+	G.s.flags["b%d" % b.id] = G.s.day; w.player.h.play("pick", .8, true); Au.play("jiggle"); await UI.pass_time("Working the nails out", 25, {energy = 14}); G.add_xp("strength", 45); G.add_xp("burglary", 35)
 	if randf() < .42 - G.lvl("strength") * .003 - G.lvl("burglary") * .003 - (.2 if G.is_night() else 0.0): w.crime("Breaking and entering", .7, 24)
 	match randi() % 6:
 		0: await UI.note("Nobody's been in for years", "Peeling paper, a sink full of leaves. You come out with wet socks and nothing else.")
@@ -530,7 +530,7 @@ func burgle(b: Dictionary) -> void:
 	await doors.enter(b, "pick")
 func loot(it: String, d: Dictionary) -> void:
 	if not w.inside.pts.has(d): return
-	w.inside.pts.erase(d); d.node.queue_free(); w.player.h.play("pick", 1.3, true); w.player.busy = .5; w.burgle.got += 1; Au.play("cash"); if w.raid: w.raid.touch(); w.raid.noise(w.player.global_position - World.IN, 1.8 if w.player.sneaking else 3.6)
+	w.inside.pts.erase(d); d.node.queue_free(); w.player.h.play("pick", 1.3, true); w.player.busy = .5; w.burgle.got += 1; Au.play("cloth"); if w.raid: w.raid.touch(); w.raid.noise(w.player.global_position - World.IN, 1.8 if w.player.sneaking else 3.6)
 	if it == "cash": G.earn(20 + randi() % 60 * (1 + w.burgle.tier), true)
 	else: Goods.take(it); UI.toast("Bagged: " + DB.LOOT[it][0])
 	G.add_xp("burglary", 40 + w.burgle.tier * 38)
@@ -559,7 +559,7 @@ func holdup(k: String) -> void:
 
 # ---------------------------------------------------------------- court and prison
 func court() -> void:
-	Au.play("slam"); await UI.splash("Nicked", "\"You do not have to say anything...\"", Color("3f7bff"), 2.0)
+	Au.play("clang", .6); await UI.splash("Nicked", "\"You do not have to say anything...\"", Color("3f7bff"), 2.0)
 	if G.lvl("charisma") >= 40 and G.stars() <= 1: await UI.note("Talked your way out", "Twenty minutes on the kerb, one very good story. \"Go home. Don't let me see you again.\"", UI.TEAL); return
 	var v := G.sentence(); var ch := []
 	for k in v.names: ch.append({t = k.to_upper(), right = "x%d" % v.names[k] if v.names[k] > 1 else ""})
@@ -702,14 +702,14 @@ func bank() -> void:
 		var i := await UI.menu("Weymouth Savings", [{t = "PAY IN ALL CASH", right = G.gbp(G.s.cash), off = G.s.cash <= 0}, {t = "WITHDRAW £50", off = G.s.bank < 50}, {t = "WITHDRAW £500", off = G.s.bank < 500}, {t = "PAY IN DIRTY CASH", sub = "They count it. They look at you. They count it again.", right = G.gbp(G.s.dirty), off = G.s.dirty <= 0, col = Color("ffc4d8")}], {hue = UI.TEAL, sub = "Balance " + G.gbp(G.s.bank)})
 		match i:
 			-1: return
-			0: G.s.bank += G.s.cash; G.s.cash = 0.0; Au.play("cash")
-			1: G.s.bank -= 50; G.s.cash += 50; Au.play("cash")
-			2: G.s.bank -= 500; G.s.cash += 500; Au.play("cash")
+			0: G.s.bank += G.s.cash; G.s.cash = 0.0; Au.play("notes")
+			1: G.s.bank -= 50; G.s.cash += 50; Au.play("whirr"); Au.play("notes")
+			2: G.s.bank -= 500; G.s.cash += 500; Au.play("whirr"); Au.play("notes")
 			3:
 				if await UI.yes("Really?", "Under £300 usually goes unnoticed. More than that and somebody rings somebody."):
 					var a: float = G.s.dirty; G.s.dirty = 0.0
 					if a > 300 and randf() < clampf(a / 3000.0, .25, .95): await UI.splash("Account frozen", "%s seized. The police are on their way." % G.gbp(a), UI.CORAL, 2.0); G.commit("Money laundering", 2.5); await w.go_out(); return
-					G.s.bank += a; Au.play("cash")
+					G.s.bank += a; Au.play("notes")
 func cage() -> void:
 	var amt := minf(G.s.dirty, 600.0); var chips: int = G.s.flags.get("chips", 0)
 	var i := await UI.menu("The cage", [{t = "WASH DIRTY CASH", sub = "Up to £600 a day. The house keeps %d%%." % (20 if G.s.friends.vinny[0] >= 4 else 30), right = G.gbp(amt), off = amt <= 0 or G.s.flags.get("cage_day", -1) == G.s.day}, {t = "FREE CHIPS", sub = "Vinny's regards", right = G.gbp(chips), off = chips <= 0}], {hue = UI.ACID, info = "Dirty notes in, chips out, chips in, clean notes out. Everybody involved is looking at the ceiling."})

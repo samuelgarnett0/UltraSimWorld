@@ -50,7 +50,7 @@ func _setup() -> void:
 	cloth = Cab.Glass.new(Vector2i(int(FW * PX), int(FD * PX)), _cloth); cloth.transparent_bg = false; cloth.render_target_update_mode = SubViewport.UPDATE_ONCE; vp.add_child(cloth); _table(); _people()
 	shown = TextureRect.new(); shown.texture = vp.get_texture(); shown.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; shown.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(shown); shown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	hud = Control.new(); hud.mouse_filter = Control.MOUSE_FILTER_IGNORE; hud.draw.connect(_hud); add_child(hud); hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); chip = chips[1] if G.s.cash >= chips[1] * 4 else chips[0]
-	UI._back(self, func(): if not busy: left.emit()); Au.play("open"); _aim(); _say(0); msg = {blackjack = "TAP THE CLOTH TO BET", roulette = "TAP THE CLOTH TO BET", baccarat = "PLAYER, BANKER OR TIE", craps = "PASS LINE TO START", poker = "SIT DOWN AND ANTE UP", brag = "TAP THE ANTE TO PLAY", sicbo = "BIG OR SMALL?", bigwheel = "TAP WHERE SHE'LL STOP", war = "TAP THE CLOTH TO BET"}[kind]; _buttons()
+	UI._back(self, func(): if not busy: left.emit()); Au.play("chips" if kind in ["roulette", "craps", "sicbo", "bigwheel"] else "shuffle", 1.0, -2); _aim(); _say(0); msg = {blackjack = "TAP THE CLOTH TO BET", roulette = "TAP THE CLOTH TO BET", baccarat = "PLAYER, BANKER OR TIE", craps = "PASS LINE TO START", poker = "SIT DOWN AND ANTE UP", brag = "TAP THE ANTE TO PLAY", sicbo = "BIG OR SMALL?", bigwheel = "TAP WHERE SHE'LL STOP", war = "TAP THE CLOTH TO BET"}[kind]; _buttons()
 	if kind == "poker": _seats()
 func _ink() -> void: # the same drawn lines the rest of the game has
 	var ink := MeshInstance3D.new(); ink.mesh = QuadMesh.new(); var last_: ShaderMaterial = null
@@ -95,14 +95,14 @@ const CW := .205
 func card(c: Array, to: Vector3, up := true, k := 1.0, yaw := 0.0) -> Node3D: ## out of the shoe, across the cloth, over
 	var n := Node3D.new(); vp.add_child(n); cards.append(n); n.set_meta("c", c); n.scale = Vector3.ONE * k
 	for side in 2: var q := QuadMesh.new(); q.size = Vector2(CW, CW * 1.4); var m := MeshInstance3D.new(); m.mesh = q; m.material_override = _face(c[0] - 1, c[1]) if side == 0 else _face(13, 0 if kind != "poker" else 1); m.rotation = Vector3(-PI * .5 if side == 0 else PI * .5, 0, 0); m.position.y = .0012 if side == 0 else -.0012; n.add_child(m)
-	n.position = Vector3(1.14, .05, -.42) if kind != "poker" else Vector3(0, .05, -.55); n.rotation = Vector3(0, .8, PI); to.y = .004 + cards.size() * .0016; Au.play("whoosh", 1.9, -20); var d := .30 * (.4 if quick else 1.0); var tw := create_tween().set_parallel()
+	n.position = Vector3(1.14, .05, -.42) if kind != "poker" else Vector3(0, .05, -.55); n.rotation = Vector3(0, .8, PI); to.y = .004 + cards.size() * .0016; Au.play("card", 1.0, -3); var d := .30 * (.4 if quick else 1.0); var tw := create_tween().set_parallel()
 	tw.tween_property(n, "position:x", to.x, d).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); tw.tween_property(n, "position:z", to.z, d).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT); tw.tween_property(n, "position:y", to.y, d); tw.tween_property(n, "rotation:y", yaw + R.randf_range(-.02, .02), d)
 	if up: _turn(n, d * .7)
 	if dealer: dealer.play("serve", 1.6)
 	return n
 func _turn(n: Node3D, after := 0.0) -> void: ## face up
 	var y := n.position.y if after <= 0.0 else .004 + cards.size() * .0016; var tw := create_tween(); if after > 0.0: tw.tween_interval(after)
-	tw.tween_callback(func(): Au.play("tick", 1.5, -8)); tw.tween_property(n, "rotation:z", 0.0, .20).set_trans(Tween.TRANS_SINE); tw.parallel().tween_method(func(v: float): if is_instance_valid(n): n.position.y = y + sin(v * PI) * .11, 0.0, 1.0, .20)
+	tw.tween_callback(func(): Au.play("cardflip", 1.1, -4)); tw.tween_property(n, "rotation:z", 0.0, .20).set_trans(Tween.TRANS_SINE); tw.parallel().tween_method(func(v: float): if is_instance_valid(n): n.position.y = y + sin(v * PI) * .11, 0.0, 1.0, .20)
 func _slide(n: Node3D, to: Vector3, d := .22) -> void: var tw := create_tween().set_parallel(); tw.tween_property(n, "position:x", to.x, d); tw.tween_property(n, "position:z", to.z, d)
 func clear_cards() -> void:
 	for n: Node3D in cards: var tw := create_tween(); tw.tween_property(n, "position", Vector3(-1.5, .04, -.6), .24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN); tw.tween_callback(n.queue_free)
@@ -133,14 +133,14 @@ func bet(k: String, at: Vector3) -> void: ## put the chosen chip there
 	var own: float = G.s.cash; if busy or stage != "bet": return
 	if bets.get(k, 0.0) + chip > LIMIT[vip]: msg = "THE LIMIT'S %s ON THIS TABLE" % G.gbp(LIMIT[vip]); Au.play("no"); return
 	if not spend(chip): return
-	bets[k] = bets.get(k, 0.0) + chip; hits.append([k, float(chip), at, G.s.cash == own]); pile(k, bets[k], at); Au.play("till", 1.5, -8); msg = "%s ON THE TABLE" % G.gbp(_all()); _buttons()
+	bets[k] = bets.get(k, 0.0) + chip; hits.append([k, float(chip), at, G.s.cash == own]); pile(k, bets[k], at); Au.play("chip", 1.0, 0); msg = "%s ON THE TABLE" % G.gbp(_all()); _buttons()
 func _all() -> float:
 	var t := 0.0; for k in bets: t += bets[k]
 	return t
 func undo() -> void:
 	if hits.is_empty() or busy: return
 	var h: Array = hits.pop_back(); bets[h[0]] -= h[1]; _give(h); pile(h[0], bets[h[0]], h[2]); if bets[h[0]] <= 0.0: bets.erase(h[0])
-	Au.play("back"); _buttons()
+	Au.play("rake", 1.0, -2); _buttons()
 func again() -> void: ## the same as last time
 	if busy or not bets.is_empty(): return
 	var c := chip; for h in last.get("hits", []): chip = int(h[1]); bet(h[0], h[2])
@@ -153,8 +153,11 @@ func finish(back: Dictionary, special := false) -> void: ## back: what each bet 
 	if not await W(.35): return
 	for k in back: if back[k] > 0.0: var h := hits.filter(func(q): return q[0] == k); pile(k, back[k], h[0][2] if not h.is_empty() else MINE)
 	if got > put:
-		_say(3 if special else 1); banner = [G.gbp(got), clock, got >= put * 8.0]; Au.play("level" if got >= put * 8.0 else "cash"); if got >= put * 15.0: G.s.flags.jackpot = 1; Feats.check()
-	elif got < put: _say(2); Au.play("no", 1.0, -6)
+		_say(3 if special else 1); banner = [G.gbp(got), clock, got >= put * 8.0]; Au.play("rake")
+		if got >= put * 8.0: Au.play("level", 1.0, -3)
+		else: Au.play("good", 1.0, -5)
+		if got >= put * 15.0: G.s.flags.jackpot = 1; Feats.check()
+	elif got < put: _say(2); Au.play("rake", .85, -5)
 	win = got; due = 0.0; paid(got); bets = {}; hits = []; G.add_xp("gambling", 6 + int(minf(60, put * .5))); G.s.needs.fun = clampf(G.s.needs.fun + (4 if got > put else 1), 0, 100); G.advance(2)
 	if not await W(1.0): return
 	for k in piles.keys(): sweep(k, MINE)
@@ -193,7 +196,7 @@ func _gui_input(e: InputEvent) -> void:
 	if e is InputEventScreenTouch and e.pressed: p = e.position
 	elif e is InputEventMouseButton and e.button_index == 1 and e.pressed and e.device != InputEvent.DEVICE_ID_EMULATION: p = e.position
 	if p == Vector2.INF: return
-	for i in 4: if p.distance_to(_chip_at(i)) < 48.0 and stage == "bet" and kind != "poker": chip = chips[i]; Au.play("tick", 1.0 + i * .1); return
+	for i in 4: if p.distance_to(_chip_at(i)) < 48.0 and stage == "bet" and kind != "poker": chip = chips[i]; Au.play("chips", 1.0 + i * .05, -2); return
 	if busy: quick = true; return
 	var v := touch(p); if absf(v.x) < FW * .5 and absf(v.z) < FD * .5: tapped(v)
 func tapped(v: Vector3) -> void:
@@ -380,9 +383,9 @@ static func rpays(k: String, n: int) -> float: ## what comes back for one, stake
 		"doz": return 3.0 if (n - 1) / 12 + 1 == int(k.substr(3)) else 0.0
 	return 2.0 if {red = n in REDS, black = not n in REDS, even = n % 2 == 0, odd = n % 2 == 1, low = n < 19, high = n > 18}[k] else 0.0
 func _roulette() -> void:
-	msg = "NO MORE BETS"; num = R.randi() % 37; bt = 0.0; bto = 5.6; Au.play("whoosh", .9, -8); if dealer: dealer.play("serve", 1.2)
+	msg = "NO MORE BETS"; num = R.randi() % 37; bt = 0.0; bto = 5.6; Au.play("ballroll", 1.0, -2); if dealer: dealer.play("serve", 1.2)
 	var tk := 0.0
-	while bt >= 0.0 and not gone: await get_tree().process_frame; tk -= get_process_delta_time(); var k := bt / bto; if tk <= 0.0 and k > .64: tk = .05 + k * .11; Au.play("tick", randf_range(1.5, 2.1), -10)
+	while bt >= 0.0 and not gone: await get_tree().process_frame; tk -= get_process_delta_time(); var k := bt / bto; if tk <= 0.0 and k > .64: tk = .05 + k * .11; Au.play("die", randf_range(1.5, 2.0), -7)
 	if gone: return
 	past.append(num); if past.size() > 9: past.pop_front()
 	msg = "%d %s" % [num, "GREEN" if num == 0 else ("RED" if num in REDS else "BLACK")]; hot = "n%d" % num; redraw(); var c := _cell(num).get_center(); tags = [[str(num), Vector3(WX, .1, WZ), 96, GOLD]]; if not await W(.6): return
@@ -430,7 +433,7 @@ func _craps() -> void:
 	while t < 1.0 and not gone: # thrown, off the back wall, rolls to a stop
 		await get_tree().process_frame; t = minf(1.0, t + get_process_delta_time() / 1.35 * (2.0 if quick else 1.0))
 		for i in 2: var k := 1.0 - pow(1.0 - t, 2.2); var q: Vector3 = from[i].lerp(to[i], k); q.z -= sin(clampf(k * 1.15, 0, 1) * PI) * .34; q.y = maxf(.041, lerpf(from[i].y, .041, minf(1.0, t * 3.0))) + absf(sin(t * PI * 3.4 + i)) * .16 * pow(1.0 - t, 1.6); dice[i].position = q; dice[i].basis = end[i] * Basis(ax[i], pow(1.0 - t, 1.7) * 21.0)
-		if int(t * 5.0) > bn: bn = int(t * 5.0); Au.play("wood", 1.6 + randf() * .4, -8 - bn * 2)
+		if int(t * 5.0) > bn: bn = int(t * 5.0); Au.play("die", 1.0 + randf() * .3, -2 - bn * 2)
 	if gone: return
 	var tot := a + b; tags = [[str(tot), Vector3(.74, .1, -.42), 96, GOLD]]; msg = {2: "SNAKE EYES", 3: "ACE DEUCE", 7: "SEVEN", 11: "YO ELEVEN", 12: "BOXCARS"}.get(tot, "%d%s" % [tot, " THE HARD WAY" if a == b else ""]); if not await W(.6): return
 	var back := {}; var keep := {}; var kh := []
@@ -470,7 +473,7 @@ func _ptags(show := false) -> void:
 	if pot > 0.0: tags.append(["POT  " + G.gbp(pot), Vector3(-.80, 0, -.13), 38, GOLD])
 	if me.get("cards", []).size() == 2 and not me.get("out", false) and not show: var h := Pack.best(me.cards + board) if board.size() >= 3 else []; tags.append([Pack.call_(h) if not h.is_empty() else "", Vector3(.60, 0, .30), 28, CREAM])
 func _bet(i: int, v: float) -> void: ## in goes the money
-	var s: Dictionary = seat[i]; v = minf(v, s.stack); s.stack -= v; s.put = s.get("put", 0.0) + v; s.all = s.get("all", 0.0) + v; pot += v; pile("s%d" % i, s.put, _sx(i) + (Vector3(-.30, 0, -.02) if s.has("me") else Vector3(.17, 0, .10)), .046); Au.play("till", 1.4, -10)
+	var s: Dictionary = seat[i]; v = minf(v, s.stack); s.stack -= v; s.put = s.get("put", 0.0) + v; s.all = s.get("all", 0.0) + v; pot += v; pile("s%d" % i, s.put, _sx(i) + (Vector3(-.30, 0, -.02) if s.has("me") else Vector3(.17, 0, .10)), .046); Au.play("chips", 1.0, -3)
 func _live() -> Array: return range(seat.size()).filter(func(i): return not seat[i].get("out", false))
 func _hand() -> void:
 	clear_cards(); for k in piles.keys(): sweep(k, HOUSE)
@@ -502,7 +505,7 @@ func _hand() -> void:
 	for i in top_: seat[i].stack += pot / top_.size()
 	var mine: bool = top_.any(func(i): return seat[i].has("me")); var nm: String = "YOU" if mine else (seat[top_[0]].name as String).to_upper(); msg = "%s %s %s" % [nm, "TAKE" if mine else "TAKES", G.gbp(pot / top_.size())] + (" WITH " + Pack.call_(seat[top_[0]].best) if l.size() > 1 else "")
 	for s in seat: if s.has("h"): s.h.emote(.8 if seat[top_[0]] == s else (-.6 if s.all > bb * 6 else 0.0)); if seat[top_[0]] == s: s.h.play("cheer" if pot > bb * 20 else "idle")
-	sweep("pot", _sx(top_[0])); if mine: Au.play("cash"); banner = [G.gbp(pot / top_.size()), clock, false]
+	sweep("pot", _sx(top_[0])); Au.play("rake"); if mine: Au.play("good", 1.0, -5); banner = [G.gbp(pot / top_.size()), clock, false]
 	G.add_xp("gambling", 8 + int(minf(40, me.all * .4))); G.advance(3); pot = 0.0; _ptags(l.size() > 1); if not await W(2.2): return
 	for s in seat: if s.has("h"): s.h.play("idle"); s.h.emote(0.0)
 	busy = false; stage = "play"; between = true; _buttons(); var a: String = await chose; between = false; busy = true; stage = "hand"; if a == "leave": _cash_out(); left.emit(); gone = true
@@ -520,7 +523,7 @@ func _round(street: int, from: int) -> void:
 				if not await W(R.randf_range(.5, 1.1)): return
 				a = _think(s, street, owe, raises)
 			match a[0]:
-				"fold": s.out = true; s.said = "FOLDS"; for c in s.nodes: _slide(c, Vector3(0, 0, -.62)); Au.play("back", 1.0, -10)
+				"fold": s.out = true; s.said = "FOLDS"; for c in s.nodes: _slide(c, Vector3(0, 0, -.62)); Au.play("cardput", .9, -4)
 				"raise":
 					var to: float = minf(toact + maxf(a[1], bb), s.put + s.stack); _bet(i, to - s.put); if s.put > toact: left_ = _live().size(); raises += 1
 					toact = maxf(toact, s.put); s.said = "ALL IN" if s.stack <= 0.0 else ("RAISES TO " if owe > 0.0 or street == 0 else "BETS ") + G.gbp(s.put)

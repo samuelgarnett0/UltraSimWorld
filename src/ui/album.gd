@@ -44,10 +44,10 @@ func _gui_input(e: InputEvent) -> void:
 			for i in l.size():
 				if face[i] < 0.0:
 					all = false
-					if _rect(i).has_point(e.position): face[i] = t; Au.play("whoosh" if Cards.ALL[int(l[i][0])][2] in ["c", "u"] else "good"); return
+					if _rect(i).has_point(e.position): face[i] = t; Au.play("cardflip" if Cards.ALL[int(l[i][0])][2] in ["c", "u"] else "good"); return
 			if not all:
 				for i in l.size(): if face[i] < 0.0: face[i] = t
-				Au.play("whoosh"); return
+				Au.play("cardflip"); return
 			if all and t - (face.max() as float) > .7: got.emit(0)
 		"duel":
 			if played[0] >= 0: return
@@ -57,7 +57,7 @@ func _gui_input(e: InputEvent) -> void:
 			if big >= 0: big = -1; return
 			for i in _cols() * _rows():
 				var j := page * _cols() * _rows() + i
-				if j < l.size() and _rect(i).has_point(e.position): big = j; tb = t; Au.play("tick"); return
+				if j < l.size() and _rect(i).has_point(e.position): big = j; tb = t; Au.play("card"); return
 func _press(k: String) -> void:
 	match k:
 		"back":
@@ -65,7 +65,7 @@ func _press(k: String) -> void:
 			else: got.emit(score[0] - score[1])
 		"next": page = (page + 1) % _pages()
 		"prev": page = (page + _pages() - 1) % _pages()
-		"sell": var q: Array = l[big]; G.earn(snappedf(Cards.worth(q) * .62, .05)); Cards.mine().erase(q); G.add_xp("business", 6 + Cards.worth(q) * .4); Au.play("till"); big = -1; _sort(); page = mini(page, _pages() - 1)
+		"sell": var q: Array = l[big]; G.earn(snappedf(Cards.worth(q) * .62, .05)); Cards.mine().erase(q); G.add_xp("business", 6 + Cards.worth(q) * .4); Au.play("notes"); big = -1; _sort(); page = mini(page, _pages() - 1)
 		"grade":
 			if not G.pay(18): return
 			var q: Array = l[big]; Cards.mine().erase(q); G.s.grading = G.s.get("grading", []) + [[q, int(G.s.day) + 4]]; UI.toast("Sent off. Back in four days, in a plastic slab.", UI.TEAL); big = -1; _sort()
@@ -73,7 +73,7 @@ func _press(k: String) -> void:
 			var sum := 0.0
 			for q in l.duplicate():
 				if Cards.worth(q) < .6 and l.filter(func(x): return x[0] == q[0]).size() > 1: sum += Cards.worth(q) * .5; Cards.mine().erase(q); l.erase(q)
-			if sum > 0: G.earn(snappedf(sum, .05)); Au.play("till")
+			if sum > 0: G.earn(snappedf(sum, .05)); Au.play("coins")
 			_sort(); page = 0
 func _play(i: int) -> void:
 	var me: Array = hand[i]; var n: int = score[0] + score[1] + played.count(-2); var rd := foe.pop_front() as Array; played = [i, 0]; var a: Array = Cards.ALL[int(me[0])]; var b: Array = Cards.ALL[int(rd[0])]

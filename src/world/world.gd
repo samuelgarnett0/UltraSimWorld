@@ -320,7 +320,7 @@ const SHUNT := ["My car! That's my actual car!", "I've only just finished paying
 func enter(c: Car, quiet := false) -> void:
 	player.car = c; c.mode = "player"; c.was_v = c.speed; if c.driver: c.driver.queue_free(); c.driver = null
 	player.h.flex.stop(); player.h.hold(""); player.h.play("drive"); _sat(c); player.collision_layer = 0; player.collision_mask = 0; cam_yaw = c.rotation.y
-	if not quiet: Au.play("door")
+	if not quiet: Au.play("dooropen")
 	UI.pad.tip("Right thumb: GO and STOP. Left thumb steers.", 4) if not G.s.flags.has("drove") else null; G.s.flags.drove = true
 func _sat(c: Car) -> void: # him, in the driving seat
 	var x := c.body.global_transform * c.seat(); player.global_transform = Transform3D(Basis(x.basis.get_rotation_quaternion()), x.origin); player.scale = Vector3.ONE * .9
@@ -554,7 +554,7 @@ func _drop_inside() -> void:
 	hunt._shed(); town.visible = true; in_home = -1; Bills.van = false; dn.indoor = false; dazza.visible = true
 func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wipe := true, who := -1, spot = null, look := Vector3.ZERO) -> void:
 	busyact = true; Crumbs.drop("going into " + key)
-	if wipe: Au.play("door"); await UI.close_wipe(.34)
+	if wipe: Au.play("dooropen"); await UI.close_wipe(.34)
 	raid = null; if inside: inside.queue_free()
 	if key == "home" and (who if who >= 0 else home) >= 0 and town.buildings[who if who >= 0 else home].kind == "static": tier = 0 # one room and a bathroom you can touch both sides of
 	inside = Lobby.new() if key == "lobby" else Interior.new(); add_child(inside); inside.position = IN; inside.dark = burg; if key == "home" and home == -1 and who >= 0: inside.style = pl.style if str(pl.get("style", "")) != "" else acts.doors.who(town.buildings[who]).k
@@ -569,7 +569,7 @@ func go_in(key: String, pl: Dictionary, tier := 0, home := -1, burg := false, wi
 	if not sl.is_empty() and pl.get("via", "") == "window":
 		in_place.pos = town.buildings[who].door; in_place.out = town.buildings[who].out
 		inside.spawn = sl.stand; place(IN + sl.stand - sl.n * .22); player.rotation.y = atan2(-sl.n.x, -sl.n.z); cam_yaw = player.rotation.y; player.sneaking = true
-		_camera(1.0); if wipe: Au.play("step"); UI.open_wipe(.34); await steps(IN + sl.stand, .5)
+		_camera(1.0); if wipe: Au.play("stepin", 1.0, 2); UI.open_wipe(.34); await steps(IN + sl.stand, .5)
 	elif wipe: # in through the door, which closes behind him
 		var to := IN + inside.spawn; player.global_position = to + inside.way; player.rotation.y = atan2(inside.way.x, inside.way.z); if inside.front and inside.way.z > .5: inside.front.rotation.y = -1.45
 		_camera(1.0); UI.open_wipe(.34); await steps(to, .62); inside.swing(false, .30)
@@ -592,7 +592,7 @@ func _step_out() -> void: # hand to the handle, door swings away, off he goes
 	var y0 := player.rotation.y; player.h.play("use", 1.7, true); var t := 0.0
 	while t < .26: t += get_process_delta_time(); player.rotation.y = lerp_angle(y0, PI, smoothstep(0, .2, t)); await get_tree().process_frame
 	if inside != room: return # taken somewhere else while his hand was on the handle
-	Au.play("door"); inside.swing(true, .36); t = 0.0
+	Au.play("dooropen"); inside.swing(true, .36); t = 0.0
 	while t < .14: t += get_process_delta_time(); await get_tree().process_frame
 	if inside == room: steps(at + Vector3(0, 0, 1.5), .95)
 func go_out(win := false) -> void:

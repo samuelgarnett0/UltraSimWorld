@@ -154,7 +154,7 @@ func _bar(d: float) -> void:
 			if reps in [4, 8]: say(["Halfway. The easy half.", "EIGHT! That's a proper set!"][int(reps == 8)])
 		elif not way_up and mid < .10: way_up = true; _uneven(); Au.play("clunk", 1.2, -12)
 		tilt_t = tilt_t + d if absf(tilt) > .30 else maxf(0.0, tilt_t - d * 2.0)
-		if tilt_t > .9: finish(_barscore(), "IT WENT. %d REP%s" % [reps, "" if reps == 1 else "S"]); Au.play("crash", 1.3, -6); hh = [0.0, 0.0]
+		if tilt_t > .9: finish(_barscore(), "IT WENT. %d REP%s" % [reps, "" if reps == 1 else "S"]); Au.play("clang", .7, 0); hh = [0.0, 0.0]
 		elif gas <= 0.0 and mid < .06 or reps >= 12: finish(_barscore(), "%d REP%s AT %s KG" % [reps, "" if reps == 1 else "S", _kg()])
 	elif after != "": for i in 2: hh[i] = move_toward(hh[i], 0.0, d)
 	var m: float = (hh[0] + hh[1]) * .5; if me.cur == "lift": me.ap.speed_scale = 0.0; me.ap.seek(me.ap.current_animation_length * lerpf(.10, .42, m), true)
@@ -174,15 +174,15 @@ func speed_at(s: float) -> float: return lerpf(2.5, 5.0 + G.lvl("fitness") * .01
 func _stamp(i: int) -> void:
 	if not on or fell: return
 	flash[i] = 1.0
-	if i == foot: foot = 1 - i; v += .62; Au.play("step", 1.0 + randf() * .15, -8); good += 1
-	else: v = maxf(0.0, v - .22); Au.play("step", .7, -12)
+	if i == foot: foot = 1 - i; v += .62; Au.play("stepin", 1.0 + randf() * .15, -8); good += 1
+	else: v = maxf(0.0, v - .22); Au.play("stepsoft", .8, -2)
 	of += 1
 func _run(d: float) -> void:
 	var b_ := 0.0; for i in 2: flash[i] = maxf(0.0, flash[i] - d * 5.0)
 	if on:
 		T += d; b_ = speed_at(T); v = maxf(0.0, v - v * .56 * d); v = minf(v, b_ + 1.4); px = clampf(px + (v - b_) * .30 * d, -1.0, .42); km += b_ * d
 		if int(T / 12.0) != int((T - d) / 12.0): say(["Faster. It isn't asking.", "Nearly. Two more minutes. That was a lie.", "Last one. Empty the tank!"][clampi(int(T / 12.0) - 1, 0, 2)])
-		if px <= -.95: fell = true; me.play("knock", 1.2, true); Au.play("fall"); Au.play("crash", 1.5, -10); finish(.12 + .55 * T / SECS, "IT THREW YOU OFF AT %dM" % int(km)); me.play("trip", 1.0, true); return
+		if px <= -.95: fell = true; me.play("knock", 1.2, true); Au.play("fall"); Au.play("clank", .8, -4); finish(.12 + .55 * T / SECS, "IT THREW YOU OFF AT %dM" % int(km)); me.play("trip", 1.0, true); return
 		if T >= SECS: finish(.72 + .28 * smoothstep(-.6, .1, px), "%d METRES" % int(km)); return
 		me.go(b_)
 	elif after != "" and fell: me.position = me.position.lerp(Vector3(.0, 0, 1.75), 1.0 - exp(-d * 4.0)); return

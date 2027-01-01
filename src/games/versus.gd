@@ -97,7 +97,7 @@ class Darts extends Versus:
 		if on and thrown >= 3 and fly.is_empty() and wait_ <= 0.0: turn = 1 - turn; _visit(); _chalk()
 		for i in stuck.size(): var q: Node3D = stuck[i]; if moon: q.position = brd.transform * (q.get_meta("at") as Vector3)
 	func _hit() -> void:
-		var rel: Vector2 = fly.b - off; var n: Node3D = fly.n; fly = {}; var wv := worth(rel); stuck.append(n); n.set_meta("at", Vector3(rel.x, rel.y, .0)); thrown += 1; Au.play("knock", 1.6, -2); var left2: int = left_[turn] - int(wv[0]); var p := at(Vector3(rel.x + off.x, rel.y + off.y + .03, 0)); pop(wv[2], p, GOLD if wv[0] >= 40 else CREAM, 46); wait_ = .85 if turn == 1 else .25
+		var rel: Vector2 = fly.b - off; var n: Node3D = fly.n; fly = {}; var wv := worth(rel); stuck.append(n); n.set_meta("at", Vector3(rel.x, rel.y, .0)); thrown += 1; Au.play("thud", 1.9, -6); var left2: int = left_[turn] - int(wv[0]); var p := at(Vector3(rel.x + off.x, rel.y + off.y + .03, 0)); pop(wv[2], p, GOLD if wv[0] >= 40 else CREAM, 46); wait_ = .85 if turn == 1 else .25
 		if left2 == 0 and wv[1]: left_[turn] = 0; _chalk(); over(turn == 0, "%s TO FINISH. LOVELY" % wv[2]); return
 		if left2 < 2: left_[turn] = was; thrown = 3; wait_ = 1.4; pop("BUST", size * Vector2(.5, .4), Color("ff5a4c"), 90); Au.play("no")
 		else:
@@ -192,9 +192,9 @@ class Pool extends Versus:
 			var g := P[j] - P[i]; var l2 := g.length_squared(); if l2 >= BR * BR * 4.0 or l2 < 1e-9: continue
 			var l := sqrt(l2); var n := g / l; var o := (BR * 2.0 - l) * .5; P[i] -= n * o; P[j] += n * o; var rv := (V[i] - V[j]).dot(n); if rv <= 0.0: continue
 			var im := n * rv * .97; if i == 0 and first < 0: first = j; var iv := V[0]; V[0] += iv * (-follow.y) * .42 * absf(iv.normalized().dot(n)); follow.y = 0.0
-			V[i] -= im; V[j] += im; if clink <= 0.0: clink = .03; Au.play("tick", 1.1 + R.randf() * .15, clampf(-20.0 + rv * 9.0, -24, 0))
+			V[i] -= im; V[j] += im; if clink <= 0.0: clink = .03; Au.play("die", 1.1 + R.randf() * .15, clampf(-20.0 + rv * 9.0, -24, 0))
 	func _pot(i: int, k: int) -> void:
-		live[i] = false; V[i] = Vector2.ZERO; potted.append(i); Au.play("knock", .6, 0); var n: Node3D = N[i]; var q: Vector2 = PK[k]; var tw := create_tween(); tw.tween_property(n, "position", Vector3(q.x, -.09, q.y), .16); if i > 0: pop(["", "RED", "YELLOW", "BLACK"][kindb[i]], at(Vector3(q.x, .08, q.y)), GOLD, 38)
+		live[i] = false; V[i] = Vector2.ZERO; potted.append(i); Au.play("clunk", .7, 0); var n: Node3D = N[i]; var q: Vector2 = PK[k]; var tw := create_tween(); tw.tween_property(n, "position", Vector3(q.x, -.09, q.y), .16); if i > 0: pop(["", "RED", "YELLOW", "BLACK"][kindb[i]], at(Vector3(q.x, .08, q.y)), GOLD, 38)
 	func _rule() -> void: ## everything has stopped. Now, whose go is it
 		var me := turn; var ot := 1 - me; var white := potted.has(0); var bl := range(1, 16).filter(func(i): return kindb[i] == 3)[0] as int; var name_ := "YOU" if me == 0 else fname; var before := 0; for i in range(1, 16): if kindb[i] == col[me] and (live[i] or potted.has(i)): before += 1
 		if white: fouled = "WHITE DOWN"

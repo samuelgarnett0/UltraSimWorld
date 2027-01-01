@@ -20,7 +20,7 @@ func _pay() -> bool:
 	if fee() <= 0.0: return true
 	if G.s.cash < fee(): msg = "Out of change."; mc = UI.CORAL; Au.play("no"); return false
 	G.s.cash -= fee(); paid += fee(); return true
-func _win(m: float, what: String) -> void: G.s.cash += m; won += m; msg = "%s  %s" % [what, G.gbp(m)]; mc = UI.TEAL; Au.play("cash")
+func _win(m: float, what: String) -> void: G.s.cash += m; won += m; msg = "%s  %s" % [what, G.gbp(m)]; mc = UI.TEAL; Au.play("coins")
 func _b(id: String, tx: String, p: Vector2, sz: Vector2, f: Callable, c := UI.PAPER) -> UI.Btn: var b := UI.Btn.new(tx); b.position = p; b.size = sz; b.col = c; b.big = 28; b.pressed.connect(f); add_child(b); btns[id] = b; return b
 func _ui() -> void:
 	for q in btns: btns[q].queue_free()
@@ -93,7 +93,7 @@ func _spin() -> void:
 	hold = [false, false, false]; can_hold = false; _ui()
 func _reels(d: float) -> void:
 	if not on: return
-	var was := roll.max(); for i in 3: if roll[i] > 0.0: roll[i] -= d; if roll[i] <= 0.0: Au.play("till", 1.5, -10)
+	var was := roll.max(); for i in 3: if roll[i] > 0.0: roll[i] -= d; if roll[i] <= 0.0: Au.play("clunk", 1.3, -8)
 	if was > 0.0 and roll.max() <= 0.0: _settle(true)
 func _settle(fresh: bool) -> void:
 	on = false; var l := line(stop); var p := pays(l); G.add_xp("gambling", 5)
@@ -107,7 +107,7 @@ func _settle(fresh: bool) -> void:
 	G.advance(.5); _ui()
 func _nudge(i: int) -> void:
 	if nudges <= 0 or on: return
-	stop[i] = (stop[i] + 9) % 10; nudges -= 1; msg = "%d left" % nudges; Au.play("till", 1.3, -8); _settle(false)
+	stop[i] = (stop[i] + 9) % 10; nudges -= 1; msg = "%d left" % nudges; Au.play("clunk", 1.4, -8); _settle(false)
 # ---- coin pusher: x across, y towards you; the shelf slides in and out behind the pile
 var coins := []; var last := 0.0
 const CR := .036
@@ -138,7 +138,7 @@ func _push(d: float) -> void:
 			"ticket": got += 8; G.s.tix = int(G.s.get("tix", 0)) + 8; msg = "8 tickets"; Au.play("good")
 func _coin(p: Vector2) -> void:
 	var r := _tray(); if t - last < .22 or not r.grow(80).has_point(p) or not _pay(): return
-	last = t; coins.append([Vector2(clampf((p.x - r.position.x) / r.size.x, .05, .95) + R.randf_range(-.02, .02), shelf() + CR), 1.0, "c"]); Au.play("till", 1.8, -12); G.advance(.15)
+	last = t; coins.append([Vector2(clampf((p.x - r.position.x) / r.size.x, .05, .95) + R.randf_range(-.02, .02), shelf() + CR), 1.0, "c"]); Au.play("coin", 1.2, -6); G.advance(.15)
 	if coins.filter(func(c): return c[2] != "c").size() < 2 and R.randf() < .06: coins.append([Vector2(R.randf_range(.2, .8), shelf() + CR), 1.0, ["ticket", "ticket", "ring", "note"].pick_random()])
 # ---- the grabber
 var toys := []; var cx := 0.0; var cz := 0.0; var ph := 0; var drop := 0.0; var grip := -1; var slip := 1.0
@@ -189,7 +189,7 @@ func _drive(d: float) -> void:
 	sp += d * .035; dist += d * sp; score = int(dist * 20.0); lx = move_toward(lx, lane, d * 7.0); next -= d * sp
 	if next <= 0.0: next = R.randf_range(.55, .95); var a := R.randi() % 3; cars.append([a, 0.0, R.randi() % 5]); if R.randf() < minf(.6, sp * .22): cars.append([(a + 1 + R.randi() % 2) % 3, 0.0, R.randi() % 5])
 	for c in cars: c[1] += d * sp * .52
-	for c in cars: if c[1] > .86 and c[1] < .97 and absf(c[0] - lx) < .55: Au.play("crash", 1.2, -6); _done(); return
+	for c in cars: if c[1] > .86 and c[1] < .97 and absf(c[0] - lx) < .55: Au.play("wood", .9, 0); _done(); return
 	cars = cars.filter(func(c): return c[1] < 1.15)
 # ---- sea wall: run along the top, jump what the sea throws over
 var hy := 0.0; var hv := 0.0
@@ -197,7 +197,7 @@ func _wave(d: float) -> void:
 	sp += d * .03; dist += d * sp; score = int(dist * 18.0); hv -= d * 6.2; hy = maxf(0.0, hy + hv * d); if hy <= 0.0: hv = 0.0
 	next -= d * sp; if next <= 0.0: next = R.randf_range(.85, 1.5); cars.append([1.15, R.randi() % 3])
 	for c in cars: c[0] -= d * sp * .55
-	for c in cars: if absf(c[0] - .22) < .030 and hy < [.13, .10, .17][c[1]]: Au.play("glass", .6, -8); _done(); return
+	for c in cars: if absf(c[0] - .22) < .030 and hy < [.13, .10, .17][c[1]]: Au.play("die", .8, 0); _done(); return
 	cars = cars.filter(func(c): return c[0] > -.1)
 # ---- pinball
 var ball := Vector2.ZERO; var bv := Vector2.ZERO; var balls := 3; var fl := [0.0, 0.0]; var lit := [0.0, 0.0, 0.0, 0.0, 0.0]

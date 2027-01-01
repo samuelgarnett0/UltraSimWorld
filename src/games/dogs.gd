@@ -204,7 +204,7 @@ func _run(d: float) -> void:
 	else: var fx := spot(DIST, 0).origin.x; var near := smoothstep(DIST - 36.0, DIST - 2.0, lead); _cam(Vector3(lerpf(fx - 9.0, fx + .4, near), 1.15, RR - 5.6), mid.lerp(Vector3(fx, .5, RR + 1.6), near * near * .55) + Vector3(0, .35, 0), d * 4.0, 38.0)
 	if o[0] != lead_ and pt > 1.4 and (t - call_t > 1.6 or lead_ < 0): _call(o)
 	elif t - call_t > 3.4 and lead < DIST - 6.0: _call(o, true)
-	if fmod(pt, .30) < d and sim.home.is_empty(): Au.play("step", randf_range(1.3, 1.7), -17)
+	if fmod(pt, .30) < d and sim.home.is_empty(): Au.play("stepgrass", randf_range(1.5, 1.9), -17)
 	if sim.home.size() > 0 and last.is_empty(): last = [sim.home[0]]; Au.play("cheer", 1.0, -5)
 	if sim.over(): _pay()
 func _call(o: Array, same := false) -> void:

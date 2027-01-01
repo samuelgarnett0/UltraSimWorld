@@ -114,7 +114,7 @@ func _leave() -> void:
 		while q < (o.t as Array).size(): _cash(); q += 1
 	left.emit()
 func _go() -> void:
-	Au.play("tick")
+	Au.play("coin")
 	if ended >= 0.0: left.emit(); return
 	if mode == "card": foil.fill(Color(0, 0, 0, 0)); tex.update(foil); Au.play("scratch", .9); for i in open.size(): open[i] = true
 	elif mode == "pick":
@@ -143,7 +143,7 @@ func _rub(a: Vector2, b: Vector2) -> void:
 		if open[i]: continue
 		var r := _cell(i); var got := 0
 		for y in 6: for x in 6: if foil.get_pixelv(Vector2i(r.position + r.size * Vector2(.25 + x * .1, .22 + y * .11))).a < .5: got += 1
-		if got >= 25: open[i] = true; Au.play("blip", .9 + open.count(true) * .05, -6)
+		if got >= 25: open[i] = true; Au.play("ok", .9 + open.count(true) * .05, -6)
 func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		held = e.pressed; at = e.position; was = at
@@ -151,8 +151,8 @@ func _gui_input(e: InputEvent) -> void:
 		if held and mode == "pick":
 			for n in range(1, 37):
 				if _num(n).has_point(at):
-					if n in picks: picks.erase(n); Au.play("back", 1.2, -6)
-					elif picks.size() < 5: picks.append(n); Au.play("tick", 1.0 + picks.size() * .06)
+					if n in picks: picks.erase(n); Au.play("scratch", .8, -3)
+					elif picks.size() < 5: picks.append(n); Au.play("scratch", 1.0 + picks.size() * .06)
 					go.t = "BUY, " + G.gbp(LINE) if picks.size() == 5 else "FILL THE REST"; go.queue_redraw()
 	elif e is InputEventMouseMotion:
 		at = e.position
@@ -170,7 +170,7 @@ func _process(d: float) -> void:
 	elif mode == "draw" and ended < 0.0:
 		b_t -= d
 		if b_t <= 0.0:
-			if out_ < 5: out_ += 1; b_t = 1.05; Au.play("blip" if not int(nb[out_ - 1]) in o.t[q][1].map(func(x): return int(x)) else "ding", 1.0 + out_ * .05)
+			if out_ < 5: out_ += 1; b_t = 1.05; Au.play("die" if not int(nb[out_ - 1]) in o.t[q][1].map(func(x): return int(x)) else "ding", 1.0 + out_ * .05)
 			else: ended = 0.0; total = _cash(); go.visible = true; go.t = "NEXT TICKET" if q + 1 < (o.t as Array).size() else "DONE"; go.queue_redraw(); Au.play("no" if total <= 0.0 else ("level" if total > 100.0 else "good"))
 	if ended >= 0.0: ended += d
 	queue_redraw()

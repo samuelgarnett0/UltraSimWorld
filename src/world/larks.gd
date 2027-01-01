@@ -14,7 +14,7 @@ static func run(w: World, a: String, q) -> void:
 static func rail(t: float) -> Vector3: var y := .45 + 8.5 * t; var a := -PI * .5 - t * 5.0 * PI; var r := 2.0 - .115 * y + .36; return Vector3(cos(a) * r, y, sin(a) * r)
 static func slide(w: World, q: Array) -> void:
 	if not G.pay(2.0): Au.play("no"); return
-	var p := w.player; var x: Transform3D = q[1]; Au.play("till"); p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false; p.h.play("slide"); G.advance(8)
+	var p := w.player; var x: Transform3D = q[1]; Au.play("coin"); p.collision_layer = 0; p.collision_mask = 0; p.velocity = Vector3.ZERO; p.h.flex.stop(); p.h.flex.feet = false; p.h.play("slide"); G.advance(8)
 	var put := func(k: float) -> void:
 		var o := rail(k); var g: Vector3 = x * o; var n: Vector3 = x * rail(maxf(0.0, k - .02)); if k < .02: n = g + (g - x * rail(.02))
 		p.global_position = g - Vector3(0, .02, 0); p.rotation.y = atan2(-(n.x - g.x), -(n.z - g.z)); var out := (g - Vector3(x.origin.x, g.y, x.origin.z)).normalized(); var side := out.cross(Vector3.UP)
@@ -56,7 +56,7 @@ static func board(w: World, q: Array) -> void:
 			else: G.s.needs.social = minf(100, G.s.needs.social + 1); UI.toast("You read it twice", UI.MUTE)
 			continue
 		if G.s.needs.energy < 15: UI.toast("Too tired for that today", UI.CORAL); continue
-		G.s.bins["n%d" % ids[i]] = int(G.s.day); await UI.pass_time("%s. %s." % [(e[0] as String).capitalize(), e[1]], e[2], {energy = e[6], social = 4.0, hygiene = -3.0}); G.earn(e[3]); G.add_xp(e[4], e[5]); Au.play("cash"); UI.toast("Cash in hand. %s" % G.gbp(e[3]), UI.TEAL); break
+		G.s.bins["n%d" % ids[i]] = int(G.s.day); await UI.pass_time("%s. %s." % [(e[0] as String).capitalize(), e[1]], e[2], {energy = e[6], social = 4.0, hygiene = -3.0}); G.earn(e[3]); G.add_xp(e[4], e[5]); Au.play("notes"); UI.toast("Cash in hand. %s" % G.gbp(e[3]), UI.TEAL); break
 	w.player.h.play("idle")
 static func cat() -> void: ## every cat you fuss might be the one on the poster
 	if int(G.s.flags.get("lostcat", -9)) < int(G.s.day) - 3 or not G.s.flags.has("lostcat"): return
@@ -102,7 +102,7 @@ func _hoop(d: float) -> void:
 			if k >= 1.0:
 				t = 0.0; shot += 1; var good := absf(err) <= sweet(); st = "in" if good else "out"; from = to
 				if good: hits += 1; run_ += 1; Au.play("good" if run_ < 3 else "level", 1.0 + run_ * .05); say("IN" if run_ < 2 else "%d IN A ROW" % run_, UI.ACID)
-				else: run_ = 0; Au.play("wood" if absf(err) < .3 else "back", 1.2); say("OFF THE RIM" if absf(err) < .3 else ("LONG" if err > 0.0 else "SHORT"), UI.CORAL)
+				else: run_ = 0; Au.play("wood" if absf(err) < .3 else "clang", 1.2); say("OFF THE RIM" if absf(err) < .3 else ("LONG" if err > 0.0 else "SHORT"), UI.CORAL)
 		"in", "out":
 			var r := rim(); var f := (r - w.player.global_position) * Vector3(1, 0, 1); f = f.normalized(); var y := from.y - 4.9 * t * t; var fl := w.player.global_position.y + .12; if st == "out": y += 1.6 * t
 			ball.global_position = Vector3(from.x, maxf(fl, y), from.z) - (f * t * 1.9 if st == "out" else f * t * .3)
@@ -115,7 +115,7 @@ func _shoot() -> void: err = pow_ - .72; st = "wind"; t = 0.0; w.player.h.play("
 var yaw := 0.0; var pitch := 0.0; var eye := Vector3.ZERO; var base := 0.0; var drag := false; var marks := []; var fresh := 0; var seen_t := 0.0; var on_ := ""
 const LONG := 60.0
 func _look() -> void:
-	var x: Transform3D = q[1]; eye = x * Vector3(0, 1.54, -.62); var f := -x.basis.z.normalized(); base = atan2(-f.x, -f.z); w.player.visible = false; Au.play("till", 1.3, -8)
+	var x: Transform3D = q[1]; eye = x * Vector3(0, 1.54, -.62); var f := -x.basis.z.normalized(); base = atan2(-f.x, -f.z); w.player.visible = false; Au.play("coin", 1.0, -2)
 	var add := func(nm: String, p: Vector3) -> void: marks.append([nm, p])
 	var px := Town.esp(-60); add.call("The end of the pier", Bend.at(Vector3(px + 172, 2.5, -60))); add.call("The pier lamps", Bend.at(Vector3(px + 70, 3.6, -60)))
 	for k in Touch.at: for e in Touch.at[k]: if e[0] == "slide": add.call("The helter skelter", e[1].origin + Vector3(0, 6, 0))

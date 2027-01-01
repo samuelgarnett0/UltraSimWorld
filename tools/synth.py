@@ -239,4 +239,20 @@ def foil(): # a coin on a scratch card: short grainy strokes
     c = T(.16); x = flt(R.randn(len(c)), 2200, 9000) * (.45 + .55 * np.abs(np.sin(2 * np.pi * 46 * c + 1.5 * np.sin(2 * np.pi * 9 * c)))) * np.sin(np.pi * np.minimum(1, c / .16)) ** .6
     wr('s_scratch', x / np.abs(x).max() * .5, .4)
 A['foil'] = foil
+def ball(): # the roulette ball: round the rim, slower and slower, and a hum from the wheel under it
+    L = 5.2; t = T(L); rate = 3.4 * np.exp(-t * .34); ph = np.cumsum(rate) / SR; x = flt(R.randn(len(t)), 700, 3400) * (.45 + .55 * np.cos(2 * np.pi * ph) ** 2) * np.exp(-t * .30); x += flt(R.randn(len(t)), 90, 260) * .5 * np.exp(-t * .12)
+    for k in range(1, int(ph[-1] * 8)): i = np.searchsorted(ph, k / 8); n = min(260, len(x) - i); x[i:i + n] += np.sin(2 * np.pi * 2100 * t[:n]) * np.exp(-t[:n] * 700) * .5 * np.exp(-t[i] * .2) # the frets of the track
+    wr('s_ballroll', x / np.abs(x).max() * .5 * np.minimum(1, t / .05) * np.clip((L - t) / 1.2, 0, 1), .35)
+A['ball'] = ball
+def mouth(): # eating, drinking and having a puff
+    for j in range(3): # a bite: a handful of little cracks close together, and a softer chew after
+        x = np.zeros(int(.5 * SR))
+        for k in range(9 + j * 3): i = int((.01 + R.random() ** 1.6 * .13) * SR); n = int(R.uniform(.004, .018) * SR); x[i:i + n] += flt(R.randn(n + 400), 500, 3600 - j * 500)[:n] * np.exp(-np.arange(n) / n * 3) * R.uniform(.3, 1)
+        for k in range(2): i = int((.24 + k * .11) * SR); n = int(.05 * SR); x[i:i + n] += flt(R.randn(n + 400), 200, 1100)[:n] * np.hanning(n) * .22
+        wr('r_bite_%d' % j, x / np.abs(x).max() * .5, .4)
+    for j in range(2): # a swallow: a low bubble that slides up
+        t = T(.34); f = (170 + 30 * j) * (1 + 1.1 * t / .34); x = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-((t - .07) / .035) ** 2) + .7 * np.sin(2 * np.pi * np.cumsum(f * 1.3) / SR) * np.exp(-((t - .19) / .03) ** 2); x += flt(R.randn(len(t)), 300, 1500) * .12 * np.exp(-((t - .05) / .05) ** 2)
+        wr('r_gulp_%d' % j, x / np.abs(x).max() * .34, .4)
+    t = T(1.5); x = flt(R.randn(len(t)), 600, 3600) * (np.clip(t / .25, 0, 1) * np.clip((.55 - t) / .1, 0, 1) * .5 + np.clip((t - .75) / .06, 0, 1) * np.exp(-(t - .75).clip(0) * 4)); wr('s_puff', x / np.abs(x).max() * .2, .35)
+A['mouth'] = mouth
 for k in (sys.argv[1:] or A): A[k]()

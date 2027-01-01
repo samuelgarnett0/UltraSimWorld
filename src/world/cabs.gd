@@ -84,7 +84,7 @@ func tick(dt: float, p: Vector3) -> void:
 		"go":
 			_go(dt, 9999.0); if s >= cum[-1] - .5 or p.distance_to(b.global_position) > 120.0: _show(false); st = "off"
 	if st in ["come", "go"] and v > 2.6 and w.player.car == null and not w.inside:
-		var l := b.global_transform.affine_inverse() * p; if absf(l.x) < 1.1 and absf(l.z) < 2.5 and absf(l.y) < 2.0: w.player.struck((-b.global_basis.z + b.global_basis.x * signf(l.x) * .6).normalized(), v); v *= .3; Au.play("crash", 1.0, -6)
+		var l := b.global_transform.affine_inverse() * p; if absf(l.x) < 1.1 and absf(l.z) < 2.5 and absf(l.y) < 2.0: w.player.struck((-b.global_basis.z + b.global_basis.x * signf(l.x) * .6).normalized(), v); v *= .3; Au.play("thud", .8, 2)
 ## Somebody from work who has offered: weekday mornings, outside your place, if you're about
 func _pool(p: Vector3) -> void:
 	var id: String = G.s.flags.get("pool", ""); if id == "" or busy() or G.weekday() > 4 or G.s.job.id == "" or int(G.s.flags.get("pooled", -1)) == int(G.s.day) or int(G.s.job.worked) == int(G.s.day): return

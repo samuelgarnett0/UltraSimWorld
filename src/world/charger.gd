@@ -67,7 +67,7 @@ static func left() -> String: return Bills._mins(maxf(5.0, (100.0 - Bills.batt()
 static func use(w: World, d: Dictionary) -> void:
 	if not Bills.power(): await UI.note("Nothing happens", "You plug it in. No light, no beep. The electric's off, so there's nothing in the wall to charge it with.\n\nTop the meter up at a corner shop, or find a socket at a cafe, the library or the station."); return
 	var on := bool(G.s.get("plug", false)); var full := Bills.batt() >= 99.5; await _reach(w, d)
-	if not on: G.s.plug = true; Au.play("tick"); Au.play("beep", 1.0, -8)
+	if not on: G.s.plug = true; Au.play("switch"); Au.play("beep", 1.0, -8)
 	var it := [{t = "LEAVE IT ON CHARGE", sub = "It fills up while you're here, awake, napping or asleep. Pick it up by using it"}, {t = "WAIT AN HOUR", sub = "Up to %d%%" % int(minf(100.0, Bills.batt() + 60.0 * RATE)), off = full}, {t = "WAIT UNTIL IT'S FULL", sub = "It is full" if full else "About %s" % left(), off = full}, {t = "TAKE IT OFF CHARGE", sub = "Back in your pocket on %s" % Bills.charge_note()}]
 	var i := await UI.menu("Your phone's charging" if not full else "Your phone's full", it, {hue = UI.TEAL, bar = Bills.bars(), sub = "%s.%s" % [Bills.charge_note(), "" if full else " Full in about %s." % left()]})
 	match i:
@@ -83,4 +83,4 @@ static func _reach(w: World, d: Dictionary) -> void:
 	p.h.grasp(0, a, Vector3.ZERO, Vector3.UP, 0.0); p.h.pock.bow = 0.0; a.queue_free()
 static func unplug(tell := false) -> void:
 	if not bool(G.s.get("plug", false)): return
-	G.s.plug = false; if tell: Au.play("tick"); UI.toast("Phone off charge, on %s" % Bills.charge_note(), UI.TEAL)
+	G.s.plug = false; if tell: Au.play("switch", .8); UI.toast("Phone off charge, on %s" % Bills.charge_note(), UI.TEAL)

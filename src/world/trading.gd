@@ -44,7 +44,7 @@ func run(act: String, a: String, d) -> bool: ## true if it was one of ours
 			if q == 0: await Booth.play("dogs", w)
 			elif q == 1: await League.bet(w)
 		"cordelia": await Easel.show_her()
-		"shopcat": G.s.needs.social = minf(100, G.s.needs.social + 6); w.player.h.play("pet", 1.0, true); Au.play("good"); UI.toast("The cat allows it, for eleven seconds.", UI.TEAL); await w.get_tree().create_timer(1.4).timeout
+		"shopcat": G.s.needs.social = minf(100, G.s.needs.social + 6); w.player.h.play("pet", 1.0, true); Au.play("purr", 1.0, 0); UI.toast("The cat allows it, for eleven seconds.", UI.TEAL); await w.get_tree().create_timer(1.4).timeout
 		"cards": await Cards.shop(self)
 		"cardgame": await Cards.table(self)
 		"newbiz": await newbiz()
@@ -100,7 +100,7 @@ func sell(title: String, sub: String, h: Color, make: Callable, o := {}) -> void
 		if i < 0 or i >= raw.size(): continue
 		at = i; var r: Dictionary = raw[i]
 		if not G.pay(r.price): Au.play("no"); continue
-		Au.play("till")
+		Au.play("coin")
 		if r.has("furn"): ks.append(r.furn); UI.toast("%s: paid for" % r.t, UI.TEAL); continue
 		if r.has("kit") or r.has("book") or r.has("ing") or r.get("e", {}).has("gift") or r.get("e", {}).has("inv") or r.get("e", {}).has("flip"): Carry.got(w.in_key, [["i:" + r.ing, 1]] if r.has("ing") else ([["k:" + r.kit, 1]] if r.has("kit") else [["-", 1]]), r.price)
 		if take(r):
@@ -186,7 +186,7 @@ func eyes() -> float:
 func nick(nm: String, price: float) -> int:
 	var seen := eyes(); var p := clampf(.06 + seen * .42 + price * .006 + coat * .05 - (G.lvl("stealth") + G.lvl("pickpocket")) * .006 - Perk.p("pi_sleeve", .08), .02, .95); G.add_xp("stealth", 14 + price * .4)
 	if randf() >= p:
-		coat += 1; UI.toast("%s: up your sleeve" % nm, UI.TEAL); Au.play("whoosh")
+		coat += 1; UI.toast("%s: up your sleeve" % nm, UI.TEAL); Au.play("cloth")
 		if w.in_key in ["costless", "phones", "brown", "clothes"] and randf() < .25: G.commit("Shoplifting", .4, false)
 	elif seen > .5 or randf() < .6: return 2
 	else: UI.toast("Somebody looked round. You put it back.", UI.MUTE); return 1
@@ -234,13 +234,13 @@ func aisle(a: String) -> void:
 		if i == -1: break
 		at = s.at if i < 0 else i; var k: String = ks[clampi(at, 0, ks.size() - 1)]
 		if i == -2:
-			if int(basket.get(k, 0)) > 0: basket[k] -= 1; Au.play("tick")
+			if int(basket.get(k, 0)) > 0: basket[k] -= 1; Au.play("drop", .9, -4)
 			if int(basket.get(k, 0)) <= 0: basket.erase(k)
 		elif i == -3:
 			var q := _key(k); var r := nick(q.t, q.price)
 			if r == 0: _bag(k, 1)
 			elif r == 2: s.shut(); await caught(q.price); return
-		else: basket[k] = int(basket.get(k, 0)) + 1; Au.play("tick")
+		else: basket[k] = int(basket.get(k, 0)) + 1; Au.play("drop", 1.1, -2)
 	s.shut()
 static func _cap(q: String) -> String: return q.left(1).to_upper() + q.substr(1)
 static func _uses(id: String, n := 2) -> String: ## which dishes he knows it goes in
@@ -322,7 +322,7 @@ func rack(a: String) -> void:
 		if i == -1: break
 		at = clampi(s.at if i < 0 else i, 0, l.size() - 1); var r: Dictionary = l[at]; var id := "g:" + str(r.t); picked[id] = r; var one: bool = r.has("gear") or r.has("kit") or r.has("book") or r.get("e", {}).has("inv") or r.get("e", {}).has("flag")
 		if i == -2:
-			if int(basket.get(id, 0)) > 0: basket[id] -= 1; Au.play("tick")
+			if int(basket.get(id, 0)) > 0: basket[id] -= 1; Au.play("drop", .9, -4)
 			if int(basket.get(id, 0)) <= 0: basket.erase(id)
 		elif i == -3:
 			var res := nick(r.t, r.price)
@@ -333,7 +333,7 @@ func rack(a: String) -> void:
 			if l.is_empty(): break
 		elif one and int(basket.get(id, 0)) > 0: UI.toast("One of those will do you.", UI.MUTE)
 		elif count() >= 20: UI.toast("The basket's full. So are your arms.", UI.MUTE)
-		else: basket[id] = int(basket.get(id, 0)) + 1; Au.play("tick")
+		else: basket[id] = int(basket.get(id, 0)) + 1; Au.play("drop", 1.1, -2)
 	s.shut()
 
 # ---------------------------------------------------------------- big things for the house
@@ -431,9 +431,9 @@ func bikes() -> void:
 		var ok: String = own.get("k", ""); var fee: float = {bike = 15.0, bike2 = 28.0, scoot = 34.0}.get(ok, 0.0); it.append({t = "Service", sub = "New cables, true wheels, a drop of oil" if fee > 0 else ("They looked at yours and shook their heads" if ok == "wreck" else "Bring a bike, and they'll look after it"), m = "bike:" + (ok if fee > 0 else "bike"), right = G.gbp(fee) if fee > 0 else "-", off = fee <= 0.0 or w.rides.cond() > .97, tags = ["%d%% wear" % int((1.0 - w.rides.cond()) * 100)] if fee > 0 else []})
 		var i := await s.pick(it, {buy = true}); if i < 0: break
 		if i == P.size() + 1:
-			if G.pay(32): G.s.inv.bikelock = 1; Au.play("tick"); UI.toast("It goes on by itself whenever you park.", UI.TEAL)
+			if G.pay(32): G.s.inv.bikelock = 1; Au.play("lock"); UI.toast("It goes on by itself whenever you park.", UI.TEAL)
 		elif i == P.size() + 2:
-			if G.pay(fee): own.m = 0.0; own.st = 0; own.erase("broke"); w.rides.refresh(); Au.play("good"); G.advance(30); UI.toast("Quiet as a mouse.", UI.TEAL)
+			if G.pay(fee): own.m = 0.0; own.st = 0; own.erase("broke"); w.rides.refresh(); Au.play("ratchet"); Au.play("good", 1.0, -3); G.advance(30); UI.toast("Quiet as a mouse.", UI.TEAL)
 		elif i == P.size():
 			if G.pay(28): G.s.inv.helmet = 1
 		elif i < P.size() and G.pay(P[i][1] - off):

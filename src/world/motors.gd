@@ -123,7 +123,7 @@ static func plug(w: World) -> void:
 	var q := lerpf(4.0, 34.0, 1.0 - fuel(w, c)); var part := maxf(0.0, .8 - fuel(w, c)) * size(c) * PRICE.electric
 	var i := await UI.menu("Rapid charger", [{t = "CHARGE TO FULL", sub = "%d minutes. The last bit always drags" % int(q * 1.6), right = G.gbp(all)}, {t = "CHARGE TO 80%", sub = "%d minutes" % int(q), right = G.gbp(part), off = part < 1.0}], {hue = UI.TEAL, sub = "79p a unit. It says %d%% on the dash" % int(fuel(w, c) * 100.0)}); if i < 0: return
 	if not G.pay(all if i == 0 else part): return
-	await UI.pass_time("Plugged in, watching the number go up", int(q * (1.6 if i == 0 else 1.0)), {energy = 3.0}); put_fuel(w, c, 1.0 if i == 0 else .8); Au.play("good")
+	await UI.pass_time("Plugged in, watching the number go up", int(q * (1.6 if i == 0 else 1.0)), {energy = 3.0}); put_fuel(w, c, 1.0 if i == 0 else .8); Au.play("clunk"); Au.play("good", 1.0, -4)
 static func fill(w: World) -> void:
 	var c := w.player.car; var own := juice(c)
 	if own == "electric": await UI.note("Pump", "You walk all the way round it looking for the flap. It's electric. There isn't one.", UI.TEAL); return
@@ -132,7 +132,7 @@ static func fill(w: World) -> void:
 	var k: String = ["petrol", "diesel"][h]; var all := snappedf(room * PRICE[k], .01)
 	var i := await UI.menu("Unleaded" if h == 0 else "Diesel", [{t = "FILL IT UP", sub = "%d litres" % int(room), right = G.gbp(all)}, {t = "£10 WORTH", right = G.gbp(minf(10.0, all)), sub = "Seven litres"}, {t = "FILL UP AND DRIVE OFF", sub = "There are cameras on the roof", col = UI.CORAL}], {hue = UI.TEAL}); if i < 0: return
 	var a := all if i != 1 else minf(10.0, all); if i < 2 and not G.pay(a): return
-	await UI.pass_time("At the pump", 4); put_fuel(w, c, fuel(w, c) + a / PRICE[k] / size(c)); Au.play("good")
+	await UI.pass_time("At the pump", 4); put_fuel(w, c, fuel(w, c) + a / PRICE[k] / size(c)); Au.play("clunk"); Au.play("good", 1.0, -4)
 	if k != own: c.set_meta("wrong", 160.0); if mine(w, c): G.s.car.wrong = 160.0
 	if i == 2: w.report("Making off without payment", .9, 9.0); G.add_xp("driving", 20)
 static func wrong(w: World, c: Car) -> float: return float(G.s.car.get("wrong", 0.0)) if mine(w, c) else float(c.get_meta("wrong", 0.0)) ## metres left before the wrong fuel gets to the engine; below nothing, it has
@@ -158,7 +158,7 @@ static func workshop(w: World) -> void:
 		if G.s.car.is_empty(): await UI.note("Workshop", "\"No car, no problem. That's what I always say.\"", UI.TEAL); return
 		var k := clampf(1.0 - float(G.s.car.get("m", 0.0)) / SERVICE, 0.0, 1.0); var ml := mot_left(); var hpp: float = w.my_car.hp if w.my_car else 100.0; var mates := .5 if Career.of("garage") else 1.0; var body := snappedf((100.0 - hpp) * 4.2 * mates, 1)
 		var i := await UI.menu("Kingfisher workshop", [{t = "SERVICE", sub = "Oil, filters, brakes", right = G.gbp(120 * mates), bar = k}, {t = "MOT TEST", sub = "%d days left" % ml if ml >= 0 else "Ran out %d days ago" % -ml, right = G.gbp(55)}, {t = "KNOCK THE DENTS OUT", sub = "Bodywork and glass", right = G.gbp(body) if body >= 1.0 else "", off = body < 1.0}], {hue = Color("2a3560").lightened(.2), sub = NAMES.get(G.s.car.type, "Your car")}); if i < 0: return
-		if i == 0 and G.pay(120 * mates): await UI.pass_time("Two teas and an old magazine", 60); G.s.car.m = 0.0; G.s.car.erase("broke"); Au.play("good"); UI.toast("Purrs.", UI.TEAL)
+		if i == 0 and G.pay(120 * mates): await UI.pass_time("Two teas and an old magazine", 60); G.s.car.m = 0.0; G.s.car.erase("broke"); Au.play("spanner"); Au.play("good", 1.0, -3); UI.toast("Purrs.", UI.TEAL)
 		elif i == 1 and G.pay(55):
 			await UI.pass_time("Up on the ramp", 45)
 			if "rust" in G.s.car.get("faults", []):

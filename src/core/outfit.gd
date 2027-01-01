@@ -70,7 +70,7 @@ static func launderette(w: World) -> void:
 	if i < 0 or not G.pay(4 if i == 0 else 6): return
 	await UI.pass_time("Watching your pants go round", 45 if i == 0 else 80)
 	for k in sets(): kit().dirt[k] = 0.0; kit().wet[k] = now() + 480.0 if i == 0 and k != on() else 0.0
-	G.s.needs.hygiene = minf(100, G.s.needs.hygiene + 12); Au.play("good"); UI.toast("Clean clothes. It's a start." if i == 1 else "Clean. The rest is wet until %s." % dry_at("pjs" if on() != "pjs" else "own"), UI.ACID); G.save()
+	G.s.needs.hygiene = minf(100, G.s.needs.hygiene + 12); Au.play("cloth", .8); Au.play("good", 1.0, -6); UI.toast("Clean clothes. It's a start." if i == 1 else "Clean. The rest is wet until %s." % dry_at("pjs" if on() != "pjs" else "own"), UI.ACID); G.save()
 static func _state() -> String: return "   ".join(sets().map(func(k): return "%s: %s" % [str({own = "Clothes", work = "Uniform", pjs = "Pyjamas"}[k]), word(k).to_lower()]))
 ## The machine at home washes whatever is not being worn, and gets on with it by itself.
 static func machine() -> void:
@@ -95,7 +95,7 @@ static func change(w: World, title: String, sub: String) -> void:
 	if ks[i] == "pick": await w.acts.style("home"); return
 	await swap(w, ks[i])
 static func swap(w: World, k: String) -> void: # behind a wipe, naturally
-	await UI.close_wipe(.3); put(k); G.advance(4); Au.play("whoosh", .9, -6); await UI.open_wipe(.3); w.player.h.flex.act("dust", .9); G.save()
+	await UI.close_wipe(.3); put(k); G.advance(4); Au.play("cloth", .8, 0); await UI.open_wipe(.3); w.player.h.flex.act("dust", .9); G.save()
 static func came_home(w: World) -> void:
 	if asks() and w.inside and w.in_key == "home" and G.stars() <= 0: await change(w, "Home", "Shoes off. Do you want to get changed?")
 static func leaving(w: World) -> bool: ## true: carry on out of the door

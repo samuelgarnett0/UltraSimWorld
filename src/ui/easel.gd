@@ -69,7 +69,7 @@ class Wall extends Control: ## one at a time, in a frame, on a gallery wall
 		elif home != -1 and _b(3).has_point(e.position):
 			var p: Dictionary = Easel.mine()[i]; if str(p.get("hung", "")) == str(home): p.erase("hung"); Au.play("tick")
 			elif Hung.up(home).size() >= 12: UI.toast("There's no wall left.", UI.CORAL)
-			else: p.hung = str(home); p.ask = 0.0; Au.play("good")
+			else: p.hung = str(home); p.ask = 0.0; Au.play("knock", 1.3, -6); Au.play("good", 1.0, -6)
 			moved = true
 		elif e.position.x < size.x * .3: i = posmod(i - 1, Easel.mine().size()); t = 0.0; Au.play("tick")
 		elif e.position.x > size.x * .7: i = posmod(i + 1, Easel.mine().size()); t = 0.0; Au.play("tick")
@@ -109,7 +109,7 @@ static func show_her() -> void: ## Cordelia at the gallery: hard to please, pays
 	var p: Dictionary = mine()[i]; G.s.flags.cord = int(G.s.day)
 	if float(p.q) < .5 or G.lvl("art") < 3: G.add_xp("art", 30); await UI.talk("CORDELIA", ["No.", "But I looked at it for eleven seconds, and I don't usually." if float(p.q) >= .4 else "The canvas is a nice size. Hold on to that."], {col = UI.TEAL}); return
 	var v := snappedf(worth(p) * 1.15, 1.0); var y := await UI.talk("CORDELIA", ["Hm. Turn it to the light.", "%s. It'll hang by the window until somebody with a boat sees it." % G.gbp(v)], {choices = ["Sold.", "I'll keep it."], col = UI.TEAL}); if y != 0: return
-	G.earn(v); G.add_xp("art", 25); G.add_xp("charisma", 10); G.s.artsold = int(G.s.get("artsold", 0)) + 1; bin(p); Au.play("cash")
+	G.earn(v); G.add_xp("art", 25); G.add_xp("charisma", 10); G.s.artsold = int(G.s.get("artsold", 0)) + 1; bin(p); Au.play("notes")
 
 # ------------------------------------------------------------ the painting screen
 func _place() -> void: pass
@@ -137,7 +137,7 @@ func _close() -> void: ## the line has come home: paint everything the flies can
 	while not st.is_empty():
 		var c: int = st.pop_back(); for o in [1, -1, GW, -GW]: var e: int = c + o; if e >= 0 and e < g.size() and seen[e] == 0 and g[e] == 0: seen[e] = 1; st.append(e)
 	var was := pct; for i in g.size(): if g[i] == 0 and seen[i] == 0: g[i] = 1
-	_bake(); fresh = 1.0; Au.play("whoosh", 1.2, -6)
+	_bake(); fresh = 1.0; Au.play("paper", 1.0, -1)
 	if pct - was > .12: say = ["Lovely", "That's the shape of it", "Big and brave", "Don't touch it again"].pick_random(); say_t = 1.4
 	if pct >= .985: _end(1.0)
 func _smudge() -> void:

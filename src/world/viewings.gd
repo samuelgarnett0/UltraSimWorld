@@ -48,7 +48,7 @@ func book(b: Dictionary) -> void:
 			for v in diary(): if int(v[1]) == day and int(v[2]) == hr: cl = w.town.buildings[int(v[0])].addr
 			sl.append([day, hr]); it.append({t = "%s  %d:00" % [day_name(day), hr], sub = "Clashes with " + cl if cl != "" else "Tobias is free", off = cl != ""})
 	var i := await UI.menu("Book a viewing", it, {hue = UI.TEAL, sub = b.addr, cols = 2, w = .66}); if i < 0: return
-	diary().append([int(b.id), sl[i][0], sl[i][1], false]); G.s.views.sort_custom(func(p, q): return when(p) < when(q)); Au.play("cash", 1.3); UI.toast("%s, %s %d:00" % [b.addr, day_name(sl[i][0]).capitalize(), sl[i][1]], UI.ACID); G.save()
+	diary().append([int(b.id), sl[i][0], sl[i][1], false]); G.s.views.sort_custom(func(p, q): return when(p) < when(q)); Au.play("ok"); UI.toast("%s, %s %d:00" % [b.addr, day_name(sl[i][0]).capitalize(), sl[i][1]], UI.ACID); G.save()
 
 func _process(dt: float) -> void:
 	tk -= dt; if tk > 0.0 or not w or not w.live: return

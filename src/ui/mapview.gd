@@ -12,18 +12,18 @@ const KIND_UK := {seaside = "SEASIDE TOWN", harbour = "HARBOUR TOWN", market = "
 
 static func open(ww: World) -> void:
 	if not UI.auto.is_empty(): return
-	var m := MapView.new(); m.w = ww; m.set_meta("covers", true); UI._open(m); Au.play("open"); await m.done; UI._close(m)
+	var m := MapView.new(); m.w = ww; m.set_meta("covers", true); UI._open(m); Au.play("paper"); await m.done; UI._close(m)
 
 ## Choosing a stop: every stop is on it, tap one to see the way there, and GET OFF HERE. Gives back which, or -1. look = only looking
 var picks := []; var here := -1; var pi := -1; var line := PackedVector3Array(); var only := false; var info := []
 static func pick(ww: World, l: Array, at: int, look := false) -> int:
 	if not UI.auto.is_empty(): var a = UI.auto.pop_front(); return a if a is int else -1
-	var m := MapView.new(); m.w = ww; m.picks = l; m.here = at; m.only = look; m.set_meta("covers", true); UI._open(m); Au.play("open"); await m.done; UI._close(m); return m.pi if not look and m.info.has("go") else -1
+	var m := MapView.new(); m.w = ww; m.picks = l; m.here = at; m.only = look; m.set_meta("covers", true); UI._open(m); Au.play("paper"); await m.done; UI._close(m); return m.pi if not look and m.info.has("go") else -1
 ## Where should the car go? Any place, or anywhere you tap. Gives back [where, name], or nothing
 var cab: Cabs; var free_ := false; var got := []; var trip := {}
 static func whither(ww: World, cb: Cabs, lift: bool) -> Array:
 	if not UI.auto.is_empty(): var a = UI.auto.pop_front(); return a if a is Array else []
-	var m := MapView.new(); m.w = ww; m.cab = cb; m.free_ = lift; m.set_meta("covers", true); UI._open(m); Au.play("open"); await m.done; UI._close(m); return m.got
+	var m := MapView.new(); m.w = ww; m.cab = cb; m.free_ = lift; m.set_meta("covers", true); UI._open(m); Au.play("paper"); await m.done; UI._close(m); return m.got
 func _trip(p: Vector3) -> void: trip = cab.plan(w.outside_pos(), p); line = trip.get("line", PackedVector3Array())
 var pin := Vector3.INF
 func _paint_picks(used: Array) -> void:

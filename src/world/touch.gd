@@ -65,7 +65,7 @@ const SEEN := [["A man goes past with a kite and no string. He seems to know.", 
 static func watch(w: World) -> void:
 	var s: Array = SEEN[posmod(hash([G.s.day, int(G.s.min) / 20]), SEEN.size())]; await UI.pass_time(s[0], 20, {energy = 2.0 if s[1] == "social" else 5.0, social = 5.0 if s[1] == "social" else 1.0})
 	if randf() < .22: # a purse under the bench, a paper left behind
-		if randf() < .5: G.earn(1.0); Au.play("cash", 1.2, -8); UI.toast("There's a pound down the back of the bench", UI.TEAL)
+		if randf() < .5: G.earn(1.0); Au.play("coin", 1.0, 0); UI.toast("There's a pound down the back of the bench", UI.TEAL)
 		else: G.add_xp("academics", 6); UI.toast("Somebody left their paper. You do three clues of the crossword", UI.TEAL)
 static func birds(w: World) -> void:
 	if int(G.s.flags.get("crumbs", -1)) != int(G.s.day): Pantry.box().bread = int(Pantry.box().bread) - 1; G.s.flags.crumbs = int(G.s.day)
@@ -79,8 +79,8 @@ static func rummage(w: World, q: Array) -> void:
 	Outfit.soil(6.0); G.s.needs.hygiene = maxf(0, G.s.needs.hygiene - 4); G.advance(3); var r := randf()
 	for h in w.peds: if h.visible and h.state == "walk" and h.global_position.distance_to(p.global_position) < 6.0 and randf() < .5: w.bark(h, ["You all right, love?", "There's a café, you know.", "Lost something?", "Don't eat that."].pick_random(), 2.4); break
 	if r < .34: UI.toast(["Chip paper. Older chip paper.", "A single glove, left hand.", "Half a kebab. You have standards.", "Wet newspaper. The crossword's been done, badly."].pick_random(), UI.MUTE)
-	elif r < .62: var n := randi_range(2, 7); G.earn(n * .20); Au.play("till", 1.3, -8); UI.toast("%d bottles with the deposit still on. %s" % [n, G.gbp(n * .20)], UI.TEAL)
-	elif r < .80: var a := snappedf(randf_range(.3, 4.0), .1); G.earn(a); Au.play("cash", 1.2, -8); UI.toast("Loose change in a coffee cup. %s" % G.gbp(a), UI.TEAL)
+	elif r < .62: var n := randi_range(2, 7); G.earn(n * .20); Au.play("clink", 1.0, 0); UI.toast("%d bottles with the deposit still on. %s" % [n, G.gbp(n * .20)], UI.TEAL)
+	elif r < .80: var a := snappedf(randf_range(.3, 4.0), .1); G.earn(a); Au.play("coins", 1.0, 0); UI.toast("Loose change in a coffee cup. %s" % G.gbp(a), UI.TEAL)
 	elif r < .93: var it: Array = [["Old camera", 18.0], ["Broken watch", 9.0], ["Signed paperback", 7.0], ["Box of comics", 14.0], ["Brass door knocker", 11.0]].pick_random(); G.s.flips = G.s.get("flips", []) + [it]; Au.play("good"); UI.toast("%s. Somebody will want that" % it[0], UI.ACID)
 	else:
 		var a := float(randi_range(15, 60)); var i := await UI.menu("A wallet", [{t = "HAND IT IN", sub = "There's a card in it with an address"}, {t = "KEEP THE CASH", right = G.gbp(a), col = Color("ffc4d8")}], {hue = UI.TEAL, w = .5, sub = "Somebody dropped it in by mistake, or somebody else threw it away."})
@@ -96,16 +96,16 @@ static func container(w: World, q: Array) -> void:
 	var p := w.player; var f := freight(q); await _face(w, q[1].origin - q[1].basis.x.normalized()); var cut: bool = G.s.inv.has("cutters"); var bar: bool = G.s.inv.has("crowbar")
 	var i := await UI.menu("Sealed container", [{t = "CUT THE SEAL", sub = "Quiet, if your hands are steady" if cut else "Needs bolt cutters, from the tool shop", off = not cut, col = Color("ffc4d8")}, {t = "FORCE THE DOORS", sub = "Quick, and they'll hear it in Portland" if bar else "Needs a crowbar", off = not bar, col = Color("ffc4d8")}, {t = "LEAVE IT", sub = "Somebody's livelihood, that"}], {hue = UI.CORAL, w = .56, sub = "The label says: " + f[0]})
 	if i != 0 and i != 1: return
-	p.h.hold("crowbar" if i == 1 else ""); p.h.play("pick", .8, true); Au.play("wood" if i == 1 else "tick", .7); var sc := await Mini.play("lock", {rounds = 3 if i == 0 else 2, zone = .16 + G.lvl("burglary") * .002, title = "The seal" if i == 0 else "The doors"})
+	p.h.hold("crowbar" if i == 1 else ""); p.h.play("pick", .8, true); Au.play("wood" if i == 1 else "pickpin", .9); var sc := await Mini.play("lock", {rounds = 3 if i == 0 else 2, zone = .16 + G.lvl("burglary") * .002, title = "The seal" if i == 0 else "The doors"})
 	w.crime("Breaking into a container", 2.0, 13.0 if i == 0 else 34.0); G.advance(6)
-	if sc < .5: p.h.hold(""); p.arm(); p.h.play("idle"); Au.play("tick", .6); UI.toast("It won't shift. The bolt laughs at you.", UI.CORAL); return
+	if sc < .5: p.h.hold(""); p.arm(); p.h.play("idle"); Au.play("jiggle", .9); UI.toast("It won't shift. The bolt laughs at you.", UI.CORAL); return
 	if not G.s.has("bins"): G.s.bins = {}
-	G.s.bins[_id(q)] = int(G.s.day); Au.play("door", .55); p.h.play("use", .7, true); w.kick(.12); await Settle._hold(w, .9); G.add_xp("burglary", 60 if not (f[1] as Array).is_empty() else 25)
+	G.s.bins[_id(q)] = int(G.s.day); Au.play("clang", .7, -3); p.h.play("use", .7, true); w.kick(.12); await Settle._hold(w, .9); G.add_xp("burglary", 60 if not (f[1] as Array).is_empty() else 25)
 	if (f[1] as Array).is_empty(): UI.toast(["It is exactly what it says.", "You read the label. You did read the label.", "Nothing here anybody wants, including the person who ordered it."].pick_random(), UI.MUTE)
 	else:
 		var got := {}
 		for n in maxi(2, int(f[2] * (.6 + sc * .4))): var k: String = f[1].pick_random(); got[k] = int(got.get(k, 0)) + 1
-		for k in got: p.h.play("pick", 1.1, true); await Settle._hold(w, .5); Goods.take(k, got[k]); Au.play("cash", 1.0, -6)
+		for k in got: p.h.play("pick", 1.1, true); await Settle._hold(w, .5); Goods.take(k, got[k]); Au.play("cloth", 1.0, 0)
 		UI.toast("As much as you can carry: " + ", ".join(got.keys().map(func(k): return "%d x %s" % [got[k], str(DB.LOOT[k][0]).to_lower()])), UI.ACID)
 	p.h.hold(""); p.arm(); p.h.play("idle")
 
@@ -114,8 +114,8 @@ static func phone(w: World, q: Array) -> void:
 	var p := w.player; await _face(w, q[1].origin); var it := [{t = "PRESS THE COIN RETURN", sub = "Everybody does"}, {t = "RING SOMEBODY YOU KNOW", right = G.gbp(.6), off = not G.can_pay(.6)}, {t = "SEND THE POLICE SOMEWHERE ELSE", sub = "No name, no number, a very worried voice", right = G.gbp(.6), off = not G.can_pay(.6) or int(G.s.flags.get("tip", -1)) == int(G.s.day), col = Color("ffc4d8")}]
 	var i := await UI.menu("Phone box", it, {hue = UI.CORAL, w = .56, sub = "It smells the way they always have."}); if i < 0: return
 	if i == 0:
-		p.h.play("use", 1.0, true); Au.play("tick"); await Settle._hold(w, .6); p.h.play("idle")
-		if randf() < .16 and int(G.s.flags.get("coinret", -1)) != int(G.s.day): G.earn(.2); Au.play("till", 1.5, -8); UI.toast("20p. It still works.", UI.TEAL)
+		p.h.play("use", 1.0, true); Au.play("clunk"); await Settle._hold(w, .6); p.h.play("idle")
+		if randf() < .16 and int(G.s.flags.get("coinret", -1)) != int(G.s.day): G.earn(.2); Au.play("coin", 1.0, 0); UI.toast("20p. It still works.", UI.TEAL)
 		else: UI.toast("Nothing. It's a habit, not a plan.", UI.MUTE)
 		G.s.flags.coinret = int(G.s.day); return
 	if i == 1:
@@ -136,8 +136,8 @@ static func post(w: World, q: Array) -> void:
 	var ks: Array = G.s.friends.keys().filter(func(k): return G.s.friends[k][0] > 0); if ks.is_empty(): UI.toast("You haven't got anybody to write to. Yet.", UI.MUTE); return
 	if int(G.s.flags.get("posted", -9)) > int(G.s.day) - 3: UI.toast("You only sent one the other day. Give it time to land.", UI.MUTE); return
 	var i := await UI.menu("Send a card", ks.map(func(k): return {t = str(DB.FRIENDS[k].name).to_upper(), sub = DB.FRIENDS[k].role, right = G.gbp(2.4)}), {hue = UI.CORAL, w = .5, sub = "A gull on the front, four lines on the back, and a stamp."}); if i < 0 or not G.pay(2.4): return
-	G.s.flags.posted = int(G.s.day); await _face(w, q[1].origin); w.player.h.play("use", .8, true); Au.play("tick", .8); await Settle._hold(w, .7); w.player.h.play("idle"); G.bond(ks[i], 1.5); G.advance(8); UI.toast("It'll be on their mat in the morning", UI.TEAL)
+	G.s.flags.posted = int(G.s.day); await _face(w, q[1].origin); w.player.h.play("use", .8, true); Au.play("paper"); await Settle._hold(w, .7); w.player.h.play("idle"); G.bond(ks[i], 1.5); G.advance(8); UI.toast("It'll be on their mat in the morning", UI.TEAL)
 static func wish(w: World, q: Array) -> void:
 	if not G.pay(1.0): UI.toast("You haven't got a pound to throw.", UI.MUTE); return
-	G.s.flags.wish = int(G.s.day); await _face(w, q[1].origin); w.player.h.play("use", 1.0, true); Au.play("whoosh", 1.6, -10); await Settle._hold(w, .7); Au.play("drop", 1.3, -4); w.player.h.play("idle"); await Settle._hold(w, .5)
+	G.s.flags.wish = int(G.s.day); await _face(w, q[1].origin); w.player.h.play("use", 1.0, true); Au.play("paper", 1.0, 0); await Settle._hold(w, .7); Au.play("clunk", .8, -8); w.player.h.play("idle"); await Settle._hold(w, .5)
 	G.s.needs.social = minf(100, G.s.needs.social + 6); UI.toast(["It goes in with all the others. So does the wish.", "A pigeon watches the pound go. It has never understood us.", "You don't say what it was. That's the rule."].pick_random(), UI.TEAL)

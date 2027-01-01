@@ -75,7 +75,7 @@ func _brag() -> void:
 	var went := false
 	if bets.has("ante"):
 		stage = "play"; msg = "PLAY OR FOLD?"; _buttons(); var q = await chose; if gone: return
-		stage = "deal"; went = q == "play" and spend(bets.ante); if went: bets.play = bets.ante; pile("play", bets.play, Vector3(.78, 0, .48)); Au.play("till", 1.4, -8)
+		stage = "deal"; went = q == "play" and spend(bets.ante); if went: bets.play = bets.ante; pile("play", bets.play, Vector3(.78, 0, .48)); Au.play("chip", 1.0, 0)
 		msg = "" if went else "FOLDED"; _buttons()
 	for n in nb: _turn(n); if not await W(.24): return
 	tags.append([HAND[him[0]] if plays(him) else "DOESN'T PLAY", Vector3(.66, 0, -.33), 40]); if not await W(.7): return
@@ -121,7 +121,7 @@ func _sicbo() -> void:
 	while t < 1.0 and not gone:
 		await get_tree().process_frame; t = minf(1.0, t + get_process_delta_time() / 1.9 * (2.2 if quick else 1.0)); var k := 1.0 - smoothstep(.55, 1.0, t)
 		for i in 3: var a := t * 40.0 + i * 2.1; dice[i].position = _dspot(i) + Vector3(sin(a) * .05, absf(sin(a * 1.3)) * .10, cos(a * .9) * .05) * k; dice[i].basis = (end[i] as Basis) * Basis(Vector3(1, .4 * i, .5).normalized(), k * (26.0 + i * 5.0) * (1.0 - t))
-		dome.position.y = .05 + absf(sin(t * 46.0)) * .016 * k; if int(t * 14.0) > bn and t < .8: bn = int(t * 14.0); Au.play("wood", 1.8 + randf() * .5, -12)
+		dome.position.y = .05 + absf(sin(t * 46.0)) * .016 * k; if int(t * 14.0) > bn and t < .8: bn = int(t * 14.0); Au.play("die", 1.8 + randf() * .5, -12)
 	if gone: return
 	var tot: int = d[0] + d[1] + d[2]; var tri: bool = d[0] == d[1] and d[1] == d[2]; past.append(tot); if past.size() > 9: past.pop_front()
 	msg = "%d   %d   %d     %s" % [d[0], d[1], d[2], "TRIPLE" if tri else ("%d  %s" % [tot, "SMALL" if tot <= 10 else "BIG"])]; hot = "triple" if tri else ("small" if tot <= 10 else "big"); redraw(); tags = [[str(tot), Vector3(.36, .05, -.42), 84, GOLD]]; if not await W(.8): return
@@ -179,7 +179,7 @@ func _bigwheel() -> void:
 	var i := R.randi() % RIM.size(); var st := TAU / RIM.size(); var a0 := ba; var a1 := ba + TAU * 4.0; a1 += fposmod(i * st + R.randf_range(-.36, .36) * st - a1, TAU); var t := 0.0; var n := floori(a0 / st + .5); Au.play("whoosh", .8, -8)
 	while t < 1.0 and not gone:
 		await get_tree().process_frame; t = minf(1.0, t + get_process_delta_time() / 6.2 * (2.6 if quick else 1.0)); ba = lerpf(a0, a1, 1.0 - pow(1.0 - t, 2.7)); big.rotation.z = ba
-		var k := floori(ba / st + .5); if k != n: n = k; flap.rotation.z = .42; Au.play("tick", randf_range(1.1, 1.4), -9)
+		var k := floori(ba / st + .5); if k != n: n = k; flap.rotation.z = .42; Au.play("clink", randf_range(.6, .7), -9)
 	if gone: return
 	bv = 0.0; var got: String = RIM[at_top(ba)]; msg = {gull = "THE GULL!", crown = "THE CROWN!"}.get(got, "NUMBER " + got); hot = got; redraw(); if not await W(.7): return
 	var back := {}; if bets.has(got): back[got] = bets[got] * (PAYS[got] + 1.0)

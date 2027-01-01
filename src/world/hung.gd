@@ -109,6 +109,6 @@ static func _haggle(w: World, h: Human, q: Array, p: Dictionary) -> float:
 			elif j == 1:
 				var mid := snappedf((ask + bid) * .5, 1.0); if mid <= top * 1.06 or randf() < .15 + G.lvl("charisma") * .01: got = mid; await UI.talk(q[0], [["You drive a hard bargain for somebody on a pavement.", "Go on. Before I think about it."].pick_random()], o)
 				else: await UI.talk(q[0], ["No. I've got a bus. Good luck with it, though."], o)
-	if got > 0.0: G.earn(got); G.add_xp("charisma", 15); Au.play("cash")
+	if got > 0.0: G.earn(got); G.add_xp("charisma", 15); Au.play("notes")
 	if UI.auto.is_empty(): w.look_away()
 	return got

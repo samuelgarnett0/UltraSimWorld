@@ -96,7 +96,7 @@ func meet() -> void:
 	var q := soon(); if q.is_empty(): return
 	var m := who(q.who); var f := first(q.who); var o := {look = m.look, col = UI.BLUE}
 	if q.plan == "errand":
-		if q.st == 0: q.st = 1; w.player.h.play("pick", 1.0, true); Au.play("ok"); UI.toast("Got it. Now to %s." % w.town.places[q.place].name, UI.TEAL); return
+		if q.st == 0: q.st = 1; w.player.h.play("pick", 1.0, true); Au.play("paper"); UI.toast("Got it. Now to %s." % w.town.places[q.place].name, UI.TEAL); return
 		man.play("talk"); await UI.talk(f.to_upper(), [["You absolute star. Here, for your trouble.", "I owe you. Well, I did. Here."].pick_random()], o); all().erase(q); G.earn(q.pay, q.get("bent", false)); like(q.who, 8.0); G.add_xp("charisma", 20)
 		if q.get("bent", false) and randf() < .08: w.report("Supplying controlled drugs", 1.0, 10.0)
 		return

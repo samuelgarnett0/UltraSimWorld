@@ -24,7 +24,7 @@ func stakes() -> Array:
 	return o + ven.more.filter(func(v): return v > o[-1])
 
 func _load(k: String) -> void:
-	id = k; s = Slot.new("geezer"); s.m = (GAME[k] as Dictionary).duplicate(); s.m.kind = "digi"; s.m.skin = "video"; trail = 0; si = 1 if k != "quiz" else 0
+	id = k; Au.warm(k); s = Slot.new("geezer"); s.m = (GAME[k] as Dictionary).duplicate(); s.m.kind = "digi"; s.m.skin = "video"; trail = 0; si = 1 if k != "quiz" else 0
 	if tex == null: tex = load("res://assets/slots/cards.webp"); wtex = load("res://assets/slots/wheel.webp")
 	for z in list: logo[z] = load("res://assets/slots/logo_%s.webp" % z)
 	if not bg.has(k): bg[k] = load("res://assets/slots/bg_%s.webp" % k)
@@ -66,7 +66,7 @@ func _spend(v: float) -> bool: ## out of the credit, and nowhere else
 	credit = snappedf(credit - v, .01); staked += v; G.s.stats.casino -= v; G.add_xp("gambling", 2 + int(minf(v, 5.0) * 2)); return true
 func _paid(v: float, k: String) -> void: ## credit it, with as much noise as it deserves
 	win = v; if v <= 0.0: Au.play("back", .8, -8); return
-	_credit(v); _count(v); var x := v / maxf(stake(), .01); Au.play("level" if x >= 10.0 else "cash"); cab.win_lit = 1.2; _coins(int(clampf(x * 2.0, 3, 50))); if x >= 10.0: _shout(k, G.gbp(v), GOLD, 2.0)
+	_credit(v); _count(v); var x := v / maxf(stake(), .01); Au.reel(id, "big" if x >= 10.0 else "bonus", 1.0, -3); cab.win_lit = 1.2; _coins(int(clampf(x * 2.0, 3, 50))); if x >= 10.0: _shout(k, G.gbp(v), GOLD, 2.0)
 	if x >= 100.0: G.s.flags.jackpot = 1; Feats.check()
 func _count(v: float) -> void: var a := tally; var t := 0.0; while t < 1.0 and not gone and is_inside_tree(): t = minf(1.0, t + get_process_delta_time() / .6); tally = lerpf(a, v, t); await get_tree().process_frame
 func push(k: String) -> void:
@@ -136,11 +136,11 @@ static func rank(h: Array) -> int: ## which row of PAYS, or -1
 	return 9 - v[0] if v[0] > 0 else -1
 func _deal() -> void:
 	deck = Pack.shoe(1, s.R); hand = []; shown_t = []; keep = [false, false, false, false, false]; line_ = -1; msg = ""; four = []; foe = []; rounds = 0
-	for i in 5: hand.append(deck.pop_back()); shown_t.append(clock); Au.play("slide", 1.3 + i * .05, -8); if not await T2(.12): return
+	for i in 5: hand.append(deck.pop_back()); shown_t.append(clock); Au.play("card", 1.05, -5); if not await T2(.12): return
 	line_ = rank(hand); msg = PAYS[line_][0] if line_ >= 0 else "TAP THE ONES TO KEEP"; busy = false; mode = "hold"; _lights()
 func _draw_() -> void:
 	mode = ""; busy = true; skip = false; _lights()
-	for i in 5: if not keep[i]: hand[i] = deck.pop_back(); shown_t[i] = clock; Au.play("slide", 1.4, -8); if not await T2(.15): return
+	for i in 5: if not keep[i]: hand[i] = deck.pop_back(); shown_t[i] = clock; Au.play("card", 1.05, -5); if not await T2(.15): return
 	if not await T2(.25): return
 	line_ = rank(hand); if line_ < 0: msg = "NO GOOD. HAVE ANOTHER"; win = 0.0; Au.play("back", .8, -8); busy = false; _lights(); return
 	pot = PAYS[line_][1] * stake(); msg = "%s   %s" % [PAYS[line_][0], G.gbp(pot)]; mode = "won"; busy = false; Au.play("good"); _lights(); if line_ < 3: _collect()
@@ -150,7 +150,7 @@ func _double() -> void: ## one of four, against the house's
 	Au.play("open"); _lights()
 func _pick4(i: int) -> void:
 	if mode != "double" or pick4 >= 0: return
-	pick4 = i; busy = true; Au.play("slide", 1.4); if not await W(.7): return
+	pick4 = i; busy = true; Au.play("card", 1.05, -5); if not await W(.7): return
 	var v := func(c: Array) -> int: return 14 if c[0] == 1 else c[0]
 	var d: int = v.call(four[i]) - v.call(foe[0]); if d > 0: pot *= 2.0; rounds += 1; msg = "DOUBLED. %s" % G.gbp(pot); Au.play("good", 1.0 + rounds * .1)
 	elif d == 0: msg = "LEVEL. NOBODY MOVES"; Au.play("beep")
@@ -168,7 +168,7 @@ func _wheel_() -> void:
 	num = s.R.randi() % 37; last_ = bets.duplicate(); msg = "NO MORE BETS"; spin_t = 0.0; var tk := 0.0
 	while spin_t < 1.0:
 		if gone or not is_inside_tree(): return
-		await get_tree().process_frame; spin_t = minf(1.0, spin_t + get_process_delta_time() / (1.4 if skip else 4.2)); tk -= get_process_delta_time(); if tk < 0.0: tk = .05 + spin_t * .22; Au.play("tick", 1.4 + randf() * .3, -14)
+		await get_tree().process_frame; spin_t = minf(1.0, spin_t + get_process_delta_time() / (1.4 if skip else 4.2)); tk -= get_process_delta_time(); if tk < 0.0: tk = .05 + spin_t * .22; Au.reel(id, "stop", 1.1 + randf() * .3, -8)
 	past.push_front(num); if past.size() > 10: past.pop_back()
 	msg = "%d %s" % [num, "GREEN" if num == 0 else ("RED" if num in Felt.REDS else "BLACK")]; var v := 0.0; for b in bets: v += bets[b] * Felt.rpays(b, num)
 	bets = {}; _paid(snappedf(v, .01), "NUMBER %d" % num); if not await T2(.8): return
@@ -176,8 +176,8 @@ func _wheel_() -> void:
 func _pontoon() -> void:
 	deck = Pack.shoe(2, s.R); hand = []; foe = []; foe_up = false; dbl = false; msg = ""; shown_t = []
 	for i in 2:
-		hand.append(deck.pop_back()); Au.play("slide", 1.3, -8); if not await T2(.16): return
-		foe.append(deck.pop_back()); Au.play("slide", 1.2, -8); if not await T2(.16): return
+		hand.append(deck.pop_back()); Au.play("card", 1.05, -5); if not await T2(.16): return
+		foe.append(deck.pop_back()); Au.play("card", 1.05, -5); if not await T2(.16): return
 	var nat := Pack.total(hand) == 21; var st := stake()
 	while not nat and Pack.total(hand) < 21 and not dbl:
 		mode = "play"; answer_ = ""; _lights(); while answer_ == "": 
@@ -186,10 +186,10 @@ func _pontoon() -> void:
 		if answer_ == "stick": break
 		if answer_ == "double": if not _spend(st): continue
 		if answer_ == "double": dbl = true
-		hand.append(deck.pop_back()); Au.play("slide", 1.3, -6); if not await T2(.3): return
-	mode = ""; _lights(); foe_up = true; Au.play("slide", 1.1); if not await T2(.4): return
+		hand.append(deck.pop_back()); Au.play("card", 1.05, -5); if not await T2(.3): return
+	mode = ""; _lights(); foe_up = true; Au.play("card", 1.05, -5); if not await T2(.4): return
 	var me := Pack.total(hand)
-	while me <= 21 and not nat and Pack.total(foe) < 17: foe.append(deck.pop_back()); Au.play("slide", 1.2, -6); if not await T2(.45): return
+	while me <= 21 and not nat and Pack.total(foe) < 17: foe.append(deck.pop_back()); Au.play("card", 1.05, -5); if not await T2(.45): return
 	var it := Pack.total(foe); var hn := it == 21 and foe.size() == 2; if dbl: st *= 2.0
 	if nat and not hn: msg = "BLACKJACK"; _paid(st * 2.5, "BLACKJACK")
 	elif me > 21: msg = "BUST ON %d" % me; _paid(0.0, "")
@@ -202,8 +202,8 @@ func _krect(n: int) -> Rect2: return Rect2(122 + (n - 1) % 8 * 82, 142 + (n - 1)
 func _keno() -> void:
 	out_ = []; msg = ""; var pool := range(1, 41); var hit := 0
 	for i in 10:
-		var v: int = pool.pop_at(s.R.randi() % pool.size()); out_.append(v); if v in picks: hit += 1; Au.play("good", .9 + hit * .08, -2)
-		else: Au.play("blip", .9 + i * .03, -8)
+		var v: int = pool.pop_at(s.R.randi() % pool.size()); out_.append(v); if v in picks: hit += 1; Au.tone(id, hit - 1, -2)
+		else: Au.reel(id, "stop", .9 + i * .03, -4)
 		if not await T2(.24): return
 	var p: float = KENO[picks.size()].get(hit, 0.0) * stake(); msg = "%d OUT OF %d" % [hit, picks.size()]; _paid(p, "%d CAUGHT" % hit)
 ## ------------------------------------------------------------ bingo
@@ -226,7 +226,7 @@ const CALL := {1: "KELLY'S EYE", 2: "ONE LITTLE DUCK", 3: "CUP OF TEA", 4: "KNOC
 func _bingo() -> void:
 	out_ = []; got = ["", "", "", ""]; msg = ""; var pool := range(1, 61); var tot := 0.0
 	for i in 26:
-		var v: int = pool.pop_at(s.R.randi() % pool.size()); out_.append(v); msg = CALL.get(v, ""); Au.play("blip", .9 + (v % 12) * .03, -8); var fresh := false
+		var v: int = pool.pop_at(s.R.randi() % pool.size()); out_.append(v); msg = CALL.get(v, ""); Au.reel(id, "stop", .9 + (v % 12) * .03, -3); var fresh := false
 		for b in 4: var z := shape(boards[b], out_); if z >= 0 and got[b] != SHAPE[z][0]: got[b] = SHAPE[z][0]; fresh = true
 		if fresh: Au.play("good", 1.1)
 		if not await T2(.34 if CALL.has(v) else .24): return
@@ -247,7 +247,7 @@ func _quiz() -> void:
 		if answer_ == "skip": continue
 		if answer_ == "take": break
 		right_ = opts.find(1); mode = "told"; _lights(); if guess == right_ and guess >= 0:
-			G.add_xp("academics", 3 + qn); qn += 1; pot = LADDER[qn - 1] * stake(); msg = "CORRECT" if qn < 10 else "FULL MARKS"; Au.play("good", 1.0 + qn * .04); if not await W(1.0): return
+			G.add_xp("academics", 3 + qn); qn += 1; pot = LADDER[qn - 1] * stake(); msg = "CORRECT" if qn < 10 else "FULL MARKS"; Au.reel(id, "bonus", 1.0 + qn * .03); if not await W(1.0): return
 		else:
 			pot = 0.0; msg = "TIME'S UP" if guess < 0 else "WRONG"; Au.play("no"); if not await W(2.0): return
 			break
@@ -270,7 +270,7 @@ func _touch(p: Vector2) -> void:
 			else: msg = "EIGHT IS THE LOT"; Au.play("no"); return
 			out_ = []; Au.play("beep", 1.0 + picks.size() * .06, -6); msg = "%d PICKED" % picks.size()
 	elif id == "quiz" and mode == "ask": for i in 4: if _orect(i).has_point(p) and not i in gone_: guess = i; answer_ = "go"; Au.play("ok")
-func _stick(k: String) -> void: if _spend(stake()): bets[k] = bets.get(k, 0.0) + stake(); Au.play("till", 1.6, -8); msg = "%s ON THE TABLE" % G.gbp(_all()); _lights()
+func _stick(k: String) -> void: if _spend(stake()): bets[k] = bets.get(k, 0.0) + stake(); Au.play("chip", 1.0, -1); msg = "%s ON THE TABLE" % G.gbp(_all()); _lights()
 func _process(d: float) -> void:
 	super._process(d); wheel_ = fposmod(wheel_ + d * .35, TAU)
 ## ------------------------------------------------------------ what's on the screen

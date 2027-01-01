@@ -68,8 +68,8 @@ func _pop_(ws: Array) -> void: ## what won gets eaten
 	anim.erase("pop")
 func _plates(hot: bool) -> void:
 	if _n("cloche") > 0:
-		Au.play("chime", .8); if not await W(.45): return
-		anim.lid = 0.0; Au.play("whoosh", 1.3, -6); var was := []; for c in grid.size(): for r in grid[c].size(): if grid[c][r] == "cloche": was.append(Vector2i(c, r))
+		Au.reel(id, "tease"); if not await W(.45): return
+		anim.lid = 0.0; Au.play("clang", 1.4, -6); Au.play("fry", 1.0, -6); var was := []; for c in grid.size(): for r in grid[c].size(): if grid[c][r] == "cloche": was.append(Vector2i(c, r))
 		anim.lids = was; s.lift(grid); while anim.lid < 1.0 and not gone: await get_tree().process_frame; anim.lid += get_process_delta_time() / .5
 		anim.erase("lids"); if gone: return
 	while not gone:
@@ -91,7 +91,7 @@ func _fryup() -> void:
 # ------------------------------------------------------------ Bin Day
 func _wheel_out() -> void: # a bin fills the reel it's on, bottom to top
 	var g: Array = grid.duplicate(true); var l := s.bins(g); if l.is_empty(): return
-	Au.play("wood", .7); anim.bins = l; anim.bt = 0.0; cab.shake = .5; while anim.bt < 1.0 and not gone: await get_tree().process_frame; anim.bt += get_process_delta_time() / .45
+	Au.play("slam", .8, -6); anim.bins = l; anim.bt = 0.0; cab.shake = .5; while anim.bt < 1.0 and not gone: await get_tree().process_frame; anim.bt += get_process_delta_time() / .45
 	anim.erase("bins"); grid = g
 func _binday() -> void:
 	s.grow = 0; await _wheel_out(); await _show(s.wins(grid)); var n := _n("lorry"); if n < 3 or gone or full(): return
@@ -166,7 +166,7 @@ func _duel(d: Dictionary) -> void: ## ten paces, turn, and one of them doesn't g
 	while du.t < 3.7 and not gone:
 		await get_tree().process_frame; du.t += get_process_delta_time() * (2.5 if skip else 1.0)
 		if du.t > 2.0 and not said: said = true; Au.play("shot", 1.0, -3); cab.shake = 1.4; cab.win_lit = 1.0
-	skip = false; mode = ""; var x: int = d.b if d.w else d.a; for r in 3: grid[d.c][r] = "lawstar"; vals[Vector2i(d.c, r)] = x; Au.play("chime", 1.0 + r * .3); if not await W(.12): return
+	skip = false; mode = ""; var x: int = d.b if d.w else d.a; for r in 3: grid[d.c][r] = "lawstar"; vals[Vector2i(d.c, r)] = x; Au.tone(id, r * 2); if not await W(.12): return
 	du = {}
 func _d_duel(c: Control) -> void:
 	var t: float = du.t; var k := clampf(t * 3.0, 0.0, 1.0); c.draw_rect(Rect2(0, 0, FW, 700), Color("1a0610", .82 * k)); var shot := t > 2.0; var f := clampf((t - 2.0) * 2.4, 0.0, 1.0)
@@ -216,23 +216,23 @@ func _pig_at(k: String) -> Vector2: return Vector2(250 + Slot.PIGS.find(k) * 180
 func _pigs() -> void:
 	var fed := false
 	for c in 5: for r in 3:
-		var k: String = grid[c][r]; if k in Slot.PIGS: fed = true; fly.append({a = cell(c, r, 3).get_center(), b = _pig_at(k), t = 0.0, tx = "", k = k}); _later(.45, func(): fat[k] = mini(int(fat[k]) + 1, 24); popt[k] = clock; Au.play("chime", 1.5 + .05 * fat[k], -8))
+		var k: String = grid[c][r]; if k in Slot.PIGS: fed = true; fly.append({a = cell(c, r, 3).get_center(), b = _pig_at(k), t = 0.0, tx = "", k = k}); _later(.45, func(): fat[k] = mini(int(fat[k]) + 1, 24); popt[k] = clock; Au.tone(id, int(fat[k]) % 12, -4))
 	if fed: await W(.6)
 	await _show(s.wins(grid)); G.s.flags.pigs = fat.duplicate(); if gone: return
 	var b := s.bang(grid); if b.is_empty() or full(): return
 	won = []; for k in b:
 		anim = {pig = k, t = 0.0}; Au.play("beep", .7); if not await W(.7): return
-		Au.play("glass", 1.0, -3); cab.shake = 1.2; _coins(18); fat[k] = 0; anim = {}; await _shout(PIGN[k][1], PIGN[k][2], {coinr = COR, coinb = Color("7fc0ff"), coing = Color("8aee8a")}[k], 1.6); if gone: return
+		Au.play("glass", 1.0, -3); Au.play("coins"); cab.shake = 1.2; _coins(18); fat[k] = 0; anim = {}; await _shout(PIGN[k][1], PIGN[k][2], {coinr = COR, coinb = Color("7fc0ff"), coing = Color("8aee8a")}[k], 1.6); if gone: return
 	G.s.flags.pigs = fat.duplicate(); hv = s.vault_open(grid, b); for v: Vector2i in hv.at: grid[v.x][v.y] = "coin"; vals[v] = hv.at[v][0]
 	fs = {left = hv.left, lock = true, mult = 1}; Au.play("open"); if not await W(.6): return
 	while hv.left > 0 and hv.at.size() < 15 and not gone:
 		msg = "%d %s LEFT" % [hv.left, "GOES" if hv.left > 1 else "GO"]; Au.play("whoosh", .9, -10); mode = "respin"; if not await W(.7): return
 		mode = ""; var o := s.vault_go(hv); fs.left = hv.left
-		for v: Vector2i in o.got: grid[v.x][v.y] = "coin"; vals[v] = hv.at[v][0]; Au.play("chime", 1.0 + vals.size() * .07, -3); cab.shake = .5; if not await W(.24): return
+		for v: Vector2i in o.got: grid[v.x][v.y] = "coin"; vals[v] = hv.at[v][0]; Au.tone(id, vals.size() % 14, -2); cab.shake = .5; if not await W(.24): return
 		if o.up != null: anim = {up = o.up}; vals[o.up] = hv.at[o.up][0]; Au.play("good", 1.2); if not await W(.6): return
 		if o.all != null: anim = {up = o.all}; await _shout("GATHERS THE LOT", G.gbp(hv.at[o.all][0] * stake()), Color("8aee8a"), 1.3)
 		anim = {}; if not await W(.2): return
-	msg = ""; for v: Vector2i in hv.at: var x: float = snappedf(hv.at[v][0] * stake(), .01); win = snappedf(win + x, .01); fly.append({a = cell(v.x, v.y, 3).get_center(), b = Vector2(640, 752), t = 0.0, tx = G.gbp(x), k = "coin"}); Au.play("chime", 1.6, -9); if not await W(.11): return
+	msg = ""; for v: Vector2i in hv.at: var x: float = snappedf(hv.at[v][0] * stake(), .01); win = snappedf(win + x, .01); fly.append({a = cell(v.x, v.y, 3).get_center(), b = Vector2(640, 752), t = 0.0, tx = G.gbp(x), k = "coin"}); Au.tone(id, 4, -6); if not await W(.11): return
 	if hv.at.size() >= 15: win += float(s.m.grand) * stake(); await _shout("GRAND", G.gbp(s.m.grand * stake()), COR, 3.6)
 	hv = {}; await W(.4)
 func _d_pigs(c: Control) -> void:
@@ -277,12 +277,12 @@ func _marge() -> void:
 		if o.hook >= 0: # she's not having that
 			msg = "HANG ON"; anim = {hook = o.hook, t = 0.0}; Au.play("whoosh", .7); while anim.t < 1.3 and not gone: await get_tree().process_frame; anim.t += get_process_delta_time() * (2.0 if skip else 1.0); if anim.t > .75 and grid[o.hook] != o.g[o.hook]: grid[o.hook] = o.g[o.hook].duplicate(); Au.play("good"); cab.shake = .9
 			anim = {}
-		elif not o.chum.is_empty(): msg = "CHUM IN THE WATER"; for v: Vector2i in o.chum: grid[v.x][v.y] = o.g[v.x][v.y]; Au.play("blip", randf_range(1.2, 1.6)); cab.shake = .5; if not await W(.18): return
+		elif not o.chum.is_empty(): msg = "CHUM IN THE WATER"; for v: Vector2i in o.chum: grid[v.x][v.y] = o.g[v.x][v.y]; Au.play("splash", randf_range(1.2, 1.6), -6); cab.shake = .5; if not await W(.18): return
 		if gone: return
 		grid = o.g; vals = o.vals.duplicate(); await _show(s.wins(grid), 1.0, .7); if gone or full(): return
 		won = []; for c in 5: for r in 3: if grid[c][r] == "marge":
 			for v: Vector2i in vals:
-				var x: float = snappedf(vals[v] * stake(), .01); fly.append({a = cell(v.x, v.y, 3).get_center(), b = cell(c, r, 3).get_center(), t = 0.0, tx = G.gbp(x), k = grid[v.x][v.y]}); win = snappedf(win + x, .01); Au.play("chime", randf_range(1.4, 2.4), -10); if not await W(.12): return
+				var x: float = snappedf(vals[v] * stake(), .01); fly.append({a = cell(v.x, v.y, 3).get_center(), b = cell(c, r, 3).get_center(), t = 0.0, tx = G.gbp(x), k = grid[v.x][v.y]}); win = snappedf(win + x, .01); Au.tone(id, randi() % 7, -7); if not await W(.12): return
 			if vals.size() > 0: cab.win_lit = 1.0; if not await W(.45): return
 		var up: bool = s.land(trip_, o)[1]; if up: fs.left = trip_.left; await _shout("BIGGER FISH", "+5 CASTS", TEALY, 1.7)
 		if not await W(.12): return
@@ -305,10 +305,10 @@ func _orders() -> void:
 	if not o.is_empty():
 		match o.k:
 			"dog": msg = "WHOSE DOG IS THAT?"; Au.play("bark", 1.0, -4); anim = {dog = -160.0}
-			"pour": msg = "ON THE HOUSE"; anim = {pour = o.at.map(func(v): return v.x), t = 0.0}; Au.play("hiss", 1.0, -4)
+			"pour": msg = "ON THE HOUSE"; anim = {pour = o.at.map(func(v): return v.x), t = 0.0}; Au.play("drink", .8, -2)
 			"dart": msg = "MIND YOUR HEADS"; anim = {}
 		if o.k == "dart":
-			for v: Vector2i in o.at: fly.append({a = Vector2(1300, 300), b = cell(v.x, v.y, 3).get_center(), t = .4, tx = "", k = "dart"}); _later(.28, func(): grid[v.x][v.y] = o.to; cab.shake = .4; Au.play("wood", 1.3, -8)); if not await W(.09): return
+			for v: Vector2i in o.at: fly.append({a = Vector2(1300, 300), b = cell(v.x, v.y, 3).get_center(), t = .4, tx = "", k = "dart"}); _later(.28, func(): grid[v.x][v.y] = o.to; cab.shake = .4; Au.play("thud", 1.8, -8)); if not await W(.09): return
 			if not await W(.5): return
 		elif o.k == "pour":
 			while anim.t < 1.1 and not gone: await get_tree().process_frame; anim.t += get_process_delta_time()
@@ -325,7 +325,7 @@ func _orders() -> void:
 		walk.door = d; walk.bad = d if not ok else -1; Au.play("wood", .8); if not await W(.45): return
 		if not ok: Au.play("no"); cab.shake = 1.0; msg = "\"NOT TONIGHT, MATE.\""; if not await W(1.3): return
 		if not ok: break
-		walk.i += 1; walk.door = -1; Au.play("chime", 1.0 + walk.i * .12); cab.win_lit = .8; if Slot.CRAWL[walk.i] * walk.k * stake() >= _jack() and ven.jack > 0.0: break
+		walk.i += 1; walk.door = -1; Au.tone(id, walk.i); cab.win_lit = .8; if Slot.CRAWL[walk.i] * walk.k * stake() >= _jack() and ven.jack > 0.0: break
 		if not await W(.35): return
 	var x := snappedf(Slot.CRAWL[walk.i] * walk.k * stake(), .01); win += x; await _shout("CHUCKING OUT TIME", G.gbp(x), GOLD, 2.2); mode = ""; walk = {}
 func _d_crawl(c: Control) -> void:

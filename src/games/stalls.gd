@@ -69,7 +69,7 @@ class Claw extends Booth:
 				if way.length() > .1 and fmod(t, .22) < d: Au.play("tick", .7, -20)
 			2: # down until it meets something
 				y -= d * .55; var hit := .13; for q in toys: var e := Vector2(q.n.position.x - pos.x, q.n.position.z - pos.z).length(); if e < .10: hit = maxf(hit, q.y + .155 - e * .5)
-				if y <= hit: y = hit; ph = 3; wait_ = .55; Au.play("knock", 1.4, -8); for q in toys: var e := Vector2(q.n.position.x - pos.x, q.n.position.z - pos.z).length(); if e < .16: q.n.rotation.z += R.randf_range(-.25, .25); q.n.rotation.x += R.randf_range(-.15, .15)
+				if y <= hit: y = hit; ph = 3; wait_ = .55; Au.play("clunk", 1.2, -6); for q in toys: var e := Vector2(q.n.position.x - pos.x, q.n.position.z - pos.z).length(); if e < .16: q.n.rotation.z += R.randf_range(-.25, .25); q.n.rotation.x += R.randf_range(-.15, .15)
 			3: # shut. How well depends on where he put it, and a bit on the machine's mood
 				wait_ -= d; open_ = maxf(0.0, open_ - d * 3.0); if wait_ <= 0.0:
 					ph = 4; var bd := .075; for i in toys.size(): var e := Vector2(toys[i].n.position.x - pos.x, toys[i].n.position.z - pos.z).length(); if e < bd and toys[i].y + .20 > y: bd = e; grip = i
@@ -90,7 +90,7 @@ class Claw extends Booth:
 			var q: Dictionary = toys[i]; if i == grip: q.n.position = hp + Vector3(0, -.235, 0); q.n.rotation = Vector3(sway.y, q.n.rotation.y, -sway.x) * 1.4; q.y = q.n.position.y; continue
 			if q.get("fall", false): q.v -= 5.0 * d; q.n.position.y += q.v * d; if q.get("out", false): 
 				if q.n.position.y < -.35: q.fall = false; _over(true, q); return
-			elif q.n.position.y <= q.y: q.n.position.y = q.y; q.fall = false; Au.play("knock", 1.6, -12)
+			elif q.n.position.y <= q.y: q.n.position.y = q.y; q.fall = false; Au.play("cloth", 1.0, -3)
 	func _let(home := false) -> void:
 		var q: Dictionary = toys[grip]; grip = -1; q.v = 0.0; q.fall = true; q.out = home or (q.n.position.x < -.13 and q.n.position.z > Z - .23); if not q.out: _rest(q); msg = "SO CLOSE"
 	func _over(won_: bool, q := {}) -> void:
@@ -139,7 +139,7 @@ class Whack extends Booth:
 		var best_ := {}; var bd := size.y * .105; for q in up_: if q.hit < 0.0: var s := at(hole(q.i) + Vector3(0, .05, 0)); if s.distance_to(p) < bd: bd = s.distance_to(p); best_ = q
 		mp = ray(p, .05) if best_.is_empty() else hole(best_.i) + Vector3(0, .06, 0); mt = 0.0; if best_.is_empty(): Au.play("knock", 1.2, -8); combo = 0; return
 		best_.hit = 0.0; best_.t = minf(best_.t, best_.life - .4); if best_.bad: score = maxi(0, score - 100); combo = 0; Au.play("no"); pop("HE'LL SUE  -100", p, Color("ff5a4c"), 40)
-		else: combo += 1; var v := 20 + int(20.0 * (1.0 - best_.t / best_.life)) + mini(combo, 10) * 2; score += v; Au.play("hit", 1.2 + combo * .04, -3); pop("%d%s" % [v, "  x%d" % combo if combo > 2 else ""], p, GOLD, 40)
+		else: combo += 1; var v := 20 + int(20.0 * (1.0 - best_.t / best_.life)) + mini(combo, 10) * 2; score += v; Au.play("thud", 1.3 + combo * .04, -3); pop("%d%s" % [v, "  x%d" % combo if combo > 2 else ""], p, GOLD, 40)
 	func draw_(_c: Control) -> void: if on: tx("%d" % maxi(0, ceili(clock_)), Vector2(size.x * .5, 138), 40, CREAM, true)
 	func demo(i: int) -> void: if i % 9 == 0: for q in up_: if q.hit < 0.0 and not q.bad and q.t > .16: tap(at(hole(q.i) + Vector3(0, .05, 0)), 0); return
 
@@ -251,7 +251,7 @@ class Punch extends Booth:
 	func tick(d: float) -> void:
 		if ph == 1: bar_ = pow(.5 + .5 * sin(t * 4.6), 1.6)
 		ft = minf(1.0, ft + d * 4.2); var k := sin(ft * PI); fist.position = Vector3(.36, 1.36, 1.02).lerp(Vector3(.02, 1.62, .27), k); fist.rotation = Vector3(.12 * k, .25 - .25 * k, -.4 * k)
-		if ph == 2 and ft > .48: ph = 3; av = -6.0 - res * .012; show_ = 0.0; Au.play("slam" if res > 600 else "hit", 1.0); wait_ = 0.0; if res > 750: Au.play("crash", 1.4, -10)
+		if ph == 2 and ft > .48: ph = 3; av = -6.0 - res * .012; show_ = 0.0; Au.play("slam" if res > 600 else "hit", 1.0); wait_ = 0.0; if res > 750: Au.play("ding", .8, 2)
 		av += (-ang * 60.0 - av * 2.4) * d; ang += av * d; if ang < -1.45: ang = -1.45; av = absf(av) * .35
 		bag.rotation.x = -ang * -1.0; var on_n := int(round(bar_ * 10.0)); if ph == 3: show_ = minf(1.0, show_ + d * .9); on_n = int(show_ * res / 100.0); led.text = "%03d" % int(res * (1.0 - pow(1.0 - show_, 2.0))); if fmod(t, .06) < d and show_ < 1.0: Au.play("tick", .8 + show_, -8)
 		for i in 10: (lamps[i].material_override as StandardMaterial3D).albedo_color = ([Color("5ad06a"), Color("ffd23c"), Color("ff5a4c")][mini(2, i / 4)] as Color) if i < on_n else Color("33202c")
@@ -284,12 +284,12 @@ class AirH extends Booth:
 			if free_ > 0.0 and p.y < 0.0: to = Vector2(0, -L * .5); sp = 2.4
 			to.x += sin(t * 2.3) * .05 * (1.0 - skill); to = Vector2(clampf(to.x, -W + MR, W - MR), clampf(to.y, -L + MR, -MR - .01)); var w0 := it; it = it.move_toward(to, d * sp); iv = iv.lerp((it - w0) / maxf(d, .001), .5); wait_ -= d
 			for s in 4:
-				p += v * d / 4.0; v *= 1.0 - d * .045; if absf(p.x) > W - PR: p.x = signf(p.x) * (W - PR); v.x *= -.88; if absf(v.x) > .1: Au.play("knock", 1.8, -12)
+				p += v * d / 4.0; v *= 1.0 - d * .045; if absf(p.x) > W - PR: p.x = signf(p.x) * (W - PR); v.x *= -.88; if absf(v.x) > .1: Au.play("clink", .8, -6)
 				if absf(p.y) > L - PR:
 					if absf(p.x) < GW - PR * .4:
 						if absf(p.y) > L + .03: _goal(0 if p.y < 0.0 else 1); break
-					else: p.y = signf(p.y) * (L - PR); v.y *= -.88; if absf(v.y) > .1: Au.play("knock", 1.7, -12)
-				for z in 2: var c := me if z == 0 else it; var cv := mv if z == 0 else iv; var g := p - c; var l := g.length(); if l < PR + MR and l > .0001 and (free_ <= 0.0 or z == 0 and p.y < 0.0 or z == 1 and p.y > 0.0): var nn := g / l; p = c + nn * (PR + MR + .001); var rv := (v - cv).dot(nn); if rv < 0.0: v -= nn * rv * 1.75; v = v.limit_length(3.4); Au.play("tick", 1.3, -3)
+					else: p.y = signf(p.y) * (L - PR); v.y *= -.88; if absf(v.y) > .1: Au.play("clink", .75, -6)
+				for z in 2: var c := me if z == 0 else it; var cv := mv if z == 0 else iv; var g := p - c; var l := g.length(); if l < PR + MR and l > .0001 and (free_ <= 0.0 or z == 0 and p.y < 0.0 or z == 1 and p.y > 0.0): var nn := g / l; p = c + nn * (PR + MR + .001); var rv := (v - cv).dot(nn); if rv < 0.0: v -= nn * rv * 1.75; v = v.limit_length(3.4); Au.play("wood", 1.9, -4)
 			p.x = clampf(p.x, -W + PR, W - PR); if v.length() < .02 and absf(p.y) < .05 and wait_ < -3.0: v.y = .2
 		if on: # wedged in a corner: whoever has it there lets go, and it slides out
 			jam = jam + d if p.distance_to(spot) < .09 else 0.0

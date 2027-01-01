@@ -1,5 +1,7 @@
 extends Node
-## Music crossfades, sound effects and ambience. Everything is synthesised by tools/synth.py.
+## Music crossfades, sound effects and ambience. Made by tools/synth.py (s_, l_), tools/slots_audio.py (m_, one set for each fruit machine)
+## and tools/real_audio.py (r_, real recordings, several takes of each: how many is below).
+const REAL := {bite = 3, gulp = 2, hammer = 4, nail = 3, drill = 2, drillrun = 1, rummage = 3, scrape = 4, back = 1, boil = 1, camera = 3, card = 8, cardflip = 4, cardput = 4, chip = 3, chipdrop = 4, chips = 6, chop = 1, clang = 3, clank = 4, clink = 5, cloth = 7, clunk = 3, coin = 6, coins = 3, crash = 3, dice = 3, diceshake = 3, die = 4, dish = 4, door = 4, dooropen = 3, drink = 2, drop = 2, fan = 2, fry = 1, glass = 3, hit = 10, jiggle = 1, keys = 2, lock = 1, microwave = 1, no = 1, notes = 4, ok = 1, open = 1, pack = 2, paper = 4, pickpin = 3, plate = 2, pop = 2, pot = 2, rake = 6, ratchet = 2, rip = 3, scratch = 4, sharpen = 1, shuffle = 1, slam = 4, snip = 3, spanner = 5, splash = 2, spring = 3, stamp = 3, step = 6, stepgrass = 4, stepin = 4, stepmetal = 4, stepsand = 6, stepsnow = 6, stepsoft = 4, stepwet = 3, stepwood = 4, stone = 3, switch = 2, sink = 2, tape = 2, thud = 4, tick = 2, tin = 3, toilet = 1, unlock = 3, velcro = 3, whirr = 1, wood = 5}
 
 var fx := {}; var pool := []; var pi := 0; var ma: AudioStreamPlayer; var mb: AudioStreamPlayer; var cur := ""; var loops := {}; var step_t := 0.0; var gull_t := 8.0; var tw: Tween
 
@@ -7,7 +9,7 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	for n in ["Music", "Sfx"]: AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
 	AudioServer.add_bus_effect(AudioServer.get_bus_index("Music"), AudioEffectLowPassFilter.new()); AudioServer.set_bus_effect_enabled(AudioServer.get_bus_index("Music"), 0, false)
-	for k in ["scratch", "tick", "ok", "back", "no", "open", "wipe", "slam", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "hit", "stab", "shot", "hurt", "whoosh", "jump", "fall", "door", "pluck", "aah", "clap", "claplet", "laugh", "titter", "groan", "cough", "step", "alarm", "horn", "crash", "chime", "whistle", "hiss", "cuffs", "gull", "flap", "coo", "moo", "baa", "bark", "purr", "hiss", "pant", "meow", "knock", "glass", "slide", "wood", "clang", "rattle", "clunk", "thud", "punt", "willow", "drive", "iron", "tap", "cup", "click", "coin", "ding", "drop", "cheer", "ooh"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
+	for k in ["ballroll", "puff", "wipe", "time", "blip", "beep", "good", "level", "goal", "cash", "till", "stab", "shot", "hurt", "whoosh", "jump", "fall", "pluck", "aah", "clap", "claplet", "laugh", "titter", "groan", "cough", "alarm", "horn", "chime", "whistle", "hiss", "cuffs", "gull", "flap", "coo", "moo", "baa", "bark", "purr", "hiss", "pant", "knock", "slide", "rattle", "punt", "willow", "drive", "iron", "tap", "cup", "ding", "cheer", "ooh"]: fx[k] = load("res://assets/audio/s_%s.ogg" % k)
 	AudioServer.add_bus(); var rb := AudioServer.bus_count - 1; AudioServer.set_bus_name(rb, "Rain"); AudioServer.set_bus_send(rb, "Sfx"); dull = AudioEffectLowPassFilter.new(); dull.cutoff_hz = 16000.0; dull.resonance = .1; AudioServer.add_bus_effect(rb, dull) # loses its top as soon as there is something overhead
 	for i in 14: var p := AudioStreamPlayer.new(); p.bus = "Sfx"; add_child(p); pool.append(p)
 	ma = _mp("Music"); mb = _mp("Music")
@@ -20,14 +22,67 @@ func vol() -> void:
 	if not g: return
 	for q in [["Music", g.settings.music * .75], ["Sfx", g.settings.sfx]]: var i := AudioServer.get_bus_index(q[0]); AudioServer.set_bus_volume_db(i, linear_to_db(maxf(.0001, q[1]))); AudioServer.set_bus_mute(i, q[1] < .01)
 
-var last_ := {}
+var last_ := {}; var take := {}; var got := {}
+const WILD := ["whoosh", "shot", "hurt", "jump", "fall"] # never quite the same pitch twice
+func has(n: String) -> bool: return fx.has(n) or REAL.has(n)
+func stream(n: String) -> AudioStream: ## the next take of it. Nothing is read until it is first wanted
+	if REAL.has(n):
+		var c: int = REAL[n]; var i := 0
+		if c > 1: var was_: int = take.get(n, -1); i = (was_ + 1) % c if n.begins_with("step") else (was_ + 1 + randi() % (c - 1)) % c; take[n] = i # feet go left, right; the rest never the same one twice running
+		return _take(n if c == 1 else "%s_%d" % [n, i], "r_")
+	return fx.get(n)
+func _take(f: String, pre: String) -> AudioStream:
+	var k := pre + f
+	if not got.has(k): var p := "res://assets/audio/%s.ogg" % k; got[k] = load(p) if ResourceLoader.exists(p) else null
+	return got[k]
 func play(n: String, pitch := 1.0, v := 0.0) -> void:
-	if not fx.has(n): return
+	if not has(n): return
+	_out(n, stream(n), pitch * (randf_range(.95, 1.05) if n in WILD or REAL.get(n, 0) > 1 else 1.0), v)
+func _out(n: String, s: AudioStream, pitch: float, v: float) -> void:
+	if s == null: return
 	if pitch <= 0.0: pitch = 1.0
 	var now := Time.get_ticks_msec()
 	if now - int(last_.get(n, -99)) < 28: return # the same noise twice in a blink is one noise
-	last_[n] = now
-	var p: AudioStreamPlayer = pool[pi]; pi = (pi + 1) % pool.size(); p.stream = fx[n]; p.pitch_scale = maxf(.1, pitch * (randf_range(.93, 1.07) if n in ["hit", "whoosh", "step", "shot", "hurt", "jump", "fall", "crash"] else 1.0)); p.volume_db = v; p.play()
+	last_[n] = now; var p: AudioStreamPlayer = pool[pi]
+	for i in pool.size(): if not pool[(pi + i) % pool.size()].playing: p = pool[(pi + i) % pool.size()]; pi = (pi + i) % pool.size(); break # one that has finished, before cutting any short
+	pi = (pi + 1) % pool.size(); p.stream = s; p.pitch_scale = clampf(pitch, .1, 4.0); p.volume_db = v; p.play()
+## A fruit machine's own voice: go, stop, note, tease, bonus, big. Machines without one use the ordinary sounds
+const PLAIN := {go = ["whoosh", .8], stop = ["till", 1.05], note = ["chime", 1.0], tease = ["chime", 1.2], bonus = ["level", 1.0], big = ["level", 1.0]}
+func reel(m: String, what: String, pitch := 1.0, v := 0.0) -> void:
+	var s := _take("%s_%s" % [m, what], "m_")
+	if s: _out("m_" + what, s, pitch, v)
+	else: play(PLAIN[what][0], float(PLAIN[what][1]) * pitch, v)
+const SCALE := {trawl = [0, 3, 7, 10, 12, 15, 19], temple = [0, 3, 5, 7, 10, 12, 15], smuggler = [0, 3, 7, 11, 12, 15, 19], locker = [0, 3, 7, 12, 15, 19, 24], noon = [0, 3, 5, 7, 10, 12, 15], barry = [0, 1, 4, 7, 8, 12, 13], binday = [0, 3, 5, 6, 7, 10, 12], rock = [0, 2, 4, 7, 9, 12, 14], orders = [0, 4, 7, 10, 12, 16, 19], rat = [0, 7, 12, 16, 19, 24, 28]}
+func tone(m: String, i: int, v := 0.0) -> void: ## the i'th note of the tune a win plays, in that machine's own key
+	var l: Array = SCALE.get(m, [0, 4, 7, 12, 16, 19, 24]); reel(m, "note", pow(2.0, (l[i % l.size()] + 12 * (i / l.size())) / 12.0), v)
+func warm(m: String) -> void: for e in PLAIN: _take("%s_%s" % [m, e], "m_") ## read them in before the first go
+## What a stretch of time sounds like: words in its title, and the noises that go with them, spread over it
+const DURING := {cooking = ["chop", "chop", "fry"], wash = ["sink", "splash"], hair = ["snip", "cloth"], nails = ["velcro"], telly = ["rummage", "drill"], screwdriver = ["rummage", "ratchet"], solder = ["fry"], spanner = ["spanner", "ratchet", "spanner"], bonnet = ["spanner", "ratchet"],
+	ramp = ["drill", "hammer", "ratchet"], hammering = ["hammer", "hammer", "puff"], painting = ["scrape", "cloth"], sleep = ["cloth"], books = ["paper", "paper"], practising = ["pluck", "pluck", "pluck"], busking = ["pluck", "pluck", "claplet"], boxes = ["tape", "rip", "rummage"], packs = ["rip", "card", "rip", "card"],
+	stacking = ["tin", "drop", "tin"], tea = ["boil", "clink"], breakfast = ["dish", "plate", "clink"], stairs = ["stepwood", "stepwood", "thud"], carrying = ["thud", "cloth", "thud"], van = ["door", "thud", "door"], tonne = ["thud", "scrape"], training = ["clank", "clank", "hit"], warming = ["clank", "clank"],
+	shift = ["beep", "till", "paper"], clocking = ["stamp"], website = ["keys", "keys", "keys", "keys"], pockets = ["cloth", "paper"], pants = ["sink"], bath = ["sink", "splash"], bulb = ["switch", "switch"], dabbing = ["splash", "cloth"], lightbulb = ["switch", "switch"], bins = ["clang", "crash"], kickabout = ["punt", "punt"], nets = ["willow", "willow"]}
+func during(txt: String, secs: float) -> void:
+	var l := txt.to_lower()
+	for k in DURING:
+		if not k in l: continue
+		var q: Array = DURING[k]
+		for i in q.size():
+			if i > 0: await get_tree().create_timer(secs * .8 / q.size()).timeout
+			play(q[i], 1.0, -5.0)
+		return
+
+## What his feet are on
+var _foot := "step"; var _foot_t := 0.0
+func foot(w: World) -> String:
+	var now := Time.get_ticks_msec() * .001
+	if now - _foot_t < .4: return _foot
+	_foot_t = now; var p := w.outside_pos()
+	if w.inside: _foot = "stepsoft" if w.in_key in ["home", "library"] else ("stepwood" if w.in_key in ["pub", "kipper", "casino", "antiques", "books", "club", "meridian"] else "stepin")
+	elif Town.seaward(p) > 13.0 and p.y < -.25 and not Town.on_road(p.x, p.z): _foot = "stepsand"
+	elif Closes.green(p.x, p.z) and not Town.on_road(p.x, p.z): _foot = "stepgrass"
+	elif p.z < Land.EDGE and Land.mine(p.x, p.z) and not Town.on_road(p.x, p.z) and Land.pal(p.x, p.z) != 12: _foot = "stepsand" if Land.pal(p.x, p.z) in [7, 11, 14] else "stepgrass"
+	else: _foot = "stepwet" if w.dn.rainy > .45 and not Weather.sheltered(w) else "step"
+	return _foot
 
 ## Tracks with an opening that is only heard once: they come back round to here, in seconds, on the beat (tools/audio/loop)
 const ROUND := {day = 5.889660, night = 10.766531, city_day = 2.031995, city_night = 11.861723, grand = 10.191451, shop = 13.036145, eats = 49.826327, arcade = 2.711973, study = 11.593061, home = 8.258435, country = 17.693039, menu = 78.520363, date = 81.496621, gym = 8.471791, club = 75.738503, sneak = 10.006190, caught = 10.004308}
@@ -110,4 +165,4 @@ func _rest(w: World) -> void: ## everything that isn't music
 	var v := Vector2(w.player.velocity.x, w.player.velocity.z).length()
 	if v > .6 and not c and w.player.grounded and not w.blocked():
 		step_t -= d * (v / 1.9 + .8)
-		if step_t < 0: step_t = 1.0; play("step", 1.0, -12 if w.player.sneaking else -4)
+		if step_t < 0: step_t = 1.0; play(foot(w), 1.0, -12 if w.player.sneaking else -3)

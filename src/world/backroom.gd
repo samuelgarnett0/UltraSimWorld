@@ -114,11 +114,11 @@ func act(a: String, d: Dictionary) -> void:
 		"box": await _box(d)
 		"coats": await _coats(d)
 		"safe": await _safe(d)
-		"till": await _hands(d.pos, .9); _gone(d); var v := snappedf(float(Trades.hold(k)[1]) * randf_range(.16, .30), 1.0); G.earn(v, true); _took(v); Au.play("cash"); UI.toast("%s, and a till roll to say so." % G.gbp(v), UI.ACID); G.add_xp("burglary", 60)
+		"till": await _hands(d.pos, .9); _gone(d); var v := snappedf(float(Trades.hold(k)[1]) * randf_range(.16, .30), 1.0); G.earn(v, true); _took(v); Au.play("notes"); UI.toast("%s, and a till roll to say so." % G.gbp(v), UI.ACID); G.add_xp("burglary", 60)
 		"cams": await _cams()
 		"kettle": await _hands(d.pos, .8); G.s.needs.energy = minf(100.0, G.s.needs.energy + 6.0); G.s.needs.social = minf(100.0, G.s.needs.social + 2.0); G.advance(8); UI.toast("Eight minutes, and nobody missed you.", UI.TEAL)
 func _hands(p: Vector3, secs: float) -> void:
-	var pl := w.player; pl.busy = secs; var q := p + World.IN; pl.rotation.y = atan2(-(q.x - pl.global_position.x), -(q.z - pl.global_position.z)); pl.h.play("pick" if randf() < .5 else "use", 1.0, true); Au.play("tick"); await get_tree().create_timer(secs).timeout; pl.h.play("idle")
+	var pl := w.player; pl.busy = secs; var q := p + World.IN; pl.rotation.y = atan2(-(q.x - pl.global_position.x), -(q.z - pl.global_position.z)); pl.h.play("pick" if randf() < .5 else "use", 1.0, true); Au.play("paper"); await get_tree().create_timer(secs).timeout; pl.h.play("idle")
 func swing(on: bool) -> void: open = on; bolt.disabled = on; Au.play("door", 1.1 if w.player.sneaking else .95, -13.0 if w.player.sneaking else -6.0)
 func door() -> void:
 	if open:
@@ -159,20 +159,20 @@ func _box(d: Dictionary) -> void:
 	if EATS.has(k): Pantry.give(EATS[k]); _took(12.0); UI.toast("A week's food, in your coat.", UI.ACID)
 	elif GIVES.has(k): var g: String = GIVES[k].pick_random(); Goods.take(g); _took(float(DB.LOOT[g][1])); UI.toast("Bagged: " + DB.LOOT[g][0], UI.ACID)
 	else: var it: Array = [["Case of shop stock", 22.0], ["Boxed tool set", 34.0], ["Roll of raffle tickets", 6.0], ["Catering tin of coffee", 14.0], ["Window display, in bits", 26.0], ["Till rolls, sixty", 9.0]].pick_random(); G.s.flips = G.s.get("flips", []) + [it.duplicate()]; _took(it[1]); UI.toast(it[0] + ". Somebody will want it", UI.ACID)
-	Au.play("cash")
+	Au.play("notes")
 func _coats(d: Dictionary) -> void:
 	await _hands(d.pos, 1.5); if w.inside != I: return
 	_gone(d); wary += .08; G.add_xp("pickpocket", 35); var c := snappedf(randf_range(3.0, 28.0), .5)
 	if randf() < .22: Goods.take("phone"); _took(60.0); UI.toast("A phone, and a photo of somebody's kids on the front of it.", UI.ACID)
 	else: G.earn(c, true); _took(c); UI.toast("%s, and a bus pass you put back." % G.gbp(c), UI.ACID)
-	Au.play("cash")
+	Au.play("notes")
 func _safe(d: Dictionary) -> void:
 	if mine() and not G.s.biz.has(k) and not await UI.yes("Your own work?", "They'll know. There are four of you with a key to this room.", "DO IT", "NO"): return
 	if G.lvl("burglary") < 12: UI.toast("A proper safe. You'd need Burglary 12 to know where to start.", UI.MUTE); return
 	var sc := await Mini.play("lock", {rounds = 4, zone = .10 + G.lvl("burglary") * .0012, title = "The safe", sub = "Listen for the click"}); if w.inside != I: return
 	G.advance(6); wary += .12
 	if sc < .74: wary += .15; UI.toast("It clicks. Not that click.", UI.CORAL); return
-	_gone(d); var h := Trades.hold(k); var v := snappedf((float(h[1]) * randf_range(.55, .95) if not h.is_empty() else randf_range(140.0, 420.0)), 1.0); G.earn(v, true); _took(v); G.add_xp("burglary", 160); Au.play("cash"); await UI.splash(G.gbp(v), "The week's takings", UI.ACID, 1.4)
+	_gone(d); var h := Trades.hold(k); var v := snappedf((float(h[1]) * randf_range(.55, .95) if not h.is_empty() else randf_range(140.0, 420.0)), 1.0); G.earn(v, true); _took(v); G.add_xp("burglary", 160); Au.play("notes"); await UI.splash(G.gbp(v), "The week's takings", UI.ACID, 1.4)
 	if mine() and not G.s.biz.has(k) and not wiped: G.s.job.perf = maxf(0.0, float(G.s.job.perf) - 45.0)
 func _cams() -> void:
 	if wiped: UI.toast("Four empty pictures.", UI.MUTE); return
@@ -182,7 +182,7 @@ func _cams() -> void:
 	G.add_xp("tech", 30 + sc * 40)
 	if sc < .5 - G.lvl("tech") * .004: UI.toast("It beeps at you.", UI.CORAL); wary += .1; return
 	if it.size() == 2 and i == 0: w.burgle.alarm = false; w.burgle.why = "quiet"; w.burgle.t = 420.0; w.burgle.max = 420.0; Au.play("good"); UI.toast("Silence. You've got all night.", UI.ACID)
-	else: wiped = true; Au.play("good"); UI.toast("Four grey squares of nothing.", UI.ACID)
+	else: wiped = true; Au.play("clunk"); UI.toast("Four grey squares of nothing.", UI.ACID)
 func caught() -> void:
 	open = true; bolt.disabled = true; G.s.flags["bk_wary_" + k] = int(G.s.day); Au.play("door"); var c := G.lvl("charisma"); var i := await UI.talk("STAFF", [["What are you doing in here?", "Oi. This is staff only.", "Who the hell are you?"].pick_random()], {col = UI.CORAL, choices = ["\"Sorry. I was looking for the toilet\"", "\"I'm the new starter. Didn't they say?\"", "Empty your pockets and apologise" if took > 0.0 else "Apologise, and go", "Run"]})
 	match i:

@@ -38,7 +38,7 @@ func _take() -> bool:
 	G.s.cash -= bet; session -= bet; G.s.stats.casino -= bet; return true
 func _win(mult: float, tx: String) -> void:
 	var w := bet * mult
-	if w > 0: G.s.cash += w; session += w; G.s.stats.casino += w; msg = tx + "  " + G.gbp(w); mc = UI.TEAL; Au.play("cash" if mult < 10 else "level")
+	if w > 0: G.s.cash += w; session += w; G.s.stats.casino += w; msg = tx + "  " + G.gbp(w); mc = UI.TEAL; Au.play("coins" if mult < 10 else "level")
 	else: msg = tx; mc = UI.CORAL; Au.play("no")
 	if mult >= 14: G.s.flags.jackpot = 1; Feats.check()
 	G.add_xp("gambling", 6 + minf(60, bet * .5)); G.s.needs.fun = clampf(G.s.needs.fun + (4 if w > bet else 1), 0, 100); G.advance(2)
@@ -53,7 +53,7 @@ func _slots() -> void:
 		await get_tree().process_frame
 		for i in 3:
 			var was: float = spin[i]; spin[i] -= get_process_delta_time()
-			if was > 0 and spin[i] <= 0: Au.play("tick")
+			if was > 0 and spin[i] <= 0: Au.play("clunk", 1.3, -6)
 	busy = false; var a: int = reels[0]
 	if reels[0] == reels[1] and reels[1] == reels[2]: _win([8, 10, 14, 40, 20, 12][a], "JACKPOT!" if a == 3 else "THREE %sS" % SYM[a])
 	elif reels[0] == reels[1] or reels[1] == reels[2] or reels[0] == reels[2]: _win(1.0, "PAIR: MONEY BACK")
@@ -85,11 +85,11 @@ func _card() -> Array:
 	return deck.pop_back()
 func _deal() -> void:
 	if not _take(): return
-	doubled = false; you = [_card(), _card()]; them = [_card(), _card()]; hole = true; msg = "HIT OR STAND?"; mc = UI.PAPER; Au.play("tick")
+	doubled = false; you = [_card(), _card()]; them = [_card(), _card()]; hole = true; msg = "HIT OR STAND?"; mc = UI.PAPER; Au.play("shuffle")
 	if total(you) == 21: hole = false; _win(1.0 if total(them) == 21 else 2.5, "PUSH" if total(them) == 21 else "BLACKJACK!")
 	_ui()
 func _hit() -> void:
-	you.append(_card()); Au.play("tick")
+	you.append(_card()); Au.play("card")
 	if total(you) > 21: hole = false; _settle(0.0, "BUST ON %d" % total(you))
 	_ui()
 func _double() -> void:

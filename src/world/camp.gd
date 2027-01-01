@@ -54,10 +54,10 @@ func pitch() -> void:
 	if pitched(): UI.toast("It's already up, somewhere else."); return
 	var p := w.player; var why := no(p.global_position); if why != "": UI.toast(why, UI.CORAL); Au.play("no"); return
 	var c := p.global_position - p.global_basis.z * 2.3; c.y = Town.height(c.x, c.z)
-	p.h.flex.act("dust", 1.6); Au.play("whoosh", .6, -8); await Settle._hold(w, 1.2); G.s.tent = [c.x, c.y, c.z, p.rotation.y + PI]; refresh()
-	mi.scale = Vector3(1, .06, 1); var b0 := mi.transform; await CarDoor.over(w, .8, func(k): mi.transform = b0 * Transform3D(Basis.from_scale(Vector3(1, lerpf(1.0, 1.0 / .06, smoothstep(0, 1, k)), 1)), Vector3.ZERO)); refresh(); Au.play("good"); G.advance(15); G.save(); UI.toast("Up in fifteen minutes. One peg left over.", UI.TEAL)
+	p.h.flex.act("dust", 1.6); Au.play("cloth", .7, 2); await Settle._hold(w, 1.2); G.s.tent = [c.x, c.y, c.z, p.rotation.y + PI]; refresh()
+	mi.scale = Vector3(1, .06, 1); var b0 := mi.transform; await CarDoor.over(w, .8, func(k): mi.transform = b0 * Transform3D(Basis.from_scale(Vector3(1, lerpf(1.0, 1.0 / .06, smoothstep(0, 1, k)), 1)), Vector3.ZERO)); refresh(); Au.play("velcro"); Au.play("good", 1.0, -4); G.advance(15); G.save(); UI.toast("Up in fifteen minutes. One peg left over.", UI.TEAL)
 func pack() -> void:
-	w.player.h.flex.act("dust", 1.6); Au.play("whoosh", .5, -8); await Settle._hold(w, 1.0); G.s.erase("tent"); refresh(); G.advance(10); UI.toast("Back in its bag. It never fits.", UI.TEAL)
+	w.player.h.flex.act("dust", 1.6); Au.play("cloth", .6, 2); await Settle._hold(w, 1.0); G.s.erase("tent"); refresh(); G.advance(10); UI.toast("Back in its bag. It never fits.", UI.TEAL)
 func ctx(p: Vector3) -> Array: return _pitch(p) + _roof(p) + _busk(p) + ([["SET UP A STALL", "stall", null, UI.TEAL, "Sell your paintings"]] if Hung.can(p) else [])
 func _roof(p: Vector3) -> Array: ## a bus shelter will do, if it has to
 	if not (G.is_night() and (Bills.homeless() or Weather.raining(w))) or G.stars() > 0 or not Weather.covered(w, p): return []

@@ -94,7 +94,7 @@ func _pick(k: String, i: int) -> void:
 	var f := set_of(k, i); for q in f: fit[q] = int(f[q])
 	if k == "cut": picked = true; g.c = i; g.cm = Groom.CUTS[i][3][len_] # shown on him either way; whether it can be done today is another matter
 	if k == "beard": shaved = i != int(g0.b) or g0.rest >= 1.0; g.mm = maxf(g0.mm, Groom.BEARDS[i][3]); g.rest = maxf(g0.rest, g.mm); Groom.shave(g, i)
-	Au.play("whoosh", 1.25, -6); Au.play("ok"); pop = 1.0; spin = TAU; _show()
+	Au.play("cloth", 1.1, 0); Au.play("ok"); pop = 1.0; spin = TAU; _show()
 	if k in VARNISH or k in FACE: _say(["Oh, that's you.", "Suits you, that.", "Bit of colour. There we are.", "Hold still. ...Lovely.", "I'd wear that. I might."].pick_random()); w.player.h.express(["smirk", "smile"].pick_random()); spin = 0.0; return
 	if k == "cut" or k == "beard":
 		var dy := Groom.days(g0, i, len_) if k == "cut" else Groom.beard_days(g0, i); _say((Groom.CUTS if k == "cut" else Groom.BEARDS)[i][1] if dy == 0 else "That's how it would look. You need about %d more day%s of growth first." % [dy, "" if dy == 1 else "s"]); w.player.h.express(["smirk", "smile", "think"].pick_random()); return
@@ -107,7 +107,7 @@ func _buy() -> void:
 	if unearned(fit): UI.toast("You haven't earned that one yet.", UI.CORAL); Au.play("no"); return
 	if wait() > 0: UI.toast("Not long enough yet. %d more day%s." % [wait(), "" if wait() == 1 else "s"], UI.CORAL); Au.play("no"); return
 	var c := bill(); if c > 0 and not G.can_pay(c): UI.toast("You need " + G.gbp(c), UI.CORAL); Au.play("no"); return
-	if c > 0: G.pay(c); G.add_xp("charisma", 15); G.s.needs.fun = minf(100, G.s.needs.fun + 12); Au.play("cash")
+	if c > 0: G.pay(c); G.add_xp("charisma", 15); G.s.needs.fun = minf(100, G.s.needs.fun + 12); Au.play("till")
 	if not G.s.has("own"): G.s.own = []
 	for k in fit: var id := "%s%d" % [k, int(fit[k])]; if not k in VARNISH and not G.s.own.has(id): G.s.own.append(id) # varnish is paid for each time
 	was = fit.duplicate()
@@ -117,7 +117,7 @@ func _buy() -> void:
 		if picked: Groom.cut(h, int(g.c), len_, int(G.s.day))
 		if shaved: Groom.shave(h, int(g.b))
 		Groom.wear(G.s.look, h); g0 = h.duplicate(); G.s.look.fit = was; w.player.h.build(G.s.look); G.advance((25.0 if picked else 0.0) + (10.0 if shaved else 0.0) + (0.0 if picked or shaved else 35.0)); G.s.needs.hygiene = minf(100, G.s.needs.hygiene + 10)
-		for i in 7: Au.play("tick", randf_range(1.5, 2.1), -4); await get_tree().create_timer(.13).timeout
+		for i in 7: Au.play("snip", randf_range(1.5, 2.1), -4); await get_tree().create_timer(.13).timeout
 		await UI.open_wipe(); w.player.h.flex.act("dust", .9); w.player.h.express("smile"); UI.toast("All done." if shop else "Shaved.", UI.ACID); G.save(); _leave(); return
 	UI.toast("New threads." if c > 0 else "Changed.", UI.ACID); w.player.h.express("grin"); G.save(); _leave()
 func _keep() -> void:

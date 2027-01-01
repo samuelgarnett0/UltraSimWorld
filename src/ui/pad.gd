@@ -165,7 +165,7 @@ func _input(e: InputEvent) -> void:
 				return
 			if e.index == stick_id: stick_id = -1; move = Vector2.ZERO
 			if e.index == map_id:
-				if map_t >= 0 and t - map_t < .4 and e.position.distance_to(map_p) < 18: hit["map"] = true; Au.play("tick")
+				if map_t >= 0 and t - map_t < .4 and e.position.distance_to(map_p) < 18: hit["map"] = true; Au.play("paper")
 				map_id = -1; map_t = -1.0; return
 			if press.has(e.index) and t - float(press[e.index][0]) < .26 and e.position.distance_to(press[e.index][1]) < 15.0: tap_at = e.position
 			press.erase(e.index)

@@ -3507,3 +3507,19 @@ func t_lotto() -> void: ## scratch cards pay what they say on the back, and the 
 	for k in ["news", "offie", "forecourt", "costless", "priory"]:
 		await w.go_in(k, {pos = w.player.global_position, out = Vector3.BACK, name = k}); await wait(.1); var p = w.inside.pts.filter(func(q): return q.act == "lotto"); ok(p.size() == 1, k + " sells them", p.size()); if not p.is_empty(): w.player.global_position = World.IN + p[0].pos; await wait(.3); ok(labels().has("LOTTO AND SCRATCH CARDS"), k + ": and you can get to the stand", labels())
 		await w.go_out()
+
+func t_sounds() -> void: ## every sound there is, every machine its own, feet that know the ground
+	for k in Au.REAL: for i in maxi(1, Au.REAL[k]): ok(Au.stream(k) != null, "the sound is there", k)
+	for k in Au.fx: ok(Au.fx[k] != null, "the sound is there", k)
+	var seen := {}
+	for m in ["mackerel", "handbag", "rat", "geezer", "gull", "trawl", "temple", "smuggler", "locker", "noon", "barry", "pigs", "rock", "marge", "orders", "fryup", "binday", "tins", "vpoker", "vroul", "vbj", "keno", "bingo", "quiz"]:
+		var n := 0
+		for e in Au.PLAIN: var q: AudioStream = Au._take("%s_%s" % [m, e], "m_"); if q: n += 1; seen[q.get_length()] = 1
+		ok(n == Au.PLAIN.size(), "a fruit machine has its own voice", "%s %d" % [m, n])
+	var a := Au.stream("card"); var same := 0
+	for i in 30: var b := Au.stream("card"); same += int(a == b); a = b
+	ok(same == 0, "never the same card twice running", same)
+	for q in [[Vector3(0, 0, 0), "step"], [Vector3(Town.ZS.size(), 0, 0), "step"]]: w.player.global_position = q[0]; Au._foot_t = -9.0; w.dn.rainy = 0.0; ok(Au.foot(w) in ["step", "stepgrass"], "feet on the ground", Au.foot(w))
+	var b2 := Town.esp(0.0); w.player.global_position = Vector3(b2 + 30.0, -1.2, 0); Au._foot_t = -9.0; print("LOG sea ", Town.seaward(w.player.global_position), " ", Au.foot(w))
+	var t0 := Time.get_ticks_msec(); for k in Au.DURING: Au.during(k, .1)
+	await get_tree().create_timer(.3).timeout; ok(Time.get_ticks_msec() - t0 < 1500, "the noises of passing time don't hold anything up", Time.get_ticks_msec() - t0)

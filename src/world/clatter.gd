@@ -32,8 +32,8 @@ static func noise(kind: String, k: float) -> void: ## k 0..1, how hard
 		"glass": Au.play("rattle", 1.6, v - 3.0); Au.play("clunk", 1.5, v - 5.0)
 		"pot": Au.play("clunk", 1.7, v)
 		"wood": Au.play("wood", randf_range(.8, 1.05), v + 2.0)
-		"card": Au.play("step", .55, v + 2.0)
-		"leaf": Au.play("hiss", 1.8, v - 6.0)
+		"card": Au.play("paper", .8, v)
+		"leaf": Au.play("paper", 1.3, v - 6.0)
 		"ball": Au.play("fall", 1.9, v)
 		_: Au.play("fall", 1.35, v - 2.0)
 ## ---------------------------------------------------------------- being hit

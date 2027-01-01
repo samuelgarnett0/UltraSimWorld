@@ -50,8 +50,8 @@ static func pose(w: World, q: Ped) -> void: ## shoulder to shoulder, one arm out
 	a.y = Town.height(a.x, a.z); q.global_position = a; q.rotation.y = atan2(-f.x, -f.z) + .22; p.rotation.y = atan2(-f.x, -f.z) - .12; p.velocity = Vector3.ZERO; p.h.play("idle"); q.h.play("idle"); p.h.emote(1.0); q.h.emote(1.0); q.h.express("joy"); p.h.express("smile"); UI.shush()
 	var mid := (p.global_position + a) * .5; var c := mid + f * 1.45 + s * .12 + Vector3(0, 1.72, 0); w.cam_over = [Transform3D(Basis(), c).looking_at(mid + Vector3(0, 1.38, 0)), 44.0]
 	if UI.auto.is_empty(): await w.get_tree().create_timer(.9).timeout
-	Au.play("beep", 1.5); if UI.auto.is_empty(): await w.get_tree().create_timer(.5).timeout
-	Au.play("tick", .7); var fl := ColorRect.new(); fl.color = Color.WHITE; fl.mouse_filter = Control.MOUSE_FILTER_IGNORE; fl.size = UI.size(); UI.add_child(fl); var tw := fl.create_tween(); tw.tween_property(fl, "modulate:a", 0.0, .55); tw.tween_callback(fl.queue_free)
+	Au.play("beep", 1.5, -8); if UI.auto.is_empty(): await w.get_tree().create_timer(.5).timeout
+	Au.play("camera", 1.0, 2); var fl := ColorRect.new(); fl.color = Color.WHITE; fl.mouse_filter = Control.MOUSE_FILTER_IGNORE; fl.size = UI.size(); UI.add_child(fl); var tw := fl.create_tween(); tw.tween_property(fl, "modulate:a", 0.0, .55); tw.tween_callback(fl.queue_free)
 	if UI.auto.is_empty(): await w.get_tree().create_timer(1.3).timeout
 	w.cam_over = null; p.h.emote(0.0); p.h.express("rest"); if not is_instance_valid(q): fan = null; return
 	Gig.famed(.6 * Perk.w("st_fee", 1.15)); G.add_xp("charisma", 8); G.s.needs.social = minf(100, G.s.needs.social + 5); q.said = 0.0; _go(q); q.bark(HAPPY, 3.4); q.h.express("smile")

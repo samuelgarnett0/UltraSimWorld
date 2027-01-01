@@ -355,7 +355,7 @@ func _flying(d: float) -> void:
 			else: _result(0, "bowled" if not dl.get("nb", false) else "nb")
 			return
 	if bp.x < F[0].pos.x + .4 or ft > dl.ts + 1.2:
-		plan.held = true; _do(F[0], "f_grab", 1.2); Au.play("tick", .8, -10.0); var wide := absf(dl.line) > .82 and sw.is_empty(); _result(0, "nb" if dl.get("nb", false) else ("wide" if wide else ""), ""); if not wide and me_bat and sw.is_empty() and R.randf() < .5: say("LEFT ALONE", Color("c9d3e2"), .8)
+		plan.held = true; _do(F[0], "f_grab", 1.2); Au.play("thud", 1.9, -10.0); var wide := absf(dl.line) > .82 and sw.is_empty(); _result(0, "nb" if dl.get("nb", false) else ("wide" if wide else ""), ""); if not wide and me_bat and sw.is_empty() and R.randf() < .5: say("LEFT ALONE", Color("c9d3e2"), .8)
 func _on(t_: float) -> Vector3: var i := clampi(int(t_ * 10.0), 0, path.size() - 2); return (path[i][0] as Vector3).lerp(path[i + 1][0], clampf(t_ * 10.0 - i, 0, 1))
 func _playing(d: float) -> void:
 	var was := pt; pt += d
@@ -367,7 +367,7 @@ func _playing(d: float) -> void:
 		plan.erase("ct"); plan.t = pt + .9; plan.gp = Vector3(plan.cp.x, .06, plan.cp.z); plan.who = m; plan.back = plan.t + .55 + _near(plan.gp) / 21.0 + .15; plan.erase("bd"); m.to = Vector3(plan.cp.x, 0, plan.cp.z); var keep := pt; pt = keep
 	if plan.has("bd") and pt >= plan.bd: _result(6 if plan.six else 4, "six" if plan.six else "four"); return
 	if not plan.has("thr") and pt >= plan.t and not plan.has("bd"): # got it
-		if not plan.has("got"): plan.got = pt; var m: M = plan.who; _do(m, "c_miss", 1.6); Au.play("tick", .8, -12.0)
+		if not plan.has("got"): plan.got = pt; var m: M = plan.who; _do(m, "c_miss", 1.6); Au.play("thud", 1.7, -12.0)
 		bp = plan.gp; if pt >= plan.got + .32:
 			plan.thr = pt; plan.end = 0; if going: var far: M = other() if ends[bats.find(other())] == 0 else striker(); plan.end = 0 if plan.gp.distance_to(Vector3(S0, 0, 0)) < plan.gp.distance_to(Vector3(S1, 0, 0)) * 1.4 or far == null else 1
 			_do(plan.who, "f_throw", 1.5); plan.tt = plan.gp.distance_to(Vector3([S0, S1][plan.end], 0, 0)) / 21.0 + .12

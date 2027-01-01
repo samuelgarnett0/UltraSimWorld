@@ -350,7 +350,7 @@ func _carve() -> void: # the bedsit's bathroom is boxed off in a corner: paint t
 func swing(open: bool, secs := .34) -> void:
 	if front == null: return
 	var tw := front.create_tween(); tw.tween_property(front, "rotation:y", -1.45 if open else 0.0, secs).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT if open else Tween.EASE_IN); await tw.finished
-	if not open and is_inside_tree(): Au.play("door", .82, -8)
+	if not open and is_inside_tree(): Au.play("dooropen", .95, -3)
 var crowd: Crowd
 var back: Backroom ## the staff room behind the shop, if there is one
 var shut := false # came in by the window: the front door stays shut

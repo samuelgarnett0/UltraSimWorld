@@ -132,7 +132,7 @@ func caller(pp: Vector3) -> One: ## somebody within reach who is about to ring, 
 func snatch(o: One) -> void:
 	var pl := w.player; var to: Vector3 = o.h.global_position - pl.global_position; pl.rotation.y = atan2(-to.x, -to.z); pl.h.play("pick", 1.4, true); pl.busy = .5; await get_tree().create_timer(.3).timeout
 	if not is_instance_valid(o.h) or not o.st in ["shout", "call"]: return
-	if randf() < .5 + G.lvl("brawling") * .008 + (.35 if G.s.weapon != "" else 0.0) - o.nerve * .25: go(o, "beat"); o.mark.visible = false; G.s.loot.phone = G.s.loot.get("phone", 0) + 1; Au.play("cash"); G.add_xp("holdups", 40); UI.toast("You've got the phone. They'll find another one soon enough.", UI.ACID)
+	if randf() < .5 + G.lvl("brawling") * .008 + (.35 if G.s.weapon != "" else 0.0) - o.nerve * .25: go(o, "beat"); o.mark.visible = false; G.s.loot.phone = G.s.loot.get("phone", 0) + 1; Au.play("cloth"); G.add_xp("holdups", 40); UI.toast("You've got the phone. They'll find another one soon enough.", UI.ACID)
 	else: Au.play("hit"); pl.hurt(7, o.h.global_position); G.add_xp("brawling", 12); UI.toast("They hang on to it, and then hit you with it.", UI.CORAL)
 
 func sees(o: One, p: Vector3, low: bool) -> bool:

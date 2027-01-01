@@ -29,7 +29,7 @@ func _gui_input(e: InputEvent) -> void:
 		if e.pressed:
 			var p := hit(e.position); var n := -1; var ba := 1e9
 			for i in lay.size(): var x := ext(lay[i]); var mm := mid(lay[i]); if absf(p.x - mm.x) < x.x * .5 + .15 and absf(p.z - mm.y) < x.y * .5 + .15 and x.x * x.y < ba: n = i; ba = x.x * x.y
-			sel = n; dragging = n >= 0; Au.play("tick")
+			sel = n; dragging = n >= 0; Au.play("wood", 1.0, -4)
 			if n >= 0: grab = Vector3(lay[n][1], 0, lay[n][2]) - p
 			_ui(); queue_redraw()
 		elif dragging: dragging = false; _rebuild()
