@@ -1584,3 +1584,17 @@ func s_board(w: World) -> void: ## KEY = square (-1 for all nine), which mission
 func _board(n: Node, k: PackedStringArray) -> void:
 	if n is MissionBoard: n.cat = int(k[0]); n.on = int(k[1]) if k.size() > 1 else 0
 	for c in n.get_children(): _board(c, k)
+func s_brawl(w: World) -> void: ## KEY = lift, hit, sights
+	await street(w, "costless"); var P := w.player; var k := OS.get_environment("KEY"); var c := Vector3.RIGHT
+	for i in 16: var d := Vector3(0, 0, -1).rotated(Vector3.UP, TAU * i / 16.0); var e := P.global_position + Vector3(0, .8, 0); if not w.wall_between(e - d * 3.5, e + d * 13.0) and not w.wall_between(e - d * 3.0 + d.cross(Vector3.UP), e + d * 13.0 + d.cross(Vector3.UP)): c = d; break
+	var q: Ped = w.peds[1]; var q2: Ped = w.peds[2]; G.s.xp.brawling = 3000.0
+	for p in [q, q2]: p.reset(); p.visible = true; p.nerve = 1.0; p.hp = 900.0; p.state = "fight"; p.cd = 9.0
+	q.global_position = P.global_position + c * (1.3 if k != "sights" else 7.0); q2.global_position = P.global_position + c * 2.6 + c.cross(Vector3.UP) * 1.6; w.cam_yaw = atan2(-c.x, -c.z) + (.5 if k != "sights" else 0.0); w.cam_pitch = -.06
+	if k == "sights":
+		G.s.weapon = "pistol"; G.s.inv.pistol = 1; P.arm(); q.state = "static"; q2.global_position.y = -60.0; q2.state = "off"; P.sights = true; for i in 30: await get_tree().process_frame
+		for i in 25: var d := (q.global_position + Vector3(0, 1.6, 0) - w.cam.global_position).normalized(); var f := -w.cam.global_basis.z; w.cam_yaw += wrapf(atan2(-d.x, -d.z) - atan2(-f.x, -f.z), -PI, PI) * .4; w.cam_pitch += (asin(d.y) - asin(f.y)) * .4; await get_tree().process_frame
+		return
+	for i in 4: UI.pad.hit.attack = true; for z in 16: await get_tree().process_frame
+	Flair.v = 196.0; q2.shows = .46; q2._mark(true)
+	if k == "lift": P._attack("lift"); for z in 26: await get_tree().process_frame
+	else: P._attack(); for z in 11: await get_tree().process_frame

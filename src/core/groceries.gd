@@ -71,4 +71,4 @@ static func tick(w: World) -> void:
 static func _door(w: World, m: Dictionary) -> void:
 	w.busyact = true; Au.play("knock"); var c := await UI.talk("THE MOPED", [["It's still hot. I came through the red one.", "Is this you? It says 'the one with the door'.", "I've not opened it. I've SMELT it."][randi() % 3]], {col = UI.ACID, choices = ["Cheers, mate.", "Here, keep the change. (£2)"]}); if c == 1 and G.pay(2.0): G.add_xp("charisma", 8)
 	var h := 0.0; var f := 0.0; for k in m.what: h += float(DB.FOOD[k][2]); f += float(DB.FOOD[k][3])
-	w.player.h.play("eat"); await UI.pass_time("Out of the box, on the sofa", 20, {hunger = minf(h, 100.0), social = minf(f * .3, 10.0)}); w.player.h.play("idle"); G.s.stats.meals = int(G.s.stats.get("meals", 0)) + 1; w.busyact = false
+	w.player.h.play("eat"); await UI.pass_time("Out of the box, on the sofa", 20); G.s.needs.hunger = minf(100.0, float(G.s.needs.hunger) + h); G.s.needs.social = minf(100.0, float(G.s.needs.social) + minf(f * .3, 8.0)); w.player.h.play("idle"); G.s.stats.meals = int(G.s.stats.get("meals", 0)) + 1; w.busyact = false

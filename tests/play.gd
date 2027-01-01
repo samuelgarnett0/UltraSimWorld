@@ -3604,10 +3604,37 @@ func t_outwork() -> void: # a round, a dig, the museum, under the bonnet, the pa
 func t_doorstep() -> void: # a food shop, a takeaway, stolen things on show, the neighbours, and the search
 	await street(); G.s.cash = 500.0; G.s.min = 720.0; await w.go_in("home", w.town.places.flat, 0, -2, false, false); await wait(.6); var h := Nosy.here(w); ok(h != "", "door: at home", [w.in_key, w.in_home])
 	var b := {bread = 2, eggs = 2, chicken = 3}; UI.auto = [0]; ok(await Groceries._slot(b), "shop: booked"); ok(Groceries.vans().size() == 1, "shop: on its way", Groceries.vans()); G.s.larder = {}; G.s.min = float(Groceries.vans()[0].at) + 14.0; G.s.day = int(Groceries.vans()[0].day); await wait(.8); ok(int(Pantry.box().get("bread", 0)) == 16 and Groceries.vans().is_empty(), "shop: in the kitchen", Pantry.box())
-	Groceries.mopeds().append({at = Groceries.now() - 1.0, what = ["chips"], from = "x"}); G.s.needs.hunger = 20.0; UI.auto = [0]; await wait(3.0); ok(float(G.s.needs.hunger) > 50.0 and Groceries.mopeds().is_empty(), "moped: fed", G.s.needs.hunger)
+	Groceries.mopeds().append({at = Groceries.now() - 1.0, what = ["chips"], from = "x"}); G.s.needs.hunger = 20.0; UI.auto = [0]; await wait(7.0); ok(float(G.s.needs.hunger) > 50.0 and Groceries.mopeds().is_empty(), "moped: fed", G.s.needs.hunger)
 	G.s.loot = {tv = 2, watch = 1}; ok(DB.LOOT.keys().filter(func(k): return not Plan.box_has("l_" + k)).size() <= 3, "stolen: nearly all can be put out", DB.LOOT.keys().filter(func(k): return not Plan.box_has("l_" + k)))
 	var l: Array = w.inside.layout.duplicate(true); for i in 9: l.append(["l_" + ["tv", "watch", "silver"][i % 3], -1.0 + i * .2, .5, 0])
 	G.s.furn[h] = l; Deco.redo(w, l); await wait(.3); ok(Nosy.out(h).size() == 9 and Nosy.chance(9) > .3 and Nosy.chance(3) == 0.0, "stolen: on show", [Nosy.out(h).size(), Nosy.chance(9)])
 	for i in 40: if int(Nosy.watch().get(h, {}).get("stage", 0)) < 2: Nosy.day()
-	ok(int(Nosy.watch().get(h, {}).get("stage", 0)) == 2, "nosy: she rings them", Nosy.watch()); Nosy.watch()[h].day = int(G.s.day); G.s.furn[h] = l.slice(0, l.size() - 5); G.s.min = 660.0; var c0: float = G.s.cash + G.s.bank; UI.auto = [0]; await wait(4.0)
+	ok(int(Nosy.watch().get(h, {}).get("stage", 0)) == 2, "nosy: she rings them", Nosy.watch()); Nosy.watch()[h].day = int(G.s.day); G.s.furn[h] = l.slice(0, l.size() - 5); G.s.min = 660.0; var c0: float = G.s.cash + G.s.bank; UI.auto = [0, 0, 0, 0, 0]; await wait(9.0)
 	ok(Nosy.out(h).is_empty() and G.s.cash + G.s.bank < c0 and Nosy.watch().is_empty(), "search: taken, and fined", [Nosy.out(h).size(), G.s.cash + G.s.bank - c0]); ok(w.inside != null and not w.busyact, "search: still at home"); UI.auto = []
+
+func t_flair() -> void: # fighting that flows: kept taps, the step in, launched and kept up, a slipped punch, the letter, and aiming for real
+	await street("costless", 14); var q: Ped = w.peds[1]; var P := w.player; G.s.xp.brawling = 3000.0; G.s.weapon = ""; P.arm()
+	for p in w.peds: if p != q: p.global_position = Vector3(0, -50, 0); p.state = "static"
+	var way := [Vector3(0, 0, -1)]
+	var seek := func():
+		for k in 16:
+			var c := Vector3(0, 0, -1).rotated(Vector3.UP, TAU * k / 16.0); var e := P.global_position + Vector3(0, .8, 0); var sd := c.cross(Vector3.UP) * .6
+			if not w.wall_between(e - c * 3.0, e + c * 13.0) and not w.wall_between(e - c * 3.0 + sd, e + c * 13.0 + sd) and not w.wall_between(e - sd, e + c * 13.0 - sd): way[0] = c; break
+	seek.call()
+	var fresh := func(d: float): q.reset(); q.visible = true; q.nerve = 1.0; q.hp = 400.0; q.global_position = P.global_position + way[0] * d; q.state = "fight"; q.cd = 9.0; P.rotation.y = atan2(-way[0].x, -way[0].z); P.combo_t = 0.0; G.s.hp = 100.0; G.s.stam = 100.0
+	fresh.call(3.4); await wait(.1); UI.pad.hit.attack = true; await wait(.10); UI.pad.hit.attack = true
+	await wait(.55)
+	ok(q.hp < 385.0, "flair: steps in, and the second tap counts", [q.hp, P.combo]); ok(q.global_position.distance_to(P.global_position) < 2.6, "flair: closed the gap", q.global_position.distance_to(P.global_position))
+	fresh.call(1.3); Flair.v = 0.0; Flair.last.clear(); await wait(.5); UI.pad.hit.attack = true; UI.pad.held.attack = true; var top := 0.0; for i in 40:
+		if top < .7: await wait(.03); top = maxf(top, q.up)
+	UI.pad.held.erase("attack"); ok(top > .7, "flair: launched", top); var t := 0.0; while q.up > 0.0 and t < 3.0: UI.pad.hit.attack = true; await wait(.1); t += .1
+	ok(t > .7 and t < 3.0, "flair: kept up, and comes down", t); ok(Flair.rank() >= 1, "flair: the letter climbs", [Flair.v, Flair.last]); await wait(.3); ok(absf(q.global_position.y - Town.height(q.global_position.x, q.global_position.z)) < .05, "flair: lands on the ground", q.global_position.y)
+	fresh.call(1.3); G.s.hp = 100.0; q.cd = 0.0; t = 0.0; while q.shows <= 0.0 and t < 3.0: await wait(.03); t += .03
+	ok(q.shows > 0.0 and q.mark and q.mark.visible, "flair: shows it's coming", t); while q.shows > .12: await wait(.02)
+	UI.pad.hit.dodge = true; await wait(.45); ok(G.s.hp == 100.0 and P.open_t > 0.0, "flair: slipped it", [G.s.hp, P.open_t]); fresh.call(1.3); q.cd = 0.0; await wait(1.4); ok(G.s.hp < 100.0 and G.s.hp > 80.0, "flair: standing still still hurts, a bit", G.s.hp)
+	G.s.weapon = "pistol"; G.s.inv.pistol = 1; P.arm(); w.clear_heat(); seek.call(); fresh.call(12.0); q.state = "static"; w.cam_yaw = 0.0
+	w.cam_yaw = atan2(-way[0].x, -way[0].z); w.cam_pitch = 0.0; UI.pad.hit.aim = true; await wait(.6); ok(P.sights and w.cam.fov < 42.0, "sights: up", [P.sights, w.cam.fov])
+	for i in 60: # bring the cross onto his head
+		var d := (q.global_position + Vector3(0, 1.62, 0) - w.cam.global_position).normalized(); var f := -w.cam.global_basis.z; w.cam_yaw += wrapf(atan2(-d.x, -d.z) - atan2(-f.x, -f.z), -PI, PI) * .5; w.cam_pitch += (asin(d.y) - asin(f.y)) * .5; await wait(.03)
+	ok(Flair.over_ == q and Flair.head_, "sights: on his head", [Flair.over_, Flair.head_]); var h0 := q.hp; UI.pad.hit.attack = true; await wait(.3); ok(h0 - q.hp > 90.0, "sights: a headshot counts", h0 - q.hp)
+	w.cam_yaw += .6; await wait(.4); h0 = q.hp; UI.pad.hit.attack = true; await wait(.4); ok(q.hp == h0, "sights: and a miss is a miss", h0 - q.hp); UI.pad.hit.aim = true; await wait(.3); ok(not P.sights, "sights: down"); G.s.weapon = ""; P.arm(); w.clear_heat()

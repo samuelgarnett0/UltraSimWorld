@@ -43,6 +43,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if run and not sneaking: breathe(dt, drain()); step_t += dt * (1.0 + maxf(slope, 0.0) * 6.0)
 	else: breathe(dt, -(5.0 if jog else (13.0 if sp < .1 else 10.0)))
 	if step_t > 12: step_t = 0; G.add_xp("fitness", 9)
+	if sights: sp = minf(sp, 2.1)
 	if busy > 0: sp *= .18
 	var tv := dir.normalized() * sp if sp > 0 else Vector3.ZERO
 	if reach_t > 0.0 and grounded and not goal_w.is_empty(): tv = -(goal_w.n as Vector3) * maxf(4.2, gone) # he has made his mind up: straight at the wall
@@ -60,7 +61,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	h.flex.stair = fl
 	if not go_.is_empty(): # the last step in
 		go_.t -= dt; var gq: Ped = go_.q if is_instance_valid(go_.q) else null
-		if gq == null or go_.t <= 0.0: go_ = {}
+		if gq == null or go_.t <= 0.0: go_ = {}; velocity.x *= .12; velocity.z *= .12
 		else:
 			var gd := gq.global_position - global_position; gd.y = 0.0; var gl := gd.length(); var gv := gd / maxf(gl, .01) * (float(go_.v) if gl > 1.15 else 0.0); velocity = Vector3(gv.x, velocity.y, gv.z)
 	velocity.y = vy; velocity *= World.sk; move_and_slide(); velocity /= World.sk; grounded = is_on_floor()
@@ -75,7 +76,14 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if air and grounded and fell > 3.0: h.flex.land(fell); Au.play("step", .7, -4 + fell)
 	_touch(dt, pre, sp)
 	if pad.take("dodge") and (busy <= .1 or hit_buf > 0.0 or not go_.is_empty() or combo_t > .2) and dodge_t <= .05 and G.s.stam > 6: swing_id += 1; go_ = {}; hit_buf = 0.0; h.play("dodge", 1.25, true); busy = .30; inv_t = .40; dodge_t = .40; G.s.stam -= 6; velocity += (dir.normalized() if sp > 0 else global_basis.z) * 9.0; w.bust = maxf(0, w.bust - .35); Au.play("whoosh")
-	if pad.take("attack"): hit_buf = .32
+	if pad.take("aim"): sights = not sights and G.s.weapon == "pistol" and not inside; Au.play("tick", 1.3 if sights else .9)
+	if sights:
+		if G.s.weapon != "pistol" or inside or car or dead: sights = false
+		elif busy <= 0.0 or h.cur in ["aim", "fire"]: rotation.y = lerp_angle(rotation.y, yaw, 1.0 - exp(-dt * 20.0))
+	if pad.take("attack"): hit_buf = .32; lift_t = 0.0
+	elif pad.held.has("attack") and G.s.weapon != "pistol" and lift_t >= 0.0 and w.fighting():
+		lift_t += dt
+		if lift_t > .24 and busy <= .12: lift_t = -1.0; hit_buf = 0.0; _attack("lift")
 	if hit_buf > 0.0 and busy <= .06 and not inside: hit_buf = 0.0; _attack()
 	var v := Vector2(velocity.x, velocity.z).length(); var steady: bool = h.flex.st.is_empty()
 	if not steady and h.cur != "idle" and grounded and Human.stride(h.cur): h.play("idle")
@@ -86,7 +94,7 @@ func tick(dt: float, mv: Vector2, yaw: float) -> void:
 	if not grounded:
 		if air_t > .06 and not h.cur in ["leap", "hop"]: h.play("leap" if gone > 2.4 else "hop"); h.ap.seek(.30, true) # walked off an edge
 	elif not walking or not steady:
-		var hot := w.fighting(); idle_t += dt
+		var hot := w.fighting(); idle_t += dt; if sights: h.play("aim"); return
 		if sneaking and not hot: h.play("sneak", .04); idle_t = 0.0 # stays down, barely moving
 		else: h.play("guard" if combo_t > -2.0 and hot else ("aim" if G.s.weapon == "pistol" and hot else ("idle" if fmod(idle_t, 17.0) < 9.0 else "idle2")))
 		if not hot and not sneaking: _fidget(dt)
@@ -263,21 +271,24 @@ func _glance(dt: float) -> void: # look at whoever is close and in front
 	h.flex.aim = b
 
 ## Fighting. A tap during a swing is kept and used the moment the swing is done, the stick picks who, and he closes the gap himself.
-var hit_buf := 0.0; var dodge_t := 0.0; var open_t := 0.0; var go_ := {}; var swing_id := 0
+var sights := false; var lift_t := 0.0; var hit_buf := 0.0; var dodge_t := 0.0; var open_t := 0.0; var go_ := {}; var swing_id := 0
 func _pick(r: float) -> Ped: ## whoever he's pushing towards, or else whoever is nearest in front
 	var st: Vector2 = UI.pad.move; if st.length() < .35: return w.nearest_foe(r, false)
 	var d := Vector3(st.x, 0, -st.y).rotated(Vector3.UP, w.cam_yaw).normalized(); var b: Ped = null; var bs := 1e9
 	for q: Ped in w.peds + w.cops:
 		if not q.visible or q.state in ["down", "dead", "off"]: continue
 		var to := q.global_position - global_position; to.y = 0.0; var L := to.length(); if L > r or L > 1.2 and q.state != "fight" and L > 2.4: continue
+		if L > 1.4 and w.wall_between(global_position + Vector3(0, 1.2, 0), q.global_position + Vector3(0, 1.2, 0)): continue
 		var s := L * (1.9 - d.dot(to.normalized())) - (2.0 if q.state == "fight" else 0.0); if s < bs: bs = s; b = q
 	return b
-func _attack() -> void:
-	var wp: String = G.s.weapon; var gun := wp == "pistol"; var t := w.nearest_foe(36.0, true) if gun else _pick(4.2 if w.fighting() else 2.6)
+func _attack(how := "") -> void:
+	var wp: String = G.s.weapon; var gun := wp == "pistol"; var fast := velocity.length() > 4.3 and how == ""; var t := w.nearest_foe(36.0, true) if gun else _pick((6.5 if fast else 4.4) if w.fighting() else 2.6)
+	if gun and sights: _aimed(); return
 	if t: var d := t.global_position - global_position; rotation.y = atan2(-d.x, -d.z)
 	swing_id += 1; var id := swing_id
 	if gun:
-		h.play("fire", 1.0, true); busy = .24 * Perk.fx("rate"); Au.play("shot"); w.muzzle(global_position + -global_basis.z * .8 + Vector3(0, 1.42, 0)); w.kick(.11); w.cam_pitch = minf(w.cam_pitch + .006, .32); w.panic(global_position, 45); w.crime("Discharging a firearm", 3.0, 60.0 * Perk.w("we_quiet", .8))
+		h.play("fire", 1.0, true); busy = .24 * Perk.fx("rate"); Au.play("shot"); w.muzzle(global_position + -global_basis.z * .8 + Vector3(0, 1.42, 0)); w.kick(.11); if t: Flair.add("shot", 11.0)
+		w.cam_pitch = minf(w.cam_pitch + .006, .32); w.panic(global_position, 45); w.crime("Discharging a firearm", 3.0, 60.0 * Perk.w("we_quiet", .8))
 		if t == null: return
 		var far := clampf((t.global_position.distance_to(global_position) - 8.0) / 28.0, 0.0, 1.0)
 		if randf() < (lerpf(.92, .60, far) + G.lvl("guns") * .006 + Perk.p("we_aim", .12)) * Perk.fx("aim"):
@@ -286,8 +297,10 @@ func _attack() -> void:
 			if head: w.smack(t.global_position + Vector3(0, 1.9, 0), true)
 		else: w.tracer(global_position - global_basis.z * .8 + Vector3(0, 1.42, 0), t.global_position + Vector3(randf_range(-.6, .6), 1.9, randf_range(-.6, .6)))
 		return
-	combo = combo + 1 if combo_t > 0 else 1; combo_t = 1.15; var blunt := wp in ["bat", "crowbar"]; var fin := combo % (3 if blunt else 4) == 0; var big := fin or open_t > 0.0
+	combo = combo + 1 if combo_t > 0 else 1; combo_t = 1.15; var blunt := wp in ["bat", "crowbar"]; var fin := combo % (3 if blunt else 4) == 0 or how == "lift"; var stinger: bool = fast and t != null and t.global_position.distance_to(global_position) > 2.4 and wp != "knife"; fin = fin or stinger; var big := fin or open_t > 0.0
 	var a: String = (["jab", "cross", "hook", "kick" if G.lvl("brawling") >= 5 else "cross"][(combo - 1) % 4]) if wp == "" else ("stab" if wp == "knife" else "swing")
+	if stinger and wp == "": a = "kick"
+	elif how == "lift" and wp == "": a = "hook"
 	var wind_: float = {jab = .10, cross = .12, hook = .15, kick = .20, stab = .12}.get(a, .21); busy = {jab = .23, cross = .27, hook = .31, kick = .44, stab = .30}.get(a, .40) * (Perk.w("we_quick", .88) if wp != "" else 1.0)
 	h.play(a, 1.3, true); Au.play("whoosh", randf_range(.92, 1.1)); var gap_ := t.global_position.distance_to(global_position) if t else 0.0
 	if t: go_ = {q = t, t = wind_ + .05, v = clampf((gap_ - 1.15) / maxf(wind_, .08), 0.0, 17.0)}; wind_ += clampf((gap_ - 2.6) * .05, 0.0, .1)
@@ -297,22 +310,37 @@ func _attack() -> void:
 	var all := [t]
 	if blunt or a == "kick": for q: Ped in w.peds + w.cops: if q != t and q.visible and q.state == "fight" and q.global_position.distance_to(global_position) < 2.3 and (-global_basis.z).dot((q.global_position - global_position).normalized()) > .15: all.append(q) # a wide swing catches whoever's in it
 	for q: Ped in all:
-		if q.global_position.distance_to(global_position) > 2.5 or q.state in ["down", "dead"]: continue
+		if Vector2(q.global_position.x - global_position.x, q.global_position.z - global_position.z).length() > 2.6 or q.state in ["down", "dead"]: continue
 		var sm := 1.5 if G.lvl("strength") >= 50 else (1.3 if G.lvl("strength") >= 30 else (1.1 if G.lvl("strength") >= 10 else 1.0)); var dmg := (10.0 + G.lvl("brawling") * .22) if wp == "" else float(DB.GEAR[wp][4]) * (1.0 + G.lvl("weapons") * .008) * Perk.w("we_grip", 1.08)
-		dmg *= (Perk.fx("fists") if wp == "" else Perk.fx("melee")) * Harm.punch() * sm * (1.6 if fin else 1.0) * (1.7 if open_t > 0.0 else 1.0) * (1.0 if q == t else .6) * Perk.w("sg_heavy", 1.08) * (Perk.w("br_combo", 1.2) if fin and wp == "" else 1.0)
-		q.took = "hit2" if a in ["hook", "stab", "kick", "swing"] and randf() < .6 else "hit"; q.hurt(dmg, global_position, wp == "knife"); q.reel(global_position, 4.6 if big else 1.5, .85 if big else .42); hits += 1; Au.play("hit" if wp != "knife" else "stab", randf_range(.9, 1.1)); w.on_hit(q, wp == "knife")
+		dmg *= (Perk.fx("fists") if wp == "" else Perk.fx("melee")) * Harm.punch() * sm * (1.6 if fin else 1.0) * (1.7 if open_t > 0.0 else 1.0) * (1.0 if q == t else .6) * Flair.bonus() * (1.15 if q.up > 0.0 else 1.0) * Perk.w("sg_heavy", 1.08) * (Perk.w("br_combo", 1.2) if fin and wp == "" else 1.0)
+		q.took = "hit2" if a in ["hook", "stab", "kick", "swing"] and randf() < .6 else "hit"; q.hurt(dmg, global_position, wp == "knife"); q.reel(global_position, (.6 if how == "lift" or q.up > 0.0 else (7.0 if stinger else (4.6 if big else 1.5))), .85 if big else .42); _style(q, a, how, stinger, big); hits += 1; Au.play("hit" if wp != "knife" else "stab", randf_range(.9, 1.1)); w.on_hit(q, wp == "knife")
 		G.add_xp("brawling" if wp == "" else "weapons", 7 + (6 if fin else 0)); G.add_xp("strength", 2); w.kick(.16 if big else .07); w.stop_(.085 if big else .045)
 		if big or hits % 3 == 1: w.smack(q.global_position + Vector3(0, 1.75, 0), false)
 	open_t = 0.0
+func _style(q: Ped, a: String, how: String, sting: bool, big: bool) -> void: ## up in the air, kept there, or sent down the road
+	if q.state in ["down", "dead"]: Flair.add("finish", 26.0); return
+	if how == "lift": q.toss(5.2); Flair.add("lift", 24.0); Flair.say("UP YOU GO")
+	elif q.up > 0.0:
+		if q.juggled < 7: q.toss(2.9 - q.juggled * .28)
+		Flair.add("air " + a, 20.0)
+	elif open_t > 0.0: Flair.add("counter", 30.0); Flair.say("COUNTER")
+	elif sting: Flair.add("charge", 20.0); Flair.say("COMING THROUGH")
+	else: Flair.add(a + G.s.weapon + str(big), 16.0 if big else 10.0)
+func _aimed() -> void: ## where he's pointing, and nowhere else
+	h.play("fire", 1.0, true); busy = .24 * Perk.fx("rate"); Au.play("shot"); var mz := global_position - global_basis.z * .8 + Vector3(0, 1.42, 0); var on := Flair.sights(w); w.muzzle(mz); w.kick(.09); w.cam_pitch = minf(w.cam_pitch + .016 * (1.0 - minf(.6, G.lvl("guns") * .008)), .32); w.cam_yaw += randf_range(-.006, .006)
+	w.panic(global_position, 45); w.crime("Discharging a firearm", 3.0, 60.0 * Perk.w("we_quiet", .8)); w.tracer(mz, on.p if not on.is_empty() else w.cam.global_position - w.cam.global_basis.z * 60.0)
+	if on.is_empty(): return
+	var q: Ped = on.q; q.hurt(DB.GEAR.pistol[4] * (2.4 if on.head else 1.1) * (1.0 + G.lvl("guns") * .006) * Perk.fx("gun") * Flair.bonus(), global_position, true); G.add_xp("guns", 52 if on.head else 38); w.on_hit(q, true); w.stop_(.06 if on.head else .035); Flair.add("head" if on.head else "shot", 30.0 if on.head else 13.0)
+	if on.head: Flair.say("HEADSHOT"); Au.play("good", 1.5, -6)
 func hurt(d: float, from: Vector3) -> void:
 	if dead: return
 	if dodge_t > 0.0: # let them swing, be somewhere else
-		dodge_t = 0.0; open_t = 1.6; inv_t = maxf(inv_t, .5); busy = minf(busy, .08); w.slow = .30; G.s.stam = minf(100.0, G.s.stam + 14.0); G.add_xp("agility", 9); Au.play("whoosh", 1.5); var f := w.nearest_foe(2.8, false)
+		dodge_t = 0.0; open_t = 1.6; inv_t = maxf(inv_t, .5); busy = minf(busy, .08); Flair.add("slip", 24.0); w.slow = .30; G.s.stam = minf(100.0, G.s.stam + 14.0); G.add_xp("agility", 9); Au.play("whoosh", 1.5); var f := w.nearest_foe(2.8, false)
 		if G.lvl("brawling") >= 30 and f: combo_t = 1.2; f.hurt(18, global_position); UI.toast("COUNTER!", UI.TEAL)
 		else: UI.toast("SLIPPED IT. HIT BACK!", UI.TEAL)
 		return
 	if inv_t > 0: return
-	inv_t = .42; go_ = {}; d *= .85
+	inv_t = .42; go_ = {}; d *= .85; Flair.hurt()
 	Outfit.soil(d * .3); G.s.hp -= d * Feats.with("champ", .85) * Perk.w("sg_hide", .92) * Perk.w("br_roll", .92) * Perk.fx("hurt") * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0; w.harm.blow(d); w.row.theirs(from)
 	if car == null: h.play(["hit", "hit", "hit2"].pick_random(), 1.25, true); busy = .24; var k := global_position - from; k.y = 0; velocity += k.normalized() * 3; h.flex.shove(k, 2.0)
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("down", 1.0, true); w.on_player_down()

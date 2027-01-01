@@ -107,7 +107,8 @@ func _sim(frame: float) -> void:
 	if hold_t > 0.0: hold_t -= left; dt *= .08; sk *= .08
 	t += dt * n; UI.pad.mode = "car" if player.car else ("bike" if rides.on else "foot")
 	if UI.pad.tap_at != Vector2.INF: var tp := UI.pad.tap_at; UI.pad.tap_at = Vector2.INF; aim.tap(tp, UI.pad.size)
-	aim.tick()
+	aim.tick(); _view()
+	Flair.tick(left, fighting()); if player.sights: Flair.sights(self); UI.pad.look *= .55 if Flair.over_ == null else .34
 	cam_yaw -= UI.pad.look.x * .0052 * G.settings.sens; cam_pitch = clampf(cam_pitch - UI.pad.look.y * .0036 * G.settings.sens, -1.05 if inside and not roomy() else -.85, .32 if not inside or roomy() else -.18); UI.pad.look = Vector2.ZERO
 	for i in n:
 		var z := Time.get_ticks_usec()
@@ -171,6 +172,7 @@ func _camera(dt: float) -> void:
 		if rides.v > 1.0 and UI.pad.look_id < 0: cam_yaw = lerp_angle(cam_yaw, player.rotation.y, 1.0 - exp(-dt * 2.2)); cam_pitch = lerpf(cam_pitch, -.13, dt * 1.2)
 	elif inside and not roomy(): foc = player.global_position + Vector3(0, 1.15, 0); want = 5.6; cam.fov = lerpf(cam.fov, 50, minf(1.0, dt * 6))
 	else: foc = player.global_position + Vector3(0, 1.47 if not player.sneaking else 1.1, 0); want = 3.4 if not player.sneaking else 2.9; cam.fov = lerpf(cam.fov, 50, minf(1.0, dt * 5))
+	if player.sights and not player.car: foc += Basis(Vector3.UP, cam_yaw).x * .52 + Vector3(0, .10, 0); want = 1.75; cam.fov = lerpf(cam.fov, 38, minf(1.0, dt * 9))
 	var shut := inside != null and not roomy()
 	var b := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch - (.24 if shut else 0.0)); var back := b.z; foc += b.x * (.06 if not player.car and not shut else 0.0)
 	if not shut:
@@ -546,7 +548,20 @@ func bark(who: Node3D, l: String, t := 1.9) -> void: # a line over somebody's he
 	if _bark and is_instance_valid(_bark): _bark.queue_free()
 	var b := Label3D.new(); _bark = b; b.text = l; b.font = UI.F_BODY; b.font_size = 52; b.pixel_size = .0030; b.outline_size = 22; b.modulate = Color.WHITE; b.outline_modulate = Color(.03, .05, .09, .95); b.billboard = BaseMaterial3D.BILLBOARD_ENABLED; b.no_depth_test = true; b.width = 620; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	who.add_child(b); b.position = Vector3(0, 2.02, 0); b.scale = Vector3.ONE * .3; var tw := b.create_tween(); tw.tween_property(b, "scale", Vector3.ONE, .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_interval(t); tw.tween_property(b, "modulate:a", 0.0, .25); tw.parallel().tween_property(b, "outline_modulate:a", 0.0, .25); tw.tween_callback(b.queue_free)
+var front: Ped; var front_t := 0.0
+func front_of(q: Ped) -> Ped: ## whose go it is. The rest wait their turn round the edge
+	if not is_instance_valid(front) or front.state != "fight" or not front.visible or t > front_t or front.global_position.distance_to(player.global_position) > 6.0: front = q; front_t = t + randf_range(2.0, 3.4)
+	return front
 var turn := -9.0; var hold_t := 0.0 ## when somebody last had a go at him; how long the blow is held for
+var _clear_: Array = []
+func _view() -> void: ## nobody stands between you and a fight
+	for q in _clear_: if is_instance_valid(q): q.h.visible = true
+	_clear_.clear(); if player.car or not (player.sights or fighting()): return
+	var a := cam.global_position; var ab := player.global_position + Vector3(0, 1.2, 0) - a; var L := ab.length(); var d := ab / maxf(L, .01)
+	for q: Ped in peds:
+		if not q.visible or q.state in ["fight", "down", "dead"]: continue
+		var to := q.global_position + Vector3(0, 1.2, 0) - a; var k := to.dot(d); if k < -.5 or k > L - .25: continue
+		if (to - d * k).length() < .62: q.h.visible = false; _clear_.append(q)
 func stop_(s: float) -> void: hold_t = maxf(hold_t, s)
 func tracer(a: Vector3, b: Vector3) -> void:
 	var m := MeshInstance3D.new(); var x := BoxMesh.new(); x.size = Vector3(.018, .018, a.distance_to(b)); m.mesh = x; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(1, .93, .62, .85); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

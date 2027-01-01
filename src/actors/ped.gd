@@ -135,7 +135,7 @@ static func make(ww: World, l: Dictionary, is_cop := false) -> Ped:
 func tell() -> void: state = "tell"; st = 0.0; fdir = Vector3.ZERO; if h.flex: h.flex.stop()
 func told() -> void: h.hold(""); state = "flee" if w.player.global_position.distance_to(global_position) < 14 else "walk"; st = 0.0; if state == "walk" and spot < 0 and not resident: _rejoin()
 func reset() -> void:
-	together = false; hp = 60.0 if not cop else 95.0; state = "walk"; robbed = false; chatted = false; stun = 0.0; vel = Vector3.ZERO; nerve = randf(); wealth = randf(); power = randf_range(4, 8) + (4.0 if cop else 0.0); pace = randf_range(1.15, 1.7)
+	up = 0.0; upv = 0.0; juggled = 0; slide = Vector3.ZERO; shows = 0.0; _mark(false); h.visible = true; together = false; hp = 60.0 if not cop else 95.0; state = "walk"; robbed = false; chatted = false; stun = 0.0; vel = Vector3.ZERO; nerve = randf(); wealth = randf(); power = randf_range(4, 8) + (4.0 if cop else 0.0); pace = randf_range(1.15, 1.7)
 	h.rotation = Vector3.ZERO; h.position = Vector3.ZERO; h.hold(""); wait = 0.0; minding = null; if dog and dog.own == self: dog.own = null; dog.st = "off"
 	dog = null; gv = Vector3.ZERO; press = 0.0; held_up = 0.0; go_round = 0.0; weave = 0.0; moving = false; bump_t = 0.0; dodge = 0.0; dodge_to = 0.0; stare = randf(); _pick_gait(); buyer = not cop and randf() < (.34 if G.is_night() else .14); under = buyer and randf() < .08
 
@@ -211,9 +211,11 @@ func step(d: Vector3, sp: float, dt: float) -> void:
 
 var shows := 0.0; var mark: Label3D; var slide := Vector3.ZERO
 func _mark(on_: bool) -> void: ## a flash over the head, just long enough to get out of the way
-	if on_ and mark == null: mark = Label3D.new(); mark.text = "!"; mark.font = UI.F_TITLE; mark.font_size = 120; mark.pixel_size = .0042; mark.outline_size = 34; mark.modulate = UI.CORAL; mark.outline_modulate = UI.INK; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; mark.no_depth_test = true; add_child(mark); mark.position = Vector3(0, 2.12, 0)
+	if on_ and mark == null: mark = Label3D.new(); mark.text = "!"; mark.font = UI.F_TITLE; mark.font_size = 120; mark.pixel_size = .0026; mark.outline_size = 34; mark.modulate = UI.CORAL; mark.outline_modulate = UI.INK; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; mark.no_depth_test = true; add_child(mark); mark.position = Vector3(0, 2.12, 0)
 	if mark: mark.visible = on_
 	if on_: Au.play("tick", 1.7, -8)
+var up := 0.0; var upv := 0.0; var juggled := 0
+func toss(v: float) -> void: juggled += 1; upv = maxf(v, 1.0); up = maxf(up, .05); shows = 0.0; h.play("knock_b", 1.1, true); h.ap.seek(.18, true)
 func reel(from: Vector3, v: float, s: float) -> void: ## knocked back a step or two, and a moment to find his feet
 	if state in ["down", "dead"]: return
 	var k := global_position - from; k.y = 0.0; slide = k.normalized() * v; stun = maxf(stun, s); cd = maxf(cd, s + .35)
@@ -229,7 +231,15 @@ func _flash() -> void:
 	if m: m.set_shader_parameter("bruise", 1.0)
 
 func tick(dt: float) -> void:
-	st += dt; cd -= dt; stun -= dt; bump_t -= dt; said -= dt; if slide.length() > .1: step(slide.normalized(), slide.length(), dt); slide *= exp(-dt * 7.0)
+	st += dt; cd -= dt; stun -= dt; bump_t -= dt; said -= dt; 
+	if slide.length() > .1:
+		if not w.wall_between(global_position + Vector3(0, .8, 0), global_position + Vector3(0, .8, 0) + slide.normalized() * .6): global_position += slide * dt
+		if up <= 0.0: global_position.y = Town.height(global_position.x, global_position.z)
+		slide *= exp(-dt * 7.0)
+	if up > 0.0: # off the ground, and not by choice
+		upv -= 11.0 * dt; up = maxf(0.0, up + upv * dt); global_position.y = Town.height(global_position.x, global_position.z) + up; stun = maxf(stun, .2); if state in ["down", "dead"]: upv = minf(upv, 0.0)
+		if up <= 0.0: juggled = 0; Au.play("fall", 1.1); w.kick(.06); if not state in ["down", "dead"]: stun = 1.0; h.play("getup", 1.3, true)
+		return
 	if shows > 0.0 and state != "fight": shows = 0.0; _mark(false)
 	var pl: Player = w.player; var pp := pl.global_position; var to := pp - global_position; to.y = 0; var d := to.length()
 	press = maxf(minf(press, 0.0), press - dt) if press > 0.0 else minf(0.0, press + dt)
@@ -311,6 +321,13 @@ func tick(dt: float) -> void:
 				if cd <= 0:
 					cd = randf_range(.9, 1.6); Au.play("shot"); w.muzzle(global_position + to.normalized() * .8 + Vector3(0, 1.45, 0))
 					if randf() < (.55 if pl.car == null else .3) * clampf(1.4 - pl.velocity.length() * .12, .3, 1): pl.hurt(13, global_position)
+				return
+			if not cop and pl.car == null and d < 4.2 and w.front_of(self) != self: # not his go yet: round the edge, where he can be seen
+				shows = 0.0; _mark(false); var cf := -w.cam.global_basis.z; cf.y = 0.0; cf = cf.normalized(); var me_ := -to / maxf(d, .01); var go_to := me_ * 2.7
+				if me_.dot(cf) < .25: go_to = me_.rotated(Vector3.UP, .9 * (1.0 if me_.cross(cf).y > 0.0 else -1.0)) * 2.7
+				var mv := go_to + to; if mv.length() > .45: h.go(2.2); step(mv, 2.2, dt); face(to, 14, dt)
+				else:
+					face(to, 12, dt); if h.cur != "guard": h.play("guard")
 				return
 			closing_in = d > (1.35 if closing_in else 1.95) + (.95 if pl.car else 0.0) # at the door of it, not in it
 			if closing_in and shows > 0.0: shows = 0.0; _mark(false)

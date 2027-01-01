@@ -78,8 +78,9 @@ func _main() -> Array: # [id, centre, radius, icon, name under it]
 		if hot or G.s.weapon != "" or (w and w.aim.on is Ped and not w.aim.on.cop): o.append(["attack", r + Vector2(-172, -54) * k, 43 * k, {"": "hit", "bat": "bat", "crowbar": "bar", "knife": "knife", "pistol": "gun"}.get(G.s.weapon, "hit"), {"pistol": "SHOOT", "": "HIT"}.get(G.s.weapon, "SWING")])
 		if not hot: o.append_array(_use(r + Vector2(-284, -76) * k))
 		if G.s.inv.has("balaclava") and not hot: o.append(["mask", r + Vector2(-280, -186) * k, 30 * k, "mask", "TAKE OFF" if Player.masked() else "COVER UP"])
+		if G.s.weapon == "pistol": o.append(["aim", r + Vector2(-392, -76) * k, 36 * k, "sights", "LOWER" if w and w.player.sights else "AIM"])
 		if hot: o.append(["dodge", r + Vector2(-272, -84) * k, 39 * k, "dodge", "DODGE"])
-		if (hot or G.s.weapon != "") and _weapons().size() > 0: o.append(["swap", r + (Vector2(-268, -176) if hot else Vector2(-388, -62)) * k, 31 * k, "swap", "WEAPON"])
+		if (hot or G.s.weapon != "") and _weapons().size() > 0: o.append(["swap", r + (Vector2(-268, -176) if hot else Vector2(-388, -62)) * k, 31 * k, "swap", "WEAPON"]); if G.s.weapon == "pistol": o[-1][1] = r + Vector2(-392, -166) * k
 	elif mode == "car": o = [["gas", r + Vector2(-66, -76) * k, 60 * k, "gas", "GO"], ["brake", r + Vector2(-194, -58) * k, 48 * k, "brake", "BRAKE"], ["hand", r + Vector2(-176, -166) * k, 37 * k, "drift", "HANDBRAKE"], ["horn", r + Vector2(-62, -202) * k, 34 * k, "horn", "HORN"], ["exit", r + Vector2(-300, -46) * k, 36 * k, "exit", "GET OUT"]]
 	elif mode == "bike": o = [["gas", r + Vector2(-66, -76) * k, 60 * k, "bike" if w.rides.kind != "scoot" else "gas", "PEDAL" if w.rides.kind != "scoot" else "GO"], ["brake", r + Vector2(-194, -58) * k, 46 * k, "brake", "BRAKE"], ["jump", r + Vector2(-176, -162) * k, 36 * k, "jump", "HOP"], ["horn", r + Vector2(-62, -202) * k, 34 * k, "bell", "BELL"], ["exit", r + Vector2(-298, -46) * k, 36 * k, "exit", "GET OFF"]] + ([["run", r + Vector2(-292, -140) * k, 36 * k, "run", "FLAT OUT"]] if w.rides.kind != "scoot" else [])
 	o.append(ph); return o
@@ -211,7 +212,7 @@ func _star5(c: Vector2, r: float, on: bool, col: Color) -> void:
 
 func _draw() -> void:
 	var s := size; var m := UI.margin(); if not G.world or not G.world.live: return
-	var tl := m; var blk := Color(0, 0, 0, .97); _goal(); _tag(); _who()
+	var tl := m; var blk := Color(0, 0, 0, .97); _goal(); _tag(); _who(); Flair.draw(self, _k); if G.world.player.sights: Flair.cross(self, _k)
 	var base := _line(); var tx := ""; var w := 0.0; var e := 0.0; var off := 0.0; if G.settings.get("compass", false) and not G.world.inside: Radar.line(self, G.world, s)
 	var g: Array = G.goal(G.s.track); e = up("goal")
 	if not g.is_empty() and e > .01:
