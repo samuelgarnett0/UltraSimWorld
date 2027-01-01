@@ -1638,3 +1638,9 @@ func s_hems(w: World) -> void:
 	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, .95, 0)), rad_to_deg(2 * atan(n * 2.0 * .5 / 14.0 / get_viewport().get_visible_rect().size.aspect()))]; w.cam.global_transform = w.cam_over[0]
 	for f in 3: await get_tree().process_frame
 	for e in hs: e[0].set_process(false); e[0].body.set_shader_parameter("swing", Vector4(0, .04, .42, .01) if e[1] else Vector4.ZERO)
+
+## A crossing with somebody on it, and a bus stop. KEY: which crossing
+func s_zebra(w: World) -> void:
+	await street(w, "chippy", 6); var z: Array = w.town.zebras[int(OS.get_environment("KEY"))]; var m: Vector3 = z[0]; var a: Vector3 = z[1]; var b: Vector3 = z[2]; var d := (b - a).normalized(); var s := Vector3(-d.z, 0, d.x); UI.toast_box.visible = false
+	w.place(a - d * .6); for i in 90: await get_tree().process_frame
+	w.player.global_position = m - d * 1.5; w.player.rotation.y = atan2(-d.x, -d.z); w.player.h.play("walk"); w.cam_over = [Transform3D(Basis(), m + s * 9.0 - d * 5.0 + Vector3(0, 2.6, 0)).looking_at(m + Vector3(0, .8, 0)), 48.0]

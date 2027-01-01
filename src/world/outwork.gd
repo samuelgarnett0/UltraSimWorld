@@ -75,7 +75,7 @@ func ctx(pp: Vector3) -> Array:
 		var at: Dictionary = w.tales.spot_of(q[1]); if (at.pos + at.out * 3.0).distance_to(pp) < 3.6: o.append([q[2], "drill", q[4], UI.ACID, q[3]])
 	if G.s.flags.has("swims") or G.lvl("swimming") > 1:
 		var s := Town.seaward(pp); if s > -7.0 and s < 4.0 and pp.y < 2.2 and absf(pp.x) < 2400.0: o.append(["GO FOR A SWIM", "swim", null, UI.TEAL, "Properly cold"])
-	for i in spots.size(): if not i in G.s.dug[1] and (spots[i] as Vector3).distance_to(pp) < 1.9: o.append(["DIG HERE", "dig", i, UI.ACID, "Something's sticking out"]); break
+	for i in spots.size(): if not i in G.s.get("dug", [0, []])[1] and (spots[i] as Vector3).distance_to(pp) < 1.9: o.append(["DIG HERE", "dig", i, UI.ACID, "Something's sticking out"]); break
 	return o
 func work(q: Array) -> void:
 	var k: String = q[0]; var j: Dictionary = q[1]; var D: Dictionary = K[k]; var nm := str(j.who).to_upper(); var look: Dictionary = host.look if is_instance_valid(host) else {}; var o := {look = look, col = UI.BLUE}
@@ -114,7 +114,7 @@ func _shore(me: Vector3) -> void: ## a fresh tide, fresh places
 			p.y = Town.height(p.x, p.z); if spots.any(func(q): return q.distance_to(p) < 16.0): continue
 			spots.append(p)
 	for i in spots.size():
-		var on: bool = (spots[i] as Vector3).distance_to(me) < 70.0 and not i in G.s.dug[1]
+		var on: bool = (spots[i] as Vector3).distance_to(me) < 70.0 and not i in G.s.get("dug", [0, []])[1]
 		if on and not marks.has(i):
 			var r := RandomNumberGenerator.new(); r.seed = i * 31 + day_; var m := MK.new()
 			for q in 9: var a := r.randf() * TAU; var e := r.randf_range(.16, .44); m.ball(Vector3(cos(a) * e, .02, sin(a) * e), Vector3(r.randf_range(.05, .12), r.randf_range(.03, .07), r.randf_range(.05, .11)), Color("8f8a80").lightened(r.randf_range(-.1, .2)), 7, 4)
