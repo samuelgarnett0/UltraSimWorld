@@ -205,6 +205,7 @@ Asked for while that was going on:
 - [ ] Never yet tried on a real phone
 
 ## Next hotfix (waiting for the player's go, do not build yet)
+- [ ] FIRST: 0.0.32 force closed twice at random moments, not in the city (1 Jan). Nothing on screen, it just quit. Suspects to check: memory running out, something freed and still used, new 0.0.32 code (crowd hand-over, fights, deliveries, house searches)
 - [ ] City runs at 13 of 40 FPS on the Fold (0.0.32, unfolded, Thu 17:10): picture 27.9 ms, game 73.4 ms, heat 1, 771 mA. The game side is what's slow. Measure what in it first
 - [ ] City people pop in and out: fade, and only swap them out of sight
 - [ ] Same screenshot: a man holding a lead with no dog on the end of it
