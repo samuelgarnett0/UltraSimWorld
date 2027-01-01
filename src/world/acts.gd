@@ -104,6 +104,7 @@ func _do(act: String, d) -> void:
 		"homestudy": await study("home", a)
 		"casino": G.save(); await Felt.play(a, w)
 		"vip": await vip()
+		"lotto": await Lotto.stand()
 		"unit", "high", "highm", "members", "raffle", "frontdesk", "lift", "postbox", "porter", "council", "gloves": await Grand.act(w, p[0], a, d)
 		"cab": await coin(a, p[2] if p.size() > 2 else "")
 		"sight": await Sights.go(w, a)

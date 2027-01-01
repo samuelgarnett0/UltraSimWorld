@@ -187,7 +187,7 @@ func fuel(rc: Rect2) -> void:
 	for q: float in [-1.0, 1.0]: u("b:fuelpump", Vector3(x + q * 1.5, 0, z), Vector3.LEFT, Vector3(3.2, 1.8, .9), 3.6); T.pumps.append(Vector3(x + q * 1.5, 0, z))
 	for i in 3: var v := Vector3(F.end.x - 9.0 + i * 3.0, 0, F.position.y + 1.0); T.chargers.append(v); u("r:evc", v, Vector3.BACK, Vector3(.4, 1.5, .4), .8)
 	u("b:fuelshop", Vector3(F.end.x - 5.6, 0, z), Vector3.LEFT); B.solid(Vector3(F.end.x - 3.2, 0, z), Vector3(9, 3.4, 4.8), Vector3.LEFT); u("b:fuelpole", Vector3(F.position.x + 4.2, 0, F.end.y - 1.6), Vector3.BACK, Vector3(1.9, 2, .7), 2.4)
-	var gl: MK = T.c(Vector3(x, 0, z)).l; for q: Vector3 in [Vector3(x, .06, z), Vector3(F.end.x - 7.4, .05, z)]: # lit like a stage all night
+	var gl: MK = T.c(Vector3(x, 0, z)).l; for q: Vector3 in [Vector3(x, .035, z), Vector3(F.end.x - 7.4, .03, z)]: # lit like a stage all night
 		var r := 8.6 if q.x == x else 4.6; gl.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("cfe6f4").darkened(.05))
 	for i in 6: Town.halo(gl, Vector3(x + (i % 2 * 2 - 1) * 2.2, 4.4, z + (i / 2 - 1) * 4.6), 1.7, Color("d8ecf6"))
 	for s: float in [-1.0, 1.0]: T.lamps.append(Vector3(x, 4.5, z + s * 3.0))

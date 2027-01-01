@@ -23,6 +23,33 @@ static func open(T: Town) -> void: ## puts them on the map with a door
 		var k: String = OF.get(str(b.get("name", "")), ""); if k == "": continue
 		var i: int = n.get(k, 0); n[k] = i + 1; var id := k + (str(i + 1) if i else ""); T.places[id] = {name = b.name, pos = b.door, out = b.out, kind = "stay" if k == "hotel" else k, b = b.id, n = i}
 		if ICON.has(k): TownMap.KIND[id] = ICON[k]
+		if k == "meridian": _marquee(T, b)
+## The casino from the street: black glass, gold fins, and its name in letters as tall as a man
+static func _marquee(T: Town, b: Dictionary) -> void:
+	var X := Transform3D(Basis(Vector3.UP, atan2(-b.out.x, -b.out.z)), b.door); var m := MK.new(); var l := MK.new(); var gold := Color("d8a93c"); var warm := Color("ffdf8a"); var z := .78; var W: float = float(b.w) - 1.0; var H: float = float(b.h)
+	m.box(Vector3(0, (5.3 + H) * .5, z), Vector3(W, H - 5.3, .5), Color("171432")); m.box(Vector3(0, 5.3, z - .3), Vector3(W + .3, .34, .9), gold); m.box(Vector3(0, H + .1, z - .2), Vector3(W + .6, .5, 1.1), gold)
+	for s: float in [-1.0, 1.0]:
+		for q in 3: # columns each side of the way in, up lit
+			var x := s * (7.6 + q * 4.0); m.box(Vector3(x, 2.6, z - .22), Vector3(.9, 5.2, .7), Color("2a2450")); m.box(Vector3(x, .25, z - .30), Vector3(1.1, .5, .95), gold); l.box(Vector3(x, 2.7, z - .60), Vector3(.16, 4.0, .06), warm)
+		for q in 5: # fins up the front, tallest in the middle
+			var x := s * (9.3 + q * 1.75); var top := H - .4 - q * 1.5; m.box(Vector3(x, (5.5 + top) * .5, z - .55), Vector3(.34, top - 5.5, .7), gold); l.box(Vector3(x, (5.7 + top) * .5, z - .93), Vector3(.12, top - 5.9, .05), warm)
+	for q in 4: m.box(Vector3(0, H + .5 + q * .8, z - .1), Vector3(13.0 - q * 3.2, .8, 1.0), gold if q % 2 == 0 else Color("171432")); l.box(Vector3(0, H + .5 + q * .8, z - .62), Vector3(12.2 - q * 3.2, .12, .05), warm) # stepped crown
+	var st := Vector3(0, H + 4.6, z - .1); for q in 8: var a := TAU * q / 8.0; var c := TAU / 16.0; var R := 1.5 if q % 2 == 0 else .9; var e := Vector3(sin(a), cos(a), 0); l.tri(st + e * R, st + Vector3(sin(a - c), cos(a - c), 0) * .42, st + Vector3(sin(a + c), cos(a + c), 0) * .42, warm); l.tri(st + Vector3(sin(a - c), cos(a - c), 0) * .42, st + Vector3(0, 0, -.25), st + Vector3(sin(a + c), cos(a + c), 0) * .42, Color("fff4cf"))
+	m.cyl(Vector3(0, H + 3.4, z - .1), Vector3(0, H + 4.4, z - .1), .09, .07, 10, gold)
+	for q in 30: l.ball(Vector3(-7.25 + q * .5, 5.02, z - 1.0), Vector3.ONE * .085, warm if q % 2 else Color("ff8fb0"), 8, 6) # bulbs along under the name
+	l.box(Vector3(0, 7.0, z - .30), Vector3(16.8, .14, .06), Color("ff5f93")); l.box(Vector3(0, 17.4, z - .30), Vector3(16.8, .14, .06), Color("ff5f93")); for s: float in [-1.0, 1.0]: l.box(Vector3(s * 8.4, 12.2, z - .30), Vector3(.14, 10.5, .06), Color("ff5f93"))
+	for q in 9: var c := Vector3(-6.8 + q * 1.7, 18.6, z - .32); var h := .42 if q % 2 == 0 else .26; l.quad(c + Vector3(0, h, 0), c + Vector3(h * .72, 0, 0), c - Vector3(0, h, 0), c - Vector3(h * .72, 0, 0), warm if q % 2 == 0 else Color("ff5f93"))
+	m.box(Vector3(0, .03, -2.3), Vector3(3.0, .02, 5.4), Color("a3213a")); for s: float in [-1.0, 1.0]: m.box(Vector3(s * 1.42, .035, -2.3), Vector3(.10, .02, 5.4), gold) # the carpet
+	for s: float in [-1.0, 1.0]:
+		for q in 3: var p := Vector3(s * 1.95, 0, -.7 - q * 1.7); m.cyl(p, p + Vector3(0, .05, 0), .17, .17, 16, gold); m.cyl(p, p + Vector3(0, .95, 0), .030, .030, 10, gold); m.ball(p + Vector3(0, .98, 0), Vector3.ONE * .06, gold, 10, 6)
+		for q in 2: # rope
+			for t in 6:
+				var a := Vector3(s * 1.95, .88, -.7 - q * 1.7); var u := t / 6.0; var v := (t + 1) / 6.0
+				m.cyl(a + Vector3(0, -.96 * u * (1.0 - u), -1.7 * u), a + Vector3(0, -.96 * v * (1.0 - v), -1.7 * v), .028, .028, 8, Color("a3213a"))
+	var n := Node3D.new(); T.add_child(n); n.transform = X
+	for e in [m.commit(Mats.toon(.004)), l.commit(_lit())]: var mi := MeshInstance3D.new(); mi.mesh = e; mi.visibility_range_end = 420.0; n.add_child(mi)
+	for e in [["THE", 1.7, 15.5], ["MERIDIAN", 3.45, 12.5], ["CASINO", 2.0, 9.0]]: var t := Label3D.new(); t.text = e[0]; t.font = UI.F_TITLE; t.font_size = 128; t.outline_size = 0; t.pixel_size = e[1] / 128.0; t.modulate = Color("ffe9a8") if e[1] > 2.0 else Color("ffc0d4"); t.shaded = false; t.alpha_cut = Label3D.ALPHA_CUT_DISCARD; t.double_sided = false; t.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(0, e[2], z - .36)); t.visibility_range_end = 300.0; n.add_child(t)
+static func _lit() -> StandardMaterial3D: var k := StandardMaterial3D.new(); k.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; k.vertex_color_use_as_albedo = true; k.vertex_color_is_srgb = true; k.cull_mode = BaseMaterial3D.CULL_DISABLED; return k
 
 # ---------------------------------------------------------------- small helpers
 static func _row(k: String, x: float, z: float, dx: float, dz: float, n: int, rot: int) -> Array: return range(n).map(func(i): return [k, x + dx * i, z + dz * i, rot])
@@ -30,10 +57,10 @@ static func _table(o: Dictionary, k: String, x: float, z: float, lab: String, ac
 	o.f.append([k, x, z, 180 if k == "bacct" else 0]); var back: float = {pokt = 0.0, roul = 1.35, crapt = 1.35, bacct = 1.25, bjt = 1.15}[k]
 	if back > 0.0: o.p.append([x, z - back, 180, "serve", "staff"])
 	o.pts.append([x - (.9 if k != "pokt" else 0.0), z + (1.15 if k != "pokt" else 1.75), lab, act])
-	for i in 2: if r.randf() < busy and k != "pokt": o.p.append([x + .35 + i * .8, z + 1.05 + i * .06, r.randi_range(-18, 18), ["cheer", "talk", "foldarms", "idle"][r.randi() % 4], ""])
+	for i in 2: if r.randf() < busy and k != "pokt": o.p.append([x + .35 + i * .8, z + (1.34 if k == "bacct" else 1.05) + i * .06, r.randi_range(-18, 18), ["cheer", "talk", "foldarms", "idle"][r.randi() % 4], ""])
 
 static func lay(k: String, at: int) -> Dictionary:
-	var o := {rooms = [], doors = [], gaps = [], f = [], p = [], pts = [], w = [], lamps = [], hi = 3.5, pal = [], units = []}; var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 2.0)])
+	var o := {rooms = [], doors = [], gaps = [], f = [], p = [], pts = [], w = [], lamps = [], hi = 3.5, pal = [], units = [], ks = []}; var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 2.0)])
 	match base(k):
 		"meridian": _meridian(o, r)
 		"priory": _priory(o, r)
@@ -53,7 +80,7 @@ static func lay(k: String, at: int) -> Dictionary:
 	if absf(mid) > .01: # the street door has to end up on the edge
 		for q in o.gaps: if absf(o.rooms[q[0]][2] + o.rooms[q[0]][4] - o.rooms[q[1]][2]) > .01 and absf(o.rooms[q[1]][2] + o.rooms[q[1]][4] - o.rooms[q[0]][2]) > .01: q[2] -= mid; q[3] -= mid
 		for q in o.w: if int(q[1]) % 2 == 1: q[2] -= mid
-		for l in [o.rooms, o.f, o.lamps]: for q in l: q[2] -= mid
+		for l in [o.rooms, o.f, o.lamps, o.ks]: for q in l: q[2] -= mid
 		for l in [o.p, o.pts]: for q in l: q[1] -= mid
 		for q in o.units: q.at.z -= mid
 	for q in o.rooms: a = a.min(Vector2(q[1], q[2])); b = b.max(Vector2(q[1] + q[3], q[2] + q[4]))
@@ -99,8 +126,8 @@ static func _meridian(o: Dictionary, r: RandomNumberGenerator) -> void:
 # ---------------------------------------------------------------- PRIORY: shops you walk into, round one long hall, with somewhere to eat at the back
 const SOUTH := [["chemist", "phones", "travel", "sweets"], ["gallery", "flowers", "surf", "icecream"]]; const WEST := ["books", "toys", "music", "cards"]; const EAST := ["shoes", "clothes", "hair", "optician"]; const NORTH := [["arcade", "vape"], ["brown", "pets"]]; const EATS := ["pizza", "curry", "chippy", "kebab"]
 static func _priory(o: Dictionary, r: RandomNumberGenerator) -> void:
-	o.hi = 4.2; o.pal = ["3f7fa8", "e8dcc0", "c09a66", "e9ecee", "e0a94a", "2f343a"]; var w := [0, "e6ebee", "000000"]
-	o.rooms = [["hall", -24.0, -8.0, 48.0, 26.0, w, [25, "e8eaea", "b4c0c8"]], ["eat", -12.0, -18.0, 24.0, 10.0, w, [22, "e9dcc4", "7f9a9c"]]]; o.gaps = [[0, 1, -11.8, 11.8, 4.2]]
+	o.hi = 7.8; o.pal = ["3f7fa8", "e8dcc0", "c09a66", "e9ecee", "e0a94a", "2f343a"]; var w := [0, "7fa9c0", "000000"]
+	o.rooms = [["hall", -24.0, -8.0, 48.0, 26.0, w, [22, "f0e7d4", "dccdb0"]], ["eat", -12.0, -18.0, 24.0, 10.0, w, [22, "e9dcc4", "7f9a9c"]]]; o.gaps = [[0, 1, -11.8, 11.8, 4.2]]
 	var put := func(ids: Array, from: Vector3, along: Vector3, L: float, out: Vector3) -> void:
 		var tot := 0.0; Street.mesh("shops", ids[0]); for id in ids: tot += Street.info[id].w
 		var gap := (L - tot) / ids.size(); var t := 0.0
@@ -109,18 +136,35 @@ static func _priory(o: Dictionary, r: RandomNumberGenerator) -> void:
 	put.call(NORTH[0], Vector3(-23.9, 0, -8), Vector3.RIGHT, 11.9, Vector3.BACK); put.call(NORTH[1], Vector3(12.0, 0, -8), Vector3.RIGHT, 11.9, Vector3.BACK); put.call(EATS, Vector3(-11.8, 0, -18), Vector3.RIGHT, 23.6, Vector3.BACK)
 	# down the middle: planters with seats round them, kiosks, and things that take coins
 	for x: float in [-15.0, 15.0]: o.f.append_array([["plant_l", x, 5.0, 0], ["bench", x - 1.5, 5.0, 90], ["bench", x + 1.5, 5.0, 270], ["bench", x, 6.4, 180], ["bench", x, 3.6, 0]])
-	o.f.append_array([["flowerwall", 0, 6.2, 0], ["ropes", 0, 7.6, 0], ["plant_l", -2.6, 6.0, 0], ["plant_l", 2.6, 6.0, 0], ["photos_", 0, 0, 0], ["booth", -8.0, 9.4, 0], ["gumball", -6.4, 9.4, 0], ["claw", 7.0, 9.4, 0], ["claw", 8.2, 9.4, 0], ["racer", 10.2, 9.4, 0], ["stand", -8.0, 1.6, 0], ["stand", -6.4, 1.6, 0], ["gelato", 7.6, 1.6, 180], ["cooler", 9.6, 1.4, 0], ["leaflets", 3.6, 16.6, 270], ["welcome", 0, 16.9, 0], ["binp", -13.0, 8.4, 0], ["binp", 13.0, 8.4, 0], ["vending", -20.6, 12.4, 0], ["vending", -19.5, 12.4, 0], ["sofa_ch", 20.0, 12.0, 0], ["plant_l", 18.2, 12.0, 0], ["plant_l", 21.8, 12.0, 0]])
+	o.f.append_array([["flowerwall", 0, 6.2, 0], ["ropes", 0, 7.6, 0], ["plant_l", -2.6, 6.0, 0], ["plant_l", 2.6, 6.0, 0], ["photos_", 0, 0, 0], ["photos", -8.0, 9.4, 0], ["gumball", -6.2, 9.4, 0], ["claw", 7.0, 9.4, 0], ["claw", 8.2, 9.4, 0], ["racer", 10.2, 9.4, 0], ["stand", -8.0, 1.6, 0], ["stand", -6.4, 1.6, 0], ["gelato", 7.6, 1.6, 180], ["cooler", 9.6, 1.4, 0], ["leaflets", 3.6, 16.6, 270], ["welcome", 0, 16.9, 0], ["binp", -13.0, 8.4, 0], ["binp", 13.0, 8.4, 0], ["vending", -20.6, 12.4, 0], ["vending", -19.5, 12.4, 0], ["sofa_ch", 20.0, 12.0, 0], ["plant_l", 18.2, 12.0, 0], ["plant_l", 21.8, 12.0, 0]])
 	o.f = o.f.filter(func(q): return q[0] != "photos_"); for q: Array in [[-8.6, -12.6], [-4.4, -12.6], [4.4, -12.6], [8.6, -12.6], [-6.5, -10.0], [6.5, -10.0], [0.0, -10.4]]:
 		o.f.append(["diner", q[0], q[1], 0]); if r.randf() < .75: o.p.append([q[0] - .64, q[1], 270, "dine", ""]); if r.randf() < .6: o.p.append([q[0] + .64, q[1], 90, "chatsit", ""])
 	o.pts.append_array([[7.6, .5, "ICE CREAM", "buy:icecream"]]); o.p.append_array([[7.6, 2.6, 0, "serve", "staff"], [-2.8, 15.8, 200, "guard", "guard"], [-15.0, 7.2, 180, "talk", ""], [-14.2, 7.6, 100, "talk2", ""], [-10.8, 12.6, 40, "phone", ""], [11.4, 6.2, 270, "talk", ""], [10.4, 6.0, 90, "talk2", ""], [18.0, .8, 90, "browse", ""], [-19.0, -2.0, 90, "idle", ""], [3.8, 11.6, 150, "phone", ""], [-3.4, -1.0, 60, "idle", ""], [2.0, -4.4, 300, "tea", ""], [17.2, 14.0, 180, "idle", ""]])
-	for x: float in [-18.0, -9.0, 0.0, 9.0, 18.0]: for z: float in [-3.5, 4.5, 12.5]: o.lamps.append(["striplight", x, z])
 	for x: float in [-7.0, 0.0, 7.0]: o.lamps.append(["pendant", x, -12.0])
+	# little stalls with a roof of their own, all over the floor: what goes at the front, the back and the two ends, and what they'll sell you
+	_kiosk(o, "SWEET TALK", -14.6, -2.4, "d8527e", ["salebin", "dumpbin"], "rockstand", "gumball", "PICK AND MIX", "buy:sweets")
+	_kiosk(o, "CASE CLOSED", 14.6, -2.4, "2f8f92", ["cardcat", "newsr"], "tvstage", "cabinet_g", "PHONE CASES", "buy:phones")
+	_kiosk(o, "SHADY CHARACTERS", -15.4, 12.9, "e0a53e", ["rail", "newsr"], "curios", "dummy", "SUNGLASSES AND HATS", "buy:clothes")
+	_kiosk(o, "BLOOMERS", 13.9, 13.0, "4f9a63", ["flowers", "flowers"], "curios", "plant_l", "FLOWERS", "buy:flowers")
+	_kiosk(o, "LUCKY SEVEN", -6.9, 13.3, "5a6fb4", ["newsr", "newsr"], "magrack", "leaflets", "LOTTO AND SCRATCH CARDS", "lotto")
+	_kiosk(o, "BEAN THERE", 7.1, 13.3, "c9783a", ["cakecab", "sidet"], "drinkst", "stool_b", "COFFEE", "buy:cafe")
+	var solid: Array = o.f.map(func(q): return Plan.rect_of(q[0], q[1], q[2], q[3]).grow(.42)) + [Rect2(-2.3, -1.1, 4.6, 4.6)]; var got := []
+	for i in 160: # and a Saturday's worth of shoppers
+		if got.size() >= 30: break
+		var q := Vector2(r.randf_range(-22.0, 22.0), r.randf_range(-6.4, 16.4)); if absf(q.x) < 1.6 and q.y > 13.0: continue
+		if solid.any(func(b): return b.has_point(q)) or got.any(func(b): return b.distance_to(q) < 1.3) or o.p.any(func(b): return Vector2(b[0], b[1]).distance_to(q) < 1.1): continue
+		got.append(q); var rot := r.randi_range(0, 359); var two := r.randf() < .34; o.p.append([q.x, q.y, rot, "talk" if two else ["phone", "idle", "browse", "tea", "foldarms", "phone"][r.randi() % 6], ""])
+		if two: # with somebody, facing them
+			var a := deg_to_rad(rot); var b := q + Vector2(-sin(a), -cos(a)) * .92; if not solid.any(func(c): return c.has_point(b)) and not got.any(func(c): return c != q and c.distance_to(b) < 1.1): got.append(b); o.p.append([b.x, b.y, (rot + 180) % 360, "talk2", ""])
+static func _kiosk(o: Dictionary, nm: String, x: float, z: float, col: String, front: Array, back: String, end: String, lab: String, act_: String) -> void:
+	o.ks.append([nm, x, z, col]); o.f.append_array([[front[0], x - .62, z + .95, 180], [front[1], x + .62, z + .95, 180], [back, x, z - .98, 0], [end, x - 1.52, z, 90], [end, x + 1.52, z, 270]])
+	o.p.append([x + .1, z - .10, 180, "serve", "staff"]); o.pts.append([x, z + 2.0, lab, act_])
 
 # ---------------------------------------------------------------- hotels: a desk, a fire, a bar, and the lift
 static func _hotel(o: Dictionary, r: RandomNumberGenerator, at: int) -> void:
 	var c: Array = [["2f5a7a", "e8d9b8", "5a3622", "e9ecee", "d8b45a", "241a16"], ["b8604a", "efe2c4", "8a5a34", "e9ecee", "d9a441", "3a2a22"], ["5f7f94", "f0ece2", "a87a4a", "f2f2ee", "c0a060", "2f343a"], ["2f8a8a", "e4ece8", "b98a58", "e9ecee", "e0a94a", "24302f"], ["6a4f8a", "d8cfe0", "8a6a4a", "e4e6e8", "e0a94a", "2a2430"]][at % 5]; o.pal = c
 	var wl: Array = [[6, "33566e", "000001"], [6, "d8b89a", "000000"], [6, "e4e6de", "000000"], [3, "4f9a9a", "000000"], [0, "cfc4d8", "000000"]][at % 5]
-	o.rooms = [["lobby", -11.0, -7.0, 14.0, 14.0, wl, [25, "e8e4da", "b09a78"]], ["bar", 3.0, -7.0, 8.0, 14.0, wl, [24, "6b4326", "000000"]]]; o.gaps = [[0, 1, -1.5, 3.5, 2.7]]; o.rooms[0][1] = -11.0
+	o.rooms = [["lobby", -11.0, -7.0, 14.0, 14.0, wl, [22, "efe4cc", "b88f62"]], ["bar", 3.0, -7.0, 8.0, 14.0, wl, [24, "6b4326", "000000"]]]; o.gaps = [[0, 1, -1.5, 3.5, 2.7]]; o.rooms[0][1] = -11.0
 	o.f = [["counter", -6.6, -4.4, 0], ["shelf_cu", -8.3, -6.7, 0], ["keys_", 0, 0, 0], ["gclock", -4.4, -6.7, 0], ["rug_f", -1.0, 2.0, 0], ["sofa_ch", -8.6, 6.3, 180], ["coffee_g", -8.6, 5.0, 0], ["arm_w", -10.4, 3.4, 90], ["arm_w", -10.4, 1.8, 90], ["fire_m", -10.6, -1.0, 90], ["plant_l", -10.2, 6.2, 0], ["plant_l", 2.2, 6.2, 0], ["plant_l", 2.2, -6.2, 0], ["leaflets", -4.0, 6.7, 180], ["lamp_f", -6.9, 6.3, 0], ["vase", -2.2, 2.0, 0], ["bar", 8.4, -3.0, 270], ["backbar", 10.7, -3.0, 270], ["diner", 5.0, 3.4, 0], ["diner", 8.8, 3.4, 0], ["diner", 5.0, 5.8, 0], ["diner", 8.8, 5.8, 0], ["piano", 5.0, -6.0, 0]].filter(func(q): return q[0] != "keys_" and q[0] != "vase")
 	o.p = [[-6.6, -5.3, 180, "serve", "staff"], [9.9, -3.0, 90, "serve", "staff"], [-4.2, 2.8, 200, "phone", ""], [-7.9, 6.2, 180, "chatsit", ""], [4.36, 3.4, 270, "dine", ""], [5.64, 3.4, 90, "chatsit", ""], [8.16, 5.8, 270, "dine", ""]]
 	o.pts = [[-6.6, -3.3, "RECEPTION", "frontdesk"], [6.9, -3.0, "ORDER A DRINK", "shop:pub"], [.8, -5.9, "THE LIFT", "lift"]]; o.w = [[0, 0, .8, "trim_d"], [0, 0, -6.4, "pic_sea"], [0, 3, 4.8, "pic_por"], [0, 2, -5.6, "pic_abs"], [1, 1, 4.6, "pic_por"], [1, 0, 8.0, "pic_abs"]]
@@ -129,8 +173,8 @@ static func _hotel(o: Dictionary, r: RandomNumberGenerator, at: int) -> void:
 
 # ---------------------------------------------------------------- offices, and flats: what is at the bottom of a tower
 static func _offices(o: Dictionary, _r: RandomNumberGenerator, at: int) -> void:
-	var c: Array = [["3f6f8f", "cfd6da", "8a8f98", "e9ecee", "4ac0cf", "23303c"], ["2f7f78", "dfe6e4", "b98a58", "e9ecee", "e0a94a", "2a3230"], ["6f5a8a", "dcd8e4", "8a8f98", "e9ecee", "d98a4a", "2c2838"], ["8a5a3a", "e8dcc8", "7a5232", "e9ecee", "c0a060", "2b2624"]][at % 4]; o.pal = c; var wl := [0, ["d3dde4", "d6e4e0", "dcd8e4", "e6dccb"][at % 4], "000000"]
-	o.rooms = [["lobby", -9.0, -6.0, 18.0, 12.0, wl, [25, "e4e8ea", "aab6bc"]], ["desks", -9.0, -15.0, 18.0, 9.0, wl, [21, ["5f7486", "5a7a74", "6a6480", "7a6a58"][at % 4], "000000"]]]; o.gaps = [[0, 1, -7.6, -5.0, 2.5]]
+	var c: Array = [["3f6f8f", "cfd6da", "8a8f98", "e9ecee", "4ac0cf", "23303c"], ["2f7f78", "dfe6e4", "b98a58", "e9ecee", "e0a94a", "2a3230"], ["6f5a8a", "dcd8e4", "8a8f98", "e9ecee", "d98a4a", "2c2838"], ["8a5a3a", "e8dcc8", "7a5232", "e9ecee", "c0a060", "2b2624"]][at % 4]; o.pal = c; var wl := [6, ["6f8fa4", "6f9a90", "85789c", "a88a66"][at % 4], "000000"]
+	o.rooms = [["lobby", -9.0, -6.0, 18.0, 12.0, wl, [22, "dfe6ea", "8fa5b2"]], ["desks", -9.0, -15.0, 18.0, 9.0, wl, [21, ["5f7486", "5a7a74", "6a6480", "7a6a58"][at % 4], "000000"]]]; o.gaps = [[0, 1, -7.6, -5.0, 2.5]]
 	o.f = [["counter", 0, -3.0, 0], ["plant_l", -8.2, 5.2, 0], ["plant_l", 8.2, 5.2, 0], ["sofa_3", -8.4, 1.4, 90], ["coffee_g", -7.0, 1.4, 90], ["sofa_3", 8.4, 1.4, 270], ["coffee_g", 7.0, 1.4, 90], ["leaflets", 4.6, 5.7, 180], ["cooler", 8.6, -2.0, 270], ["coffeem", 6.6, -5.5, 0], ["ropes", -3.6, -3.0, 0]]
 	for x: float in [-6.2, -2.0, 2.2, 6.4]: o.f.append(["deskpc", x, -9.4, 0]); o.f.append(["deskpc", x, -12.6, 0]); o.p.append([x, -10.3, 180, "type", ""]); if x > -3.0: o.p.append([x, -13.5, 180, "type", ""])
 	o.f.append_array([["printer", 8.4, -7.2, 270], ["filing", -8.4, -10.8, 90], ["plant_l", 8.2, -14.2, 0]]); o.p.append_array([[0, -3.95, 180, "idle", "clerk"], [6.4, -4.5, 0, "tea", ""], [5.3, -4.4, 250, "talk", ""], [-4.2, 3.4, 160, "phone", ""], [-8.2, .9, 270, "chatsit", ""]])
@@ -147,8 +191,8 @@ static func _block(o: Dictionary, _r: RandomNumberGenerator, at: int) -> void:
 
 # ---------------------------------------------------------------- the university: an atrium, a lecture hall, a library with nobody whispering
 static func _uni(o: Dictionary, r: RandomNumberGenerator) -> void:
-	o.pal = ["6b2350", "e4dcc8", "a87a4a", "e9ecee", "d9a441", "2a2026"]; var wl := [0, "e2dfd6", "000000"]
-	o.rooms = [["atrium", -8.0, -8.0, 16.0, 16.0, wl, [25, "e6e4de", "a89a8a"]], ["hall", -24.0, -8.0, 16.0, 16.0, [3, "8a5a6e", "000000"], [21, "5a4654", "000000"]], ["books", 8.0, -8.0, 16.0, 16.0, [3, "4a5f5a", "000001"], [24, "8a5a34", "000000"]]]; o.gaps = [[0, 1, .5, 3.5, 2.7], [0, 2, .5, 3.5, 2.7]]
+	o.pal = ["6b2350", "e4dcc8", "a87a4a", "e9ecee", "d9a441", "2a2026"]; var wl := [6, "4f7a78", "000001"]
+	o.rooms = [["atrium", -8.0, -8.0, 16.0, 16.0, wl, [22, "eadfc9", "8f7a5e"]], ["hall", -24.0, -8.0, 16.0, 16.0, [3, "8a5a6e", "000000"], [21, "5a4654", "000000"]], ["books", 8.0, -8.0, 16.0, 16.0, [3, "4a5f5a", "000001"], [24, "8a5a34", "000000"]]]; o.gaps = [[0, 1, .5, 3.5, 2.7], [0, 2, .5, 3.5, 2.7]]
 	o.f = [["counter", 0, -5.4, 0], ["plant_l", -7.0, 7.0, 0], ["plant_l", 7.0, 7.0, 0], ["globe", 0, 1.2, 0], ["rug_r", 0, 1.2, 0], ["sofa_3", -7.4, -3.6, 90], ["coffee_g", -6.0, -3.6, 90], ["vending", 7.5, -5.4, 270], ["vending", 7.5, -4.3, 270], ["coffeem", 5.0, -7.5, 0], ["leaflets", 4.2, 7.7, 180], ["diner", 4.6, -2.6, 0], ["skel", -5.6, -7.4, 0], ["board", -16.0, -7.9, 0], ["lectern", -16.0, -6.2, 0]]
 	for x: float in [-21.4, -17.8, -14.2, -10.6]: for z: float in [-3.4, -.6, 5.4]: o.f.append(["pupil", x, z, 0]); if r.randf() < .6: o.p.append([x, z + .7, 0, "sit", ""])
 	for x: float in [10.2, 13.8, 17.4, 21.0]: o.f.append(["bookw", x + .4, -7.5, 0])
@@ -161,7 +205,7 @@ static func _uni(o: Dictionary, r: RandomNumberGenerator) -> void:
 
 # ---------------------------------------------------------------- the city hospital
 static func _royal(o: Dictionary, r: RandomNumberGenerator) -> void:
-	o.pal = ["5fa8b4", "9fd0d8", "c9d2d4", "eef2f2", "4ab0b8", "4a555c"]; var wl := [4, "d5e6ea", "e9f2f3"]; var fl := [23, "cfe0e2", "a9c8cc"]
+	o.pal = ["5fa8b4", "9fd0d8", "c9d2d4", "eef2f2", "4ab0b8", "4a555c"]; var wl := [4, "86b4ba", "cfe4e6"]; var fl := [23, "d3dfe0", "7fb0b8"]
 	o.rooms = [["wait", -10.0, -7.0, 20.0, 14.0, wl, fl], ["ward", -10.0, -18.0, 20.0, 11.0, wl, fl], ["tea", 10.0, -7.0, 9.0, 14.0, [0, "f0e4cf", "000000"], [22, "e9dcc4", "7f9a9c"]]]; o.gaps = [[0, 1, -1.5, 1.5, 2.6], [0, 2, -1.0, 2.0, 2.6]]
 	o.f = [["counter", -5.6, -4.4, 0], ["leaflets", 4.6, 6.7, 180], ["plant_l", -9.0, 6.0, 0], ["plant_l", 9.0, 6.0, 0], ["wheelc", 3.4, -6.2, 0], ["wheelc", 4.5, -6.2, 0], ["cooler", 9.6, -4.6, 270], ["vending", 9.5, 4.0, 270], ["drip", 6.4, -6.4, 0]]
 	for x: float in [-8.0, -5.0, 5.0]: for z: float in [1.0, 3.2]: o.f.append(["bench", x, z, 0]); if r.randf() < .6: o.p.append([x - .4, z, 180, ["sad", "phone", "read"][r.randi() % 3] if false else "chatsit", ""])
@@ -174,7 +218,7 @@ static func _royal(o: Dictionary, r: RandomNumberGenerator) -> void:
 
 # ---------------------------------------------------------------- the leisure centre: weights, bags, mats, and a cafe that sells chips
 static func _leisure(o: Dictionary, r: RandomNumberGenerator) -> void:
-	o.pal = ["b3202f", "e8e4dc", "8a8f98", "e4e8ea", "4ac0cf", "23252b"]; var wl := [4, "c9484f", "eceeec"]
+	o.pal = ["b3202f", "e8e4dc", "8a8f98", "e4e8ea", "4ac0cf", "23252b"]; var wl := [4, "4f8fb0", "eceeec"]
 	o.rooms = [["desk", -8.0, -5.0, 16.0, 12.0, wl, [22, "dfe3e4", "7f8f98"]], ["gym", -22.0, -5.0, 14.0, 12.0, [9, "5f6c78", "000000"], [26, "6a727a", "000000"]], ["fight", -22.0, -15.0, 22.0, 10.0, [9, "4a3a44", "000000"], [26, "5a5f68", "000000"]], ["play", 8.0, -5.0, 13.0, 12.0, [10, "2f3a6a", "000001"], [28, "20223f", "000000"]]]; o.gaps = [[0, 1, .4, 3.4, 2.6], [0, 2, -7.0, -4.4, 2.6], [1, 2, -16.4, -13.6, 2.6], [0, 3, .4, 3.4, 2.6]]
 	o.f = [["counter", 1.6, -2.4, 0], ["fryer", .4, -4.5, 0], ["drinkf", 3.4, -4.5, 0], ["diner", 5.8, 5.4, 0], ["diner", 3.0, 5.4, 0], ["plant_l", -7.2, 6.2, 0], ["leaflets", -4.4, 6.7, 180], ["lockers", -7.0, -4.6, 0]].filter(func(q): return q[0] != "lockers")
 	o.f.append_array([["tread", -20.6, -3.0, 0], ["tread", -19.0, -3.0, 0], ["tread", -17.4, -3.0, 0], ["bike_x", -11.6, -3.8, 0], ["bike_x", -10.4, -3.8, 0], ["weights", -20.6, 4.2, 180], ["weights", -17.6, 4.2, 180], ["weights", -14.6, 4.2, 180], ["dumbr", -10.4, 6.5, 180], ["mirror_3", -21.6, .6, 90], ["cooler", -8.5, 5.0, 270], ["mat_b", -18.0, -10.6, 0], ["mat_b", -14.6, -10.6, 0], ["bagp", -9.4, -12.6, 0], ["bagp", -7.2, -12.6, 0], ["bagp", -5.0, -12.6, 0], ["lockers", -1.0, -14.4, 0], ["lockers", -2.8, -14.4, 0], ["bench", -2.0, -11.4, 0], ["dumbr", -20.4, -14.6, 0], ["hoops", 10.0, -3.7, 0], ["skee", 11.6, -3.5, 0], ["dancem", 13.8, -3.8, 0], ["racer", 16.0, -3.8, 0], ["racer", 17.2, -3.8, 0], ["arcade", 20.4, -2.4, 270], ["arcade", 20.4, -1.4, 270], ["arcade", 20.4, -.4, 270], ["airh", 12.6, 2.6, 0], ["pool", 17.2, 2.6, 0], ["claw", 20.3, 1.0, 270], ["claw", 20.3, 2.2, 270], ["pinball", 10.0, 6.1, 180], ["pinball", 11.2, 6.1, 180], ["whack", 13.4, 6.4, 180], ["punchb", 15.4, 6.4, 180], ["vending", 18.4, 6.5, 180]])
@@ -192,7 +236,7 @@ static func _highschool(o: Dictionary, r: RandomNumberGenerator, at: int) -> voi
 	o.w = [[0, 0, -3.6, "trophy"], [0, 0, 3.6, "clock"], [0, 3, 4.4, "noticeb"], [0, 1, -3.4, "pic_por"], [1, 3, 2.0, "w_c_map"], [1, 2, -12.4, "pic_3"], [2, 2, 11.0, "w_l_quiet"]]
 	for x: float in [-15.6, -9.4, -3.0, 3.0, 9.0, 14.4]: for z: float in [-3.0, 3.0]: o.lamps.append(["striplight", x, z])
 static func _townhall(o: Dictionary, _r: RandomNumberGenerator) -> void:
-	o.pal = ["2a3560", "e0d0ac", "4a2c1e", "e4ddcc", "b8923f", "1d1614"]; o.rooms = [["hall", -9.0, -6.0, 18.0, 13.0, [3, "5f7f94", "000001"], [25, "ece6d8", "8a7a68"]], ["council", -9.0, -16.0, 18.0, 10.0, [3, "6a3038", "000001"], [27, "5a2228", "b8923f"]]]; o.gaps = [[0, 1, 4.0, 6.6, 2.7]]
+	o.pal = ["2a3560", "e0d0ac", "4a2c1e", "e4ddcc", "b8923f", "1d1614"]; o.rooms = [["hall", -9.0, -6.0, 18.0, 13.0, [3, "5f7f94", "000001"], [22, "efe6d2", "6f6054"]], ["council", -9.0, -16.0, 18.0, 10.0, [3, "6a3038", "000001"], [27, "5a2228", "b8923f"]]]; o.gaps = [[0, 1, 4.0, 6.6, 2.7]]
 	o.f = [["counter", -3.6, -3.4, 0], ["counter", .1, -3.4, 0], ["bench", -8.5, 2.0, 90], ["bench", 8.5, 2.0, 270], ["bust", -8.3, 5.9, 0], ["bust", 8.3, 5.9, 0], ["pillar", -4.6, 2.2, 0], ["pillar", 4.6, 2.2, 0], ["rug_f", 0, 3.4, 0], ["leaflets", 4.4, 6.7, 180], ["gclock", -8.6, -5.7, 0], ["mtable", -3.0, -11.0, 90], ["mtable", .4, -11.0, 90], ["lectern", -7.6, -11.0, 90], ["bookw", -5.0, -15.5, 0], ["bookw", 5.6, -15.5, 0], ["fire_m", 0, -15.6, 0], ["sofa_ch", 8.4, -11.0, 270]]
 	o.p = [[-3.6, -4.3, 180, "type", "clerk"], [.1, -4.3, 180, "serve", "staff"], [-3.4, -1.8, 0, "idle", ""], [-6.8, -8.2, 160, "talk", ""], [2.4, .8, 200, "phone", ""], [5.6, -8.4, 140, "foldarms", ""]]; o.pts = [[-3.6, -2.3, "FIND A JOB", "jobs"], [.1, -2.3, "BUSINESSES FOR SALE", "bizlist"], [-1.3, -8.9, "THE PUBLIC GALLERY", "council"]]
 	o.w = [[0, 3, -2.0, "pic_por"], [0, 1, -2.0, "pic_por"], [0, 0, -6.4, "noticeb"], [1, 3, -8.0, "pic_por"], [1, 1, -14.2, "pic_por"], [0, 2, -5.0, "pic_por"]]; for x: float in [-4.5, 4.5]: for z: float in [-11.0, -2.0, 3.6]: o.lamps.append(["chand", x, z])
@@ -238,11 +282,70 @@ static func dress(I: Interior, g: Dictionary) -> void: ## what is not furniture
 	var b := base(I.key); I.fronts_ = []
 	for i in g.units.size():
 		var u: Dictionary = g.units[i]; var nm := branch(u.id, i); var x := Transform3D(Basis(Vector3.UP, atan2(-u.out.x, -u.out.z)), u.at + u.out * .10); var n := Node3D.new(); I.add_child(n); n.transform = x; var inf: Dictionary = Street.info[u.id]
-		for q in [low(Street.mesh("shops", nm[1]), nm[1], I.hi), low(Street.mesh("inside", u.id), "in/" + u.id, I.hi)]: var mi := MeshInstance3D.new(); mi.mesh = q; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(mi)
-		I.fronts_.append({n = n, at = u.at, out = u.out}); var c := u.at - u.out * .25 as Vector3; I._col(c + Vector3(0, 1.5, 0), Vector3(u.w, 3.0, .9), x.basis.get_euler().y)
+		for q in [low(Street.mesh("shops", nm[1]), nm[1], minf(I.hi, 4.1)), low(Street.mesh("inside", u.id), "in/" + u.id, minf(I.hi, 4.1))]: var mi := MeshInstance3D.new(); mi.mesh = q; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(mi)
+		if I.hi > 7.0: _upstairs(n, u, i, inf, I.hi)
+		I.fronts_.append({n = n, at = u.at, out = u.out, w = u.w}); var c := u.at - u.out * .25 as Vector3; I._col(c + Vector3(0, 1.5, 0), Vector3(u.w, 3.0, .9), x.basis.get_euler().y)
 		var k: String = Town.PLACE[u.id][0] if Town.PLACE.has(u.id) else u.id; var door: Vector3 = x * Vector3(inf.door, 0, -.95)
 		I.pts.append({pos = Vector3(door.x, 0, door.z), label = nm[0].to_upper(), act = "unit:%s:%d" % [k, i], r = 1.35, spot = Vector3(door.x, 0, door.z) + u.out * .5, out = u.out, nm = nm[0]})
+	if b == "priory":
+		_atrium(I); _stalls(I, g.ks); var R: Rect2 = I.plan.rooms[0].r; var n := Node3D.new(); I.add_child(n); n.transform = Transform3D(Basis(Vector3.UP, PI), Vector3(R.get_center().x, 0, R.position.y + .12)); _upstairs(n, {w = 23.2}, 4, {}, I.hi); I.fronts_.append({n = n, at = Vector3(R.get_center().x, 0, R.position.y), out = Vector3.BACK}) # and along the top of the food court
 	if b == "meridian": _wheel(I, Vector3(6.9, 0, -3.35)); var car := Car.make("sport", "d8b45a"); I.add_child(car); car.position = Vector3(0, .24, 8.0); car.rotation.y = .5; car.process_mode = Node.PROCESS_MODE_DISABLED; I._col(Vector3(0, .8, 8.0), Vector3(3.4, 1.6, 4.4))
+const SHOPPY := ["d8674f", "2f8f92", "e0a53e", "5a6fb4", "b8527e", "4f9a63", "3f7fa8", "c9783a"]
+## The floor above: a walkway with a glass rail, and the windows of shops that are always about to open
+static func _upstairs(n: Node3D, u: Dictionary, i: int, inf: Dictionary, hi: float) -> void:
+	var m := MK.new(); var w: float = float(u.w) + .5; var col := Color(SHOPPY[(i * 5 + 2) % SHOPPY.size()]); var tr := Color("f2ede0"); var dk := Color("24384c"); var sz: Vector2 = Vector2(w, 0)
+	m.box(Vector3(0, 4.16, -.50), Vector3(sz.x, .26, 1.30), tr); m.box(Vector3(0, 4.03, -1.16), Vector3(sz.x, .10, .05), Color("d8b45a")) # the slab and its gold edge
+	m.box(Vector3(0, 5.34, -1.10), Vector3(sz.x, .06, .08), Color("d8b45a")); m.box(Vector3(0, 4.80, -1.10), Vector3(sz.x - .06, .92, .02), Color("a9d3e0")) # glass and a rail
+	for q in int(w / 1.5) + 1: m.box(Vector3(-w * .5 + (q + .5) * w / (int(w / 1.5) + 1), 4.82, -1.12), Vector3(.05, 1.0, .05), Color("6a7f8c"))
+	m.box(Vector3(0, 6.9, .06), Vector3(sz.x, .62, .30), col); m.box(Vector3(0, 6.56, -.02), Vector3(sz.x, .07, .36), tr); m.box(Vector3(0, 7.24, -.02), Vector3(sz.x, .07, .36), tr); m.box(Vector3(0, (7.28 + hi) * .5, .10), Vector3(sz.x, hi - 7.28, .2), tr.darkened(.04))
+	m.box(Vector3(0, 5.42, .12), Vector3(sz.x, 2.26, .10), dk); var c := maxi(2, int(w / 1.7))
+	for q in c: # lit from behind, one in three with the blind down
+		var x := -w * .5 + (q + .5) * w / c; var lit := (q * 7 + i * 3) % 3; m.box(Vector3(x, 5.5, .05), Vector3(w / c - .24, 1.84, .05), [Color("ffe2ad"), Color("6fa3bd"), col.lightened(.55)][lit])
+		if lit == 0: m.box(Vector3(x - .2, 5.2, .02), Vector3(.34, 1.1, .02), dk.lightened(.15)); m.ball(Vector3(x - .2, 5.9, .02), Vector3(.13, .15, .02), dk.lightened(.15), 10, 6)
+	for s: float in [-1.0, 1.0]: m.box(Vector3(s * w * .5, 5.9, -.02), Vector3(.22, 3.3, .36), tr)
+	var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.004)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; n.add_child(mi)
+static func _stalls(I: Interior, ks: Array) -> void: ## the roofs over the stalls, and their names
+	var m := MK.new(); var W := 1.95; var D := 1.45; var wh := Color("fbf3e2")
+	for k in ks:
+		var c := Vector3(k[1], 0, k[2]); var col := Color(k[3]); I.plan.solid.append(Rect2(c.x - 1.8, c.z - 1.3, 3.6, 2.6))
+		m.box(c + Vector3(0, .008, 0), Vector3(W * 2 + 1.0, .012, D * 2 + 1.0), col.lightened(.45)); m.box(c + Vector3(0, .014, 0), Vector3(W * 2 + .7, .012, D * 2 + .7), wh) # a mat of its own
+		for s: float in [-1.0, 1.0]:
+			for t: float in [-1.0, 1.0]: m.cyl(c + Vector3(s * W, 0, t * D), c + Vector3(s * W, 2.62, t * D), .045, .045, 12, Color("5d4a3c")); m.ball(c + Vector3(s * W, 2.98, t * D), Vector3.ONE * .07, Color("d8b45a"), 10, 6)
+			m.box(c + Vector3(0, 2.76, s * D), Vector3(W * 2 + .16, .36, .08), col); m.box(c + Vector3(s * W, 2.76, 0), Vector3(.08, .36, D * 2), col)
+			var l := Label3D.new(); l.text = k[0]; l.font = UI.F_TITLE; l.font_size = 96; l.outline_size = 0; l.pixel_size = minf(.25, 3.5 / (UI.F_TITLE.get_string_size(k[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 96).x / 96.0)) / 96.0; l.modulate = wh; l.shaded = false; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; l.double_sided = false; l.position = c + Vector3(0, 2.75, s * (D + .05)); l.rotation.y = 0.0 if s > 0 else PI; I.add_child(l)
+		for q in 10: # a striped roof, up to a ridge
+			var x0 := -W - .1 + q * (W * 2 + .2) / 10.0; var x1 := x0 + (W * 2 + .2) / 10.0; var cc := col if q % 2 == 0 else wh
+			for s: float in [-1.0, 1.0]:
+				var a := c + Vector3(x0, 2.94, s * (D + .1)); var b := c + Vector3(x1, 2.94, s * (D + .1)); var e := c + Vector3(x1, 3.42, 0); var f := c + Vector3(x0, 3.42, 0)
+				if s > 0: m.quad(a, b, e, f, cc)
+				else: m.quad(b, a, f, e, cc)
+	var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.004)); mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; I.add_child(mi)
+static func _atrium(I: Interior) -> void: ## water in the middle, colour on the floor, flags overhead and a glass roof
+	var c := Vector3(0, 0, 9.0) - Vector3(0, 0, 0); var z0: float = I.plan.rooms[0].r.position.y; c.z = z0 + 9.2; c.x = (I.plan.rooms[0].r as Rect2).get_center().x
+	var m := MK.new(); var gold := Color("d8b45a")
+	m.cyl(c, c + Vector3(0, .012, 0), 4.3, 4.3, 48, Color("3f7f9a")); m.cyl(c, c + Vector3(0, .016, 0), 4.1, 4.1, 48, Color("f0e6cf")); m.cyl(c, c + Vector3(0, .020, 0), 3.3, 3.3, 48, Color("d98a5a")); m.cyl(c, c + Vector3(0, .024, 0), 3.15, 3.15, 48, Color("f0e6cf"))
+	for q in 12: var a := TAU * q / 12.0; var d := Vector3(sin(a), 0, cos(a)); var e := Vector3(d.z, 0, -d.x); var p := c + d * 3.72 + Vector3(0, .026, 0); m.quad(p - d * .32, p - e * .26, p + d * .32, p + e * .26, Color("d98a5a") if q % 2 else Color("3f7f9a"), [], Vector3.UP)
+	m.cyl(c, c + Vector3(0, .50, 0), 1.62, 1.50, 40, Color("f2ede0")); m.cyl(c + Vector3(0, .50, 0), c + Vector3(0, .56, 0), 1.60, 1.60, 40, gold); m.cyl(c + Vector3(0, .56, 0), c + Vector3(0, .575, 0), 1.38, 1.38, 40, Color("58b4cf")); m.cyl(c + Vector3(0, .5, 0), c + Vector3(0, 1.45, 0), .20, .13, 20, Color("f2ede0")); m.cyl(c + Vector3(0, 1.45, 0), c + Vector3(0, 1.60, 0), .18, .78, 32, Color("f2ede0")); m.cyl(c + Vector3(0, 1.60, 0), c + Vector3(0, 1.615, 0), .70, .70, 32, Color("7fcbe0"))
+	m.cyl(c + Vector3(0, 1.6, 0), c + Vector3(0, 2.25, 0), .07, .05, 14, gold); m.ball(c + Vector3(0, 2.36, 0), Vector3.ONE * .15, gold, 16, 10)
+	for q in 10: # water coming over the lip
+		var a := TAU * q / 10.0; var d := Vector3(sin(a), 0, cos(a)); var l := c + d * .76 + Vector3(0, 1.58, 0)
+		for k in 5: var t0 := k / 5.0; var t1 := (k + 1) / 5.0; m.cyl(l + d * t0 * .34 - Vector3(0, t0 * t0 * .98, 0), l + d * t1 * .34 - Vector3(0, t1 * t1 * .98, 0), .020, .026, 6, Color("cfeef6"))
+	I.plan.solid.append(Rect2(c.x - 1.6, c.z - 1.6, 3.2, 3.2))
+	for s: float in [-1.0, 1.0]: # two bands of colour down the floor, so it isn't one big pale square
+		for q: Array in [[9.9, 1.0, "8fb7bd"], [9.9, .78, "f0e6cf"], [9.9, .5, "d98a5a"]]: m.box(Vector3(c.x + s * q[0], .004 + .002 * (1.0 - q[1]) * 3.0, z0 + 13.0), Vector3(q[1], .008, 25.6), Color(q[2]))
+	I._col(c + Vector3(0, .4, 0), Vector3(2.3, .8, 3.2)); I._col(c + Vector3(0, .4, 0), Vector3(3.2, .8, 2.3))
+	var g := MeshInstance3D.new(); g.mesh = m.commit(Mats.toon(.004)); I.add_child(g)
+	var f := MK.new()
+	for q in 4: # flags, well over anybody's head
+		for s: float in [-1.0, 1.0]:
+			var x: float = c.x + [-17.5, -9.5, 9.5, 17.5][q]; var z := c.z + s * 5.0; var col := Color(SHOPPY[(q * 2 + int(s > 0)) % SHOPPY.size()]); var t := Vector3(x, I.hi, z)
+			f.cyl(t, t - Vector3(0, .9, 0), .012, .012, 5, Color("6a7f8c")); f.box(t - Vector3(0, .94, 0), Vector3(1.24, .06, .06), gold); f.box(t - Vector3(0, 1.72, 0), Vector3(1.14, 1.5, .03), col); f.tri(t + Vector3(-.57, -2.46, .0), t + Vector3(0, -2.86, 0), t + Vector3(.57, -2.46, 0), col); f.tri(t + Vector3(.57, -2.46, -.01), t + Vector3(0, -2.86, -.01), t + Vector3(-.57, -2.46, -.01), col)
+			for zz: float in [-.02, .02]: f.cyl(t + Vector3(0, -1.6, 0), t + Vector3(0, -1.6, zz), .34, .34, 24, Color("fbf6e8")); f.cyl(t + Vector3(0, -1.6, 0), t + Vector3(0, -1.6, zz * 1.2), .20, .20, 24, col)
+	var b := MeshInstance3D.new(); b.mesh = f.commit(Mats.toon(.004)); b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; I.add_child(b)
+	var k := MK.new(); var R: Rect2 = I.plan.rooms[0].r; k.box(Vector3(c.x, I.hi - .03, R.get_center().y), Vector3(R.size.x - 9.0, .04, R.size.y - 9.0), Color("9fd3ea")) # sky through the roof
+	for q in 12: k.box(Vector3(R.position.x + 4.5 + q * (R.size.x - 9.0) / 11.0, I.hi - .12, R.get_center().y), Vector3(.14, .18, R.size.y - 9.0), Color("f4f1e6"))
+	for q in 5: k.box(Vector3(c.x, I.hi - .14, R.position.y + 4.5 + q * (R.size.y - 9.0) / 4.0), Vector3(R.size.x - 9.0, .22, .14), Color("f4f1e6"))
+	var rf := MeshInstance3D.new(); rf.mesh = k.commit(Mats.toon(.0)); rf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; I.lid.add_child(rf)
 static func _wheel(I: Interior, p: Vector3) -> void: ## the big wheel, standing against the wall
 	var m := MK.new(); m.cyl(Vector3(0, 1.72, -.05), Vector3(0, 1.72, .02), 1.36, 1.36, 48, Color("7a4320")); m.box(Vector3(0, .35, .0), Vector3(1.9, .7, .5), Color("3a1f2c")); m.box(Vector3(0, .72, .0), Vector3(2.0, .06, .58), Color("c0a060")); m.cyl(Vector3(0, 1.72, .02), Vector3(0, 1.72, .12), .12, .07, 20, Color("d8a03a")); m.cyl(Vector3(0, 3.16, .08), Vector3(0, 2.86, .08), .05, .008, 10, Color("f4ecdc")); m.ball(Vector3(0, 3.16, .08), Vector3.ONE * .07, Color("d8323c"), 12, 8)
 	var n := MeshInstance3D.new(); n.mesh = m.commit(Mats.toon(.004)); I.add_child(n); n.position = p; var d := MeshInstance3D.new(); var q := QuadMesh.new(); q.size = Vector2.ONE * 2.56; d.mesh = q; d.material_override = Cab.flat(Color.WHITE, load("res://assets/slots/bigwheel.webp")); (d.material_override as StandardMaterial3D).transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; d.position = p + Vector3(0, 1.72, .035); d.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; I.add_child(d); I.spin_ = d; I._col(p + Vector3(0, 1, 0), Vector3(2.0, 2.0, .7))

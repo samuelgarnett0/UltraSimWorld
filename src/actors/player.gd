@@ -279,3 +279,8 @@ func hurt(d: float, from: Vector3) -> void:
 	Outfit.soil(d * .3); G.s.hp -= d * Feats.with("champ", .85) * Perk.w("sg_hide", .92) * Perk.w("br_roll", .92) * (1.0 - minf(.3, G.lvl("strength") * .004)); Au.play("hurt"); w.kick(.14); w.hurt_flash = 1.0; w.harm.blow(d); w.row.theirs(from)
 	if car == null: h.play(["hit", "hit", "hit2"].pick_random(), 1.25, true); busy = .24; var k := global_position - from; k.y = 0; velocity += k.normalized() * 3; h.flex.shove(k, 2.0)
 	if G.s.hp <= 0: G.s.hp = 0; dead = true; h.play("down", 1.0, true); w.on_player_down()
+
+var _soft: MeshInstance3D
+func _process(_d: float) -> void: ## the shade he stands in, while he is on his own two feet
+	if _soft == null: _soft = Human.footshade(self)
+	_soft.visible = h != null and h.visible and car == null and grounded and over.is_empty() and Settle.on.is_empty() and not (w and w.rides and w.rides.on) and absf(h.position.y) < .05

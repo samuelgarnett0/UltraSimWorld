@@ -21,7 +21,7 @@ static func still(k: String, col: String) -> ArrayMesh: ## a whole bike in one p
 	r.free(); var A := []; A.resize(Mesh.ARRAY_MAX); A[Mesh.ARRAY_VERTEX] = V; A[Mesh.ARRAY_NORMAL] = N; A[Mesh.ARRAY_COLOR] = C; A[Mesh.ARRAY_INDEX] = I; var m := ArrayMesh.new(); m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, A); var mt := Rides._m("ffffff"); mt.vertex_color_use_as_albedo = true; mt.vertex_color_is_srgb = true; m.surface_set_material(0, mt); _still[key] = m; return m
 
 func setup(world: World) -> void:
-	w = world; G.hour.connect(func(_h: int) -> void: hourly()); G.day_started.connect(func(_r: Dictionary) -> void: daily()); var r := RandomNumberGenerator.new(); r.seed = 8123; var last := Vector3.INF
+	w = world; G.hour.connect(func(h: int) -> void: hourly(); Lotto.hourly(h)); G.day_started.connect(func(_r: Dictionary) -> void: daily()); var r := RandomNumberGenerator.new(); r.seed = 8123; var last := Vector3.INF
 	for q: Dictionary in w.town.shops:
 		var o: Vector3 = q.out; var s := -1.0 if r.randf() < .5 else 1.0; var p: Vector3 = q.pos + o * .62 + Vector3(-o.z, 0, o.x) * s * 2.05
 		if r.randf() < .42 and p.distance_to(last) > 9.0 and not w.town.shops.any(func(e): return e.pos.distance_to(p) < 1.5): slots.append([p, atan2(-o.z * s, o.x * s) + (PI if r.randf() < .5 else 0.0), o]); last = p

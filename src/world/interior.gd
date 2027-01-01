@@ -164,6 +164,7 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	for s: float in [-1.0, 1.0]: if hw.x > 3.4: plan.win.append([0, 2, "shopwin", s * minf(hw.x * .5 + .5, 4.4)])
 	for q in wins: plan.win.append([0, q[0], "window_f" if k in ["library", "bank", "law"] else "window_b", float(q[1])])
 	for q in hang: plan.hang.append([0, q[0], q[2], float(q[1])])
+	if k in RETAIL: _stock(k, fur, ppl, points, wins, hang, bs)
 	var nx := maxi(1, int(size.x / 4.2)); var nz := maxi(1, int(size.y / 4.2))
 	if D[3] != "": for i in nx: for j in nz: fur.append([D[3], -hw.x + (i + .5) * size.x / nx, -hw.y + (j + .5) * size.y / nz, 0])
 	for q in bh: plan.hang.append([1, q[1], q[0], bs.r.position.y + 1.7])
@@ -174,8 +175,85 @@ func _fit(k: String, D: Array, fur: Array, ppl: Array, points: Array, wins: Arra
 	if k == "costless": _aisles()
 	if not robbing and k in Trading.SELF: _racks(k)
 	if k in ["offie", "news"]: pts.append({pos = Vector3(-1.6, 0, -.4), label = "TOP UP GAS OR ELECTRIC", act = "topup", r = .9})
+	if k in ["offie", "news"]: pts.append({pos = Vector3(1.55, 0, -.4), label = "LOTTO AND SCRATCH CARDS", act = "lotto", r = .9})
+	if k in ["forecourt", "costless"]: _lotto_by_till()
+	_lotto_stand()
 	if k in SOCKET: _fixture("socket")
 	_coins(k); _cast(k, ppl, fur)
+func _lotto_by_till() -> void: ## wherever there is room to stand near the way out, and nothing else to press
+	plan._walkable(layout); var b := Vector3.INF; var bd := 99.0
+	for x in range(-24, 25): for z in range(-8, 20): var p := Vector3(x * .4, 0, z * .4); var d := Vector2(p.x - 2.6, p.z - size.y * .5 + 2.2).length(); if d < bd and plan.can_stand(Vector2(p.x, p.z)) and absf(p.x) > 1.3 and pts.all(func(q): return (q.pos as Vector3).distance_to(p) > 2.0): b = p; bd = d
+	if b.is_finite(): pts.append({pos = b, label = "LOTTO AND SCRATCH CARDS", act = "lotto", r = 1.0})
+func _lotto_stand() -> void: ## the thing itself: a post with four rolls of cards in it, and a ball on top
+	for q in pts:
+		if q.act != "lotto" or k_mall(): continue
+		plan._walkable(layout); var at_ := Vector3.INF; var P: Vector3 = q.pos
+		for d: float in [.62, .74]: for i in 8: var v := P + Vector3(sin(TAU * i / 8.0), 0, cos(TAU * i / 8.0)) * d; if (not at_.is_finite() or absf(v.x) > absf(at_.x) + .01) and plan.can_stand(Vector2(v.x, v.z)) and pts.all(func(e): return e == q or (e.pos as Vector3).distance_to(v) > .9) and absf(v.x) > 1.0: at_ = v
+		if not at_.is_finite(): continue
+		var m := MK.new(); var f := (P - at_).normalized(); m.cyl(Vector3.ZERO, Vector3(0, .03, 0), .22, .22, 20, Color("26324a")); m.cyl(Vector3(0, .03, 0), Vector3(0, .78, 0), .03, .03, 10, Color("9aa4b2")); m.box(Vector3(0, 1.08, 0), Vector3(.46, .60, .12), Color("2456a8")); var ks := Lotto.CARDS.keys()
+		for i in 4:
+			var c: Array = Lotto.CARDS[ks[i]][2]; var x := -.105 + (i % 2) * .21; var y := 1.20 - (i / 2) * .25; for z: float in [-1.0, 1.0]: m.box(Vector3(x, y, .066 * z), Vector3(.18, .21, .012), Color(c[0])); m.box(Vector3(x, y - .03, .074 * z), Vector3(.14, .09, .008), Color(c[1])); m.box(Vector3(x, y + .065, .074 * z), Vector3(.14, .035, .008), Color(c[2]))
+		m.cyl(Vector3(0, 1.38, 0), Vector3(0, 1.42, 0), .05, .05, 12, Color("9aa4b2")); m.ball(Vector3(0, 1.55, 0), Vector3.ONE * .14, Color("ffc83a"), 20, 12)
+		var n := Node3D.new(); n.position = at_; n.rotation.y = atan2(f.x, f.z); add_child(n); var mi := MeshInstance3D.new(); mi.mesh = m.commit(Mats.toon(.004)); n.add_child(mi)
+		for z: float in [-1.0, 1.0]: var l := Label3D.new(); l.text = "LOTTO"; l.font = UI.F_TITLE; l.font_size = 64; l.outline_size = 0; l.pixel_size = .0011; l.modulate = Color("1c2a4a"); l.shaded = false; l.double_sided = false; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; l.position = Vector3(0, 1.55, .146 * z); l.rotation.y = 0.0 if z > 0.0 else PI; n.add_child(l)
+		_col(at_ + Vector3(0, .8, 0), Vector3(.30, 1.6, .30))
+func k_mall() -> bool: return Grand.has(key) # the stall there is the stand
+## Bare walls are for empty shops. Whatever it already sells goes along the rest of its walls, something stands out on the floor, and there are posters in what gaps are left
+const RETAIL := ["antiques", "bakery", "bookies", "books", "brown", "butcher", "camping", "cards", "chandler", "charity", "chemist", "clothes", "cycles", "flowers", "forecourt", "gallery", "grocer", "hair", "hardware", "icecream", "music", "nails", "news", "offie", "optician", "pawn", "pets", "phones", "pizza", "secondhand", "shoes", "surf", "sweets", "tattoo", "toys", "travel", "vape", "white"]
+const WALLY := ["shelfr", "shelf_t", "shelf_cu", "shelf_bk", "bookw", "cabinet_g", "vapecab", "fridge", "drinkf", "rail", "magrack", "pawncase", "paintst", "shoewall", "specwall", "sweetwall", "pharmwall", "curios", "recbin", "crates_b", "flowers", "bakery", "cardcat", "newsr", "rockstand", "wm_new", "ck_new", "dw_new", "ff_new", "td_new", "gclock", "wardrobe", "surfrack", "tank", "breadrack", "meatcab", "hoodry", "shoes", "tvstage", "sofa_ch", "sofa_2", "drinkst"]
+const MIDDLE := ["gond", "stand", "dumpbin", "salebin", "rail", "recbin", "rockstand", "curios", "crates_b", "tvstage", "shoes", "flowers", "magrack", "cardcat", "vegstall", "diner", "bistro", "globe"]
+const SPARE := {phones = ["cabinet_g", "cardcat"], gallery = ["curios"], travel = ["magrack", "newsr"], cycles = ["shelf_cu", "rail"], butcher = ["shelfr", "fridge"], bookies = ["newsr"], books = ["shelf_bk", "magrack"], icecream = ["sofa_2", "drinkf"], pizza = ["drinkf"], tattoo = ["sofa_2"], optician = ["cabinet_g"], music = ["recbin"], toys = ["shelf_cu"], sweets = ["rockstand"], news = ["magrack", "newsr"], bakery = ["breadrack", "shelfr"], forecourt = ["shelfr", "drinkf"]}
+const PAPERS := ["poster_a", "w_o_sale", "poster_b", "w_o_two", "poster", "w_o_half"]; const PLAINER := {gallery = ["pic_abs", "pic_sea", "pic_por"], antiques = ["pic_sea", "pic_por", "clock"], tattoo = ["flash", "pic_abs"], hair = ["pic_abs", "poster_a"], nails = ["pic_abs", "poster_b"], travel = ["pic_sea", "poster_a"], pizza = ["pic_3", "poster"], icecream = ["pic_sea", "poster"]}
+func _stock(k: String, fur: Array, ppl: Array, points: Array, wins: Array, hang: Array, bs: Dictionary) -> void:
+	var hw := size * .5; var r := RandomNumberGenerator.new(); r.seed = hash([k, at, "stock"]); var full := []; var own := []; var mid := []; var made := []
+	for it in fur:
+		var nm: String = it[0]; if nm.begins_with("car:"): continue
+		if not Plan.flat(nm) or nm in ONWALL: full.append(Plan.rect_of(nm, it[1], it[2], it[3]))
+		if nm in WALLY and not nm in own: own.append(nm)
+		if nm in MIDDLE and not nm in mid: mid.append(nm)
+	for q in SPARE.get(k, []): if not q in own: own.append(q)
+	if k in ["butcher", "chemist", "bookies", "forecourt", "pizza"]: mid = mid if not mid.is_empty() else ["crates_b", "newsr"]
+	if mid.is_empty(): mid = ["dumpbin", "curios"] if not k in ["tattoo", "hair", "nails", "optician", "gallery"] else ["curios"]
+	var way := Rect2(0, 0, 0, 0) # the staff door wants a clear run at it, whatever corner it's in
+	if not bs.is_empty(): way = Rect2(bs.t - .62, bs.r.end.y - .1, 1.24, 1.6); points = points + [[bs.t, bs.r.end.y + .7]]
+	var clear := func(q: Rect2, room: float) -> bool: return not (way.has_area() and way.intersects(q)) and not full.any(func(e): return e.grow(room).intersects(q)) and not ppl.any(func(p): return q.grow(.30).has_point(Vector2(p[0], p[1]))) and not points.any(func(p): return q.grow(.34).has_point(Vector2(p[0], p[1]))) and not q.intersects(Rect2(-.95, hw.y - 2.3, 1.9, 2.4))
+	if not own.is_empty():
+		for s in [0, 1, 3]: # back, right, left
+			var rot: int = Plan.ROT[s]; var L := hw.x if s == 0 else hw.y; var t := -L + .12; var n := r.randi_range(0, 9); var miss := 0
+			while t < L - (.3 if s == 0 else 1.5): # the last stretch is the shop window's
+				var nm: String = own[n % own.size()]; var b := Plan.rect_of(nm, 0, 0, rot); var wide := b.size.x if s == 0 else b.size.y; var c := t + wide * .5
+				var p := Vector2(c - b.get_center().x, -hw.y + .09 - b.position.y) if s == 0 else Vector2(hw.x - .09 - b.end.x if s == 1 else -hw.x + .09 - b.position.x, c - b.get_center().y); var q := Rect2(b.position + p, b.size)
+				var good: bool = c + wide * .5 < L - (.1 if s == 0 else 1.3) and clear.call(q, .05) and not wins.any(func(e): return int(e[0]) == s and absf(float(e[1]) - c) < wide * .5 + .75) and not hang.any(func(e): return int(e[0]) == s and absf(float(e[1]) - c) < wide * .5 + .5) and not (s == 0 and not bs.is_empty() and absf(float(bs.t) - c) < wide * .5 + .7)
+				if good: # and somebody can get to the front of it
+					var f := q.get_center() + Vector2(0, 1).rotated(0.0 if s == 0 else (PI * .5 if s == 1 else -PI * .5)) * ((q.size.y if s == 0 else q.size.x) * .5 + .45); good = not full.any(func(e): return e.grow(.12).has_point(f))
+					if good: full.append(q); fur.append([nm, p.x, p.y, rot]); made.append([fur[-1], Vector3(f.x, 0, f.y), rot]); t += wide + .06; n += 1; miss = 0; continue
+				miss += 1; n += 1
+				if miss >= own.size(): miss = 0; t += .25
+	var mids := 0
+	for go in 40:
+		if mids >= clampi(int(size.x * size.y / 30.0), 1, 4): break
+		var nm: String = mid[r.randi() % mid.size()]; var rot := 0 if r.randf() < .5 else 180; var x := snappedf(r.randf_range(-hw.x + 1.4, hw.x - 1.4), .1); var z := snappedf(r.randf_range(-hw.y * .15, hw.y - 1.7), .1); var q := Plan.rect_of(nm, x, z, rot)
+		if not clear.call(q, .78) or points.any(func(p): return q.grow(.62).has_point(Vector2(p[0], p[1]))): continue
+		fur.append([nm, x, z, rot]); full.append(q); made.append([fur[-1], Vector3(x, 0, q.end.y + .45), 0]); mids += 1
+	var was := plan.girth; plan.girth = .33
+	while not made.is_empty(): # everywhere anybody needs to get to can still be got to
+		if plan._walkable(fur) and points.all(func(p): return range(5).any(func(i): return plan.can_stand(Vector2(p[0], p[1]) + [Vector2.ZERO, Vector2(.4, 0), Vector2(-.4, 0), Vector2(0, .4), Vector2(0, -.4)][i]))): break
+		fur.erase(made.pop_back()[0])
+	plan.girth = was
+	var papers: Array = PLAINER.get(k, PAPERS); var pn := r.randi_range(0, 5)
+	for s in [1, 3, 0]:
+		var L := hw.x if s == 0 else hw.y; var t := -L + .7
+		while t < L - 1.6:
+			var nm: String = papers[pn % papers.size()]; var q := Rect2(t - .5, -hw.y, 1.0, .5) if s == 0 else Rect2(hw.x - .5 if s == 1 else -hw.x, t - .5, .5, 1.0)
+			if not full.any(func(e): return e.intersects(q)) and not wins.any(func(e): return int(e[0]) == s and absf(float(e[1]) - t) < 1.3) and not hang.any(func(e): return int(e[0]) == s and absf(float(e[1]) - t) < 1.15) and not (s == 0 and not bs.is_empty() and absf(float(bs.t) - t) < 1.3): hang.append([s, t, nm]); plan.hang.append([0, s, nm, t]); pn += 1; t += 1.7
+			else: t += .3
+	if robbing or ppl.is_empty(): return
+	var want := int(round(clampf(Trades.full(k), .3, 1.0) * size.x * size.y / 13.0)) - ppl.filter(func(p): return p[4] == "").size() # and customers to go with it
+	for i in range(made.size() - 1, 0, -1): var j := r.randi_range(0, i); var x = made[i]; made[i] = made[j]; made[j] = x
+	for e in made:
+		if want <= 0: break
+		var p: Vector3 = e[1]; if ppl.any(func(q): return Vector2(q[0], q[1]).distance_to(Vector2(p.x, p.z)) < .85) or not plan.can_stand(Vector2(p.x, p.z)): continue
+		ppl.append([p.x, p.z, e[2], "browse", ""]); want -= 1
 func _coins(k: String) -> void: # anything with a coin slot can be played
 	if true:
 		var nth := 0; var nr := 0; var pn := 0
@@ -471,6 +549,8 @@ func see(cam: Vector3, who: Vector3, dt: float) -> void:
 	for l in shades: l[0].visible = not over and (l[1] as Vector3).distance_to(c) > (float(l[2]) if l.size() > 2 else (4.6 if hi < 3 else 5.6))
 	for q in sides:
 		var a: float = (c - q.at).dot(q.n); var b: float = (p - q.at).dot(q.n); var down: bool = over or (a < -.02) != (b < 0.0)
+		if down and not over and q.room >= 0 and q.s >= 0 and absf(a - b) > .01: # and it is this bit of wall that is in the way, not the line it stands on
+			var x := c.lerp(p, a / (a - b)); var wr: Rect2 = plan.rooms[q.room].r; var t: float = x.x if q.s % 2 == 0 else x.z; var lo: float = wr.position.x if q.s % 2 == 0 else wr.position.y; var up: float = wr.end.x if q.s % 2 == 0 else wr.end.y; down = t > lo - 2.2 and t < up + 2.2
 		q.cut = move_toward(q.cut, 1.0 if down else 0.0, dt * 4.2); var h := lerpf(hi + .3, .222, smoothstep(0.0, 1.0, q.cut)); if h != q.get("h", -1.0): q.h = h; for n in q.nodes: n.set_instance_shader_parameter("lop", World.IN.y + h)
 	for q in fronts_: q.n.visible = not over and (c - q.at).dot(q.out) > -.02
 var dark_peek := false

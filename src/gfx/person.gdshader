@@ -127,6 +127,6 @@ void fragment() {
 void light() {
 	float at = LIGHT_IS_DIRECTIONAL ? 1.0 - shade : ATTENUATION; float nl = dot(NORMAL, LIGHT); vec3 col;
 	if (kind == 2.0) col = vec3(smoothstep(-0.25, 0.75, nl) * mix(0.55, 1.0, smoothstep(0.34, 0.80, ao)));
-	else col = vec3(LIGHT_IS_DIRECTIONAL ? (kind == 1.0 ? 1.0 : mix(0.72, 1.0, smoothstep(-0.55, 0.35, nl))) : smoothstep(-0.30, 0.55, nl)); // light, shade and folds are drawn above; the sun sets how bright and what colour
+	else col = vec3(LIGHT_IS_DIRECTIONAL ? (kind == 1.0 ? 1.0 : mix(0.72, 1.0, smoothstep(-0.55, 0.35, nl))) : mix(0.42, 0.62, smoothstep(-0.30, 0.55, nl))); // light, shade and folds are drawn above; the sun sets how bright and what colour
 	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI * at * (LIGHT_IS_DIRECTIONAL ? SUN_SHARE : 1.0) * (1.0 - flash.a);
 }

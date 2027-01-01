@@ -84,5 +84,6 @@ void light() { // folds, form and the shade of his own limbs are drawn above; th
 	float at = ATTENUATION * smoothstep(-0.30, 0.55, dot(NORMAL, LIGHT));
 	if (LIGHT_IS_DIRECTIONAL) { float h = wpos.y - y0; at = (1.0 - mix(mix(sh3.x, sh3.y, clamp(h / 0.95, 0.0, 1.0)), sh3.z, clamp((h - 0.95) / 0.75, 0.0, 1.0))) * mix(0.72, 1.0, smoothstep(-0.55, 0.35, dot(NORMAL, LIGHT))); }
 	float nh = clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0); vec3 col = vec3(1.0) + (0.8 + 0.035 / max(ALBEDO, vec3(0.02))) * spec * smoothstep(0.55, 0.95, pow(nh, kind == 1.0 ? 60.0 : 10.0));
+	if (!LIGHT_IS_DIRECTIONAL) { at = ATTENUATION * mix(0.42, 0.62, smoothstep(-0.30, 0.55, dot(NORMAL, LIGHT))); col = vec3(1.0); } // a lamp warms all of him alike: no shining shoes
 	DIFFUSE_LIGHT += col * LIGHT_COLOR / PI * at * (LIGHT_IS_DIRECTIONAL ? SUN_SHARE : 1.0) * (1.0 - flash.a);
 }

@@ -235,4 +235,8 @@ def claps0(L, m, fade):
         while at < end: c = T(.10); c = flt(R.randn(len(c)), R.uniform(700, 1100), R.uniform(2400, 4200)) * np.exp(-c * R.uniform(45, 80)) * g * min(1, (L - at) / fade); j = int(at * SR); x[j:j + len(c)] += c; at += st * R.uniform(.9, 1.1)
     return x / np.abs(x).max()
 A = dict(sport=sport, gig=gig, bumps=bumps, rail=rail, menu=menu, day=day, night=night, chase=chase, casino=casino, sad=sad, fx=fx, beasts=beasts, loops=loops)
+def foil(): # a coin on a scratch card: short grainy strokes
+    c = T(.16); x = flt(R.randn(len(c)), 2200, 9000) * (.45 + .55 * np.abs(np.sin(2 * np.pi * 46 * c + 1.5 * np.sin(2 * np.pi * 9 * c)))) * np.sin(np.pi * np.minimum(1, c / .16)) ** .6
+    wr('s_scratch', x / np.abs(x).max() * .5, .4)
+A['foil'] = foil
 for k in (sys.argv[1:] or A): A[k]()

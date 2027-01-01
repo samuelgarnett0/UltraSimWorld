@@ -530,6 +530,22 @@ func _plates() -> void:
 	for j in 2: for x: float in [-190.0, 82.0]: stand.call(EW_N[6 + j], Vector3(x, 0, SZ[j] + HW + PW - .18), Vector3(0, 0, -1))
 func on_land(p: Vector3) -> bool: return not (p.x > PIT[0] - 2 and p.x < PIT[1] + 2 and p.z > PIT[4] - 2 and p.z < PIT[3] + 2) and p.x < esp(p.z) - 6.0
 
+## Light lying on the ground. The road is lower than the pavement, so it is cut at the kerb and each part lies on its own: in one sheet it hung over the road at ankle height and lit up everybody's shoes
+static func pool(g: MK, c: Vector3, f: Vector3, r: float, col: Color) -> void:
+	f = Vector3(f.x, 0, f.z).normalized(); var s := Vector3(-f.z, 0, f.x); var n := 8; var w := 2.0 * r / n; var rows := []
+	for i in n:
+		var cut := []; var was := 0
+		for j in int(r * 20.0) + 1:
+			var t := -r + j * .1; var q := c + s * (-r + (i + .5) * w) + f * t; var h := 1 if on_road(q.x, q.z) else 2
+			if h != was: cut.append([t if was else -r, h]); was = h
+		if not rows.is_empty() and rows[-1][2] == cut: rows[-1][1] = i + 1
+		else: rows.append([i, i + 1, cut])
+	for o in rows:
+		var a: float = -r + o[0] * w; var b: float = -r + o[1] * w
+		for j in (o[2] as Array).size():
+			var t0: float = o[2][j][0]; var t1: float = o[2][j + 1][0] if j + 1 < (o[2] as Array).size() else r; var y := Vector3(0, -.07 if o[2][j][1] == 1 else .02, 0); var uv := []; var v := []
+			for e: Vector2 in [Vector2(a, t1), Vector2(b, t1), Vector2(b, t0), Vector2(a, t0)]: v.append(c + s * e.x + f * e.y + y); uv.append(Vector2(e.x, e.y) / (2.0 * r) + Vector2(.5, .5))
+			g.quad(v[0], v[1], v[2], v[3], col, uv, Vector3.UP)
 func _lamp(p: Vector3, inward: Vector3, fancy := false) -> void:
 	if mouth(p): return
 	var e := c(p); var lx := out_xf(p, inward)
@@ -539,8 +555,7 @@ func _lamp(p: Vector3, inward: Vector3, fancy := false) -> void:
 	else: kit.put("lamp", lx)
 	shade(Transform3D.IDENTITY, p + Vector3(0, .012, 0), .9, .9, .9, true)
 	lamps.append(p + inward * 1.3 + Vector3(0, 5.3, 0))
-	var g: MK = e.l; var q := p + inward * 1.4 + Vector3(0, .03 if not on_road(p.x + inward.x * 1.4, p.z + inward.z * 1.4) else -.06, 0); var r := 5.2
-	g.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("ff9a4a").darkened(.12))
+	var g: MK = e.l; pool(g, p + inward * 1.4, inward, 5.2, Color("ff9a4a").darkened(.12))
 	halo(g, lamp_head(p, inward, fancy), 2.6 if fancy else 3.0, Color("ffc27a") if fancy else Color("ffab5e"))
 	col_box(p + Vector3(0, 1.5, 0), Vector3(.2, 3, .2))
 

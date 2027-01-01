@@ -51,5 +51,4 @@ static func build(t: Town) -> void:
 	t.kit.put("s:yacht", Transform3D(Basis(U, 1.45) * Basis.from_scale(Vector3.ONE * 1.35), Vector3(11.5, Town.SEA, 171.5)))
 
 static func _lamp(t: Town, p: Vector3, inward: Vector3) -> void:
-	t.bit("lamppost", p, inward, .10, 3.0); t.lamps.append(p + Vector3(0, 4.0, 0)); var g: MK = t.c(p).l; var q := p + Vector3(0, .03, 0) + inward * .6; var r := 5.0
-	g.quad(q + Vector3(-r, 0, r), q + Vector3(r, 0, r), q + Vector3(r, 0, -r), q + Vector3(-r, 0, -r), Color("ffb469").darkened(.12)); Town.halo(g, p + Vector3(0, 3.72, 0), 2.7, Color("ffc27a"))
+	t.bit("lamppost", p, inward, .10, 3.0); t.lamps.append(p + Vector3(0, 4.0, 0)); var g: MK = t.c(p).l; Town.pool(g, p + inward * .6, inward, 5.0, Color("ffb469").darkened(.12)); Town.halo(g, p + Vector3(0, 3.72, 0), 2.7, Color("ffc27a"))

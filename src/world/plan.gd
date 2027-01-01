@@ -421,6 +421,7 @@ var girth := .27
 func ease() -> void:
 	girth = .33
 	if not _walkable() and not _mend(): _clear()
+var solid: Array[Rect2] = [] # things built into a place that nobody walks through
 func _walkable(l := []) -> bool:
 	if l.is_empty(): l = lay
 	var c := .2; var nx := int(ceil(size.x / c)); var nz := int(ceil(size.y / c)); var g := PackedByteArray(); g.resize(nx * nz); var o := -size * .5; var rad := girth
@@ -428,6 +429,7 @@ func _walkable(l := []) -> bool:
 		for z in range(maxi(0, int((q.position.y - o.y) / c)), mini(nz, int(ceil((q.end.y - o.y) / c)))):
 			for x in range(maxi(0, int((q.position.x - o.x) / c)), mini(nx, int(ceil((q.end.x - o.x) / c)))): if q.has_point(o + Vector2(x + .5, z + .5) * c): g[z * nx + x] = 1
 	for e in l: if not flat(e[0]): mark.call(rect_of(e[0], e[1], e[2], e[3]).grow(rad))
+	for q in solid: mark.call(q.grow(rad))
 	for R in rooms:
 		for s in 4:
 			if R.ext[s] or R.k == "studio": continue

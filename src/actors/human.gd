@@ -31,6 +31,10 @@ var stand := "stand_a" # how this one stands when there is nothing to do
 var _ft := randf() * .05
 var _pk := Vector2.ONE # zero while a hand is in a pocket
 
+static var _shade: QuadMesh
+static func footshade(n: Node3D) -> MeshInstance3D: ## the patch of shade somebody stands in
+	if _shade == null: _shade = QuadMesh.new(); _shade.size = Vector2(.74, .62); _shade.orientation = PlaneMesh.FACE_Y; _shade.material = Mats.named("footshade")
+	var m := MeshInstance3D.new(); m.mesh = _shade; m.position = Vector3(0, .012, .02); m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; m.visibility_range_end = 26.0; n.add_child(m); return m
 static func make(l: Dictionary, detail := 0) -> Human:
 	var h: Human = load("res://src/actors/hero.gd").new() if l.get("hero", false) else Human.new()
 	h.lod = detail

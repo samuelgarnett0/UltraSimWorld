@@ -50,6 +50,9 @@ func _find_jobs() -> void:
 					var p := x * Vector3(u, 0, (b[3] - d) if f < 0.0 else (b[4] + d)); if not ok(Vector2(p.x, p.z)): continue
 					var to := x.basis * Vector3(0, 0, -f); jobs.append({k = kind, of = k, at = Vector3(p.x, 0, p.z), rot = atan2(-to.x, -to.z)}); got = true; break
 				if got and kind == "play": break
+	for q in I.fronts_ if I.get("fronts_") != null else []: # looking in the windows
+		if not q.has("w"): continue
+		for s: float in [-.34, .34]: var p: Vector3 = q.at + q.out * .95 + (q.out as Vector3).cross(Vector3.UP) * s * q.w; if ok(Vector2(p.x, p.z)): jobs.append({k = "look", of = "window", at = Vector3(p.x, 0, p.z), rot = atan2(q.out.x, q.out.z)})
 	var h := I.size * .5
 	for i in 60: # and simply standing about, somewhere out of the way
 		var p := Vector2(r.randf_range(-h.x, h.x), r.randf_range(-h.y, h.y)); if ok(p) and p.y > -h.y * .4: free.append(p)

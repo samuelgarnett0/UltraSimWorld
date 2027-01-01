@@ -1529,4 +1529,40 @@ func s_press(w: World) -> void: # a clean picture for artwork. KEY: place or x/z
 	w.player.rotation.y = atan2(-o.x, -o.z); w.live = false; w.busyact = true; UI.hud.visible = false; UI.shush(); for c in UI.get_children(): if c is CanvasLayer or c is Control: c.visible = false
 	var a := deg_to_rad(float(q[4])); var h: Vector3 = w.player.global_position; var dir := o.rotated(Vector3.UP, a); w.player.h.play(q[9] if q.size() > 9 else "idle"); w.cam_over = [Transform3D(Basis(), h + dir * float(q[5]) + Vector3(0, float(q[6]), 0)).looking_at(h + Vector3(0, float(q[7]), 0) + dir.cross(Vector3.UP) * .55), float(q[8])]
 	for e in w.peds: if e.global_position.distance_to(h) < 1.4 or (e.global_position - h).normalized().dot(dir) > .3 and e.global_position.distance_to(h) < 7.0: e.visible = false
+	if OS.has_environment("NOLAMP"): for l in w.dn.omnis: l.omni_range = .01
+	for l in w.dn.omnis: print("LOG omni ", l.visible, " ", (l.global_position - h) if l.global_position.is_finite() else "", " e ", l.light_energy, " att ", l.omni_attenuation)
 	for i in 30: await get_tree().process_frame
+
+func s_insides(w: World) -> void: # inside a lot of shops, one after another. KEY: kinds separated by commas
+	w.start(false); G.s.min = 14.0 * 60.0; G.s.day = 5; var ks := OS.get_environment("KEY").split(","); var im := []
+	for k in ks: # quick: only the last few frames of each are drawn, clocked by --fixed-fps
+		RenderingServer.render_loop_enabled = false
+		await w.go_in(k, {pos = w.player.global_position, out = Vector3.BACK, name = k}); w.busyact = false; UI.hud.visible = false; var h := w.inside.size * .5; w.player.global_position = World.IN + Vector3(h.x - .5, 0, h.y - .5); w.player.visible = false
+		w.cam_hard = func(): return [Transform3D(Basis(), World.IN + Vector3(-h.x * .30, 2.5, h.y - .4)).looking_at(World.IN + Vector3(h.x * .12, .75, -h.y * .55)), 74.0]
+		if OS.has_environment("AT"): # stood at one thing in there
+			for q in w.inside.pts: if q.act == OS.get_environment("AT"): var c: Vector3 = World.IN + q.pos; var b := c; w.cam_hard = func(): return [Transform3D(Basis(), c.lerp(World.IN + Vector3(0, 0, h.y * .3), .35) + Vector3(0, 1.75, .9)).looking_at(b + Vector3(0, .95, 0)), 70.0]
+		for i in 90: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = true
+		for i in 5: await get_tree().process_frame
+		im.append(await _still()); RenderingServer.render_loop_enabled = false; w.cam_hard = Callable(); await w.go_out()
+	var W: int = im[0].get_width(); var H: int = im[0].get_height(); var out := Image.create(W * 2, H * ceili(im.size() / 2.0), false, im[0].get_format())
+	for i in im.size(): out.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i(W * (i % 2), H * (i / 2)))
+	out.save_png("res://shots/shops_in%s.png" % OS.get_environment("SUF")); print("LOG looked")
+
+func s_lotto(w: World) -> void: # scratch cards half rubbed, picking numbers, and a draw: six pictures on one sheet
+	w.start(false); UI.hud.visible = false; G.s.day = 3; var im := []; var r := RandomNumberGenerator.new(); r.seed = 4; var bl := Lotto.balls(2)
+	for k in ["pier", "gull", "tide", "seven", "pick", "draw"]:
+		var c := Lotto.new(); c.mode = k if k in ["pick", "draw"] else "card"
+		if c.mode == "card": c.o = Lotto.print_(k, float(Lotto.CARDS[k][5][4][0]) if k != "gull" else 0.0, r); c.o.k = k
+		if k == "draw": c.o = {t = [[2, [bl[0], bl[2], bl[4], 3 if not 3 in bl else 4, 30 if not 30 in bl else 31]]]}
+		UI._open(c); c._setup()
+		if c.mode == "card":
+			var p := c._panel(); if k in ["tide"]: c._go()
+			else: for i in 5: c._rub(p.position + Vector2(10, 20 + i * 34), p.position + Vector2(p.size.x * .8, 46 + i * 34))
+			c.held = k != "tide"; c.at = p.get_center()
+		if k == "pick": c.picks = [7, 12, 23]
+		for i in (60 if k != "draw" else 260): await get_tree().process_frame
+		im.append(await _still()); UI._close(c); await get_tree().process_frame
+	var W: int = im[0].get_width(); var H: int = im[0].get_height(); var out := Image.create(W * 2, H * 3, false, im[0].get_format())
+	for i in im.size(): out.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i(W * (i % 2), H * (i / 2)))
+	out.save_png("res://shots/lotto_all.png")

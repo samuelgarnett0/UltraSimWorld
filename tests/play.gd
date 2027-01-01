@@ -1785,7 +1785,7 @@ func t_grand() -> void: ## the city's big buildings: every one found, everything
 		await w.go_in(k, P, 0, -1, false, false); await get_tree().process_frame; var I := w.inside; ok(I != null and I.key == k, "%s: in" % k); if I == null: continue
 		w.busyact = false; print("LOG ", k, " size ", I.size, " people ", I.people.size(), " points ", I.pts.size(), " rooms ", I.plan.rooms.size())
 		I.plan._walkable(I.layout); var rects := []
-		for it in I.layout: if Plan.box_has(it[0]) and not Plan.flat(it[0]) and not Plan.mesh_of(it[0]) in ["dball"]: rects.append([Plan.rect_of(it[0], it[1], it[2], it[3]).grow(-.04), it])
+		for it in I.layout: if Plan.box_has(it[0]) and not Plan.flat(it[0]) and not Plan.mesh_of(it[0]) in ["dball"]: rects.append([Plan.rect_of(it[0], it[1], it[2], it[3]).grow_individual(-minf(.04, Plan.rect_of(it[0], it[1], it[2], it[3]).size.x * .4), -minf(.04, Plan.rect_of(it[0], it[1], it[2], it[3]).size.y * .4), -minf(.04, Plan.rect_of(it[0], it[1], it[2], it[3]).size.x * .4), -minf(.04, Plan.rect_of(it[0], it[1], it[2], it[3]).size.y * .4)), it])
 		for i in rects.size():
 			for j in i: if rects[i][0].intersects(rects[j][0]) and not (rects[i][1][0] in Interior.ONWALL or rects[j][1][0] in Interior.ONWALL): ok(false, "%s: two things in one place" % k, [rects[i][1], rects[j][1]])
 			var c: Vector2 = rects[i][0].get_center(); var home := false; for R in I.plan.rooms: if (R.r as Rect2).grow(-.02).encloses(rects[i][0]): home = true
@@ -2772,7 +2772,9 @@ func t_backroom() -> void: # the staff door in every shop, and what is behind it
 	for k in w.town.places: if Interior.has(k) and not seen_.has(k + "0"): all.append(w.town.places[k].merged({k = k}))
 	for q in all:
 		if q.k in Backroom.SKIP or not Interior.has(q.k): continue
-		await w.go_in(q.k, q, 0, -1, false, false); var B: Backroom = w.inside.back; if B == null: none.append(q.k + str(q.get("n", 0))); continue
+		await w.go_in(q.k, q, 0, -1, false, false); var B: Backroom = w.inside.back; if B == null:
+			if not Grand.has(q.k): none.append(q.k + str(q.get("n", 0))) # halls, offices and hotels have whole floors of their own
+			continue
 		ok(w.inside.plan.can_stand(Vector2(B.t, B.r.end.y + .5)) or w.inside.plan.can_stand(Vector2(B.t, B.r.end.y + .7)), "back: can get to the staff door, " + q.k, [B.t, B.r.end.y, w.inside.crowd != null, q.get("n", 0), w.inside.layout.filter(func(e): return Vector2(e[1], e[2]).distance_to(Vector2(B.t, B.r.end.y)) < 2.2)]); ok(w.inside.pts.any(func(p): return p.act == "back:safe"), "back: a safe, " + q.k)
 		for p in w.inside.pts: if p.get("room", 0) == 1 and p.act != "back:door": ok(B.r.has_point(Vector2(p.pos.x, p.pos.z)), "back: inside the room, " + q.k, [p.label, p.pos, B.r])
 		if q.k in ["offie", "bakery", "phones", "hardware"]:
@@ -3472,3 +3474,36 @@ func t_steps() -> void: ## front doors up a step: he walks up to them like anybo
 			w.place(b.door + b.out * 2.6); w.cam_yaw = atan2(b.out.x, b.out.z); await wait(.2); var from := w.player.global_position; var t := 0.0; UI.pad.move = Vector2(0, -1)
 			while t < 4.0 and Vector2(w.player.global_position.x - b.door.x, w.player.global_position.z - b.door.z).length() > .45: await wait(.1); t += .1
 			UI.pad.move = Vector2.ZERO; w._context(); ok(t < 4.0 or labels().has("KNOCK"), "steps: %s" % a, [b.door.snappedf(.01), from.snappedf(.01), w.player.global_position.snappedf(.01), labels()]); break
+
+func t_lamplight() -> void: ## street lamps light people from above, never from under the pavement
+	w.start(false); await wait(.2); G.s.min = 22.0 * 60.0; var low := []; var n := 0
+	for i in range(0, w.town.lamps.size(), maxi(1, w.town.lamps.size() / 40)):
+		var l: Vector3 = w.town.lamps[i]; w.place(Vector3(l.x + 1.0, 0, l.z + 1.0)); await wait(.25); var p := w.player.global_position
+		for o in w.dn.omnis: if o.visible: n += 1; var g: Vector3 = o.global_position; if g.y - p.y < 2.5 and Vector2(g.x - p.x, g.z - p.z).length() < 6.0: low.append([snappedf(g.y - p.y, .1), l.snappedf(.1), p.snappedf(.1)])
+	print("LOG lamps ", w.town.lamps.size(), " lights seen ", n, " low ", low.size(), " ", low.slice(0, 8))
+	ok(n > 20 and low.is_empty(), "every lamp shines from above his head", low.size())
+
+func t_sparse() -> void: ## no shop is a bare room with a counter in it. PART=i/n
+	w.start(false); await wait(.3); G.s.min = 14.0 * 60.0; G.s.day = 5; var ks := []; for k in Interior.SHOPS.keys() + Interior.SETS.keys() + Trades.T.keys(): if Interior.has(k) and not k in ks and not k in ["home", "lobby", "court", "cell", "counter", "eatery", "flat", "empty", "lighthouse", "station"]: ks.append(k)
+	ks.sort(); var part := OS.get_environment("PART").split("/"); if part.size() == 2: ks = range(ks.size()).filter(func(i): return i % int(part[1]) == int(part[0])).map(func(i): return ks[i])
+	for k in ks:
+		await w.go_in(k, {pos = w.player.global_position, out = Vector3.BACK, name = k}); await wait(.1); var I := w.inside; if I == null: print("LOG not in ", k); continue
+		var a := 0.0; var wl := 0.0; var hw := I.size * .5
+		for it in I.layout: if not (it[0] as String).begins_with("car:") and not Plan.flat(it[0]): var q := Plan.rect_of(it[0], it[1], it[2], it[3]); a += q.get_area(); wl += q.size.x if minf(absf(q.position.y + hw.y), absf(q.end.y - hw.y)) < .5 else (q.size.y if minf(absf(q.position.x + hw.x), absf(q.end.x - hw.x)) < .5 else 0.0)
+		print("LOG ", k, " size ", I.size, " floor ", snappedf(a / (I.size.x * I.size.y), .01), " walls ", snappedf(wl / (2.0 * (I.size.x + I.size.y)), .01), " people ", I.people.size(), " n ", I.layout.size())
+		await w.go_out()
+	ok(ks.size() > 3, "looked in them all", ks.size())
+
+func t_lotto() -> void: ## scratch cards pay what they say on the back, and the lotto draws when it should
+	w.start(false); await wait(.2); var r := RandomNumberGenerator.new(); r.seed = 5
+	for k in Lotto.CARDS:
+		var b := Lotto.back(k); ok(b > .55 and b < .82, k + ": about 70p in the pound comes back", b); var bad := 0
+		for i in 400: var pz: float = float(Lotto.CARDS[k][5][i % 8][0]) if i % 2 else 0.0; var d := Lotto.print_(k, pz, r); if not is_equal_approx(Lotto.won(k, d), pz): bad += 1
+		ok(bad == 0, k + ": the card shows exactly what it wins", bad)
+	G.s.day = 0; G.s.min = 600.0; G.s.cash = 100.0; ok(Lotto.wd(Lotto.next()) == "Wed" and Lotto.next() == 2, "Monday's ticket is for Wednesday", Lotto.next()); G.s.day = 2; G.s.min = 20.5 * 60.0; ok(Lotto.wd(Lotto.next()) == "Sat", "after the draw it's for Saturday", Lotto.next())
+	G.s.min = 600.0; var bl := Lotto.balls(2); ok(bl.size() == 5 and bl.all(func(n): return n >= 1 and n <= 36) and bl == Lotto.balls(2), "five balls, always the same five", bl)
+	G.s.flags.lotto_seed = 7; bl = Lotto.balls(2); Lotto.add([bl[0], bl[1], bl[2]] + range(1, 37).filter(func(n): return not n in bl).slice(0, 2)); ok(not Lotto.drawn(2), "not drawn at ten in the morning"); G.s.min = 20.0 * 60.0; ok(Lotto.drawn(2), "drawn at eight")
+	var had: float = G.s.cash; UI.auto = [0, 0, -1]; await Lotto.stand(); ok(G.s.cash == had + 25.0 and Lotto.tickets().is_empty(), "three numbers pays £25", [had, G.s.cash]); UI.auto.clear()
+	for k in ["news", "offie", "forecourt", "costless", "priory"]:
+		await w.go_in(k, {pos = w.player.global_position, out = Vector3.BACK, name = k}); await wait(.1); var p = w.inside.pts.filter(func(q): return q.act == "lotto"); ok(p.size() == 1, k + " sells them", p.size()); if not p.is_empty(): w.player.global_position = World.IN + p[0].pos; await wait(.3); ok(labels().has("LOTTO AND SCRATCH CARDS"), k + ": and you can get to the stand", labels())
+		await w.go_out()

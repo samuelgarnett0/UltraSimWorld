@@ -152,10 +152,22 @@
 - [x] Pebble minimap hard to see
 - [x] Some roads stop at nothing: every road leads somewhere or ends properly
 - [x] The motorway has no rails along the sides
-- [ ] The city feels dead: the mall and other big buildings can be gone into
-- [ ] A massive casino in the city: far bigger than Weymouth's, high-roller tables and rooms, more games
+- [x] The city feels dead: the mall and other big buildings can be gone into
+- [x] A massive casino in the city: far bigger than Weymouth's, high-roller tables and rooms, more games
 - [ ] Later: two players over the same Wi-Fi (plan in ROADMAP)
 - [x] Only the game's own music while gaming; hold an ability to read it
 - [x] Console games easier by default, difficulty in the pause menu, team-mates who help, point-to-steer, stronger aim help
 - [x] Shops in Havenbourne up off the soil
 - [ ] Then through the ideas list with the user
+
+## 0.0.30 (from playing 0.0.29)
+- [x] The limp that never went away: hospital or sleep cures it, and nothing lasts past eight hours
+- [x] Too many street bins in a row
+- [x] Things standing in front of doors
+- [x] Burglary: items you couldn't get to for furniture
+- [x] The glow under people's feet: pools of lamplight hung over the road at ankle height
+- [x] The mall: people, stalls, lit shopfronts, things to look at; every shop stocked along its walls
+- [x] Scratch cards (four kinds, rubbed off with a finger) and the lotto (Wednesdays and Saturdays) in newsagents, corner shops, supermarkets, petrol stations and the mall
+- [ ] Sounds: fruit machines each with their own, cards, chips, dice, and every other sound looked at
+- [ ] Every job with its own mini game
+- [ ] Two cottages out in the county sit off level with the ground (12 Dorchester Road, 20 Spring Lane)
