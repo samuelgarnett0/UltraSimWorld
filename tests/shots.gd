@@ -68,7 +68,7 @@ func s_map(w: World) -> void: # KEY: uk, sel, far
 	if "far" in key: m.kw[1] = 1.9; m.cw[1] = Nation.at("southampton") + Vector2(-20, -60)
 	for i in 90: await get_tree().process_frame
 func s_skills(w: World) -> void: await street(w); Phone.skills(); for i in 30: await get_tree().process_frame
-func s_goals(w: World) -> void: await street(w); Phone.goals(); for i in 30: await get_tree().process_frame
+func s_goals(w: World) -> void: await street(w); MissionBoard.open(); for i in 30: await get_tree().process_frame
 func s_deco(w: World) -> void:
 	w.start(true)
 	for i in 10: await get_tree().process_frame
@@ -705,7 +705,7 @@ func s_mob(w: World) -> void: # his phone. KEY: 0, 1 or 2 which phone[,stats|goa
 	draw(true); Phone.open(w.acts); for i in 40: await get_tree().process_frame
 	var h := Handset.on; while h.page.is_empty(): await get_tree().process_frame
 	for i in 30: await get_tree().process_frame
-	var go: String = {stats = "STATS", goals = "GOALS", people = "PEOPLE", settings = "SETTINGS", worm = "WORM"}.get(q[1] if q.size() > 1 else "", "")
+	var go: String = {stats = "STATS", goals = "MISSIONS", people = "PEOPLE", settings = "SETTINGS", worm = "WORM"}.get(q[1] if q.size() > 1 else "", "")
 	if q.size() > 1 and q[1] == "today": h.hx = .8
 	if go != "": for i in h.page.items.size(): if h.page.items[i].t == go: h._tell(i); break
 	for i in 40: await get_tree().process_frame
@@ -1317,9 +1317,13 @@ func s_golf(w: World) -> void: # golf. KEY: out | room | menu | <hole>,<moment>[
 func s_toasts(w: World) -> void: # messages over the street: a short one, a long one
 	w.start(false); await get_tree().create_timer(.6).timeout; UI.toast("In the bag for home", UI.TEAL); UI.news("Heard in passing: Dean Stone's outside the gym, trying to give somebody eighty pounds, and nobody will take it off him.", Color("e0a94a")); await get_tree().create_timer(.6).timeout
 func s_perks(w: World) -> void: # the ability tree. KEY: skill,level,tab,path,which,"had"
-	await street(w); var k := OS.get_environment("KEY").split(","); for q in DB.SKILLS: G.s.xp[q] = G.xp_for(3 + absi(hash(q)) % 22)
-	G.s.perks = []; G.s.xp[k[0]] = G.xp_for(int(k[1])); if k.size() > 5: Perk.take(k[0], 0, 1); Perk.take(k[0], 1, 1)
-	var s := SkillSheet.new(); s.set_meta("covers", true); UI._open(s); s.on = s.ks.find(k[0]); s.tab = int(k[2]); if k.size() > 4 and k[3] != "": s.pick = [int(k[3]), int(k[4])]
+	await street(w); var k := OS.get_environment("KEY").split(",")
+	for q in DB.SKILLS: G.s.xp[q] = G.xp_for(3 + absi(hash(q)) % 22)
+	G.s.perks = []
+	if k[0] != "": G.s.xp[k[0]] = G.xp_for(int(k[1]))
+	if k.size() > 5: Perk.take(k[0], 0, 1); Perk.take(k[0], 1, 1)
+	var s := SkillSheet.new(); s.set_meta("covers", true); UI._open(s); if k[0] != "": s.show_(k[0])
+	s.tab = int(k[2]); if k.size() > 4 and k[3] != "": s.pick = [int(k[3]), int(k[4])]
 	await get_tree().create_timer(1.6).timeout
 func s_career(w: World) -> void: # KEY: ladder|jobs|ask|side|wear|trouble,job,rank
 	await street(w); var k := OS.get_environment("KEY").split(","); G.s.job = {id = k[1], rank = int(k[2]), perf = 82.0, worked = -1, missed = 0, n = 2}; G.s.xp[DB.CAREERS[k[1]].skill] = G.xp_for(35); G.s.min = 610.0
@@ -1572,3 +1576,11 @@ func s_lotto(w: World) -> void: # scratch cards half rubbed, picking numbers, an
 	var W: int = im[0].get_width(); var H: int = im[0].get_height(); var out := Image.create(W * 2, H * 3, false, im[0].get_format())
 	for i in im.size(): out.blit_rect(im[i], Rect2i(0, 0, W, H), Vector2i(W * (i % 2), H * (i / 2)))
 	out.save_png("res://shots/lotto_all.png")
+func s_board(w: World) -> void: ## KEY = square (-1 for all nine), which mission
+	await street(w); G.s.goals = ["clockout", "foodshop", "eat", "wheels", "study1"]; var T := Tales.all(); T["nettles"] = {s = "won", end = "won", heard = true, way = ["a", "b", "c", "d", "won"]}; T["round"] = {s = "b", end = "", heard = true, got = [], cool = 0.0, way = ["a", "b"], base = 0}; T["donkeys"] = {s = "", heard = true}; G.s.track = "@round"
+	var k := OS.get_environment("KEY").split(","); MissionBoard.open(); await get_tree().process_frame
+	for q in UI.get_children(): _board(q, k)
+	for i in 50: await get_tree().process_frame
+func _board(n: Node, k: PackedStringArray) -> void:
+	if n is MissionBoard: n.cat = int(k[0]); n.on = int(k[1]) if k.size() > 1 else 0
+	for c in n.get_children(): _board(c, k)

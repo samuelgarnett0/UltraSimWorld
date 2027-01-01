@@ -23,14 +23,14 @@ func build() -> void:
 	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); herds = Herds.new(); add_child(herds); herds.setup(self); clatter = Clatter.new(self); add_child(clatter); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
 
-var throng: Throng; var mishaps: Mishaps
+var throng: Throng; var mishaps: Mishaps; var outwork: Outwork
 func populate(step := Callable()) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 77; var n: int = [15, 27, 40][G.settings.quality]
 	var who := _about(r)
 	for i in n:
 		var id: String = who[i] if i < who.size() and i % 4 != 3 else ""; var p := Ped.make(self, Look.fresh(r) if id == "" else CastLooks.of(id)); p.cast = id; add_child(p); peds.append(p); p.reset(); p.global_position = Vector3(0, -50, 0); if i % 5 == 1 or i % 5 == 4: p.lead = peds[i - 1] # two in every five have somebody with them
 		if step.is_valid(): step.call(float(i) / n); await get_tree().process_frame
-	throng = Throng.new(); add_child(throng); throng.setup(self); mishaps = Mishaps.new(); add_child(mishaps); mishaps.setup(self)
+	throng = Throng.new(); add_child(throng); throng.setup(self); mishaps = Mishaps.new(); add_child(mishaps); mishaps.setup(self); outwork = Outwork.new(); add_child(outwork); outwork.setup(self)
 	life.staff(r)
 	for i in 5:
 		var l := Look.random(r); l.top = 26; l.top_col = 1; l.top_col2 = 1; l.top_pat = [0, 1.0, "ffffff"]; l.leg_pat = [0, 1.0, "ffffff"]; l.legs = 4; l.legs_col = 1; l.shoes = 2; l.shoes_col = 1; l.hat = 7; l.beard = 0; l.glasses = 0; var p := Ped.make(self, l, true); add_child(p); cops.append(p); p.reset(); p.state = "off"; p.visible = false; p.global_position = Vector3(0, -50, 0)
@@ -104,6 +104,7 @@ func _sim(frame: float) -> void:
 	_still = false
 	var left := minf(frame, .1 * Engine.time_scale); var n := maxi(1, ceili(left / .034)); var dt := left / n; sk = dt / maxf(frame, .0001)
 	if slow > 0: slow -= left; dt *= .3; sk *= .3
+	if hold_t > 0.0: hold_t -= left; dt *= .08; sk *= .08
 	t += dt * n; UI.pad.mode = "car" if player.car else ("bike" if rides.on else "foot")
 	if UI.pad.tap_at != Vector2.INF: var tp := UI.pad.tap_at; UI.pad.tap_at = Vector2.INF; aim.tap(tp, UI.pad.size)
 	aim.tick()
@@ -113,7 +114,7 @@ func _sim(frame: float) -> void:
 		if player.car: _drive(dt)
 		else: player.tick(dt, aim.steer(dt, UI.pad.move), cam_yaw)
 		z = _took("player", z)
-		if mishaps and not inside: mishaps.tick(dt)
+		if mishaps and not inside: mishaps.tick(dt); outwork.tick(dt)
 		if throng: throng.tick(dt); z = _took("throng", z)
 		if not inside: _crowd(dt); z = _took("crowd", z); _traffic(dt); z = _took("traffic", z); _police(dt); _hazards(dt); z = _took("police", z)
 		if not reports.is_empty(): _reports(dt)
@@ -121,7 +122,7 @@ func _sim(frame: float) -> void:
 		if inside: hunt.indoors(dt)
 		if inside and not blocked() and inside.at_door(player.position - IN, player.velocity) and UI.pad.move.length() > .3: acts.run("exit", null)
 		if blocked(): break
-	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07 if UI.pad.move != Vector2.ZERO or player.car or inside else .10; var y := Time.get_ticks_usec(); _context(); y = _took("context", y); Haul.tick(self); _took("haul", y)
+	sk = 1.0; ctx_t -= left; if ctx_t <= 0.0: ctx_t = .07 if UI.pad.move != Vector2.ZERO or player.car or inside else .10; var y := Time.get_ticks_usec(); _context(); y = _took("context", y); Haul.tick(self); Nosy.tick(self); Groceries.tick(self); _took("haul", y)
 	_buttons()
 func _process(dt: float) -> void:
 	if not live: return
@@ -325,7 +326,7 @@ func dn_night() -> float: return 1.0 if G.is_night() else 0.0
 func refresh_car() -> void: # the car you own waits near home
 	if my_car: my_car.queue_free(); my_car = null
 	if G.s.car.is_empty(): return
-	my_car = Car.make(G.s.car.type, G.s.car.col); my_car.owned = true; Dealers.tune(my_car, G.s.car.get("faults", [])); my_car.town = town; add_child(my_car); var hp: Vector3 = town.buildings[G.s.home].door if G.s.home >= 0 else town.places.flat.pos
+	my_car = Car.make(G.s.car.type, G.s.car.col); my_car.owned = true; Dealers.tune(my_car, G.s.car.get("faults", [])); Motors.fitted(my_car, G.s.car.get("tune", [])); my_car.town = town; add_child(my_car); var hp: Vector3 = town.buildings[G.s.home].door if G.s.home >= 0 else town.places.flat.pos
 	var o: Vector3 = town.buildings[G.s.home].out if G.s.home >= 0 else town.places.flat.out; var p := hp + o * 6.0
 	for i in 14:
 		if Town.on_road(p.x, p.z): break
@@ -438,6 +439,7 @@ func nearest_foe(r: float, aim: bool, hostile := false) -> Ped:
 		if s < bs: bs = s; b = q
 	return b
 func on_hit(q: Ped, sharp: bool) -> void:
+	if q.has_meta("spar"): UI.pad.target_hp = q.hp / 60.0; UI.pad.target_name = "SPARRING"; return # nobody minds
 	var fair := not q.cop and row.mine(q) and not sharp
 	UI.pad.target_hp = q.hp / (60.0 if not q.cop else 95.0); UI.pad.target_name = "OFFICER" if q.cop else ("SOMEBODY'S NAN" if q.look.hair_col == 10 else "WEYMOUTH LOCAL"); npc_scan = 150
 	if q.state == "dead": crime("Murder", 6.0, 40); G.s.stats.fights += 1; panic(q.global_position, 30)
@@ -544,6 +546,12 @@ func bark(who: Node3D, l: String, t := 1.9) -> void: # a line over somebody's he
 	if _bark and is_instance_valid(_bark): _bark.queue_free()
 	var b := Label3D.new(); _bark = b; b.text = l; b.font = UI.F_BODY; b.font_size = 52; b.pixel_size = .0030; b.outline_size = 22; b.modulate = Color.WHITE; b.outline_modulate = Color(.03, .05, .09, .95); b.billboard = BaseMaterial3D.BILLBOARD_ENABLED; b.no_depth_test = true; b.width = 620; b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; b.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	who.add_child(b); b.position = Vector3(0, 2.02, 0); b.scale = Vector3.ONE * .3; var tw := b.create_tween(); tw.tween_property(b, "scale", Vector3.ONE, .14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT); tw.tween_interval(t); tw.tween_property(b, "modulate:a", 0.0, .25); tw.parallel().tween_property(b, "outline_modulate:a", 0.0, .25); tw.tween_callback(b.queue_free)
+var turn := -9.0; var hold_t := 0.0 ## when somebody last had a go at him; how long the blow is held for
+func stop_(s: float) -> void: hold_t = maxf(hold_t, s)
+func tracer(a: Vector3, b: Vector3) -> void:
+	var m := MeshInstance3D.new(); var x := BoxMesh.new(); x.size = Vector3(.018, .018, a.distance_to(b)); m.mesh = x; var mt := StandardMaterial3D.new(); mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mt.albedo_color = Color(1, .93, .62, .85); mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.material_override = mt; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m); m.global_position = (a + b) * .5; if a.distance_to(b) > .2: m.look_at(b, Vector3.UP if absf((b - a).normalized().y) < .98 else Vector3.RIGHT)
+	var tw := m.create_tween(); tw.tween_property(mt, "albedo_color:a", 0.0, .09); tw.tween_callback(m.queue_free)
 func smack(p: Vector3, big: bool) -> void:
 	var l := Label3D.new(); l.text = ["WHACK", "THUD", "CRACK", "OOF", "SMACK"].pick_random() if not big else ["KA-BOSH", "NIGHT NIGHT", "GOOD NIGHT, IRENE"].pick_random(); l.font = UI.F_TITLE; l.font_size = 90; l.pixel_size = .0042 if not big else .0062; l.outline_size = 28; l.modulate = UI.ACID if not big else UI.CORAL; l.outline_modulate = UI.INK; l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.no_depth_test = true; add_child(l); l.global_position = p + Vector3(randf_range(-.3, .3), .35, 0); var tw := l.create_tween(); l.scale = Vector3.ONE * .4; tw.tween_property(l, "scale", Vector3.ONE, .08); tw.tween_property(l, "position:y", l.position.y + .5, .35); tw.tween_callback(l.queue_free)
 
@@ -711,7 +719,7 @@ func _context() -> void:
 		if aim.on: o = aim.options() + o
 		if in_key == "home" and in_home != -1 and burgle.is_empty() and o.is_empty(): o.append(["DECORATE", "decorate", null, UI.TEAL])
 	else:
-		o.append_array(_l(tales.ctx(pp))); o.append_array(_l(camp.ctx(pp))); o.append_array(_l(boot.ctx(pp))); o.append_array(_l(dates.ctx(pp))); o.append_array(_l(row.ctx(pp)))
+		o.append_array(_l(tales.ctx(pp))); o.append_array(_l(outwork.ctx(pp))); o.append_array(_l(camp.ctx(pp))); o.append_array(_l(boot.ctx(pp))); o.append_array(_l(dates.ctx(pp))); o.append_array(_l(row.ctx(pp)))
 		if fixer.near(pp): o.append(["THE MAN WITH THE VAN", "fixer", null, UI.TEAL, "Phones, cheap"])
 		if cabs.can_board(pp): o.append(["GET IN", "cabin", null, UI.ACID, "To " + str(cabs.stops[1].nm)])
 		if rail.near(pp) > 0: o.append(["GET A TRAIN", "railgo", rail.near(pp), UI.ACID, "Tickets from " + G.gbp(3.2)])

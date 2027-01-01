@@ -24,6 +24,7 @@ static func options(w: World, q: Node3D) -> Array:
 	elif i.held: o.append(["UNLOCK IT", "car", q, UI.ACID, "You have the key"])
 	elif i.fob: pass
 	else: o.append(["HOT-WIRE IT", "car", q, UI.CORAL, "Steering lock on" if i.lock else "No alarm that you can see"])
+	if i.mine: o.append(["UNDER THE BONNET", "bonnet", q, UI.ACID, "Service it or fit something"])
 	if i.mine: o.append(["OPEN THE BOOT", "bootown", q, UI.PAPER])
 	if i.mine and not G.s.get("garage", []).is_empty(): o.append(["SWAP CAR", "swapcar", q, UI.PAPER, "%d in the lock-up" % G.s.garage.size()])
 	if i.mine: return o
@@ -74,7 +75,7 @@ static func mot_left() -> int: return 0 if G.s.car.is_empty() else int(G.s.car.g
 static var cough := 0.0; static var watch := 0.0
 ## Every frame at the wheel: burn some, wear some. False when it has nothing left to give
 static func run_(w: World, c: Car, dt: float) -> bool:
-	var m := absf(c.speed) * dt; var f := fuel(w, c); var was := f; f -= (m * (1.0 + .5 * smoothstep(12.0, 24.0, absf(c.speed))) + dt * .25) / (TANK if juice(c) != "electric" else TANK * .72) * Perk.w("dr_eco", .8) * float(LITRES.get(c.type, 50)) / 50.0; put_fuel(w, c, f)
+	var m := absf(c.speed) * dt; var f := fuel(w, c); var was := f; f -= (m * (1.0 + .5 * smoothstep(12.0, 24.0, absf(c.speed))) + dt * .25) / (TANK if juice(c) != "electric" else TANK * .72) * Perk.w("dr_eco", .8) * Perk.fx("petrol") * float(LITRES.get(c.type, 50)) / 50.0; put_fuel(w, c, f)
 	if was > .15 and f <= .15: UI.pad.tip("Low on charge. %s is nearest" % near_name(w, true) if juice(c) == "electric" else "Low on %s. %s is nearest" % [juice(c), near_name(w)], 7.0); Au.play("beep", .8, -8)
 	var bad := wrong(w, c)
 	if bad != 0.0:
@@ -87,7 +88,7 @@ static func run_(w: World, c: Car, dt: float) -> bool:
 		if was > 0.0: Au.play("hiss", .6, -4); UI.toast({petrol = "It coughs twice and that's the last of the petrol.", diesel = "It shudders to a stop. Not a drop of diesel left.", electric = "Nought percent. It rolls to a stop without a sound."}[juice(c)], UI.CORAL)
 		return false
 	if not mine(w, c): return true
-	var k0 := cond(w, c); G.s.car.m = float(G.s.car.get("m", 0.0)) + m * (1.6 if absf(c.speed) > 20.0 else 1.0) * Perk.w("re_car", .75); var k := cond(w, c)
+	var k0 := cond(w, c); G.s.car.m = float(G.s.car.get("m", 0.0)) + m * (1.6 if absf(c.speed) > 20.0 else 1.0) * Perk.w("re_car", .75) * Perk.fx("wear", "car"); var k := cond(w, c)
 	if k0 > .3 and k <= .3: UI.pad.tip("There's an orange light on. It wants a service at Kingfisher Motors", 7.0)
 	if k <= 0.0 and k0 > 0.0: G.s.car.broke = true; Au.play("crash", .6, -10); Au.play("hiss", .5, -2)
 	if G.s.car.get("broke", false): return false
@@ -218,3 +219,23 @@ static func chop(w: World) -> void:
 		if randf() < .3 + G.lvl("charisma") * .012: p = snappedf(p * 1.2, 5); G.add_xp("charisma", 25)
 		else: await UI.talk("LENNY", ["Then sell it to somebody who gives receipts. %s." % G.gbp(p)], {col = UI.BLUE, look = CastLooks.of("lenny")})
 	G.s.flags.chop = int(G.s.day); w.leave_car(); w.parked.erase(c); w.cars.erase(c); c.queue_free(); G.earn(p, true); G.add_xp("dealing", 30); G.add_xp("driving", 15); UI.toast("%s in your hand, and no car" % G.gbp(p), UI.TEAL)
+# ---- doing it himself
+const PARTS := { # name, price, mechanics level, the game, which number of the car's it changes, by how much, what it says
+	pads = ["Fast road pads", 90, 5, "wheel", 7, 1.06, "Stops like it means it"], tyres = ["Sticky tyres", 260, 8, "wheel", 7, 1.10, "Holds on in corners"], filter = ["Cone filter", 75, 5, "torque", 6, 1.06, "Mostly a noise. Partly faster"],
+	exhaust = ["Big exhaust", 320, 14, "torque", 6, 1.10, "The whole street knows you're home"], map_ = ["Engine tune", 450, 18, "debug", 5, 1.08, "A laptop, a cable, and some nerve"], drop = ["Lowered springs", 380, 30, "wheel", 7, 1.10, "You'll feel every drain in Dorset"], turbo = ["Turbo", 1400, 45, "torque", 6, 1.28, "It wasn't built for this. Neither were you"]}
+static func fitted(c: Car, l: Array) -> void: ## what he's bolted on, in the way it drives
+	for k in l: if PARTS.has(k): c.spec[PARTS[k][4]] *= 1.0 + (float(PARTS[k][5]) - 1.0) * Perk.fx("tune")
+static func bonnet(w: World) -> void:
+	while not G.s.car.is_empty():
+		var on: Array = G.s.car.get("tune", []); var lv := G.lvl("mechanics"); var less := Perk.fx("buy", "parts"); var k := clampf(1.0 - float(G.s.car.get("m", 0.0)) / SERVICE, 0.0, 1.0)
+		var it := [{t = "SERVICE IT YOURSELF", sub = "Oil, filters, an hour and a half. The workshop wants £120", right = G.gbp(34.0 * less), bar = k}]; var ks := PARTS.keys()
+		for q in ks: var p: Array = PARTS[q]; it.append({t = (p[0] as String).to_upper(), sub = p[6], right = "FITTED" if q in on else (G.gbp(p[1] * less) if lv >= p[2] else "MECHANICS %d" % p[2]), off = q in on or lv < p[2], tick = q in on})
+		var i := await UI.menu("Under the bonnet", it, {hue = Color("e07a3c"), w = .64, sub = "Your own car, your own knuckles. Mechanics %d." % lv}); if i < 0: return
+		if G.s.needs.energy < 10: UI.toast("Too tired to be holding a spanner.", UI.CORAL); return
+		var cost: float = (34.0 if i == 0 else float(PARTS[ks[i - 1]][1])) * less; if not G.pay(snappedf(cost, .5)): continue
+		var g: String = "torque" if i == 0 else PARTS[ks[i - 1]][3]; w.player.h.play("use"); var sc := await Mini.play(g, {title = "Your own car", who = "car" if g == "wheel" else "", level = clampi(0 if i == 0 else int(PARTS[ks[i - 1]][2]) / 12, 0, 4), slack = Job.knack("mechanics")})
+		await UI.pass_time("Under the bonnet", 90, {energy = -7.0, hygiene = -14.0}); w.player.h.play("idle"); Au.play("spanner"); G.add_xp("mechanics", 50 + 90 * sc + (0 if i == 0 else float(PARTS[ks[i - 1]][1]) * .12)); G.s.stats.wrench = int(G.s.stats.get("wrench", 0)) + 1
+		if i == 0: G.s.car.m = lerpf(float(G.s.car.get("m", 0.0)) * .5, 0.0, clampf(sc * 1.2, 0, 1)); G.s.car.erase("broke"); UI.toast("Purrs." if sc > .5 else "Better. There's one screw left over.", UI.TEAL); continue
+		if sc < .35: UI.toast("It won't go on. You'll need another go, and another gasket.", UI.CORAL); G.earn(snappedf(cost * .7, .5)); continue
+		on.append(ks[i - 1]); G.s.car.tune = on; if w.my_car: fitted(w.my_car, [ks[i - 1]])
+		await UI.splash("Fitted", PARTS[ks[i - 1]][6], Color("e07a3c"), 1.6)

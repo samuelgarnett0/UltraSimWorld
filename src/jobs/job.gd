@@ -4,6 +4,8 @@ extends Booth
 ## `await Job.shift(kind, opts)` gives 0..1, the same as Mini. This is the stage, the clock, the picking up and putting down; each job is its own small class.
 signal over(score: float)
 const J := { # title, how it's done, how long he's got
+	pads = ["On the pads", "Hit the lit pad. Swipe down when the blue stick comes round", 60], range = ["The range", "Tap a target to shoot it. Not the lady with the cake", 70],
+	weeds = ["Weeding", "Press a weed and pull it up. Leave the flowers where they are", 55], mow = ["The lawn", "Drag the mower over all of it. Go round anything with a face", 64], dig = ["Out of the ground", "Rub the earth away. Go slowly once you can see something", 60], torque = ["Head bolts", "Hold to tighten the lit one. Let go in the green", 60],
 	till = ["On the tills", "Drag everything over the glass and into the bags. Anything marked 18 wants ID first", 48], shelf = ["Filling up", "Find the gap each one goes in before the doors open", 42], desk = ["The paperwork", "Read the rule, read the page, stamp it", 60],
 	fryer = ["Six pans at once", "Drop it in the oil, lift it out golden, put it on the right order", 62], bed = ["Beds and corridors", "Slide your thumb to steer. Don't hit anybody who isn't already in a bed", 45], triage = ["The waiting room", "Red now, amber soon, green can wait", 50],
 	theatre = ["Steady hands", "Wipe it clean, lift out the splinters slowly, then close him up", 70], debug = ["Read the code", "One line in each is wrong. Tap it", 62], pipes = ["The whole system", "Turn the pieces until every machine is lit", 70], filing = ["The filing room", "Drag each one to the right drawer", 45], evidence = ["In front of the judge", "He's lying about something. Put your finger on the thing that proves it", 90],
@@ -55,13 +57,19 @@ static func make_(k: String) -> Job:
 		"grade": return Office.Grade.new()
 		"post": return Office.Post.new()
 		"score": return Office.Score.new()
+		"pads": return Training.Pads.new()
+		"range": return Training.Targets.new()
+		"weeds": return Outdoors.Weeds.new()
+		"mow": return Outdoors.Mow.new()
+		"dig": return Outdoors.Dig.new()
+		"torque": return Outdoors.Torque.new()
 	return null
 static func shift(k: String, op := {}) -> float:
 	var b := make_(k); b.kind = k; b.o = op; b.w = G.world
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw; var im := UI.get_viewport().get_texture().get_image(); if im and im.get_width() > 8: Store.last = Store.soft(im)
 	UI._open(b); b.setup(); var r: float = await b.over; b.gone = true; b.leave(); UI._close(b); return clampf(r, 0.0, 1.0)
-static func knack(k: String) -> float: return minf(.35, G.lvl(k) * .005) ## the better he is at it, the longer he has
+static func knack(k: String) -> float: return minf(.35, G.lvl(k) * .005 + Perk.plus("room", k)) ## the better he is at it, the longer he has
 const ALSO := {"scrub:car" = "Car wash", "scrub:fence" = "Painting a fence", "scrub:gym" = "Wiping down the machines", "routes:cars" = "The overflow car park", "klass:exam" = "No talking", "stack:stock" = "The stockroom"}
 func info() -> Array: return [str(o.get("title", ALSO.get("%s:%s" % [kind, o.get("who", "")], J[kind][0]))).to_upper(), 0.0, 0, str(o.get("sub", ""))]
 func buttons() -> void:

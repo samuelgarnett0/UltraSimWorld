@@ -72,6 +72,12 @@ func _do(act: String, d) -> void:
 		"fixer": await w.fixer.talk()
 		"date": await w.dates.meet()
 		"tale": await w.tales.act(d)
+		"outwork": await w.outwork.work(d)
+		"dig": await w.outwork.dig(d)
+		"drill": await w.outwork.drill(d)
+		"swim": await w.outwork.swim()
+		"museum": await Outwork.museum(w)
+		"bonnet": await Motors.bonnet(w)
 		"datebye": await w.dates.bye_line(d)
 		"statement": await w.row.statement()
 		"payoff": await w.row.payoff(d)
@@ -202,7 +208,7 @@ static func use_up(k: String) -> bool:
 
 func swap() -> void:
 	var o := [""]
-	for g in ["bat", "crowbar", "knife", "pistol"]: if G.s.inv.has(g) and G.lvl("weapons") >= DB.GEAR[g][3]: o.append(g)
+	for g in ["bat", "crowbar", "knife", "pistol"]: if G.s.inv.has(g) and G.lvl("guns" if g == "pistol" else "weapons") >= DB.GEAR[g][3]: o.append(g)
 	G.s.weapon = o[(o.find(G.s.weapon) + 1) % o.size()]; w.player.arm(); Au.play("clank", 1.2, -4); UI.toast(DB.GEAR[G.s.weapon][0] if G.s.weapon != "" else "Fists")
 
 # ---------------------------------------------------------------- work
@@ -243,13 +249,13 @@ func work(id: String) -> void:
 	Outfit.put("work"); var stale := Outfit.smelly(); var wet := Outfit.damp("work") and Outfit.on() == "work"; await UI.splash(Career.title(), c.name, Color(DB.SKILLS[c.skill][2]), 1.2)
 	var sc := await Career.task(); if int(j.get("off", -1)) == int(G.s.day): j.erase("off"); j.left = int(j.get("left", 0)) + 1
 	var ev := await Career.trouble(EVENTS)
-	var hrs: float = maxf(1.5, Career.hours() - late); var pay := snappedf(maxf(1.5, c.hours - late) * Career.rate() * (.85 + sc * .35) * Feats.with("shift", 1.1) * _shift_perk(id), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
+	var hrs: float = maxf(1.5, Career.hours() - late); var pay := snappedf(maxf(1.5, c.hours - late) * Career.rate() * (.85 + sc * .35) * Feats.with("shift", 1.1) * _shift_perk(id) * Perk.fx("pay", c.skill), .01); var perf := 6.0 + sc * 16.0 - (0.0 if late < .4 or G.s.friends.priya[0] >= 2 else 7.0) + ev
 	var hd := Groom.scruff(G.s.hair) # turning up looking like that
 	if hd > .45: perf -= 5.0; UI.toast("Your boss has a look at your hair and writes something down.", UI.CORAL)
 	elif Groom.neat(G.s.hair): perf += 2.0
 	if stale: perf -= 5.0; UI.toast("Somebody opens a window near you. It's your clothes.", UI.CORAL)
 	elif wet: perf -= 2.0; UI.toast("Your uniform is still wet. You squeak when you move.", UI.CORAL)
-	await UI.pass_time("%s: the shift" % c.name, hrs * 60, {energy = -7.0 * (Perk.w("me_calm", .7) if id == "health" else (Perk.w("rt_feet", .7) if id == "retail" else 1.0)) * (.5 if Career.spec("ease") else 1.0), fun = -4.5, social = 1.5})
+	await UI.pass_time("%s: the shift" % c.name, hrs * 60, {energy = -7.0 * (Perk.w("me_calm", .7) if id == "health" else (Perk.w("rt_feet", .7) if id == "retail" else 1.0)) * (.5 if Career.spec("ease") else 1.0) * Perk.fx("tire", c.skill), fun = -4.5, social = 1.5})
 	G.earn(pay, false, true); j.worked = G.s.day; j.missed = 0; j.perf = clampf(j.perf + (perf * (Perk.w("rt_boss", 1.25) if id == "retail" and perf > 0.0 else 1.0) * (1.35 if perf > 0.0 and Career.spec("perf") else 1.0)), 0, 100); G.s.stats.shifts += 1; G.add_xp(c.skill, (45 + sc * 75 + j.rank * 25) * (1.33 if Career.spec("xp") else 1.0)); j.n = int(j.get("n", 0)) + 1; if j.n % 6 == 0: j.left = mini(5, int(j.get("left", 3)) + 1)
 	G.add_xp("charisma", 8)
 	var slip := [["Hours worked", "%.1f" % hrs], ["Pay (into bank)", pay], ["Quality", "%d%%" % int(sc * 100)], ["Boss's opinion", "%d%%" % int(j.perf)]]; var ex := Career.extra(sc); if not ex.is_empty(): slip.append(ex)
@@ -477,7 +483,7 @@ func deal(q: Ped) -> void:
 	var k: String = ks[i]; var n := mini(G.s.stash[k], 1 + randi() % 3)
 	if q.under: await UI.splash("Undercover", "\"You're nicked, sunshine.\"", Color("3f7bff"), 1.4); G.commit("Supplying controlled drugs", 3.0); q.state = "flee"; return
 	G.s.stash[k] -= n; G.earn(snappedf(_sell(k) * n * randf_range(.9, 1.15), 1), true); G.s.stats.deals += 1; G.add_xp("dealing", (16 + DB.DRUGS[k][2] * .35) * n); G.add_xp("charisma", 5); w.crime("Supplying controlled drugs", 1.4, 12.0 * Perk.w("de_seat", .75))
-func _sell(k: String) -> float: return snappedf(DB.DRUGS[k][2] * (1.0 + G.lvl("dealing") * .006) * Feats.with("dealer", 1.1) * Perk.w("de_price", 1.08), 1)
+func _sell(k: String) -> float: return snappedf(DB.DRUGS[k][2] * (1.0 + G.lvl("dealing") * .006) * Feats.with("dealer", 1.1) * Perk.w("de_price", 1.08) * Perk.fx("sell", "drug"), 1)
 func supplier() -> void:
 	while true:
 		var ks := DB.DRUGS.keys(); var it := []; var cut := (.92 if G.s.friends.dazza[0] >= 2 else 1.0) * (.85 if G.lvl("dealing") >= 50 else 1.0) * Perk.w("de_bulk", .92); var fr: int = G.s.friends.dazza[0]

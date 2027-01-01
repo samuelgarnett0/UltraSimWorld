@@ -31,6 +31,7 @@ static func face(who: String) -> Dictionary: ## x:Name:sex:number is somebody wh
 	while int(l.sex) != int(p[2]): l = Look.random(r)
 	return l
 func spot_of(k: String) -> Dictionary: ## a place, or the first shop of that sort
+	if k == "pier": k = "casino" # the boards outside it
 	if w.town.places.has(k): return w.town.places[k]
 	var n := 1; if k.right(1).is_valid_int(): n = int(k.right(1)); k = k.left(-1) # the second one of them
 	for q in w.town.shops: if q.k == k: n -= 1; if n == 0: return q
@@ -48,8 +49,10 @@ static func goal(i: String) -> Array:
 		var st := step_of(i); tx = str(st.get("g", "")); var h: Array = hours(st)
 		if cooling(i): tx = str(st.get("cold", "Let things calm down for an hour."))
 		elif not about(st): tx += " (%s to %s)" % [_oclock(h[0]), _oclock(h[1])]
+		if st.k == "count": tx += " %d of %d." % [_done_(i, st), int(st.n_)]
 		if st.k in ["find", "drop"]: tx += " %d of %d." % [(of(i).got as Array).size(), int(st.get("n_", 0)) if st.k == "find" else (st.to as Array).size()]
 	return ["@" + i, "TALE", str(y.t), tx, "", 0, ""]
+static func _done_(i: String, st: Dictionary) -> int: return clampi(int(G.s.stats.get(st.stat, 0)) - int(of(i).get("base", 0)), 0, int(st.n_))
 static func _oclock(h: float) -> String: return "%02d:%02d" % [int(h) % 24, int(fmod(h, 1.0) * 60.0)]
 static func tracked() -> String: var k := str(G.s.track); return k.substr(1) if k.begins_with("@") else ""
 static func track(i: String) -> void:
@@ -60,7 +63,7 @@ func where(i: String) -> Vector3:
 	if i == "" or over_(i) or not Yarns.Y.has(i): return Vector3.INF
 	if not on(i): return _pos(str(Yarns.Y[i].at))
 	var st := step_of(i)
-	if st.is_empty() or st.k in ["wait", "end"] or cooling(i): return Vector3.INF
+	if st.is_empty() or st.k in ["wait", "end", "count"] or cooling(i): return Vector3.INF
 	if _live == key(i):
 		if st.k == "tail" and run_.has("q") and is_instance_valid(run_.q) and run_.get("go", false): return run_.q.global_position
 		if beast: return beast.global_position
@@ -80,6 +83,7 @@ func go(i: String, to: String) -> void:
 	if to == "" or not Yarns.Y[i].steps.has(to): return
 	var q := of(i); q.s = to; q.got = []; q.cool = 0.0; q.way.append(to); _clear(); _tidy(); var st := step_of(i)
 	if st.k == "wait": q.cool = 0.0; q.at = Dates.now() + float(st.get("mins", 60)) if not st.has("until") else _next(float(st.until), int(st.get("days", 0)))
+	if st.k == "count": q.base = int(G.s.stats.get(st.stat, 0))
 	if st.has("told"): UI.toast(st.told, UI.TEAL)
 	if st.k == "end": await _end(i, st)
 	else: G.s.flags.gps = "goal" if tracked() == i else G.s.flags.get("gps", "goal"); UI.pad.peek("goal", 9.0)
@@ -107,6 +111,10 @@ static func fx(f: Dictionary) -> void:
 	for k in f.get("needs", {}): G.s.needs[k] = clampf(float(G.s.needs.get(k, 50.0)) + f.needs[k], 0.0, 100.0)
 	if f.has("bad"): G.world.crime(f.bad[0], f.bad[1])
 	if f.has("flag"): G.s.flags[f.flag] = true
+	for k in f.get("inv", []): G.s.inv[k] = 1 if not G.s.inv.has(k) else G.s.inv[k]
+	if f.has("round"): Outwork.start(f.round)
+	if f.has("found"): Outwork.keep(f.found)
+	if f.has("given") and not f.given in G.s.get("given", []): G.s.given = G.s.get("given", []) + [f.given]
 static func can(n: Dictionary) -> bool:
 	for k in n: if not (G.can_pay(n[k]) if k == "cash" else G.lvl(k) >= int(n[k])): return false
 	return true
@@ -230,10 +238,11 @@ func tick(dt: float) -> void:
 	for i in going(): # something has been going on without him
 		var st := step_of(i); if st.k == "wait" and Dates.now() >= float(of(i).get("at", 0.0)): Au.play("beep"); if st.has("m"): UI.toast(st.m, UI.TEAL)
 		if st.k == "wait" and Dates.now() >= float(of(i).get("at", 0.0)): go(i, st.n); return
+		if st.k == "count" and _done_(i, st) >= int(st.n_): Au.play("good"); fx(st.get("fx", {})); go(i, st.n); return
 	var best := ""; var bd := INF; _tidy(); var want_ := []
 	for i in Yarns.Y: # everybody who wants a word is there at the same time. Of the parts that are played, the closest
 		if not (on(i) or ready(i)): continue
-		var st: Dictionary = step_of(i) if on(i) else Yarns.Y[i].steps.a; if st.k in ["wait", "end"] or not about(st) or cooling(i): continue
+		var st: Dictionary = step_of(i) if on(i) else Yarns.Y[i].steps.a; if st.k in ["wait", "end", "count"] or not about(st) or cooling(i): continue
 		var p := where(i); if p == Vector3.INF: continue
 		var d := p.distance_to(me); if d > REACH + (float(st.get("r", 40)) if st.k == "find" else 0.0) and not (st.k == "tail" and _live == key(i)): continue
 		if st.k == "see":
@@ -272,13 +281,16 @@ func _stage(i: String) -> void:
 		"find":
 			var r := RandomNumberGenerator.new(); r.seed = hash([i, of(i).s]); var c := _pos(st.at); var got := 0; var tries := 0
 			while got < int(st.n_) and tries < 1600:
-				tries += 1; var b: Town.Walk = w.town.blocks[r.randi() % w.town.blocks.size()]; var p := b.at(r.randf() * b.total, r.randf_range(-.3, .3)); if p.distance_to(c) > float(st.get("r", 40)) or bits.any(func(q): return q.p.distance_to(p) < (11.0 if tries < 700 else 5.0)): continue
+				tries += 1; var b: Town.Walk = w.town.blocks[r.randi() % w.town.blocks.size()]; var p := b.at(r.randf() * b.total, r.randf_range(-.3, .3)); if tries > 1000: p = c + Vector3(r.randf_range(5.0, 30.0), 0, 0).rotated(Vector3.UP, r.randf() * TAU) # open ground, where there's no pavement
+				if p.distance_to(c) > float(st.get("r", 40)) or bits.any(func(q): return q.p.distance_to(p) < (11.0 if tries < 700 else 5.0)): continue
 				p.y = Town.height(p.x, p.z); if not _free(p): continue
 				var m := _bit(str(st.get("prop", "paper"))); add_child(m); m.global_position = p + Vector3(0, .03, 0); m.rotation.y = r.randf() * TAU; m.visible = not got in of(i).got; bits.append({n = got, p = p, m = m}); got += 1
 		"tail": _tail_on(i, st)
 		"sneak": _watch_on(i, st)
 		"fight":
-			for n in int(st.n_): var x := by(st.at, n); var q := _spawn("x:Lad:0:%d" % (int(st.get("seed", 40)) + n), x.origin, -x.basis.z, ["foldarms", "idle2", "smoke"][n % 3]); q.nerve = 1.0; q.hp = float(st.get("hp", 45)); foes.append(q)
+			for n in int(st.n_):
+				var x := by(st.at, n); var q := _spawn("x:Lad:0:%d" % (int(st.get("seed", 40)) + n), x.origin, -x.basis.z, ["foldarms", "idle2", "smoke"][n % 3]); q.nerve = 1.0; q.hp = float(st.get("hp", 45)); foes.append(q)
+				if st.get("spar", false): q.set_meta("spar", true); q.power = 3.5
 		"dash": if not of(i).has("t0") or of(i).t0 != of(i).s: of(i).t0 = of(i).s; of(i).left = float(st.secs)
 		"coax":
 			beast = Beast.make(st.animal, st.get("coat", "")); add_child(beast); _seat_beast(i, st)
@@ -415,13 +427,17 @@ func _brawl(i: String, st: Dictionary, _dt: float, me: Vector3) -> void:
 	foes = foes.filter(func(q): return is_instance_valid(q)); if foes.is_empty(): _clear(); return
 	if not run_.get("go", false):
 		if foes.any(func(q): return q.global_position.distance_to(me) < 4.6 or q.state in ["fight", "down", "dead"]): run_.go = true; for q in foes: if q.state == "static": q.state = "fight"; q.cd = randf_range(.5, 1.6)
-		if run_.get("go", false): foes[0].bark(st.get("say", ["Wrong street, mate."]), 2.6); w.row.start(foes[0], "them")
+		if run_.get("go", false): foes[0].bark(st.get("say", ["Wrong street, mate."]), 2.6); (null if st.get("spar", false) else w.row.start(foes[0], "them"))
+		if run_.get("go", false) and st.has("arms"): run_.was = G.s.weapon; G.s.weapon = st.arms; w.player.arm()
 		return
+	if st.get("spar", false) and G.s.hp < 22.0: _unarm(); run_.go = false; G.s.hp = maxf(G.s.hp, 45.0); fail(i, "Whistle. Sit down, have some water, and go again."); return
 	if w.player.dead: run_.go = false; fail(i, ""); return
 	var up := foes.filter(func(q): return not q.state in ["down", "dead"]); meter = {t = "STILL STANDING", v = float(up.size()) / foes.size(), s = str(up.size()), bad = true}
-	if up.is_empty(): meter = {}; Au.play("good"); fx(st.get("fx", {})); go(i, st.n); return
+	if up.is_empty(): _unarm(); meter = {}; Au.play("good"); fx(st.get("fx", {})); go(i, st.n); return
 	if up.all(func(q): return q.state in ["off", "walk", "flee"] or q.global_position.distance_to(me) > 30.0): fail(i, "You left them to it.")
 
+func _unarm() -> void: ## hands back what he was lent
+	if run_.has("was"): G.s.weapon = run_.was; run_.erase("was"); w.player.arm()
 # ---- an animal that has had enough of people
 func _seat_beast(i: String, st: Dictionary) -> void:
 	var x := by(st.runs[mini((of(i).got as Array).size(), (st.runs as Array).size() - 1)]); beast.global_position = x.origin; beast.rotation.y = x.basis.get_euler().y; beast.pose({sit = 1.0, wag = .1, up = .2}); run_ = {off = false, fear = 0.0}

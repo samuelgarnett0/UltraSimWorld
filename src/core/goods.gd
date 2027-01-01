@@ -44,7 +44,7 @@ static func counter(w: World, title: String, rate: float, loan: bool, col: Color
 		if j == 2: got *= .7; pl.append([k, got, int(G.s.day) + 14]); G.s.pledged = pl; G.earn(got); UI.toast("Here's your ticket. Don't lose it.", UI.TEAL)
 		else: G.earn(got); G.add_xp("business", 6 + got * .06)
 static func _tidy(k: String) -> void: if int(G.s.loot.get(k, 0)) <= 0: G.s.loot.erase(k)
-static func worth(k: String, rate: float) -> float: return snappedf(float(DB.LOOT[k][1]) * int(G.s.loot[k]) * rate * Perk.w("bg_fence", 1.1) * (1.0 + G.lvl("charisma") * .002), 1.0)
+static func worth(k: String, rate: float) -> float: return snappedf(float(DB.LOOT[k][1]) * int(G.s.loot[k]) * rate * Perk.w("bg_fence", 1.1) * Perk.fx("sell", "loot") * (1.0 + G.lvl("charisma") * .002), 1.0)
 static func expire() -> void: ## tickets that have run out
 	var pl: Array = G.s.get("pledged", []); G.s.pledged = pl.filter(func(q): return int(q[2]) >= int(G.s.day))
 

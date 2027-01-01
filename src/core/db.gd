@@ -4,8 +4,8 @@ extends RefCounted
 
 const SKILLS := {
 	academics = ["Academics", "mind", "19d3c5"], tech = ["Tech", "mind", "3f9bff"], business = ["Business", "mind", "ffe11a"], law = ["Law", "mind", "c9a0ff"], charisma = ["Charisma", "mind", "ff9ecb"], medicine = ["Medicine", "mind", "7bffd0"], art = ["Art", "mind", "c25a82"], ball = ["Ball Knowledge", "mind", "6fae4b"], music = ["Instruments", "mind", "3f8fd0"], singing = ["Singing", "mind", "c2508a"], comedy = ["Comedy", "mind", "e0a030"], stage = ["Performance", "mind", "7f7ae0"], esports = ["eSports", "mind", "5b7dff"],
-	football = ["Football", "body", "3b8f6b"], cricket = ["Cricket", "body", "c9a227"], rugby = ["Rugby", "body", "b0533f"], golf = ["Golf", "body", "2f7a5a"], repair = ["Repair", "body", "d9a35c"], fitness = ["Fitness", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], fishing = ["Fishing", "body", "4fb3d9"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
-	brawling = ["Brawling", "street", "ff4f5e"], weapons = ["Weapons", "street", "ff2f6d"], pickpocket = ["Pickpocketing", "street", "ff7ab0"], burglary = ["Burglary", "street", "9a6bff"], dealing = ["Dealing", "street", "5fd35f"], holdups = ["Hold-ups", "street", "ff3b3b"], stealth = ["Stealth", "street", "7a86c8"]}
+	football = ["Football", "body", "3b8f6b"], cricket = ["Cricket", "body", "c9a227"], rugby = ["Rugby", "body", "b0533f"], golf = ["Golf", "body", "2f7a5a"], repair = ["Repair", "body", "d9a35c"], mechanics = ["Mechanics", "body", "e07a3c"], gardening = ["Gardening", "body", "6fbf5a"], archaeology = ["Archaeology", "body", "c8a878"], cycling = ["Cycling", "body", "58c7a0"], swimming = ["Swimming", "body", "49a8e0"], agility = ["Agility", "body", "b7d94c"], guns = ["Firearms", "street", "ff6a4d"], fitness = ["Running", "body", "8fe04a"], strength = ["Strength", "body", "ff8a3c"], cooking = ["Cooking", "body", "ffc04a"], fishing = ["Fishing", "body", "4fb3d9"], driving = ["Driving", "body", "a9b4ff"], retail = ["Retail", "body", "f7f1e3"], gambling = ["Gambling", "body", "ffd23f"],
+	brawling = ["Brawling", "street", "ff4f5e"], weapons = ["Melee Weapons", "street", "ff2f6d"], pickpocket = ["Pickpocketing", "street", "ff7ab0"], burglary = ["Burglary", "street", "9a6bff"], dealing = ["Dealing", "street", "5fd35f"], holdups = ["Hold-ups", "street", "ff3b3b"], stealth = ["Stealth", "street", "7a86c8"]}
 
 const UNLOCKS := {
 	academics = [[1, "Library study"], [5, "Resits exam entry"], [15, "A-level exams"], [30, "Degree exams"], [50, "Study sessions take 1h less"]],
@@ -34,7 +34,14 @@ const UNLOCKS := {
 	retail = [[1, "Cashier"], [8, "Supervisor"], [20, "Assistant manager"], [35, "Store manager"], [55, "Regional manager"]],
 	gambling = [[1, "Slots"], [5, "Roulette"], [10, "Blackjack"], [25, "High-roller stakes"]],
 	brawling = [[1, "Jab, cross, hook"], [5, "Kick finisher"], [15, "Showtime attack"], [30, "Perfect-dodge counters"]],
-	weapons = [[1, "Cricket bat"], [5, "Crowbar"], [12, "Knife"], [25, "Pistol"]],
+	weapons = [[1, "Cricket bat"], [5, "Crowbar"], [12, "Knife"], [25, "A heavier swing"]],
+	guns = [[1, "Lessons at the range"], [5, "Buy a pistol, from the wrong people"], [20, "Steadier hands"], [40, "You rarely miss"]],
+	mechanics = [[1, "Service your own bike and car"], [5, "New brake pads and tyres"], [12, "Freelance: other people's cars"], [18, "Engine tune"], [30, "Lowered suspension"], [45, "Turbo"]],
+	gardening = [[1, "Weeding and mowing for the neighbours"], [6, "Your own round, on your phone"], [12, "Hedges, and better money"], [20, "Fences and ponds"], [35, "Whole gardens, start to finish"]],
+	archaeology = [[1, "Ammonites on the beach"], [8, "Belemnites, teeth and bones"], [18, "Roman things"], [30, "Ichthyosaur pieces"], [45, "Once in a lifetime"]],
+	cycling = [[1, "Anything with two wheels"], [10, "Further before you puff"], [25, "Hills stop being a conversation"]],
+	swimming = [[1, "Out to the first buoy"], [10, "Out to the second"], [25, "Right round the bay"]],
+	agility = [[1, "Over a wall, eventually"], [10, "Over a wall, quickly"], [25, "Jumping costs you less"]],
 	pickpocket = [[1, "Loose change"], [8, "Wallets"], [18, "Phones"], [32, "Watches"], [50, "Jewellery"]],
 	burglary = [[1, "Terraces and flats"], [12, "Semis"], [25, "Harbour cottages"], [40, "Seafront townhouses"], [60, "Villas"]],
 	dealing = [[1, "Green"], [15, "Pills"], [35, "Powder"], [50, "Bulk supplier: 15% off"]],
@@ -48,7 +55,7 @@ const CAREERS := {
 	tech = {name = "Saltwire Digital", place = "tech", skill = "tech", game = "memory", start = 9, hours = 7, ranks = [["Junior Developer", 18, 10, "gcse"], ["Developer", 30, 25, "alevel"], ["Senior Developer", 52, 55, "deg_cs"], ["CTO", 98, 75, "deg_cs"]]},
 	law = {name = "Pike & Daughters", place = "law", skill = "law", game = "quiz", start = 9, hours = 7, clean = true, ranks = [["Legal Clerk", 17, 15, "alevel"], ["Solicitor", 55, 40, "deg_law"], ["Partner", 115, 60, "deg_law"]]},
 	docks = {name = "Weymouth Docks", place = "docks", skill = "strength", game = "lift", start = 6, hours = 6, ranks = [["Dock Labourer", 13.5, 1, ""], ["Crane Operator", 22, 18, ""], ["Harbour Master", 45, 45, ""]]},
-	garage = {name = "Kingfisher Motors", place = "dealer", skill = "repair", game = "lift", start = 9, hours = 7, ranks = [["Valeter", 11.6, 1, ""], ["Apprentice Mechanic", 14.5, 10, ""], ["Mechanic", 25, 28, ""], ["Workshop Manager", 42, 50, ""]]},
+	garage = {name = "Kingfisher Motors", place = "dealer", skill = "mechanics", game = "lift", start = 9, hours = 7, ranks = [["Valeter", 11.6, 1, ""], ["Apprentice Mechanic", 14.5, 10, ""], ["Mechanic", 25, 28, ""], ["Workshop Manager", 42, 50, ""]]},
 	homes = {name = "Hartley & Crumb", place = "estate", skill = "charisma", game = "memory", start = 9, hours = 7, ranks = [["Keys and Coffee", 11.4, 1, ""], ["Negotiator", 17, 15, ""], ["Valuer", 31, 32, "gcse"], ["Branch Manager", 54, 55, "alevel"]]},
 	bank = {name = "Weymouth Savings", place = "bank", skill = "business", game = "memory", start = 9, hours = 6, clean = true, ranks = [["Counter Clerk", 13.8, 5, "gcse"], ["Business Adviser", 25, 22, "alevel"], ["Lending Manager", 47, 42, "deg_bus"], ["Regional Director", 94, 68, "deg_bus"]]},
 	school = {name = "Weymouth College", place = "college", skill = "academics", game = "memory", start = 9, hours = 6, clean = true, ranks = [["Classroom Assistant", 12.6, 8, "gcse"], ["Tutor", 24, 25, "alevel"], ["Lecturer", 41, 45, "deg"], ["Head of College", 82, 70, "deg"]]},
@@ -87,7 +94,7 @@ const FOOD := {meal = ["Meal deal", 3.5, 28, 5, "costless"], pasty = ["Pasty", 2
 	cans = ["Four cans of lager", 5.2, 4, 18, "offie"], wine = ["Bottle of red", 7.5, 3, 18, "offie"], nuts = ["Dry roasted nuts", 1.3, 9, 3, "offie"],
 	v_mint = ["Disposable vape, cool mint", 5.5, 0, 11, "vape"], v_blue = ["Disposable vape, blueberry", 5.5, 0, 12, "vape"], v_kit = ["Refillable kit and a bottle of mango", 24, 0, 26, "vape"], v_pop = ["Can of cherry pop", 1.6, 3, 4, "vape"],
 	choc = ["Bar of chocolate", 1.1, 10, 8, "news"], mints = ["Packet of mints", .8, 2, 3, "news"], ncrisps = ["Bag of crisps", 1.0, 9, 4, "news"], ntea = ["Tea from the machine", 1.2, 2, 3, "news"]}
-const GEAR := {bat = ["Cricket bat", 24, "hardware", 1, 16], crowbar = ["Crowbar", 18, "hardware", 5, 19], knife = ["Knife", 40, "street", 12, 26], pistol = ["Pistol", 1450, "street", 25, 45], cutters = ["Bolt cutters", 27, "hardware", 1, 0], lockpick = ["Lockpick set", 35, "street", 1, 0], balaclava = ["Bandana", 9, "hardware", 1, 0]}
+const GEAR := {bat = ["Cricket bat", 24, "hardware", 1, 16], crowbar = ["Crowbar", 18, "hardware", 5, 19], knife = ["Knife", 40, "street", 12, 26], pistol = ["Pistol", 1450, "street", 5, 45], cutters = ["Bolt cutters", 27, "hardware", 1, 0], lockpick = ["Lockpick set", 35, "street", 1, 0], balaclava = ["Bandana", 9, "hardware", 1, 0]}
 const COOK := [["Beans on toast", 1, 34, 6], ["Spag bol", 8, 48, 12], ["Full English", 18, 60, 16], ["Sunday roast", 30, 76, 24], ["Beef wellington", 45, 100, 40]]
 
 const FURN := { # name, price, footprint w,d, comfort need, amount

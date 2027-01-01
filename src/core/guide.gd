@@ -81,7 +81,7 @@ static func tick(w: World, dt: float) -> void:
 		["dirtyme", float(N.hygiene) < 25.0, "People have started standing further away. Have a wash at home"],
 		["skint", G.s.cash + G.s.bank < 5.0 and G.s.day > 1, "Skint. HELP, on your phone, has a few ways out of that"],
 		["lonely", float(N.social) < 20.0, "It's been a while since you talked to anybody. Tap somebody"],
-		["stuck", G.s.day >= 3 and G.s.goals.size() < 3, "Not sure what's next? GOALS and HELP on your phone both have ideas"]]
+		["stuck", G.s.day >= 3 and G.s.goals.size() < 3, "Not sure what's next? MISSIONS and HELP on your phone both have ideas"]]
 	for q in l: if q[1] and not F.has(q[0]): F[q[0]] = true; UI.pad.tip(q[2], 7.0); _t = 40.0; return
 static func pound(o: CanvasItem, v: Vector2, r: float) -> void:
 	o.draw_circle(v, r * 1.2, Color.WHITE, true, -1, true); o.draw_circle(v, r, Color("2f8a4a"), true, -1, true); var z := int(r * 1.55); o.draw_string(UI.F_TITLE, v + Vector2(-UI.F_TITLE.get_string_size("£", HORIZONTAL_ALIGNMENT_LEFT, -1, z).x * .5, z * .36), "£", HORIZONTAL_ALIGNMENT_LEFT, -1, z, Color.WHITE)

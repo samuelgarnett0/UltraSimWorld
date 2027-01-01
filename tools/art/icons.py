@@ -124,6 +124,15 @@ F = {
  'mic': lambda c: c.line([(20, 84), (54, 50)], 13).dot(66, 36, 22).line([(47, 40), (62, 55)], 5, 0), 'laugh': lambda c: c.dot(50, 50, 44).arc(33, 42, 8, 180, 360, 6, 0).arc(67, 42, 8, 180, 360, 6, 0).poly([(26, 56), (74, 56), (66, 74), (50, 80), (34, 74)], 0, 2),
  'hands': lambda c: c.figure((50, 24), [(50, 42), (50, 68)], [], [[(50, 44), (28, 44), (22, 16)], [(50, 44), (72, 44), (78, 16)], [(50, 68), (40, 96)], [(50, 68), (60, 96)]]), 'pad': joypad, 'hood': hood_, 'coat': coat_, 'free': free_,
 }
+def leaf(c): c.poly([(14, 86), (10, 52), (28, 24), (60, 10), (90, 10), (90, 42), (76, 72), (48, 88)], 255, 2); c.line([(18, 82), (66, 34)], 6, 0); c.line([(42, 58), (40, 36)], 4.5, 0); c.line([(42, 58), (64, 60)], 4.5, 0); return c.line([(8, 94), (20, 80)], 8)
+def ammonite(c):
+    c.dot(50, 50, 44); q = [(50 + (7 + t * 5.4) * math.cos(t), 50 + (7 + t * 5.4) * math.sin(t)) for t in [i * .12 for i in range(50)]]; c.line(q, 5, 0)
+    for i in range(10): a = i * .628 + .2; c.line([(50 + 33 * math.cos(a), 50 + 33 * math.sin(a)), (50 + 42 * math.cos(a + .1), 50 + 42 * math.sin(a + .1))], 4, 0)
+    return c
+def engine(c): c.box(22, 30, 78, 78, 5); c.box(34, 16, 66, 24, 3); c.box(44, 20, 56, 34, 1); c.box(4, 42, 14, 68, 3); c.box(10, 50, 26, 60, 1); c.box(84, 38, 95, 74, 3); c.box(74, 50, 88, 60, 1); return c.poly([(54, 36), (38, 58), (50, 58), (46, 73), (63, 50), (51, 50)], 0)
+def swimmer(c): c.dot(72, 34, 11); c.line([(16, 56), (40, 40), (58, 52)], 13); c.line([(40, 40), (52, 20), (68, 16)], 9); [c.line([(8 + i * 21, y + (i % 2) * 8) for i in range(5)], 7) for y in (68, 84)]; return c
+def sights(c): c.ring(50, 50, 34, 9); [c.line(q, 9) for q in ([(50, 4), (50, 30)], [(50, 70), (50, 96)], [(4, 50), (30, 50)], [(70, 50), (96, 50)])]; return c.dot(50, 50, 6)
+F.update({'leaf': leaf, 'ammonite': ammonite, 'engine': engine, 'swimmer': swimmer, 'sights': sights})
 S = 128; cols = 8; rows = -(-len(F) // cols); sheet = Image.new('L', (cols * S, rows * S), 0)
 for i, (n, f) in enumerate(F.items()):
     c = Card(); c = f(c) or c; sheet.paste(c.im.resize((S - 12, S - 12), Image.LANCZOS), (i % cols * S + 6, i // cols * S + 6))

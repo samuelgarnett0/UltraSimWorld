@@ -3,7 +3,8 @@ extends RefCounted
 ## What happens in everybody else's lives, if he gets involved. Read by Tales, which says what each kind of step (k) is.
 ## t title, who whose it is, at where they can be found, hook what people say about it, after = stories that have to be over first, day = not before.
 ## see: who, with, at, h hours, say, ask [[he says, they say, next ("" = n, "-" = not now), effects, what it needs]], n next. g is what the goal panel says.
-const Y := {
+static var Y: Dictionary = OWN.merged(Lessons.Y)
+const OWN := {
 marrow = {t = "The Biggest Marrow in Dorset", who = "nell", at = "cafe", hook = "Nell Ashby from the Echo keeps asking who owns the empty shops.", steps = {
 	a = {k = "see", who = "nell", at = "cafe", h = [9.0, 18.0], g = "Talk to Nell outside Bean Machine.", say = ["Halcyon Holdings. Ever heard of them? Nobody has. They've bought eleven shops on this street and they haven't got a telephone number.", "My editor wants eight hundred words on a marrow. I want somebody who doesn't look like a reporter."],
 		ask = [["What do you need?", "Somebody at the council has copies of something. She won't be seen with me. She might be seen with you, on a bench.", "b"], ["What's it pay?", "Forty quid and a clear conscience. The forty quid's mine, so go steady with it.", "b", {cash = 40}], ["I've got enough on.", "So had I. I'll be here, eating.", "-"]]},

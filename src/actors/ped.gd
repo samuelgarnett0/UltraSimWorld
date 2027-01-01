@@ -209,8 +209,17 @@ func step(d: Vector3, sp: float, dt: float) -> void:
 		if not w.wall_between(global_position + Vector3(0, .8, 0), global_position + Vector3(0, .8, 0) + dd * .9): global_position += dd * sp * dt; face(dd, 10, dt); break
 	if global_position.y < Hill.here(global_position.x, global_position.z) + 2.0 or state != "fight": global_position.y = Town.height(global_position.x, global_position.z)
 
+var shows := 0.0; var mark: Label3D; var slide := Vector3.ZERO
+func _mark(on_: bool) -> void: ## a flash over the head, just long enough to get out of the way
+	if on_ and mark == null: mark = Label3D.new(); mark.text = "!"; mark.font = UI.F_TITLE; mark.font_size = 120; mark.pixel_size = .0042; mark.outline_size = 34; mark.modulate = UI.CORAL; mark.outline_modulate = UI.INK; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; mark.no_depth_test = true; add_child(mark); mark.position = Vector3(0, 2.12, 0)
+	if mark: mark.visible = on_
+	if on_: Au.play("tick", 1.7, -8)
+func reel(from: Vector3, v: float, s: float) -> void: ## knocked back a step or two, and a moment to find his feet
+	if state in ["down", "dead"]: return
+	var k := global_position - from; k.y = 0.0; slide = k.normalized() * v; stun = maxf(stun, s); cd = maxf(cd, s + .35)
 func hurt(dmg: float, from: Vector3, lethal := false) -> void:
 	if state in ["down", "dead"]: return
+	shows = 0.0; _mark(false); if has_meta("spar"): lethal = false
 	hp -= dmg; stun = .35; h.play(took, 1.05, true); took = "hit"; _flash(); var k := (global_position - from); k.y = 0; global_position += k.normalized() * .22; w.blood(global_position + Vector3(0, 1.3, 0), 1.0 if lethal else .4)
 	if hp <= 0: state = "dead" if lethal else "down"; st = 0; h.play("down", 1.0, true); Au.play("fall")
 	elif state != "fight": state = "fight" if cop or nerve > .45 or fid != "" else "flee"
@@ -220,7 +229,9 @@ func _flash() -> void:
 	if m: m.set_shader_parameter("bruise", 1.0)
 
 func tick(dt: float) -> void:
-	st += dt; cd -= dt; stun -= dt; bump_t -= dt; said -= dt; var pl: Player = w.player; var pp := pl.global_position; var to := pp - global_position; to.y = 0; var d := to.length()
+	st += dt; cd -= dt; stun -= dt; bump_t -= dt; said -= dt; if slide.length() > .1: step(slide.normalized(), slide.length(), dt); slide *= exp(-dt * 7.0)
+	if shows > 0.0 and state != "fight": shows = 0.0; _mark(false)
+	var pl: Player = w.player; var pp := pl.global_position; var to := pp - global_position; to.y = 0; var d := to.length()
 	press = maxf(minf(press, 0.0), press - dt) if press > 0.0 else minf(0.0, press + dt)
 	if state in ["walk", "chat", "static", "hands", "spot"]:
 		_flex(dt, d)
@@ -302,14 +313,18 @@ func tick(dt: float) -> void:
 					if randf() < (.55 if pl.car == null else .3) * clampf(1.4 - pl.velocity.length() * .12, .3, 1): pl.hurt(13, global_position)
 				return
 			closing_in = d > (1.35 if closing_in else 1.95) + (.95 if pl.car else 0.0) # at the door of it, not in it
+			if closing_in and shows > 0.0: shows = 0.0; _mark(false)
 			if closing_in: h.go((5.7 if cop else 4.6) * (.9 if d < 4 else 1.0)); step(to, (5.7 if cop else 4.6) * (.9 if d < 4 else 1.0) * (.93 if G.lvl("fitness") >= 40 else 1.0), dt)
 			else:
 				face(to, 12, dt)
 				if cop and (pl.car == null or not w.hunt.wheels()): w.bust += dt * (.40 if w.bust_by == null or w.bust_by == self else .10); w.bust_by = self if w.bust_by == null or w.bust_by.global_position.distance_to(pp) > d else w.bust_by; h.play("guard")
-				if cd <= 0 and pl.car == null and absf(pp.y - global_position.y) < 1.4:
-					cd = randf_range(.9, 1.7) * (1.0 if cop else 1.25 - nerve * .4); h.play(["jab", "cross", "hook"].pick_random(), 1.0, true)
+				if shows > 0.0: # he shows you it's coming, and then it comes
+					shows -= dt; if h.cur != "guard": h.play("guard")
+					if shows > 0.0: return
+					_mark(false); h.play(["jab", "cross", "hook"].pick_random(), 1.1, true); cd = randf_range(1.0, 1.8) * (1.0 if cop else 1.25 - nerve * .4); w.turn = w.t
 					await get_tree().create_timer(.16).timeout
 					if is_instance_valid(self) and state == "fight" and stun <= 0 and pl.global_position.distance_to(global_position) < 1.9: pl.hurt(power, global_position)
+				elif cd <= 0 and pl.car == null and absf(pp.y - global_position.y) < 1.4 and w.t - w.turn > .5 and pl.inv_t < .3: shows = .46; w.turn = w.t; _mark(true) # one at a time: the rest wait for a gap
 				elif cd < .5 and h.cur != "guard": h.play("guard")
 ## Walking for real: they steer towards a point a little way along the pavement, so whatever knocks them off it they simply walk back on.
 var lane := 0.0; var lane_t := 0.0; var lane_m := Town.Walk.ALL; var jam := 0.0; var turned := 0; var calm := 0.0; var vis_was := 0.0

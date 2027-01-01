@@ -166,6 +166,7 @@ func _first(k: String) -> Array:
 		if k == "news": l.push_front({t = "Weymouth Echo", price = 1.2, sub = "News, crossword, and small ads for second-hand things", m = "paper", paper = 1, e = {}, tags = ["small ads"]})
 		if Pantry.SOLD.has(k):
 			for q in Pantry.SOLD[k]: l.append(_kit(q))
+		if k == "hardware": l.append({t = "Trowel and brush", price = 9.0, sub = "For the garden, or for whatever's under the beach", m = "fixit", e = {inv = "trowel"}, own = G.s.inv.has("trowel"), tags = ["to keep"]})
 		if k == "hardware": l.append({t = "Repair kit", price = 14.0, sub = "Tape, glue, screws, a spanner that fits most things", m = "fixit", e = {inv = "fixit"}, own = G.s.inv.has("fixit"), tags = ["to keep"]})
 		return l
 static func _say(f: String) -> String: return {chips = "Cod, golden, hanging over the edge of the box", chips_s = "A bag of hot chips. Salt and vinegar on everything", sausage = "Nobody ever regretted one", scampi = "Little and crisp, with a wedge of lemon", peas = "Green. Very green", curry = "For dipping, or for drinking, nobody's judging", kebab = "Half a foot long and leaning", falafel = "Crisp outside, soft inside", pint = "Cold, brown, and local", half = "Cloudy, from up the road", pie = "Gravy to the edges", v_mint = "Like brushing your teeth in a hurry", v_blue = "Tastes blue", v_kit = "Charger, spare coil, a bottle of mango", coffee = "Two shots, warm milk", teac = "Strong enough to stand up in", fry = "Two of everything", toastie = "Burnt cheese is the best bit", energy = "Tastes of batteries"}.get(f, "Hits the spot")

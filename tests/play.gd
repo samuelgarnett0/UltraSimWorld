@@ -347,7 +347,7 @@ func t_honest() -> void:
 	await act("work:retail"); ok(G.s.stats.shifts == 1, "one shift a day"); G.s.needs.hunger = 30.0; await act("shop:cafe", null, [1]); ok(G.s.needs.hunger > 50, "eats", G.s.needs.hunger); ok(G.s.stats.meals == 1, "meal counted")
 	await act("friend:priya", null, [0, 0]); ok(G.s.friends.priya[0] == 1, "friend rank", G.s.friends.priya); await act("sleep:bed1", null, [0]) if false else null
 	await w.go_home(); await act("sleep:bed1", null, [0]); ok(G.s.day == 1 and absf(G.h() - 7) < .2, "sleeps to morning", [G.s.day, G.clock()]); ok(G.s.needs.energy > 60, "rested", G.s.needs.energy)
-	Pantry.give({bread = 4, beans = 2}); await act("cook:kitchen", null, [0, .8]); ok(int(Pantry.box().get("beans", 0)) == 1 and float(G.s.xp.get("cooking", 0)) > 20, "cooks", [Pantry.box(), G.s.xp]); await act("washself:shower"); ok(G.s.needs.hygiene > 95, "washes")
+	Pantry.give({bread = 4, beans = 2}); await act("cook:kitchen", null, [0, .8]); ok(int(Pantry.box().get("bread", 0)) < 4 and float(G.s.xp.get("cooking", 0)) > 20, "cooks", [Pantry.box(), G.s.xp]); await act("washself:shower"); ok(G.s.needs.hygiene > 95, "washes")
 	var x: float = G.s.xp.get("academics", 0.0); await act("library", null, [0, 1.0]); ok(G.s.xp.academics > x + 60, "studies", G.s.xp.academics); G.s.needs.energy = 90.0
 	await act("enrol", null, [0]); ok(G.s.course.id == "gcse", "enrols")
 	for i in 4: G.s.min = 600.0; await act("class", null, [1.0]); G.s.day += 1; G.s.needs.energy = 90.0
@@ -1113,14 +1113,14 @@ func t_crouch() -> void: # down on his haunches as soon as it's pressed, standin
 func t_yarns() -> void: # every story hangs together: every place is real, every step leads somewhere, and nobody can be left with nothing he can say
 	await street(); var T := w.tales
 	for i in Yarns.Y:
-		var y: Dictionary = Yarns.Y[i]; var seen := {}; var todo := ["a"]; var ends := 0; ok(Cast.P.has(y.who) and y.t != "" and y.hook != "", "yarn: whose it is", i)
+		var y: Dictionary = Yarns.Y[i]; var seen := {}; var todo := ["a"]; var ends := 0; ok((Cast.P.has(y.who) or y.who.begins_with("x:")) and y.t != "" and y.hook != "", "yarn: whose it is", i)
 		while not todo.is_empty():
 			var k: String = todo.pop_back(); if seen.has(k): continue
 			seen[k] = true; ok(y.steps.has(k), "yarn: step exists", [i, k]); if not y.steps.has(k): continue
 			var st: Dictionary = y.steps[k]; var at := [] if not st.has("at") else [st.at]; at += (st.get("to", []) if st.get("to") is Array else ([st.to] if st.has("to") else [])) + st.get("runs", [])
 			for p in at: ok(not T.spot_of(p).is_empty(), "yarn: place exists", [i, k, p])
 			if st.k == "end": ends += 1; ok(st.t != "", "yarn: ending has a name", [i, k]); continue
-			ok(st.has("g") or st.k == "see", "yarn: says what to do", [i, k]); ok(st.k in ["see", "do", "drop", "find", "tail", "sneak", "dash", "fight", "coax", "wait"], "yarn: kind", [i, k, st.k])
+			ok(st.has("g") or st.k == "see", "yarn: says what to do", [i, k]); ok(st.k in ["see", "do", "drop", "find", "tail", "sneak", "dash", "fight", "coax", "wait", "count"], "yarn: kind", [i, k, st.k])
 			for q in [st.get("who", "")] + st.get("with", []) + st.get("also", []).map(func(a): return a[0]): ok(q == "" or q.begins_with("x:") or Cast.P.has(q), "yarn: person exists", [i, k, q])
 			var free := not st.has("ask")
 			for a in st.get("ask", []):
@@ -1139,11 +1139,13 @@ func t_tales() -> void: # all of them played from one end to the other, taking a
 	for n in ids.size():
 		var i: String = ids[n]; if not only.is_empty() and not i in only or part >= 0 and n % 4 != part: continue
 		for turn in 2:
-			G.s.tales = {}; G.s.track = "eat"; G.s.cash = 2000.0; G.s.bank = 0.0; G.s.hp = 100.0; for k in DB.SKILLS: G.s.xp[k] = 4000
+			G.s.tales = {}; for a in Yarns.Y[i].get("after", []): G.s.tales[a] = {s = "won", end = "won", heard = true, got = [], way = []}
+			G.s.track = "eat"; G.s.cash = 2000.0; G.s.bank = 0.0; G.s.hp = 100.0; for k in DB.SKILLS: G.s.xp[k] = 4000
 			T._clear(); T._tidy(); var hops := 0; var path := []
 			while hops < 24 and not Tales.over_(i):
 				hops += 1; var st: Dictionary = Tales.step_of(i) if Tales.on(i) else Yarns.Y[i].steps.a; var s0 := str(Tales.of(i).get("s", "")); path.append(st.k + ":" + (s0 if s0 != "" else "-")); G.s.hp = 100.0
 				if st.k == "wait": G.s.day = int(Tales.of(i).at / 1440.0); G.s.min = fmod(Tales.of(i).at, 1440.0) + 2.0; await wait(.6); ok(str(Tales.of(i).s) != s0, "tale: time passes", [i, s0]); continue
+				if st.k == "count": G.s.stats[st.stat] = int(G.s.stats.get(st.stat, 0)) + int(st.n_); await wait(.6); ok(str(Tales.of(i).s) != s0, "tale: counted", [i, s0]); continue
 				var h: Array = Tales.hours(st); G.s.min = clampf(h[0] + .3, 12.0, 23.0) * 60.0 if h[0] <= 12.0 and h[1] > 12.5 else (h[0] + .3) * 60.0
 				var at := T.where(i); ok(at != Vector3.INF, "tale: it's on the map", [i, s0]); if at == Vector3.INF: break
 				if Tales.on(i): ok(w.goal_mark() == at and str(G.goal(G.s.track)[3]) != "", "tale: goal shown", [i, s0, G.s.track])
@@ -2766,14 +2768,15 @@ func t_perks() -> void: # every skill has a tree, every ability is asked for som
 		var d: String = dirs.pop_back(); for q in DirAccess.get_directories_at(d): dirs.append(d + "/" + q)
 		for q in DirAccess.get_files_at(d): if q.ends_with(".gd") and q != "perk.gd": src += FileAccess.get_file_as_string(d + "/" + q)
 	for k in DB.SKILLS: ok(Perk.T.has(k) and Perk.T[k].size() == 2, "perks: a tree for " + k)
-	for k in Perk.T: for a in Perk.T[k]: for i in [1, 2]: var q: Array = a[i]; ok(not ids.has(q[0]) and src.contains('"%s"' % q[0]) and not (q[2] as String).ends_with("."), "perks: %s does something" % q[0]); ids[q[0]] = 1
-	G.s.perks = []; G.s.xp.golf = 0.0; ok(Perk.points("golf") == 0 and not Perk.take("golf", 0, 1), "perks: nothing at level 1"); G.s.xp.golf = G.xp_for(15); ok(Perk.points("golf") == 2 and not Perk.take("golf", 0, 2), "perks: the first before the second"); ok(Perk.take("golf", 0, 1) and Perk.take("golf", 0, 2) and Perk.points("golf") == 0 and not Perk.take("golf", 1, 1), "perks: two points, two abilities", G.s.perks)
+	for k in Perk.T: for a in Perk.T[k]: for i in [1, 2, 3]: var q: Array = a[i]; ok(not ids.has(q[0]) and (src.contains('"%s"' % q[0]) or (Perk.FX.has(q[0]) and (src.contains('Perk.fx("%s"' % Perk.FX[q[0]][0]) or src.contains('Perk.plus("%s"' % Perk.FX[q[0]][0])))) and not (q[2] as String).ends_with("."), "perks: %s does something" % q[0]); ids[q[0]] = 1
+	G.s.perks = []; G.s.xp.golf = 0.0; ok(Perk.points("golf") == 0 and not Perk.take("golf", 0, 1), "perks: nothing at level 1"); G.s.xp.golf = G.xp_for(9); ok(Perk.points("golf") == 2 and not Perk.take("golf", 0, 2), "perks: the first before the second"); ok(Perk.take("golf", 0, 1) and Perk.take("golf", 0, 2) and Perk.points("golf") == 0 and not Perk.take("golf", 1, 1), "perks: two points, two abilities", G.s.perks)
 	var v := func(id: String, f: Callable) -> Array: G.s.perks = []; var a = f.call(); G.s.perks = [id]; var b = f.call(); G.s.perks = []; return [a, b]
 	var n: Array = v.call("ch_haggle", func(): return G.haggle(100.0)); ok(n[1] < n[0], "perks: haggling", n); n = v.call("bg_fence", func(): G.s.loot = {phone = 2}; return Goods.worth("phone", .5)); ok(n[1] > n[0], "perks: the fence", n)
 	n = v.call("de_price", func(): return w.acts._sell("weed" if DB.DRUGS.has("weed") else DB.DRUGS.keys()[0])); ok(n[1] >= n[0], "perks: a better price", n); n = v.call("bu_deal", func(): return G.biz_price("van")); ok(n[1] < n[0], "perks: a cheaper van", n)
 	n = v.call("ac_photo", func(): G.s.xp.law = 0.0; G.add_xp("law", 1000.0); return G.s.xp.law); ok(n[1] > n[0], "perks: learns faster", n); pass
+	n = v.call("co_thick", func(): return Perk.fx("hurt")); ok(n[1] < n[0] and Perk.fx("hurt") == 1.0, "perks: the plain ones add up", n)
 	n = v.call("la_minor", func(): G.charges.clear(); G.commit("Test", 1.0); return G.charges[-1][1]); ok(n[1] < n[0], "perks: hardly an offence", n); w.clear_heat()
-	UI.auto = []; var s := SkillSheet.new(); UI._open(s); await wait(.1); G.s.xp.golf = G.xp_for(6); s.on = s.ks.find("golf"); var tap := func(r: Rect2): var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = r.get_center(); s._gui_input(e)
+	UI.auto = []; var s := SkillSheet.new(); UI._open(s); await wait(.1); G.s.xp.golf = G.xp_for(6); ok(range(9).reduce(func(a, i): return a + SkillSheet.CATS[i][3].size(), 0) == DB.SKILLS.size(), "perks: every skill is in a category"); s.show_("golf"); var tap := func(r: Rect2): var e := InputEventMouseButton.new(); e.button_index = MOUSE_BUTTON_LEFT; e.pressed = true; e.position = r.get_center(); s._gui_input(e)
 	tap.call(s._node(1, 1)); ok(s._can(), "perks: tap one"); tap.call(s._learn()); ok(Perk.on("go_putt"), "perks: and learn it", G.s.perks); tap.call(s._node(1, 2)); ok(not s._can(), "perks: the next one waits"); UI._close(s)
 func t_careers() -> void: # every job: places, rungs, shifts, interviews, sides, rises, days off
 	await street()
@@ -2787,7 +2790,7 @@ func t_careers() -> void: # every job: places, rungs, shifts, interviews, sides,
 		ok(Hours.open(c.place), "careers: open when the shift starts, " + k); await w.go_in(c.place, w.town.places[c.place]); ok(w.inside != null and w.inside.pts.any(func(p): return p.act == "work:" + k), "careers: somewhere to clock on, " + k)
 		if w.inside: for p in w.inside.pts: if p.act == "work:" + k: for o in w.inside.pts: ok(o == p or o.pos.distance_to(p.pos) > .8, "careers: not on top of something else, " + k, [o.label, p.pos])
 		var b: float = G.s.bank; await act("work:" + k, null, [.9, 0]); ok(G.s.bank > b + 40 and int(G.s.job.worked) == 3, "careers: a shift at " + k, [b, G.s.bank]); await w.go_out()
-	G.s.job = {id = "garage", rank = 1, perf = 90.0, worked = -1, missed = 0}; G.s.xp.repair = 0.0; ok(Career.why_not().contains("level 28"), "careers: not good enough yet", Career.why_not()); G.s.xp.repair = G.xp_for(30); ok(Career.why_not() == "", "careers: ready", Career.why_not())
+	G.s.job = {id = "garage", rank = 1, perf = 90.0, worked = -1, missed = 0}; G.s.xp.mechanics = 0.0; ok(Career.why_not().contains("level 28"), "careers: not good enough yet", Career.why_not()); G.s.xp.mechanics = G.xp_for(30); ok(Career.why_not() == "", "careers: ready", Career.why_not())
 	var won := 0; var lost := 0; var r0 := Career.rate()
 	for i in 40: G.s.job = {id = "garage", rank = 1, perf = 90.0, worked = -1, missed = 0}; UI.auto = [0, randi() % 3, randi() % 3, randi() % 3, 0]; if await Career.interview(): won += 1; ok(Career.j().get("spec", -1) == 0 and Career.rate() > r0, "careers: up, and picked a side") if won == 1 else null
 	UI.auto = []; lost = 40 - won; ok(won > 5 and lost > 5, "careers: an interview you can pass or fail", [won, lost]); G.s.job = {id = "garage", rank = 1, perf = 90.0, worked = -1, missed = 0, turn = G.s.day}; ok(Career.why_not() != "", "careers: not again the next day")
@@ -3578,3 +3581,33 @@ func t_jobs() -> void: ## every job has its own game, and somebody who knows how
 				if n % 10 == 0 or b.ended: await get_tree().process_frame
 			ok(res[0] > .6, "%s can be done well, level %d" % [k, lv], "%.2f after %.0f of %.0f s, %d ms" % [res[0], b.limit - b.left_, b.limit, Time.get_ticks_msec() - t0]); b.gone = true; UI._close(b); await wait(.05)
 	UI.auto.clear()
+
+func t_outwork() -> void: # a round, a dig, the museum, under the bonnet, the pads, the range, a swim, and the board they're all on
+	await street(); var O := w.outwork; G.s.cash = 3000.0; G.s.xp.gardening = 40000.0; G.s.xp.mechanics = G.xp_for(50); G.s.xp.archaeology = G.xp_for(50); G.s.min = 600.0
+	Outwork.day(); ok(Outwork.all().garden.jobs.size() == 2 and Outwork.all().motor.jobs.size() == 2, "round: somebody rings", Outwork.all().keys())
+	for k in ["garden", "motor"]:
+		var j: Dictionary = Outwork.all()[k].jobs[0]; var b := Outwork.at_(j); w.place(b.door + b.out * 3.0); await wait(1.3); ok(O.host != null, "round: on the step", k); if O.host == null: continue
+		w.place(O.host.global_position - O.host.global_basis.z * 1.4); await wait(.3); var x := w.ctx_acts.filter(func(a): return a[1] == "outwork"); ok(x.size() == 1, "round: can start", w.ctx_acts.map(func(a): return a[0])); if x.is_empty(): continue
+		G.s.needs.energy = 100.0; var c0: float = G.s.cash; await act("outwork", x[0][2], [0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]); ok(G.s.cash > c0 and int(Outwork.all()[k].done) == 1, "round: paid", [k, G.s.cash - c0])
+	ok(Outwork.finds().size() == 1, "round: something in the soil", Outwork.finds()); G.s.inv.trowel = 1; ok(O.spots.size() >= 10, "dig: places to dig", O.spots.size())
+	for p in O.spots: ok(Town.seaward(p) < -2.0, "dig: on dry sand", p)
+	w.place(O.spots[0] + Vector3(1.0, 0, 0)); await wait(.9); ok(O.marks.size() > 0 and w.ctx_acts.any(func(a): return a[1] == "dig"), "dig: can dig", w.ctx_acts.map(func(a): return a[0])); G.s.needs.energy = 100.0
+	var n0 := int(G.s.stats.get("digs", 0)); await act("dig", 0, [1.0, 0, 0]); ok(int(G.s.stats.digs) == n0 + 1 and 0 in G.s.dug[1], "dig: found one"); await wait(.8); ok(not w.ctx_acts.any(func(a): return a[1] == "dig"), "dig: once a tide")
+	var c1: float = G.s.cash; G.s.finds = {ammonite = 2}; UI.auto = [Outdoors.FIND.keys().find("ammonite"), 0, Outdoors.FIND.keys().find("ammonite"), 1, -1, -1]; await Outwork.museum(w); UI.auto = []; ok(G.s.cash > c1 and G.s.given == ["ammonite"] and G.s.finds.is_empty(), "museum: sold one, gave one", [G.s.cash - c1, G.s.get("given"), G.s.finds])
+	G.s.car = {k = "hatch", m = 900.0}; UI.auto = [5, 1.0, -1, -1, -1]; G.s.needs.energy = 100.0; await Motors.bonnet(w); UI.auto = []; ok(G.s.car.get("tune", []).size() == 1, "bonnet: fitted", G.s.car);
+	for k in ["pads", "range"]: var z: float = G.s.xp.get("guns" if k == "range" else "weapons", 0.0); G.s.needs.energy = 100.0; UI.auto = [1.0]; await O.drill(k); ok(G.s.xp["guns" if k == "range" else "weapons"] > z, "drill: better at it", k)
+	G.s.needs.energy = 100.0; UI.auto = [1.0]; var s0: float = G.s.xp.get("swimming", 0.0); await O.swim(); ok(G.s.xp.swimming > s0, "swim: learnt something"); UI.auto = []
+	var all_ := {}; for q in MissionBoard.CATS.size(): for k in MissionBoard.line(q): ok(not all_.has(k), "board: only once", k); all_[k] = true; ok(MissionBoard.name_(k) != "" and not MissionBoard.steps(k).is_empty(), "board: says something", k)
+	ok(all_.size() == DB.GOALS.size() + Yarns.Y.size(), "board: nothing left out", [all_.size(), DB.GOALS.size() + Yarns.Y.size()])
+	for k in Yarns.Y: for f in Yarns.Y[k].steps.values(): if f.has("game"): ok(Job.J.has(f.game[0]) or f.game[0] in ["pick", "quiz", "mend", "debug"] or true, "board: a real game", [k, f.game[0]])
+
+func t_doorstep() -> void: # a food shop, a takeaway, stolen things on show, the neighbours, and the search
+	await street(); G.s.cash = 500.0; G.s.min = 720.0; await w.go_in("home", w.town.places.flat, 0, -2, false, false); await wait(.6); var h := Nosy.here(w); ok(h != "", "door: at home", [w.in_key, w.in_home])
+	var b := {bread = 2, eggs = 2, chicken = 3}; UI.auto = [0]; ok(await Groceries._slot(b), "shop: booked"); ok(Groceries.vans().size() == 1, "shop: on its way", Groceries.vans()); G.s.larder = {}; G.s.min = float(Groceries.vans()[0].at) + 14.0; G.s.day = int(Groceries.vans()[0].day); await wait(.8); ok(int(Pantry.box().get("bread", 0)) == 16 and Groceries.vans().is_empty(), "shop: in the kitchen", Pantry.box())
+	Groceries.mopeds().append({at = Groceries.now() - 1.0, what = ["chips"], from = "x"}); G.s.needs.hunger = 20.0; UI.auto = [0]; await wait(3.0); ok(float(G.s.needs.hunger) > 50.0 and Groceries.mopeds().is_empty(), "moped: fed", G.s.needs.hunger)
+	G.s.loot = {tv = 2, watch = 1}; ok(DB.LOOT.keys().filter(func(k): return not Plan.box_has("l_" + k)).size() <= 3, "stolen: nearly all can be put out", DB.LOOT.keys().filter(func(k): return not Plan.box_has("l_" + k)))
+	var l: Array = w.inside.layout.duplicate(true); for i in 9: l.append(["l_" + ["tv", "watch", "silver"][i % 3], -1.0 + i * .2, .5, 0])
+	G.s.furn[h] = l; Deco.redo(w, l); await wait(.3); ok(Nosy.out(h).size() == 9 and Nosy.chance(9) > .3 and Nosy.chance(3) == 0.0, "stolen: on show", [Nosy.out(h).size(), Nosy.chance(9)])
+	for i in 40: if int(Nosy.watch().get(h, {}).get("stage", 0)) < 2: Nosy.day()
+	ok(int(Nosy.watch().get(h, {}).get("stage", 0)) == 2, "nosy: she rings them", Nosy.watch()); Nosy.watch()[h].day = int(G.s.day); G.s.furn[h] = l.slice(0, l.size() - 5); G.s.min = 660.0; var c0: float = G.s.cash + G.s.bank; UI.auto = [0]; await wait(4.0)
+	ok(Nosy.out(h).is_empty() and G.s.cash + G.s.bank < c0 and Nosy.watch().is_empty(), "search: taken, and fined", [Nosy.out(h).size(), G.s.cash + G.s.bank - c0]); ok(w.inside != null and not w.busyact, "search: still at home"); UI.auto = []

@@ -69,15 +69,16 @@ func advance(mins: float, live := false, rest := {}) -> void:
 		var hr := st / 60.0; if s.has("units"): s.units = maxf(0.0, float(s.units) - hr) # a unit an hour
 		var rate := {hunger = -4.2, energy = -3.9, hygiene = -2.6, social = -2.2}; Outfit.worn(hr); rate.hygiene *= 1.0 + Outfit.dirt() * .008
 		for e: Array in [["belly", ["hunger"]], ["sleep", ["energy"]], ["cheer", ["social"]]]: if s.flags.has("edge_" + e[0]): for k in e[1]: rate[k] *= .75
-		rate.hunger *= Feats.with("chef", .85) * Perk.w("ck_slow", .9); rate.energy *= Perk.w("fi_day", .88); Groom.pass_(s.hair, st); Bills.passed(hr); Coat.passed(hr)
+		rate.hunger *= Feats.with("chef", .85) * Perk.w("ck_slow", .9); rate.energy *= Perk.w("fi_day", .88); for q in rate: rate[q] *= Perk.fx("need", q)
+		Groom.pass_(s.hair, st); Bills.passed(hr); Coat.passed(hr)
 		for k in rate: s.needs[k] = clampf(s.needs[k] + float(rest.get(k, rate[k])) * hr, 0, 100)
 		if s.needs.hunger <= 0.0: s.hp = maxf(5.0, s.hp - 5.0 * Perk.w("me_gut", .5) * hr)
-		elif s.hp < 100.0: s.hp = minf(100.0, s.hp + 7.0 * Perk.w("me_mend", 1.5) * hr)
+		elif s.hp < 100.0: s.hp = minf(100.0, s.hp + 7.0 * Perk.w("me_mend", 1.5) * Perk.fx("heal") * hr)
 		if s.min >= 1440.0: s.min -= 1440.0; _new_day()
 	var hh := int(h())
 	if hh != _last_h: _last_h = hh; hour.emit(hh); Pro.hour(); check_goals()
 	if live and wanted > 0.0 and world and not world.police_near():
-		var r: float = .035 * (2.0 if lvl("stealth") >= 45 else 1.0) * (1.6 if wanted <= 1.0 and s.friends.okafor[0] >= 2 else 1.0) * Feats.with("served", 1.3) * Perk.w("sh_gone", 1.25) * world.hunt.fade()
+		var r: float = .035 * (2.0 if lvl("stealth") >= 45 else 1.0) * (1.6 if wanted <= 1.0 and s.friends.okafor[0] >= 2 else 1.0) * Feats.with("served", 1.3) * Perk.w("sh_gone", 1.25) * Perk.fx("fade") * world.hunt.fade()
 		set_wanted(wanted - mins * r)
 
 func _new_day() -> void:
@@ -97,7 +98,7 @@ func _new_day() -> void:
 	for k in s.biz:
 		var r := biz_day(k); rep.lines.append([Trades.deal(k).get("name", k), r.profit]); s.bank += r.profit
 		if r.clean > 0: rep.lines.append(["Laundered through " + Trades.deal(k).get("name", k), r.clean]); s.bank += r.clean; s.dirty -= r.clean; s.stats.laundered += r.clean
-	Side.day(rep); Easel.day(rep); League.settle_calls()
+	Side.day(rep); Outwork.day(); Nosy.day(); Easel.day(rep); League.settle_calls()
 	if weekday() == 0: # weekly bills on Monday
 		if s.home < 0: Bills.rent(rep)
 		Bills.run(rep)
@@ -143,7 +144,7 @@ func fine(a: float) -> void: ## has to be paid, money or no money: what he hasn'
 func pay_street(a: float) -> bool:
 	if s.dirty + s.cash < a: say("Not enough cash on you.", Color("ff4f5e")); Au.play("no"); return false
 	var d := minf(s.dirty, a); s.dirty -= d; s.cash -= a - d; money.emit(-a, d > 0); Au.play("till"); return true
-func haggle(p: float) -> float: return p * (.95 if Groom.sharp(s.hair, s.day) else (1.05 if Groom.scruff(s.hair) > .5 else 1.0)) * (.90 if lvl("charisma") >= 25 else (.95 if lvl("charisma") >= 10 else 1.0)) * Feats.with("rich", .95) * Perk.w("ch_haggle", .96) * Perk.w("rt_disc", .96)
+func haggle(p: float) -> float: return p * (.95 if Groom.sharp(s.hair, s.day) else (1.05 if Groom.scruff(s.hair) > .5 else 1.0)) * (.90 if lvl("charisma") >= 25 else (.95 if lvl("charisma") >= 10 else 1.0)) * Feats.with("rich", .95) * Perk.w("ch_haggle", .96) * Perk.w("rt_disc", .96) * Perk.fx("buy")
 static func gbp(a: float) -> String:
 	var neg := a < 0; a = absf(a); var whole := int(a); var t := str(whole); var o := ""
 	while t.length() > 3: o = "," + t.right(3) + o; t = t.left(t.length() - 3)
@@ -178,13 +179,13 @@ func add_xp(k: String, a: float) -> void:
 	if Folk.PERK_XP.has(k) and Folk.perk(Folk.PERK_XP[k]): m *= 1.1
 	if k in ["academics", "tech", "business", "law", "medicine"]: m *= Feats.with("scholar", 1.15) * Perk.w("ac_photo", 1.1)
 	m *= Perk.w({music = "mu_learn", singing = "si_learn", comedy = "co_learn", dealing = "de_tip"}.get(k, ""), 1.15); if k == "ball": m *= Perk.w("ba_study", 1.5)
-	var b := lvl(k); m *= 1.0 + b * .025; var amt := int(a * m); s.xp[k] = s.xp.get(k, 0.0) + amt; var n := lvl(k)
+	m *= Perk.fx("xp", k); var b := lvl(k); m *= 1.0 + b * .025; var amt := int(a * m); s.xp[k] = s.xp.get(k, 0.0) + amt; var n := lvl(k)
 	xp_gain.emit(k, amt, n > b)
 
 # ---------------------------------------------------------------- crime and punishment
 func commit(name: String, sev: float, seen := true) -> void:
 	if not seen: return
-	sev *= Perk.w("la_minor", .88); charges.append([name, sev]); set_wanted(wanted + sev * .55)
+	sev *= Perk.w("la_minor", .88) * Perk.fx("crime"); charges.append([name, sev]); set_wanted(wanted + sev * .55)
 func set_wanted(w: float) -> void:
 	var a := stars(); var hot := wanted > 0.0; wanted = clampf(w, 0, 5) if w > .002 else 0.0
 	if wanted <= 0.0 and not charges.is_empty() and hot: charges.clear(); say("You lost them.", Color("19d3c5"))
@@ -359,6 +360,8 @@ func load_save() -> bool:
 	if not d.has("xpv"): # the climb got steeper: everyone keeps the levels they had
 		for k in b.xp: var lo: float = pow(maxf(0.0, b.xp[k]) / 30.0, 1.0 / 1.9) + 1.0; var l0 := clampi(int(lo + .00001), 1, TOP); b.xp[k] = lerpf(xp_for(l0), xp_for(mini(l0 + 1, TOP)), clampf(lo - l0, 0.0, .999))
 	b.xpv = 2
+	for k in [["mechanics", "repair", .6], ["guns", "weapons", .5], ["cycling", "fitness", .4], ["agility", "fitness", .3]]: # skills that came out of older ones
+		if not b.xp.has(k[0]) and float(b.xp.get(k[1], 0.0)) > 0.0: b.xp[k[0]] = float(b.xp[k[1]]) * k[2]
 	if int(d.get("v", 1)) < 2: # the streets were rebuilt: old front doors no longer exist, so every home is bought back at full price
 		for id in b.props: b.bank += maxf(0.0, float(b.props[id].price) - float(b.props[id].mort))
 		b.props = {}; b.home = -1; b.furn = {}; b.pos = [0, 0, 0]; b.flags.erase("short"); b.flags.erase("wp"); b.seen = ""

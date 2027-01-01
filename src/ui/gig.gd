@@ -48,7 +48,7 @@ static func state() -> Dictionary:
 static func fame() -> float: return float(state().fame)
 static func _known(k: String) -> float: return Perk.w({tune = "mu_fame", song = "si_fame", joke = "co_fame"}.get(k, ""), 1.25)
 static func famed(n: float) -> void: ## how many people know the name. The more there are, the harder the next few come
-	var s := state(); var was := rank(); s.fame = clampf(float(s.fame) + n * (1.0 if n < 0 else 1.0 / (1.0 + float(s.fame) * .02)), 0.0, 100.0)
+	var s := state(); var was := rank(); s.fame = clampf(float(s.fame) + n * (1.0 if n < 0 else Perk.fx("fame") / (1.0 + float(s.fame) * .02)), 0.0, 100.0)
 	if rank() > was: UI.toast("WORD'S GETTING ROUND: " + (RANK[rank()][1] as String).to_upper(), UI.ACID)
 const RANK := [[0, "Nobody in particular"], [4, "That one from the open mic"], [12, "A bit of a turn"], [25, "Known on Portland"], [42, "Known in Weymouth"], [65, "On the posters"], [88, "Stopped in the street"]]
 const KNOWN := {tune = ["Hang on. You're the one with the guitar.", "You played that thing. I've had it in my head for a week.", "I know you. You're off the pavement. The good one."], song = ["Wait, I've heard you sing. My mum cried.", "You're the voice from the Seaspray, aren't you?", "Go on, do a bit. No? Fair enough."],
