@@ -158,7 +158,7 @@ static func _priory(o: Dictionary, r: RandomNumberGenerator) -> void:
 			var a := deg_to_rad(rot); var b := q + Vector2(-sin(a), -cos(a)) * .92; if not solid.any(func(c): return c.has_point(b)) and not got.any(func(c): return c != q and c.distance_to(b) < 1.1): got.append(b); o.p.append([b.x, b.y, (rot + 180) % 360, "talk2", ""])
 static func _kiosk(o: Dictionary, nm: String, x: float, z: float, col: String, front: Array, back: String, end: String, lab: String, act_: String) -> void:
 	o.ks.append([nm, x, z, col]); o.f.append_array([[front[0], x - .62, z + .95, 180], [front[1], x + .62, z + .95, 180], [back, x, z - .98, 0], [end, x - 1.52, z, 90], [end, x + 1.52, z, 270]])
-	o.p.append([x + .1, z - .10, 180, "serve", "staff"]); o.pts.append([x, z + 2.0, lab, act_])
+	o.p.append([x + .1, z - .10, 180, "serve", "staff"]); o.pts.append([x, z, lab, act_, 2.9]) # from any side of it
 
 # ---------------------------------------------------------------- hotels: a desk, a fire, a bar, and the lift
 static func _hotel(o: Dictionary, r: RandomNumberGenerator, at: int) -> void:

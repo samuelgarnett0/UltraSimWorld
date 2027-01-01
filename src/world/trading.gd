@@ -132,7 +132,13 @@ func buy(k: String) -> void:
 	if k == "charity": await goods("charity"); return
 	if k == "kipper" and Round.can(w) and await Round.open(w, true) != "food": return
 	if count() > 0: await till(); return
-	var src := "station" if k == "kiosk" else k; if not Trades.has(src): return
+	var src := "station" if k == "kiosk" else k
+	if not Trades.has(src): # a stall selling what one of the older shops does
+		match k:
+			"phones": await phones()
+			"clothes": await acts.style("clothes")
+			_: await shop(k)
+		return
 	await sell("Platform kiosk" if k == "kiosk" else _here(k), G.s.flags.get("line_" + k, Trades.BLURB.get(src, "")), hue(k), _stock.bind(k))
 ## Everything a shop has for sale, as lines for the shop screen
 func _stock(k: String) -> Array:

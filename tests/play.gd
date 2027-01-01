@@ -1805,6 +1805,8 @@ func t_grand() -> void: ## the city's big buildings: every one found, everything
 			ok(got, "%s: can get to %s" % [k, p.label], p.pos)
 		for i in I.plan.rooms.size(): var R: Rect2 = I.plan.rooms[i].r; ok(seen.keys().any(func(c): return seen[c] and R.grow(-.6).has_point(Vector2(c.x * .3, c.y * .3))), "%s: into room %d" % [k, i])
 		if k == "priory":
+			ok(w.roomy(), "the mall has the outdoor camera"); G.s.cash = 200.0
+			for q in I.pts: if q.act.begins_with("buy:") or q.act == "lotto": UI.auto = [-1, -1, -1]; var n0 := UI.auto.size(); await w.acts.run(q.act, q); ok(UI.auto.size() < n0, "the stall opens: " + q.label); UI.auto.clear()
 			var u = I.pts.filter(func(q): return q.act.begins_with("unit:")); ok(u.size() >= 20, "shops in the mall", u.size())
 			for q in u.slice(0, 3 if only == "" else 99):
 				var t: String = q.act.get_slice(":", 1); await w.acts.run(q.act, q); ok(w.in_key == t, "into " + q.label, [w.in_key, t]); w.busyact = false; await w.go_out(); ok(w.in_key == "priory" and w.player.position.distance_to(World.IN + q.spot) < .6, "back out into the mall by the same shop", [w.in_key, w.player.position - World.IN, q.spot])
@@ -1849,6 +1851,16 @@ func t_forecourt() -> void: ## the petrol station shop: door, till, map
 	await w.go_in("forecourt", p, 0, -1, false, false); await wait(.2); ok(w.inside != null and w.inside.people.size() >= 1, "somebody at the till"); G.s.cash = 50.0; await w.go_out(); await wait(.2); ok(w.player.global_position.distance_to(p.pos) < 3.0, "back out by the pumps", w.player.global_position)
 func labels() -> Array: return w.ctx_acts.map(func(a): return a[0])
 
+func t_ends() -> void: ## where every road stops, and every way over the edge of the town
+	w.start(false); await wait(.2); var T := w.town; var n := 0
+	for i in T.nodes.size():
+		var q: Vector3 = T.nodes[i]
+		if q.z > Land.EDGE - 40.0 and T.adj[i].size() == 1: n += 1; var b := Bend.back(q.x, q.z); print("LOG end ", i, " ", q.round(), " flat ", b.round(), " sea ", snappedf(Town.seaward(q), 1), " from ", T.nodes[T.adj[i][0]].round())
+		for j: int in T.adj[i]: if q.z >= Land.EDGE and T.nodes[j].z < Land.EDGE: print("LOG out ", q.round(), " to ", T.nodes[j].round())
+	var f := FileAccess.open("res://shots/net.txt", FileAccess.WRITE); for i in T.nodes.size(): for j: int in T.adj[i]: if i < j: f.store_line("E %f %f %f %f" % [T.nodes[i].x, T.nodes[i].z, T.nodes[j].x, T.nodes[j].z])
+	for z in range(-1000, 1000, 10): for x in range(-700, 400, 10): if Town.seaward(Vector3(x, 0, z)) > 0.0: f.store_line("S %d %d" % [x, z])
+	f.close()
+	ok(n >= 0, "counted", n)
 func t_gap() -> void:
 	w.start(false); await wait(.4); var sp := w.get_world_3d().direct_space_state; w.place(Bend.at(Vector3(0, 0, 60))); await wait(.4)
 	for b in w.town.buildings: if absf(b.door.x) < 26.0 and b.door.z > -50.0 and b.door.z < 160.0: print("LOG ", b.get("kind"), " ", b.get("name", ""), " ", b.door.snapped(Vector3.ONE * .1), " ", str(b.get("size", b.get("rect", ""))))
@@ -3519,7 +3531,7 @@ func t_sounds() -> void: ## every sound there is, every machine its own, feet th
 	var a := Au.stream("card"); var same := 0
 	for i in 30: var b := Au.stream("card"); same += int(a == b); a = b
 	ok(same == 0, "never the same card twice running", same)
-	for q in [[Vector3(0, 0, 0), "step"], [Vector3(Town.ZS.size(), 0, 0), "step"]]: w.player.global_position = q[0]; Au._foot_t = -9.0; w.dn.rainy = 0.0; ok(Au.foot(w) in ["step", "stepgrass"], "feet on the ground", Au.foot(w))
+	for q in [[Vector3(0, 0, 0), "step"], [Vector3(Town.ZS.size(), 0, 0), "step"]]: w.player.global_position = q[0]; Au._foot_t = -9.0; w.dn.rainy = 0.0; ok(Au.foot(w) in ["step", "steproad", "stepgrass"], "feet on the ground", Au.foot(w))
 	var b2 := Town.esp(0.0); w.player.global_position = Vector3(b2 + 30.0, -1.2, 0); Au._foot_t = -9.0; print("LOG sea ", Town.seaward(w.player.global_position), " ", Au.foot(w))
 	var t0 := Time.get_ticks_msec(); for k in Au.DURING: Au.during(k, .1)
 	await get_tree().create_timer(.3).timeout; ok(Time.get_ticks_msec() - t0 < 1500, "the noises of passing time don't hold anything up", Time.get_ticks_msec() - t0)

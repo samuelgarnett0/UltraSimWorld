@@ -1,7 +1,7 @@
 extends Node
 ## Music crossfades, sound effects and ambience. Made by tools/synth.py (s_, l_), tools/slots_audio.py (m_, one set for each fruit machine)
 ## and tools/real_audio.py (r_, real recordings, several takes of each: how many is below).
-const REAL := {bite = 3, gulp = 2, hammer = 4, nail = 3, drill = 2, drillrun = 1, rummage = 3, scrape = 4, back = 1, boil = 1, camera = 3, card = 8, cardflip = 4, cardput = 4, chip = 3, chipdrop = 4, chips = 6, chop = 1, clang = 3, clank = 4, clink = 5, cloth = 7, clunk = 3, coin = 6, coins = 3, crash = 3, dice = 3, diceshake = 3, die = 4, dish = 4, door = 4, dooropen = 3, drink = 2, drop = 2, fan = 2, fry = 1, glass = 3, hit = 10, jiggle = 1, keys = 2, lock = 1, microwave = 1, no = 1, notes = 4, ok = 1, open = 1, pack = 2, paper = 4, pickpin = 3, plate = 2, pop = 2, pot = 2, rake = 6, ratchet = 2, rip = 3, scratch = 4, sharpen = 1, shuffle = 1, slam = 4, snip = 3, spanner = 5, splash = 2, spring = 3, stamp = 3, step = 6, stepgrass = 4, stepin = 4, stepmetal = 4, stepsand = 6, stepsnow = 6, stepsoft = 4, stepwet = 3, stepwood = 4, stone = 3, switch = 2, sink = 2, tape = 2, thud = 4, tick = 2, tin = 3, toilet = 1, unlock = 3, velcro = 3, whirr = 1, wood = 5}
+const REAL := {bite = 3, gulp = 2, hammer = 4, nail = 3, drill = 2, drillrun = 1, rummage = 3, scrape = 4, back = 1, boil = 1, camera = 3, card = 8, cardflip = 4, cardput = 4, chip = 3, chipdrop = 4, chips = 6, chop = 1, clang = 3, clank = 4, clink = 5, cloth = 7, clunk = 3, coin = 6, coins = 3, crash = 3, dice = 3, diceshake = 3, die = 4, dish = 4, door = 4, dooropen = 3, drink = 2, drop = 2, fan = 2, fry = 1, glass = 3, hit = 10, jiggle = 1, keys = 2, lock = 1, microwave = 1, no = 1, notes = 4, ok = 1, open = 1, pack = 2, paper = 4, pickpin = 3, plate = 2, pop = 2, pot = 2, rake = 6, ratchet = 2, rip = 3, scratch = 4, sharpen = 1, shuffle = 1, slam = 4, snip = 3, spanner = 5, splash = 2, spring = 3, stamp = 3, stone = 3, switch = 2, sink = 2, tape = 2, thud = 4, tick = 2, tin = 3, toilet = 1, unlock = 3, velcro = 3, whirr = 1, wood = 5, step = 10, steproad = 10, stepgravel = 10, stepsand = 10, stepgrass = 10, stepin = 10, steptile = 10, stepsoft = 10, stepwood = 10, stepmetal = 10, stepsnow = 10, stepwet = 10}
 
 var fx := {}; var pool := []; var pi := 0; var ma: AudioStreamPlayer; var mb: AudioStreamPlayer; var cur := ""; var loops := {}; var step_t := 0.0; var gull_t := 8.0; var tw: Tween
 
@@ -28,7 +28,7 @@ func has(n: String) -> bool: return fx.has(n) or REAL.has(n)
 func stream(n: String) -> AudioStream: ## the next take of it. Nothing is read until it is first wanted
 	if REAL.has(n):
 		var c: int = REAL[n]; var i := 0
-		if c > 1: var was_: int = take.get(n, -1); i = (was_ + 1) % c if n.begins_with("step") else (was_ + 1 + randi() % (c - 1)) % c; take[n] = i # feet go left, right; the rest never the same one twice running
+		if c > 1: var was_: int = take.get(n, -1); i = (was_ + 1 + randi() % (c - 1)) % c; take[n] = i # never the same one twice running
 		return _take(n if c == 1 else "%s_%d" % [n, i], "r_")
 	return fx.get(n)
 func _take(f: String, pre: String) -> AudioStream:
@@ -72,16 +72,24 @@ func during(txt: String, secs: float) -> void:
 		return
 
 ## What his feet are on
+const FLOORS := {stepsoft = ["library", "casino", "meridian", "hotel", "offices", "townhall", "cinema", "hair", "furniture"], stepwood = ["pub", "kipper", "antiques", "books", "club", "clubhouse", "gallery", "surf", "music", "chandler", "links", "rec", "hope", "gloves"], steptile = ["priory", "royal", "hosp", "leisure", "launderette", "chippy", "kebab", "butcher", "bakery", "chemist", "costless", "cafe", "icecream", "station", "pizza", "curry"], stepmetal = ["docks", "haulage", "storage"]}
+func _floor(w: World) -> String:
+	var k := Grand.base(w.in_key)
+	if k == "home": var r: int = w.inside.room_at(w.player.global_position - World.IN); var nm := str(w.inside.plan.rooms[r].get("k", w.inside.plan.rooms[r].get("kind", ""))) if r >= 0 and r < w.inside.plan.rooms.size() else ""; return "steptile" if nm in ["bath", "kitchen", "ensuite", "wc", "utility"] else ("stepwood" if nm in ["hall", "landing", "stairs", "study"] else "stepsoft")
+	for f in FLOORS: if k in FLOORS[f]: return f
+	return "stepin"
 var _foot := "step"; var _foot_t := 0.0
 func foot(w: World) -> String:
 	var now := Time.get_ticks_msec() * .001
 	if now - _foot_t < .4: return _foot
 	_foot_t = now; var p := w.outside_pos()
-	if w.inside: _foot = "stepsoft" if w.in_key in ["home", "library"] else ("stepwood" if w.in_key in ["pub", "kipper", "casino", "antiques", "books", "club", "meridian"] else "stepin")
-	elif Town.seaward(p) > 13.0 and p.y < -.25 and not Town.on_road(p.x, p.z): _foot = "stepsand"
-	elif Closes.green(p.x, p.z) and not Town.on_road(p.x, p.z): _foot = "stepgrass"
-	elif p.z < Land.EDGE and Land.mine(p.x, p.z) and not Town.on_road(p.x, p.z) and Land.pal(p.x, p.z) != 12: _foot = "stepsand" if Land.pal(p.x, p.z) in [7, 11, 14] else "stepgrass"
-	else: _foot = "stepwet" if w.dn.rainy > .45 and not Weather.sheltered(w) else "step"
+	var road := Town.on_road(p.x, p.z) if w.inside == null else false; var wet := w.dn.rainy > .45 and not Weather.sheltered(w)
+	if w.inside: _foot = _floor(w)
+	elif Town.seaward(p) > 13.0 and p.y < -.25 and not road: _foot = "stepsand"
+	elif Town.seaward(p) > 4.0 and p.y > .3 and not road and absf(p.y - Town.height(p.x, p.z)) > .6: _foot = "stepwood" # the pier
+	elif not road and (Closes.green(p.x, p.z) or (p.z < Land.EDGE and Land.mine(p.x, p.z) and Land.pal(p.x, p.z) != 12 and not Land.pal(p.x, p.z) in [7, 11, 14])): _foot = "stepgrass"
+	elif not road and p.z < Land.EDGE and Land.mine(p.x, p.z) and Land.pal(p.x, p.z) in [7, 11, 14]: _foot = "stepgravel"
+	else: _foot = "stepwet" if wet else ("steproad" if road else "step")
 	return _foot
 
 ## Tracks with an opening that is only heard once: they come back round to here, in seconds, on the beat (tools/audio/loop)
@@ -165,4 +173,4 @@ func _rest(w: World) -> void: ## everything that isn't music
 	var v := Vector2(w.player.velocity.x, w.player.velocity.z).length()
 	if v > .6 and not c and w.player.grounded and not w.blocked():
 		step_t -= d * (v / 1.9 + .8)
-		if step_t < 0: step_t = 1.0; play(foot(w), 1.0, -12 if w.player.sneaking else -3)
+		if step_t < 0: step_t = randf_range(.96, 1.04); _out("foot", stream(foot(w)), randf_range(.92, 1.09), (-21.0 if w.player.sneaking else (-10.0 if v < 2.4 else -7.5)) + randf_range(-2.5, 1.0))

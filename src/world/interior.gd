@@ -120,7 +120,7 @@ func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 var fronts_ := []; var spin_: MeshInstance3D ## shopfronts standing indoors, and the big wheel
 func _grand(k: String) -> void: ## one of the city's big ones, several rooms of it
 	var g := Grand.lay(k, at); size = g.size; hi = g.hi; plan = Plan.new(); plan.size = size; _pal(g.pal); Grand.rooms(self, g); layout = g.f + g.lamps.map(func(q): return [q[0], q[1], q[2], 0]); _boxes(); _things(false); _hangings(false)
-	for p in g.pts: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = 1.5})
+	for p in g.pts: pts.append({pos = Vector3(p[0], 0, p[1]), label = p[2], act = p[3], r = float(p[4]) if p.size() > 4 else 1.5})
 	_lamps(); _coins(k); Grand.dress(self, g); var f := clampf(Trades.full(k) * 1.2, .25, 1.0); var r := RandomNumberGenerator.new(); r.seed = hash([k, at, G.s.day, int(G.h() / 1.5)]); _cast(Grand.like(k), g.p.filter(func(p): return p[4] != "" or r.randf() < f), g.f)
 func _shop(k: String) -> void:
 	if Trades.has(k): _trade(k); return

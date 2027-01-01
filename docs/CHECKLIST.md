@@ -171,3 +171,29 @@
 - [x] Sounds: fruit machines each with their own, cards, chips, dice, and every other sound looked at
 - [x] Every job with its own mini game: 39 of them, across the careers, kitchen-table work, odd shifts, businesses and repairs
 - [ ] Two cottages out in the county sit off level with the ground (12 Dorchester Road, 20 Spring Lane)
+
+## After 0.0.31 (the player's list)
+Broken or annoying first:
+- [ ] Footsteps: quieter, varied, different for each surface; wet ones redone
+- [ ] Mall: camera turns freely like outdoors
+- [ ] Mall: the stalls work
+- [ ] Buses sometimes vanish in front of you
+- [ ] A road in Weymouth stops near the sea and goes nowhere
+- [ ] Only one way out of Weymouth can be found: more, and signed
+- [ ] Feet come off getting into bed (pyjamas have no shoes)
+Busier world:
+- [ ] City: far more cars
+- [ ] Well over a thousand people about
+- [ ] Motorway: busy, with road blocks and accidents
+Menus:
+- [ ] Missions as square tiles by kind, tap for the order of steps
+- [ ] Skills in categories, fitness one of them with its own skills
+Home and shops:
+- [ ] No furniture catalogue at home: go out and buy it
+- [ ] Put stolen goods out at home; too many and a neighbour rings the police, who search
+- [ ] Food shops online, delivered
+Depth:
+- [ ] More perks, mechanics most of all
+- [ ] Missions that teach a skill and open work in it (gardening to freelance gardening to fossils and archaeology)
+- [ ] Many more missions: Southampton introduced and talked about, melee training, gun lessons
+- [ ] Melee and gun combat: fluid, forgiving, fun

@@ -105,7 +105,7 @@ func _sim(frame: float) -> void:
 	t += dt * n; UI.pad.mode = "car" if player.car else ("bike" if rides.on else "foot")
 	if UI.pad.tap_at != Vector2.INF: var tp := UI.pad.tap_at; UI.pad.tap_at = Vector2.INF; aim.tap(tp, UI.pad.size)
 	aim.tick()
-	cam_yaw -= UI.pad.look.x * .0052 * G.settings.sens; cam_pitch = clampf(cam_pitch - UI.pad.look.y * .0036 * G.settings.sens, -1.05 if inside else -.85, .32 if not inside else -.18); UI.pad.look = Vector2.ZERO
+	cam_yaw -= UI.pad.look.x * .0052 * G.settings.sens; cam_pitch = clampf(cam_pitch - UI.pad.look.y * .0036 * G.settings.sens, -1.05 if inside and not roomy() else -.85, .32 if not inside or roomy() else -.18); UI.pad.look = Vector2.ZERO
 	for i in n:
 		var z := Time.get_ticks_usec()
 		if player.car: _drive(dt)
@@ -148,6 +148,7 @@ func _took(nm: String, a: int) -> int:
 	return b
 var over_cd := 0.0
 var _eyeball: SphereShape3D
+func roomy() -> bool: return inside != null and Grand.has(in_key) and in_home == -1 and inside.size.x * inside.size.y > 260.0 ## a hall big enough for the camera to follow him round in, the way it does outdoors
 func _camera(dt: float) -> void:
 	if talking:
 		if is_instance_valid(talking): _eyes(dt); return
@@ -163,21 +164,22 @@ func _camera(dt: float) -> void:
 	elif rides.on:
 		foc = player.global_position + Vector3(0, 1.42, 0); want = 3.7 + rides.v * .06; cam.fov = lerpf(cam.fov, 54 + rides.v * 1.1, minf(1.0, dt * 3))
 		if rides.v > 1.0 and UI.pad.look_id < 0: cam_yaw = lerp_angle(cam_yaw, player.rotation.y, 1.0 - exp(-dt * 2.2)); cam_pitch = lerpf(cam_pitch, -.13, dt * 1.2)
-	elif inside: foc = player.global_position + Vector3(0, 1.15, 0); want = 5.6; cam.fov = lerpf(cam.fov, 50, minf(1.0, dt * 6))
+	elif inside and not roomy(): foc = player.global_position + Vector3(0, 1.15, 0); want = 5.6; cam.fov = lerpf(cam.fov, 50, minf(1.0, dt * 6))
 	else: foc = player.global_position + Vector3(0, 1.47 if not player.sneaking else 1.1, 0); want = 3.4 if not player.sneaking else 2.9; cam.fov = lerpf(cam.fov, 50, minf(1.0, dt * 5))
-	var b := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch - (.24 if inside else 0.0)); var back := b.z; foc += b.x * (.06 if not player.car and not inside else 0.0)
-	if not inside:
+	var shut := inside != null and not roomy()
+	var b := Basis(Vector3.UP, cam_yaw) * Basis(Vector3.RIGHT, cam_pitch - (.24 if shut else 0.0)); var back := b.z; foc += b.x * (.06 if not player.car and not shut else 0.0)
+	if not shut:
 		if _eyeball == null: _eyeball = SphereShape3D.new(); _eyeball.radius = .22
 		var sq := PhysicsShapeQueryParameters3D.new(); sq.shape = _eyeball; sq.transform.origin = foc; sq.motion = back * want; sq.collision_mask = 1; var go := get_world_3d().direct_space_state.cast_motion(sq) # a ball, not a thread: it cannot slip past a corner or sit in a door mirror
 		if go.size() == 2 and go[0] < 1.0: want = maxf(.55, want * go[0] - .04)
 		var ex: Array[RID] = [player.get_rid()]; if player.car: ex.append(player.car.get_rid())
-		var pq := PhysicsPointQueryParameters3D.new(); pq.position = foc + back * want; pq.collision_mask = 2; pq.exclude = ex # never sit the camera inside a bus or a van
+		var pq := PhysicsPointQueryParameters3D.new(); pq.position = foc + back * want; pq.collision_mask = 2; pq.exclude = ex # never sit the camera shut a bus or a van
 		if not get_world_3d().direct_space_state.intersect_point(pq, 1).is_empty():
 			var rq := PhysicsRayQueryParameters3D.create(foc, pq.position, 2, ex); var h2 := get_world_3d().direct_space_state.intersect_ray(rq); if not h2.is_empty(): want = maxf(.7, foc.distance_to(h2.position) - .3)
 	cam_d = lerpf(cam_d, want, 1.0 - exp(-dt * (18 if want < cam_d else 5)))
-	if not inside: cam_d = minf(cam_d, want + .16)
+	if not shut: cam_d = minf(cam_d, want + .16)
 	var p := foc + back * cam_d
-	if not inside: p.y = maxf(p.y, Town.height(p.x, p.z) + .3)
+	if not shut: p.y = maxf(p.y, (Town.height(p.x, p.z) if inside == null else IN.y) + .3)
 	if shake > 0 and G.settings.shake: p += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * shake * .35
 	var un := float(G.s.get("units", 0.0)) - 3.0 # a few too many
 	if un > 0.0: un = minf(1.0, un / 7.0); b = b * Basis(Vector3.BACK, sin(t * .9) * .055 * un) * Basis(Vector3.UP, sin(t * .63 + 1.0) * .05 * un); cam.fov += sin(t * .5) * 1.2 * un * dt

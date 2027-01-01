@@ -139,7 +139,7 @@ func _put(x: float, snap := false) -> void: # the front axle is on the line, the
 ## Which way the road goes on from here: every node until it has gone this far. Straight on where there's a choice, unless told otherwise
 func _along(a: int, b: int, far: float, back := false) -> Array:
 	var T := w.town; var o := []; var d := 0.0
-	while d < far and o.size() < 14:
+	while d < far and o.size() < 60:
 		var u: Vector3 = (T.nodes[b] - T.nodes[a]).normalized(); var best := -1; var bk := -9.0
 		for j: int in (T.adj[b] if back else T.tadj[b]):
 			if j == a or (back and not T.tadj[j].has(b)): continue
@@ -157,7 +157,7 @@ func _off_from(i: int, l: Array) -> Array: ## straight off the stop first, and t
 	while not l.is_empty() and ((l[0] as Vector3) - _road(i, 9.0)).dot(stops[i].d) < 4.0 and _road(i, 0.0).distance_to(l[0]) < 24.0: l.pop_front()
 	return [_road(i, 2.25), _road(i, 9.0)] + l
 func leave_way(i: int) -> void:
-	var q: Dictionary = stops[i]; _lay(_off_from(i, [w.town.nodes[q.e[1]]] + _along(q.e[0], q.e[1], 60.0)), true, false)
+	var q: Dictionary = stops[i]; _lay(_off_from(i, [w.town.nodes[q.e[1]]] + _along(q.e[0], q.e[1], 650.0)), true, false)
 func ride_way(i: int, j: int) -> void: ## the whole journey between two stops
 	var a: Dictionary = stops[i]; var z: Dictionary = stops[j]; var pts := []
 	if a.e == z.e and (z.bay - a.bay).dot(a.d) > 12.0: pass
@@ -184,7 +184,7 @@ func tick(dt: float, p: Vector3) -> void:
 			if t < 0.0: door_to = 0.0; if door <= 0.0: leave_way(at); _put(0.0, true); st = "go"; if p.distance_to(b.global_position) < 40.0: Au.play("hiss", .9, -10)
 		"go":
 			_go(dt, 9999.0); var d := p.distance_to(b.global_position)
-			if s >= cum[-1] - .5 or d > 130.0: _show(false); st = "off"; t = 6.0
+			if s >= cum[-1] - .5 and d > 60.0 and not w.cam.is_position_in_frustum(b.global_position) or d > 210.0 or (d > 130.0 and not w.cam.is_position_in_frustum(b.global_position)): _show(false); st = "off"; t = 6.0
 	if st in ["come", "go"] and v > 2.6 and w.player.car == null and not w.inside: # it is a bus
 		var l := b.global_transform.affine_inverse() * p; if absf(l.x) < 1.5 and absf(l.z) < 5.3 and absf(l.y) < 2.0: w.player.struck((-b.global_basis.z + b.global_basis.x * signf(l.x) * .6).normalized(), v); v *= .3; Au.play("thud", .8, 2)
 func _show(on: bool) -> void:
