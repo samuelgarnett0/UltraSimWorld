@@ -18,6 +18,7 @@ var mh: MeshInstance3D # the close-up head, only on portraits and cutscenes
 var ap: AnimationPlayer
 var face: ShaderMaterial
 var body: ShaderMaterial
+var swing := Swing.new()
 var lod := 0
 var cur := ""
 var held: Node3D
@@ -252,6 +253,7 @@ func _process(d: float) -> void:
 	_blink -= d
 	if _blink < 0.0: _blink = rng.randf_range(1.5, 5.0) if rng.randf() > .15 else .3
 	var b := maxf(shut, 1.0 - absf(_blink - 0.075) / 0.075 if _blink < 0.15 else 0.0)
+	if mh != null or lod == 0: body.set_shader_parameter("swing", swing.step(d, self, skel.global_transform * skel.get_bone_global_pose(0).origin, lod > 0 and G.world != null and G.world.inside == null))
 	if mh == null: face.set_shader_parameter("blink", b); return
 	face.set_shader_parameter("hf", -(skel.global_transform.basis * skel.get_bone_global_pose(HEAD).basis).orthonormalized().z)
 	var want: Dictionary = MOODS[feel].duplicate(); want.blink = maxf(want.get("blink", 0.0), b); var own: float = [0.0, 0.0, 0.0, .20, -.22][look.brow]; if own > 0: want.angry = maxf(want.get("angry", 0.0), own)

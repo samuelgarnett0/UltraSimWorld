@@ -5,6 +5,7 @@ uniform vec4 varnish : source_color = vec4(0.0); // on nails
 uniform float capped = 0.0; // hair flattened under a hat catches no light
 #include "res://src/gfx/people.gdshaderinc"
 uniform vec4 pal[12] : source_color;
+uniform vec4 swing = vec4(0.0); // how far the cloth has swung: across, out, back; and a hood's bounce. src/actors/swing.gd
 uniform sampler2DArray cloth : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray wear : filter_linear_mipmap_anisotropic, repeat_disable; // tailored garments: R second colour, G ink and shade, B third colour
 uniform vec2 top_pat = vec2(0.0, 1.0); // printed or woven pattern: kind, size
@@ -50,6 +51,13 @@ float streaks(float x, float el, float id, float at_, float len) { // short poin
 	return s;
 }
 void vertex() {
+	float hg = CUSTOM0.x;
+	if (hg > 0.001 && dot(swing, swing) > 1e-7) { // a loose hem: it swings away from the body and never into it
+		vec2 o = normalize(NORMAL.xz + vec2(1e-5)); float away = dot(o, swing.xz); float amt = length(swing.xz);
+		vec2 m = (o * max(away, 0.0) * 0.75 + swing.xz * (away > 0.0 ? 0.30 : 0.05) + o * swing.y) * hg;
+		m += o * (0.5 + 0.5 * sin(VERTEX.y * 24.0 + atan(o.y, o.x) * 3.0 + TIME * 8.0)) * amt * hg * 0.16;
+		VERTEX.xz += m; VERTEX.y += dot(m, m) / max(hg, 0.05) * 0.5;
+	} else if (hg < -0.001) { VERTEX.y += swing.w * -hg; VERTEX.z += max(swing.z, 0.0) * 0.05 * -hg; }
 	float k = floor(UV2.x + 0.5);
 	kind = floor(k / 64.0); layer = k - kind * 64.0;
 	slot = floor(COLOR * 255.0 + 0.5);

@@ -41,8 +41,24 @@ static func _part(nm: String) -> Dictionary:
 			"W": o[k] = b.to_float32_array()
 			"H": o[k] = b
 			_: o[k] = b.to_vector3_array() if k[0] != "O" else b.to_int32_array()
-	_parts[nm] = o
+	_hang(nm.left(-1), o); _parts[nm] = o
 	return o
+
+const LONG := ["mini", "long", "pleat", "midi"]; const HOODED := ["hoodie", "parka", "raincoat", "ziphood"]
+## How loosely each bit of a garment hangs: its distance below where it stops being held, in metres. A hood down the back is the other way round, below zero.
+static func _hang(nm: String, o: Dictionary) -> void:
+	var g := nm.get_slice("_", 0); var legs := g in LONG
+	if not man.hem.has(nm) or not (legs or g in TOPS) or not o.has("B") or g in TUCKED: return
+	var hem := float(man.hem[nm]); var top := .93 if legs else maxf(1.02, hem + .14); var L := top - hem; if L < .05: return
+	var V: PackedVector3Array = o.V; var B: PackedInt32Array = o.B; var W: PackedFloat32Array = o.W; var k := B.size() / V.size(); var S := PackedFloat32Array(); S.resize(V.size()); var hood := g in HOODED
+	for i in V.size():
+		var arm := 0.0
+		for j in k: if B[i * k + j] >= 5 and B[i * k + j] <= 10 or B[i * k + j] >= 17: arm += W[i * k + j]
+		if arm > .25: continue
+		var q := V[i]
+		if hood and q.y > 1.34 and q.z > .07: S[i] = -smoothstep(.07, .15, q.z); continue
+		var f := clampf((top - q.y) / L, 0.0, 1.0); S[i] = f * f * (3.0 - 2.0 * f) * minf(L, .5) * (1.0 - arm * 4.0)
+	o.S = S
 
 static func rest(sex: int) -> Array:
 	_open(); return man["rest_m" if sex == 0 else "rest_f"]
@@ -216,10 +232,11 @@ static func _surface(am: ArrayMesh, p: Dictionary, V: PackedVector3Array, I: Pac
 	var a := []; a.resize(Mesh.ARRAY_MAX)
 	a[Mesh.ARRAY_VERTEX] = V; a[Mesh.ARRAY_NORMAL] = p.N; a[Mesh.ARRAY_TEX_UV] = p.UV; a[Mesh.ARRAY_TEX_UV2] = p.UV2; a[Mesh.ARRAY_BONES] = p.B; a[Mesh.ARRAY_WEIGHTS] = p.W; a[Mesh.ARRAY_INDEX] = I
 	if p.has("C"): a[Mesh.ARRAY_COLOR] = p.C
-	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods)
+	if p.has("S"): a[Mesh.ARRAY_CUSTOM0] = p.S
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], lods, Mesh.ARRAY_CUSTOM_R_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if p.has("S") else 0)
 
 static func _merge(am: ArrayMesh, parts: Array, steps: Array) -> void:
-	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var C := PackedColorArray(); var B := PackedInt32Array(); var W := PackedFloat32Array(); var I := PackedInt32Array()
+	var V := PackedVector3Array(); var N := PackedVector3Array(); var U := PackedVector2Array(); var U2 := PackedVector2Array(); var C := PackedColorArray(); var B := PackedInt32Array(); var W := PackedFloat32Array(); var I := PackedInt32Array(); var S := PackedFloat32Array(); var hung := false
 	var lods := {}; for e in steps: lods[e] = PackedInt32Array()
 	for q in parts:
 		var o := V.size(); var p: Dictionary = q[0]; var J: PackedInt32Array = q[2].duplicate(); var last: PackedInt32Array = q[2]
@@ -228,7 +245,10 @@ static func _merge(am: ArrayMesh, parts: Array, steps: Array) -> void:
 			lods[e].append_array(F)
 		for i in J.size(): J[i] += o
 		I.append_array(J); V.append_array(q[1]); N.append_array(p.N); U.append_array(p.UV); U2.append_array(p.UV2); C.append_array(p.C); B.append_array(p.B); W.append_array(p.W)
-	_surface(am, {N = N, UV = U, UV2 = U2, C = C, B = B, W = W}, V, I, lods)
+		if p.has("S") and p.S.size() == q[1].size(): S.append_array(p.S); hung = true
+		S.resize(V.size())
+	var all := {N = N, UV = U, UV2 = U2, C = C, B = B, W = W}; if hung: all.S = S
+	_surface(am, all, V, I, lods)
 
 const OPEN := ["strappy", "flipflop", "barefoot"] # shoes that show the foot: leg and foot are one skin
 const SHORT := {shorts = .765, mini = .715, pleat = .705} # where hers end

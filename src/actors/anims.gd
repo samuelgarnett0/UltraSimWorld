@@ -129,16 +129,19 @@ static func limb(from: Vector3, to: Vector3, pole: Vector3, l1: float, l2: float
 	var w1 := d.normalized(); var w2 := (pole - w1 * pole.dot(w1)).normalized(); var A := Basis(e1, el, e1.cross(el)); var B := Basis(w1, w2, w1.cross(w2)); return [(B * A.transposed()).orthonormalized(), bend * s]
 ## Standing about, the way people do: weight on one leg, feet planted while the hips drift over them, hands somewhere.
 static func stance(k: String, t: float) -> Dictionary:
-	var w := t * TAU; var br := sin(w * 2.0); var dr := sin(w); var dc := cos(w + .6); var g: Array = {a = [.026, .050, 1.0], b = [-.022, -.040, -1.0], c = [.008, .012, 1.0], d = [.040, .085, 1.0], e = [-.020, -.045, -1.0], f = [.024, .040, 1.0], g = [-.030, -.055, -1.0], h = [.030, .070, 1.0], i = [.036, .085, 1.0]}[k]
+	var w := t * TAU; var br := sin(w * 2.0); var dr := sin(w); var dc := cos(w + .6); var g: Array = {a = [.026, .050, 1.0], b = [-.022, -.040, -1.0], c = [.008, .012, 1.0], d = [.040, .085, 1.0], e = [-.020, -.045, -1.0], f = [.024, .040, 1.0], g = [-.024, -.030, -1.0], h = [.030, .070, 1.0], i = [.036, .085, 1.0]}[k]
 	var side: float = g[2]; var hx: float = g[0] + .007 * dr; var roll: float = g[1] + .010 * dr; var yaw := {a = .10, b = -.08, c = .0, d = .14, e = -.10, f = .05, g = -.13, h = .12, i = -.10}[k] as float + .014 * dc
 	var o := {"p": v(hx, -.012 - .003 * absf(dr), .006), 0: v(.015, yaw, roll), 1: v(-.02 + br * .006, -yaw * .35 + .010 * dc, -roll * .75), 2: v(-.035 + br * .012, -yaw * .45, -roll * .55 - .006 * dr), 3: v(.03, 0, roll * .10), 4: v(.015 - br * .004, -yaw * .3 + .055 * sin(w + 1.1), roll * .35 + .014 * dc)}
-	if k == "g": o[1].x -= .035; o[2].x -= .05; o[3].x -= .05; o[4].x += .035 # a bit of a slouch, chin down, eyes up
+	if k == "g": o[1].x -= .025; o[2].x -= .035; o[3].x -= .05; o[4].x += .035 # a bit of a slouch, chin down, eyes up
 	var tall := k == "h" or k == "i"
 	if tall: o.p.y = .004; o.p.z = -.004; o[0].x = -.02; o[1].x += .045; o[2].x += .055; o[3].x = -.02; o[4].x -= .035 # up straight: standing leg locked, chest open, chin level
 	if k == "c": o[1].x -= .05; o[2].x -= .02; o[4].x += .03
-	var H := Basis.from_euler(o[0]); var hp: Vector3 = Vector3(0, .95, 0) + o.p; var Q1 := H * Basis.from_euler(o[1]); var Q2 := Q1 * Basis.from_euler(o[2]); var cp := hp + H * Vector3(0, .13, 0) + Q1 * Vector3(0, .17, 0)
+	if k in ["a", "g", "d", "e", "f"]: o.p.z = -.016; o[0].x = -.012; o[1].x += .022; o[2].x += .018 # hips over the front of the feet, not hanging back
+	var H := Basis.from_euler(o[0]); var fb := Vector3(side * (.10 if k == "c" else (.062 if k in ["h", "i"] else .078)), .088, .010 if tall else .012 + (.02 if k == "c" else 0.0)); var hj: Vector3 = Vector3(0, .95, 0) + o.p + H * Vector3(side * .083, -.03, 0); var flat := Vector2(hj.x - fb.x, hj.z - fb.z).length() # the leg he stands on is straight, so that is how high the hips are
+	o.p.y += fb.y + sqrt(maxf(.01, pow((THIGH + SHIN) * .9994, 2) - flat * flat)) - hj.y - .0015 * absf(dr)
+	var hp: Vector3 = Vector3(0, .95, 0) + o.p; var Q1 := H * Basis.from_euler(o[1]); var Q2 := Q1 * Basis.from_euler(o[2]); var cp := hp + H * Vector3(0, .13, 0) + Q1 * Vector3(0, .17, 0)
 	for i in 2:
-		var sx := 1.0 if i == 0 else -1.0; var busy := sx == side; var ft := Vector3(sx * (.078 if busy else .112), .088, .012 if busy else -.075) + (Vector3(0, 0, .02) if k == "c" else Vector3.ZERO); var out := sx * (-.12 if busy else -.36)
+		var sx := 1.0 if i == 0 else -1.0; var busy := sx == side; var ft := Vector3(sx * (.078 if busy else .138), .088, .012 if busy else -.112) + (Vector3(0, 0, .02) if k == "c" else Vector3.ZERO); var out := sx * (-.12 if busy else -.36)
 		if k == "c": ft = Vector3(sx * .10, .088, .012); out = -sx * .22
 		if tall: ft = Vector3(.062, .088, .010) if busy else Vector3(-.088, .088, -.040); out = sx * (-.10 if busy else -.26)
 		var q := limb(Vector3(sx * .083, -.03, 0), H.transposed() * (ft - hp), Vector3(sx * (.12 if busy else (-.05 if tall else .34)), 0, -1), THIGH, SHIN, -1.0); var S: Basis = q[0] * Basis(Vector3.RIGHT, q[1]); o[11 + i * 3] = (q[0] as Basis).get_euler(); o[12 + i * 3] = v(q[1]); o[13 + i * 3] = ((H * S).transposed() * Basis(Vector3.UP, out)).orthonormalized().get_euler()

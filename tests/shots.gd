@@ -270,8 +270,10 @@ func s_hero(w: World) -> void:
 	if OS.has_environment("CUT") and OS.get_environment("CUT") != "": (p.h as Hero).trim(OS.get_environment("CUT"))
 	UI.toast_box.visible = false
 	for c in w.peds: c.visible = false
+	if OS.has_environment("QUIET"): w.throng.visible = false
 	if OS.has_environment("QUIET"): for h: Human in Human.all: if h != p.h: h.visible = false
 	if OS.has_environment("QUIET"): for b in w.find_children("*", "Beast", true, false): b.visible = false
+	var sk: Skeleton3D = p.h.skel; for e in ["r", "l"]: var a := sk.get_bone_global_pose(sk.find_bone("th_" + e)).origin; var b := sk.get_bone_global_pose(sk.find_bone("sh_" + e)).origin; var c := sk.get_bone_global_pose(sk.find_bone("ft_" + e)).origin; print("LOG knee ", e, " ", a, b, c, " bend ", rad_to_deg((b - a).angle_to(c - b)), " drop ", p.h.flex._drop if p.h.flex else 0, " cur ", p.h.cur, " ", p.h.ap.current_animation, " y ", p.global_position.y - Town.height(p.global_position.x, p.global_position.z))
 	var tg := p.global_position + Vector3(0, ty, 0); var dir := Vector3(-sin(p.rotation.y + yaw), .06, -cos(p.rotation.y + yaw)).normalized(); var dist := sp * .5 / tan(deg_to_rad(14)); w.cam_over = [Transform3D(Basis(), tg + dir * dist).looking_at(tg), 28.0]; w.cam.global_transform = w.cam_over[0]; w.cam.fov = 28.0; UI.hud.visible = false
 	for i in 60: await get_tree().process_frame
 
@@ -1625,3 +1627,14 @@ func s_pc(w: World) -> void: # KEY: desk|home|game|site|pad
 	if k == "pad": Amount.ask("Put money in", 340.0, .1, "In your pocket: £340"); await get_tree().process_frame; (UI.get_children().filter(func(q): return q is Amount) + [null])[0]
 	else: var h := Rigs.new(); h.box = "gb_loom"; h.page = k; h.pick = "tl"; Vg.boot(h, {})
 	draw(true); for i in 12: await get_tree().process_frame
+
+## Hems: the same garments still and at a run. KEY: top,legs,sex;...
+func s_hems(w: World) -> void:
+	w.start(false); w.place(Bend.at(Vector3(-60, 0, -372))); var q := OS.get_environment("KEY").split(";"); var o := Vector3(-100, 0, -420); var n := q.size(); UI.hud.visible = false; await get_tree().process_frame
+	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(60, 60); fl.mesh = pm; fl.position = o; var fm := StandardMaterial3D.new(); fm.albedo_color = Color("a8a49c"); fl.material_override = fm; add_child(fl); var hs := []
+	for i in n:
+		for r in 2:
+			var e := q[i].split(","); var l: Dictionary = Look.default(); l.sex = int(e[2]); l.top = int(e[0]); l.legs = int(e[1]); l.build = 1; var h := Human.make(l, 0); add_child(h); h.position = o + Vector3((i * 2 + r - n + .5) * 1.0, 0, 0); h.rotation.y = deg_to_rad(65); h.ap.stop(); h.ap.play("run", 0.0); h.ap.seek(h.ap.current_animation_length * .3, true); h.ap.speed_scale = 0; hs.append([h, r])
+	w.cam_over = [Transform3D(Basis(), o + Vector3(0, 1.0, 14.0)).looking_at(o + Vector3(0, .95, 0)), rad_to_deg(2 * atan(n * 2.0 * .5 / 14.0 / get_viewport().get_visible_rect().size.aspect()))]; w.cam.global_transform = w.cam_over[0]
+	for f in 3: await get_tree().process_frame
+	for e in hs: e[0].set_process(false); e[0].body.set_shader_parameter("swing", Vector4(0, .04, .42, .01) if e[1] else Vector4.ZERO)

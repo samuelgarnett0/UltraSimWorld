@@ -285,7 +285,7 @@ func _process(d: float) -> void:
 		var k: String = D.morphs[i]; var fast := k == "blink"; _w[k] = lerpf(_w.get(k, 0.0), want.get(k, 0.0), 1.0 - exp(-d * (60.0 if fast else 13.0))); mf.set_blend_shape_value(i, _w[k])
 	_dt -= d; if _dt < 0.0: _dt = .12; _detail()
 	if lift > 0.0 or _lift > 0.0: _lift = lerpf(_lift, lift * smoothstep(.70, .86, skel.get_bone_pose_position(0).y), 1.0 - exp(-d * 14.0)); skel.position.y = _lift if _lift > .0005 else 0.0 # stood up on her heels; sat or lying down they lift nothing
-	_hands(d); fing.ease_ = 1.0 if cur == "idle" or cur == "idle2" or Human.stride(cur) else 0.0; fing.step(d); _sway(d); _shadow(d)
+	_hands(d); fing.ease_ = 1.0 if cur == "idle" or cur == "idle2" or Human.stride(cur) else 0.0; fing.step(d); _sway(d); _hem(d); _shadow(d)
 	var hb := (skel.global_transform.basis * bone("head").basis).orthonormalized(); face.set_shader_parameter("hf", -hb.z); face.set_shader_parameter("hr", hb.x); eyes.set_shader_parameter("fwd", -hb.z); eyes.set_shader_parameter("upw", hb.y)
 
 func hand_size() -> float: return 1.0
@@ -294,12 +294,13 @@ func bone(n: String) -> Transform3D: return skel.get_bone_global_pose(_ix[n])
 ## Loose cloth. Every corner of the coat, and of a short skirt, is a weight on a spring: it hangs, lags behind when she sets off, flies on
 ## when she stops, streams at a run, lifts in a fall and stirs in the wind. The legs push it out of their way, and it never goes through them.
 class Flap:
+	var shut := -.05 # how far in past straight down it can hang
 	var a := Vector2.ZERO; var v := Vector2.ZERO; var tail := Vector2.ZERO; var tv := Vector2.ZERO # how far it has swung (forwards, sideways); the lower half follows late
 	func step(dt: float, to: Vector2, stiff: float, damp: float, lo: float, hi: float, side: float) -> void:
 		v += ((to - a) * stiff - v * damp) * dt; a += v * dt
 		if a.x < lo: a.x = lo; v.x = maxf(v.x, 0.0)
 		if a.x > hi: a.x = hi; v.x = minf(v.x, 0.0)
-		if a.y * side < -.05: a.y = -.05 * side; v.y *= -.2
+		if a.y * side < shut: a.y = shut * side; v.y *= -.2
 		a.y = clampf(a.y, -.75, .75); tv += ((a - tail) * stiff * .55 - tv * damp * .60) * dt; tail += tv * dt; tail = Vector2(clampf(tail.x, a.x - .55, a.x + .55), clampf(tail.y, a.y - .4, a.y + .4))
 var _swish := false; var _flaps := {}; var _hp := Vector3.INF; var _hv := Vector3.ZERO; var _ha := Vector3.ZERO; var _hy := 0.0; var _hw := 0.0; var _wt := 0.0
 func _sway(d: float) -> void:
@@ -318,15 +319,24 @@ func _sway(d: float) -> void:
 				var q: Flap = _flaps[k]; var fr: bool = e == "f"; var ph := _wt * (3.1 if sk else 2.4) + side * .8 + (0.0 if fr else 1.7)
 				var to := Vector2(-hx + lv.z * (.045 if sk else .055) + la.z * .016 + sin(ph) * gust, side * (minf(spin, 6.0) * (.030 if sk else .035) + fall * (.25 if sk else .5)) - lv.x * .05 - la.x * .014 + cos(ph * .83) * gust * .6)
 				to.x += (fall if fr else -fall) * (.6 if sk else 1.0) + (1.0 if fr else -1.0) * (spin * .035 + clampf(la.y, 0.0, 14.0) * .010)
+				var rest := 0.0 if sk or fr else 1.0 - smoothstep(.3, 2.2, absf(lv.z)) # standing still the back hangs close, and its two halves meet
+				to.x += .13 * rest; to.y -= side * .075 * rest; q.shut = -.05 - .05 * rest
 				var lo: float; var hi: float
 				if fr: lo = maxf(-.05, th.x * push); hi = maxf(lo + .02, .40 if sk else .95)
-				else: hi = minf(.04, th.x * push) if th.x < .7 else th.x * push * smoothstep(.7, 1.2, th.x); lo = minf(hi - .02, -.38 if sk else -.95)
+				else: hi = minf(.04, th.x * push) + .13 * rest if th.x < .7 else th.x * push * smoothstep(.7, 1.2, th.x); lo = minf(hi - .02, -.38 if sk else -.95)
 				to.x = clampf(to.x, lo, hi); if sk or absf(th.z) > .02: to.y += th.z * (.9 if sk else .5)
 				var n := 2 if dt > .02 else 1; for i in n: q.step(dt / n, to, 95.0 if sk else 70.0, 8.5 if sk else 7.5, lo, hi, side)
 				if sk: skel.set_bone_pose_rotation(_ix["sk_" + e + s], Quaternion.from_euler(Vector3(q.a.x, 0, q.a.y)))
 				else:
 					var r := (q.tail - q.a) * .62; skel.set_bone_pose_rotation(_ix["c%s1_%s" % [e, s]], Quaternion.from_euler(Vector3(q.a.x, 0, q.a.y)))
 					for j in [2, 3]: skel.set_bone_pose_rotation(_ix["c%s%d_%s" % [e, j, s]], Quaternion.from_euler(Vector3(r.x, 0, r.y)))
+
+func _hem(d: float) -> void: ## whatever he wears that isn't the coat: T-shirts, tabards, hoodies, longer skirts
+	var u := up != null and up.visible; var l := low != null and low.visible and not _swish
+	if not u and not l: return
+	var s := swing.step(d, self, skel.global_transform * skel.get_bone_global_pose(0).origin, live and G.world != null and G.world.inside == null)
+	if u: for m in ups: m.set_shader_parameter("swing", s)
+	if l: for m in lows: m.set_shader_parameter("swing", s)
 
 func _shadow(d: float) -> void:
 	var g := skel.global_transform; var A := []; var B := []

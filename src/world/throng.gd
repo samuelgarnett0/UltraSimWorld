@@ -119,7 +119,10 @@ func tick(dt: float) -> void:
 			continue
 		if d > TAKE and d < 90.0 and not _idle(w.peds[q.who]) and not w.on_screen(q.pos): _claim(q)
 		if d < (TAKE if full < MOST[int(G.settings.quality)] else 9.0) and hands < 2 and (d < 11.0 or _idle(w.peds[q.who]) or not w.on_screen(q.pos)) and _hand(q, d): hands += 1; full += 1; continue
-		if d < 2.2: _drop(q); continue
+		if d < 2.2 or (d < 8.0 and q.slot >= 0 and (clock < 2.5 or not w.on_screen(q.pos))): _drop(q); continue
+		if d < 8.0: # nobody free to be them: gone before he can see they are only a sketch
+			if q.slot >= 0: q.to = 1.0
+			continue
 		if q.slot < 0:
 			if d < 30.0 and w.on_screen(q.pos) and _t < .59 and clock > 2.0: continue
 			if free[q.shape].is_empty(): continue

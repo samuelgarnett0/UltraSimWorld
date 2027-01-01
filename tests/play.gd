@@ -3804,3 +3804,11 @@ func t_pc() -> void: ## the PC: every game, a casino with a purse of its own, an
 	var a: Amount = null; for q in UI.find_children("*", "Control", true, false): if q is Amount: a = q
 	for q in ["1", "2", "7", ".", "5", "0", "9"]: a._key(q)
 	ok(absf(a.val() - 127.5) < .01, "typed in", a.s); a._key("DEL"); a._key("DEL"); a._key("DEL"); a._key("9"); a._key("9"); ok(a.val() <= 340.0, "never more than he's got", a.s); a._ok(); await get_tree().process_frame; ok(box_.size() == 1 and box_[0] == 340.0, "and in it goes", box_)
+
+func t_close() -> void: ## nobody drawn as a sketch ever comes close to him in the middle of a busy street
+	await street(); w.live = true; w.dn.rainy = 0.0; G.s.min = 800.0; RenderingServer.render_loop_enabled = false; w.place(Bend.at(Vector3(0, 0, 20))); var bad := 0; var n := 0; var least := 99.0; var P := w.player
+	for step in 60 * 40:
+		await get_tree().process_frame
+		if step < 70: continue
+		for q in w.throng.near: if q.slot >= 0 and q.ped == null and q.f < .5: var d: float = q.pos.distance_to(P.global_position); least = minf(least, d); n += 1; if d < 5.5: bad += 1
+	print("LOG nearest sketch ", least, " of ", n); ok(bad < 30, "only real people come close", bad)
