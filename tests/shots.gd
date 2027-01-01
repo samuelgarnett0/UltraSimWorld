@@ -1071,6 +1071,12 @@ func s_view(w: World) -> void: # a view with nobody in the way, for painting fro
 	for i in 30: await get_tree().process_frame
 	RenderingServer.render_loop_enabled = true
 	for i in 10: await get_tree().process_frame
+func s_mishap(w: World) -> void: # KEY: which kind
+	w.start(false); var m := Vector3.ZERO; for i: int in w.town.fast: if w.town.nodes[i].x > 900.0: m = w.town.nodes[i]; break
+	w.place(m); var i := w.town.nearest_fast(m); w.mishaps.set_out(i, (w.town.nodes[w.town.tadj[i][0]] - w.town.nodes[i]).normalized(), OS.get_environment("KEY")); var M := w.mishaps; w.place(M.at - M.dir * 70.0 + Vector3(M.dir.z, 0, -M.dir.x) * 9.0); w.fill_streets(); UI.hud.visible = false
+	for k in 200: await get_tree().process_frame
+	w.player.visible = false; w.cam_over = [Transform3D(Basis.looking_at(M.dir * 30.0 + Vector3(-M.dir.z, -5, M.dir.x) * 1.5, Vector3.UP), M.at - M.dir * 32.0 + Vector3(M.dir.z, 0, -M.dir.x) * 7.5 + Vector3.UP * 6.5), 52.0]
+	for k in 20: await get_tree().process_frame
 func s_easel(w: World) -> void: # KEY: view,n or free,0 or wall,0
 	var q := OS.get_environment("KEY").split(","); w.start(false); UI.hud.visible = false; await get_tree().process_frame
 	if q[0] == "wall":

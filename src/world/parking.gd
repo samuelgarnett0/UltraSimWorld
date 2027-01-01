@@ -41,7 +41,7 @@ func setup(world: World) -> void:
 	w = world; var r := RandomNumberGenerator.new(); r.seed = 60607
 	for p in w.town.backs.parks: add(p[0], p[1], p[2] if p.size() > 2 else KINDS[r.randi() % KINDS.size()], p[3] if p.size() > 3 else PAINT[r.randi() % PAINT.size()])
 	for q in JSON.parse_string(FileAccess.get_file_as_string("res://assets/land/parks.json")): if q[4]: add(Vector3(q[0], Town.height(q[0], q[1]), q[1]), Vector3(q[2], 0, q[3]), KINDS[r.randi() % KINDS.size()], PAINT[r.randi() % PAINT.size()])
-	_kerbs(r)
+	_kerbs(r); _county(r)
 func add(p: Vector3, f: Vector3, kind: String, paint: String) -> void:
 	if not Buses.bay_clear(w.town, p): return
 	var k := Vector2i(floori(p.x / 25.0), floori(p.z / 25.0)); if not grid.has(k): grid[k] = []
@@ -49,6 +49,20 @@ func add(p: Vector3, f: Vector3, kind: String, paint: String) -> void:
 	if Closes.mouth(Bend.un(p), 1.6): return
 	for i in grid[k]: if slots[i][0].distance_squared_to(p) < 5.0: return
 	grid[k].append(slots.size()); slots.append([p, f, kind, paint, slots.size() * 37 % 9000])
+## And the same down every street out in the county
+func _county(r: RandomNumberGenerator) -> void:
+	var T := w.town; var forks := PackedVector2Array(); for i in T.nodes.size(): if T.fork[i] == 1 and T.nodes[i].z < Land.EDGE: forks.append(Vector2(T.nodes[i].x, T.nodes[i].z))
+	for o in Land.roads:
+		if o.k != "s" or o.ring or o.n in ["Undercliff Drive"]: continue
+		for s: float in [-1.0, 1.0]:
+			var full := r.randf_range(.45, .75) if r.randf() < .6 else r.randf_range(.12, .35); var owed := 12.0; var run := 0
+			for i in range(1, o.p.size()):
+				var A: Vector3 = o.p[i - 1]; var B: Vector3 = o.p[i]; owed -= Vector2(B.x - A.x, B.z - A.z).length(); if owed > 0.0: continue
+				var d := B - A; d.y = 0; d = d.normalized(); var p: Vector3 = B + Vector3(d.z, 0, -d.x) * s * (o.hw - .84); var v := Vector2(p.x, p.z); var ok := run < 5 and r.randf() < full
+				if ok: for f in forks: if f.distance_squared_to(v) < 210.0: ok = false; break
+				if ok and Land.over(p.x, p.z, Land.roads.find(o), 1.0): ok = false
+				if not ok: run = 0; owed = r.randf_range(3.0, 6.0); continue
+				run += 1; owed = r.randf_range(5.6, 6.4); p.y = Town.height(p.x, p.z); add(p, d * (s if r.randf() < .86 else -s), KINDS[r.randi() % KINDS.size()], PAINT[r.randi() % PAINT.size()])
 ## Both sides of every road people live or shop on: one side busy, the other with a few, always gaps to cross through.
 func _kerbs(r: RandomNumberGenerator) -> void:
 	var T := w.town; var done := {}

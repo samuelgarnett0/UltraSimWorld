@@ -37,6 +37,10 @@ var adj := []
 var tadj := []        # the same graph for everyday traffic: St. Mary Street is for walking
 var lamps := PackedVector3Array()
 var trees := PackedVector3Array()
+var fast := {}        # nodes on a motorway
+func nearest_fast(p: Vector3) -> int: ## a motorway node close by, or -1
+	for i: int in fast: if absf(nodes[i].x - p.x) < 70.0 and absf(nodes[i].z - p.z) < 70.0 and nodes[i].distance_squared_to(p) < 3600.0: return i
+	return -1
 var blocks := []      # Walk loops for pedestrians
 var sbody: StaticBody3D
 var rng := RandomNumberGenerator.new()
@@ -88,6 +92,17 @@ class Walk:
 	func at(a: float, side := 0.0) -> Vector3:
 		var q := fposmod(a, total); var i := maxi(1, cum.bsearch(q)); var u := pts[i - 1]; var v := pts[i]; var p := u.lerp(v, (q - cum[i - 1]) / maxf(.001, cum[i] - cum[i - 1])) + (v - u).normalized().orthogonal() * side
 		return Vector3(p.x, Town.height(p.x, p.y), p.y)
+
+## The same round a street out in the county: up one pavement, over, and back down the other. Already in real metres.
+class Pave extends Walk:
+	func _init(l: PackedVector2Array, slack: float, footfall: float) -> void:
+		pts = l; room = slack; busy = footfall; rect = Rect2(l[0], Vector2.ZERO); for p in l: rect = rect.expand(p)
+		_sum()
+	func bend() -> void: pass
+	func near(p: Vector3, by := 0.0) -> bool: return rect.grow(by).has_point(Vector2(p.x, p.z))
+	func gap(p: Vector3) -> float: 
+		var g := Vector2(p.x, p.z); var b := 1e9; for q in pts: b = minf(b, g.distance_squared_to(q))
+		return sqrt(b)
 
 ## Buildings close to a point, without walking the whole list.
 var plates := 0

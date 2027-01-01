@@ -123,8 +123,9 @@ func enter_traffic(tw: Town, a: int, b: int, tt: float) -> void:
 	_let_go(); town = tw; mode = "traffic"; node_a = a; node_b = b; elen = town.nodes[a].distance_to(town.nodes[b]); t = tt * elen; cruise = randf_range(8.0, 11.0); side = 0.0; side_to = 0.0; shaken = 0.0; offs = Vector3.ZERO; knock = Vector3.ZERO; held = 0.0; gap = 99.0; own = false; look_t = randf() * .1
 	var d: Vector3 = (town.nodes[b] - town.nodes[a]).normalized(); _plan(town.nodes[a] + Vector3(d.z, 0, -d.x) * LANE); ts = minf(t, bend[0]); _ride(0.0)
 func _let_go() -> void:
-	for k in [node_b, out_of]: if claims.has(k): claims[k].erase(self)
-	out_of = -1
+	for k in [node_b, out_of, also]: if claims.has(k): claims[k].erase(self)
+	out_of = -1; also = -1
+var also := -1
 var far := 99.0
 func _plan(from: Vector3) -> void: ## from here to the end of this road, round the corner and a little way up the next
 	var A: Vector3 = town.nodes[node_a]; var B: Vector3 = town.nodes[node_b]; var opts: Array = town.tadj[node_b].filter(func(x): return x != node_a); node_c = node_a if opts.is_empty() else opts.pick_random()
@@ -170,9 +171,13 @@ func _scan(bl: Array, from: float, to: float, sh: float, slack := .10) -> Array:
 	return [99.0, 0.0, null]
 func _claim() -> bool: # one road at a time through a junction, or two cars passing straight across from each other
 	if town.fork[node_b] == 0: return true # only a bend in the road
-	var l: Array = claims.get_or_add(node_b, []); for i in range(l.size() - 1, -1, -1): if not is_instance_valid(l[i]) or l[i].mode != "traffic" or (l[i].node_b != node_b and l[i].out_of != node_b): l.remove_at(i)
+	var l: Array = claims.get_or_add(node_b, []); for i in range(l.size() - 1, -1, -1): if not is_instance_valid(l[i]) or l[i].mode != "traffic" or (l[i].node_b != node_b and l[i].out_of != node_b and l[i].also != node_b): l.remove_at(i)
+	var two := node_c if node_c != node_a and town.fork[node_c] == 1 and town.nodes[node_b].distance_to(town.nodes[node_c]) < 15.0 else -1 # two junctions almost on top of each other: both or neither
+	if two >= 0 and queue < 9.0:
+		for q in claims.get(two, []): if is_instance_valid(q) and q != self and q.mode == "traffic" and (q.node_b == two or q.out_of == two or q.also == two): return false
 	for q: Car in l: if q != self and (q.out_of == node_b or q.node_a != node_a) and not (q.out_of != node_b and absf(turn) < .12 and absf(q.turn) < .12 and q.node_a == node_c) and queue < 9.0: return false
 	if not l.has(self): l.append(self)
+	also = two; if two >= 0: var m: Array = claims.get_or_add(two, []); if not m.has(self): m.append(self)
 	return true
 func idle_thing(o) -> bool: return is_instance_valid(o) and (o is Car and (o.mode == "parked" or o.shaken > 0.0 or (o.mode == "player" and absf(o.speed) < .3)) or not o is Car and o.get_meta("v", 0.0) == 0.0)
 
@@ -185,14 +190,16 @@ func traffic_step(dt: float, blockers: Array) -> void:
 		elif gap > 7.0: held = 0.0
 		if side_to > 0.0 and held > 6.0: side_to = 0.0; held = -4.0
 		if side_to == 0.0 and held > (2.0 if ahead is Car else 5.0) and shaken <= 0.0 and (ts < bend[0] - 12.0 or ts > bend[1] or held > 9.0 or curve) and _scan(blockers, ts + hl * .5, ts + hl + 24.0, 2.6, -.05)[2] == null: side_to = 2.6; held = 0.0; gap = 99.0
-		if not own and ts < bend[0] + .4 and bend[0] - ts < 17.0: own = _claim(); queue += every if not own and bend[0] - ts < 3.0 else 0.0
+		if not own and ts < bend[0] + 3.6 and bend[0] - ts < 17.0: own = _claim(); queue += every if not own and bend[0] - ts < 3.0 else 0.0
 	else: gap = maxf(0.0, gap - (speed - lead) * dt)
-	var want := cruise; var vc := cruise * .9 if absf(turn) < .12 else (lerpf(cruise * .9, 5.6, clampf(absf(turn) * 1.4 - .1, 0, 1)) if curve else (4.7 if turn < 0.0 else 5.6))
+	var quick: bool = town.fast.has(node_a) and town.fast.has(node_b); var want := cruise * (2.35 if quick else 1.0); var vc := want * .9 if absf(turn) < .12 or quick else (lerpf(cruise * .9, 5.6, clampf(absf(turn) * 1.4 - .1, 0, 1)) if curve else (4.7 if turn < 0.0 else 5.6))
 	if ts < bend[1]: want = minf(want, sqrt(vc * vc + 3.4 * maxf(0.0, bend[0] - ts)))
 	if far < 90.0: want = minf(want, sqrt(27.0 + 3.4 * (maxf(0.0, bend[1] - ts) + far))) # easing off for the junction ahead
-	if side_to > 0.0 or side > .5: want = minf(want, 5.0)
+	if (side_to > 0.0 or side > .5) and not quick: want = minf(want, 5.0)
+	elif side_to > 0.0 and ahead == null: want *= 1.12
+	elif quick and side_to == 0.0 and side < .2 and lead > 4.0 and lead < want - 1.5 and gap < 34.0 and look_t > .2 - .12 and _scan(blockers, ts - hl - 12.0, ts + hl + 30.0, 2.6, -.05)[2] == null: side_to = 2.6; gap = 99.0 # out to overtake
 	var g := gap; var v1 := lead; var s0 := 3.4 if idle_thing(ahead) else 1.8
-	if not own and ts < bend[0] + .4 and bend[0] - ts - .7 + s0 < g: g = bend[0] - ts - .7 + s0; v1 = 0.0 # waits just short of the line
+	if not own and ts < bend[0] + 3.6 and bend[0] - ts - .7 + s0 < g: g = bend[0] - ts - .7 + s0; v1 = 0.0 # waits just short of the line
 	var star := s0 + maxf(0.0, speed * .9 + speed * (speed - v1) / 4.7); var a := 2.1 * (1.0 - pow(speed / maxf(want, .1), 4.0) - pow(star / maxf(g, .25), 2.0)); a = clampf(a, -8.0, 2.1)
 	if shaken > 0.0: shaken -= dt; a = -9.0; if shaken <= 0.0: held = 0.0
 	if g < s0 * .75: a = minf(a, -4.0)

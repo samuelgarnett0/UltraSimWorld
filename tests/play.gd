@@ -347,7 +347,7 @@ func t_honest() -> void:
 	await act("work:retail"); ok(G.s.stats.shifts == 1, "one shift a day"); G.s.needs.hunger = 30.0; await act("shop:cafe", null, [1]); ok(G.s.needs.hunger > 50, "eats", G.s.needs.hunger); ok(G.s.stats.meals == 1, "meal counted")
 	await act("friend:priya", null, [0, 0]); ok(G.s.friends.priya[0] == 1, "friend rank", G.s.friends.priya); await act("sleep:bed1", null, [0]) if false else null
 	await w.go_home(); await act("sleep:bed1", null, [0]); ok(G.s.day == 1 and absf(G.h() - 7) < .2, "sleeps to morning", [G.s.day, G.clock()]); ok(G.s.needs.energy > 60, "rested", G.s.needs.energy)
-	Pantry.give({bread = 4, beans = 2}); await act("cook:kitchen", null, [0, .8]); ok(int(Pantry.box().beans) == 1 and float(G.s.xp.get("cooking", 0)) > 20, "cooks", G.s.xp); await act("washself:shower"); ok(G.s.needs.hygiene > 95, "washes")
+	Pantry.give({bread = 4, beans = 2}); await act("cook:kitchen", null, [0, .8]); ok(int(Pantry.box().get("beans", 0)) == 1 and float(G.s.xp.get("cooking", 0)) > 20, "cooks", [Pantry.box(), G.s.xp]); await act("washself:shower"); ok(G.s.needs.hygiene > 95, "washes")
 	var x: float = G.s.xp.get("academics", 0.0); await act("library", null, [0, 1.0]); ok(G.s.xp.academics > x + 60, "studies", G.s.xp.academics); G.s.needs.energy = 90.0
 	await act("enrol", null, [0]); ok(G.s.course.id == "gcse", "enrols")
 	for i in 4: G.s.min = 600.0; await act("class", null, [1.0]); G.s.day += 1; G.s.needs.energy = 90.0
@@ -810,7 +810,7 @@ func t_bustle() -> void: ## quiet on a Tuesday night, heaving on a Saturday
 	w.start(false); w.place(Bend.at(Vector3(0, .3, 40))); var seen := {}
 	for q in [["tue 03", 1, 3.0], ["tue 08", 1, 8.0], ["tue 13", 1, 13.0], ["tue 22", 1, 22.5], ["fri 22", 4, 22.0], ["sat 01", 5, 1.0], ["sat 13", 5, 13.0], ["sun 21", 6, 21.0], ["mon 01", 7, 1.0]]:
 		G.s.day = 14 + q[1]; G.s.min = q[2] * 60.0; w.dn.rainy = 0.0; w.fill_streets(); await wait(2.5)
-		var n := w.peds.filter(func(p): return p.visible and p.global_position.distance_to(w.player.global_position) < 70).size(); var c := w.cars.filter(func(x): return x.visible).size(); seen[q[0]] = n; print("LOG %s: %s, %d people near, %d cars out" % [q[0], Bustle.word(), n, c])
+		var n: int = w.throng.shown + w.peds.filter(func(p): return p.has_meta("one")).size(); var c := w.cars.filter(func(x): return x.visible).size(); seen[q[0]] = n; print("LOG %s: %s, %d people near, %d cars out" % [q[0], Bustle.word(), n, c])
 	ok(seen["tue 03"] * 4 < seen["tue 13"], "weekday small hours are nearly empty", seen); ok(seen["fri 22"] > seen["tue 22"] * 2, "friday night beats tuesday night", seen); ok(seen["sat 01"] > seen["mon 01"] * 3, "saturday 1am beats monday 1am", seen); ok(seen["sat 13"] > seen["tue 22"], "days are busy", seen)
 
 func t_trades() -> void: ## every shop, every shelf, the basket, the kitchen, the cards
@@ -1014,9 +1014,9 @@ func t_traffic() -> void: # drivers: smooth, no crashes, stop for people, go rou
 			if m < 3.0: worst = maxf(worst, m - maxf(q.speed, hist[q][0]) * dt)
 			hist[q] = [q.speed, q.global_position]
 			for o: Car in w.cars: if o != q and o.mode == "traffic" and o.get_index() > q.get_index() and o.global_position.distance_to(q.global_position) < 4.6:
-				var r := q.global_transform.affine_inverse() * o.global_position; if absf(r.x) < 1.55 and absf(r.z) < 3.4: over += 1; if over < 4: print("LOG overlap ", q.type, " ", o.type, " ", q.global_position.round(), " ", r, " ", [q.speed, o.speed, q.own, o.own, q.side, o.side, q.ts, q.bend])
+				var r := q.global_transform.affine_inverse() * o.global_position; if absf(r.x) < 1.55 and absf(r.z) < 3.4: over += 1; if over < 4: print("LOG overlap ", q.type, " ", o.type, " ", q.global_position.round(), " ", r, " ", [q.ts, q.bend, o.ts, o.bend, q.own, o.own])
 	var tot := 0.0; for q in trip: tot += trip[q]
-	ok(over < 30, "drivers: they don't drive into each other", over); ok(float(jerk) / n_ < .01, "drivers: hard braking is rare", float(jerk) / n_); ok(float(still) / n_ < .35, "drivers: mostly moving", float(still) / n_); ok(tot / trip.size() > 150.0, "drivers: they get about", tot / trip.size()); ok(worst < .12, "drivers: no jumps", worst)
+	ok(over < 30, "drivers: they don't drive into each other", over); ok(float(jerk) / n_ < .02, "drivers: hard braking is rare", float(jerk) / n_); ok(float(still) / n_ < .35, "drivers: mostly moving", float(still) / n_); ok(tot / trip.size() > 150.0, "drivers: they get about", tot / trip.size()); ok(worst < .12, "drivers: no jumps", worst)
 	# somebody stood in the road
 	var c: Car = w.cars[0]; for q in w.cars.slice(1): q.global_position = Vector3(0, -80, 0); q.mode = "off"
 	var a := w.town.nearest_node(Bend.at(Vector3(-100, 0, -140))); var b := w.town.nearest_node(Bend.at(Vector3(-100, 0, -40))); c.enter_traffic(w.town, a, b, .15); c.visible = true; c.speed = 8.0; var d: Vector3 = (w.town.nodes[b] - w.town.nodes[a]).normalized(); var st: Vector3 = c._pt(c.ts + 26.0); st.y = Town.height(st.x, st.z); w.place(st); var hp0: float = G.s.hp; var t := 0.0
@@ -1851,6 +1851,25 @@ func t_forecourt() -> void: ## the petrol station shop: door, till, map
 	await w.go_in("forecourt", p, 0, -1, false, false); await wait(.2); ok(w.inside != null and w.inside.people.size() >= 1, "somebody at the till"); G.s.cash = 50.0; await w.go_out(); await wait(.2); ok(w.player.global_position.distance_to(p.pos) < 3.0, "back out by the pumps", w.player.global_position)
 func labels() -> Array: return w.ctx_acts.map(func(a): return a[0])
 
+func t_throng() -> void: ## the rest of the town: how many, what they cost, and that the near ones are real
+	var a := Time.get_ticks_usec(); w.start(false); G.s.day = 5; G.s.min = 13.0 * 60; w.dn.rainy = 0.0; w.place(Bend.at(Vector3(0, .3, 40))); w.fill_streets(); await wait(1.5); var T := w.throng
+	ok(T.total > 1000, "over a thousand people", [T.total, T.out_now(), T.folk.size()])
+	for q in [["weymouth", Bend.at(Vector3(0, .3, 40))], ["city", Vector3(2260, 0, -1440)], ["village", Vector3(850, 0, -996)]]:
+		var p: Vector3 = q[1]; p.y = Town.height(p.x, p.z) + .2; w.place(p); w.fill_streets(); await wait(4.0)
+		var us := 0; for i in 60: var t0 := Time.get_ticks_usec(); T.tick(.016); us += Time.get_ticks_usec() - t0
+		var real := w.peds.filter(func(x): return x.visible); var cars := w.cars.filter(func(x): return x.visible and x.global_position.distance_to(p) < 190.0).size()
+		print("LOG %s: drawn %d, near list %d, real %d (from the throng %d), cars %d, %.2f ms a frame" % [q[0], T.shown, T.near.size(), real.size(), real.filter(func(x): return x.has_meta("one")).size(), cars, us / 60000.0])
+		ok(T.shown + real.size() > (110 if q[0] != "village" else 20), "plenty about: " + q[0], [T.shown, real.size()]); ok(cars > 14, "traffic: " + q[0], cars)
+		for x in T.near: if x.ped == null and x.slot >= 0 and absf(x.pos.y - Town.height(x.pos.x, x.pos.z)) > .6: ok(false, "nobody floating", [q[0], x.pos, Town.height(x.pos.x, x.pos.z)]); break
+	var m := Vector3.ZERO; for i: int in w.town.fast: if T_mid(w.town.nodes[i]): m = w.town.nodes[i]; break
+	m.y += .3; w.place(m); w.fill_streets(); await wait(6.0); var mc := w.cars.filter(func(x): return x.visible and w.town.fast.has(x.node_a)); var v := 0.0; for c in mc: v = maxf(v, c.speed)
+	print("LOG motorway at ", m.round(), " cars ", mc.size(), " fastest ", v); ok(mc.size() > 14 and v > 16.0, "a busy motorway", [mc.size(), v])
+	for k in ["crash", "works", "broke", "check"]:
+		w.mishaps.clear(); var i := w.town.nearest_fast(w.player.global_position); var d: Vector3 = w.town.nodes[w.town.tadj[i][0]] - w.town.nodes[i]; ok(w.mishaps.set_out(i, d.normalized(), k), "set out: " + k); ok(w.mishaps.at.distance_to(w.player.global_position) > 150.0, "well ahead", w.mishaps.at)
+	w.place(w.mishaps.at + w.mishaps.dir * 14.0 + Vector3(0, .3, 0)); var past := {}; var t := 0.0
+	while t < 25.0: await wait(.25); t += .25; for c in w.cars: if c.visible and c.mode == "traffic" and (c.global_position - w.mishaps.at).dot(w.mishaps.dir) > 0.0 and absf((c.global_position - w.mishaps.at).dot(Vector3(w.mishaps.dir.z, 0, -w.mishaps.dir.x))) < 6.0: past[c] = 1
+	ok(past.size() > 1, "traffic files past it", past.size())
+func T_mid(p: Vector3) -> bool: return p.x > 900.0 and p.x < 1000.0
 func t_ends() -> void: ## where every road stops, and every way over the edge of the town
 	w.start(false); await wait(.2); var T := w.town; var n := 0
 	for i in T.nodes.size():

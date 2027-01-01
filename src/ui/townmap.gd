@@ -43,7 +43,7 @@ func _draw() -> void:
 	while z <= 662.0: var cx := Portland.cw(z); e1.append(at(cx + 7.4, z)); e2.append(at(cx - 11, z)); e3.append(at(cx - 46, z)); z += 6
 	var bk := e2.duplicate(); bk.reverse(); draw_colored_polygon(e1 + bk, LAND); bk = e3.duplicate(); bk.reverse(); draw_colored_polygon(e2 + bk, SAND); draw_rect(Rect2(at(-8, 400), Vector2(15, 40) * k), LAND)
 	draw_colored_polygon(patch(Rect2(-7, 160, 14, 60)), LAND)
-	for b in town.blocks: if b.rect.size.x > 20.0: draw_colored_polygon(patch(b.rect), BLOCK)
+	for b in town.blocks: if b.rect.size.x > 20.0 and not b is Town.Pave: draw_colored_polygon(patch(b.rect), BLOCK)
 	for t in town.trees: draw_circle(at(t.x, t.z), 4.0 * k * .5, Color(PARK, .55))
 	if town.places.has("park"): var p := Bend.un(town.places.park.pos); draw_colored_polygon(patch(Rect2(p.x - 36, p.z - 44, 72, 72)), PARK)
 	for b in town.buildings:

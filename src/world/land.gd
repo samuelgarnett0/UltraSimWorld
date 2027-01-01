@@ -278,6 +278,7 @@ func link(T: Town) -> void:
 				var n := R.size() - 1; var into: int = R[(b + 1) % n]; var from: int = R[(b - 1 + n) % n]
 				if o.k == "m": way.call(me if e else R[b], R[b] if e else me, true)
 				else: way.call(me, into, true); way.call(from, me, true)
+	for o in roads: if o.k == "m": for i in o.l: T.fast[i] = true
 	for o in roads: # slip roads: off the motorway at one end and on again at the other
 		if o.k != "b" or o.way != 1: continue
 		for e in 2:
@@ -303,6 +304,19 @@ func link(T: Town) -> void:
 	T.fork.resize(T.nodes.size()); for i in range(n0, T.nodes.size()): T.fork[i] = int(T.adj[i].size() > 2)
 	for i in feet: T.fork[i] = int(T.adj[i].size() > 2)
 
+func _paves(T: Town) -> void: ## somewhere to walk along every street, and along the front
+	for o in roads:
+		if not o.k in ["s", "w"] or o.ring: continue
+		var P: PackedVector2Array = []; for v: Vector3 in o.p: P.append(Vector2(v.x, v.z))
+		var L := 0.0; for i in range(1, P.size()): L += P[i].distance_to(P[i - 1])
+		if L < 45.0: continue
+		var off: float = (o.hw + 1.35) if o.k == "s" else 1.0; var cut := 9.0 if o.k == "s" else 3.0; var A := PackedVector2Array(); var B := PackedVector2Array(); var at_ := 0.0
+		for i in P.size():
+			if i > 0: at_ += P[i].distance_to(P[i - 1])
+			if at_ < cut or at_ > L - cut: continue
+			var d := (P[mini(i + 1, P.size() - 1)] - P[maxi(i - 1, 0)]).normalized(); var n := Vector2(-d.y, d.x) * off; A.append(P[i] + n); B.append(P[i] - n)
+		if A.size() < 2: continue
+		B.reverse(); A.append_array(B); A.append(A[0]); T.blocks.append(Town.Pave.new(A, .5, 2.6 if o.k == "w" else (6.0 if o.n in ["Old Priory Road", "Westover Parade", "Bath Hill", "Poole Road"] else (2.4 if P[0].x > 1700.0 else 1.0))))
 # ------------------------------------------------------------------ drawing it
 var sq := {}; var _jobs := {}; var _t := 0.0; var town: Town
 func build(T: Town) -> void:
@@ -315,7 +329,7 @@ func build(T: Town) -> void:
 	var wall := func(a: Vector2, b: Vector2) -> void: var s := CollisionShape3D.new(); var x := BoxShape3D.new(); x.size = Vector3(.6, 160, a.distance_to(b) + .6); s.shape = x; s.position = Vector3((a.x + b.x) * .5, 30, (a.y + b.y) * .5); s.rotation.y = atan2(b.x - a.x, b.y - a.y); body.add_child(s)
 	var x1 := X0 + (NX - 1) * S - 12.0; wall.call(Vector2(X0 + 12, Z0 + 12), Vector2(x1, Z0 + 12)); wall.call(Vector2(X0 + 12, Z0 + 12), Vector2(X0 + 12, EDGE)); wall.call(Vector2(x1, Z0 + 12), Vector2(x1, -1400)); wall.call(Vector2(X0 + 12, -870), Vector2(-420, -830)); wall.call(Vector2(-420, -830), Vector2(-341, EDGE)); wall.call(Vector2(-341, EDGE), Vector2(-341, -372)); var we := Bend.w(-340.0, -270.0); wall.call(Vector2(-341, -372), we); var fr := Town.shore(-350.0, 56.0); wall.call(Vector2(fr.x, fr.z), Vector2(344, -500))
 	var c: Array = [[330, -540]] + coast.slice(2); for i in c.size() - 1: wall.call(Vector2(c[i][0] + 14, c[i][1] + 40), Vector2(c[i + 1][0] + 14, c[i + 1][1] + 40)) # as far out as anybody wades
-	link(T); if not bare: _homes(T)
+	link(T); _paves(T); if not bare: _homes(T)
 func _far(x0: float, z0: float) -> ArrayMesh:
 	var st := 25.0; var n := int(FARSQ / st); var V := PackedVector3Array(); var N := PackedVector3Array(); var C := PackedColorArray(); var K := PackedVector2Array(); var U := PackedVector2Array(); var I := PackedInt32Array(); var top := -99.0
 	for j in n + 1: for i in n + 1:

@@ -23,17 +23,19 @@ func build() -> void:
 	gulls = Gulls.new(); add_child(gulls); birds = Birds.new(); add_child(birds); birds.setup(self); herds = Herds.new(); add_child(herds); herds.setup(self); clatter = Clatter.new(self); add_child(clatter); life = Life.new(); add_child(life); life.setup(self); drift = Drift.new(); add_child(drift); drift.setup(self)
 	Mats.named("glow"); quality()
 
+var throng: Throng; var mishaps: Mishaps
 func populate(step := Callable()) -> void:
 	var r := RandomNumberGenerator.new(); r.seed = 77; var n: int = [15, 27, 40][G.settings.quality]
 	var who := _about(r)
 	for i in n:
 		var id: String = who[i] if i < who.size() and i % 4 != 3 else ""; var p := Ped.make(self, Look.fresh(r) if id == "" else CastLooks.of(id)); p.cast = id; add_child(p); peds.append(p); p.reset(); p.global_position = Vector3(0, -50, 0); if i % 5 == 1 or i % 5 == 4: p.lead = peds[i - 1] # two in every five have somebody with them
 		if step.is_valid(): step.call(float(i) / n); await get_tree().process_frame
+	throng = Throng.new(); add_child(throng); throng.setup(self); mishaps = Mishaps.new(); add_child(mishaps); mishaps.setup(self)
 	life.staff(r)
 	for i in 5:
 		var l := Look.random(r); l.top = 26; l.top_col = 1; l.top_col2 = 1; l.top_pat = [0, 1.0, "ffffff"]; l.leg_pat = [0, 1.0, "ffffff"]; l.legs = 4; l.legs_col = 1; l.shoes = 2; l.shoes_col = 1; l.hat = 7; l.beard = 0; l.glasses = 0; var p := Ped.make(self, l, true); add_child(p); cops.append(p); p.reset(); p.state = "off"; p.visible = false; p.global_position = Vector3(0, -50, 0)
 	var dl := Interior.friend_look("dazza"); dazza = Ped.make(self, dl); add_child(dazza); dazza.fid = "dazza"; dazza.hp = 9999; dazza.state = "static"; var fp: Vector3 = town.places.flat.pos; dazza.global_position = Vector3(fp.x - 1.6, 0, fp.z - 6); dazza.rotation.y = PI / 2; dazza.h.play("smoke"); dazza.h.hold("cig")
-	for i in [6, 9, 12][G.settings.quality]:
+	for i in [16, 28, 42][G.settings.quality]:
 		var c := Car.make(["hatch", "city", "saloon", "estate", "suv", "van", "estate", "taxi"][i % 8]); add_child(c); cars.append(c); c.town = town; c.mode = "traffic"; c.global_position = Vector3(0, -80, i * 9); _respawn_car(c, true)
 	camp = Camp.new(); add_child(camp); camp.setup(self); boot = Carboot.new(); add_child(boot); boot.setup(self); parking = Parking.new(); add_child(parking); parking.setup(self); Dealers.scan(self); chained = Chained.new(); add_child(chained); chained.setup(self); rail = Rail.new(); add_child(rail); rail.setup(self); trains = Trains.new(); add_child(trains); trains.setup(self); buses = Buses.new(); add_child(buses); buses.setup(self); cabs = Cabs.new(); add_child(cabs); cabs.setup(self); fixer = Fixer.new(); add_child(fixer); fixer.setup(self); dates = Dates.new(); add_child(dates); dates.setup(self); tales = Tales.new(); add_child(tales); tales.setup(self); harm = Harm.new(); add_child(harm); harm.setup(self); row = Row.new(); add_child(row); row.setup(self)
 	for i in 3: var c := Car.make("police"); add_child(c); pcars.append(c); c.town = town; c.mode = "off"; c.visible = false; c.global_position = Vector3(0, -160, i * 9)
@@ -111,6 +113,8 @@ func _sim(frame: float) -> void:
 		if player.car: _drive(dt)
 		else: player.tick(dt, aim.steer(dt, UI.pad.move), cam_yaw)
 		z = _took("player", z)
+		if mishaps and not inside: mishaps.tick(dt)
+		if throng: throng.tick(dt); z = _took("throng", z)
 		if not inside: _crowd(dt); z = _took("crowd", z); _traffic(dt); z = _took("traffic", z); _police(dt); _hazards(dt); z = _took("police", z)
 		if not reports.is_empty(): _reports(dt)
 		if not burgle.is_empty(): _burgle(dt)
@@ -215,7 +219,9 @@ func _crowd(dt: float, calm := false) -> void:
 	for i in peds.size():
 		var p: Ped = peds[i]; var d := p.global_position.distance_to(pp)
 		if calm: pass
-		elif d > 64 and i == scan and not p.resident and not p.together: var pt := Time.get_ticks_usec(); _place_ped(p, i < n); _took("place", pt)
+		elif p.has_meta("one"): pass # the throng looks after these
+		elif d > 64 and i == scan and not p.resident and not p.together and i % 3 == 0: var pt := Time.get_ticks_usec(); _place_ped(p, i < n); _took("place", pt)
+		elif d > 64 and i == scan and not p.resident and not p.together and p.state != "off": p.global_position = Vector3(0, -500, 0); p.state = "off"; p.visible = false # spare, for the throng
 		elif i >= n and i == scan and not p.resident and p.state == "walk" and d > 34.0 and not on_screen(p.global_position): _place_ped(p, false) # gone home
 		p.visible = d < 75 and p.state != "off"; var ap := p.h.ap; ap.active = p.visible and d < 60
 		var slow := d > 20.0 # further off, limbs are worked out every second or third frame, and not at all behind your back
@@ -257,7 +263,8 @@ func _recast() -> void: ## a new day, other faces about: only ever done while no
 		p.cast = who.pop_back(); p.look = CastLooks.of(p.cast); p.h.build(p.look); n += 1
 func fill_streets() -> void: # after a cut or a door, the town is already going about its day
 	_recast()
-	for i in peds.size(): if not peds[i].resident: _place_ped(peds[i], i < crowd(), true)
+	for i in peds.size(): if not peds[i].resident: _place_ped(peds[i], i < crowd() and (i % 3 == 0 or throng == null), true)
+	if throng: throng.fresh()
 	life.fresh()
 	for i in cars.size():
 		if cars[i].mode == "player": continue
@@ -269,28 +276,36 @@ func _garage(i: int) -> void: var c: Car = cars[i]; c.mode = "off"; c.visible = 
 func motors() -> int: return maxi(1, roundi(cars.size() * Bustle.road(dn.rainy) * Pace.busy()))
 func on_screen(p: Vector3) -> bool: return cam.is_position_in_frustum(p + Vector3(0, 1, 0))
 
+var _grid := {} # a hundred metres square -> the road nodes in it
 func _respawn_car(c: Car, any := false) -> void:
-	var pp := player.global_position
-	for q in 14:
-		var a: int = randi() % town.nodes.size()
-		if town.tadj[a].is_empty(): continue
+	var pp := player.global_position if player.car == null else player.car.global_position
+	if _grid.is_empty(): for i in town.nodes.size(): if not town.tadj[i].is_empty(): _grid.get_or_add(Vector2i(floori(town.nodes[i].x / 100.0), floori(town.nodes[i].z / 100.0)), []).append(i)
+	var fast := town.fast.has(town.nearest_fast(pp)); var far := 300.0 if fast else 185.0; var l := []; var k0 := Vector2i(floori(pp.x / 100.0), floori(pp.z / 100.0)); var R := 3 if fast else 2
+	for i in range(-R, R + 1): for j in range(-R, R + 1): l.append_array(_grid.get(k0 + Vector2i(i, j), []))
+	if l.is_empty(): return
+	for q in 18:
+		var a: int = l.pick_random(); if fast and q < 10 and not town.fast.has(a): continue
 		var b: int = town.tadj[a].pick_random(); var tt := randf_range(.1, .8); var p: Vector3 = town.nodes[a].lerp(town.nodes[b], tt); var d := p.distance_to(pp)
-		if d < (25 if any else 50) or d > 170 or (d < 90 and on_screen(p) and not any): continue
-		if cars.any(func(o): return o != c and o.global_position.distance_to(p) < 14): continue
-		c.hp = 100; c.speed = 6; c.stuck = 0; c.visible = true; c.enter_traffic(town, a, b, tt); return
+		if d < (25 if any else 50) or d > far or (d < (170.0 if fast else 90.0) and on_screen(p) and not any): continue
+		if q < 8 and not any and not fast and (d < 105.0 or (p - pp).normalized().dot(-cam.global_basis.z) < .80): continue # first choice: coming along the road you are looking up
+		if q >= 8 and d > 110.0 and not fast and randf() < .5: continue # the streets round you first
+		if (town.fork[a] == 1 and town.nodes[a].distance_to(p) < 9.0) or (town.fork[b] == 1 and town.nodes[b].distance_to(p) < 13.0) and q < 14: continue # not in the middle of a junction
+		if cars.any(func(o): return o != c and o.visible and o.global_position.distance_to(p) < (22.0 if fast else 14.0)): continue
+		c.hp = 100; c.speed = 20.0 if town.fast.has(a) else 6.0; c.stuck = 0; c.visible = true; c.enter_traffic(town, a, b, tt); return
 func _traffic(dt: float) -> void:
 	var pp := player.global_position if not player.car else player.car.global_position; var block: Array = cars + [player.car if player.car else player]
 	if my_car: block.append(my_car)
 	for p in pcars: if p.visible: block.append(p)
-	block.append_array(buses.blockers()); block.append_array(rail.blockers()); block.append_array(cabs.blockers()); block.append_array(parked)
+	block.append_array(buses.blockers()); block.append_array(rail.blockers()); block.append_array(cabs.blockers()); block.append_array(parked); block.append_array(mishaps.cars if mishaps else [])
 	for p in peds: if p.visible and p.global_position.y - Hill.here(p.global_position.x, p.global_position.z) < -.04: block.append(p) # anyone in the road
 	var lot := motors()
 	for i in cars.size():
 		var c: Car = cars[i]; if c.mode == "player": continue
 		var d: float = c.global_position.distance_to(pp)
 		if i >= lot and (c.mode == "off" or (c.mode == "traffic" and d > 70.0 and not on_screen(c.global_position))): _garage(i); continue
+		var lim := 310.0 if town.fast.has(c.node_a) else 200.0
 		if c.mode == "off" and d < 190.0: continue
-		if d > 190 or (c.stuck > 14 and d > 30): _respawn_car(c)
+		if d > lim or (c.stuck > 14 and d > 30): _respawn_car(c)
 		if c.mode == "traffic": c.near = d < 45.0; c.honk -= dt; c.traffic_step(dt, block); c.lights(dn_night()); c.crew(d)
 	for i in parked.size():
 		var c: Car = parked[i]
