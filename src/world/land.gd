@@ -292,14 +292,16 @@ func link(T: Town) -> void:
 			for n in o.nd: if int(n) >= x: T.tadj[o.nd[n]].clear()
 			for n in q.nd: if int(n) < y: T.tadj[q.nd[n]].clear()
 			way.call(o.nd[x], q.nd[y], true)
-	var foot := Bend.at(Vector3(-300, 0, -340)); foot.y = Town.way_out[0].y; var last := 0; for i in n0: if T.nodes[i].distance_squared_to(foot) < T.nodes[last].distance_squared_to(foot): last = i
-	var on_ := last; var gone := 0.0
-	for i in range(2, Town.way_out.size() - 3): # up over the hill
-		gone += Town.way_out[i].distance_to(Town.way_out[i - 1]); if gone < (7.0 if on_ != last else 9.0): continue
-		gone = 0.0; var q: int = add.call(Town.way_out[i]); way.call(on_, q, false); on_ = q
-	way.call(on_, ends[Vector2i(-300, -600)], false)
+	var feet := []
+	for w in 2: # up over the hill, and along the beach
+		var way_: PackedVector3Array = Town.way_out if w == 0 else Town.strand; var foot := Bend.at(Vector3(-300 if w == 0 else Town.esp(-340.0), 0, -340)); foot.y = way_[0].y; var last := 0; for i in n0: if T.nodes[i].distance_squared_to(foot) < T.nodes[last].distance_squared_to(foot): last = i
+		var on_ := last; var gone := 0.0; feet.append(last)
+		for i in range(2, way_.size() - 3):
+			gone += way_[i].distance_to(way_[i - 1]); if gone < (7.0 if on_ != last else 9.0): continue
+			gone = 0.0; var q: int = add.call(way_[i]); way.call(on_, q, false); on_ = q
+		way.call(on_, ends[Vector2i(-300, -600) if w == 0 else Vector2i(262, -600)], false)
 	T.fork.resize(T.nodes.size()); for i in range(n0, T.nodes.size()): T.fork[i] = int(T.adj[i].size() > 2)
-	T.fork[last] = int(T.adj[last].size() > 2)
+	for i in feet: T.fork[i] = int(T.adj[i].size() > 2)
 
 # ------------------------------------------------------------------ drawing it
 var sq := {}; var _jobs := {}; var _t := 0.0; var town: Town

@@ -25,7 +25,7 @@ static func parts(k: String) -> Dictionary:
 	var she: bool = int(G.s.look.get("sex", 0)) == 1
 	match k:
 		"work": return {jacket = find("jacket", WORK[G.s.job.id][0]), bag = 1, trousers = own_part("trousers") if she else 0, trainers = own_part("trainers")}
-		"pjs": return {jacket = find("jacket", "Pyjama top"), bag = 1, trousers = find("trousers", "Pyjama bottoms"), trainers = find("trainers", "Sliders and socks")}
+		"pjs": return {jacket = find("jacket", "Pyjama top"), bag = 1, trousers = find("trousers", "Pyjama bottoms"), trainers = find("trainers", "Barefoot")}
 		"foot": return _kit("Anchors shirt", "Anchors shorts", "Black")
 		"rug": return _kit("Breakers shirt", "Breakers shorts", "Black")
 		"cric": return _kit("Cricket whites", "Cricket trousers", "White")

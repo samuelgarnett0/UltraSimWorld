@@ -106,7 +106,8 @@ static func change(w: World, to_bed: bool) -> void:
 	await CarDoor.over(w, .12, func(_g): pass); await CarDoor.over(w, .26, func(g): r.color.a = 1.0 - g); l.queue_free()
 static func into(w: World, o: Dictionary, right: bool) -> void:
 	var p := w.player; var a := Abed.on(p.h); a.bed = Transform3D((o.x as Transform3D).basis, World.IN + (o.x as Transform3D).origin); a.quilt = o.cover; a.size(o.item, 1.0 if right else -1.0); o.abed = a; o.was = p.global_transform
-	var y0 := wrapf(rad_to_deg(p.rotation.y - a.bed.basis.get_euler().y) * a.sd, -240.0, 120.0); a.off = -1.0; var n := a.get_in(y0, a.quilt.k > .5, not Outfit.barefoot()); a.c = a.at(0.0); a.w = 0.0; a.arms = 1.0; a.breath = 0.0; p.h.play("idle"); o.k0 = a.quilt.k; o.did = 0
+	var y0 := wrapf(rad_to_deg(p.rotation.y - a.bed.basis.get_euler().y) * a.sd, -240.0, 120.0); a.off = -1.0; if Outfit.on() == "pjs" and not Outfit.barefoot(): Outfit.put("pjs")
+	var n := a.get_in(y0, a.quilt.k > .5, not Outfit.barefoot()); a.c = a.at(0.0); a.w = 0.0; a.arms = 1.0; a.breath = 0.0; p.h.play("idle"); o.k0 = a.quilt.k; o.did = 0
 	await CarDoor.over(w, n / PACE, func(g): _follow(w, o, g * n))
 	p.h.cur = "sleep"; a.w = 1.0; a.breath = 1.0
 const PACE := 1.12 # how briskly

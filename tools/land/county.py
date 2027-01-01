@@ -65,6 +65,8 @@ ROADS = [
     dict(n="Duck Street", kind="s", p=[(930, -1004), (942, -1040), (938, -1074)]),
     dict(n="Vicarage Close", kind="s", p=[(-80, -2190), (-70, -2140), (-85, -2105)], end=1),
     dict(n="Goldcroft", kind="s", p=[(10, -1830), (-60, -1840), (-110, -1880), (-126, -1974)]),
+    # the second way out of Weymouth: along the beach and up to the Fleece road
+    dict(n="Preston Beach Road", kind="b", p=[(262, -600), (262, -660), (256, -740), (245, -858)]),
 ]
 RIVERS = [
     dict(n="Fleece", w=5.0, p=[(740, -2060), (700, -1960), (745, -1850), (715, -1740), (760, -1620), (730, -1500), (790, -1380), (830, -1270), (800, -1200), (850, -1110), (868, -1040), (862, -960), (890, -880), (880, -800), (900, -740)]),
@@ -83,4 +85,4 @@ SIGNS = [("Ridgeway Hill", 1, 60, ["Havenbourne  M39", "Little Fleece  B3071", "
     ("Sherborne Way", 1, 70, ["Havenbourne", "Weymouth  M39"], "g"), ("Sherborne Way", 0, 60, ["Town centre", "Weymouth  A37"], "w"), ("Wessex Way", 0, 60, ["Weymouth  M39", "Glovestock  A3088"], "g"), ("Wessex Way", 1, 60, ["Beaches", "Town centre", "Harbour"], "w"),
     ("Heath Road", 1, 70, ["Town centre", "Harbour", "Hospital"], "w"), ("Poole Road", 0, 50, ["Little Fleece  B3071", "Harbour"], "w")]
 NAMES = [("Fleece Road", 1, 40, "Little Fleece", "Thank you for driving carefully"), ("Heath Road", 0, 40, "Little Fleece", "Best kept village 1987"), ("Long Ash Lane", 1, 190, "Glovestock", "Home of the glove"), ("Sherborne Way", 0, 190, "Glovestock", "Home of the glove"),
-    ("Heath Road", 1, 150, "Havenbourne", "Please park prettily"), ("Wessex Way", 0, 110, "Havenbourne", "Please park prettily"), ("Ridgeway Hill", 0, 60, "Weymouth", "You're nearly in the sea")]
+    ("Heath Road", 1, 150, "Havenbourne", "Please park prettily"), ("Wessex Way", 0, 110, "Havenbourne", "Please park prettily"), ("Ridgeway Hill", 0, 60, "Weymouth", "You're nearly in the sea"), ("Preston Beach Road", 0, 60, "Weymouth", "Mind the spray")]

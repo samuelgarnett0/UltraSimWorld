@@ -66,6 +66,7 @@ for it in range(4):
     for k, l in fix.items():
         v = np.mean([L['y'][i] for L, i in l]); 
         if k == key((-300, -600)): v = 11.0 * (1 - float(swell(np.array((-300 + 60) / 185.)))) - .0
+        if k == key((262, -600)): v = 1.5
         for L, i in l:
             d = v - L['y'][i]; n = np.arange(len(L['y'])); L['y'] = L['y'] + d * np.exp(-((n - i) / (14.0 if len(n) > 40 else 7.0)) ** 2)
     for L in lines: # never too steep

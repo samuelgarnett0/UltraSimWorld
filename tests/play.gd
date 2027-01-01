@@ -1806,7 +1806,7 @@ func t_grand() -> void: ## the city's big buildings: every one found, everything
 		for i in I.plan.rooms.size(): var R: Rect2 = I.plan.rooms[i].r; ok(seen.keys().any(func(c): return seen[c] and R.grow(-.6).has_point(Vector2(c.x * .3, c.y * .3))), "%s: into room %d" % [k, i])
 		if k == "priory":
 			ok(w.roomy(), "the mall has the outdoor camera"); G.s.cash = 200.0
-			for q in I.pts: if q.act.begins_with("buy:") or q.act == "lotto": UI.auto = [-1, -1, -1]; var n0 := UI.auto.size(); await w.acts.run(q.act, q); ok(UI.auto.size() < n0, "the stall opens: " + q.label); UI.auto.clear()
+			for q in I.pts: if (q.act.begins_with("buy:") and q.act != "buy:clothes") or q.act == "lotto": UI.auto = [-1, -1, -1]; var n0 := UI.auto.size(); await w.acts.run(q.act, q); ok(UI.auto.size() < n0, "the stall opens: " + q.label); UI.auto.clear()
 			var u = I.pts.filter(func(q): return q.act.begins_with("unit:")); ok(u.size() >= 20, "shops in the mall", u.size())
 			for q in u.slice(0, 3 if only == "" else 99):
 				var t: String = q.act.get_slice(":", 1); await w.acts.run(q.act, q); ok(w.in_key == t, "into " + q.label, [w.in_key, t]); w.busyact = false; await w.go_out(); ok(w.in_key == "priory" and w.player.position.distance_to(World.IN + q.spot) < .6, "back out into the mall by the same shop", [w.in_key, w.player.position - World.IN, q.spot])

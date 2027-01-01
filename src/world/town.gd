@@ -159,27 +159,86 @@ static func _on_road(x: float, z: float) -> bool:
 const PIT := [-91.6, -24.6, -175.4, -172.0, -182.9, -179.5] # the two railway tracks: west end, east end, then each one's sides
 ## Ridgeway Hill, the way out of town: laid in real metres and not on the paper, which is squeezed up small out here
 static var way_out := PackedVector3Array(); const OUT_W := 4.6
+## The other way out: where the Esplanade runs out of town it carries on along the top of the beach, on a bank with the sea beside it
+static var strand := PackedVector3Array(); const BEACH := Vector3(262, 0, -600.6)
+static var _box := [Rect2(), Rect2()]
 static func _way_out() -> void:
-	way_out.clear(); var a := Bend.at(Vector3(-300, 0, -344.2)); var l := [a + Vector3(0, 0, 6), a, Vector3(-211, 0, -446), Vector3(-300, 0, -503), Vector3(-300, 0, -600.6)]; var o := [l[0]]
-	for i in range(1, 4): # corners rounded off
-		var u: Vector3 = (l[i - 1] - l[i]).normalized(); var v: Vector3 = (l[i + 1] - l[i]).normalized(); var r: float = [0.0, 1.0, 15.0, 30.0][i]
-		for q in 11: var k := q / 10.0; o.append((l[i] + u * r).lerp(l[i], k).lerp((l[i] as Vector3).lerp(l[i] + v * r, k), k))
-	o.append(l[4]); var L := 0.0
-	for i in o.size() - 1: # every three metres
-		var n := maxi(1, ceili((o[i] as Vector3).distance_to(o[i + 1]) / 3.0))
-		for q in n: way_out.append((o[i] as Vector3).lerp(o[i + 1], float(q) / n))
-	way_out.append(l[4]); for i in way_out.size():
+	way_out = _rounded(Bend.at(Vector3(-300, 0, -344.2)), Vector3(0, 0, 6), [Vector3(-211, 0, -446), Vector3(-300, 0, -503), Vector3(-300, 0, -600.6)]); var L := 0.0
+	for i in way_out.size():
 		if i > 0: L += Vector2(way_out[i].x - way_out[i - 1].x, way_out[i].z - way_out[i - 1].z).length()
 		way_out[i].y = Hill.here(way_out[i].x, way_out[i].z) + lerpf(-.115, .03, clampf((L - 5.0) / 5.0, 0.0, 1.0))
 	var last := way_out[-1]; for i in way_out.size(): var d := way_out[i].distance_to(last); if d < 30.0: way_out[i].y = lerpf(Land.height(-300, -600.7), way_out[i].y, d / 30.0)
+	var x := esp(-340.0); var a := Bend.at(Vector3(x, 0, -344.2)); var into := (Bend.at(Vector3(x, 0, -338.0)) - a).normalized() * 6.0
+	strand = _rounded(a, into, [a - into * 5.5, Vector3(262, 0, -526), BEACH]); L = 0.0; var tot := 0.0; for i in range(1, strand.size()): tot += strand[i].distance_to(strand[i - 1])
+	var h0 := Hill.here(a.x, a.z); var h1 := Land.height(BEACH.x, BEACH.z - .1)
+	for i in strand.size():
+		if i > 0: L += Vector2(strand[i].x - strand[i - 1].x, strand[i].z - strand[i - 1].z).length()
+		strand[i].y = (Hill.here(strand[i].x, strand[i].z) if L < 6.0 else lerpf(h0, h1, smoothstep(6.0, tot - 8.0, L))) + lerpf(-.115, .0, clampf((L - 5.0) / 5.0, 0.0, 1.0))
+	for w in 2:
+		var r := Rect2(way_out[0].x, way_out[0].z, 0, 0) if w == 0 else Rect2(strand[0].x, strand[0].z, 0, 0); for v in (way_out if w == 0 else strand): r = r.expand(Vector2(v.x, v.z))
+		_box[w] = r.grow(7.0)
+static func _rounded(a: Vector3, into: Vector3, on: Array) -> PackedVector3Array:
+	var l: Array = [a + into, a] + on; var o := [l[0]]; var r_ := PackedVector3Array()
+	for i in range(1, 4): # corners rounded off
+		var u: Vector3 = (l[i - 1] - l[i]).normalized(); var v: Vector3 = (l[i + 1] - l[i]).normalized(); var r: float = [0.0, 1.0, 15.0, 30.0][i]
+		for q in 11: var k := q / 10.0; o.append((l[i] + u * r).lerp(l[i], k).lerp((l[i] as Vector3).lerp(l[i] + v * r, k), k))
+	o.append(l[4])
+	for i in o.size() - 1: # every three metres
+		var n := maxi(1, ceili((o[i] as Vector3).distance_to(o[i + 1]) / 3.0))
+		for q in n: r_.append((o[i] as Vector3).lerp(o[i + 1], float(q) / n))
+	r_.append(l[4]); return r_
+const PATH := 2.2 # the walk along the seaward side of the beach road
 static func hillway(x: float, z: float) -> float: ## the height of it here, or not a number at all if this is off it
-	if z > -418.0 or z < -601.0 or x < -306.0 or x > -205.0: return NAN
-	var q := Vector2(x, z); var bd := OUT_W * OUT_W; var h := NAN
-	for i in way_out.size() - 1:
-		var a := way_out[i]; var A := Vector2(a.x, a.z); if A.distance_squared_to(q) > 40.0: continue
-		var b := way_out[i + 1]; var D := Vector2(b.x, b.z) - A; var k := clampf((q - A).dot(D) / D.length_squared(), 0.0, 1.0); var d := q.distance_squared_to(A + D * k)
-		if d < bd: bd = d; h = lerpf(a.y, b.y, k)
-	return h
+	if z > -415.0 or z < -601.0: return NAN
+	var q := Vector2(x, z)
+	for w in 2:
+		if not (_box[w] as Rect2).has_point(q): continue
+		var way := way_out if w == 0 else strand; var wide := OUT_W if w == 0 else OUT_W + PATH; var bd := wide * wide; var h := NAN
+		for i in way.size() - 1:
+			var a := way[i]; var A := Vector2(a.x, a.z); if A.distance_squared_to(q) > 70.0: continue
+			var b := way[i + 1]; var D := Vector2(b.x, b.z) - A; if D.length_squared() < .0001: continue
+			var k := clampf((q - A).dot(D) / D.length_squared(), 0.0, 1.0); var d := q.distance_squared_to(A + D * k)
+			if d < bd: bd = d; h = lerpf(a.y, b.y, k)
+		if not is_nan(h): return h
+	return NAN
+func _fence(at_: Vector3, size: Vector3, rot: float) -> void: # in real metres, not on the paper
+	var c_ := CollisionShape3D.new(); var b := BoxShape3D.new(); b.size = size; c_.shape = b; c_.position = at_; c_.rotation.y = rot; sbody.add_child(c_)
+## A road sign on two posts: where on the paper, and which way whoever reads it is coming from
+func _guide(p: Vector3, out: Vector3, lines: Array) -> void:
+	var at_ := Bend.at(p); at_.y = Hill.here(at_.x, at_.z); var f := Bend.dir(p.x, p.z, out); f.y = 0; var bs := Basis.looking_at(-f.normalized(), Vector3.UP); var t := MK.new(); var h := .34 + lines.size() * .36; var w := 2.5
+	for x: float in [-.8, .8]: t.box(Vector3(x, (2.1 + h) * .5, -.06), Vector3(.07, 2.1 + h, .07), Color("8b949b"))
+	t.box(Vector3(0, 2.1 + h * .5, 0), Vector3(w, h, .05), Color("f4f6f5")); t.box(Vector3(0, 2.1 + h * .5, .02), Vector3(w - .08, h - .08, .03), Color("1f6b45"))
+	var m := MeshInstance3D.new(); m.mesh = t.commit(Mats.toon(0.0)); m.transform = Transform3D(bs, at_); m.name = "Guide"; m.visibility_range_end = 160.0; add_child(m)
+	for i in lines.size():
+		var l := Label3D.new(); l.text = lines[i]; l.font = UI.F_TITLE; l.font_size = 64; l.outline_size = 0; l.modulate = Color("f7f4e6"); l.pixel_size = .0036; l.double_sided = false; l.visibility_range_end = 130.0; l.alpha_cut = Label3D.ALPHA_CUT_DISCARD; l.shaded = false
+		l.transform = Transform3D(bs, at_ + bs * Vector3(0, 2.1 + h - .33 - i * .36, .045)); signs.add_child(l)
+func _ways_out() -> void:
+	var S := Vector3.BACK
+	for q in [[-318.0, 0], [-100.0, 1]]:
+		var z: float = q[0]; var far: bool = q[1] == 1
+		_guide(Vector3(esp(z) - 5.9, 0, z), S, ["Little Fleece", "Havenbourne", "by the beach road"] if not far else ["Havenbourne", "Beach road north"])
+		_guide(Vector3(-305.6, 0, z), S, ["Havenbourne M39", "Glovestock A37", "over the Ridgeway"] if not far else ["Motorway M39", "Ridgeway Hill"])
+func _shoreway() -> void: ## the beach road: tarmac, a paved walk on the sea side, railings, and a stone bank down into the water
+	var g := MK.new(); var t := MK.new(); var O := strand[strand.size() / 2]; var hw := OUT_W; var L := 0.0; var W := Color("e6e8ea"); var tar := Color(TAR); var n := strand.size(); var rail := Color("f0f2f2"); var post := 0.0; var from := [Vector3.INF, Vector3.INF]
+	var side := func(i: int) -> Vector3: var u := strand[mini(i + 1, n - 1)] - strand[maxi(i - 1, 0)]; u.y = 0; u = u.normalized(); return Vector3(-u.z, 0, u.x)
+	for i in n - 1:
+		var a := strand[i] - O; var b := strand[i + 1] - O; var sa: Vector3 = side.call(i); var sb: Vector3 = side.call(i + 1); var l0 := L; L += a.distance_to(b); if L - l0 < .01: continue
+		Land._strip(g, a, sa, b, sb, -hw, hw, 0, 0, 1.02, 3.95, tar, l0, L, 3.95 / hw)
+		if l0 < 8.0: continue
+		for x: float in [-hw + .42, hw - .30]: Land._strip(g, a, sa, b, sb, x - .07, x + .07, .012, .012, 9, 1, W)
+		Land._strip(g, a, sa, b, sb, hw, hw + PATH + .3, .02, .02, 9, 1, Color("d9a58c")); Land._strip(g, a, sa, b, sb, -hw - 1.3, -hw, .0, .0, 0, 1, Color("6aa04e"))
+		for s: float in [-1.0, 1.0]:
+			var e := hw + (PATH + .25 if s > 0.0 else 1.2); var down := 4.6 + maxf(0.0, a.y + O.y) * .7
+			if s > 0.0: Land._strip(g, a, sa, b, sb, e, e + down, .02, -(a.y + O.y) - 2.4, 2, 1, Color("b9b2a2"))
+			else: Land._strip(g, a, sa, b, sb, -e - down, -e, -(a.y + O.y) - 2.4, .0, 0, 1, Color("629647"))
+			var p := a + sa * e * s; var q := b + sb * e * s
+			for h: Array in [[.95, .035], [.55, .022]]: t.cyl(p + Vector3(0, h[0], 0), q + Vector3(0, h[0], 0), h[1], h[1], 5, rail)
+			if l0 >= post: t.box(p + Vector3(0, .48, 0), Vector3(.07, .96, .07), rail)
+			var k := 0 if s < 0.0 else 1
+			if from[k] == Vector3.INF: from[k] = p + O
+			elif (from[k] as Vector3).distance_to(q + O) > 9.0 or i == n - 2: var f: Vector3 = from[k]; var m := (f + q + O) * .5; var d := q + O - f; _fence(m + Vector3(0, .5, 0), Vector3(.14, 1.4, Vector2(d.x, d.z).length() + .1), atan2(d.x, d.z)); from[k] = q + O
+		if l0 >= post: post += 6.0 if post > 0.0 else l0
+	for e in [[g, "ground"], [t, ""]]: var m := MeshInstance3D.new(); m.mesh = e[0].commit(Mats.named("ground") if e[1] == "ground" else Mats.toon(0.0)); m.position = O; m.name = "BeachRoad"; add_child(m)
 func _lay_out() -> void:
 	var g := MK.new(); var O := way_out[way_out.size() / 2]; var hw := OUT_W; var L := 0.0; var W := Color("e6e8ea"); var tar := Color(TAR); var green := Color("6aa04e")
 	var side := func(i: int) -> Vector3: var t := way_out[mini(i + 1, way_out.size() - 1)] - way_out[maxi(i - 1, 0)]; t.y = 0; t = t.normalized(); return Vector3(-t.z, 0, t.x)
@@ -233,7 +292,7 @@ func build() -> void:
 	kit = Kit.new(); kit.town = self; add_child(kit)
 	sbody = StaticBody3D.new(); sbody.collision_layer = 1; add_child(sbody)
 	signs = Node3D.new(); add_child(signs)
-	_way_out(); _lay_out(); _roads(); _blocks(); Closes.stops_(self); Closes.minis(self); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); Land.shops(self); _floors()
+	_way_out(); _lay_out(); _shoreway(); _ways_out(); _roads(); _blocks(); Closes.stops_(self); Closes.minis(self); HighStreet.build(self); _plates(); _seafront(); _harbour(); _outskirts(); backs = Backs.new(); add_child(backs); backs.build(self); Land.shops(self); _floors()
 	for b in JSON.parse_string(FileAccess.get_file_as_string("res://assets/town/firm.json")): col_box(Vector3(b[0], b[1], b[2]), Vector3(b[3], b[4], b[5])) # odds and ends found by tools/art/solidcheck.py
 	for k in ch:
 		var e: Dictionary = ch[k]
@@ -1443,10 +1502,10 @@ func _boat(p: Vector3, s: float, q: int) -> void:
 
 # ------------------------------------------------------------- outskirts
 static func _clear(p: Vector3) -> bool: # nothing grows in the road over the hill
-	var q := Bend.at(p); for v in way_out: if Vector2(v.x - q.x, v.z - q.z).length_squared() < 90.0: return false
+	var q := Bend.at(p); for v in way_out + strand: if Vector2(v.x - q.x, v.z - q.z).length_squared() < 90.0: return false
 	return true
 func _outskirts() -> void:
-	for q in 12: var x0 := -900.0 + q * 95; gquad(x0, -600, x0 + 95.0, -350.0, -.03, 0, "6aa04e"); for e in [[x0, minf(x0 + 95.0, -304.8)], [maxf(x0, -295.2), x0 + 95.0]]: gquad(e[0], -350.0, e[1], -344.2, -.03, 0, "6aa04e")
+	for q in 12: var x0 := -900.0 + q * 95; gquad(x0, -600, x0 + 95.0, -350.0, -.03, 0, "6aa04e"); for e in [[x0, minf(x0 + 95.0, -304.8)], [maxf(x0, -295.2), minf(x0 + 95.0, esp(-340) - 4.8)], [maxf(x0, esp(-340) + 4.8), x0 + 95.0]]: if e[1] > e[0]: gquad(e[0], -350.0, e[1], -344.2, -.03, 0, "6aa04e")
 	for q in 14: var x0 := -345.0 + q * 42.0; var m: MK = c(Vector3(x0 + 21.0, 0, -503)).g; m.kind = 0; m.noline = 1; m.quad(Vector3(x0, -.16, -512), Vector3(x0, -.16, -494), Vector3(x0 + 42.2, -.16, -494), Vector3(x0 + 42.2, -.16, -512), Color("629647"), [], Vector3.UP) # under the join between the links and the fields, so no light gets through
 	for q in 6: gquad(-900, -344.2 + q * 85.0, -304.2, -259.2 + q * 85.0, -.03, 0, "6aa04e")
 	for q in 9: if q != 7: gquad(-900 + q * 120, 324.2, -780 + q * 120, 404, -.03, 0, "6aa04e")
