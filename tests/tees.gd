@@ -7,7 +7,8 @@ func _ready() -> void:
 	var fl := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(80, 80); fl.mesh = pm; var sm := StandardMaterial3D.new(); sm.albedo_color = Color("d8d8d8"); sm.roughness = 1.0; sm.metallic_specular = 0.0; fl.material_override = sm; add_child(fl)
 	var cam := E("CAM", "0.93,2.15").split(","); var hs := []; var ys := [0.0, 42.0, 90.0, 180.0]
 	for i in 4:
-		var l: Dictionary = Look.lead(int(E("SEX", "0"))); var ft: Dictionary = l.get("fit", {}).duplicate(); ft.tee = int(E("TEE", "2")); ft.bag = int(E("BAG", "1")); l.fit = ft; l.bare = E("BARE", "1") == "1"
+		var l: Dictionary = Look.lead(int(E("SEX", "0"))); var ft: Dictionary = l.get("fit", {}).duplicate(); ft.tee = int(E("TEE", "2")); ft.bag = int(E("BAG", "1")); for kv in E("KIT", "").split(";", false): ft[kv.get_slice("=", 0)] = Outfit.find(kv.get_slice("=", 0), kv.get_slice("=", 1))
+		l.fit = ft; l.bare = E("BARE", "1") == "1"
 		var h := Human.make(l, 0); add_child(h); h.position = Vector3((1.5 - i) * .98, 0, 0); h.rotation_degrees.y = ys[i]; h.play(E("A", "idle")); h.ap.seek(float(E("T", ".3")) * (h.ap.current_animation_length if E("T", "") != "" else 1.0), true); hs.append(h)
 	var c := Camera3D.new(); add_child(c); c.near = .1; c.keep_aspect = Camera3D.KEEP_HEIGHT; var D := 11.0; c.fov = rad_to_deg(2.0 * atan(float(cam[1]) * .5 / D)); c.position = Vector3(0, float(cam[0]) + .1, -D); c.look_at(Vector3(0, float(cam[0]), 0)); c.current = true
 	for i in 40:

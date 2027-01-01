@@ -110,14 +110,17 @@ func _sim(frame: float) -> void:
 	aim.tick(); _view()
 	Flair.tick(left, fighting()); if player.sights: Flair.sights(self); UI.pad.look *= .55 if Flair.over_ == null else .34
 	cam_yaw -= UI.pad.look.x * .0052 * G.settings.sens; cam_pitch = clampf(cam_pitch - UI.pad.look.y * .0036 * G.settings.sens, -1.05 if inside and not roomy() else -.85, .32 if not inside or roomy() else -.18); UI.pad.look = Vector2.ZERO
+	var all := dt * n; var two := 2 if all > .055 else 1 # a late frame must not make the next one later: he and his car go in small steps, the rest of the town in one
 	for i in n:
-		var z := Time.get_ticks_usec()
+		var z := Time.get_ticks_usec(); var first := i == 0
 		if player.car: _drive(dt)
 		else: player.tick(dt, aim.steer(dt, UI.pad.move), cam_yaw)
 		z = _took("player", z)
-		if mishaps and not inside: mishaps.tick(dt); outwork.tick(dt)
-		if throng: throng.tick(dt); z = _took("throng", z)
-		if not inside: _crowd(dt); z = _took("crowd", z); _traffic(dt); z = _took("traffic", z); _police(dt); _hazards(dt); z = _took("police", z)
+		if first and mishaps and not inside: mishaps.tick(all); outwork.tick(all); z = _took("mishaps", z)
+		if first and throng: throng.tick(all); z = _took("throng", z)
+		if not inside and first: _crowd(all); z = _took("crowd", z)
+		if not inside and i < two: _traffic(all / two); z = _took("traffic", z)
+		if not inside: _police(dt); _hazards(dt); z = _took("police", z)
 		if not reports.is_empty(): _reports(dt)
 		if not burgle.is_empty(): _burgle(dt)
 		if inside: hunt.indoors(dt)
@@ -130,26 +133,29 @@ func _process(dt: float) -> void:
 	var a0 := Time.get_ticks_usec(); _sim(dt); _took("sim", a0); dt = minf(dt, .1 * Engine.time_scale)
 	if not live: return
 	if Pace.me and Pace.me.covered: Au.scene(self); return # nobody can see any of the rest
-	_camera(dt); weather_t -= dt
+	var y := Time.get_ticks_usec(); _camera(dt); y = _took("camera", y); weather_t -= dt
 	shop_t -= dt; if shop_t < 0.0: shop_t = 1.0; Hours.turn(town); _closing()
 	if inside: inside.see(cam.global_position, player.global_position, dt)
 	if weather_t < 0: # maritime climate
 		weather_t = randf_range(70, 160); var how := Weather.next(); var tw := create_tween().set_parallel(); tw.tween_property(dn, "rainy", how, 14.0); tw.tween_property(dn, "wet", smoothstep(0.0, .72, how), 20.0)
-	dn.follow(dt, G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
-	dates.beside(dt)
+	y = _took("hours", y); dn.follow(dt, G.h(), IN if inside else player.global_position); hurt_flash = maxf(0, hurt_flash - dt * 2); shake = maxf(0, shake - dt * .9)
+	y = _took("sky", y); dates.beside(dt)
 	Car.damp = dn.wet; var a := Time.get_ticks_usec(); town.backs.tick(dt, outside_pos()); town.land.tick(dt, outside_pos()); a = _took("backs", a); if not inside: parking.tick(dt, outside_pos()); boot.tick(dt, outside_pos()); Dealers.tick(self, dt); chained.tick(dt, outside_pos()); Dealers.weekly(self); a = _took("parking", a); trains.tick(dt, outside_pos()); rail.tick(dt, outside_pos()); a = _took("trains", a); buses.tick(dt, outside_pos()); cabs.tick(dt, outside_pos()); fixer.tick(outside_pos()); dates.tick(dt); tales.tick(dt); tales.clock(dt); a = _took("buses", a)
-	gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
+	y = Time.get_ticks_usec(); gulls.fly(dt, outside_pos(), not inside and not G.is_night() and dn.rainy < .5, -Basis(Vector3.UP, cam_yaw).z)
 	birds.tick(dt, not inside and not G.is_night() and dn.rainy < .7); herds.tick(dt, not inside); drift.tick(dt, not inside and dn.wet < .5)
-	Au.scene(self)
+	y = _took("birds", y); Au.scene(self); y = _took("sound", y)
 	Motors.drop(self)
 	if player.car and absf(player.car.speed) > 4.0 and float(G.s.get("units", 0.0)) > 3.0: # driving over the limit, and somebody in uniform has noticed the line he's taking
 		over_cd -= dt
 		if over_cd <= 0.0: over_cd = 2.0; if cops.any(func(c): return c.visible and c.global_position.distance_to(player.car.global_position) < 26.0) or pcars.any(func(c): return c.visible and c.global_position.distance_to(player.car.global_position) < 30.0): if crime("Driving over the limit", 1, 30.0): over_cd = 60.0
 	if inside == null and outside_pos().z > 630.0 and not Nation.been("portland"): Nation.visit("portland")
-	if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
+	y = Time.get_ticks_usec(); if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
+	_took("map", y)
 
+static var bill: Variant = null # {} while a test wants to know where the time goes
 func _took(nm: String, a: int) -> int:
-	var b := Time.get_ticks_usec(); if (b - a) * .001 > slowest[1] * (1.25 if nm in ["sim", "crowd", "life"] else 1.0): # the whole of it only when no part explains it
+	var b := Time.get_ticks_usec(); if bill != null: bill[nm] = bill.get(nm, 0) + b - a
+	if (b - a) * .001 > slowest[1] * (1.25 if nm in ["sim", "crowd", "life"] else 1.0): # the whole of it only when no part explains it
 		slowest = [nm, (b - a) * .001]
 	return b
 var over_cd := 0.0
@@ -232,8 +238,10 @@ func _crowd(dt: float, calm := false) -> void:
 		if slow and ap.active: p.owed += dt; if (Engine.get_process_frames() + i) % (2 if d < 38.0 else 3) == 0: if on_screen(p.global_position): ap.advance(p.owed); p.owed = 0.0
 		if p.visible and (not calm or p.state in ["walk", "chat", "spot", "static"]):
 			p.late += dt # somebody going quietly about their day, far off or behind you, thinks every second or third frame, for all the time gone by
-			if d > 24.0 and p.late < .09 and p.lead == null and not p.together and p.state in ["walk", "spot", "static"] and (Engine.get_process_frames() + i) % (2 if on_screen(p.global_position) else 3) != 0: continue
-			var gone := p.late; p.late = 0.0; var tt := Time.get_ticks_usec(); p.tick(gone); _took("ped " + p.state, tt)
+			if d > 7.0 and p.late < .16 and p.lead == null and not p.together and p.slide == Vector3.ZERO and p.bump_t <= 0.0 and p.state in ["walk", "spot", "static"] and (Engine.get_process_frames() + i) % (2 if d < 14.0 else (3 if on_screen(p.global_position) else 5)) != 0:
+				if p.state == "walk": p.global_position += p.glide * dt # carries on the way he was going, so nobody can tell
+				continue
+			var gone := p.late; p.late = 0.0; var tt := Time.get_ticks_usec(); var was := p.at_tick; p.tick(gone); p.at_tick = p.global_position; p.glide = (p.at_tick - was) / maxf(gone, .001) if p.state == "walk" and was.distance_squared_to(p.at_tick) < .25 else Vector3.ZERO; _took("ped " + p.state, tt)
 	if not calm: for c in cops: if c.visible: c.tick(dt)
 	var lt := Time.get_ticks_usec(); life.tick(dt, true); _took("life", lt); dazza.tick(dt); dazza.visible = dazza.global_position.distance_to(pp) < 90
 func _place_ped(p: Ped, on := true, fresh := false) -> void:
@@ -309,7 +317,9 @@ func _traffic(dt: float) -> void:
 		var lim := 310.0 if town.fast.has(c.node_a) else 200.0
 		if c.mode == "off" and d < 190.0: continue
 		if d > lim or (c.stuck > 14 and d > 30): _respawn_car(c)
-		if c.mode == "traffic": c.near = d < 45.0; c.honk -= dt; c.traffic_step(dt, block); c.lights(dn_night()); c.crew(d)
+		if c.mode == "traffic":
+			c.late += dt; if d > 30.0 and c.late < .14 and (Engine.get_process_frames() + i) % (1 if d < 80.0 and on_screen(c.global_position) else 3) != 0: continue
+			var ct := c.late; c.late = 0.0; c.near = d < 45.0; c.honk -= ct; c.traffic_step(ct, block); c.lights(dn_night()); c.crew(d)
 	for i in parked.size():
 		var c: Car = parked[i]
 		if c.mode == "player": continue
@@ -707,6 +717,10 @@ func _buttons() -> void:
 	p.hit.erase("ctx0"); p.hit.erase("ctx1")
 func on_shift() -> bool: return int(G.s.flags.get("onshift", -1)) == G.s.day and not G.s.flags.has("clocked") and open_now("costless")
 static func _l(r) -> Array: return r if r is Array else [] # one thing going wrong must never take the doors and the people with it
+var _sh := []; var _shp := Vector3.INF
+func _shops(pp: Vector3) -> Array: ## the ones in this street, looked up again every ten metres
+	if _shp.distance_squared_to(pp) > 100.0: _shp = pp; _sh = town.shops.filter(func(q): return q.pos.distance_squared_to(pp) < 400.0)
+	return _sh
 func _context() -> void:
 	var o := []; var pp := player.global_position; var wl = acts.doors.climbable(.95 + Vector2(player.velocity.x, player.velocity.z).length() * .24) if player.car == null and not rides.on and inside == null else {}; player.ahead = wl if wl is Dictionary else {}
 	if player.car:
@@ -757,7 +771,7 @@ func _context() -> void:
 			var k := ""; var kd := 2.4 # the nearest door, not every door in reach
 			for j in town.places: var d: float = town.places[j].pos.distance_to(pp); if d < kd + (3.0 if j in Sights.AT else 0.0) and (j in ["flat", "clock"] or Sights.AT.has(j) or Interior.has(j)): kd = d; k = j
 			var pl := {}; if k != "": pl = town.places[k]
-			for q in town.shops: var d: float = q.pos.distance_to(pp); if d < kd - .01: kd = d; k = q.k; pl = q
+			for q in _shops(pp): var d: float = q.pos.distance_to(pp); if d < kd - .01: kd = d; k = q.k; pl = q
 			if k != "":
 				if k == "flat": gate.append(["GO IN", "enter:lobby", pl, UI.ACID, "Gull Court" + ("  ·  home" if G.s.home < 0 else "")])
 				elif k == "clock": gate.append(["BURGER VAN PITCH", "biz:van", pl, UI.PAPER])
@@ -777,7 +791,7 @@ func _context() -> void:
 		if rides.near(pp): o.append(["GET ON", "geton", null, UI.ACID, Rides.KIND[G.s.ride.k][0]] if not G.s.ride.get("broke", false) else ["LOOK AT THE BIKE", "broken", null, UI.MUTE, "It's had it" if G.s.ride.k == "wreck" else "Needs mending"])
 		if o.is_empty():
 			var bb = null; var bd := 2.3
-			for b in town.buildings: if (b.tier > 0 or G.s.props.has(str(b.id))) and b.kind != "flat": var d: float = b.door.distance_to(pp); if d < bd: bd = d; bb = b
+			for b in town.near(pp): if (b.tier > 0 or G.s.props.has(str(b.id))) and b.kind != "flat": var d: float = b.door.distance_to(pp); if d < bd: bd = d; bb = b
 			if bb:
 				var own: bool = G.s.props.has(str(bb.id))
 				if Stays.at(bb): o.append(["LET YOURSELF IN", "stayin", bb, UI.ACID, "The code's on your phone. " + Stays.left()])

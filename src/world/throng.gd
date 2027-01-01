@@ -6,11 +6,12 @@ extends Node3D
 const SHAPES := 8; const FRAMES := 12; const REACH := 165.0; const TAKE := 36.0; const GIVE := 50.0
 class One:
 	var loop: Town.Walk; var s0 := 0.0; var v := 1.3; var side := 0.0; var who := 0; var shape := 0; var phase := 0.0; var stand := 0; var ped: Ped; var rank := 0.0
-	var slot := -1; var pos := Vector3.ZERO; var vel := Vector3.ZERO; var yaw := 0.0; var mate: One
+	var slot := -1; var pos := Vector3.ZERO; var vel := Vector3.ZERO; var yaw := 0.0; var mate: One; var f := 0.0; var to := 0.0 # f: 0 there, 1 faded away
 var w: World; var folk := {} # pavement -> everybody on it
 var total := 0; var near: Array[One] = []; var mm := []; var buf := []; var free := []; var rows := 0; var shapes := [] # [sex of each shape]
 var clock := 0.0; var _t := 0.0; var _i := 0; var _rows := [] # looks row -> ped number
-var shown := 0
+var shown := 0; var full := 0; var hands := 0
+const MOST := [9, 15, 22] # how many real people the crowd is given at once. Past that only whoever is right beside him
 const CAP := [110, 200, 300]
 func setup(w_: World) -> void:
 	w = w_; var r := RandomNumberGenerator.new(); r.seed = 4107; var mat := Mats.shader("throng"); rows = w.peds.size(); var im := Image.create(12, maxi(1, rows), false, Image.FORMAT_RGBA8)
@@ -72,10 +73,10 @@ func _write(q: One, on: bool) -> void:
 	if not on: for i in 12: B[o + i] = 0.0
 	else:
 		var c := cos(q.yaw); var s := sin(q.yaw); B[o] = c; B[o + 1] = 0.0; B[o + 2] = s; B[o + 3] = q.pos.x; B[o + 4] = 0.0; B[o + 5] = 1.0; B[o + 6] = 0.0; B[o + 7] = q.pos.y; B[o + 8] = -s; B[o + 9] = 0.0; B[o + 10] = c; B[o + 11] = q.pos.z
-		B[o + 12] = q.phase; B[o + 13] = q.who; B[o + 14] = absf(q.v) / (1.47 if shapes[q.shape] == 0 else 1.36); B[o + 15] = q.stand
+		B[o + 12] = q.phase; B[o + 13] = q.who; B[o + 14] = absf(q.v) / (1.47 if shapes[q.shape] == 0 else 1.36); B[o + 15] = q.stand + q.f * .4
 	buf[q.shape] = B
 func _drop(q: One) -> void:
-	if q.slot >= 0: _write(q, false); free[q.shape].append(q.slot); q.slot = -1
+	if q.slot >= 0: _write(q, false); free[q.shape].append(q.slot); q.slot = -1; q.f = 0.0; q.to = 0.0
 func _gather(pp: Vector3) -> void: ## who is near enough to be seen
 	var cap: int = CAP[int(G.settings.quality)]; var sh := share(); var l: Array[One] = []
 	for b: Town.Walk in folk:
@@ -85,30 +86,44 @@ func _gather(pp: Vector3) -> void: ## who is near enough to be seen
 			var s := q.s0 + q.v * clock; var p := b.pts[mini(b.cum.bsearch(fposmod(s, b.total)), b.pts.size() - 1)]; q.pos.x = p.x; q.pos.z = p.y; if Vector2(p.x - pp.x, p.y - pp.z).length_squared() < REACH * REACH: l.append(q)
 	if l.size() > cap: l.sort_custom(func(a, b): return Vector2(a.pos.x - pp.x, a.pos.z - pp.z).length_squared() < Vector2(b.pos.x - pp.x, b.pos.z - pp.z).length_squared()); l = l.slice(0, cap)
 	var keep := {}; for q in l: keep[q] = true
-	for q in near: if not keep.has(q) and q.ped == null: _drop(q)
+	for q in near:
+		if keep.has(q) or q.ped: continue
+		if q.slot >= 0 and w.on_screen(q.pos) and q.f < 1.0: q.to = 1.0; l.append(q); keep[q] = true
+		else: _drop(q)
 	for q in near: if q.ped and not keep.has(q): keep[q] = true; l.append(q)
 	near = l
 func tick(dt: float) -> void:
 	if w.inside or not w.player.visible and w.player.car == null and not visible: visible = false; return
 	visible = true; clock += dt; _t -= dt; var pp := w.player.global_position if w.player.car == null else w.player.car.global_position
-	if _t <= 0.0: _t = .6; _gather(pp)
+	if _t <= 0.0: _t = .8; _gather(pp)
 	# everybody glides on in a straight line between looks...
-	var n := near.size(); shown = 0; var each := maxi(12, ceili(n / 7.0))
+	var n := near.size(); shown = 0; var each := maxi(10, ceili(n / 12.0)); full = 0; hands = 0
 	for i in n:
 		var q := near[i]
-		if q.ped: continue
+		if q.ped:
+			full += 1
+			if q.slot >= 0: # the one drawn from far off thins out over the real one
+				if q.f >= 1.0 or not is_instance_valid(q.ped): _drop(q)
+				else: q.f = minf(1.0, q.f + dt * 3.0); q.pos = q.ped.global_position; q.yaw = q.ped.rotation.y; _write(q, true)
+			continue
 		if q.slot >= 0: shown += 1
+		if q.slot >= 0 and q.f != q.to: q.f = move_toward(q.f, q.to, dt * 2.5); buf[q.shape][q.slot * 16 + 15] = q.stand + q.f * .4
 		if q.slot >= 0 and q.v != 0.0: q.pos += q.vel * dt; var B: PackedFloat32Array = buf[q.shape]; var o := q.slot * 16; B[o + 3] = q.pos.x; B[o + 7] = q.pos.y; B[o + 11] = q.pos.z
 	for e in mini(each, n): # ...and a few at a time are put back exactly where the clock says
 		_i = (_i + 1) % n; var q := near[_i]
 		if q.ped: _check(q, pp); continue
 		_at(q); var d := q.pos.distance_to(pp)
-		if d < TAKE and _hand(q, d): continue
+		if q.to > 0.0:
+			if q.f >= 1.0: _drop(q)
+			else: _write(q, true)
+			continue
+		if d > TAKE and d < 90.0 and not _idle(w.peds[q.who]) and not w.on_screen(q.pos): _claim(q)
+		if d < (TAKE if full < MOST[int(G.settings.quality)] else 9.0) and hands < 2 and (d < 11.0 or _idle(w.peds[q.who]) or not w.on_screen(q.pos)) and _hand(q, d): hands += 1; full += 1; continue
 		if d < 2.2: _drop(q); continue
 		if q.slot < 0:
 			if d < 30.0 and w.on_screen(q.pos) and _t < .59 and clock > 2.0: continue
 			if free[q.shape].is_empty(): continue
-			q.slot = free[q.shape].pop_back()
+			q.slot = free[q.shape].pop_back(); q.f = 1.0 if clock > 2.0 and w.on_screen(q.pos) else 0.0; q.to = 0.0
 		_write(q, true)
 	for i in SHAPES: mm[i].buffer = buf[i]
 ## Somebody close: a real person takes over from here
@@ -120,7 +135,10 @@ func _hand(q: One, d: float) -> bool:
 	p.reset(); p.on_loop(q.loop, s); p.sgn = signf(q.v) if q.v != 0.0 else 1.0; p.side = q.side; var ln := Town.Walk.pick(m, q.side); p.lane = ln if ln != INF else p.lane; p.global_position = q.loop.at(s, p.lane); p.rotation.y = q.yaw; p.visible = true
 	if q.v != 0.0: p.pace = absf(q.v)
 	if mate and mate.loop == p.loop: p.pace = mate.pace; p.sgn = mate.sgn
-	p.set_meta("one", q); q.ped = p; _drop(q); return true
+	p.set_meta("one", q); q.ped = p; q.to = 1.0; if d < 3.0 or not w.on_screen(q.pos): _drop(q)
+	return true
+func _claim(q: One) -> void: ## somebody else is being the person he was drawn as. While nobody's looking, be someone who's free
+	for k in 6: var i := randi() % rows; var p: Ped = w.peds[i]; if _idle(p) and int(p.look.get("sex", 0)) == q.shape % 2: q.who = i; return
 func _spare(q: One) -> Ped:
 	var other: Ped = null; var a: Ped = w.peds[q.who]
 	if _idle(a): return a
@@ -136,7 +154,8 @@ func _check(q: One, pp: Vector3) -> void:
 	p.remove_meta("one"); q.ped = null; q.loop = q.loop
 	if p.loop == q.loop: q.v = absf(q.v) * p.sgn; q.s0 = p.along - q.v * clock; q.side = p.lane
 	_at(q); p.global_position = Vector3(0, -500, 0); p.state = "off"; p.visible = false
-	if q.slot < 0 and not free[q.shape].is_empty(): q.slot = free[q.shape].pop_back(); _write(q, true)
+	q.f = 0.0; q.to = 0.0; if q.slot < 0 and not free[q.shape].is_empty(): q.slot = free[q.shape].pop_back()
+	if q.slot >= 0: _write(q, true)
 func fresh() -> void: ## after a cut: everybody where they ought to be, straight away
 	for q in near: if q.ped: if is_instance_valid(q.ped): q.ped.remove_meta("one"); q.ped = null
 	for p in w.peds: if p.has_meta("one"): p.remove_meta("one")

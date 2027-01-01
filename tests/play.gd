@@ -3657,3 +3657,84 @@ func t_kits() -> void: # the shooter's class creator, and every champion built a
 		for q in D.get("hide", []): ok(Toys.find(h, q) != null, "champ %s takes off %s" % [id, q])
 		for b in D.build: ok(TlData.I.has(b), "champ buys " + b)
 		h.free()
+
+func t_city() -> void: ## what a packed city street costs, a piece at a time
+	Engine.physics_ticks_per_second = 60; w.start(false); G.s.day = 4; G.s.min = 17.0 * 60; w.dn.rainy = 0.0; w.live = true
+	for at in [["city", Vector3(2260, 0, -1440)], ["home", Bend.at(Vector3(0, .3, 40))]]:
+		var p: Vector3 = at[1]; p.y = Town.height(p.x, p.z) + .2; w.place(p); w.fill_streets(); await wait(4.0)
+		var fr := func() -> float:
+			var a := Time.get_ticks_usec(); for i in 50: await get_tree().process_frame
+			return (Time.get_ticks_usec() - a) / 50000.0
+		var base: float = await fr.call(); var vis := w.peds.filter(func(x): return x.visible); var near := vis.filter(func(x): return x.global_position.distance_to(p) < 20.0).size()
+		print("LOG %s frame %.1f ms, real people %d (%d within 20 m), cars %d" % [at[0], base, vis.size(), near, w.cars.filter(func(x): return x.visible).size()])
+		World.bill = {}; await fr.call(); var bl: Dictionary = World.bill; World.bill = null; var ks := bl.keys(); ks.sort_custom(func(a, b): return bl[a] > bl[b]); print("LOG   ", ", ".join(ks.slice(0, 16).map(func(k): return "%s %.2f" % [k, bl[k] / 50000.0])))
+		for nm in ["_crowd", "_traffic", "_camera"]:
+			var a := Time.get_ticks_usec(); for i in 30: w.call(nm, .016)
+			print("LOG   %s %.2f ms" % [nm, (Time.get_ticks_usec() - a) / 30000.0])
+		var a := Time.get_ticks_usec(); for i in 30: w.throng.tick(.016)
+		print("LOG   throng %.2f ms" % ((Time.get_ticks_usec() - a) / 30000.0)); a = Time.get_ticks_usec(); w.throng._gather(p); print("LOG   one look round %.2f ms" % ((Time.get_ticks_usec() - a) / 1000.0))
+		a = Time.get_ticks_usec(); for h: Human in Human.all: h._process(.016)
+		print("LOG   faces and hands of %d, %.2f ms" % [Human.all.size(), (Time.get_ticks_usec() - a) / 1000.0])
+		w.set_process(false); var quiet: float = await fr.call(); print("LOG   without the game's own tick %.1f ms" % quiet)
+		for h: Human in Human.all: if h.ap: h.ap.active = false
+		var q2: float = await fr.call(); print("LOG   and nobody's limbs moving %.1f ms" % q2)
+		for x in w.peds: x.process_mode = Node.PROCESS_MODE_DISABLED
+		q2 = await fr.call(); print("LOG   and everybody frozen %.1f ms" % q2)
+		for x in w.cars: x.process_mode = Node.PROCESS_MODE_DISABLED
+		q2 = await fr.call(); print("LOG   and every car too %.1f ms" % q2)
+		for x in w.peds + w.cars: x.process_mode = Node.PROCESS_MODE_INHERIT
+		for h: Human in Human.all: if h.ap: h.ap.active = true
+		w.set_process(true)
+	ok(true, "city measured")
+
+func t_leaks() -> void: ## the same round again and again: after the first time nothing should pile up. MODE = road, doors, menus, fights, idle
+	Engine.time_scale = 1.0; w.start(false); G.s.day = 4; G.s.min = 13.0 * 60; G.s.cash = 9000.0; w.live = true; await wait(3.0); var mode := OS.get_environment("MODE"); var P := Performance; var t0 := Time.get_ticks_msec(); var lap := 0; var span := float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 62.0
+	var home := Bend.at(Vector3(0, .3, 40)); w.place(home); w.fill_streets()
+	while Time.get_ticks_msec() - t0 < span * 1000.0:
+		lap += 1
+		match mode:
+			"road":
+				for q in [Vector3(2260, 0, -1440), home, Vector3(850, 0, -996), Bend.at(Vector3(0, 0, -120)), Vector3(0, 0, 300)]:
+					var p: Vector3 = q; p.y = Town.height(p.x, p.z) + .3; w.place(p); w.fill_streets()
+					for i in 90: w.player.global_position += Vector3(.25, 0, 0); await get_tree().process_frame
+			"doors":
+				for k in ["costless", "offie", "pub"]: await w.go_in(k, w.town.places[k], 0, -1, false, false); w.busyact = false; await wait(.5); await w.go_out(); w.busyact = false; await wait(.3)
+			"fights":
+				for i in 4:
+					var q: Ped = w.peds.filter(func(x): return x.visible and x.state == "walk").pick_random(); if q == null: await wait(.3); continue
+					w.place(q.global_position + Vector3(.9, .1, 0)); w.player.hp = 100.0; w.aim.pick(q) if w.aim.has_method("pick") else null
+					for j in 25: w.player._attack(["", "up", "down"][j % 3]) if j % 5 == 0 else null; await get_tree().process_frame
+				G.set_wanted(0.0) if G.has_method("set_wanted") else null; w.fill_streets()
+			_: await wait(6.0)
+		var m := [P.get_monitor(P.OBJECT_NODE_COUNT), P.get_monitor(P.OBJECT_COUNT), P.get_monitor(P.OBJECT_RESOURCE_COUNT), P.get_monitor(P.MEMORY_STATIC) / 1e6, P.get_monitor(P.OBJECT_ORPHAN_NODE_COUNT), Crumbs.held()]
+		print("LOG %s lap %d at %.0f s: nodes %d objects %d resources %d memory %.1f orphans %d held %d" % ([mode, lap, (Time.get_ticks_msec() - t0) / 1000.0] + m))
+	ok(true, "measured")
+
+func t_soak() -> void: ## somebody who can't play, pressing everything. SEED, SECS, AT = town|city|county
+	var sd := int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 1; seed(sd); w.start(false); G.s.day = 4; G.s.min = 13.0 * 60; G.s.cash = 9000.0; w.live = true; Engine.time_scale = 3.0
+	for k in ["bat", "pistol", "knife"]: if not G.s.inv.has(k): G.s.inv[k] = 1
+	var at: Vector3 = {"town": Bend.at(Vector3(0, .3, 40)), "city": Vector3(2260, 0, -1440), "county": Vector3(850, 0, -996)}[OS.get_environment("AT") if OS.has_environment("AT") else "town"]; at.y = Town.height(at.x, at.z) + .3; w.place(at); w.fill_streets(); await wait(1.0)
+	var t0 := Time.get_ticks_msec(); var acts_ := {}; var mv := Vector2.ZERO; var span := float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 70.0; var last := ""; var stuckt := Time.get_ticks_msec(); var n := 0
+	while Time.get_ticks_msec() - t0 < span * 1000.0:
+		n += 1; if UI.auto.size() < 4: for i in 6: UI.auto.append([0, 0, 1, 2, -1, 3].pick_random())
+		if n % 20 == 0: mv = Vector2.from_angle(randf() * TAU) if randf() < .8 else Vector2.ZERO
+		UI.pad.move = mv
+		if not w.busyact and not w.blocked():
+			stuckt = Time.get_ticks_msec(); var r := randf()
+			if r < .05 and w.player.car == null: w.player._attack(["", "up", "down", "air"].pick_random())
+			elif r < .055: G.s.weapon = ["", "bat", "pistol", "knife"].pick_random(); w.player.dress()
+			elif r < .06: G.set_wanted(randf() * 3.0)
+			elif r < .078 and w.inside == null and w.player.car == null: # off to somewhere with something to do
+				var go := Vector3.ZERO
+				match randi() % 4:
+					0: go = w.town.buildings.pick_random().door
+					1: go = w.town.places.values().pick_random().pos
+					2: go = (w.town.shops.pick_random() as Dictionary).pos
+					3: go = at
+				if go.distance_to(at) < 260.0 or randf() < .15: w.place(go + Vector3(0, .15, 0)); w.fill_streets(); mv = Vector2.ZERO; w.ctx_t = 0.0; for z in 12: await get_tree().process_frame
+			elif r < .09: var q := w.peds.filter(func(x): return x.visible and x.global_position.distance_to(w.player.global_position) < 20.0); if not q.is_empty(): w.player.global_position = q.pick_random().global_position + Vector3(.8, .1, 0)
+			elif r < .22 and not w.ctx_acts.is_empty():
+				var c: Array = w.ctx_acts.pick_random(); last = str(c[1]); acts_[last] = acts_.get(last, 0) + 1; print("LOG act ", last); w.acts.run(c[1], c[2])
+		elif Time.get_ticks_msec() - stuckt > 15000: print("LOG held up by ", last); break
+		await get_tree().process_frame
+	print("LOG soak done ", sd, " frames ", n, " ", acts_); ok(true, "soaked")

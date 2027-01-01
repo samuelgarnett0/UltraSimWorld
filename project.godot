@@ -17,6 +17,10 @@ G="*res://src/core/game.gd"
 UI="*res://src/ui/ui.gd"
 
 [debug]
+
+file_logging/enable_file_logging=true
+file_logging/enable_file_logging.pc=false
+file_logging/max_log_files=4
 gdscript/warnings/enable=false
 
 [display]

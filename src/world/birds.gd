@@ -51,9 +51,10 @@ func _up(q: Dictionary, from: Vector3) -> void:
 	if q.kind == "gull": Au.play("gull", randf_range(.95, 1.2), -10)
 var _last := -9.0
 
+var _lm := []; var _lt := 0.0 # the lamps round here
 func tick(dt: float, on: bool) -> void:
 	visible = on; if not on: return
-	t += dt; coo -= dt; var me := w.outside_pos(); var sp := Vector2(w.player.velocity.x, w.player.velocity.z).length() if not w.player.car else absf(w.player.car.speed)
+	t += dt; coo -= dt; _lt -= dt; var me := w.outside_pos(); var sp := Vector2(w.player.velocity.x, w.player.velocity.z).length() if not w.player.car else absf(w.player.car.speed)
 	for f in flocks: # keep a flock somewhere up ahead, never popping into view
 		f.t -= dt
 		if f.t < 0.0 and f.c.distance_to(me) > 46.0:
@@ -62,7 +63,8 @@ func tick(dt: float, on: bool) -> void:
 			f.c = c; f.t = 6.0; for q in b: if q.fl == flocks.find(f): var s := _spot(c, 2.4); if s != Vector3.INF: q.p = s; q.st = "ground"; q.t = randf() * 2.0; q.fold = 1.0; q.want = 0.0
 	for q in b:
 		if q.fl < 0 and (q.st == "off" or q.p.distance_to(me) > 60.0) and randf() < dt * 2.0: # a gull takes a lamp nobody is looking at
-			var by: Array = Array(w.town.lamps).filter(func(z: Vector3) -> bool: return z.distance_squared_to(me) < 1764.0); if by.is_empty(): continue
+			if _lt <= 0.0: _lt = 3.0; _lm = Array(w.town.lamps).filter(func(z: Vector3) -> bool: return z.distance_squared_to(me) < 1764.0)
+			var by := _lm; if by.is_empty(): continue
 			var l: Vector3 = by[randi() % by.size()]; var top := l + Vector3(0, 6, 0)
 			var h := w.ray(top, l - Vector3(0, 3.2, 0)); var s := Vector3(l.x, h.position.y if not h.is_empty() else l.y + .45, l.z); if s.y - l.y > 2.0 or (_seen(s) and t > 1.0) or b.any(func(o): return o != q and o.st == "perch" and o.p.distance_to(s) < 1.0): continue
 			q.p = s; q.st = "perch"; q.fold = 1.0; q.t = randf_range(1, 5); q.yaw = randf() * TAU

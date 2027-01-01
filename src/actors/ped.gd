@@ -214,7 +214,7 @@ func _mark(on_: bool) -> void: ## a flash over the head, just long enough to get
 	if on_ and mark == null: mark = Label3D.new(); mark.text = "!"; mark.font = UI.F_TITLE; mark.font_size = 120; mark.pixel_size = .0026; mark.outline_size = 34; mark.modulate = UI.CORAL; mark.outline_modulate = UI.INK; mark.billboard = BaseMaterial3D.BILLBOARD_ENABLED; mark.no_depth_test = true; add_child(mark); mark.position = Vector3(0, 2.12, 0)
 	if mark: mark.visible = on_
 	if on_: Au.play("tick", 1.7, -8)
-var up := 0.0; var upv := 0.0; var juggled := 0
+var glide := Vector3.ZERO; var at_tick := Vector3.INF; var up := 0.0; var upv := 0.0; var juggled := 0
 func toss(v: float) -> void: juggled += 1; upv = maxf(v, 1.0); up = maxf(up, .05); shows = 0.0; h.play("knock_b", 1.1, true); h.ap.seek(.18, true)
 func reel(from: Vector3, v: float, s: float) -> void: ## knocked back a step or two, and a moment to find his feet
 	if state in ["down", "dead"]: return
@@ -346,14 +346,14 @@ func tick(dt: float) -> void:
 ## Walking for real: they steer towards a point a little way along the pavement, so whatever knocks them off it they simply walk back on.
 var lane := 0.0; var lane_t := 0.0; var lane_m := Town.Walk.ALL; var jam := 0.0; var turned := 0; var calm := 0.0; var vis_was := 0.0
 func sgn_rt(rt: Vector3) -> float: # which way the pavement's own sideways runs, seen by somebody walking it
-	var o := loop.at(along, 1.0) - loop.at(along, 0.0); return 1.0 if o.dot(rt) > 0.0 else -1.0
+	var o := loop.flat(along, 1.0) - loop.flat(along, 0.0); return 1.0 if o.dot(rt) > 0.0 else -1.0
 func lost() -> void: ## boxed in: start again somewhere clear, unseen if possible
 	turned = 0; jam = 0.0
 	if not w.on_screen(global_position) or global_position.distance_to(w.player.global_position) > 30.0: w._place_ped(self); return
 	var sp := get_world_3d().direct_space_state
 	for i in range(1, 24): for g: float in [1.0, -1.0]: if loop.ahead(along + g * i * .5, g, 6, sp) != 0: along += g * i * .5; sgn = g; return
 func _stroll(dt: float, pl: Player, to: Vector3, d: float) -> void:
-	var here := loop.at(along, lane); var hd := loop.at(along + sgn * .5, lane) - here; hd.y = 0; hd = hd.normalized(); var rel := global_position - here; rel.y = 0
+	var here := loop.flat(along, lane); var hd := loop.flat(along + sgn * .5, lane) - here; hd.y = 0; hd = hd.normalized(); var rel := global_position - here; rel.y = 0
 	if rel.length_squared() > 9.0: _rejoin(); return
 	var sp := get_world_3d().direct_space_state; lane_t -= dt
 	if lane_t < 0.0: # a clear line for the next three metres, or failing that the next metre; if the pavement is blocked, turn back
@@ -381,7 +381,7 @@ func _stroll(dt: float, pl: Player, to: Vector3, d: float) -> void:
 				if q == self or not q.visible or q == lead or q.lead == self: continue
 				var g := q.global_position - global_position; if absf(g.x) > 2.3 or absf(g.z) > 2.3: continue
 				var fw := hd.dot(g); var la := rt.dot(g); if fw > .1 and fw < 2.2 and absf(la) < .62: weave = (-signf(la) if absf(la) > .03 else 1.0) * (.66 - absf(la)) * 1.1; break
-	dodge = lerpf(dodge, clampf(dodge_to + weave, -1.1, 1.1), 1.0 - exp(-dt * 3.0)); var want := lane + dodge * sgn_rt(rt); var ln2 := Town.Walk.pick(lane_m, want) if lane_m != 0 else want; var tgt := loop.at(along + sgn * .95, ln2 if ln2 != INF else want) - global_position; tgt.y = 0.0
+	dodge = lerpf(dodge, clampf(dodge_to + weave, -1.1, 1.1), 1.0 - exp(-dt * 3.0)); var want := lane + dodge * sgn_rt(rt); var ln2 := Town.Walk.pick(lane_m, want) if lane_m != 0 else want; var tgt := loop.flat(along + sgn * .95, ln2 if ln2 != INF else want) - global_position; tgt.y = 0.0
 	gv = gv.lerp(tgt.normalized() * pace, 1.0 - exp(-dt * 5.5)); var p0 := global_position; shift(gv * dt); var got := Vector2(global_position.x - p0.x, global_position.z - p0.z).length() / maxf(dt, .0001); vis_speed = lerpf(vis_was, got, 1.0 - exp(-dt * 9.0)); vis_was = vis_speed # legs go at the speed the ground goes by
 	if gv.length() > .5 and got < .15: jam += dt
 	else:

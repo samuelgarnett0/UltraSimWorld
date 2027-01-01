@@ -70,6 +70,7 @@ static func shade(tp: String) -> MeshInstance3D:
 	var s := MeshInstance3D.new(); s.mesh = _shade[tp]; s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY; s.visibility_range_end = 70.0; return s
 static func plain(n: Node) -> void: for q in n.find_children("*", "MeshInstance3D", true, false): if q.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON: q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
+var late := 0.0
 func _build() -> void:
 	if info.is_empty(): info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cars/cars.json"))
 	L = info[type]; spec = T[type].duplicate(); spec[0] = L.L; spec[1] = L.W; spec[2] = L.H; spec[3] = L.r; spec[4] = L.b - L.f; collision_layer = 2; collision_mask = 1 | 2; motion_mode = MOTION_MODE_FLOATING

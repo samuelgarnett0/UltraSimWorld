@@ -50,6 +50,7 @@ func say(t: String, c := Color("ffe11a")) -> void: toast.emit(t, c)
 
 # ---------------------------------------------------------------- time
 func _process(d: float) -> void:
+	Crumbs.tick(d / maxf(Engine.time_scale, .001))
 	if running: advance(d, true)
 
 func h() -> float: return s.min / 60.0

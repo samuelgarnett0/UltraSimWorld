@@ -11,7 +11,7 @@ static func run(w: World, title := false) -> bool:
 		rows.append(["vgease", {t = "VIDEO GAMES", right = Vg.EASE[Vg.lvl()], sub = "How good the other lot are on your console. You can change it when you pause a game too"}])
 		rows.append(["compass", {t = "COMPASS LINE", right = on.call(S.get("compass", false)), sub = "Which way you are facing, across the top. The map in the corner: tap for the big one, hold to zoom"}])
 		rows.append(["face", {t = "AETHEL'S FACE", right = "NEW" if int(S.get("visage", 1)) == 1 else "FIRST", sub = "The redrawn face, or the one he started with"}])
-		if FileAccess.file_exists("user://lastcrash.txt"): rows.append(["crash", {t = "LAST CRASH", sub = "What it was doing when it last closed itself"}])
+		if not Crumbs.list().is_empty(): rows.append(["crash", {t = "LAST CRASHES", sub = "What it was doing when it closed itself"}])
 		if not title: rows.push_front(["free", {t = "I'M STUCK", sub = "Puts you on the nearest clear pavement, or your car back on the road", col = UI.ACID}])
 		if title: rows.append(["credits", {t = "CREDITS"}])
 		else: rows.insert(6, ["trial", {t = "PHONE TEST", sub = "A minute and a half. Finds out what makes your phone warm. Unplug it first, then send me a picture of the last page"}]); rows.push_front(["save", {t = "SAVE NOW", sub = "Also saves by itself whenever you leave a building or sleep", col = UI.ACID}]); rows.append(["quit", {t = "QUIT TO TITLE", col = Color("ffc4c4")}])
@@ -37,7 +37,7 @@ static func run(w: World, title := false) -> bool:
 			"vgease": S.vgease = (Vg.lvl() + 1) % 3
 			"compass": S.compass = not S.get("compass", false)
 			"face": S.visage = 1 - int(S.get("visage", 1)); if w and w.player and w.player.visible: w.player.dress()
-			"crash": await UI.note("The last crash", FileAccess.get_file_as_string("user://lastcrash.txt"), UI.BLUE)
+			"crash": for cn in Crumbs.list().slice(0, 3): await UI.note("When it closed itself", cn, UI.BLUE)
 			"trial":
 				if G.stars() > 0 or w.inside or w.player.car: UI.toast("Stand outside somewhere quiet first.", UI.CORAL)
 				else: await Trial.run(w); await Trial.show(w)

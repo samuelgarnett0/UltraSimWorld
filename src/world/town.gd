@@ -92,6 +92,10 @@ class Walk:
 	func at(a: float, side := 0.0) -> Vector3:
 		var q := fposmod(a, total); var i := maxi(1, cum.bsearch(q)); var u := pts[i - 1]; var v := pts[i]; var p := u.lerp(v, (q - cum[i - 1]) / maxf(.001, cum[i] - cum[i - 1])) + (v - u).normalized().orthogonal() * side
 		return Vector3(p.x, Town.height(p.x, p.y), p.y)
+	## The same, when how high the ground is doesn't matter
+	func flat(a: float, side := 0.0) -> Vector3:
+		var q := fposmod(a, total); var i := maxi(1, cum.bsearch(q)); var u := pts[i - 1]; var v := pts[i]; var p := u.lerp(v, (q - cum[i - 1]) / maxf(.001, cum[i] - cum[i - 1])) + (v - u).normalized().orthogonal() * side
+		return Vector3(p.x, 0.0, p.y)
 
 ## The same round a street out in the county: up one pavement, over, and back down the other. Already in real metres.
 class Pave extends Walk:

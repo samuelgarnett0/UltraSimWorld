@@ -204,6 +204,13 @@ Asked for while that was going on:
 - [x] Hard Contact: five classes, things to bolt on, two perks, changed from the menu or between lives
 - [ ] Never yet tried on a real phone
 
+## The clothes update (the one AFTER the hotfix; the user's drawings are in /home/user/art/clothes, 4 sheets)
+- [ ] 20 outfits for him and for her, every piece separate and mixable: streetwear, date night, gym, loungewear, swimwear, formal/gala, techwear, winter, grunge, trench coat, punk, prep, workwear, summer, tracksuit, skater, knitwear, martial arts, racing, clubwear
+- [ ] Our own colours and patterns of each; all of it moves with physics; the T-shirt alone done right along with them
+- [ ] The pyjamas, tabard, polo, hi-vis, blazer, football and gym kits rebuilt to the same standard
+- [ ] More clothes shops, some as part of shops there already; different parts of the shop for different clothes
+- [ ] Accessories: glasses, jewellery, hats, scarves, gloves, belts, chains; jewellers and the like with a real purpose
+
 ## Next hotfix (waiting for the player's go, do not build yet)
 - [ ] FIRST: 0.0.32 force closed twice at random moments, not in the city (1 Jan). Nothing on screen, it just quit. Suspects to check: memory running out, something freed and still used, new 0.0.32 code (crowd hand-over, fights, deliveries, house searches)
 - [ ] City runs at 13 of 40 FPS on the Fold (0.0.32, unfolded, Thu 17:10): picture 27.9 ms, game 73.4 ms, heat 1, 771 mA. The game side is what's slow. Measure what in it first
@@ -220,3 +227,7 @@ Asked for while that was going on:
 - [ ] T-shirt with no jacket looks bad on both of them (puffed shoulders, pinched armpits, sack shape, flares at her hips, hands through the hem). Waiting for the Gemini reference from him; sheets made with tests/tees.tscn
 - [ ] Player idle looks odd and the jacket goes through itself. Redo the idle and fix the jacket at the arms and hem
 - [ ] Movement in all clothing: jackets, T-shirts, skirts, hoods, coats. Hem, sleeves and open fronts swing and settle, without adding to the city slowdown (full movement for the player, lighter for people close by, none far off)
+- [ ] (T-shirts and the other outfits: moved to the update AFTER this one, the user is drawing references for more clothes)
+- [ ] Roundabouts, road markings, how cars act, how people on foot act, above all at crossings
+- [ ] PC: looks like a real PC home screen, online gambling on it, every game in the game playable on it (unlike the consoles)
+- [ ] Fruit machines: a button to put in any amount at once instead of note by note
