@@ -235,4 +235,19 @@ Asked for while that was going on:
 - [x] Fruit machines: a button to put in any amount at once instead of note by note
 
 ## Ideas to go through with the player
+### Agreed for the future (player said yes to all, 1 Jan). Nothing starts until they say go
+Order when they're back: roundabout jams, the clothes update, then the rival and the local paper.
+- [ ] Rival from the supermarket who climbs as you do and remembers how you treated them
+- [ ] Weekly local paper about what you actually did
+- [ ] Town events: carnival, fireworks, Christmas market, storm that floods the front, each with jobs and crimes
+- [ ] Heists planned with people you've befriended; their skills decide how it goes
+- [ ] Double life: respectable job, dodgy sideline, people slowly getting suspicious
+- [ ] Gambling consequences: loan sharks, self-exclusion, friends who notice
+- [ ] Photo mode
+- [ ] Flatmates or lodgers; family calls; pets; neighbours and a street that gets better or worse
+- [ ] Undercover or police career; prison life (jobs, gym, contacts, escape); turf
+- [ ] Property developing (auction, do up, sell or rent); run for council; social media fame
+- [ ] Life goals picked at the start, each with its own ending; new game plus as your own child; one odd event a day
+- [ ] THE TEAR (player's idea): a tower in the city tears the universe. Step through and it becomes a different game, an action RPG with powers, sword and guns, JRPG feel. A big part of the city in the real world. Entirely optional, and you can go back at any point. Design still being talked through
+
 - [ ] TV shows (player's idea, 1 Jan): sit and watch proper programmes on the telly, and apply to be a contestant on some of them: quiz shows, and our own made-up take on The Apprentice. Do not start until the list has been gone through
