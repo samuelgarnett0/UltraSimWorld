@@ -216,3 +216,7 @@ Asked for while that was going on:
 - [ ] Taxi: make it obvious which one is yours (marker over it and on the map, its plate and colour in the text, driver pulls up and flashes the lights)
 - [ ] Bus stops: a clear gap between shelter and bus. Nobody waiting gets hit, and the way to the doors is open without walking round the shelter. Check every stop
 - [ ] Getting off the bus: at the moment a floating speed walk that ignores the ground. Step down off the bus properly, feet on the step then the pavement, then cut back to the game. Look at getting on too
+- [ ] Crash note: opening the game and putting it in the background on the title screen wrote over the real crash. Keep the last few crashes, never let an "(away)" note replace one, and note what's going on far more often. The note he sent: title screen, away, Android reason 1 status 1 (the app closed itself), pictures 667 MB, 0.0.32
+- [ ] T-shirt with no jacket looks bad on both of them (puffed shoulders, pinched armpits, sack shape, flares at her hips, hands through the hem). Waiting for the Gemini reference from him; sheets made with tests/tees.tscn
+- [ ] Player idle looks odd and the jacket goes through itself. Redo the idle and fix the jacket at the arms and hem
+- [ ] Movement in all clothing: jackets, T-shirts, skirts, hoods, coats. Hem, sleeves and open fronts swing and settle, without adding to the city slowdown (full movement for the player, lighter for people close by, none far off)
