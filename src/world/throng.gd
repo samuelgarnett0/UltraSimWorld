@@ -83,7 +83,8 @@ func _gather(pp: Vector3) -> void: ## who is near enough to be seen
 		if not b.near(pp, REACH): continue
 		for q: One in folk[b]:
 			if q.rank > sh and (q.slot < 0 or not w.on_screen(q.pos)): continue # at home by now, but nobody vanishes while you look at them
-			var s := q.s0 + q.v * clock; var p := b.pts[mini(b.cum.bsearch(fposmod(s, b.total)), b.pts.size() - 1)]; q.pos.x = p.x; q.pos.z = p.y; if Vector2(p.x - pp.x, p.y - pp.z).length_squared() < REACH * REACH: l.append(q)
+			var s := q.s0 + q.v * clock; var p := b.pts[mini(b.cum.bsearch(fposmod(s, b.total)), b.pts.size() - 1)]; if q.slot < 0 and q.ped == null: q.pos.x = p.x; q.pos.z = p.y # anybody already drawn is where they are: this is only near enough
+			if Vector2(p.x - pp.x, p.y - pp.z).length_squared() < REACH * REACH: l.append(q)
 	if l.size() > cap: l.sort_custom(func(a, b): return Vector2(a.pos.x - pp.x, a.pos.z - pp.z).length_squared() < Vector2(b.pos.x - pp.x, b.pos.z - pp.z).length_squared()); l = l.slice(0, cap)
 	var keep := {}; for q in l: keep[q] = true
 	for q in near:
