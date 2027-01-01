@@ -208,3 +208,7 @@ Asked for while that was going on:
 - [ ] City runs at 13 of 40 FPS on the Fold (0.0.32, unfolded, Thu 17:10): picture 27.9 ms, game 73.4 ms, heat 1, 771 mA. The game side is what's slow. Measure what in it first
 - [ ] City people pop in and out: fade, and only swap them out of sight
 - [ ] Same screenshot: a man holding a lead with no dog on the end of it
+- [ ] Map, UNITED KINGDOM page: only Weymouth and Portland show (2 of 65) even after visiting Havenbourne, Glovestock and Little Fleece. Show every town you've been to, and carry the zoom from one page to the other
+- [ ] Map: clear a wider strip either side as you travel
+- [ ] Map: unexplored land is a very dull, faded grey you can still make out, not black. Both pages
+- [ ] Same screenshots: the top heading and tabs cover Glovestock, a black marker with no picture in it (north-east Weymouth), a small black hole in explored Weymouth
