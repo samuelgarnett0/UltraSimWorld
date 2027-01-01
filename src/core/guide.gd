@@ -14,6 +14,8 @@ const Q := [ # group, question, answer, where
 	["LIVING", "How do I get about?", "Buses stop where the blue signs are. TAXI is on your phone. You've a bike, technically. Kingfisher Motors sells cars, and the paper has cheaper ones.", ""],
 	["GETTING ON", "How do I get cleverer?", "Read at the library, enrol at the college, turn up, pass the exam. The good careers all ask for a certificate.", "library"],
 	["GETTING ON", "How do skills work?", "Do the thing and you get better at it. SKILLS on your phone shows what each one opens up, and there's an ability to pick at levels 5, 15, 30 and 50.", ""],
+	["GETTING ON", "How do I fight well?", "Tap to hit, and it picks who. Hold to send them up, then keep tapping. Run in for a charge. Dodge when you see the ! and hit back. Mix it up and the letter climbs.", ""],
+	["GETTING ON", "How do I aim a gun?", "Tap to shoot and it finds the nearest one. Or press AIM and look for yourself: heads count for more than double.", ""],
 	["GETTING ON", "How do I get fit, or learn to fight?", "The Iron Kipper, £3.50 a go. Bench, treadmill and a heavy bag.", "gym"],
 	["GETTING ON", "How do I get famous?", "Open mic is at the holiday park, half six till eleven, every night. Do three good ones and Des will pay you. Then it's The Harbour Inn, and then the Neon Herring.", "clubhouse"],
 	["GETTING ON", "How do I make friends?", "Tap anybody and talk to them. Remember what they told you, don't be rude, and ask for a number once they like you. Then ring them.", ""],

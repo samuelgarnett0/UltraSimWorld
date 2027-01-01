@@ -1206,7 +1206,8 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 		if K.size() > 3 and K[3] == "tab": g.o.board = true
 		if K.size() > 3 and K[3].begins_with("read"): g.held["a" + K[3].substr(4)] = [0, Vector2(100, 100), Vector2(100, 100), g.t - 1.0]
 		if K.size() > 3 and K[3].begins_with("aim"): g.held["a" + K[3].substr(3)] = [0, Vector2(100, 100), Vector2(160, 40), g.t]
-	if K[0] == "hc" and K[1] == "pick" and K.size() > 2: g.page = "gun"
+	if K[0] == "hc" and K[1] == "pick" and K.size() > 2: G.s.hc.lv = 7; G.s.hc.kills = {m4 = 44}; HardContact.kits()[0].fit = {sight = "dot", mag = "big", grip = "stub"}; g.page = "gun"; g._slot(K[2])
+	if K[0] == "tower" and K[1] == "pick" and K.size() > 2: g.sel = K[2]; g._show()
 	if K[0] == "hc" and K[1] != "pick": # wait for something to be going on in front of you. a: down the sights
 		g.me.bot = true
 		for i in 4000:
@@ -1249,6 +1250,7 @@ func s_vg(w: World) -> void: # a console game. KEY: which, then how far in (secs
 	if OS.has_environment("NOHUD"): g.hud.visible = false; if K[0] == "hc" and g.vm: g.vm.visible = true
 	draw(true); for i in 14: await get_tree().process_frame
 	if K[0] == "tower" and K.size() > 4: for i in int(K[4]): await get_tree().process_frame
+	if K.size() > 4 and K[4] == "dead": g.me.dead = 2.6; g.die_by = "Marigold"; for i in 3: await get_tree().process_frame
 func s_rec(w: World) -> void: # real football. KEY: room | <secs>,<any|have|def|goal|end|stand>[,us,foe,hour]
 	var k := (OS.get_environment("KEY") if OS.get_environment("KEY") != "" else "4,any").split(","); G.s.min = 60.0 * (float(k[4]) if k.size() > 4 else 15.0); G.s.needs.energy = 90.0; G.s.xp.football = G.xp_for(20)
 	w.start(false); w.place(Grounds.C + Vector3(14, .1, -26)); await get_tree().create_timer(.5).timeout

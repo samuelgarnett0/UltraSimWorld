@@ -959,9 +959,10 @@ func t_phone() -> void: ## the phone in his hand, the two markers and the line t
 		h.up = 1.0; h.lit = 1.0; var c0: int = UI.depth
 		for i in h.page.items.size():
 			var nm: String = h.page.items[i].t; if nm in ["MAP", "TAXI", "WORM", "SIDE GIG"]: continue
-			if nm == "SKILLS": # a page of its own
-				h._press(i); await _wait_f(8); var sh := UI.find_children("*", "SkillSheet", true, false); ok(sh.size() == 1, "phone %d: the skills page opens" % kind)
-				if not sh.is_empty(): sh[0].done.emit()
+			if nm in ["SKILLS", "MISSIONS"]: # a page of its own
+				h._press(i); await _wait_f(8); var sh := UI.find_children("*", "SkillSheet" if nm == "SKILLS" else "MissionBoard", true, false); ok(sh.size() == 1, "phone %d: the %s page opens" % [kind, nm])
+				if not sh.is_empty() and nm == "SKILLS": sh[0].done.emit()
+				elif not sh.is_empty(): sh[0].done.emit("")
 				await _wait_f(8); ok(h.page.k == "home" and UI.depth == c0 and h.visible, "phone %d: and closes back to the phone" % kind, [h.page.k, UI.depth, c0, h.visible]); continue
 			h._press(i); await _wait_f(8); ok(h.page.k == "list" and UI.depth == c0, "phone %d: %s opens on the phone" % [kind, nm]); if h.page.k != "list": continue
 			var tries := 0
@@ -2359,7 +2360,7 @@ func t_wire() -> void: # hot-wiring real parked cars the way a thumb does it: no
 func t_moba() -> void: # a whole 5v5 with nobody at the wheel. SK: how good everyone is
 	await street(); var secs := []; var nk := []; var wins := 0; var n := int(OS.get_environment("GAMES")) if OS.get_environment("GAMES") != "" else 1
 	for m in n:
-		var g := Towerline.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {auto = true, skill = float(OS.get_environment("SK")) if OS.get_environment("SK") != "" else .5, hero = TlData.ORDER[(m * 3 + int(OS.get_environment("H0"))) % 10]})
+		var g := Towerline.new(); var out := [{}]; var go := func(): out[0] = await Vg.boot(g, {auto = true, skill = float(OS.get_environment("SK")) if OS.get_environment("SK") != "" else .5, hero = TlData.ORDER[(m * 3 + int(OS.get_environment("H0"))) % TlData.ORDER.size()]})
 		go.call(); await wait(.1); ok(g.heroes.size() == 10, "moba: ten heroes"); ok(g.all.size() >= 28, "moba: towers and cores"); var seen := 0; var t0 := Time.get_ticks_msec(); var steps := 0; var hs := []
 		while out[0].is_empty() and is_instance_valid(g) and g.clock < 2400.0:
 			for i in 30: if g.phase == "play": g.tick(1.0 / 30.0); steps += 1
@@ -3638,3 +3639,21 @@ func t_flair() -> void: # fighting that flows: kept taps, the step in, launched 
 		var d := (q.global_position + Vector3(0, 1.62, 0) - w.cam.global_position).normalized(); var f := -w.cam.global_basis.z; w.cam_yaw += wrapf(atan2(-d.x, -d.z) - atan2(-f.x, -f.z), -PI, PI) * .5; w.cam_pitch += (asin(d.y) - asin(f.y)) * .5; await wait(.03)
 	ok(Flair.over_ == q and Flair.head_, "sights: on his head", [Flair.over_, Flair.head_]); var h0 := q.hp; UI.pad.hit.attack = true; await wait(.3); ok(h0 - q.hp > 90.0, "sights: a headshot counts", h0 - q.hp)
 	w.cam_yaw += .6; await wait(.4); h0 = q.hp; UI.pad.hit.attack = true; await wait(.4); ok(q.hp == h0, "sights: and a miss is a miss", h0 - q.hp); UI.pad.hit.aim = true; await wait(.3); ok(not P.sights, "sights: down"); G.s.weapon = ""; P.arm(); w.clear_heat()
+
+func t_kits() -> void: # the shooter's class creator, and every champion built and every spell of theirs thrown
+	await street(); G.s.hc = {xp = 0.0, lv = 12.0, main = "ak", side = "revolver", perk = "thick", kills = {ak = 50.0}, camo = {}, simple = true}; var g := HardContact.new(); var go := func(): await Vg.boot(g, {skill = .5})
+	go.call(); await wait(.3)
+	var K: Array = HardContact.kits(); ok(K.size() == 5 and K[0].main == "ak" and "thick" in K[0].perk, "kits: the old guns and perk carry over", K[0]); g.page = "gun"
+	for q in ["main", "sight", "barrel", "grip", "mag", "side", "p0", "p1", "paint"]:
+		g._slot(q); await wait(.1); var z := g.zones.duplicate(); ok(z.size() >= 16, "kits: %s has choices" % q, z.size())
+		for e in z: ok(Rect2(Vector2.ZERO, g.size).grow(2).encloses(e[0]), "kits: on the screen", [q, e[0], g.size])
+	g._slot("mag"); K[0].fit = {mag = "big", barrel = "hush", sight = "scope", grip = "stub"}; g._perk(K[0], "quick", 0); g._perk(K[0], "calm", 1); ok(K[0].perk == ["quick", "calm"], "kits: two perks", K[0].perk); g._perk(K[0], "calm", 0); ok(K[0].perk == ["calm", "quick"], "kits: swapped, not doubled", K[0].perk)
+	g.wear(0); g.start("tdm", "dock"); await wait(.2); ok(int(g.gun(g.me).mag) == 44 and g.me.mag == 44, "kits: the big magazine is on it", [g.gun(g.me).mag, g.me.mag]); ok("calm" in g.perk and g.pauses().size() == 3, "kits: perks on, and can change in a match", g.pauses().size())
+	g.made.next = 1; g.me.dead = .2; for i in 20: g.tick(1.0 / 30.0)
+	ok(g.ci == 1 and g.me.gun == "smg", "kits: comes back as the new class", [g.ci, g.me.gun]); ok(JSON.parse_string(JSON.stringify(G.s.hc)) != null, "kits: saves"); g.finish({quit = true}); await wait(.5)
+	for id in TlData.ORDER:
+		var D: Dictionary = TlData.H[id]; var h := Toys.hero(D.m, D.get("sw", {})); var ap: AnimationPlayer = h.get_meta("ap")
+		for c in D.atk + D.ab.map(func(a): return a.c): ok(ap.has_animation(c), "champ %s can %s" % [id, c])
+		for q in D.get("hide", []): ok(Toys.find(h, q) != null, "champ %s takes off %s" % [id, q])
+		for b in D.build: ok(TlData.I.has(b), "champ buys " + b)
+		h.free()

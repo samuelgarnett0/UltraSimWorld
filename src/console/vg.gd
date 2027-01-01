@@ -219,7 +219,9 @@ func _card(c: Control, q: Dictionary, a: Dictionary) -> void: ## beside the thum
 func ib(c: Control, r: Rect2, s: String, f: Callable, col := Color("1d2738"), sub := "", lit := false, z := 26.0) -> void:
 	var sk := r.size.y * .16; var pts := PackedVector2Array([r.position + Vector2(sk, 0), Vector2(r.end.x, r.position.y), r.end - Vector2(sk, 0), Vector2(r.position.x, r.end.y)]); c.draw_colored_polygon(pts, col); if lit: pts.append(pts[0]); c.draw_polyline(pts, Color("ffd34d"), 3.0, true)
 	var y := r.get_center().y + z * K() * .34 - (z * K() * .36 if sub != "" else 0.0); var fit := z; var wd := UI.F_TITLE.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(z * K())).x; if wd > r.size.x - 20.0: fit = z * (r.size.x - 20.0) / wd
-	tx(c, Vector2(r.get_center().x, y), s, fit, Color.WHITE, 1, null, 4); if sub != "": tx(c, Vector2(r.get_center().x, y + z * K() * .78), sub, z * .56, Color("b9c6da"), 1, UI.F_BOLD, 0)
+	tx(c, Vector2(r.get_center().x, y), s, fit, Color.WHITE, 1, null, 4)
+	var zs := maxf(z * .56, 12.5); var ws := UI.F_BOLD.get_string_size(sub, HORIZONTAL_ALIGNMENT_LEFT, -1, int(zs * K())).x; if ws > r.size.x - 14.0: zs *= (r.size.x - 14.0) / ws
+	if sub != "": tx(c, Vector2(r.get_center().x, y + z * K() * .78), sub, zs, Color("b9c6da"), 1, UI.F_BOLD, 0)
 	if f.is_valid(): zones.append([r, f])
 func para(c: Control, p: Vector2, s: String, z: float, wd: float, col := Color("c9d3e2"), al := HORIZONTAL_ALIGNMENT_LEFT, lines := -1) -> void: c.draw_multiline_string(UI.F_BOLD, p, s, al, wd, int(z * K()), lines, col)
 ## Names for whoever else is online.

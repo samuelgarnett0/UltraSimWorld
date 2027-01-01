@@ -7,20 +7,33 @@ class S extends RefCounted: # anybody with a gun, or without one
 	var k := 0; var d := 0; var a := 0; var score := 0; var run := 0; var rung := 0; var hurt_t := 9.0; var by := {}; var path := PackedVector2Array(); var pi := 0; var goal := Vector3.ZERO; var think := 0.0; var foe: S; var saw := 0.0; var lost := 9.0; var last := Vector3.ZERO; var strafe := 1.0; var st := 0.0; var burst := 0.0; var err := Vector2.ZERO; var clip := ""; var fell := 0.0; var stuck := 0.0; var guard := 0.0; var down := 0.0; var help := 0.0; var fast := 1.0; var shown := 0.0; var nade := 1; var foot := 0.0; var boss := false
 var map: HcMap; var mode := "tdm"; var all: Array[S] = []; var me: S; var clock := 0.0; var phase := "menu"; var stage: Node3D; var sk := .5
 var side := [0, 0]; var goal_n := 40; var limit := 480.0; var pts := [0.0, 0.0, 0.0]; var own := [-1, -1, -1]; var flags := []; var dom_t := 0.0
-var guns := ["m4", "pistol"]; var gi := 0; var store := {}; var perk := "quick"; var vm: Node3D; var vgun: Node3D; var flash: Node3D; var kick := Vector2.ZERO; var kv := Vector2.ZERO; var bob := 0.0; var sway := Vector2.ZERO; var aim := 0.0; var aiming := false; var pull_gun := 0.0; var shake := 0.0; var slide := 0.0; var trail := []; var puffs := []; var nades := []; var hitm := 0.0; var hitk := false; var hurt_from := []; var red := 0.0; var streak := []; var radar := 0.0; var drone: Node3D; var drone_t := 0.0; var drone_cd := 0.0; var strike := []; var simple := true; var board := false; var auto_t := 0.0; var die_by := ""; var firing := false; var marks: MultiMeshInstance3D; var mk := 0
+var guns := ["m4", "pistol"]; var gi := 0; var store := {}; var perk: Array = ["quick", "hands"]; var fit := {}; var ci := 0; var slot_ := "main"; var tuned := {}; var vm: Node3D; var vgun: Node3D; var flash: Node3D; var kick := Vector2.ZERO; var kv := Vector2.ZERO; var bob := 0.0; var sway := Vector2.ZERO; var aim := 0.0; var aiming := false; var pull_gun := 0.0; var shake := 0.0; var slide := 0.0; var trail := []; var puffs := []; var nades := []; var hitm := 0.0; var hitk := false; var hurt_from := []; var red := 0.0; var streak := []; var radar := 0.0; var drone: Node3D; var drone_t := 0.0; var drone_cd := 0.0; var strike := []; var simple := true; var board := false; var auto_t := 0.0; var die_by := ""; var firing := false; var marks: MultiMeshInstance3D; var mk := 0
 var wave := 0; var due := 0; var rest_ := 0.0; var cash := 500; var crates := []; var drops := []; var best_run := 0; var dealt := 0.0; var shots := 0; var hits := 0; var heads := 0; var near := {}; var made := {}; var end_t := 0.0; var won := false; var page := "play"; var pick_gun := 0; var tc := [Color("7fb8ff"), Color("ff8a78")]
 
 # ------------------------------------------------------------ what's been earned
 static func rec() -> Dictionary:
 	if not G.s.has("hc"): G.s.hc = {xp = 0, lv = 1, main = "m4", side = "pistol", perk = "quick", kills = {}, camo = {}, simple = true}
 	return G.s.hc
+static func kits() -> Array: ## the five classes. An old save's guns and perk become the first
+	var r := rec()
+	if not r.has("cls"):
+		r.cls = []; r.ci = 0
+		for q in HcData.PRE: r.cls.append({n = q[0], main = q[1] if r.lv >= HcData.G_[q[1]].lv else "m4", side = q[2], fit = {}, perk = q[4].filter(func(x): return r.lv >= HcData.PERK[x][2])})
+		r.cls[0].main = r.main; r.cls[0].side = r.side; if r.perk is String and not r.perk in r.cls[0].perk: r.cls[0].perk.push_front(r.perk); r.cls[0].perk = r.cls[0].perk.slice(0, 2)
+	return r.cls
+func wear(i: int) -> void: ## this class from here on
+	var c: Dictionary = kits()[i]; ci = i; rec().ci = i; guns = [c.main, c.side]; perk = c.perk.duplicate(); fit = c.fit.duplicate(); tuned.clear()
+func gun(u: S) -> Dictionary: ## the numbers for what's in somebody's hands
+	if u != me or mode == "gun" or u.gun != kits()[ci].main: return HcData.G_[u.gun]
+	if tuned.is_empty(): tuned = HcData.built(u.gun, fit)
+	return tuned
 func build() -> void:
-	float_look = true; levels = true; sk = o.get("skill", .5); var q := rec(); simple = q.simple; mode = o.get("mode", "tdm"); guns = [q.main, q.side]; perk = q.perk
+	float_look = true; levels = true; sk = o.get("skill", .5); var q := rec(); simple = q.simple; mode = o.get("mode", "tdm"); kits(); wear(clampi(int(q.ci), 0, 4))
 	if o.has("mode") or o.get("auto", false): start(mode, o.get("map", HcMap.NAMES.keys()[R.randi() % 3]))
 	else: modal = true; _foyer()
 func _foyer() -> void: # the gun you're holding, turning on a stand
 	phase = "menu"; modal = true; if stage: stage.free()
-	stage = Node3D.new(); vp.add_child(stage); env.background_color = Color("141c28"); env.fog_enabled = false; cam.fov = 40; cam.transform = Transform3D(Basis(), Vector3(-.12, .06, 1.75)).looking_at(Vector3(-.12, .02, 0)); var lamp := OmniLight3D.new(); lamp.light_energy = 1.4; lamp.omni_range = 5.0; lamp.position = Vector3(.4, .9, 1.4); stage.add_child(lamp); _stand(); tune("battle", -20.0)
+	stage = Node3D.new(); vp.add_child(stage); env.background_color = Color("141c28"); env.fog_enabled = false; cam.fov = 40; cam.transform = Transform3D(Basis(), Vector3(-.12 if size.x / K() > 1250.0 else .0, .06, 1.75 if size.x / K() > 1250.0 else 2.7)).looking_at(Vector3(-.12 if size.x / K() > 1250.0 else .0, .02, 0)); var lamp := OmniLight3D.new(); lamp.light_energy = 1.4; lamp.omni_range = 5.0; lamp.position = Vector3(.4, .9, 1.4); stage.add_child(lamp); _stand(); tune("battle", -20.0)
 func _stand() -> void:
 	if vgun and is_instance_valid(vgun): vgun.free()
 	var g: Dictionary = HcData.G_[guns[pick_gun]]; vgun = Node3D.new(); stage.add_child(vgun); var m := Toys.make(g.m, {}, camo(guns[pick_gun])); vgun.add_child(m); m.scale = Vector3.ONE * float(g.s); m.position.x = -float(g.s) * (1.0 if pick_gun == 0 else .5)
@@ -73,7 +86,7 @@ func _troop(n: String, t: Color) -> Node3D: ## a soldier, or what's left of one,
 	return o
 const CLOTH := "shader_type spatial; render_mode specular_disabled, diffuse_lambert_wrap; uniform sampler2D tex : source_color, filter_nearest; uniform vec4 team = vec4(1.0); uniform float dead = 0.0; float h(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5); } float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); } void fragment(){ vec3 c = texture(tex, UV).rgb; float vis = smoothstep(.10,.25,c.b-c.r); float l = dot(c, vec3(.3,.6,.1)); vec2 u = UV*vec2(64.0,32.0); float g = n2(u*1.3)*.5+n2(u*5.0)*.3+n2(u*17.0)*.2; vec3 tint = normalize(team.rgb+.001)*1.732; vec3 k = c*mix(vec3(1.0), tint, .55)*vec3(.80,.82,.74); k = mix(k, k*vec3(.55,.62,.50)+vec3(.0,.012,.0), dead*.8); k *= .52+.80*g; k = mix(k, vec3(.055,.050,.042), smoothstep(.60,.80,n2(u*.55+9.0))*.45); float up = (INV_VIEW_MATRIX*vec4(NORMAL,0.0)).y; k *= mix(.70,1.08,smoothstep(-1.0,1.0,up)); k = mix(k, k+vec3(.10,.085,.06), pow(1.0-clamp(dot(NORMAL,VIEW),0.0,1.0),3.0)); vec3 v = dead > .5 ? vec3(1.0,.32,.10) : tint*vec3(.9); ALBEDO = mix(k, vec3(.02), vis); EMISSION = v*vis*(.55+.35*dead); ROUGHNESS = 1.0; }"
 func _show_gun(u: S) -> void:
-	for q in ["AK", "SMG", "Shotgun", "Sniper"]: var n := Toys.find(u.body, q); if n: n.visible = q == HcData.G_[u.gun].body
+	for q in ["AK", "SMG", "Shotgun", "Sniper"]: var n := Toys.find(u.body, q); if n: n.visible = q == gun(u).body
 func spawn(u: S) -> void:
 	var l: Array = map.spawn[u.team] if mode in ["tdm", "dom"] else (map.hot + map.spawn[0] + map.spawn[1]); var bst := Vector3.ZERO; var bs := -1e9
 	if mode == "dead": l = map.points
@@ -82,9 +95,9 @@ func spawn(u: S) -> void:
 		elif ds < 1.2: s -= 8.0
 		if s > bs: bs = s; bst = q
 	u.p = bst + Vector3(R.randf_range(-.5, .5), 0, R.randf_range(-.5, .5)); if map.blocked(u.p, .36, 1.7): u.p = bst
-	u.yaw = atan2(bst.x, bst.z); u.pitch = 0.0; u.hp = u.mhp; u.dead = 0.0; u.down = 0.0; u.vy = 0.0; u.v = Vector3.ZERO; u.path = PackedVector2Array(); u.foe = null; u.run = 0; u.rel = 0.0; u.guard = 1.6; u.clip = ""; u.by.clear(); u.nade = 2 if u == me and perk == "deep" else 1
+	u.yaw = atan2(bst.x, bst.z); u.pitch = 0.0; u.hp = u.mhp; u.dead = 0.0; u.down = 0.0; u.vy = 0.0; u.v = Vector3.ZERO; u.path = PackedVector2Array(); u.foe = null; u.run = 0; u.rel = 0.0; u.guard = 1.6; u.clip = ""; u.by.clear(); u.nade = 2 if u == me and "deep" in perk else 1
 	if mode == "gun": u.gun = HcData.LADDER[mini(u.rung, 7)]
-	u.mag = HcData.G_[u.gun].mag; u.spare = HcData.G_[u.gun].spare
+	u.mag = gun(u).mag; u.spare = gun(u).spare
 	if u == me and vm: store.clear(); equip(0)
 	if u != me: u.body.visible = true; u.body.rotation = Vector3.ZERO
 func lay() -> void:
@@ -94,13 +107,13 @@ func equip(i: int) -> void:
 	if me == null: return
 	if mode != "gun":
 		if not store.is_empty() or i != gi: store[gi] = [me.mag, me.spare]
-		gi = i; me.gun = guns[i]; var g0: Dictionary = HcData.G_[me.gun]; if store.has(i): me.mag = store[i][0]; me.spare = store[i][1]
-		else: me.mag = g0.mag; me.spare = int(g0.spare * (1.4 if perk == "deep" else 1.0))
+		gi = i; me.gun = guns[i]; var g0: Dictionary = gun(me); if store.has(i): me.mag = store[i][0]; me.spare = store[i][1]
+		else: me.mag = g0.mag; me.spare = int(g0.spare * (1.4 if "deep" in perk else 1.0))
 		store[i] = [me.mag, me.spare]
 	me.rel = 0.0; pull_gun = 1.0; aiming = false; _hold(); _show_gun(me)
 func _hold() -> void: # the gun in front of you, and the gloves on it
 	for c in vm.get_children(): c.free()
-	var g: Dictionary = HcData.G_[me.gun]; vgun = Node3D.new(); vm.add_child(vgun); var m := Toys.make(g.m, {}, camo(me.gun)); vgun.add_child(m); m.rotation.y = PI * .5; m.scale = Vector3.ONE * float(g.s); var glove := Toys.flat(Color("2e3742")); var sl := Toys.flat(Color("4c6a8c")); var skin := Toys.flat(Color("e8b898")); var short: bool = me.gun in HcData.SIDE
+	var g: Dictionary = gun(me); vgun = Node3D.new(); vm.add_child(vgun); var m := Toys.make(g.m, {}, camo(me.gun)); vgun.add_child(m); m.rotation.y = PI * .5; m.scale = Vector3.ONE * float(g.s); var glove := Toys.flat(Color("2e3742")); var sl := Toys.flat(Color("4c6a8c")); var skin := Toys.flat(Color("e8b898")); var short: bool = me.gun in HcData.SIDE
 	_mitt(vgun, Vector3(.004, -.055, .0), Vector3(.13, -.30, .40), glove, sl, skin); _mitt(vgun, Vector3(-.012, -.055, -.02) if short else Vector3(0, -.035, -.24 if me.gun != "smg" else -.18), Vector3(-.20, -.30, .24), glove, sl, skin)
 	if not g.has("scope") and not short and me.gun != "shotgun": # a little window to look through
 		var y := _top(); var dk := Toys.flat(Color("15191f")); for s in [-1.0, 1.0]: Toys.box(vgun, Vector3(.004, .034, .018), Vector3(s * .017, y + .017, -.02), dk)
@@ -131,16 +144,16 @@ func tick(d: float) -> void:
 			"nade": q.n = me.nade; q.off = me.nade <= 0
 			"use": q.hide = near.is_empty(); q.off = near.is_empty(); q.tx = near.get("t", "USE")
 			"strk": q.hide = streak.is_empty(); q.off = streak.is_empty(); q.tx = "" if streak.is_empty() else HcData.STREAK.filter(func(z): return z[0] == streak[-1])[0][2]
-			"rel": q.cd = me.rel / float(HcData.G_[me.gun].rel); q["left"] = ""
+			"rel": q.cd = me.rel / float(gun(me).rel); q["left"] = ""
 			"swap": q.hide = mode == "gun"; q.off = mode == "gun"
 	if mode != "dead" and phase == "play" and clock > limit: _whistle()
 func _drive(d: float) -> void: ## you
 	var u := me; if u.dead > 0.0 or u.down > 0.0: look = Vector2.ZERO; return
-	var g: Dictionary = HcData.G_[u.gun]; var sens := .0031 * (1.0 / (1.0 + aim * (float(g.zoom) - 1.0))) * float(o.get("sens", 1.0)); var lk := look; look = Vector2.ZERO
+	var g: Dictionary = gun(u); var sens := .0031 * (1.0 / (1.0 + aim * (float(g.zoom) - 1.0))) * float(o.get("sens", 1.0)); var lk := look; look = Vector2.ZERO
 	var on_ := _over(u, kind([3.6, 2.6, 1.9])); if on_ and (not joyed or joy[5] > .1 or aiming): # sticks to people a little, on glass or on a pad
 		sens *= .62; var c := _chest(on_) - eye(u); var ty := atan2(-c.x, -c.z); var tp := atan2(c.y, Vector2(c.x, c.z).length()); var k := (1.6 + aim * 2.4) * kind([2.3, 1.5, 1.0]) * d; u.yaw = lerp_angle(u.yaw, ty, k); u.pitch = lerpf(u.pitch, tp, k * .7)
 	u.yaw = wrapf(u.yaw - lk.x * sens, -PI, PI); u.pitch = clampf(u.pitch - lk.y * sens, -1.4, 1.4); sway = sway.lerp((lk * .0016).limit_length(.05), minf(1.0, d * 10.0))
-	var f := Vector3(-sin(u.yaw), 0, -cos(u.yaw)); var r := Vector3(-f.z, 0, f.x); var run := stick.length() > .92 and stick.y < -.6 and not aiming and not firing and u.crouch < .5; var sp := 5.0 * float(g.walk) * (1.1 if perk == "quick" else 1.0) * (1.42 if run else 1.0) * lerpf(1.0, .62, aim) * lerpf(1.0, .5, u.crouch if slide <= 0.0 else 0.0)
+	var f := Vector3(-sin(u.yaw), 0, -cos(u.yaw)); var r := Vector3(-f.z, 0, f.x); var run := stick.length() > .92 and stick.y < -.6 and not aiming and not firing and u.crouch < .5; var sp := 5.0 * float(g.walk) * (1.1 if "quick" in perk else 1.0) * (1.42 if run else 1.0) * lerpf(1.0, .62, aim) * lerpf(1.0, .5, u.crouch if slide <= 0.0 else 0.0)
 	var want := (r * stick.x - f * stick.y) * sp; if slide > 0.0: slide -= d; want = f * lerpf(4.0, 9.5, clampf(slide / .6, 0, 1))
 	u.v = u.v.lerp(want, minf(1.0, d * (14.0 if not u.air else 3.0)))
 	firing = held.has("fire"); if simple and not firing and not run and u.rel <= 0.0: # lets your thumbs get on with moving
@@ -183,18 +196,20 @@ func _live(u: S, d: float) -> void: ## what's true of everyone: gravity, wounds,
 			if u.fell > 2.4: u.body.queue_free(); all.erase(u)
 			return
 		if mode == "dead": return # back when the night's over
-		u.dead -= d; if u.dead <= 0.0: spawn(u)
+		u.dead -= d; if u.dead <= 0.0:
+			if u == me and made.has("next"): wear(int(made.next)); made.erase("next"); store.clear(); gi = 0
+			spawn(u)
 		return
 	if u.down > 0.0: _fallen(u, d); return
-	if u.rel > 0.0: u.rel -= d; if u.rel <= 0.0: var g: Dictionary = HcData.G_[u.gun]; var n := mini(int(g.mag) - u.mag, u.spare) if u == me and mode != "gun" else int(g.mag) - u.mag; u.mag += n; if u == me and mode != "gun": u.spare -= n
-	if u.hurt_t > 4.0 and u.hp < u.mhp and not u.zed: u.hp = minf(u.mhp, u.hp + d * 38.0)
+	if u.rel > 0.0: u.rel -= d; if u.rel <= 0.0: var g: Dictionary = gun(u); var n := mini(int(g.mag) - u.mag, u.spare) if u == me and mode != "gun" else int(g.mag) - u.mag; u.mag += n; if u == me and mode != "gun": u.spare -= n
+	if u.hurt_t > (2.0 if u == me and "grit" in perk else 4.0) and u.hp < u.mhp and not u.zed: u.hp = minf(u.mhp, u.hp + d * 38.0)
 	var want_c := 1.0 if (u == me and not u.bot and made.get("duck", false)) else (u.crouch if u.bot and false else 0.0); if not u.bot: u.crouch = move_toward(u.crouch, want_c, d * 6.0)
 	var was := u.p; u.p = map.move(u.p, u.v * d, .34, 1.7 if u.crouch < .5 else 1.1, .5 if not u.air else .25); var fl := map.floor_at(u.p, .16)
 	if u.air or u.p.y > fl + .55:
 		u.air = true; u.vy -= 15.0 * d; u.p.y += u.vy * d; if u.p.y <= fl and u.vy <= 0.0: u.p.y = fl; u.air = false; u.vy = 0.0; if u == me: snd("land", 1.0, -12.0); kv.x -= 14.0
 	else: u.p.y = move_toward(u.p.y, fl, d * 5.0)
 	var mv := (u.p - was); mv.y = 0.0; var sp := mv.length() / maxf(d, .001); u.foot += mv.length(); if u.foot > 2.1 and not u.air: u.foot = 0.0; if u == me: snd("step", R.randf_range(.85, 1.1), -17.0)
-	elif u.p.distance_to(me.p) < 13.0 and u.team != me.team: snd("step", .8, -14.0 - u.p.distance_to(me.p) * .9); if perk == "eyes": u.shown = maxf(u.shown, .8)
+	elif u.p.distance_to(me.p) < 13.0 and u.team != me.team: snd("step", .8, -14.0 - u.p.distance_to(me.p) * .9); if "eyes" in perk: u.shown = maxf(u.shown, .8)
 	if u == me: bob += mv.length() * 2.6; if not o.get("auto", false): return
 	if u.body and u.body.visible: # the body
 		u.body.position = u.p; u.body.rotation.y = u.yaw + PI; var c := ""
@@ -204,12 +219,12 @@ func _live(u: S, d: float) -> void: ## what's true of everyone: gravity, wounds,
 		u.ap.speed_scale = clampf(sp / (4.6 if not u.zed else (1.5 if u.fast <= 1.1 else 3.6)), .7, 1.6) if c.begins_with("Run") or c == "Walk" else 1.0
 # ------------------------------------------------------------ shooting
 func _reload(u: S) -> void:
-	var g: Dictionary = HcData.G_[u.gun]; if u.rel > 0.0 or u.mag >= int(g.mag) or (u == me and mode != "gun" and u.spare <= 0): return
-	u.rel = float(g.rel) * (.67 if u == me and perk == "hands" else 1.0); if u == me: snd("ui", .7, -6.0); aiming = aiming and joyed
+	var g: Dictionary = gun(u); if u.rel > 0.0 or u.mag >= int(g.mag) or (u == me and mode != "gun" and u.spare <= 0): return
+	u.rel = float(g.rel) * (.67 if u == me and "hands" in perk else 1.0); if u == me: snd("ui", .7, -6.0); aiming = aiming and joyed
 func shoot(u: S) -> bool:
 	if u.cd > 0.0 or u.rel > 0.0 or u.dead > 0.0 or u.down > 0.0: return false
 	if u.mag <= 0: _reload(u); return false
-	var g: Dictionary = HcData.G_[u.gun]; u.mag -= 1; u.cd = g.gap; u.guard = 0.0; u.shown = 1.2; var from := eye(u); var mine: bool = u == me and not o.get("auto", false); var wide: float = g.hip * lerpf(1.0, .5, u.crouch) * (1.0 + u.v.length() * .10) * (1.6 if u.air else 1.0); if mine: wide = lerpf(wide, .12 if not g.has("pel") else wide * .7, aim); shots += 1
+	var g: Dictionary = gun(u); u.mag -= 1; u.cd = g.gap; u.guard = 0.0; u.shown = 1.2 if u != me or fit.get("barrel", "") != "hush" or g != tuned else 0.0; var from := eye(u); var mine: bool = u == me and not o.get("auto", false); var wide: float = g.hip * lerpf(1.0, .5, u.crouch) * (1.0 + u.v.length() * .10) * (1.6 if u.air else 1.0); if mine: wide = lerpf(wide, .12 if not g.has("pel") else wide * .7, aim); shots += 1
 	else: wide = 0.0 if not g.has("pel") else 3.0
 	var pels: int = g.get("pel", 1); var got := {}
 	for i in pels:
@@ -225,7 +240,7 @@ func shoot(u: S) -> bool:
 			_mark(end, dir)
 	for e: S in got: hurt(e, got[e][0], u, got[e][1]); if mine: hits += 1
 	if mine:
-		var c := .75 if perk == "calm" else 1.0; kv += Vector2(float(g.kick.x) * (1.0 - aim * .25), R.randf_range(-1, 1) * float(g.kick.y)) * 16.0 * c; pull_gun = maxf(pull_gun, .0); made.kb = 1.0; flash.visible = true; flash.rotation.z = R.randf() * TAU; flash.scale = Vector3.ONE * R.randf_range(.7, 1.3); made.fl = .035
+		var c := .75 if "calm" in perk else 1.0; kv += Vector2(float(g.kick.x) * (1.0 - aim * .25), R.randf_range(-1, 1) * float(g.kick.y)) * 16.0 * c; pull_gun = maxf(pull_gun, .0); made.kb = 1.0; flash.visible = true; flash.rotation.z = R.randf() * TAU; flash.scale = Vector3.ONE * R.randf_range(.7, 1.3); made.fl = .035
 		snd("shoot", {m4 = 1.0, ak = .78, smg = 1.25, bullpup = .9, shotgun = .5, sniper = .42, pistol = 1.15, revolver = .6}[u.gun], -4.0)
 	else: var ds := u.p.distance_to(me.p); if ds < 40.0: snd("shoot", .9 if u.gun != "shotgun" else .5, -11.0 - ds * .45)
 	return true
@@ -237,7 +252,7 @@ func _body_ray(e: S, a: Vector3, d: Vector3) -> Vector2: ## [how far, 1 if it wa
 	var y := a.y + d.y * s - e.p.y; return Vector2(s, 0) if y > 0.0 and y < hh - .1 else Vector2(-1, 0)
 func hurt(e: S, dm: float, by: S, head := false, how := "") -> void:
 	if e.dead > 0.0 or e.guard > 0.0 or (e.down > 0.0 and not e.zed) or phase != "play": return
-	if e == me and perk == "thick": dm *= .86
+	if e == me and "thick" in perk: dm *= .86
 	if e == me and by and by != me: dm *= kind([.55, .8, 1.0])
 	elif by == me: dm *= kind([1.35, 1.15, 1.0])
 	if mode == "dead" and by and by.zed == false and e.zed and by == me: cash += 10
@@ -259,10 +274,11 @@ func _die(e: S, by: S, head: bool, how: String) -> void:
 	news("%s  %s  %s" % [by.name, how if how != "" else HcData.G_[by.gun].n + ("  (head)" if head else ""), e.name], tc[0] if by.team == me.team else tc[1])
 	if by == me:
 		hitk = true; hitm = .4; var r := rec(); if how == "": r.kills[by.gun] = int(r.kills.get(by.gun, 0)) + 1
+		if "scav" in perk and mode != "gun": me.spare += int(ceilf(float(gun(me).mag) * .5))
 		_pop("HEADSHOT" if head else "KILL", 125 if head else 100); if head: heads += 1
 		best_run = maxi(best_run, me.run); snd("kill", 1.0, -5.0); var quick: float = made.get("lk", -9.0); made.lk = clock; made.multi = int(made.get("multi", 1)) + 1 if clock - quick < 4.0 else 1
 		if made.multi > 1: say(["", "", "DOUBLE", "TRIPLE", "FOUR IN A ROW", "THE WHOLE TEAM"][mini(made.multi, 5)], UI.ACID, 1.1); snd("big_kill", 1.0, -5.0)
-		for s in HcData.STREAK: if me.run == s[1] and mode != "gun": streak.append(s[0]); say(s[2] + " READY", Color("7fd1ff"), 1.6, s[3]); snd("level_up", 1.0, -6.0)
+		for s in HcData.STREAK: if me.run == s[1] - int("keen" in perk) and mode != "gun": streak.append(s[0]); say(s[2] + " READY", Color("7fd1ff"), 1.6, s[3]); snd("level_up", 1.0, -6.0)
 	match mode:
 		"tdm": side[by.team] += 1; if side[by.team] >= goal_n: _whistle()
 		"gun":
@@ -333,7 +349,7 @@ func _line(a: Vector3, b_: Vector3, c: Color) -> void:
 func _eyes(d: float) -> void: ## the camera, and the gun bobbing about in front of it
 	kv -= kv * minf(1.0, d * 9.0); kick += kv * d; kick -= kick * minf(1.0, d * 5.0); shake = maxf(0.0, shake - d * 1.8); var u := me
 	if not u.bot: u.pitch = clampf(u.pitch + deg_to_rad(kv.x * d * .55), -1.4, 1.4); u.yaw += deg_to_rad(kv.y * d * .5)
-	var g: Dictionary = HcData.G_[u.gun]; var z := lerpf(1.0, g.zoom, aim * aim * (3.0 - 2.0 * aim)); cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(36.0)) / z)) + (4.0 if slide > 0.0 else 0.0)
+	var g: Dictionary = gun(u); var z := lerpf(1.0, g.zoom, aim * aim * (3.0 - 2.0 * aim)); cam.fov = rad_to_deg(2.0 * atan(tan(deg_to_rad(36.0)) / z)) + (4.0 if slide > 0.0 else 0.0)
 	var e := eye(u); if u.dead > 0.0: e = u.p + Vector3(0, lerpf(1.5, .35, clampf(u.fell * 2.5, 0, 1)), 0)
 	elif u.down > 0.0: e = u.p + Vector3(0, .55, 0)
 	var sh := Vector3(R.randf_range(-1, 1), R.randf_range(-1, 1), R.randf_range(-1, 1)) * shake * .05; cam.position = cam.position.lerp(e, 1.0) + sh; cam.rotation = Vector3(u.pitch + deg_to_rad(kick.x * .45) + sh.y * .4, u.yaw + deg_to_rad(kick.y * .4), (.5 if u.dead > 0.0 else 0.0) + (.05 if slide > 0.0 else 0.0) - stick.x * .012)
@@ -360,7 +376,7 @@ func _bot(u: S, d: float) -> void:
 		if bst: u.foe = bst; u.lost = 0.0; u.last = bst.p
 		elif u.lost > 2.5: u.foe = null
 	if u.foe and u.foe.dead > 0.0: u.foe = null
-	var g: Dictionary = HcData.G_[u.gun]; var mv := Vector3.ZERO; var sp := 4.7 * float(g.walk)
+	var g: Dictionary = gun(u); var mv := Vector3.ZERO; var sp := 4.7 * float(g.walk)
 	if u.foe and u.lost < .5:
 		u.saw += d; var v := _chest(u.foe) - eye(u); var L := v.length(); var ty := atan2(-v.x, -v.z); var tp := atan2(v.y, Vector2(v.x, v.z).length()); var k := minf(1.0, d * lerpf(5.0, 11.0, q)); u.yaw = lerp_angle(u.yaw, ty, k); u.pitch = lerpf(u.pitch, tp, k)
 		var least := lerpf(.052, .013, q) * (1.0 + u.foe.v.length() * .10); if u.err.length() > least: u.err = u.err.move_toward(Vector2.ZERO, d * lerpf(.045, .15, q))
@@ -420,7 +436,7 @@ func _night(d: float) -> void:
 	for x in drops.duplicate():
 		x[2] -= d; x[0].rotation.y += d * 2.0; if x[2] <= 0.0: x[0].queue_free(); drops.erase(x); continue
 		if me.p.distance_to(x[0].position) < 1.6 and me.dead <= 0.0: x[0].queue_free(); drops.erase(x); snd("gem"); match x[1]:
-			"MAX AMMO": store.clear(); me.mag = HcData.G_[me.gun].mag; me.spare = HcData.G_[me.gun].spare; me.nade = 2; say("MAX AMMO", UI.ACID, 1.4)
+			"MAX AMMO": store.clear(); me.mag = gun(me).mag; me.spare = gun(me).spare; me.nade = 2; say("MAX AMMO", UI.ACID, 1.4)
 			"ONE HIT": made.one = clock + 20.0; say("ONE HIT", UI.CORAL, 1.4, "Twenty seconds")
 			"CLEAR OUT": say("CLEAR OUT", UI.ACID, 1.4); for z in all.duplicate(): if z.zed and z.dead <= 0.0 and not z.boss: _die(z, me, false, "")
 func _rise(boss: bool) -> void:
@@ -459,7 +475,7 @@ func _buy(q: Array) -> void:
 	if q[2] == "armour" and me.mhp > 100.0: say("ALREADY WEARING IT", Color.WHITE, .8); return
 	cash -= q[1]; snd("coin"); match q[2]:
 		"gun": var l := HcData.MAIN.filter(func(x): return x != guns[0] and x != guns[1]); store.erase(gi); guns[gi] = l[R.randi() % l.size()]; var keep := gi; gi = 1 - gi; store[1 - keep] = store.get(1 - keep, [me.mag, me.spare]); var other: Array = store[1 - keep]; equip(keep); store[1 - keep] = other; store[keep] = [me.mag, me.spare]; say(HcData.G_[guns[gi]].n.to_upper(), UI.ACID, 1.4)
-		"ammo": me.mag = HcData.G_[me.gun].mag; me.spare = HcData.G_[me.gun].spare; me.nade = 2; say("STOCKED UP", UI.ACID, 1.0)
+		"ammo": me.mag = gun(me).mag; me.spare = gun(me).spare; me.nade = 2; say("STOCKED UP", UI.ACID, 1.0)
 		"armour": me.mhp = 200.0; me.hp = 200.0; say("PADDED", UI.ACID, 1.0)
 # ------------------------------------------------------------ full time
 func _whistle() -> void:
@@ -471,7 +487,7 @@ func _out() -> void: finish({win = won, k = me.k, d = me.d, a = me.a, score = si
 func quit_() -> void:
 	if phase == "menu": finish({quit = true, seen = true}); return
 	super.quit_()
-func pauses() -> Array: return [["SHOOTS BY ITSELF: %s" % ("ON" if simple else "OFF"), func(): simple = not simple; rec().simple = simple], ["LOOK SPEED: %s" % {.7: "SLOW", 1.0: "NORMAL", 1.5: "FAST"}.get(o.get("sens", 1.0), "NORMAL"), func(): o.sens = {.7: 1.0, 1.0: 1.5, 1.5: .7}.get(o.get("sens", 1.0), 1.0)]]
+func pauses() -> Array: return ([["NEXT CLASS: %s" % kits()[int(made.get("next", ci))].n, func(): made.next = (int(made.get("next", ci)) + 1) % 5]] if mode in ["tdm", "dom"] and phase == "play" else []) + [["SHOOTS BY ITSELF: %s" % ("ON" if simple else "OFF"), func(): simple = not simple; rec().simple = simple], ["LOOK SPEED: %s" % {.7: "SLOW", 1.0: "NORMAL", 1.5: "FAST"}.get(o.get("sens", 1.0), "NORMAL"), func(): o.sens = {.7: 1.0, 1.0: 1.5, 1.5: .7}.get(o.get("sens", 1.0), 1.0)]]
 func back() -> void:
 	if phase == "menu":
 		if page != "play": page = "play"
@@ -491,18 +507,42 @@ func _menu(c: Control) -> void:
 		tx(c, Vector2(size.x - m, 122 * k), "WHERE", 18, Color("8fa3bf"), 2); var mp: String = made.get("map", "any"); var l := ["any"] + HcMap.NAMES.keys(); for i in 4: var q: String = l[i]; ib(c, Rect2(size.x - m - 270 * k, 134 * k + i * 58 * k, 270 * k, 50 * k), HcMap.NAMES.get(q, "SURPRISE ME"), func(): made.map = q, Color("35506e") if mp == q else Color("1d2738"), "", mp == q, 20)
 		ib(c, Rect2(size.x - m - 270 * k, size.y - 96 * k, 270 * k, 70 * k), "DEPLOY", func(): start(mode, mp if mp != "any" else HcMap.NAMES.keys()[R.randi() % 3]), Color("d9691f"), "", false, 32)
 	else:
-		var g: String = guns[pick_gun]; var gd: Dictionary = HcData.G_[g]; var l: Array = HcData.MAIN if pick_gun == 0 else HcData.SIDE
-		for i in 2: ib(c, Rect2(m + i * 150 * k, 120 * k, 140 * k, 42 * k), ["MAIN", "SIDEARM"][i], func(): pick_gun = i; _stand(), Color("35506e") if pick_gun == i else Color("1d2738"), "", false, 18)
-		for i in l.size(): var q: String = l[i]; var ok: bool = r.lv >= HcData.G_[q].lv; ib(c, Rect2(m, 174 * k + i * 56 * k, 290 * k, 48 * k), HcData.G_[q].n, func(): if ok: guns[pick_gun] = q; r["main" if pick_gun == 0 else "side"] = q; _stand(), (Color("35506e") if g == q else Color("1d2738")) if ok else Color("12161f"), HcData.G_[q].kind if ok else "Level %d" % HcData.G_[q].lv, g == q, 20)
-		var x := size.x - m - 330 * k; tx(c, Vector2(x, 122 * k), gd.n.to_upper(), 30); para(c, Vector2(x, 146 * k), gd.blurb, 15, 330 * k, Color("b9c6da")); var st := [["DAMAGE", gd.dmg * gd.get("pel", 1) / 110.0], ["RATE", .07 / float(gd.gap)], ["RANGE", minf(1.0, float(gd.r1) / 60.0)], ["CONTROL", 1.0 - float(gd.kick.x) / 5.0], ["SPEED", (float(gd.walk) - .7) / .45]]
-		for i in 5: tx(c, Vector2(x, 186 * k + i * 22 * k), st[i][0], 14, Color("8fa3bf"), 0, UI.F_BOLD, 0); bar(c, Rect2(x + 100 * k, 177 * k + i * 22 * k, 226 * k, 8 * k), st[i][1], Color("ff8a5a"))
-		var kl: int = r.kills.get(g, 0); tx(c, Vector2(x, 316 * k), "PAINT   %d kills with this" % kl, 15, Color("8fa3bf"), 0, UI.F_BOLD, 0); var cs := HcData.CAMO.keys()
-		for i in 5: var q: String = cs[i]; var ok: bool = kl >= HcData.CAMO[q][2]; var cc: Color = HcData.CAMO[q][1]; ib(c, Rect2(x + i * 66 * k, 326 * k, 60 * k, 44 * k), "" if ok else str(HcData.CAMO[q][2]), func(): if ok: r.camo[g] = q; _stand(), Color(minf(1, cc.r * .38), minf(1, cc.g * .38), minf(1, cc.b * .38)) if ok else Color("12161f"), "", r.camo.get(g, "plain") == q, 16)
-		var ps := HcData.PERK.keys(); tx(c, Vector2(x, 398 * k), "PERK", 15, Color("8fa3bf"), 0, UI.F_BOLD, 0)
-		for i in 6: var q: String = ps[i]; var ok: bool = r.lv >= HcData.PERK[q][2]; ib(c, Rect2(x + (i % 2) * 166 * k, 408 * k + i / 2 * 60 * k, 160 * k, 54 * k), HcData.PERK[q][0], func(): if ok: perk = q; r.perk = q, (Color("35506e") if perk == q else Color("1d2738")) if ok else Color("12161f"), HcData.PERK[q][1] if ok else "Level %d" % HcData.PERK[q][2], perk == q, 17)
+		_kit(c, k, m, r)
 	ib(c, Rect2(m, size.y - 72 * k, 130 * k, 46 * k), "BACK", back, Color("2a3648"), "", false, 20)
+func _kit(c: Control, k: float, m: float, r: Dictionary) -> void: ## five classes across the top, what's in this one down the side, and what else it could be on the right
+	var C: Dictionary = kits()[ci]; var cw := minf(190 * k, (size.x - m * 2) / 5.0)
+	for i in 5: ib(c, Rect2(m + i * cw, 112 * k, cw - 8 * k, 46 * k), kits()[i].n, func(): _cls(i), Color("c8552f") if i == ci else Color("1d2738"), HcData.G_[kits()[i].main].n, false, 18)
+	var P: Array = C.perk; var rows := [["main", "MAIN", HcData.G_[C.main].n], ["sight", "SIGHT", ""], ["barrel", "BARREL", ""], ["grip", "GRIP", ""], ["mag", "MAGAZINE", ""], ["side", "SIDEARM", HcData.G_[C.side].n], ["p0", "FIRST PERK", HcData.PERK[P[0]][0] if P.size() > 0 else "NONE"], ["p1", "SECOND PERK", HcData.PERK[P[1]][0] if P.size() > 1 else "NONE"], ["paint", "PAINT", HcData.CAMO[r.camo.get(guns[pick_gun], "plain")][0].to_upper()]]
+	for i in rows.size():
+		var q: Array = rows[i]; if HcData.FIT.has(q[0]): q[2] = HcData.FIT[q[0]].get(C.fit.get(q[0], ""), HcData.FIT[q[0]].values()[0])[0]
+		var y := 168 * k + i * 48 * k; var in_ := 22 * k if HcData.FIT.has(q[0]) else 0.0; ib(c, Rect2(m + in_, y, 260 * k - in_, 43 * k), (q[2] as String).to_upper(), func(): _slot(q[0]), Color("35506e") if slot_ == q[0] else Color("1d2738"), q[1], slot_ == q[0], 18)
+	var x := size.x - m - 340 * k; var g: String = guns[pick_gun]; var gd := HcData.built(g, C.fit) if pick_gun == 0 else HcData.G_[g] as Dictionary; var g0: Dictionary = HcData.G_[g]; tx(c, Vector2(x, 194 * k), gd.n.to_upper(), 28); tx(c, Vector2(x + 340 * k, 194 * k), gd.kind, 15, Color("b9c6da"), 2, UI.F_BOLD, 0)
+	var st := func(z: Dictionary) -> Array: return [["DAMAGE", z.dmg * z.get("pel", 1) / 125.0], ["RATE", .066 / float(z.gap)], ["RANGE", float(z.r1) / 75.0], ["CONTROL", 1.0 - float(z.kick.x) / 5.0], ["SPEED", (float(z.walk) - .7) / .48], ["MAGAZINE", float(z.mag) / 88.0]]
+	var s1: Array = st.call(gd); var s0: Array = st.call(g0)
+	for i in 6: var bx := x + (i % 2) * 174 * k; var by := 214 * k + i / 2 * 24 * k; tx(c, Vector2(bx, by + 8 * k), s1[i][0], 13, Color("8fa3bf"), 0, UI.F_BOLD, 0); var W := 80.0 * k; c.draw_rect(Rect2(bx + 84 * k, by, W, 8 * k), Color(1, 1, 1, .12)); var a := clampf(s0[i][1], 0, 1); var b := clampf(s1[i][1], 0, 1); c.draw_rect(Rect2(bx + 84 * k, by, W * minf(a, b), 8 * k), Color("ff8a5a")); c.draw_rect(Rect2(bx + 84 * k + W * minf(a, b), by, W * absf(a - b), 8 * k), Color("8ce86a") if b > a else Color(.9, .2, .2, .6))
+	var opt := [] # [name, line, open?, chosen?, what it does]
+	if slot_ in ["main", "side"]:
+		for q: String in (HcData.MAIN if slot_ == "main" else HcData.SIDE): opt.append([HcData.G_[q].n, HcData.G_[q].blurb, HcData.G_[q].lv, C[slot_] == q, func(): C[slot_] = q])
+	elif HcData.FIT.has(slot_):
+		var F: Dictionary = HcData.FIT[slot_]; for q: String in F: opt.append([F[q][0], F[q][1], F[q][2], C.fit.get(slot_, F.keys()[0]) == q, func(): C.fit[slot_] = q])
+	elif slot_ == "paint":
+		for q: String in HcData.CAMO: opt.append([HcData.CAMO[q][0], "%d kills with this gun" % HcData.CAMO[q][2] if HcData.CAMO[q][2] > 0 else "As issued", -HcData.CAMO[q][2], r.camo.get(g, "plain") == q, func(): r.camo[g] = q])
+	else:
+		var at_ := int(slot_ == "p1"); for q: String in HcData.PERK: opt.append([HcData.PERK[q][0], HcData.PERK[q][1], HcData.PERK[q][2], q in P, func(): _perk(C, q, at_)])
+	var two := opt.size() > 6; var ow := 166.0 * k if two else 340.0 * k
+	for i in opt.size():
+		var q: Array = opt[i]; var ok: bool = r.lv >= q[2] if q[2] >= 0 else int(r.kills.get(g, 0)) >= -q[2]; if q[2] == 0: ok = true
+		var R_ := Rect2(x + (i % 2 if two else 0) * 174 * k, 292 * k + (i / 2 if two else i) * 56 * k, ow, 50 * k); ib(c, R_, q[0], func(): if ok: q[4].call(); wear(ci); _stand(); Au.play("tick"), (Color("35506e") if q[3] else Color("1d2738")) if ok else Color("12161f"), q[1] if ok else ("Level %d" % q[2] if q[2] > 0 else "%d of %d kills" % [int(r.kills.get(g, 0)), -q[2]]), q[3], 18)
+func _cls(i: int) -> void:
+	wear(i); pick_gun = 0; if slot_ == "side": slot_ = "main"
+	_stand(); Au.play("tick")
+func _slot(q: String) -> void: slot_ = q; pick_gun = 1 if q == "side" else (pick_gun if q == "paint" else 0); _stand(); Au.play("tick")
+func _perk(C: Dictionary, q: String, at_: int) -> void: ## two, and never the same one twice
+	var P: Array = C.perk; while P.size() < 2: P.append("")
+	if q in P: var j := P.find(q); P[j] = P[at_]
+	P[at_] = q; C.perk = P.filter(func(z): return z != "")
 func _glass(c: Control) -> void:
-	var k := K(); var mid := size * .5; var g: Dictionary = HcData.G_[me.gun]; var L := UI.margin() * .6 + 12 * k
+	var k := K(); var mid := size * .5; var g: Dictionary = gun(me); var L := UI.margin() * .6 + 12 * k
 	c.draw_texture_rect(_edge(), Rect2(Vector2.ZERO, size), false, Color(.03, .03, .05, .55))
 	if red > 0.0 or me.hp < me.mhp * .4: var a := clampf(red * .5 + (1.0 - me.hp / (me.mhp * .4) if me.hp < me.mhp * .4 else 0.0) * .4, 0, .6); c.draw_texture_rect(_edge(), Rect2(Vector2.ZERO, size), false, Color(.62, .03, .03, a * 1.5))
 	for e in all: # names, and who needs a hand
@@ -535,6 +575,9 @@ func _glass(c: Control) -> void:
 	var am := Vector2(size.x - UI.margin() * .6 - 20 * k, size.y - 18 * k); tx(c, am, "%s   %d / %s" % [g.n, me.mag, str(me.spare) if mode != "gun" else "-"], 24, UI.CORAL if me.mag <= int(g.mag) * .25 else Color.WHITE, 2)
 	var hx := size.x * .5 - 130 * k; bar(c, Rect2(hx, size.y - 30 * k, 260 * k, 10 * k), me.hp / me.mhp, Color("8ce86a") if me.hp > me.mhp * .5 else (Color("ffd34d") if me.hp > me.mhp * .25 else UI.CORAL)); if radar > 0.0: tx(c, Vector2(L, 176 * k), "SPOTTER %d" % int(radar), 14, Color("7fd1ff"), 0, UI.F_BOLD)
 	if me.dead > 0.0 and mode != "dead": tx(c, mid + Vector2(0, -40 * k), "Killed by " + die_by, 26, UI.CORAL, 1); tx(c, mid + Vector2(0, -8 * k), "Back in %d" % int(ceilf(me.dead)), 20, Color.WHITE, 1, UI.F_BOLD)
+	if me.dead > 0.0 and mode in ["tdm", "dom"]: # change your mind about what to bring
+		var nx := int(made.get("next", ci)); var cw := minf(168 * k, (size.x - 60 * k) / 5.0); for i in 5: var q: Dictionary = kits()[i]; ib(c, Rect2(mid.x - cw * 2.5 + i * cw, mid.y + 22 * k, cw - 8 * k, 56 * k), q.n, func(): made.next = i; Au.play("tick"), Color("35506e") if nx == i else Color(.11, .15, .22, .9), HcData.G_[q.main].n, nx == i, 19)
+	if me.dead > 0.0 and mode != "dead": pass
 	elif me.dead > 0.0: tx(c, mid, "Back in the morning", 26, UI.CORAL, 1)
 	elif me.down > 0.0: tx(c, mid + Vector2(0, -30 * k), "DOWN", 40, UI.CORAL, 1); bar(c, Rect2(mid.x - 90 * k, mid.y, 180 * k, 10 * k), me.help / 3.0 if me.help > 0.0 else me.down / 24.0, UI.ACID if me.help > 0.0 else UI.CORAL); tx(c, mid + Vector2(0, 34 * k), "Somebody's coming" if me.help <= 0.0 else "Being helped up", 17, Color.WHITE, 1, UI.F_BOLD)
 func _radar(c: Control, o0: Vector2, r: float) -> void:

@@ -38,9 +38,10 @@ func _show() -> void:
 	modal = true
 	if stand: stand.queue_free()
 	stand = Node3D.new(); vp.add_child(stand); Toys.disc(stand, 1.5, Vector3(0, -.06, 0), Toys.flat(Color("24344f")), .12); Toys.disc(stand, 1.35, Vector3(0, .01, 0), Toys.flat(Color("4fb4e6"), true), .02); Toys.disc(stand, 1.27, Vector3(0, .02, 0), Toys.flat(Color("1c2a42")), .02)
-	var h := _body(sel); stand.add_child(h); h.rotation.y = .25; var a: AnimationPlayer = h.get_meta("ap"); a.play(TlData.H[sel].atk[0]); a.queue("Idle_A"); cam.look_at_from_position(Vector3(-.15, 1.75, 6.6), Vector3(-.15, .98, 0))
+	var h := _body(sel); stand.add_child(h); h.rotation.y = .25; var a: AnimationPlayer = h.get_meta("ap"); a.play(TlData.H[sel].atk[0]); a.queue("Idle_A"); var sq := size.x / K() < 1250.0; cam.look_at_from_position(Vector3(.10 if sq else -.15, 1.75, 9.6 if sq else 6.6), Vector3(.10 if sq else -.15, .98, 0))
 func _body(id: String) -> Node3D:
-	var D: Dictionary = TlData.H[id]; var h := Toys.hero(D.m); h.scale = Vector3.ONE * float(D.get("sc", 1.0)) * 1.16
+	var D: Dictionary = TlData.H[id]; var h := Toys.hero(D.m, D.get("sw", {}), Color(D.get("tint", "ffffff"))); for q in D.get("hide", []): var hn := Toys.find(h, q); if hn: (hn as Node3D).visible = false
+	h.scale = Vector3.ONE * float(D.get("sc", 1.0)) * 1.16
 	if D.wp[0] != "": Toys.arm(h, D.wp[0], "r")
 	if D.wp[1] != "": Toys.arm(h, D.wp[1], "l")
 	return h
@@ -725,11 +726,11 @@ func paint(c: Control) -> void:
 		"end": _paint_end(c)
 func _paint_pick(c: Control) -> void:
 	var k := K(); var m := UI.margin() * .6; var D: Dictionary = TlData.H[sel]; tx(c, Vector2(m + 12 * k, 48 * k), "TOWERLINE", 38, GOLD); tx(c, Vector2(m + 12 * k, 74 * k), "Ranked. This one counts." if o.get("ranked", false) else "Choose your hero", 18, Color("b9c6da"), 0, UI.F_BOLD)
-	var W := 176.0 * k; var h := minf(58.0 * k, (size.y - 170 * k) / 5.0 - 8 * k)
-	for i in TlData.ORDER.size(): var id: String = TlData.ORDER[i]; ib(c, Rect2(m + 12 * k + (i % 2) * (W + 10 * k), 92 * k + (i / 2) * (h + 8 * k), W, h), TlData.H[id].n.to_upper(), func(): sel = id; lane = TlData.H[id].lane; _show(), Color("2f6fb0") if id == sel else Color("1d2a40"), TlData.H[id].role, id == sel, 21)
-	var x := size.x - m - 400 * k; tx(c, Vector2(x, 60 * k), D.n.to_upper(), 40); tx(c, Vector2(x, 84 * k), D.sub, 17, Color("b9c6da"), 0, UI.F_BOLD)
-	for i in 4: var a: Dictionary = D.ab[i]; var y := (108 + i * 92) * k; c.draw_rect(Rect2(x, y, 392 * k, 84 * k), Color(.05, .08, .14, .78)); c.draw_circle(Vector2(x + 38 * k, y + 42 * k), 27 * k, Color("ffb84a") if i == 3 else Color("2f6fb0")); pic(c, a.ic, Vector2(x + 38 * k, y + 42 * k), 17 * k); tx(c, Vector2(x + 76 * k, y + 25 * k), a.n, 20); para(c, Vector2(x + 76 * k, y + 46 * k), a.t, 14.5, 306 * k)
-	var by := size.y - 74 * k; ib(c, Rect2(x, by, 180 * k, 58 * k), TlData.LANES[lane], func(): lane = (lane + 1) % 4, Color("24344f"), "Tap to change lane", false, 21); ib(c, Rect2(x + 192 * k, by, 200 * k, 58 * k), "LOCK IN", _go, Color("d98a1e"), "", false, 28); ib(c, Rect2(m + 12 * k, by, 130 * k, 58 * k), "BACK", func(): finish({quit = true, early = true}), Color("24344f"), "", false, 22)
+	var thin := size.x / k < 1250.0; var PW := (312.0 if thin else 400.0) * k; var W := (106.0 if thin else 138.0) * k; var h := minf(62.0 * k, (size.y - 178 * k) / 6.0 - 8 * k)
+	for i in TlData.ORDER.size(): var id: String = TlData.ORDER[i]; ib(c, Rect2(m + 12 * k + (i % 3) * (W + 8 * k), 92 * k + (i / 3) * (h + 8 * k), W, h), TlData.H[id].n.to_upper(), func(): sel = id; lane = TlData.H[id].lane; _show(), Color("2f6fb0") if id == sel else Color("1d2a40"), TlData.H[id].role, id == sel, 19)
+	var x := size.x - m - PW; tx(c, Vector2(x, 60 * k), D.n.to_upper(), 40); tx(c, Vector2(x, 84 * k), D.sub, 17, Color("b9c6da"), 0, UI.F_BOLD)
+	for i in 4: var a: Dictionary = D.ab[i]; var y := (108 + i * 92) * k; c.draw_rect(Rect2(x, y, PW - 8 * k, 84 * k), Color(.05, .08, .14, .78)); c.draw_circle(Vector2(x + 38 * k, y + 42 * k), 27 * k, Color("ffb84a") if i == 3 else Color("2f6fb0")); pic(c, a.ic, Vector2(x + 38 * k, y + 42 * k), 17 * k); tx(c, Vector2(x + 76 * k, y + 25 * k), a.n, 20); para(c, Vector2(x + 76 * k, y + 46 * k), a.t, 14.5 if not thin else 13.0, PW - 94 * k)
+	var by := size.y - 74 * k; ib(c, Rect2(x, by, PW * .45, 58 * k), TlData.LANES[lane], func(): lane = (lane + 1) % 4, Color("24344f"), "Tap to change lane", false, 21); ib(c, Rect2(x + PW * .48, by, PW * .5, 58 * k), "LOCK IN", _go, Color("d98a1e"), "", false, 28); ib(c, Rect2(m + 12 * k, by, 130 * k, 58 * k), "BACK", func(): finish({quit = true, early = true}), Color("24344f"), "", false, 22)
 func back() -> void:
 	if phase == "pick": finish({quit = true, early = true})
 	elif shop: shop = false; modal = false
