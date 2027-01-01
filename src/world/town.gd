@@ -35,6 +35,8 @@ var buildings := []   # houses and units: {id, kind, addr, price, pos, door, out
 var places := {}      # named destinations
 var nodes := []       # road graph
 var adj := []
+var zebras := []      # every zebra crossing: [middle, one kerb, the other]
+var ringed := {}      # the nodes round a roundabout: whoever is on it goes first
 var tadj := []        # the same graph for everyday traffic: St. Mary Street is for walking
 var lamps := PackedVector3Array()
 var trees := PackedVector3Array()
@@ -515,6 +517,13 @@ func _road(a: Vector3, b: Vector3, hwid := HW, trim0 := HW, trim1 := HW, style :
 	for i in n:
 		var u := p.lerp(q, float(i) / n); var v := p.lerp(q, float(i + 1) / n)
 		var m: MK = c((u + v) * .5).g; m.kind = 13 if L < 120 and trim0 > 0 and trim1 > 0 and (absf(a.x) + absf(b.x) < 230 or absf(a.z - 60) < 1) else 1; m.noline = hwid
+		if i == 0 and m.kind == 13 and style < 0:
+			for e: float in ([2.2, L - 2.2] as Array[float]):
+				var Z := p + d * e; var o_ := s.normalized(); var z0 := Z + o_ * (hwid + .75); var z1 := Z - o_ * (hwid + .75); zebras.append([Bend.at(Z), Bend.at(z0), Bend.at(z1)])
+				for sd: float in [1.0, -1.0]: # a flashing beacon on each pavement
+					var B := Z + o_ * (hwid + .42) * sd + d * (2.3 if e < 5.0 else -2.3); var g: MK = c(B).g; var k0 := g.kind; g.kind = 0
+					for j in 6: g.cyl(B + Vector3(0, j * .44, 0), B + Vector3(0, (j + 1) * .44, 0), .05, .05, 7, Color("f2f2ee" if j % 2 else "22242a"), false)
+					g.ball(B + Vector3(0, 2.78, 0), Vector3(.17, .17, .17), Color("ffa21f"), 9, 6); g.kind = k0; halo(c(B).l, B + Vector3(0, 2.78, 0), .55, Color("ffb040")); col_box(B + Vector3(0, 1.3, 0), Vector3(.12, 2.6, .12))
 		if style >= 0: m.kind = style
 		else: m.kind += snappedf(worn(a, b), .1) * .2 + (.25 if way else 0.0)
 		var tone := Color(SETT if style == 21 else TAR)

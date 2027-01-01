@@ -48,7 +48,7 @@ func _ready() -> void:
 func _level(i: int) -> void:
 	if lv == i: return
 	lv = i; fade = 1.0; sel = ""; vel = Vector2.ZERO
-	if i == UK: k[UK] = 7.0; kw[UK] = 2.4; c[UK] = Nation.at("weymouth"); cw[UK] = c[UK] + Vector2(18, -26)
+	if i == UK: k[UK] = 9.0; kw[UK] = 4.6; var hp := Nation.on(Vector3(c[TOWN].x, 0, c[TOWN].y)); c[UK] = hp; cw[UK] = hp.lerp(Nation.at("weymouth"), .5) + Vector2(4, -14)
 	else: k[TOWN] = .45; kw[TOWN] = 1.7; var p := w.outside_pos(); c[TOWN] = Vector2(p.x, p.z); cw[TOWN] = c[TOWN]
 	_sheet(); _count()
 func _sheet() -> void:
@@ -61,9 +61,9 @@ func _count() -> void:
 		stat = "%d OF %d PLACES FOUND" % [n, all]
 	else:
 		var n := 0; for id in Nation.TOWNS: if Nation.been(id): n += 1
-		stat = "%d OF %d TOWNS AND CITIES FOUND" % [n, Nation.TOWNS.size()]
+		stat = "%d OF %d TOWNS AND CITIES FOUND" % [n + Nation.found().size(), Nation.TOWNS.size() + Land.places.size()]
 
-func area() -> Rect2: return TownMap.ALL if lv == TOWN else Nation.KM
+func area() -> Rect2: var g: float = 120.0 / float(k[lv]); return (TownMap.ALL if lv == TOWN else Nation.KM).grow_individual(0, g, 0, g) # room to pull the top of it clear of the buttons
 func pt(v: Vector2) -> Vector2: return size * .5 + (v - c[lv]) * k[lv]
 func un(p: Vector2) -> Vector2: return c[lv] + (p - size * .5) / k[lv]
 func town_pt(p: Vector3) -> Vector2: return pt(Vector2(p.x, p.z))
@@ -71,9 +71,9 @@ func _lim() -> Vector2: return Vector2(.24, 6.0) if lv == TOWN else Vector2(maxf
 func _zoom(f: float, at: Vector2) -> void:
 	var l := _lim(); var o: float = kw[lv]; var n := clampf(o * f, l.x, l.y)
 	if lv == TOWN and o * f < l.x: over += 1.0 - f
-	elif lv == UK and o * f > l.y and Nation.at("weymouth").distance_to(cw[UK]) < 60.0: over += f - 1.0
+	elif lv == UK and o * f > l.y and Nation.at("weymouth").distance_to(cw[UK]) < 90.0: over += f - 1.0
 	else: over = 0.0
-	if over > .34: over = 0.0; Au.play("open"); _level(1 - lv); return
+	if over > .13: over = 0.0; Au.play("open"); _level(1 - lv); return
 	var p: Vector2 = cw[lv] + (at - size * .5) / o; kw[lv] = n; cw[lv] = p - (at - size * .5) / n
 
 func _gui_input(e: InputEvent) -> void:
@@ -214,13 +214,16 @@ func _paint_town() -> void:
 func _paint_uk() -> void:
 	var o := over_ui; var used := []; var ids := Nation.TOWNS.keys().filter(func(i): return Nation.been(i)); ids.sort_custom(func(a, b): return a == sel if (a == sel or b == sel) else Nation.TOWNS[a][4] > Nation.TOWNS[b][4])
 	for r in G.s.get("trips", {}): o.draw_polyline(PackedVector2Array(Array(Nation.road(r)).map(func(v): return pt(v))), UI.ACID, 3.5, true)
+	var me := pt(Nation.on(w.outside_pos())); if me.distance_to(pt(Nation.at("weymouth"))) < 16.0: me = pt(Nation.at("weymouth"))
+	var pu := fmod(t * .6, 1.0); o.draw_arc(me, 8 + pu * 28, 0, TAU, 40, Color(UI.ACID, 1.0 - pu), 3, true); o.draw_circle(me, 6.5, Color.BLACK, true, -1, true); o.draw_circle(me, 4.5, UI.ACID, true, -1, true)
 	for id in ids: var p := pt(Nation.at(id)); used.append(Rect2(p - Vector2(9, 9), Vector2(18, 18)))
 	for id in ids:
 		var T: Array = Nation.TOWNS[id]; var p := pt(Nation.at(id)); var r: float = 5.0 + T[4] * 1.3; var here: bool = id == "weymouth"
 		if T[3] == "neo": for i in 3: o.draw_arc(p, r + 5 + i * 5, 0, TAU, 40, Color(UI.ACID, .8 - i * .22), 2.0, true) # stacked plates
 		o.draw_circle(p, r + 3, Color.BLACK, true, -1, true); o.draw_circle(p, r, UI.ACID if id == sel or here else Color.WHITE, true, -1, true); o.draw_circle(p, r * .42, Color.BLACK, true, -1, true)
-		if here: var pu := fmod(t * .6, 1.0); o.draw_arc(p, r + pu * 30, 0, TAU, 40, Color(UI.ACID, 1.0 - pu), 3, true)
 		_name(p, T[0].to_upper(), 17 if T[4] > 1 else 15, r + 3, used, id == sel)
+	var fd := Nation.found(); fd.sort_custom(func(a, b): return a[2] > b[2])
+	for q in fd: var p := pt(q[1]); var r: float = 4.0 + q[2] * 1.3; used.append(Rect2(p - Vector2(8, 8), Vector2(16, 16))); o.draw_circle(p, r + 2.6, Color.BLACK, true, -1, true); o.draw_circle(p, r, Color.WHITE, true, -1, true); _name(p, str(q[0]).to_upper(), 17 if q[2] > 1 else 14, r + 3, used, false)
 
 func _card() -> void: # what you know about the place you tapped
 	var o := over_ui; var mg := UI.margin(); var e := 1.0 - pow(1.0 - card, 3); var ti := ""; var l1 := ""; var l2 := ""

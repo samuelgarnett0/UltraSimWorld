@@ -171,6 +171,13 @@ func _scan(bl: Array, from: float, to: float, sh: float, slack := .10) -> Array:
 		s += 1.2
 	return [99.0, 0.0, null]
 func _claim() -> bool: # one road at a time through a junction, or two cars passing straight across from each other
+	if town.ringed.has(node_b): # a roundabout: whoever is on it goes first, and the rest wait for a gap from the right
+		if town.ringed.has(node_a) or queue > 14.0 or not G.world: return true
+		for q: Car in G.world.cars:
+			if q == self or q.mode != "traffic" or not town.ringed.has(q.node_a): continue
+			if q.node_b == node_b and q.elen - q.ts < 5.0 + q.speed * 2.2 and q.node_c != node_a and town.ringed.has(q.node_c): return false
+			if q.node_a == node_b and q.ts < 5.0: return false
+		return true
 	if town.fork[node_b] == 0: return true # only a bend in the road
 	var l: Array = claims.get_or_add(node_b, []); for i in range(l.size() - 1, -1, -1): if not is_instance_valid(l[i]) or l[i].mode != "traffic" or (l[i].node_b != node_b and l[i].out_of != node_b and l[i].also != node_b): l.remove_at(i)
 	var two := node_c if node_c != node_a and town.fork[node_c] == 1 and town.nodes[node_b].distance_to(town.nodes[node_c]) < 15.0 else -1 # two junctions almost on top of each other: both or neither
@@ -180,6 +187,17 @@ func _claim() -> bool: # one road at a time through a junction, or two cars pass
 	if not l.has(self): l.append(self)
 	also = two; if two >= 0: var m: Array = claims.get_or_add(two, []); if not m.has(self): m.append(self)
 	return true
+var zebra := 99.0
+func _zebra(hl: float) -> float: # how far to a crossing somebody is on or waiting at, if there is still room to stop
+	if not G.world: return 99.0
+	for i: int in G.world.zlive:
+		var z: Vector3 = town.zebras[i][0]; if z.distance_squared_to(global_position) > 900.0: continue
+		var s := ts + hl * .2; var end := ts + hl + 6.0 + speed * 2.4
+		while s < end:
+			var r := _pt(s) - z; r.y = 0.0
+			if r.length_squared() < 7.5: var left := s + sqrt(maxf(0.0, 7.5 - r.length_squared())) * .0 - ts - hl - 1.6; return maxf(0.0, left) if left > speed * speed / 11.0 - .6 and left > -.9 else 99.0
+			s += .9
+	return 99.0
 func idle_thing(o) -> bool: return is_instance_valid(o) and (o is Car and (o.mode == "parked" or o.shaken > 0.0 or (o.mode == "player" and absf(o.speed) < .3)) or not o is Car and o.get_meta("v", 0.0) == 0.0)
 
 func traffic_step(dt: float, blockers: Array) -> void:
@@ -187,6 +205,7 @@ func traffic_step(dt: float, blockers: Array) -> void:
 	if look_t <= 0.0:
 		var every := .10 if near else .25; look_t = every; var q := _scan(blockers, ts + hl * .7, ts + hl + 6.0 + speed * 2.4, side_to, .10 if side_to == 0.0 else -.05); gap = maxf(0.0, q[0]); lead = q[1]; ahead = q[2]
 		if side_to > 0.0 and _scan(blockers, ts - hl - 1.5, ts + hl + 7.0, 0.0)[2] == null: side_to = 0.0 # past it: back to our own side
+		zebra = _zebra(hl)
 		if speed < .3 and gap < 5.0 and idle_thing(ahead): held += every
 		elif gap > 7.0: held = 0.0
 		if side_to > 0.0 and held > 6.0: side_to = 0.0; held = -4.0
@@ -199,8 +218,10 @@ func traffic_step(dt: float, blockers: Array) -> void:
 	if (side_to > 0.0 or side > .5) and not quick: want = minf(want, 5.0)
 	elif side_to > 0.0 and ahead == null: want *= 1.12
 	elif quick and side_to == 0.0 and side < .2 and lead > 4.0 and lead < want - 1.5 and gap < 34.0 and look_t > .2 - .12 and _scan(blockers, ts - hl - 12.0, ts + hl + 30.0, 2.6, -.05)[2] == null: side_to = 2.6; gap = 99.0 # out to overtake
+	if zebra < 90.0: zebra = maxf(0.0, zebra - speed * dt)
 	var g := gap; var v1 := lead; var s0 := 3.4 if idle_thing(ahead) else 1.8
 	if not own and ts < bend[0] + 3.6 and bend[0] - ts - .7 + s0 < g: g = bend[0] - ts - .7 + s0; v1 = 0.0 # waits just short of the line
+	if zebra < g: g = zebra + s0; v1 = 0.0 # somebody at the crossing
 	var star := s0 + maxf(0.0, speed * .9 + speed * (speed - v1) / 4.7); var a := 2.1 * (1.0 - pow(speed / maxf(want, .1), 4.0) - pow(star / maxf(g, .25), 2.0)); a = clampf(a, -8.0, 2.1)
 	if shaken > 0.0: shaken -= dt; a = -9.0; if shaken <= 0.0: held = 0.0
 	if g < s0 * .75: a = minf(a, -4.0)

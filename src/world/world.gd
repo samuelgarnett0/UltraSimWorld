@@ -161,7 +161,7 @@ func _process(dt: float) -> void:
 		over_cd -= dt
 		if over_cd <= 0.0: over_cd = 2.0; if cops.any(func(c): return c.visible and c.global_position.distance_to(player.car.global_position) < 26.0) or pcars.any(func(c): return c.visible and c.global_position.distance_to(player.car.global_position) < 30.0): if crime("Driving over the limit", 1, 30.0): over_cd = 60.0
 	if inside == null and outside_pos().z > 630.0 and not Nation.been("portland"): Nation.visit("portland")
-	y = Time.get_ticks_usec(); if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 64.0 if player.car else 46.0)
+	y = Time.get_ticks_usec(); if inside == null: TownMap.mark(player.car.global_position if player.car else player.global_position, 104.0 if player.car else 76.0)
 	_took("map", y)
 
 static var bill: Variant = null # {} while a test wants to know where the time goes
@@ -315,12 +315,22 @@ func _respawn_car(c: Car, any := false) -> void:
 		if (town.fork[a] == 1 and town.nodes[a].distance_to(p) < 9.0) or (town.fork[b] == 1 and town.nodes[b].distance_to(p) < 13.0) and q < 14: continue # not in the middle of a junction
 		if cars.any(func(o): return o != c and o.visible and o.global_position.distance_to(p) < (22.0 if fast else 14.0)): continue
 		c.hp = 100; c.speed = 20.0 if town.fast.has(a) else 6.0; c.stuck = 0; c.visible = true; c.enter_traffic(town, a, b, tt); return
+var zlive := {} ## crossings with somebody on them or waiting, and for how much longer that is known
+func ride_free() -> bool: return inside == null
+func zebra_by(p: Vector3, by: float, whole := false) -> int: ## the crossing whose kerb is this close. whole: or anywhere on it
+	for i in town.zebras.size():
+		var z: Array = town.zebras[i]; var m: Vector3 = z[0]; if absf(m.x - p.x) > 9.0 or absf(m.z - p.z) > 9.0: continue
+		var a := Vector2(z[1].x, z[1].z); var b := Vector2(z[2].x, z[2].z); var q := Vector2(p.x, p.z)
+		if (Geometry2D.get_closest_point_to_segment(q, a, b).distance_to(q) < by + .4) if whole else minf(q.distance_to(a), q.distance_to(b)) < by: return i
+	return -1
 func _traffic(dt: float) -> void:
 	var pp := player.global_position if not player.car else player.car.global_position; var block: Array = cars + [player.car if player.car else player]
 	if my_car: block.append(my_car)
 	for p in pcars: if p.visible: block.append(p)
 	block.append_array(buses.blockers()); block.append_array(rail.blockers()); block.append_array(cabs.blockers()); block.append_array(parked); block.append_array(mishaps.cars if mishaps else [])
 	for p in peds: if p.visible and p.global_position.y - Hill.here(p.global_position.x, p.global_position.z) < -.04: block.append(p) # anyone in the road
+	for i: int in zlive.keys(): zlive[i] -= dt; if zlive[i] <= 0.0: zlive.erase(i)
+	if not player.car and ride_free(): var z := zebra_by(pp, 1.5, true); if z >= 0 and (player.velocity.length() < .6 or Town.on_road(pp.x, pp.z)): zlive[z] = .3
 	var lot := motors()
 	for i in cars.size():
 		var c: Car = cars[i]; if c.mode == "player": continue

@@ -110,11 +110,17 @@ func _draw() -> void:
 # ------------------------------------------------------------ exploration: everywhere you have been, plus the roads you took
 const SX := 172
 const SY := 260
+## The places out in the county that can be walked round, where they belong on the map of the country: [name, where, how big]
+static func near() -> Array: return Land.places.map(func(q): return [str(q.n), on(Vector3(q.x, 0, q.z)), 3 if q.n == "Havenbourne" else 1, Vector3(q.x, 0, q.z)])
+static func on(p: Vector3) -> Vector2: return at("weymouth") + Vector2(p.x + 40.0, p.z + 60.0) * .0165 if p.z < 560.0 else at("portland")
+static func found() -> Array: return near().filter(func(q): return TownMap.known(q[3]))
 static func seen() -> ImageTexture:
-	var b: Array = G.s.get("been", {}).keys(); b.append("weymouth"); b.sort(); var k := str(b) + str(G.s.get("trips", {}).keys())
+	var fd := found()
+	var b: Array = G.s.get("been", {}).keys(); b.append("weymouth"); b.sort(); var k := str(b) + str(G.s.get("trips", {}).keys()) + str(fd.size())
 	if seen_tx and k == key: return seen_tx
 	key = k; seen_im = Image.create(SX, SY, false, Image.FORMAT_L8)
 	for id in b: if TOWNS.has(id): _spot(at(id), 17.0 + TOWNS[id][4] * 3.0)
+	for q in fd: _spot(q[1], 11.0 + q[2] * 3.0); for z in 9: _spot(at("weymouth").lerp(q[1], z / 9.0), 8.0)
 	for r in G.s.get("trips", {}): for p in road(r): _spot(p, 13.0)
 	if seen_tx: seen_tx.update(seen_im)
 	else: seen_tx = ImageTexture.create_from_image(seen_im)

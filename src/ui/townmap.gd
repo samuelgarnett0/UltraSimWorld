@@ -72,7 +72,7 @@ static func store_seen() -> void: if seen_im: G.s.seen2 = Marshalls.raw_to_base6
 static func mark(p: Vector3, r := 46.0) -> void:
 	if not seen_im: load_seen()
 	if p.z < SEAM + 130.0: # out in the open you see further
-		var o := maxf(r, 120.0); var d := (Vector2(p.x, p.z) - R2.position) / C2; var n := int(ceil(o / C2)) + 1; var new := false
+		var o := maxf(r, 175.0); var d := (Vector2(p.x, p.z) - R2.position) / C2; var n := int(ceil(o / C2)) + 1; var new := false
 		for y in range(maxi(0, int(d.y) - n), mini(NZ, int(d.y) + n + 1)): for x in range(maxi(0, int(d.x) - n), mini(NX, int(d.x) + n + 1)): var v := smoothstep(o / C2 + 1.0, o / C2 - 1.0, Vector2(x + .5, y + .5).distance_to(d)); if v > seen2.get_pixel(x, y).r + .01: seen2.set_pixel(x, y, Color(v, v, v)); new = true
 		if new: seen2_tx.update(seen2)
 		if p.z < SEAM - 60.0: return
@@ -104,6 +104,7 @@ static func icon(ci: CanvasItem, kind: String, c: Vector2, r: float, fg := Color
 	var u := r * .1; var w := maxf(1.4, r * .15); var P := func(q: Array) -> PackedVector2Array: return PackedVector2Array(q.map(func(v): return c + Vector2(v[0], v[1]) * u))
 	match kind:
 		"car": ci.draw_colored_polygon(P.call([[-6, 2.4], [-6, -.4], [-3.8, -1.2], [-2.2, -3.8], [2.4, -3.8], [4.0, -1.2], [6, -.4], [6, 2.4]]), fg); ci.draw_circle(c + Vector2(-3.2, 2.6) * u, u * 1.7, fg); ci.draw_circle(c + Vector2(3.2, 2.6) * u, u * 1.7, fg); ci.draw_circle(c + Vector2(-3.2, 2.6) * u, u * .8, bg); ci.draw_circle(c + Vector2(3.2, 2.6) * u, u * .8, bg)
+		"flag": ci.draw_line(c + Vector2(-2.6, -5) * u, c + Vector2(-2.6, 5) * u, fg, w, true); ci.draw_colored_polygon(P.call([[-2.6, -5], [4.6, -2.6], [-2.6, -.2]]), fg)
 		"cart": ci.draw_polyline(P.call([[-6, -4.5], [-4, -4.5], [-2, 2], [4.4, 2], [5.6, -2.6], [-3.4, -2.6]]), fg, w, true); ci.draw_circle(c + Vector2(-1.4, 4.2) * u, u * 1.1, fg); ci.draw_circle(c + Vector2(3.6, 4.2) * u, u * 1.1, fg)
 		"food":
 			for x in [-3.4, -2.2, -1.0]: ci.draw_line(c + Vector2(x, -5) * u, c + Vector2(x, -1.5) * u, fg, w * .7, true)

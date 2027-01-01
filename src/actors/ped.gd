@@ -135,7 +135,7 @@ static func make(ww: World, l: Dictionary, is_cop := false) -> Ped:
 func tell() -> void: state = "tell"; st = 0.0; fdir = Vector3.ZERO; if h.flex: h.flex.stop()
 func told() -> void: h.hold(""); state = "flee" if w.player.global_position.distance_to(global_position) < 14 else "walk"; st = 0.0; if state == "walk" and spot < 0 and not resident: _rejoin()
 func reset() -> void:
-	up = 0.0; upv = 0.0; juggled = 0; slide = Vector3.ZERO; shows = 0.0; _mark(false); h.visible = true; together = false; hp = 60.0 if not cop else 95.0; state = "walk"; robbed = false; chatted = false; stun = 0.0; vel = Vector3.ZERO; nerve = randf(); wealth = randf(); power = randf_range(4, 8) + (4.0 if cop else 0.0); pace = randf_range(1.15, 1.7)
+	over = {}; up = 0.0; upv = 0.0; juggled = 0; slide = Vector3.ZERO; shows = 0.0; _mark(false); h.visible = true; together = false; hp = 60.0 if not cop else 95.0; state = "walk"; robbed = false; chatted = false; stun = 0.0; vel = Vector3.ZERO; nerve = randf(); wealth = randf(); power = randf_range(4, 8) + (4.0 if cop else 0.0); pace = randf_range(1.15, 1.7)
 	h.rotation = Vector3.ZERO; h.position = Vector3.ZERO; h.hold(""); wait = 0.0; minding = null; if dog and dog.own == self: dog.own = null; dog.st = "off"
 	dog = null; gv = Vector3.ZERO; press = 0.0; held_up = 0.0; go_round = 0.0; weave = 0.0; moving = false; bump_t = 0.0; dodge = 0.0; dodge_to = 0.0; stare = randf(); _pick_gait(); buyer = not cop and randf() < (.34 if G.is_night() else .14); under = buyer and randf() < .08
 
@@ -352,7 +352,37 @@ func lost() -> void: ## boxed in: start again somewhere clear, unseen if possibl
 	if not w.on_screen(global_position) or global_position.distance_to(w.player.global_position) > 30.0: w._place_ped(self); return
 	var sp := get_world_3d().direct_space_state
 	for i in range(1, 24): for g: float in [1.0, -1.0]: if loop.ahead(along + g * i * .5, g, 6, sp) != 0: along += g * i * .5; sgn = g; return
+## Over the road at a zebra: up to the kerb, a look, wait for the cars to stop, then across and on along the other side
+var over := {}; var over_t := randf_range(0.0, 20.0)
+func _cross(dt: float) -> void:
+	var z: Array = w.town.zebras[over.i]; w.zlive[over.i] = .5; over.t += dt; var tgt: Vector3 = over.b if over.go else over.a; var g := tgt - global_position; g.y = 0.0
+	if over.t > 26.0 or g.length() > 16.0: over = {}; over_t = 30.0; _rejoin(); return
+	if not over.go and g.length() < .55:
+		_halt(dt); face(over.b - over.a, 5, dt); over.w += dt
+		if h.flex: h.flex.aim = null
+		if over.w > .7 and _clear(z): over.go = true
+		elif over.w > 12.0: over = {}; over_t = 30.0
+		return
+	if over.go and g.length() < .5: over = {}; over_t = randf_range(18.0, 50.0); sgn = 1.0 if randf() < .5 else -1.0; lane_t = 0.0; _rejoin(); return
+	gv = gv.lerp(g.normalized() * maxf(pace, 1.35), 1.0 - exp(-dt * 6.0)); var p0 := global_position; shift(gv * dt); var got := p0.distance_to(global_position) / maxf(dt, .0001); vis_speed = lerpf(vis_speed, got, 1.0 - exp(-dt * 9.0))
+	moving = vis_speed > .25
+	if moving: face(gv, 7, dt); h.go(maxf(vis_speed, .7), gait) if Anims.GAITS.has(gait) else h.play(gait, maxf(vis_speed, .7) / 1.5)
+	else: h.play("idle")
+func _clear(z: Array) -> bool: # everything coming has stopped, or is far enough off
+	var l: Array = w.cars.duplicate(); if w.player.car: l.append(w.player.car)
+	for c: Car in l:
+		if c.mode == "off" or not c.visible or absf(c.speed) < 1.0: continue
+		var r: Vector3 = z[0] - c.global_position; r.y = 0.0; var f := -c.global_basis.z * signf(c.speed); var al := r.dot(f)
+		if al > -3.0 and al < absf(c.speed) * 2.6 + 4.0 and absf(r.cross(f).y) < 7.0: return false
+	return true
 func _stroll(dt: float, pl: Player, to: Vector3, d: float) -> void:
+	if not over.is_empty(): _cross(dt); return
+	over_t -= dt
+	if over_t <= 0.0 and d < 75.0 and lead == null and dog == null and not cop:
+		over_t = .35; var zi: int = w.zebra_by(global_position, 2.6)
+		if zi >= 0:
+			over_t = randf_range(12.0, 30.0)
+			if randf() < .45: var z: Array = w.town.zebras[zi]; var n: bool = z[1].distance_squared_to(global_position) < z[2].distance_squared_to(global_position); var sh: Vector3 = (z[1] - z[2]).normalized().cross(Vector3.UP) * randf_range(-.9, .9); over = {i = zi, a = (z[1] if n else z[2]) + sh, b = (z[2] if n else z[1]) + sh, go = false, t = 0.0, w = 0.0}; return
 	var here := loop.flat(along, lane); var hd := loop.flat(along + sgn * .5, lane) - here; hd.y = 0; hd = hd.normalized(); var rel := global_position - here; rel.y = 0
 	if rel.length_squared() > 9.0: _rejoin(); return
 	var sp := get_world_3d().direct_space_state; lane_t -= dt

@@ -84,18 +84,28 @@ static func flare(x: float, z: float) -> float: ## the height of the trumpet her
 		var q := Vector2(x, z) - (f.c as Vector2); if q.length_squared() > 260.0: continue
 		var s := q.dot(f.u); if s > -FI and s < FL and absf(q.cross(f.u)) < _half(f, s): return _fy(f, s)
 	return NAN
+## Paint round a roundabout: the line between the lanes, the edge of the island, and arrows for which way it goes
+static func _round(g: MK, o: Dictionary, O: Vector3) -> void:
+	var c: Dictionary = rounds.filter(func(q): return q.n == o.n)[0]; var R := float(c.r); var W := Color("eef0f2"); var at := func(a: float, r: float) -> Vector3: var x: float = c.x + sin(a) * r; var z: float = c.z - cos(a) * r; return Vector3(x, height(x, z) + .03, z) - O
+	var arc := func(r: float, w: float, on_: float, off: float) -> void:
+		var n := maxi(6, roundi(TAU * r / (on_ + off))); var st := TAU / n; var ln := st * on_ / (on_ + off); var sub := maxi(1, ceili(on_ / 1.2))
+		for i in n: for q in sub: var a0: float = i * st + ln * q / sub; var a1: float = i * st + ln * (q + 1) / sub; g.kind = 9; g.quad(at.call(a0, r - w), at.call(a1, r - w), at.call(a1, r + w), at.call(a0, r + w), W, [], Vector3.UP)
+	arc.call(R + .1, .07, 2.0, 2.4); arc.call(R - float(c.hw) + .42, .06, 3.0, .01)
+	for i in 3:
+		var a := TAU * (i + .32) / 3.0; var r := R - float(c.hw) * .42; var k := 1.0 / r; g.kind = 9; for q in 2: g.quad(at.call(a + q * k, r - .08), at.call(a + (q + 1) * k, r - .08), at.call(a + (q + 1) * k, r + .08), at.call(a + q * k, r + .08), W, [], Vector3.UP)
+		g.quad(at.call(a + 2.0 * k, r - .36), at.call(a + 3.1 * k, r - .01), at.call(a + 3.1 * k, r + .01), at.call(a + 2.0 * k, r + .36), W, [], Vector3.UP)
 static func _mouth(g: MK, f: Dictionary, O: Vector3) -> void:
 	var c := Vector3(f.c.x, 0, f.c.y) - O; var u := Vector3(f.u.x, 0, f.u.y); var r := Vector3(-u.z, 0, u.x); var tar := Color(Town.TAR); var N := 10
 	for i in N: # the two wings, and the join across the end
 		var s0 := lerpf(-FI, FL, float(i) / N); var s1 := lerpf(-FI, FL, float(i + 1) / N); var a := c + u * s0 + Vector3(0, _fy(f, s0) + .004, 0); var b := c + u * s1 + Vector3(0, _fy(f, s1) + .004, 0); var h0 := _half(f, s0); var h1 := _half(f, s1); g.kind = 4; g.noline = 1; var i0: float = f.hw - .35
-		if s1 < 1.8: g.quad(a + r * h0, b + r * h1, b - r * h1, a - r * h0, tar, [], Vector3.UP); continue
+		if s1 < 6.4: g.quad(a + r * h0, b + r * h1, b - r * h1, a - r * h0, tar, [], Vector3.UP); continue
 		g.quad(a - r * i0, b - r * i0, b - r * h1, a - r * h0, tar, [], Vector3.UP); g.quad(a + r * h0, b + r * h1, b + r * i0, a + r * i0, tar, [], Vector3.UP)
 	if f.in_ == 0: return
 	# give way: two broken lines across the side that is coming in, which is the left as you drive towards the ring
 	var lo: float = .25 if f.in_ == 1 else -f.hw + .5; var x := lo
 	while x + .6 < f.hw + 1.6:
 		for row: float in [.35, .85]:
-			var a := c + u * row + Vector3(0, _fy(f, row) + .016, 0) + r * x; var b := a + r * .6; g.kind = 9; g.quad(b, b + u * .22, a + u * .22, a, Color("eef0f2"), [], Vector3.UP)
+			var a := c + u * row + r * x; a.y = maxf(_fy(f, row), height(a.x + O.x, a.z + O.z) - O.y) + .03; var b := a + r * .6; g.kind = 9; g.quad(b, b + u * .22, a + u * .22, a, Color("eef0f2"), [], Vector3.UP)
 		x += .92
 ## Is there a road for cars here, other than this one?
 static func over(x: float, z: float, me := -1, by := .1) -> bool:
@@ -267,7 +277,7 @@ func link(T: Town) -> void:
 			if at < 0: at = add.call(p); if o.k != "m" and not o.ring: ends[k] = at
 			l.append(at); o.nd[i] = at
 		for i in l.size() - 1: way.call(l[i], l[i + 1], o.way == 1)
-		o.l = l; if o.ring: rings[o.n] = l
+		o.l = l; if o.ring: rings[o.n] = l; for i in l: T.ringed[i] = true
 	for o in roads: # and in and out of the roundabouts
 		if o.ring or o.k in ["p", "w", "d", "t"]: continue
 		for e in 2:
@@ -394,6 +404,7 @@ static func _make(k: Vector2i) -> Array:
 	for e: Vector2i in _rd.get(k, []): _piece(g, t, solid, e, O)
 	for a in _ap.get(k, []): _disc(g, Vector3(a[0], a[1] - .012, a[2]) - O, a[3], 4, Color(Town.TAR))
 	for c in rounds: if floori(c.x / SQ) == k.x and floori(c.z / SQ) == k.y: _island(g, t, solid, c, O)
+	for o in roads: if o.ring: for c in rounds: if c.n == o.n and floori(c.x / SQ) == k.x and floori(c.z / SQ) == k.y: _round(g, o, O)
 	for f in flares: if floori(f.c.x / SQ) == k.x and floori(f.c.y / SQ) == k.y: _mouth(g, f, O)
 	for e: Vector2i in _riv.get(k, []):
 		var r: Dictionary = rivers[e.x]; var a: Vector3 = r.p[e.y]; var b: Vector3 = r.p[e.y + 1]; var c: Vector3 = r.p[mini(e.y + 2, r.p.size() - 1)]; var p: Vector3 = r.p[maxi(0, e.y - 1)]; var s0: Vector3 = (b - p).cross(Vector3.UP).normalized() * (r.w * .5 + 2.4); var s1: Vector3 = (c - a).cross(Vector3.UP).normalized() * (r.w * .5 + 2.4) if c != b else s0

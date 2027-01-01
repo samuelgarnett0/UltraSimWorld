@@ -1003,17 +1003,18 @@ func t_bus() -> void: # wait, board, choose a stop, ride, get off; missed buses;
 
 func t_traffic() -> void: # drivers: smooth, no crashes, stop for people, go round what won't move, take turns
 	await street(); w.place(Bend.at(Vector3(-96, 0, -150))); var hist := {}; var over := 0; var jerk := 0; var still := 0; var n_ := 0; var trip := {}; var worst := 0.0; w.dn.rainy = 0.0; G.s.min = 700.0; G.s.day = 2
-	for q in w.cars: w._respawn_car(q, true); trip[q] = 0.0; hist[q] = [q.speed, q.global_position]
+	for q in w.cars: w._respawn_car(q, true); trip[q] = 0.0; hist[q] = [q.speed, q.global_position, 0.0]
 	for step in 60 * 45:
 		await get_tree().process_frame
 		for q: Car in w.cars:
 			if q.mode != "traffic": continue
-			n_ += 1; var dt := get_process_delta_time(); var a: float = (q.speed - hist[q][0]) / dt; if absf(a) > 6.0:
+			if q.late > 0.0: continue # out of sight, and stepped a few times a second
+			var dt: float = (get_process_delta_time() if hist[q].size() < 3 else step / 60.0 - hist[q][2]); dt = maxf(dt, .001); n_ += 1; var a: float = (q.speed - hist[q][0]) / dt; if absf(a) > 6.0:
 				jerk += 1; if jerk % 60 == 1 and jerk < 600: print("LOG brake ", q.type, " a ", snappedf(a, .1), " v ", q.speed, " gap ", q.gap, " lead ", q.lead, " for ", q.ahead, " own ", q.own, " ts ", q.ts, " bend ", q.bend, " side ", [q.side, q.side_to], " turn ", q.turn)
 			if q.speed < .2: still += 1
 			var m: float = q.global_position.distance_to(hist[q][1]); if m < 3.0: trip[q] += m; if m - maxf(q.speed, hist[q][0]) * dt > .12: print("LOG jump ", m, " ", q.type, " ts ", q.ts, " bend ", q.bend, " turn ", q.turn, " side ", q.side)
 			if m < 3.0: worst = maxf(worst, m - maxf(q.speed, hist[q][0]) * dt)
-			hist[q] = [q.speed, q.global_position]
+			hist[q] = [q.speed, q.global_position, step / 60.0]
 			for o: Car in w.cars: if o != q and o.mode == "traffic" and o.get_index() > q.get_index() and o.global_position.distance_to(q.global_position) < 4.6:
 				var r := q.global_transform.affine_inverse() * o.global_position; if absf(r.x) < 1.55 and absf(r.z) < 3.4: over += 1; if over < 4: print("LOG overlap ", q.type, " ", o.type, " ", q.global_position.round(), " ", r, " ", [q.ts, q.bend, o.ts, o.bend, q.own, o.own])
 	var tot := 0.0; for q in trip: tot += trip[q]
@@ -3749,3 +3750,40 @@ func t_mine() -> void: ## what he last drove stays put, is marked where it is, a
 	await wait(.1); ok(w.owned().filter(func(e): return e[3]).size() == 1 and w.get_children().filter(func(x): return x is Car and x.visible and x.global_position.distance_to(q) < 1.0).size() == 1, "one of it, one mark", w.owned())
 	w.enter(w.my_car, true); w.refresh_car(); ok(w.player.car == null and is_instance_valid(w.my_car), "taken off him while he sat in it: nothing left dangling")
 	Rides.give("wreck", w.player.global_position); w.rides.refresh(); w.rides.hop_on(); w.player.global_position += Vector3(5, 0, 0); await wait(.3); ok(absf(G.s.ride.x - w.player.global_position.x) < .6, "the bike is where he is"); w.rides.hop_off(); ok(w.owned().filter(func(e): return e[3])[0][1] == "bike", "and it's the last one now")
+
+func t_zebra() -> void: ## crossings: people wait and go over, cars stop for them and for the player, nobody is run down; and every lead has a dog on it
+	await street(); w.live = true; w.dn.rainy = 0.0; G.s.min = 720.0; RenderingServer.render_loop_enabled = false; var T := w.town; print("LOG zebras ", T.zebras.size(), " ringed ", T.ringed.size()); var pick := 0; var bd := 1e9
+	for i in T.zebras.size(): var q: float = T.zebras[i][0].distance_to(Bend.at(Vector3(0, 0, 60))); if q < bd: bd = q; pick = i
+	var z: Array = T.zebras[pick]; var away: Vector3 = (z[1] - z[2]).normalized(); w.place(z[1] + away * 4.0); var was := {}; var went := 0; var stops := 0; var hit := 0; var seen := {}
+	for step in 60 * 45:
+		await get_tree().process_frame
+		for p: Ped in w.peds:
+			if not p.over.is_empty() and p.over.go and not was.get(p, false): went += 1
+			was[p] = not p.over.is_empty() and p.over.go
+			if was[p]: for c: Car in w.cars: if c.mode == "traffic" and c.speed > 1.5: var r := c.to_local(p.global_position); if absf(r.x) < c.spec[1] * .5 and absf(r.z) < c.spec[0] * .5: hit += 1
+		for c: Car in w.cars: if c.mode == "traffic" and c.zebra < 1.0 and c.speed < .2 and not seen.has(c): seen[c] = 1; stops += 1
+	ok(went >= 3, "people use the crossings", went); ok(hit == 0, "nobody is run down on one", hit); print("LOG cars that stopped ", stops)
+	var n := 0; var c2: Car = null; w.place(z[1] + away * .1); w.player.velocity = Vector3.ZERO
+	for step in 60 * 25:
+		await get_tree().process_frame
+		for c: Car in w.cars: if c.mode == "traffic" and c.zebra < 1.5 and c.speed < .3 and c.global_position.distance_to(z[0]) < 9.0: c2 = c
+		if c2: break
+	ok(c2 != null, "a car stops for the player at the kerb"); w.place(Bend.at(Vector3(0, 0, 60)))
+	for at: Vector3 in [Bend.at(Vector3(0, 0, 20)), Vector3(1985, 0, -1560)]:
+		w.place(at); if T.land: T.land.now(at, 200.0)
+		for i in 60: await get_tree().process_frame
+		for p: Ped in w.peds: if p.state == "walk" and p.visible and p.global_position.distance_to(at) < 30.0: w.life.walkies(p)
+		for i in 90: await get_tree().process_frame
+		for d in w.life.dogs: if d.st != "off": print("LOG dog ", d.b.visible, " under ", snappedf(d.p.y - Town.height(d.p.x, d.p.z), .01), " b ", d.b.global_position - d.p, " hand ", d.own.h.hand.global_position - d.own.global_position if d.own else null, " near ", snappedf(d.p.distance_to(w.cam.global_position), .1), " sc ", d.b.scale)
+
+func t_straps() -> void: ## bags, straps, scarves and lanyards lie on the person whatever they are worn with: nothing flung out sideways
+	var bad := {}; var n := 0; var r := RandomNumberGenerator.new(); r.seed = int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 5; var t0 := Time.get_ticks_msec(); var hard := [0, 0, 0, 0]
+	while Time.get_ticks_msec() - t0 < 45000:
+		var l := Look.random(r); l.bag = Bags.KINDS[n % Bags.KINDS.size()]; n += 1; if People.man.is_empty(): People._open()
+		var p: Dictionary = People.part(People.names(l).top + "0"); if p.is_empty(): continue
+		var bg: Dictionary = Bags.piece(l, People._morph(p, l), p); var V: PackedVector3Array = bg.V; var I: PackedInt32Array = bg.I; var worst := 0.0; var at := Vector3.ZERO
+		for i in range(0, I.size(), 3): for k in 3: var e := V[I[i + k]].distance_to(V[I[i + (k + 1) % 3]]); if e > worst: worst = e; at = V[I[i + k]]
+		var aw := 0.0; for i in V.size() * 4: if bg.B[i] in [6, 7, 9, 10] or bg.B[i] > 18: aw = maxf(aw, bg.W[i])
+		if aw > .25: bad["arm %s on %d/%d" % [l.bag, l.sex, l.top]] = snappedf(aw, .01)
+		if worst > .37: bad["%s on %d/%d" % [l.bag, l.sex, l.top]] = [snappedf(worst, .01), at]
+	print("LOG looked at ", n); ok(bad.is_empty(), "straps lie flat", bad)

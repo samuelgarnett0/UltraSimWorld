@@ -1600,3 +1600,22 @@ func s_brawl(w: World) -> void: ## KEY = lift, hit, sights
 	Flair.v = 196.0; q2.shows = .46; q2._mark(true)
 	if k == "lift": P._attack("lift"); for z in 26: await get_tree().process_frame
 	else: P._attack(); for z in 11: await get_tree().process_frame
+
+func s_maps(w: World) -> void: # KEY: 0 town sheet, 1 country; both after a walk to the nearer towns
+	await street(w); for q in Land.places.slice(0, 4): TownMap.mark(Vector3(q.x, 0, q.z), 200.0)
+	var l := int(OS.get_environment("KEY")); var mv := MapView.new(); mv.w = w; mv.set_meta("covers", true); UI._open(mv); for i in 10: await get_tree().process_frame
+	if l == 1: mv._level(1)
+	else: mv.kw[0] = float(OS.get_environment("ZOOM") if OS.has_environment("ZOOM") else ".5"); mv.cw[0] = Vector2(300, -500)
+	draw(true); for i in 90: await get_tree().process_frame
+
+func s_walkies(w: World) -> void: # every kind of dog with its owner, close to. KEY: x,z
+	var q := OS.get_environment("KEY").split_floats(","); var at := Vector3(q[0], 0, q[1]); w.start(false); w.place(at); G.s.min = 720.0; UI.hud.visible = false
+	for i in 60: await get_tree().process_frame
+	var d: Dictionary = w.life.dogs[int(q[2])]; var p: Ped = null
+	for o: Ped in w.peds: if o.state == "walk" and o.visible and not o.cop and not o.dog and (p == null or o.global_position.distance_to(at) < p.global_position.distance_to(at)): p = o
+	for e in w.life.dogs: if e != d: e.p = at; e.own = p; p.dog = e
+	w.life.walkies(p); d.own = p; p.dog = d; d.st = "heel"; d.p = p.global_position; d.b.visible = true
+	w.place(p.global_position + p.global_basis.x * 3.0); for i in 50: await get_tree().process_frame
+	var b := Basis.looking_at(Vector3(0, -.28, -1).rotated(Vector3.UP, p.rotation.y + 2.3)); w.cam_over = [Transform3D(b, p.global_position + Vector3(0, .9, 0) + b.z * 4.2), 45.0]; UI.hud.visible = false; draw(true)
+	for i in 6: await get_tree().process_frame
+	print("LOG ", d.st, " ", d.b.visible, " ", d.b.kind if "kind" in d.b else "", " ", d.b.mi.is_visible_in_tree())

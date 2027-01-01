@@ -232,3 +232,6 @@ Asked for while that was going on:
 - [ ] PC: looks like a real PC home screen, online gambling on it, every game in the game playable on it (unlike the consoles)
 - [ ] Your own vehicle: the map says it is somewhere it is not; taking it can leave a second one behind; mark the LAST USED vehicle; a marker floating over it, same as the taxi
 - [ ] Fruit machines: a button to put in any amount at once instead of note by note
+
+## Ideas to go through with the player
+- [ ] TV shows (player's idea, 1 Jan): sit and watch proper programmes on the telly, and apply to be a contestant on some of them: quiz shows, and our own made-up take on The Apprentice. Do not start until the list has been gone through
