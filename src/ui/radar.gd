@@ -162,7 +162,8 @@ func _marks() -> void:
 	for e in Motors.keys(): var q := on(Vector3(e.x, 0, e.z)); if has(q, 9.0): var v := Vector2(q.x, q.y); o.draw_circle(v, 9.4, Color.WHITE, true, -1, true); o.draw_circle(v, 8.0, Color("20507a"), true, -1, true); Icons.put(o, "key", v, 5.6)
 	for p: Vector3 in Guide.pounds(w):
 		var q := on(p); var v := Vector2(q.x, q.y) if has(q, 9.0) else rim(p); Guide.pound(o, v, 8.0)
-	for e in w.owned(): var q := on(e[0]); if has(q, 8.0): TownMap.ride(o, e[1], Vector2(q.x, q.y), 7.6)
+	for e in w.owned(): var q := on(e[0]); if has(q, 8.0): TownMap.ride(o, e[1], Vector2(q.x, q.y), 8.0 if e[3] else 6.6, e[3])
+	if w.cabs.b and w.cabs.b.visible and w.cabs.st in ["come", "stand"]: var q := on(w.cabs.b.global_position); TownMap.ride(o, "taxi", Vector2(q.x, q.y) if has(q, 8.0) else rim(w.cabs.b.global_position), 8.4, true)
 	for c: Vector3 in w.tales.calls(): var q := on(c); if has(q, 7.0): Gps.diamond(o, Vector2(q.x, q.y), 5.2, Color("bfeaf2")) # somebody wants a word
 	var gm := w.goal_mark(); if gm != Vector3.INF: Gps.diamond(o, rim(gm), 6.6)
 	var wp := w.own_mark(); if wp != Vector3.INF: TownMap.pin(o, rim(wp), 7.0, UI.INK, UI.ACID)

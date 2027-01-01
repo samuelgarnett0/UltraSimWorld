@@ -1,14 +1,14 @@
 class_name Groceries
 extends RefCounted
 ## Food without putting your shoes on. Fresh & Save bring a shop round in a slot; the takeaways send somebody on a moped.
-## G.s.van = [{day, at, items {ingredient: how many}, cost}]  G.s.moped = [{at (minutes since the start), what [FOOD keys], from}]
+## G.s.drops = [{day, at, items {ingredient: how many}, cost}]  G.s.moped = [{at (minutes since the start), what [FOOD keys], from}]
 const AISLE := [["dairy", "FRIDGE"], ["veg", "FRUIT AND VEG"], ["bread", "BREAD"], ["meat", "MEAT AND FISH"], ["tins", "TINS, PASTA AND RICE"], ["baking", "BAKING"], ["frozen", "FREEZER"], ["drinks", "TEA AND COFFEE"]]
 const SLOT := [[9.0, "9 to 10 in the morning", 3.5], [13.0, "1 to 2 in the afternoon", 2.0], [18.0, "6 to 7 in the evening", 4.0], [21.0, "9 to 10 at night", 1.5]]
 const MOPED := [["chippy", "The Salty Plaice", 11.0, 22.0], ["kebab", "Kebab house", 16.0, 27.0], ["cafe", "Bean Machine", 7.0, 17.0]]
 const MIN_ := 15.0
 static func vans() -> Array:
-	if not G.s.has("van"): G.s.van = []
-	return G.s.van
+	if not G.s.has("drops"): G.s.drops = []
+	return G.s.drops
 static func mopeds() -> Array:
 	if not G.s.has("moped"): G.s.moped = []
 	return G.s.moped

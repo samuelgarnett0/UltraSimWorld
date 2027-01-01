@@ -71,11 +71,23 @@ func own_mark() -> Vector3:
 	var m: Array = G.s.flags.get("wp", []); if m.size() != 2: return Vector3.INF
 	var v := Vector3(m[0], Town.height(m[0], m[1]), m[1]); if v.distance_to(outside_pos()) > 7: return v
 	G.s.flags.erase("wp"); return Vector3.INF
+var taken: Car ## the last car he drove that was never his. It stays where he left it for as long as it is the last
+func _took_car(c: Car) -> void:
+	if c == my_car: G.s.last = {k = "car"}; return
+	if is_instance_valid(taken) and taken != c and taken.mode == "parked" and not taken in parked and not taken in cars: parked.append(taken)
+	taken = c; G.s.last = {k = "taken", type = c.type, col = c.col}
+func _left_car(c: Car) -> void: # written down, so it is still there tomorrow
+	var at := [snappedf(c.global_position.x, .01), snappedf(c.global_position.z, .01), snappedf(c.rotation.y, .001)]
+	if c == my_car: G.s.car.at = at
+	elif c == taken and G.s.get("last", {}).get("k", "") == "taken": G.s.last.at = at
+func _find_taken() -> void: # opening a save: the car he was last seen in
+	var l: Dictionary = G.s.get("last", {}); if l.get("k", "") != "taken" or not l.has("at") or not Car.T.has(l.get("type", "")): return
+	var c := Car.make(l.type, str(l.get("col", ""))); c.town = town; add_child(c); c.mode = "parked"; c.global_position = Vector3(l.at[0], Town.height(l.at[0], l.at[1]), l.at[1]); c.rotation.y = l.at[2]; parked.append(c); taken = c
 func owned() -> Array: ## [where, car or bike, what] for everything of his that is stood about outside
-	var o := []; if my_car and my_car != player.car and my_car.visible: o.append([my_car.global_position, "car", Motors.NAMES.get(my_car.type, "Car")])
-	if my_car and not my_car.visible and inside: o.append([my_car.global_position, "car", Motors.NAMES.get(my_car.type, "Car")])
-	var r: Dictionary = G.s.ride; if not r.is_empty() and rides and not rides.on: o.append([Vector3(r.x, 0, r.z), "bike", Rides.KIND.get(r.get("k", ""), ["Bike"])[0]])
-	var l: Dictionary = G.s.get("ride_left", {}); if l.has("x"): o.append([Vector3(l.x, 0, l.z), "bike", Rides.KIND.get(l.get("k", ""), ["Bike"])[0]])
+	var o := []; var lw: String = G.s.get("last", {}).get("k", ""); if my_car and my_car != player.car: o.append([my_car.global_position, "car", Motors.NAMES.get(my_car.type, "Car"), lw == "car"])
+	if is_instance_valid(taken) and taken != player.car: o.append([taken.global_position, "car", Motors.NAMES.get(taken.type, "Car"), lw == "taken"])
+	var r: Dictionary = G.s.ride; if not r.is_empty() and rides and not rides.on: o.append([Vector3(r.x, 0, r.z), "bike", Rides.KIND.get(r.get("k", ""), ["Bike"])[0], lw in ["bike", ""]])
+	var l: Dictionary = G.s.get("ride_left", {}); if l.has("x"): o.append([Vector3(l.x, 0, l.z), "bike", Rides.KIND.get(l.get("k", ""), ["Bike"])[0], false])
 	return o
 func goal_mark() -> Vector3:
 	if not Row.today().is_empty(): return town.places.law.pos # court comes first
@@ -315,6 +327,7 @@ func _traffic(dt: float) -> void:
 		var d: float = c.global_position.distance_to(pp)
 		if i >= lot and (c.mode == "off" or (c.mode == "traffic" and d > 70.0 and not on_screen(c.global_position))): _garage(i); continue
 		var lim := 310.0 if town.fast.has(c.node_a) else 200.0
+		if c == taken: continue
 		if c.mode == "off" and d < 190.0: continue
 		if d > lim or (c.stuck > 14 and d > 30): _respawn_car(c)
 		if c.mode == "traffic":
@@ -324,7 +337,7 @@ func _traffic(dt: float) -> void:
 		var c: Car = parked[i]
 		if c.mode == "player": continue
 		var d := c.global_position.distance_to(pp)
-		if d > 120: parked.remove_at(i); c.queue_free(); break
+		if d > 120 and c != taken: parked.remove_at(i); c.queue_free(); break
 		elif d < 25: c._settle(dt)
 	if my_car and my_car.mode == "parked": my_car._settle(dt)
 	if player.car == null and inside == null: # traffic is solid, and so are you
@@ -336,6 +349,7 @@ func _traffic(dt: float) -> void:
 			elif c.mode == "traffic" and c.stuck > 1.2 and c.honk <= 0.0 and -c.global_basis.z.dot(to.normalized()) > .7: c.honk = randf_range(2.5, 5.0); Au.play("horn", randf_range(.9, 1.15), -4); player.h.flex.act("flinch", .6); player.h.flex.shove(to.normalized(), .5)
 func dn_night() -> float: return 1.0 if G.is_night() else 0.0
 func refresh_car() -> void: # the car you own waits near home
+	if my_car and player.car == my_car: leave_car()
 	if my_car: my_car.queue_free(); my_car = null
 	if G.s.car.is_empty(): return
 	my_car = Car.make(G.s.car.type, G.s.car.col); my_car.owned = true; Dealers.tune(my_car, G.s.car.get("faults", [])); Motors.fitted(my_car, G.s.car.get("tune", [])); my_car.town = town; add_child(my_car); var hp: Vector3 = town.buildings[G.s.home].door if G.s.home >= 0 else town.places.flat.pos
@@ -344,11 +358,13 @@ func refresh_car() -> void: # the car you own waits near home
 		if Town.on_road(p.x, p.z): break
 		p += o
 	p += o * 1.0; p.y = Town.height(p.x, p.z); my_car.global_position = p; my_car.rotation.y = atan2(-o.z, o.x)
+	var at = G.s.car.get("at", null); if at is Array and at.size() == 3: my_car.global_position = Vector3(at[0], Town.height(at[0], at[1]), at[1]); my_car.rotation.y = at[2] # where he left it
+	else: _left_car(my_car)
 
 # ---------------------------------------------------------------- driving
 const SHUNT := ["My car! That's my actual car!", "I've only just finished paying for that!", "Do you want to swap details, or shall I just cry?", "Brakes, mate! They're the middle one!", "That's coming out of your insurance.", "I had the cat in here!", "Oh, brilliant. Brilliant start to the day.", "Who taught you to drive?", "Right in the bumper. Right in it."]
 func enter(c: Car, quiet := false) -> void:
-	player.car = c; c.mode = "player"; c.was_v = c.speed; if c.driver: c.driver.queue_free(); c.driver = null
+	_took_car(c); player.car = c; c.mode = "player"; c.was_v = c.speed; if c.driver: c.driver.queue_free(); c.driver = null
 	player.h.flex.stop(); player.h.hold(""); player.h.play("drive"); _sat(c); player.collision_layer = 0; player.collision_mask = 0; cam_yaw = c.rotation.y
 	if not quiet: Au.play("dooropen")
 	UI.pad.tip("Right thumb: GO and STOP. Left thumb steers.", 4) if not G.s.flags.has("drove") else null; G.s.flags.drove = true
@@ -361,7 +377,7 @@ func leave_car(at := Vector3.INF) -> void:
 	var side := c.global_basis.x * 1.9
 	if wall_between(c.global_position + Vector3(0, 1, 0), c.global_position + side + Vector3(0, 1, 0)): side = -side
 	player.car = null; c.mode = "parked"; c.speed = 0; c.lat = 0; c.yawr = 0; c.lights(0); player.visible = true; player.scale = Vector3.ONE; player.rotation = Vector3.ZERO; player.h.play("idle"); player.collision_layer = 2; player.collision_mask = 3; place(c.global_position + side if at == Vector3.INF else at); player.rotation.y = c.rotation.y; cam_d = 5
-	if at == Vector3.INF: Au.play("door")
+	_left_car(c); if at == Vector3.INF: Au.play("door")
 func _drive(dt: float) -> void:
 	var c := player.car; var p := UI.pad; c.steer_in = p.move.x; c.throttle = 1.0 if p.held.has("gas") else 0.0; c.brake = 1.0 if p.held.has("brake") else 0.0; c.hand = p.held.has("hand") or p.held.has("jump")
 	if not Motors.run_(self, c, dt): c.throttle = 0.0; if c.brake > 0.0 and c.speed < .3: c.brake = 0.0

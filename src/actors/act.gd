@@ -83,6 +83,18 @@ static func score(n: String) -> Dictionary:
 				[.52, {hp = v(-.19, .045, .12), hr = v(-.46, -.16, .22), rt = v(.08, .86, .60), rk = v(1, .2, -.6), ro = v(-.8, -.5, 0), ra = v(.20, 1.09, -.25), rf = v(-.30, -.10, -.95), rn = v(-.10, -.98, .12), rc = GRIP}],
 				[.68, {hp = v(-.05, .075, .20), hr = v(-.30, -.04, .08), sp = v(-.10), ch = v(-.10), hd = v(.04), rt = v(.20, .46, .30), rk = v(.35, .1, -1), ro = v(-.3, -.1, 0), ra = v(.312, 1.078, -.248), lt = v(-.24, .16, .10), lo = v(-.35, .1, 0)}],
 				[.92, {hp = v(0, .062, .225), hr = v(-.20, 0, .030), sp = v(-.10, 0, -.02), ch = v(-.10, 0, -.02), hd = v(.06), rt = v(.108, .23, .145), rk = v(.10, .1, -1), ro = v(-.26, -.05, 0), lt = v(-.108, .56, .145), lk = v(-.10, .1, -1), lo = v(-.16, .05, 0)}]]}
+		"alight", "aboard": # off the bus: one foot to the sill, the other down over the kerb, and the first brought to it. And up the step, the same way about
+			var F := .24; var Q := func(t: float, h: Vector3, lean: float, R: Vector3, Ro: float, L: Vector3, Lo: float, sw: float) -> Array: return [t, also(REST, {hp = h, hr = v(lean, sw * .10, 0), sp = v(-.03 + lean * .4, -sw * .08, 0), ch = v(-.03, -sw * .10, 0), hd = v(-.16 if t > .2 and t < 1.2 else -.02), rt = R, ro = v(Ro, -.12, 0), rk = v(.12, 0, -1), lt = L, lo = v(Lo, .14, 0), lk = v(-.12, 0, -1),
+				ra = REST.ra + h + v(.02, .0, sw * .16), la = REST.la + h + v(-.02, .0, -sw * .16)})]
+			if n == "alight": return {len = 1.66, loop = false, br = 0.0, world = true, keys = [
+				Q.call(.0, v(0, F, 1.20), 0.0, v(.09, F + .088, 1.20), 0.0, v(-.09, F + .088, 1.20), 0.0, 0.0), Q.call(.18, v(-.03, F - .01, 1.08), -.04, v(.09, F + .17, .98), -.30, v(-.09, F + .088, 1.20), -.06, .5),
+				Q.call(.38, v(.03, F - .03, .84), -.05, v(.09, F + .088, .68), .10, v(-.09, F + .10, 1.16), -.42, 0.0), Q.call(.60, v(.045, F - .05, .62), -.08, v(.09, F + .088, .68), .0, v(-.10, F + .19, .58), -.20, -.6),
+				Q.call(.82, v(.02, F - .15, .36), -.10, v(.09, F + .096, .67), -.30, v(-.10, .25, .08), -.26, -1.0), Q.call(.94, v(-.01, -.035, .17), -.06, v(.09, F + .13, .64), -.62, v(-.10, .088, -.02), .0, -1.0),
+				Q.call(1.14, v(-.045, -.05, .04), -.03, v(.09, .30, .36), -.60, v(-.10, .088, -.02), .0, -.2), Q.call(1.36, v(-.02, -.02, -.02), -.02, v(.09, .13, .0), .06, v(-.10, .088, -.02), .0, .4), Q.call(1.66, v(0, -.005, 0), 0.0, v(.09, .088, -.03), .0, v(-.10, .088, -.02), .0, 0.0)]}
+			return {len = 1.50, loop = false, br = 0.0, world = true, keys = [
+				Q.call(.0, v(0, 0, 0), 0.0, v(.09, .088, 0), 0.0, v(-.09, .088, 0), 0.0, 0.0), Q.call(.24, v(-.04, -.03, -.06), -.08, v(.09, .36, -.30), .18, v(-.09, .088, 0), .0, .6), Q.call(.44, v(-.02, -.03, -.20), -.14, v(.09, F + .088, -.62), .0, v(-.09, .096, .0), -.18, .9),
+				Q.call(.70, v(.04, .12, -.46), -.16, v(.09, F + .088, -.62), .0, v(-.09, .16, .06), -.55, .2), Q.call(.92, v(.04, F - .02, -.64), -.07, v(.09, F + .088, -.62), .0, v(-.09, F + .18, -.52), -.22, -.5), Q.call(1.14, v(.0, F - .02, -.86), -.04, v(.09, F + .094, -.62), -.24, v(-.09, F + .088, -1.04), .0, -.5),
+				Q.call(1.32, v(-.03, F - .01, -1.0), -.02, v(.09, F + .15, -.84), -.24, v(-.09, F + .088, -1.04), .0, 0.0), Q.call(1.50, v(0, F, -1.04), 0.0, v(.09, F + .088, -1.04), 0.0, v(-.09, F + .088, -1.04), 0.0, 0.0)]}
 		"hop": # straight up from standing: arms throw, toes leave last, knees come up a little, feet find the floor
 			return {len = .66, loop = false, br = 0.0, keys = [
 				[.0, {hp = v(0, .02, -.01), hr = v(-.02), sp = v(.02), ch = v(.04), hd = v(.10, 0, 0), rt = v(.09, .115, .06), ro = v(-.85, -.05, 0), rk = v(.12, 0, -1), lt = v(-.10, .115, .08), lo = v(-.85, .05, 0), lk = v(-.12, 0, -1),
@@ -370,7 +382,7 @@ static func arm(K: Dictionary, i := 0) -> Dictionary:
 	var o := solve(P); var sx := 1.0 if i == 0 else -1.0; var r := {}; for b in [5, 6, 7]: r[b + i * 3] = (o[b + i * 3] as Basis).get_euler()
 	r[5 + i * 3] -= v(0, 0, sx * .17); return r
 
-const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "cycle", "cycle2", "cycle3", "mount", "fp", "nails", "window", "getin", "getout", "guitar"]
+const CLIPS := ["talk", "phone", "call", "sad", "idle2", "smoke", "scan", "sip", "bite", "fork", "till_lean", "till_phone", "till_glance", "till_cash", "till_up", "leap", "hop", "alight", "aboard", "cycle", "cycle2", "cycle3", "mount", "fp", "nails", "window", "getin", "getout", "guitar"]
 static func into(lib: AnimationLibrary) -> void:
 	for n in CLIPS:
 		if lib.has_animation(n): lib.remove_animation(n)

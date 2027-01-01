@@ -3,7 +3,7 @@ class_name Cabs extends Buses
 const BASE := 3.6; const SEATP := .92
 const WAITY := ["Two minutes, love. He's just at the lights.", "On its way. Look for the black saloon.", "Be about five minutes. Bit busy, it's the weather."]
 const CABBY := [["Been far today?", "Traffic's murder down the front. It's that crossing.", "I had that weatherman in here once. Shorter than you'd think."], ["You local? Thought so. You've got the look of somebody who's given up on the bus.", "Twenty-two years I've done this. Never been to Portland. Don't trust it."], ["My daughter's at the college. Marine biology. She wants to talk to whales.", "I said, what are they going to say? She's not spoken to me since."], ["Mind if I have the radio on? It's the shipping forecast.", "Lovely, that. Better than a holiday."], ["They want to pedestrianise the harbour. PEDESTRIANISE it.", "I said to him, I said, where am I meant to park?"]]
-var who := {}; var wait_t := -1.0; var kind := ""; var fare := 0.0; var shade_ := ""; var driver: Human; var stale := 0.0
+var who := {}; var wait_t := -1.0; var kind := ""; var fare := 0.0; var shade_ := ""; var driver: Human; var stale := 0.0; var num := 7
 
 func setup(world: World) -> void:
 	w = world; pull = 1.0; body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 2; body.collision_mask = 0; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(1.8, 1.3, 4.5); cs.shape = bx; cs.position.y = .85; body.add_child(cs); add_child(body); body.position.y = -90
@@ -65,7 +65,8 @@ func call_for(to: Vector3, nm: String, mate := {}) -> bool:
 	stops = [a, z]; who = mate; fare = 0.0 if not mate.is_empty() else plan(from, to).fare
 	if mate.is_empty(): _car("taxi", "")
 	else: var r := RandomNumberGenerator.new(); r.seed = hash(mate.id); _car(["hatch", "city", "estate", "saloon"][r.randi() % 4], Car.COLS[r.randi() % Car.COLS.size()])
-	wait_t = randf_range(9.0, 16.0) * (1.6 if G.is_night() and G.weekday() < 4 else 1.0); return true
+	num = 2 + randi() % 38; wait_t = randf_range(9.0, 16.0) * (1.6 if G.is_night() and G.weekday() < 4 else 1.0); return true
+func sign_() -> String: return "YOUR TAXI  ·  %d" % num if who.is_empty() else str(who.name).split(" ")[0].to_upper()
 func tick(dt: float, p: Vector3) -> void:
 	if film: return
 	_pool(p)
@@ -75,10 +76,11 @@ func tick(dt: float, p: Vector3) -> void:
 			if wait_t > 0.0: wait_t = maxf(0.0, wait_t - dt); return
 			if w.inside or w.player.car: stale += dt; if stale > 240.0: wait_t = -1.0; stale = 0.0; UI.toast("Your lift gave up and went." if not who.is_empty() else "Your taxi gave up and went.", UI.MUTE)
 			if w.inside or w.player.car: return
-			wait_t = -1.0; stale = 0.0; at = 0; arrive_way(0); _put(0.0, true); v = 7.0; _show(true); _faces(); st = "come"; goal = cum[-1]; UI.toast("%s is just coming round the corner." % str(who.name).split(" ")[0] if not who.is_empty() else "Your taxi's just coming round the corner.", UI.TEAL)
+			wait_t = -1.0; stale = 0.0; at = 0; arrive_way(0); _put(0.0, true); v = 7.0; _show(true); _faces(); st = "come"; goal = cum[-1]; UI.toast("%s is just coming round the corner." % str(who.name).split(" ")[0] if not who.is_empty() else "Car %d is coming for you. Black saloon, sign over the roof." % num, UI.TEAL)
 		"come":
 			_go(dt, goal); if goal - s < .06: v = 0.0; st = "stand"; t = 50.0; kept = false; Au.play("horn", 1.35, -12)
 		"stand":
+			(b as Car).lights(1.0 if fmod(t, 1.1) > .55 and t > 20.0 else w.dn_night()) # a flash of the lights: over here
 			t -= dt; if t < 20.0 and not kept: kept = true; Au.play("horn", 1.35, -8); UI.toast("They won't wait for ever.", UI.CORAL)
 			if t < 0.0 or b.global_position.distance_to(p) > 110.0: leave_way(at); _put(0.0, true); st = "go"; if not who.is_empty(): Folk.like(G.s.known[who.id], -5.0) if G.s.known.has(who.id) else null
 		"go":

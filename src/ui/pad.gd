@@ -23,7 +23,7 @@ var _sm := 0.0
 var running := false; var _rest := 0.0 # one tap on RUN keeps you running until you stop, so the thumb is free to look around
 
 var radar: Radar
-func _ready() -> void: radar = Radar.new(); add_child(radar); mouse_filter = Control.MOUSE_FILTER_IGNORE; G.money.connect(func(d, _x): cash_flash = 2.2; cash_d = (cash_d if cash_flash > 1.6 else 0.0) + d)
+func _ready() -> void: add_child(Beacons.new()); radar = Radar.new(); add_child(radar); mouse_filter = Control.MOUSE_FILTER_IGNORE; G.money.connect(func(d, _x): cash_flash = 2.2; cash_d = (cash_d if cash_flash > 1.6 else 0.0) + d)
 
 # ---- nothing stays on the screen that isn't needed this minute. Each piece slides in when it matters and leaves again
 var show := {}; var until := {}; var was := {}; var tap_at := Vector2.INF; var press := {}

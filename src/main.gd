@@ -66,7 +66,7 @@ func _process(d: float) -> void:
 		world._camera(d); world.dn.follow(d, 19.1, p)
 
 func resume() -> void:
-	Crumbs.drop("opening the save: getting dressed"); world.player.visible = true; world.player.dress(); Crumbs.drop("opening the save: the car"); world.refresh_car(); world.live = true; var p := Vector3(G.s.pos[0], G.s.pos[1], G.s.pos[2])
+	Crumbs.drop("opening the save: getting dressed"); world.player.visible = true; world.player.dress(); Crumbs.drop("opening the save: the car"); world.refresh_car(); world._find_taken(); world.live = true; var p := Vector3(G.s.pos[0], G.s.pos[1], G.s.pos[2])
 	Crumbs.drop("opening the save at %d, %d" % [int(p.x), int(p.z)])
 	if p.length() < 1 or p.y > 100 or Crumbs.opening: Crumbs.opening = false; world.start(true) # it would not open where he was last time: start him at home instead
 	else: world.start(false); world.place(p + Vector3(0, .3, 0))

@@ -3714,13 +3714,14 @@ func t_soak() -> void: ## somebody who can't play, pressing everything. SEED, SE
 	var sd := int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 1; seed(sd); w.start(false); G.s.day = 4; G.s.min = 13.0 * 60; G.s.cash = 9000.0; w.live = true; Engine.time_scale = 3.0
 	for k in ["bat", "pistol", "knife"]: if not G.s.inv.has(k): G.s.inv[k] = 1
 	var at: Vector3 = {"town": Bend.at(Vector3(0, .3, 40)), "city": Vector3(2260, 0, -1440), "county": Vector3(850, 0, -996)}[OS.get_environment("AT") if OS.has_environment("AT") else "town"]; at.y = Town.height(at.x, at.z) + .3; w.place(at); w.fill_streets(); await wait(1.0)
-	var t0 := Time.get_ticks_msec(); var acts_ := {}; var mv := Vector2.ZERO; var span := float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 70.0; var last := ""; var stuckt := Time.get_ticks_msec(); var n := 0
+	var t0 := Time.get_ticks_msec(); var acts_ := {}; var mv := Vector2.ZERO; var span := float(OS.get_environment("SECS")) if OS.has_environment("SECS") else 70.0; var last := ""; var stuckt := Time.get_ticks_msec(); var n := 0; var free_ := 0; var seen_ := 0
 	while Time.get_ticks_msec() - t0 < span * 1000.0:
 		n += 1; if UI.auto.size() < 4: for i in 6: UI.auto.append([0, 0, 1, 2, -1, 3].pick_random())
 		if n % 20 == 0: mv = Vector2.from_angle(randf() * TAU) if randf() < .8 else Vector2.ZERO
 		UI.pad.move = mv
 		if not w.busyact and not w.blocked():
-			stuckt = Time.get_ticks_msec(); var r := randf()
+			stuckt = Time.get_ticks_msec(); var r := randf(); free_ += 1; if sd % 2 == 1 and r < .06: r = .15 # odd seeds keep the peace
+			if not w.ctx_acts.is_empty(): seen_ += 1
 			if r < .05 and w.player.car == null: w.player._attack(["", "up", "down", "air"].pick_random())
 			elif r < .055: G.s.weapon = ["", "bat", "pistol", "knife"].pick_random(); w.player.dress()
 			elif r < .06: G.set_wanted(randf() * 3.0)
@@ -3733,8 +3734,18 @@ func t_soak() -> void: ## somebody who can't play, pressing everything. SEED, SE
 					3: go = at
 				if go.distance_to(at) < 260.0 or randf() < .15: w.place(go + Vector3(0, .15, 0)); w.fill_streets(); mv = Vector2.ZERO; w.ctx_t = 0.0; for z in 12: await get_tree().process_frame
 			elif r < .09: var q := w.peds.filter(func(x): return x.visible and x.global_position.distance_to(w.player.global_position) < 20.0); if not q.is_empty(): w.player.global_position = q.pick_random().global_position + Vector3(.8, .1, 0)
-			elif r < .22 and not w.ctx_acts.is_empty():
+			if r >= .09 and r < .24 and not w.ctx_acts.is_empty() and not w.blocked():
 				var c: Array = w.ctx_acts.pick_random(); last = str(c[1]); acts_[last] = acts_.get(last, 0) + 1; print("LOG act ", last); w.acts.run(c[1], c[2])
-		elif Time.get_ticks_msec() - stuckt > 15000: print("LOG held up by ", last); break
+		elif Time.get_ticks_msec() - stuckt > 15000: print("LOG held up by ", last, " busy ", w.busyact, " depth ", UI.depth, " ", UI.menus.get_children().map(func(x): return x.get_script().get_global_name() if x.get_script() else x.name), " inside ", w.in_key); break
 		await get_tree().process_frame
-	print("LOG soak done ", sd, " frames ", n, " ", acts_); ok(true, "soaked")
+	print("LOG soak done ", sd, " frames ", n, " free ", free_, " with something to do ", seen_, " ", acts_); ok(true, "soaked")
+
+func t_mine() -> void: ## what he last drove stays put, is marked where it is, and there is only ever one of it
+	await street(); var here := w.player.global_position; var c: Car = w.cars[0]; c.mode = "parked"; c.global_position = here + Vector3(3, 0, 0); w.enter(c, true); await wait(.2); ok(w.owned().all(func(e): return e[1] != "car" or e[0].distance_to(here) > 20.0), "nothing marked while he's in it", w.owned())
+	w.leave_car(); await wait(.2); var at := c.global_position; var mk := w.owned().filter(func(e): return e[3]); ok(mk.size() == 1 and mk[0][0].distance_to(at) < .5, "the last thing he drove is the one marked", w.owned())
+	var far := Bend.at(Vector3(0, .3, -330)); w.place(far); await wait(2.0); ok(is_instance_valid(c) and c.visible and c.global_position.distance_to(at) < .6, "still there when he goes off", [c.mode, c.global_position, at])
+	G.save(); var l: Dictionary = G.s.last; ok(l.k == "taken" and absf(l.at[0] - at.x) < .1, "and written down", l)
+	G.s.car = {type = "hatch", col = "b3202f", fuel = .8, m = 0.0, mot = 99, age = 2, faults = []}; w.refresh_car(); w.my_car.global_position = at + Vector3(0, 0, 9); w.enter(w.my_car, true); w.leave_car(); var q := w.my_car.global_position; w.refresh_car(); ok(w.my_car.global_position.distance_to(q) < .6, "his own car is where he left it", [w.my_car.global_position, q])
+	await wait(.1); ok(w.owned().filter(func(e): return e[3]).size() == 1 and w.get_children().filter(func(x): return x is Car and x.visible and x.global_position.distance_to(q) < 1.0).size() == 1, "one of it, one mark", w.owned())
+	w.enter(w.my_car, true); w.refresh_car(); ok(w.player.car == null and is_instance_valid(w.my_car), "taken off him while he sat in it: nothing left dangling")
+	Rides.give("wreck", w.player.global_position); w.rides.refresh(); w.rides.hop_on(); w.player.global_position += Vector3(5, 0, 0); await wait(.3); ok(absf(G.s.ride.x - w.player.global_position.x) < .6, "the bike is where he is"); w.rides.hop_off(); ok(w.owned().filter(func(e): return e[3])[0][1] == "bike", "and it's the last one now")

@@ -218,7 +218,7 @@ static func chop(w: World) -> void:
 	if i == 1:
 		if randf() < .3 + G.lvl("charisma") * .012: p = snappedf(p * 1.2, 5); G.add_xp("charisma", 25)
 		else: await UI.talk("LENNY", ["Then sell it to somebody who gives receipts. %s." % G.gbp(p)], {col = UI.BLUE, look = CastLooks.of("lenny")})
-	G.s.flags.chop = int(G.s.day); w.leave_car(); w.parked.erase(c); w.cars.erase(c); c.queue_free(); G.earn(p, true); G.add_xp("dealing", 30); G.add_xp("driving", 15); UI.toast("%s in your hand, and no car" % G.gbp(p), UI.TEAL)
+	G.s.flags.chop = int(G.s.day); w.leave_car(); w.parked.erase(c); w.cars.erase(c); w.taken = null; G.s.erase("last"); c.queue_free(); G.earn(p, true); G.add_xp("dealing", 30); G.add_xp("driving", 15); UI.toast("%s in your hand, and no car" % G.gbp(p), UI.TEAL)
 # ---- doing it himself
 const PARTS := { # name, price, mechanics level, the game, which number of the car's it changes, by how much, what it says
 	pads = ["Fast road pads", 90, 5, "wheel", 7, 1.06, "Stops like it means it"], tyres = ["Sticky tyres", 260, 8, "wheel", 7, 1.10, "Holds on in corners"], filter = ["Cone filter", 75, 5, "torque", 6, 1.06, "Mostly a noise. Partly faster"],

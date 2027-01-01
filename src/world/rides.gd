@@ -95,12 +95,12 @@ func push(dt: float, steer: float, go: bool, stop: bool, sprint: bool, tired: bo
 	var rad := 1.5 + v * v * .085; var rate := (v / rad) if v > .7 else (.9 if go or absf(steer) > .3 else 0.0); hand = lerpf(hand, steer * absf(steer), 1.0 - exp(-dt * (9.0 if absf(steer) > .05 else 13.0))); return -hand * rate * dt
 func grounded_() -> bool: return w.player.grounded
 func hop_on() -> void:
-	on = true; v = 0.0; slip = 0.0; w.aim.clear(); w.player.sneaking = false; w.player.global_position = Vector3(global_position.x, w.player.global_position.y, global_position.z); w.player.rotation.y = rotation.y; Au.play("clunk", 1.4, -6); w.player.h.flex.stop()
+	G.s.last = {k = "bike"}; on = true; v = 0.0; slip = 0.0; w.aim.clear(); w.player.sneaking = false; w.player.global_position = Vector3(global_position.x, w.player.global_position.y, global_position.z); w.player.rotation.y = rotation.y; Au.play("clunk", 1.4, -6); w.player.h.flex.stop()
 func hop_off() -> void:
 	if not on: return
 	on = false; wheel = 0.0; hand = 0.0; bar.basis = Basis.IDENTITY; w.player.h.flex.bars = Transform3D.IDENTITY; var p := w.player; var q := p.global_position; G.s.ride.x = q.x; G.s.ride.z = q.z; G.s.ride.y = p.rotation.y; refresh(); p.global_position += p.global_basis * Vector3(-.42, 0, .12); p.h.position = Vector3.ZERO; p.h.rotation = Vector3.ZERO; p.h.play("idle")
 func ride(dt: float, sp: float, turn: float) -> void: ## follows him along
-	var p := w.player; global_position = p.global_position; _steer(dt, sp, turn); rotation = Vector3(Hill.nose(p.global_position, -p.global_basis.z, .55), p.rotation.y, lean); p.h.rotation.x = rotation.x; roll += sp * dt / (.115 if kind == "scoot" else .335); for q in whl: q.rotation.x = -roll
+	var p := w.player; global_position = p.global_position; G.s.ride.x = snappedf(global_position.x, .01); G.s.ride.z = snappedf(global_position.z, .01); _steer(dt, sp, turn); rotation = Vector3(Hill.nose(p.global_position, -p.global_basis.z, .55), p.rotation.y, lean); p.h.rotation.x = rotation.x; roll += sp * dt / (.115 if kind == "scoot" else .335); for q in whl: q.rotation.x = -roll
 	var pedalling: bool = UI.pad.held.has("gas") or UI.pad.held.has("run") or UI.pad.move.y < -.45; if pedalling: turn_ += sp * dt / .335 * .42
 	if crank: crank.rotation.x = -(turn_ + PI)
 	if kind == "wreck": whl[1].rotation.z = sin(roll) * .035; whl[0].rotation.z = sin(roll * .97 + 1.0) * .012 # not quite round any more

@@ -6,6 +6,7 @@ const XS := [-300.0, -200.0, -100.0, 0.0, 90.0]
 const ZS := [-340.0, -240.0, -140.0, -40.0, 60.0, 150.0]
 const SZ := [230.0, 320.0]
 const HW := 4.2
+const BACK := .95 # how far bus shelters stand back from where the queue would be: the doors open on to clear pavement
 const PW := 3.0
 const TAR := "84817e"  # worn tarmac
 const SETT := "aca59c" # brick blocks
@@ -1167,7 +1168,7 @@ func _stop_ok(p: Vector3, out: Vector3) -> bool:
 	for q in stops: if (q[0] as Vector3).distance_to(p) < 92.0: return false
 	return true
 func _shelter(p: Vector3, out: Vector3) -> void:
-	var xf := out_xf(p, out); kit.put("v:shelter" if stops.size() % 2 == 0 else "v:shelter2", xf); shade(xf, Vector3(0, .016, 0), 4.3, 1.5, .8, true); stops.append([p, out]); var yaw := xf.basis.get_euler().y
+	var xf := out_xf(p - out * BACK, out); kit.put("v:shelter" if stops.size() % 2 == 0 else "v:shelter2", xf); shade(xf, Vector3(0, .016, 0), 4.3, 1.5, .8, true); stops.append([p, out]); var yaw := xf.basis.get_euler().y
 	col_box(xf * Vector3(0, 1.2, .46), Vector3(3.9, 2.4, .10), yaw); col_box(xf * Vector3(-1.92, 1.1, -.02), Vector3(.18, 2.2, .92), yaw); col_box(xf * Vector3(.95, .3, .30), Vector3(1.6, .6, .16), yaw)
 const SWAP := {bin_ = "s:bin2", postbox = "s:pillarbox", bollard = "s:bollard", bench = "s:bench", planter = "s:tub"}
 func bit(nm: String, p: Vector3, face: Vector3, rad := 0.0, h := 1.1, sc := 1.0) -> void: ## a modelled street piece, with an optional solid column

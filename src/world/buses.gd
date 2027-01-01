@@ -38,9 +38,9 @@ func setup(world: World) -> void:
 	w = world; var T := w.town; var used := {}
 	for q in T.stops:
 		var out: Vector3 = q[1]; var d := Vector3(out.z, 0, -out.x); var kerb: Vector3 = q[0] + out * .62 + d * 3.3; var e := _edge(kerb, d); if e.is_empty(): continue
-		var bay := kerb - d * 3.52 + out * (Town.HW - PULL); bay.y = Town.height(bay.x, bay.z); stops.append({p = Vector3(kerb.x, Town.height(kerb.x - out.x * .5, kerb.z - out.z * .5), kerb.z), out = out, d = d, nm = _name(q[0], out, used), e = e, bay = bay, sh = q[0]})
-		var f := MeshInstance3D.new(); f.mesh = Street.mesh("bus", "flag"); f.material_override = Mats.named("street"); f.transform = Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), stops[-1].p - out * .42 + d * .55); f.visibility_range_end = 90.0; add_child(f)
-		var l := Label3D.new(); l.text = str(stops[-1].nm).to_upper(); l.font = UI.F_BOLD; l.font_size = 56; l.pixel_size = .0026; l.outline_size = 0; l.modulate = Color("eef4f4"); l.visibility_range_end = 38.0; var X := T.out_xf(q[0], out); l.transform = X * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 2.42, -.700)); add_child(l)
+		var bay := kerb - d * 3.52 + out * (Town.HW - PULL); bay.y = Town.height(bay.x, bay.z); stops.append({p = Vector3(kerb.x, Town.height(kerb.x - out.x * .5, kerb.z - out.z * .5), kerb.z), out = out, d = d, nm = _name(q[0], out, used), e = e, bay = bay, sh = q[0] - out * Town.BACK})
+		var f := MeshInstance3D.new(); f.mesh = Street.mesh("bus", "flag"); f.material_override = Mats.named("street"); f.transform = Transform3D(Basis(Vector3.UP, atan2(-out.x, -out.z)), stops[-1].p - out * .42 + d * 1.35); f.visibility_range_end = 90.0; add_child(f)
+		var l := Label3D.new(); l.text = str(stops[-1].nm).to_upper(); l.font = UI.F_BOLD; l.font_size = 56; l.pixel_size = .0026; l.outline_size = 0; l.modulate = Color("eef4f4"); l.visibility_range_end = 38.0; var X := T.out_xf(stops[-1].sh, out); l.transform = X * Transform3D(Basis(Vector3.UP, PI), Vector3(0, 2.42, -.700)); add_child(l)
 	b = model(); add_child(b); b.visible = false; body = AnimatableBody3D.new(); body.sync_to_physics = false; body.collision_layer = 2; body.collision_mask = 0; var cs := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(2.5, 2.8, 10.0); cs.shape = bx; cs.position.y = 1.6; body.add_child(cs); add_child(body); body.position.y = -90
 	nose = Node3D.new(); nose.position.z = -3.6; b.add_child(nose); tail = Node3D.new(); tail.position.z = 3.6; b.add_child(tail)
 func _edge(p: Vector3, d: Vector3, strict := true) -> Array: # which stretch of road this is, in the direction the bus will be going
@@ -186,7 +186,7 @@ func tick(dt: float, p: Vector3) -> void:
 			_go(dt, 9999.0); var d := p.distance_to(b.global_position)
 			if s >= cum[-1] - .5 and d > 60.0 and not w.cam.is_position_in_frustum(b.global_position) or d > 210.0 or (d > 130.0 and not w.cam.is_position_in_frustum(b.global_position)): _show(false); st = "off"; t = 6.0
 	if st in ["come", "go"] and v > 2.6 and w.player.car == null and not w.inside: # it is a bus
-		var l := b.global_transform.affine_inverse() * p; if absf(l.x) < 1.5 and absf(l.z) < 5.3 and absf(l.y) < 2.0: w.player.struck((-b.global_basis.z + b.global_basis.x * signf(l.x) * .6).normalized(), v); v *= .3; Au.play("thud", .8, 2)
+		var l := b.global_transform.affine_inverse() * p; if absf(l.x) < 1.3 and absf(l.z) < 5.1 and absf(l.y) < 2.0: w.player.struck((-b.global_basis.z + b.global_basis.x * signf(l.x) * .6).normalized(), v); v *= .3; Au.play("thud", .8, 2)
 func _show(on: bool) -> void:
 	b.visible = on; if not on: body.global_position.y = -90.0
 	for h in crew: h.visible = on
@@ -241,14 +241,26 @@ func stop_menu(i: int) -> void: ## the timetable on the post
 func can_board(p: Vector3) -> bool: return st == "stand" and door > .6 and at >= 0 and (stops[at].p as Vector3).distance_to(p) < 3.6
 func board() -> void: ## up the step, tap the map, sit down, watch the town go by
 	if st != "stand": return
-	st = "held"; w.player.h.flex.feet = false; var i := at; var q: Dictionary = stops[i]; var p := w.player; var kerb: Vector3 = q.p - q.out * .35; p.collision_layer = 0; p.collision_mask = 0; await w.steps(kerb, clampf(p.global_position.distance_to(kerb) / 1.7, .2, 1.6)); var step := b.global_transform * Vector3(-.66, .36, -3.52)
-	p.rotation.y = atan2(-q.out.x, -q.out.z); p.h.go(1.1); var tw := create_tween(); tw.tween_property(p, "global_position", step, .75); await tw.finished; p.h.play("idle"); Au.play("blip", 1.1, -6)
+	st = "held"; w.player.h.flex.feet = false; var i := at; var q: Dictionary = stops[i]; var p := w.player; var kerb := sill(i, .60); p.collision_layer = 0; p.collision_mask = 0; await w.steps(kerb, clampf(p.global_position.distance_to(kerb) / 1.7, .2, 1.6)); var step := b.global_transform * Vector3(-.66, .36, -3.52)
+	p.rotation.y = atan2(-q.out.x, -q.out.z); p.h.hold(""); p.h.play("aboard", 1.0, true); await get_tree().create_timer(1.46).timeout; p.global_position = step; p.h.play("idle", 1.0, true); Au.play("blip", 1.1, -6)
 	Crumbs.drop("choosing a bus stop on the map"); var j: int = await MapView.pick(w, stops, i)
 	if j >= 0 and not G.pay(FARE): await UI.talk("DRIVER", ["%s, mate. No? Then it's a nice evening for a walk." % G.gbp(FARE) if G.h() > 17.0 else "%s. No? Lovely day for a walk, then." % G.gbp(FARE)], {col = UI.BLUE}); j = -1
 	if j < 0: await _off(i); st = "stand"; t = 4.0; kept = true; return
 	await ride(i, j)
-func _off(i: int) -> void:
-	var q: Dictionary = stops[i]; var p := w.player; p.scale = Vector3.ONE; p.rotation = Vector3(0, atan2(q.out.x, q.out.z), 0); p.global_position = b.global_transform * Vector3(-.9, .36, -3.52); p.h.go(1.2); var to: Vector3 = q.p - q.out * 1.5; to.y = Town.height(to.x, to.z); var tw := create_tween(); tw.tween_property(p, "global_position", to, .95); await tw.finished; p.h.play("idle"); p.collision_layer = 2; p.collision_mask = 3; w.place(to)
+func sill(i: int, past: float) -> Vector3: ## this far out of the front door from its step, on the pavement
+	var o: Vector3 = stops[i].out; var e := b.global_transform * Vector3(-1.22, 0, -3.52); e -= o * past; e.y = Town.height(stops[i].p.x - o.x * .4, stops[i].p.z - o.z * .4); return e
+func _off(i: int) -> void: ## a foot to the sill, down over the gap to the kerb, then clear of the doors
+	var q: Dictionary = stops[i]; var p := w.player; var h := p.h; h.flex.stop(); h.flex.feet = false; p.scale = Vector3.ONE; p.rotation = Vector3(0, atan2(q.out.x, q.out.z), 0); p.global_position = sill(i, .60); p.visible = true; h.hold(""); h.play("alight", 1.0, true)
+	if film: # a low look along the side of the bus
+		var e := _spot([p.global_position - q.out * 1.5 + q.d * 3.1, p.global_position - q.out * 2.3 + q.d * 2.4, p.global_position - q.out * 2.4 - q.d * 2.6], 1.15, p.global_position); cam = [Transform3D(Basis.looking_at(p.global_position + Vector3(0, .95, 0) + q.out * .35 - e), e), 44.0]
+	var tm := 0.0; var heard := false
+	while tm < 1.62: await get_tree().process_frame; tm += get_process_delta_time(); heard = _foot(heard, tm > .92)
+	h.play("idle"); h.flex.feet = true
+	if film: await _cut(); cam = []; _open_cut()
+	w.cam_hard = Callable(); w.cam_over = null; p.collision_layer = 2; p.collision_mask = 3; w.cam_yaw = atan2(q.out.x, q.out.z) + .5; var to: Vector3 = p.global_position - q.out * 1.0; await w.steps(to, .75); to.y = Town.height(to.x, to.z); w.place(to)
+func _foot(was: bool, now: bool) -> bool:
+	if now and not was: Au.play("step", .9, -3)
+	return was or now
 
 var skip_ := false; var cam := []; var whole := false # tests: play the film through even with nobody watching
 func _view() -> Array: return cam

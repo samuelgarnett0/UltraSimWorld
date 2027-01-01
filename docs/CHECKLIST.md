@@ -207,7 +207,7 @@ Asked for while that was going on:
 ## The clothes update (the one AFTER the hotfix; the user's drawings are in /home/user/art/clothes, 4 sheets)
 - [ ] 20 outfits for him and for her, every piece separate and mixable: streetwear, date night, gym, loungewear, swimwear, formal/gala, techwear, winter, grunge, trench coat, punk, prep, workwear, summer, tracksuit, skater, knitwear, martial arts, racing, clubwear
 - [ ] Our own colours and patterns of each; all of it moves with physics; the T-shirt alone done right along with them
-- [ ] The pyjamas, tabard, polo, hi-vis, blazer, football and gym kits rebuilt to the same standard
+- [ ] The pyjamas, tabard, polo, hi-vis, blazer, football and gym kits rebuilt to the same standard, to the two sheets c108c1f8 and 0cc83b98. His chest sticks out too far seen from the side: flatten it
 - [ ] More clothes shops, some as part of shops there already; different parts of the shop for different clothes
 - [ ] Accessories: glasses, jewellery, hats, scarves, gloves, belts, chains; jewellers and the like with a real purpose
 
@@ -230,4 +230,5 @@ Asked for while that was going on:
 - [ ] (T-shirts and the other outfits: moved to the update AFTER this one, the user is drawing references for more clothes)
 - [ ] Roundabouts, road markings, how cars act, how people on foot act, above all at crossings
 - [ ] PC: looks like a real PC home screen, online gambling on it, every game in the game playable on it (unlike the consoles)
+- [ ] Your own vehicle: the map says it is somewhere it is not; taking it can leave a second one behind; mark the LAST USED vehicle; a marker floating over it, same as the taxi
 - [ ] Fruit machines: a button to put in any amount at once instead of note by note

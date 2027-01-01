@@ -91,8 +91,11 @@ static func pin(ci: CanvasItem, c: Vector2, r: float, fill := Color.BLACK, dot :
 	var p := PackedVector2Array()
 	for i in 21: var a := PI * .82 + (TAU - PI * .64) * i / 20.0; p.append(c + Vector2(cos(a), sin(a)) * r + Vector2(0, -r * .9))
 	p.append(c + Vector2(0, r * .75)); var o := p.duplicate(); o.append(o[0]); ci.draw_polyline(o, Color.WHITE, r * .34, true); ci.draw_colored_polygon(p, fill); ci.draw_circle(c + Vector2(0, -r * .9), r * .52, dot); ci.draw_circle(c + Vector2(0, -r * .9), r * .24, fill)
-static func ride(ci: CanvasItem, kind: String, c: Vector2, r: float) -> void: ## something of yours, left where you left it
-	ci.draw_circle(c, r * 1.2, Color.BLACK, true, -1, true); ci.draw_circle(c, r, Color("35c48f"), true, -1, true); var u := r * .1; var k := Color.BLACK
+static func ride(ci: CanvasItem, kind: String, c: Vector2, r: float, last := false) -> void: ## something of yours, left where you left it. The one you used last has a white ring
+	if last: ci.draw_circle(c, r * 1.42, Color.WHITE, true, -1, true)
+	ci.draw_circle(c, r * 1.2, Color.BLACK, true, -1, true); ci.draw_circle(c, r, UI.ACID if kind == "taxi" else Color("35c48f"), true, -1, true); glyph(ci, "bike" if kind == "bike" else "car", c, r, Color.BLACK)
+static func glyph(ci: CanvasItem, kind: String, c: Vector2, r: float, k: Color) -> void:
+	var u := r * .1
 	if kind == "car": icon(ci, "car", c, r, k, k, false); return
 	for s: float in [-1.0, 1.0]: ci.draw_arc(c + Vector2(s * 3.6, 1.8) * u, 2.5 * u, 0, TAU, 14, k, maxf(1.2, u * 1.1), true)
 	ci.draw_polyline(PackedVector2Array([c + Vector2(-3.6, 1.8) * u, c + Vector2(-1.6, -2.2) * u, c + Vector2(2.2, -2.2) * u, c + Vector2(-.2, 1.8) * u, c + Vector2(-3.6, 1.8) * u]), k, maxf(1.2, u * 1.1), true); ci.draw_polyline(PackedVector2Array([c + Vector2(3.6, 1.8) * u, c + Vector2(1.9, -4.0) * u, c + Vector2(3.6, -4.4) * u]), k, maxf(1.2, u * 1.1), true)
