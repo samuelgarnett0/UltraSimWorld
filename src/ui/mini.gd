@@ -12,6 +12,7 @@ var items := []; var next := 0.0; var pos := 0.0; var dir := 1.0; var zone := .5
 static func play(k: String, op := {}) -> float:
 	if not UI.auto.is_empty():
 		var a = UI.auto.pop_front(); await UI.get_tree().process_frame; return a if a is float else .8
+	if Job.J.has(k): return await Job.shift(k, op)
 	var m := Mini.new(); m.kind = k; m.o = op; UI._open(m); m.start(); Au.play("open"); var r: float = await m.done; UI._close(m); return r
 
 func start() -> void:

@@ -169,5 +169,5 @@
 - [x] The mall: people, stalls, lit shopfronts, things to look at; every shop stocked along its walls
 - [x] Scratch cards (four kinds, rubbed off with a finger) and the lotto (Wednesdays and Saturdays) in newsagents, corner shops, supermarkets, petrol stations and the mall
 - [x] Sounds: fruit machines each with their own, cards, chips, dice, and every other sound looked at
-- [ ] Every job with its own mini game
+- [x] Every job with its own mini game: 39 of them, across the careers, kitchen-table work, odd shifts, businesses and repairs
 - [ ] Two cottages out in the county sit off level with the ground (12 Dorchester Road, 20 Spring Lane)

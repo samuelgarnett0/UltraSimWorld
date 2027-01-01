@@ -763,7 +763,7 @@ func t_newbits() -> void: ## the empty flat, phones, bikes, small ads, people an
 	for k in ["phones", "cycles", "news", "vape", "chippy", "cafe", "kebab", "offie", "pub", "costless"]:
 		await w.go_in(k, w.town.places[k], 0, -1, false, false); await get_tree().process_frame; ok(w.inside.pts.size() >= 2, "inside " + k); var fed: float = G.s.needs.hunger
 		if k == "phones": await act("phoneshop", null, [1, -1]); ok(int(G.s.phone) == 1, "bought a phone")
-		elif k == "cycles": await act("bikeshop", null, [0]); ok(G.s.ride.get("k", "") == "bike", "bought a bike", G.s.ride)
+		elif k == "cycles": await act("bikeshop", null, [0]); ok(G.s.ride.get("k", "") == "bike", "bought a bike", G.s.ride); G.s.inv.bikelock = 1
 		elif k == "news": await act("paper", null, [0, -1]); ok(G.s.ads_paper.l.size() > 2, "paper has ads")
 		if k not in ["phones", "cycles"]: G.s.needs.hunger = 10.0; await act("shop:" + k, null, [0, 1, 2, -1]); ok(k in ["vape", "costless"] or G.s.needs.hunger > 11.0, "ate at " + k, G.s.needs.hunger)
 	w.acts.trade.basket = {}; await w.go_out(); w.rides.refresh(); w.place(w.rides.global_position + Vector3(.8, .2, 0)); w._context(); ok(w.ctx_acts.any(func(c): return c[1] == "geton"), "button to get on", w.ctx_acts.map(func(c): return c[1]))
@@ -2750,7 +2750,7 @@ func t_careers() -> void: # every job: places, rungs, shifts, interviews, sides,
 		var c: Dictionary = DB.CAREERS[k]; var q: Dictionary = Career.J.get(k, {}); ok(not q.is_empty() and w.town.places.has(c.place), "careers: a place for " + k); if q.is_empty(): continue
 		ok(q.do.size() == c.ranks.size() and q.ev.size() >= 3 and q.ask.size() >= 2 and q.spec.size() == 2 and q.spec.all(func(s): return Career.KIND.has(s[2])), "careers: all there for " + k, [q.do.size(), c.ranks.size()])
 		for e in q.ev: ok(e.size() == 4 and range(1, 4).all(func(i): return e[i].size() >= 3), "careers: trouble in " + k, e[0])
-		for e in q.do: ok(Mini.HINT.has(e[0]) and (e.size() < 4 or e[3] == "" or DB.QUIZ.has(e[3])) and (e[0] != "quiz" or e.size() > 3), "careers: the work in " + k, e)
+		for e in q.do: ok(Job.J.has(e[0]), "careers: the work in " + k, e)
 		for e in q.ask: ok(e.slice(1).any(func(x): return x[1] == 2), "careers: a right answer in " + k)
 		G.s.job = {id = k, rank = 0, perf = 40.0, worked = -1, missed = 0}; ok(not Outfit.has_uniform() or Outfit.find("jacket", Outfit.WORK[k][0]) > 0, "careers: the uniform for " + k); G.s.needs.energy = 100.0; G.s.day = 3; G.s.min = (float(c.start) + .02) * 60.0
 		ok(Hours.open(c.place), "careers: open when the shift starts, " + k); await w.go_in(c.place, w.town.places[c.place]); ok(w.inside != null and w.inside.pts.any(func(p): return p.act == "work:" + k), "careers: somewhere to clock on, " + k)
@@ -3523,3 +3523,27 @@ func t_sounds() -> void: ## every sound there is, every machine its own, feet th
 	var b2 := Town.esp(0.0); w.player.global_position = Vector3(b2 + 30.0, -1.2, 0); Au._foot_t = -9.0; print("LOG sea ", Town.seaward(w.player.global_position), " ", Au.foot(w))
 	var t0 := Time.get_ticks_msec(); for k in Au.DURING: Au.during(k, .1)
 	await get_tree().create_timer(.3).timeout; ok(Time.get_ticks_msec() - t0 < 1500, "the noises of passing time don't hold anything up", Time.get_ticks_msec() - t0)
+
+func t_shift() -> void: ## a job the way the game opens it: over the world, and back again
+	w.start(false); await wait(.3)
+	for k: String in ["till", "scrub", "klass", "eyes", "routes", "spotter"]:
+		UI.auto.clear(); var res := [-1.0]; (func() -> void: res[0] = await Mini.play(k, {title = "Test", who = "gym" if k == "scrub" else "retail", level = 1, slack = Job.knack("retail")})).call(); await wait(.3)
+		var l := UI.menus.get_children().filter(func(n): return n is Job and not n.gone); ok(l.size() == 1, "opens: " + k); if l.is_empty(): continue
+		var b: Job = l[0]; var was := b.left_; await wait(.3); ok(b.left_ == was, "the clock waits for a finger", k)
+		for i in 6000:
+			if res[0] >= 0.0: break
+			if not b.ended and not b.gone: b.bot(.033); b._process(.033)
+			if i % 8 == 0 or b.ended: await get_tree().process_frame
+			if i == 200: b.size = Vector2(1000, 860); b._fit() # unfolds the phone in the middle of it
+		ok(res[0] >= 0.0, "ends: " + k, res[0]); await wait(.2); ok(UI.depth == 0, "and back in the world", k)
+func t_jobs() -> void: ## every job has its own game, and somebody who knows how can do it well. KINDS=a+b for just those
+	var ks: Array = Array(OS.get_environment("KINDS").split("+")) if OS.has_environment("KINDS") else Job.J.keys(); var pt := OS.get_environment("PART").split("/"); var i := -1; UI.auto = [0]
+	for k: String in ks:
+		i += 1; if pt.size() == 2 and i % int(pt[1]) != int(pt[0]): continue
+		for lv in ([0, 4] if not OS.has_environment("LV") else [int(OS.get_environment("LV"))]):
+			var b := Job.make_(k); b.kind = k; b.o = {level = lv}; UI._open(b); b.setup(); b.R.seed = 11 + lv; var res := [-1.0]; b.over.connect(func(r: float): res[0] = r); var n := 0; var t0 := Time.get_ticks_msec()
+			while res[0] < 0.0 and n < 4200 and Time.get_ticks_msec() - t0 < 14000:
+				n += 1; if not b.ended: b.bot(.033); b._process(.033)
+				if n % 10 == 0 or b.ended: await get_tree().process_frame
+			ok(res[0] > .6, "%s can be done well, level %d" % [k, lv], "%.2f after %.0f of %.0f s, %d ms" % [res[0], b.limit - b.left_, b.limit, Time.get_ticks_msec() - t0]); b.gone = true; UI._close(b); await wait(.05)
+	UI.auto.clear()

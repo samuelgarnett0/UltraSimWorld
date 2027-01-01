@@ -105,6 +105,6 @@ static func mend() -> void:
 		if c == 1 and G.pay(fee): l.remove_at(i); home(q[0]); UI.toast("Mended. It's boxed up, ready to place.", UI.TEAL)
 		elif c == 2: G.earn(snappedf(DB.FURN[q[0]][1] * .06 + 2, 1)); l.remove_at(i)
 		elif c == 0:
-			var sc := await Mini.play("fix" if Mini.HINT.has("fix") else "pick", {zone = .20 + G.lvl("repair") * .003 + Perk.p("re_hands", .05)}); var ok: bool = randf() < .30 + Perk.p("re_hands", .1) + sc * .5 + (G.lvl("repair") - float(q[2])) * .03 + (.12 if G.s.inv.has("toolbox") else 0.0); await UI.pass_time("Screwdriver, torch, one screw left over", q[1] * 60.0 * Perk.w("re_time", .75), {energy = -6.0}); G.add_xp("repair", 70 + float(q[2]) * 6.0)
+			var sc := await Mini.play("mend", {title = DB.FURN[q[0]][0], who = "", level = clampi(int(float(q[2]) / 8.0), 0, 4), slack = Job.knack("repair") + Perk.p("re_hands", .05)}); var ok: bool = randf() < .30 + Perk.p("re_hands", .1) + sc * .5 + (G.lvl("repair") - float(q[2])) * .03 + (.12 if G.s.inv.has("toolbox") else 0.0); await UI.pass_time("Screwdriver, torch, one screw left over", q[1] * 60.0 * Perk.w("re_time", .75), {energy = -6.0}); G.add_xp("repair", 70 + float(q[2]) * 6.0)
 			if ok: l.remove_at(i); home(q[0]); UI.toast("It works. You did that.", UI.TEAL); Au.play("good")
 			else: UI.toast(["Not yet. You know what's wrong with it now, though.", "It hums. It didn't hum before.", "One step forward."].pick_random(), UI.CORAL); q[2] = maxf(1.0, float(q[2]) - 2.0)

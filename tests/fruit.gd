@@ -4,7 +4,7 @@ func _ready() -> void:
 	for i in 3: await get_tree().process_frame
 	G.s.cash = 1240.0; G.s.dirty = 300.0; var i := 0
 	for k in OS.get_environment("KEY").split(","):
-		RenderingServer.render_loop_enabled = false; var f = await call("table" if k.begins_with("@") else ("booth" if k.begins_with("+") else "one"), k); RenderingServer.render_loop_enabled = true; for j in 2: await get_tree().process_frame
+		RenderingServer.render_loop_enabled = false; var f = await call("table" if k.begins_with("@") else ("booth" if k.begins_with("+") else ("job" if k.begins_with("=") else "one")), k); RenderingServer.render_loop_enabled = true; for j in 2: await get_tree().process_frame
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_jpg("res://shots/slot%s_%d.jpg" % [OS.get_environment("SUF"), i], .92); print("LOG ", k); UI._close(f); i += 1
 	get_tree().quit()
 ## KEY=@blackjack:play  : the tables. States: bet, play, spin, end
@@ -101,3 +101,14 @@ func _new(f: Reels, st: String) -> void:
 		"pots": f.mode = "pots"; f.pk = {open = {0: 0, 3: 1, 5: 3, 6: 3, 10: 0}, i = 3, seq = range(8), tap = -1}
 	if f.id == "barry" and st == "fill": f.fs = {left = 5, all = 10, mult = 1, on = true}; f._show([{s = "coffin", n = 3, x = 8.0, at = [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2], [3, 0], [3, 1], [3, 2]], line = -1}], 1.0, 90.0)
 	for i in 14: await get_tree().process_frame
+
+## KEY==till:3.5[:level[:who]]  : a job, that many seconds into a shift with the pretend hands at work
+func job(k: String) -> Job:
+	var q := k.substr(1).split(":"); var f := Job.make_(q[0]); f.kind = q[0]; f.o = {level = int(q[2]) if q.size() > 2 else 0}; if q.size() > 3: f.o.who = q[3]
+	UI._open(f); f.R.seed = 4; f.setup(); var z := float(q[1]) if q.size() > 1 else 3.0; var n := 0
+	while z > 0.0:
+		f._process(.033); z -= .033; n += 1
+		if n % 14 == 0 and z > .7 and not OS.has_environment("IDLE"): f.bot(.033)
+		if OS.has_environment("IDLE"): f.ready_ = true
+		if n % 6 == 0: await get_tree().process_frame
+	return f

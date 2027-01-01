@@ -212,7 +212,7 @@ func shiftend() -> void: ## the last hour of the first shift, three ways to play
 	var c: Dictionary = DB.CAREERS.retail; var j: Dictionary = G.s.job; var rate: float = c.ranks[j.rank][1]; var pay := rate * 8.0; var log := []
 	Outfit.put("work"); await w.go_in("costless", w.town.places.costless)
 	match i:
-		0: var sc := await Mini.play("scan", {n = 5, title = "Produce"}); pay = rate * 9.0 + 4.0 * sc; j.perf = clampf(j.perf + 8.0 + sc * 12.0, 0, 100); G.add_xp("retail", 40 + 60 * sc); await UI.pass_time("Stacking the last of the apples", 45, {energy = -4.0}); log.append(["Produce aisle", "%d%% tidy" % int(sc * 100)])
+		0: var sc := await Mini.play("shelf", {title = "The produce aisle", slack = .2}); pay = rate * 9.0 + 4.0 * sc; j.perf = clampf(j.perf + 8.0 + sc * 12.0, 0, 100); G.add_xp("retail", 40 + 60 * sc); await UI.pass_time("Stacking the last of the apples", 45, {energy = -4.0}); log.append(["Produce aisle", "%d%% tidy" % int(sc * 100)])
 		1: await UI.pass_time("Clocking out", 5)
 		2:
 			var sc := await Mini.play("pick", {title = "Look natural"}); G.add_xp("stealth", 30 + 40 * sc); await UI.pass_time("Clocking out, slowly", 10)
@@ -351,10 +351,10 @@ func telly() -> void:
 	var free := Folk.perk("builder"); var i := await UI.menu("Broken telly", [{t = "MEND IT YOURSELF", sub = "Fiddly. You'll want Repair level 4", right = "LV 4", off = G.lvl("repair") < 4}, {t = "TAKE IT APART AND LEARN", sub = "Teaches you Repair. Once a day", off = G.s.flags.get("tinker", -1) == int(G.s.day)}, {t = "RING A HANDYMAN", sub = "A mate's doing it for nothing" if free else "Costs more than the telly did", right = "FREE" if free else "£65"}, {t = "WATCH IT ANYWAY", sub = "It's a black screen. There's a face in it. It's yours."}], {hue = UI.NAVY.lightened(.2), w = .6, sub = "Twenty-four inches, bought for £15, dead by Tuesday"})
 	match i:
 		0:
-			var sc := await Mini.play("pick", {rounds = 3, title = "Solder the board"}); G.add_xp("repair", 60 + 80 * sc); await UI.pass_time("Mending the telly", 60, {fun = -1.0})
+			var sc := await Mini.play("mend", {title = "The telly", who = "telly", level = 1, slack = Job.knack("repair")}); G.add_xp("repair", 60 + 80 * sc); await UI.pass_time("Mending the telly", 60, {fun = -1.0})
 			if sc > .4: await _telly_on()
 			else: UI.toast("It hummed, then it stopped humming. Try again.")
-		1: var sc := await Mini.play("pick", {rounds = 3, title = "Which screw goes where"}); G.s.flags.tinker = int(G.s.day); G.add_xp("repair", 120 + 160 * sc); await UI.pass_time("Learning how a telly works", 60, {fun = 1.0})
+		1: var sc := await Mini.play("mend", {title = "Which screw goes where", who = "telly", slack = .4}); G.s.flags.tinker = int(G.s.day); G.add_xp("repair", 120 + 160 * sc); await UI.pass_time("Learning how a telly works", 60, {fun = 1.0})
 		2: if free or G.pay(65): await UI.pass_time("A man called Keith, and his van", 90); await _telly_on()
 		3: G.s.needs.fun = minf(100, G.s.needs.fun + 2); G.advance(15); UI.toast("Not much on tonight.")
 func _telly_on() -> void: G.s.flags.telly = 1; Au.play("good"); await UI.splash("It works", "Four channels and a slight hum", UI.TEAL, 1.8); await w.rebuild_home()
@@ -621,7 +621,9 @@ func broken() -> void: ## standing over what's left of the bike
 		if not "wheels" in G.s.goals: G.s.track = "wheels"
 		UI.pad.peek("goal", 12.0); return
 	var cost: float = {bike = 22.0, bike2 = 38.0, scoot = 55.0}.get(k, 25.0); var i := await UI.menu("Bike trouble", [{t = "FIX IT HERE", sub = "Repair level 8, and a fair bit of swearing", off = G.lvl("repair") < 8}, {t = "RING THE BIKE SHOP", sub = "They'll come out to you and mend it", right = G.gbp(cost), off = not G.can_pay(cost)}], {hue = UI.TEAL, sub = "Flat tyre and a slipped chain" if k != "scoot" else "The battery's cooked"})
-	if i == 0: await UI.pass_time("On your knees with a spanner", 40, {hygiene = -14.0}); G.add_xp("repair", 90)
+	if i == 0:
+		if k != "scoot" and await Mini.play("chain", {slack = Job.knack("repair")}) < .4: UI.toast("It's off again before you've stood up. Have another go.", UI.CORAL); await UI.pass_time("Swearing at a chain", 15, {hygiene = -6.0}); return
+		await UI.pass_time("On your knees with a spanner", 40, {hygiene = -14.0}); G.add_xp("repair", 90)
 	elif i == 1 and G.pay(cost): await UI.pass_time("Waiting for the van", 50)
 	else: return
 	r.erase("broke"); r.m = w.rides.lasts() * (.55 if i == 0 else 0.0); r.st = 0; w.rides.refresh(); UI.toast("Rides like it used to.", UI.TEAL)
@@ -694,7 +696,7 @@ func biz(k: String) -> void:
 			3: if G.pay(up): b.upg += 1; G.add_xp("business", 60)
 			4:
 				if G.s.flags.get("biz_day", -1) == G.s.day: UI.toast("You've already grafted today."); continue
-				G.s.flags.biz_day = G.s.day; var sc := await Mini.play("fry" if k in ["van", "kebab", "cafe"] else "scan", {title = d.name}); await UI.pass_time("Minding the shop", 240, {energy = -6.0, social = 3.0}); G.earn(snappedf(d.base * (.25 + sc * .4), .01)); G.add_xp("business", 70 + sc * 80); G.add_xp("charisma", 20)
+				G.s.flags.biz_day = G.s.day; var sc := await Mini.play(({van = "fryer", kebab = "fryer", cafe = "coffee", launderette = "sorting", barber = "haircut", vape = "till", club = "pour", hotel = "filing"} as Dictionary).get(k, "till"), {title = d.name, who = ({launderette = "wash"} as Dictionary).get(k, k), level = mini(4, int(b.upg)), slack = Job.knack("business")}); await UI.pass_time("Minding the shop", 240, {energy = -6.0, social = 3.0}); G.earn(snappedf(d.base * (.25 + sc * .4), .01)); G.add_xp("business", 70 + sc * 80); G.add_xp("charisma", 20)
 			5: b.launder = not b.launder
 			6: if await UI.yes("Sell " + d.name + "?", "You'll get %s." % G.gbp(d.price * (.75 + b.upg * .12)), "SELL", "KEEP IT"): G.earn(d.price * (.75 + b.upg * .12), false, true); G.s.biz.erase(k); return
 func bank() -> void:

@@ -221,5 +221,5 @@ static func record() -> void:
 	elif i == 1: await UI.report("Your life so far", r, UI.TEAL)
 static func freelance() -> void:
 	if G.s.flags.get("free_day", -1) == G.s.day: await UI.note("No more tickets", "You've cleared the queue. New gigs tomorrow."); return
-	var sc := await Mini.play("memory", {title = "Freelance"}); G.s.flags.free_day = G.s.day; await UI.pass_time("Fixing somebody's website", 150.0 - Perk.p("te_fast", 60.0), {energy = -5.0, fun = -3.0}); G.earn(snappedf((40 + G.lvl("tech") * 3.2) * (.4 + sc * .7) * (1.2 if Bills.grade() > 1 else 1.0) * Perk.w("te_clean", 1.15), .01), false, true); G.add_xp("tech", 90 + sc * 90)
+	var sc := await Mini.play("debug", {title = "Freelance", level = mini(4, int(G.lvl("tech") / 18.0)), slack = Job.knack("tech")}); G.s.flags.free_day = G.s.day; await UI.pass_time("Fixing somebody's website", 150.0 - Perk.p("te_fast", 60.0), {energy = -5.0, fun = -3.0}); G.earn(snappedf((40 + G.lvl("tech") * 3.2) * (.4 + sc * .7) * (1.2 if Bills.grade() > 1 else 1.0) * Perk.w("te_clean", 1.15), .01), false, true); G.add_xp("tech", 90 + sc * 90)
 static func settings(w: World) -> bool: return await Prefs.run(w)
