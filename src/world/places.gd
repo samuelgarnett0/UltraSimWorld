@@ -9,6 +9,7 @@ func lay(b: Backs) -> void: ## before the yards are filled in, so they keep clea
 	B = b; T = b.T; B.r.seed = 7171; railway(T.lots[Vector2i(2, 1)]); dealer(T.lots[Vector2i(0, 1)]); diy(T.lots[Vector2i(1, 2)]); fuel(T.lots[Vector2i(1, 2)]); hospital(T.lots[Vector2i(0, 3)]); college(T.lots[Vector2i(2, 2)]); way_in(Town.MOUTHS[6], Vector3.BACK, 18.6, "P")
 func finish() -> void: B.r.seed = 8118; walls(); stops()
 func u(nm: String, p: Vector3, f := Vector3.FORWARD, sz := Vector3.ZERO, shade := 0.0) -> void: ## put it, make it solid, give it a soft shadow
+	if nm == "s:tub" and T.doorway(p, .3): p += Vector3(f.z, 0, -f.x) * 2.0 # beside the door, not in it
 	B.put(nm, p, f)
 	if sz != Vector3.ZERO: B.solid(p, sz, f)
 	if shade > 0.0: B.soft(p, shade)

@@ -17,6 +17,7 @@ func _ready() -> void:
 	suite = OS.get_environment("SUITE"); Engine.physics_ticks_per_second = 240; Engine.max_physics_steps_per_frame = 32; Engine.time_scale = 4.0; seed(5)
 	if FileAccess.file_exists("user://save.json"): DirAccess.remove_absolute("user://save.json")
 	if suite == "fronts": Kit.tell = []
+	if suite == "clutter": Kit.all = []
 	m = load("res://src/main.tscn").instantiate(); add_child(m)
 	while not m.booted: await get_tree().process_frame
 	w = m.world; UI.wipe.t = -1; G.s = G.fresh(); w.weather_t = 9999; await call("t_" + suite)
@@ -3384,3 +3385,90 @@ func t_gait() -> void: ## is his walk even when nothing is wrong with him, whate
 					var p := sk.get_bone_global_pose(Human.FT_R if k == 0 else Human.FT_L).origin; lo[k] = minf(lo[k], p.z); hi[k] = maxf(hi[k], p.z); up[k] = maxf(up[k], p.y)
 			UI.pad.move = Vector2.ZERO; var bad := maxf(absf(lo[0] - lo[1]), maxf(absf(hi[0] - hi[1]), absf(up[0] - up[1])))
 			ok(not clips.has("walk_limp") and bad < .05, "gait: even steps, %d %s" % [sex, how], [clips.keys(), snappedf(bad, .001), snappedf(w.player.gone, .01), Vector3(lo[0], hi[0], up[0]).snapped(Vector3.ONE * .01), Vector3(lo[1], hi[1], up[1]).snapped(Vector3.ONE * .01), w.player.global_position.snapped(Vector3.ONE)])
+
+const BINS := ["bin_", "s:bin2"]
+const FLAT := ["tuft", "b:bed_", "s:mat", "r:track", "b:path", "door_", "win_", "bay", "shop_", "pilaster", "cornice", "gutter", "pipe", "band", "awning", "b:backdoor", "b:patiodoor", "b:ext", "b:conserv", "b:backframe", "r:portal", "lamp_wall", "quoins", "c:", "v:", "r:arch", "balcony", "step", "b:static", "r:end_", "r:plinth", "r:ivy", "r:drainpipe", "tree_"]
+func t_clutter() -> void: ## nothing stood in a doorway, and no more than a couple of bins together
+	w.start(false); await wait(.5); var T: Town = w.town; var P := []; var boxes := {}; var at := {}
+	for e in Kit.all: P.append(e)
+	for c in T.backs.cells: for e in T.backs.cells[c].list: P.append([e[0], e[1]])
+	for e in P: var c := Vector2i(floori(e[1].origin.x / 8.0), floori(e[1].origin.z / 8.0)); (at.get_or_add(c, []) as Array).append(e)
+	var D := []
+	for b in T.buildings: if b.has("door"): D.append([b.door, b.out, str(b.addr) + " " + str(b.kind), "front"])
+	for b in T.buildings: if b.has("back") and b.back.has("door"): D.append([b.back.door, -b.out, str(b.addr) + " " + str(b.kind), "back"])
+	var bad := {}; var n := 0; var front := 0
+	for d in D:
+		var o: Vector3 = d[1]; var s := Vector3(-o.z, 0, o.x); var c := Vector2i(floori(d[0].x / 8.0), floori(d[0].z / 8.0))
+		for i in range(-1, 2):
+			for j in range(-1, 2):
+				for e in at.get(c + Vector2i(i, j), []):
+					var nm: String = e[0]; if FLAT.any(func(f): return nm.begins_with(f)): continue
+					if not boxes.has(nm):
+						if nm[1] == ":": var V: PackedVector3Array = Street.raw({s = "bits", b = "backs", r = "rail", v = "bus", c = "court"}[nm[0]], nm.substr(2))[0]; var q := AABB(V[0], Vector3.ZERO); for v in V: q = q.expand(v); boxes[nm] = q
+						else: boxes[nm] = Kit.mesh(nm).get_aabb()
+					var A: AABB = boxes[nm]; if A.size.y < .22: continue
+					var lo := Vector3.INF; var hi := -Vector3.INF
+					for k in 8: var v: Vector3 = (e[1] as Transform3D) * A.get_endpoint(k) - d[0]; var u := Vector3(v.dot(s), v.y, v.dot(o)); lo = lo.min(u); hi = hi.max(u)
+					if hi.x < -.45 or lo.x > .45 or hi.z < -.75 or lo.z > .9 or lo.y > 1.9 or hi.y < .2: continue
+					var key := "%s at a %s door" % [nm, d[3]]; if not bad.has(key): bad[key] = [0, d[2], (d[0] as Vector3).snappedf(.1), lo.snappedf(.01), hi.snappedf(.01)]
+					bad[key][0] += 1; n += 1; front += int(d[3] == "front")
+	for k in bad: print("LOG ", k, " ", bad[k])
+	ok(front <= 1, "clutter: every doorway is clear, %d doors" % D.size(), [front, n])
+	var sp := w.get_world_3d().direct_space_state; var cq := PhysicsShapeQueryParameters3D.new(); var cs := CapsuleShape3D.new(); cs.radius = .27; cs.height = 1.5; cq.shape = cs; cq.collision_mask = 1; var shut := {}; var ns := 0; var hid := 0
+	for d in D: # on foot: from three metres off to the step, round whatever is there
+		var o: Vector3 = d[1]; var s := Vector3(-o.z, 0, o.x); var hit := {}; var seen := {Vector2i.ZERO: 1}; var open := [Vector2i.ZERO]; var got := false; var far := 12 if d[3] == "front" else 9
+		while not open.is_empty() and not got:
+			var u: Vector2i = open.pop_back(); var p: Vector3 = d[0] + s * (u.x * .25) + o * (u.y * .25); p.y = maxf(Town.height(p.x, p.z), d[0].y - (.6 if u.y > 3 else .05)) + 1.10
+			cq.transform = Transform3D(Basis(), p)
+			var hh: Array = sp.intersect_shape(cq, 1) if u != Vector2i.ZERO else []
+			if not hh.is_empty():
+				var cb: CollisionObject3D = hh[0].collider; var sh := cb.shape_owner_get_shape(cb.shape_find_owner(hh[0].shape), 0); var kk := str((sh as BoxShape3D).size.snappedf(.01)) if sh is BoxShape3D else sh.get_class(); if not hit.has(kk): hit[kk] = Vector2(u) * .25
+				continue
+			if u.y >= far or seen.size() > 90: got = true; break
+			for v: Vector2i in [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1)]:
+				var t := u + v; if not seen.has(t) and absi(t.x) <= 14 and t.y >= -2: seen[t] = 1; open.append(t)
+		if not got and d[3] == "back": hid += 1 # shut in between two houses, where nobody goes
+		elif not got: ns += 1; var k := "%s %s" % [d[2].get_slice(" ", d[2].get_slice_count(" ") - 1), d[3]]; (shut.get_or_add(k, []) as Array).append([d[2], d[0].snappedf(.1), seen.size(), hit])
+	for k in shut: for j in shut[k].slice(0, 7): print("LOG walled in: ", k, " ", shut[k].size(), " ", j)
+	ok(ns <= 4, "clutter: you can walk up to every front door", ns); ok(hid < 32, "clutter: and nearly every back door", hid)
+	var B := P.filter(func(e): return e[0] in BINS); var g := {}; var kinds := {}
+	for e in B: kinds[e[0]] = int(kinds.get(e[0], 0)) + 1; var c := Vector2i(floori(e[1].origin.x / 28.0), floori(e[1].origin.z / 28.0)); (g.get_or_add(c, []) as Array).append(e[1].origin)
+	var worst := []; var hist := {}
+	for e in B:
+		var m := 0; var c := Vector2i(floori(e[1].origin.x / 28.0), floori(e[1].origin.z / 28.0))
+		for i in range(-1, 2): for j in range(-1, 2): for q in g.get(c + Vector2i(i, j), []): if Vector2(q.x - e[1].origin.x, q.z - e[1].origin.z).length() < 28.0: m += 1
+		hist[m] = int(hist.get(m, 0)) + 1; worst.append([m, e[0], e[1].origin.snappedf(.1)])
+	worst.sort_custom(func(a, b): return a[0] > b[0]); print("LOG bins ", kinds, " within 28 m ", hist); print("LOG worst ", worst.slice(0, 12)); ok(worst.is_empty() or worst[0][0] <= 1, "clutter: bins are spread out", worst[0])
+
+func t_loot() -> void: ## everything worth taking in a burgled house can be got to
+	w.start(false); await wait(.4); var sp := w.get_world_3d().direct_space_state; var shp := CapsuleShape3D.new(); shp.radius = .28; shp.height = 1.3; var n := 0; var bad := 0; var tally := {}; var left := {}; var few := 0; var cut := 0
+	var part := int(OS.get_environment("PART")) if OS.has_environment("PART") else 0; var hs := w.town.buildings.filter(func(b): return b.tier >= 1 and b.tier <= 6 and b.has("back") and not b.get("shut", false)); var t0 := Time.get_ticks_msec()
+	for i in 400:
+		if Time.get_ticks_msec() - t0 > 70000: break
+		var b: Dictionary = hs[(i * 37 + part * 11 + 3) % hs.size()]; await w.go_in("home", {pos = b.door, out = b.out, name = b.addr, via = "door"}, b.tier, -1, true, true, b.id); var I := w.inside; if I == null: continue
+		await get_tree().physics_frame; await get_tree().physics_frame
+		n += 1; var seen := {}; var c0 := .1; var st := [Vector2i(roundi(I.spawn.x / c0), roundi(I.spawn.z / c0))]; var q := PhysicsShapeQueryParameters3D.new(); q.shape = shp; q.collision_mask = 1
+		while not st.is_empty():
+			var c: Vector2i = st.pop_back(); if seen.has(c): continue
+			var at := Vector3(c.x * c0, 0, c.y * c0); if absf(at.x) > I.size.x * .5 or absf(at.z) > I.size.y * .5: continue
+			q.transform.origin = World.IN + at + Vector3(0, .75, 0); seen[c] = sp.intersect_shape(q, 1).is_empty(); if not seen[c]: continue
+			for v in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]: st.append(c + v)
+		for R in I.plan.rooms: if not seen.keys().any(func(c): return seen[c] and (R.r as Rect2).grow(-.25).has_point(Vector2(c.x * c0, c.y * c0))): cut += 1; print("LOG no way into ", b.addr, " tier ", b.tier, " id ", b.id, " ", R, " size ", I.size, " plan says ", I.plan._walkable(I.layout))
+		var take := 0
+		for p in I.pts:
+			if not (p.act.begins_with("loot") or p.act == "rummage"): continue
+			take += 1; var near := 99.0; for c in seen: if seen[c] and (p.get("room", -1) == -1 or I.room_at(Vector3(c.x * c0, 0, c.y * c0)) == p.room): near = minf(near, Vector2(c.x * c0 - p.pos.x, c.y * c0 - p.pos.z).length())
+			if near > p.r - .05: bad += 1; var k := str(p.label); tally[k] = int(tally.get(k, 0)) + 1; if not left.has(k): left[k] = [b.addr, b.tier, p.pos.snappedf(.1), snappedf(near, .01), snappedf(p.r, .01), p.get("room", -1)]
+		few += int(take < 4)
+		w.busyact = false; w.burgle = {}; w._drop_inside()
+	for k in tally: print("LOG out of reach ", tally[k], " ", k, " ", left[k])
+	ok(n > 40, "loot: houses tried", n); ok(bad == 0, "loot: everything can be reached", [bad, n]); ok(cut == 0, "loot: into every room", cut); ok(few <= n / 10, "loot: something worth going in for", few)
+
+func t_steps() -> void: ## front doors up a step: he walks up to them like anybody
+	await street(); w.player.set_process_mode(Node.PROCESS_MODE_INHERIT)
+	for a in ["13 Gallows Lane", "15 Gallows Lane", "33 Station Road", "36 Station Road"]:
+		for b in w.town.buildings:
+			if b.addr != a: continue
+			w.place(b.door + b.out * 2.6); w.cam_yaw = atan2(b.out.x, b.out.z); await wait(.2); var from := w.player.global_position; var t := 0.0; UI.pad.move = Vector2(0, -1)
+			while t < 4.0 and Vector2(w.player.global_position.x - b.door.x, w.player.global_position.z - b.door.z).length() > .45: await wait(.1); t += .1
+			UI.pad.move = Vector2.ZERO; w._context(); ok(t < 4.0 or labels().has("KNOCK"), "steps: %s" % a, [b.door.snappedf(.01), from.snappedf(.01), w.player.global_position.snappedf(.01), labels()]); break

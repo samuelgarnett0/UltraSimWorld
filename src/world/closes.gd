@@ -87,7 +87,8 @@ static func lay(B: Backs, bk: Vector2i, R: Rect2) -> void:
 	# somebody lives here
 	for k: float in [-1.0, 1.0]: var p := c + s * k * (BULB - 1.3) + o * 1.5; B.parks.append([p, Vector3(0, 0, 1)])
 	T._lamp(c - o * (BULB + .75) + s * 2.6, o); T._lamp(el.lerp(c - (c - el).normalized() * BULB, .5) + s * (LANE + 1.0), Vector3.LEFT)
-	var tp := c - o * (BULB + .9) - s * 3.4; B.put("s:tub", tp); B.put("b:football", c + s * 2.0); B.spots.append([c - o * (BULB - .6) - s * 1.2, o, "talk"]); B.spots.append([c - o * (BULB - 1.7) - s * 1.2, -o, "talk"])
+	var tp := c - o * (BULB + .9) - s * 3.4; if not T.doorway(tp, .6): B.put("s:tub", tp)
+	B.put("b:football", c + s * 2.0); B.spots.append([c - o * (BULB - .6) - s * 1.2, o, "talk"]); B.spots.append([c - o * (BULB - 1.7) - s * 1.2, -o, "talk"])
 	sign_dead(T, e - o * 1.2 + s * (LANE + 1.1), o, h.n)
 	lanes.append({n = h.n, r = Rect2(minf(e.x - 4.5, c.x - off - 1.0), minf(e.z - o.z * 3.0, c.z - off - 1), maxf(e.x + 4.5, c.x + off + 1) - minf(e.x - 4.5, c.x - off - 1.0), absf(e.z - o.z * 3.0 - c.z) + off + 1).grow(.01), l = [e + o * Town.HW, elbow_(e, o), c]})
 static func elbow_(e: Vector3, o: Vector3) -> Vector3: ## square to the kerb like the houses either side, wherever that is on the flat plan

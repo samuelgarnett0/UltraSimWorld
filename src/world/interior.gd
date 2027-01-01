@@ -105,6 +105,7 @@ func _pal(c: Array) -> void: var o := []; for q in c: o.append(Color(q)); mat.se
 func _home(tier: int, lay: Array, burg: bool, who: int) -> void:
 	if who == -3: hi = 2.15
 	plan = Plan.home(tier, who, style); size = plan.size; if who == -2: plan.hang = plan.hang.filter(func(q): return not (q[2] as String).begins_with("poster") and q[2] != "clock")
+	if lay.is_empty() and who >= 0: plan.ease()
 	_pal(plan.pal.c); layout = (lay if lay.size() > 0 else plan.lay).duplicate(true); if lay.size() > 0: plan._walkable(layout) # his own things, wherever he has put them
 	var night := G.is_night()
 	for i in plan.rooms.size():
@@ -486,9 +487,20 @@ func nooks(r: RandomNumberGenerator) -> Array:
 ## Surfaces things get left on: height and where
 const TOPS := {trunk = [.60, -.25, 0], sewing = [.76, -.05, -.14], dressing = [.745, .1, -.05], hallt = [.82, .18, 0], jigsaw = [.73, .38, -.1], drawers = [.835, 0, 0], drawers_t = [1.115, 0, 0], sideboard = [.765, .30, 0], coffee_w = [.44, .02, -.06], coffee_g = [.405, .42, .18], coffee_c = [.375, .28, -.02], desk = [.765, .28, -.1], table = [.775, .40, -.24], table_s = [.775, -.16, -.12], island = [.955, .15, -.2], piano = [1.28, -.3, .12], bed1 = [.62, .1, -.5], bed2 = [.66, -.2, -.3], bed3 = [.70, .4, -.3], bed_mat = [.36, .1, -.4], bed_iron = [.62, .2, -.5], bed_four = [.70, .3, -.3], boxes = [.67, .05, .02], record = [.69, .2, -.1], table_l = [.78, .1, .2], fire_t = [1.2, .25, .0], fire_s = [1.33, .1, 0], fire_m = [1.22, .2, 0]}
 const RUMMAGE := {trunk = "SEARCH THE TRUNK", dressing = "SEARCH THE DRESSING TABLE", dresser = "SEARCH THE DRESSER", hallt = "CHECK THE HALL TABLE", coats = "CHECK THE COAT POCKETS", sewing = "SEARCH THE SEWING BOX", drawers = "SEARCH THE DRAWERS", drawers_t = "SEARCH THE DRAWERS", wardrobe = "SEARCH THE WARDROBE", wardrobe_b = "SEARCH THE WARDROBE", lamp_n = "SEARCH THE BEDSIDE", sideboard = "SEARCH THE SIDEBOARD", cabinet_g = "SEARCH THE CABINET", desk = "SEARCH THE DESK", kitchen = "CHECK THE BISCUIT TIN", kitchen_s = "CHECK THE BISCUIT TIN", kitchen_m = "CHECK THE BISCUIT TIN", kitchen2 = "CHECK THE BISCUIT TIN"}
+## How near to it can he stand, without leaving the room it is in? Tables in the way and beds against walls all count
+func _get_at(p: Vector3, room) -> float:
+	var bd := 99.0; var c := .2
+	for z in range(int((p.z + size.y * .5 - 2.2) / c), int((p.z + size.y * .5 + 2.2) / c) + 1):
+		for x in range(int((p.x + size.x * .5 - 2.2) / c), int((p.x + size.x * .5 + 2.2) / c) + 1):
+			var i: int = z * plan.gx + x; if x < 0 or z < 0 or x >= plan.gx or i >= plan.reach.size() or plan.reach[i] != 2: continue
+			var at := Vector3((x + .5) * c - size.x * .5, 0, (z + .5) * c - size.y * .5); var d := Vector2(at.x - p.x, at.z - p.z).length(); if d < bd and room_at(at) == room: bd = d
+	return bd
 func _loot(tier: int) -> void:
+	plan._walkable(layout)
 	var tops := []; var n := 4 + mini(tier, 4)
-	for it in layout: if TOPS.has(it[0]): tops.append(it)
+	for it in layout:
+		if not TOPS.has(it[0]): continue
+		var t: Array = TOPS[it[0]]; var x := Plan.xf(it[1], it[2], it[3]); var q := x * Vector3(t[1], 0, t[2]); if _get_at(Vector3(q.x, 0, q.z), room_at(q + x.basis.z * -.3)) < 1.2: tops.append(it)
 	tops.shuffle()
 	for it in tops:
 		if n <= 0: break
@@ -496,7 +508,14 @@ func _loot(tier: int) -> void:
 		if k == "art": continue
 		var q: Array = TOPS[it[0]]; var x := Plan.xf(it[1], it[2], it[3]) * Transform3D(Basis(Vector3.UP, randf_range(-.4, .4) if k != "tv" else 0.0), Vector3(q[1] if k != "tv" else 0.0, q[0], q[2])); n -= 1; _take(k, x)
 	for h in plan.hang: # pictures worth having hang where the pictures hang
-		if tier >= 3 and h[2] in ["pic_abs", "pic_por"] and randf() < .6: var q := _side_of(h[0], h[1]); var x := _on(q, "l_art", h[3], .02); _take("art", x)
-	for it in layout: if RUMMAGE.has(it[0]): var c := Plan.rect_of(it[0], it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); pts.append({pos = p, label = RUMMAGE[it[0]], act = "rummage", r = maxf(foot(it[0]).x * .4, .3) + .75, room = room_at(p)})
+		if tier >= 3 and h[2] in ["pic_abs", "pic_por"] and randf() < .6: var q := _side_of(h[0], h[1]); var x := _on(q, "l_art", h[3], .02); if _get_at(Vector3(x.origin.x, 0, x.origin.z), room_at(x.origin + x.basis.z * -.3)) < 1.2: _take("art", x)
+	for it in layout:
+		if not RUMMAGE.has(it[0]): continue
+		var c := Plan.rect_of(it[0], it[1], it[2], it[3]).get_center(); var p := Vector3(c.x, 0, c.y); if _get_at(p, room_at(p)) > maxf(foot(it[0]).x * .4, .3) + .62: continue
+		pts.append({pos = p, label = RUMMAGE[it[0]], act = "rummage", r = maxf(foot(it[0]).x * .4, .3) + .75, room = room_at(p)})
+	var rr := RandomNumberGenerator.new(); rr.seed = hash([plan.size, layout.size(), tier]); var had := pts.filter(func(p): return p.act.begins_with("loot") or p.act == "rummage").size() # a bare house still has something left lying about
+	for p: Vector3 in nooks(rr):
+		if had >= 5: break
+		had += 1; _take(["trainers", "drill", "vinyl"][had % 3], Transform3D(Basis(Vector3.UP, rr.randf() * TAU), p))
 func _take(k: String, x: Transform3D) -> void:
 	var mi := _mesh([[Street.raw("rooms", "l_" + k), x]]); mi.set_instance_shader_parameter("glint", 1.0); var p := x.origin; p.y = 0; pts.append({pos = p, label = "TAKE " + (DB.LOOT[k][0] as String).to_upper(), act = "loot:" + k, r = 1.35, node = mi, room = room_at(p + x.basis.z * -.3), first = true})

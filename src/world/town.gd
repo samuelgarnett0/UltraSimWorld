@@ -661,7 +661,7 @@ func plot(kind: String, pos: Vector3, out: Vector3, w: float, o := {}) -> Dictio
 			if sd <= .6: _trim(w, h, z0, col, sd, false)
 			if sd > .6: roof(f, w, d, h, z0, 0, "flat", 11, col, sd, col, 0)
 			else: roof(f, w, d, h, z0, 3.0, "hip", 9, Color("4f5468"), sd, col, 0)
-			_garden(t, f, w + 5, z0, sd, false)
+			_garden(t, f, w + 5, z0, sd, false, true)
 			f.kind = 2.0 + sd; f.box(Vector3(w * .5 + 2.0, 1.5, z0 + 3), Vector3(4, 3, 6), col.darkened(.05)); col_box(xf * Vector3(w * .5 + 2.0, 1.5, z0 + 3), Vector3(4, 3, 6), xf.basis.get_euler().y)
 			tier = 5; door.x = 0; price = int(lerpf(190000, 420000, sd))
 		"shop", "pub":
@@ -804,7 +804,7 @@ func _bay(f: MK, t: MK, x: float, z: float, w: float, h: float, col: Color, sd: 
 	t.kind = 0
 	for q in [[a, b], [b, c2], [c2, d]]: t.tri(q[0] + up, q[1] + up, ap, Color("4f5468") if style == 1 else col.lightened(.25))
 
-func _garden(t: MK, f: MK, w: float, z0: float, sd: float, dodgy: bool) -> void:
+func _garden(t: MK, f: MK, w: float, z0: float, sd: float, dodgy: bool, mid := false) -> void:
 	if kx.origin.z < Land.EDGE: var g: MK = c(kx.origin).g; g.xf = kx; g.kind = 0; g.noline = 1; g.quad(Vector3(-w * .5, .02, 0), Vector3(-w * .5, .02, z0), Vector3(w * .5, .02, z0), Vector3(w * .5, .02, 0), Color("5f9a4c"), [], Vector3.UP); g.xf = Transform3D.IDENTITY
 	var ga := kx * Vector3(-w * .5, 0, 0); var gb := kx * Vector3(w * .5 - 1.75, 0, z0); if kx.origin.z >= Land.EDGE: gquad(minf(ga.x, gb.x), minf(ga.z, gb.z), maxf(ga.x, gb.x), maxf(ga.z, gb.z), .02, 0, "5f9a4c" if not dodgy else "7a9a55")
 	var hc := Color("3f7d4a") if not dodgy else Color("6a7a45")
@@ -814,8 +814,8 @@ func _garden(t: MK, f: MK, w: float, z0: float, sd: float, dodgy: bool) -> void:
 			if s > 0: L -= .8
 			for q in int(L): k("hedge", Vector3(s * (w * .25 + .4) - L * .5 + (q + .5) * L / int(L), 0, .3), hc, r2.randf(), Vector3(L / int(L), r2.randf_range(.92, 1.06), 1))
 			shade(kx, Vector3(s * (w * .25 + .4), .02, .1), L + .4, .7, .9); col_box(kx * Vector3(s * (w * .25 + .4), .55, .3), Vector3(L, 1.1, .50), kx.basis.get_euler().y)
-	for q in 5: k("shrub", Vector3(r2.randf_range(-w * .45, w * .2), 0, z0 - r2.randf_range(.5, 1.0)), Color.WHITE, r2.randf(), Vector3.ONE * r2.randf_range(.6, 1.0), r2.randf() * TAU)
-	k("wheelie", Vector3(w * .5 - .4, 0, z0 - .8), Color(["2d6f5a", "3f4452", "3f63c9"][r2.randi() % 3]))
+	for q in 5: k("shrub", Vector3(r2.randf_range(-w * .45, -w * .14 if mid else w * .08), 0, z0 - r2.randf_range(.5, 1.0)), Color.WHITE, r2.randf(), Vector3.ONE * r2.randf_range(.6, 1.0), r2.randf() * TAU)
+	k("wheelie", Vector3(w * .5 - .34, 0, z0 - 2.7), Color(["2d6f5a", "3f4452", "3f63c9"][r2.randi() % 3]))
 	for q in 12: k("tuft", Vector3(r2.randf_range(-w * .5, w * .25), 0, r2.randf_range(.9, z0 - .3)), Color.WHITE, r2.randf(), Vector3.ONE, r2.randf() * TAU)
 	if not dodgy: _tree(t, Vector3(-w * .5 + 1.2, 0, z0 * .5), .65)
 	t.box(Vector3(w * .5 - 1.1, .02, z0 * .5), Vector3(1.2, .05, z0), Color("b8b3a8"))
@@ -1028,7 +1028,7 @@ func _tatty(rc: Rect2) -> void:
 		for q in 7: kit.put(["c:pothole", "c:tarpatch", "c:cracks", "c:puddle", "c:cracks", "c:pothole", "c:tarpatch"][q], Transform3D(Basis(Vector3.UP, (r2.randf() * TAU) if q != 1 and q != 6 else atan2(d.z, d.x)), a + d * r2.randf_range(4, L - 4) + out * (PW + r2.randf_range(.9, HW - .5)) + Vector3(0, -.05, 0)))
 		for q in 5: kit.put("c:cracks" if q < 3 else "c:puddle", Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * r2.randf_range(.5, .9)), a + d * r2.randf_range(3, L - 3) + out * r2.randf_range(.5, PW - .8) + Vector3(0, .006, 0)))
 		for q in 2:
-			var p := a + d * r2.randf_range(9, L - 9) + out * .75; var xf := out_xf(p, out); if places.has("flat") and p.distance_to(places.flat.pos) < 26.0: continue
+			var p := a + d * r2.randf_range(9, L - 9) + out * .75; var xf := out_xf(p, out); if places.has("flat") and p.distance_to(places.flat.pos) < 26.0 or doorway(p, 1.5): continue
 			kit.put("c:flytip" if q == 0 else "c:rubble", xf); if q == 0: col_box(p + Vector3(0, .5, 0), Vector3(2.9, 1.0, 1.0), xf.basis.get_euler().y); shade(xf, Vector3(0, .02, 0), 3.4, 1.7, .85, true)
 
 func _yard(rc: Rect2) -> void:
@@ -1078,9 +1078,28 @@ func _shelter(p: Vector3, out: Vector3) -> void:
 	col_box(xf * Vector3(0, 1.2, .46), Vector3(3.9, 2.4, .10), yaw); col_box(xf * Vector3(-1.92, 1.1, -.02), Vector3(.18, 2.2, .92), yaw); col_box(xf * Vector3(.95, .3, .30), Vector3(1.6, .6, .16), yaw)
 const SWAP := {bin_ = "s:bin2", postbox = "s:pillarbox", bollard = "s:bollard", bench = "s:bench", planter = "s:tub"}
 func bit(nm: String, p: Vector3, face: Vector3, rad := 0.0, h := 1.1, sc := 1.0) -> void: ## a modelled street piece, with an optional solid column
+	if doorway(p, rad) or nm == "bin2" and not bin_ok(p): return
 	kit.put("s:" + nm, out_xf(p, face) * Transform3D(Basis.from_scale(Vector3.ONE * sc), Vector3.ZERO)); shade(out_xf(p, face), Vector3(0, .016, 0), maxf(rad * 2.0, .3) + .3, maxf(rad * 2.0, .3) + .3, .85, true)
 	if rad > 0.0: col_box(p + Vector3(0, h * .5, 0), Vector3(rad * 2.0, h, rad * 2.0), atan2(-face.x, -face.z))
 
+var _dg := {}; var _dn := 0
+func doorway(p: Vector3, r := .3) -> bool: ## is this where somebody has to walk to get in a front door?
+	while _dn < buildings.size(): # doors are added as the houses go up
+		var b: Dictionary = buildings[_dn]; _dn += 1
+		if b.has("door"): (_dg.get_or_add(Vector2i(floori(b.door.x / 6.0), floori(b.door.z / 6.0)), []) as Array).append([b.door, b.out])
+	var c := Vector2i(floori(p.x / 6.0), floori(p.z / 6.0))
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			for d: Array in _dg.get(c + Vector2i(i, j), []):
+				var v: Vector3 = p - d[0]; var o: Vector3 = d[1]; if absf(v.x * o.z - v.z * o.x) < .62 + r and v.dot(o) > -1.1 and v.dot(o) < 1.3 + r: return true
+	return false
+var _bins := {}
+func bin_ok(p: Vector3) -> bool: ## litter bins: one here and there along a street, never a row of them
+	var c := Vector2i(floori(p.x / 32.0), floori(p.z / 32.0))
+	for i in range(-1, 2):
+		for j in range(-1, 2):
+			for q: Vector2 in _bins.get(c + Vector2i(i, j), []): if q.distance_to(Vector2(p.x, p.z)) < 32.0: return false
+	(_bins.get_or_add(c, []) as Array).append(Vector2(p.x, p.z)); return true
 var rares := {}
 func _rare(k: String, p: Vector3, gap: float) -> bool: ## only one of these to a neighbourhood, and never across the viaduct arches
 	var ar: Rect2 = lots.get(Vector2i(2, 1), Rect2()); if absf(p.x - ar.position.x) < 6.0 and p.z > -192.0 and p.z < -164.0: return false
@@ -1088,7 +1107,8 @@ func _rare(k: String, p: Vector3, gap: float) -> bool: ## only one of these to a
 	rares[k] = rares.get(k, []) + [p]; return true
 func _prop(nm: String, p: Vector3, face: Vector3, rad: float, sc := Vector3.ONE) -> void:
 	if p.x < -188.0 and p.x > -200.0 and absf(p.z + 90.0) < 15.5: return # the way in to the petrol station
-	if nm == "bollard" and _on_road(p.x, p.z): return
+	if nm == "bollard" and _on_road(p.x, p.z) or doorway(p, clampf(rad, .25, .9)): return
+	if nm == "bin_" and not bin_ok(p): return
 	nm = SWAP.get(nm, nm)
 	var xf := out_xf(p, face); kit.put(nm, xf * Transform3D(Basis.from_scale(sc), Vector3.ZERO), Color.WHITE, r2.randf() if nm != "phonebox" else .02)
 	var w := maxf(rad * 2.2, .5); shade(xf, Vector3(0, .016, 0), w + .35, minf(w + .35, 1.3), .85, true)
@@ -1096,6 +1116,7 @@ func _prop(nm: String, p: Vector3, face: Vector3, rad: float, sc := Vector3.ONE)
 
 static func rough(p: Vector3) -> bool: return p.x > -340.0 and p.x < -100.0 and p.z > -380.0 and p.z < -140.0
 func _streettree(p: Vector3) -> void:
+	if doorway(p, .5): return
 	kit.put((["tree_b", "tree_c", "tree_a"] if not rough(p) else ["tree_b", "tree_a", "tree_b"])[r2.randi() % 3], Transform3D(Basis(Vector3.UP, r2.randf() * TAU) * Basis.from_scale(Vector3.ONE * r2.randf_range(.78, .95)), p), Color.WHITE, r2.randf())
 	var m: MK = c(p).g; m.kind = 8; m.noline = 1; var q := p + Vector3(0, .014, 0); m.quad(q + Vector3(-.5, 0, .5), q + Vector3(.5, 0, .5), q + Vector3(.5, 0, -.5), q + Vector3(-.5, 0, -.5), Color("4a3a30"))
 	shade(Transform3D.IDENTITY, q + Vector3(0, .008, 0), 1.6, 1.6, .7, true); col_box(p + Vector3(0, 1, 0), Vector3(.35, 2, .35)); trees.append(p)

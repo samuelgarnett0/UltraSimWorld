@@ -416,9 +416,14 @@ func clutter(l: Array) -> Array: # [piece, where] for everything left on top of 
 func _finish(R: Dictionary) -> void: if win.all(func(q): return rooms[q[0]] != R) and R.k != "bath": glass(R, "", 1)
 
 # ---------------------------------------------------------------- can you get about?
+var girth := .27
+## Measured with his elbows out: whatever shuts a room off is carried out of it
+func ease() -> void:
+	girth = .33
+	if not _walkable() and not _mend(): _clear()
 func _walkable(l := []) -> bool:
 	if l.is_empty(): l = lay
-	var c := .2; var nx := int(ceil(size.x / c)); var nz := int(ceil(size.y / c)); var g := PackedByteArray(); g.resize(nx * nz); var o := -size * .5; var rad := .27
+	var c := .2; var nx := int(ceil(size.x / c)); var nz := int(ceil(size.y / c)); var g := PackedByteArray(); g.resize(nx * nz); var o := -size * .5; var rad := girth
 	var mark := func(q: Rect2) -> void:
 		for z in range(maxi(0, int((q.position.y - o.y) / c)), mini(nz, int(ceil((q.end.y - o.y) / c)))):
 			for x in range(maxi(0, int((q.position.x - o.x) / c)), mini(nx, int(ceil((q.end.x - o.x) / c)))): if q.has_point(o + Vector2(x + .5, z + .5) * c): g[z * nx + x] = 1
@@ -427,7 +432,7 @@ func _walkable(l := []) -> bool:
 		for s in 4:
 			if R.ext[s] or R.k == "studio": continue
 			var sp := _span(R, s); var cuts: Array = R.gaps[s].duplicate(); cuts.sort(); var a := sp.x
-			for q in cuts + [[sp.y, sp.y]]: var w := Vector2(a, q[0]); a = q[1]; if w.y - w.x > .05: mark.call((Rect2(w.x, (R.r.position.y if s == N else R.r.end.y) - .1, w.y - w.x, .2) if s in [N, S] else Rect2((R.r.position.x if s == W else R.r.end.x) - .1, w.x, .2, w.y - w.x)).grow(rad - .03))
+			for q in cuts + [[sp.y, sp.y]]: var w := Vector2(a, q[0]); a = q[1]; if w.y - w.x > .05: mark.call((Rect2(w.x, (R.r.position.y if s == N else R.r.end.y) - .1, w.y - w.x, .2) if s in [N, S] else Rect2((R.r.position.x if s == W else R.r.end.x) - .1, w.x, .2, w.y - w.x)).grow(rad - (.03 if girth < .28 else .0)))
 	mark.call(Rect2(o.x, o.y, rad, size.y)); mark.call(Rect2(-o.x - rad, o.y, rad, size.y)); mark.call(Rect2(o.x, o.y, size.x, rad)); mark.call(Rect2(o.x, -o.y - rad, size.x, rad))
 	var st := int((size.y - 1.2) / c) * nx + int(size.x * .5 / c); var todo := PackedInt32Array([st]); g[st] = 2; var i := 0
 	while i < todo.size():

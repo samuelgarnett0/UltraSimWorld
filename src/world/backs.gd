@@ -41,6 +41,7 @@ func build(t: Town) -> void:
 
 # ------------------------------------------------------------------ placing
 func put(nm: String, p: Vector3, face := Vector3.FORWARD, sc := Vector3.ONE, turn := 0.0) -> void:
+	if nm == "s:bin2" and not T.bin_ok(p): return
 	var X := Hill.lift(T.out_xf(p, face) * Transform3D(Basis(Vector3.UP, turn) * Basis.from_scale(sc), Vector3.ZERO)); if MK.rid < 0: X.origin.y += maxf(0.0, Hill.slab(p.x, p.z) - Hill.at(p.x, p.z))
 	var k := Vector2i(floori(X.origin.x / CELL), floori(X.origin.z / CELL))
 	if not cells.has(k): cells[k] = {list = [], mi = null, mid = Vector3((k.x + .5) * CELL, 0, (k.y + .5) * CELL)}
@@ -275,6 +276,7 @@ func _garden(b: Dictionary, B: Vector3, back: Vector3, side: Vector3, w: float, 
 	elif room > 2.4: feats = ["b:airer", "b:pool", "b:patio", "b:bbq"]
 	if w > 9: feats += ["b:gazebo", "b:trampoline", "b:pond"]
 	if rich >= 5: feats = ["b:hottub", "b:gazebo", "b:patio", "b:pond"]
+	if kind != "door" and pd + room * .42 < 5.4: feats = feats.filter(func(f): return f in ["b:washing", "b:airer", "b:washing_b"]) # the way out of the extension stays clear
 	if not feats.is_empty():
 		var nm: String = feats[q.randi() % feats.size()]; var wide: bool = nm in ["b:washing", "b:washing_b"]; var fc := back if w > 5.3 or not wide else side; var sc := .92 if wide and w < 6 else 1.0
 		put(nm, mid, fc, Vector3(sc, 1, sc)); var bb: Vector3 = {"b:trampoline": Vector3(2.8, .8, 2.8), "b:patio": Vector3(1.0, .8, 1.0), "b:gazebo": Vector3(2.0, .7, 2.0), "b:hottub": Vector3(2.1, .9, 2.1), "b:sofa_old": Vector3(1.9, .8, .9), "b:fridge": Vector3(.7, 1.5, .7)}.get(nm, Vector3.ZERO)
@@ -288,7 +290,7 @@ func _garden(b: Dictionary, B: Vector3, back: Vector3, side: Vector3, w: float, 
 		var ex := (w * .5 - .62) * (1.0 if i % 2 else -1.0); var ez := pd + room * q.randf_range(.10, .55); var p3: Vector3 = P.call(ex, ez); if absf(ex - far.x) < 1.4 and ez > d - 3.4: continue
 		var nm2: String = pick(["b:bed_flow", "b:bed_veg", "b:compost", "b:pots", "b:birdtable", "b:gnome", "b:bed_flow", "b:logs", "b:ladder"]) if not dod else pick(["b:binbags", "b:mattress", "b:ladder", "b:bike", "b:compost", "b:pots"]); put(nm2, p3, side * -signf(ex)); soft(p3, 1.1)
 	for i in 3: # against the house
-		var nx: float = [-.44, .44, -.12][i] * w; if absf(nx - dx) < 1.15 or absf(nx - float(b.back.wx) - float(b.back.hs) * .6) < 1.3 or kind != "door" and absf(nx) < 2.3: continue
+		var nx: float = [-.44, .44, -.12][i] * w; if absf(nx - dx) < 1.45 or absf(nx - float(b.back.wx) - float(b.back.hs) * .6) < 1.3 or kind != "door" and absf(nx) < 2.3: continue
 		var nm3: String = pick(["b:butt", "b:pots", "b:bbq", "b:bike", "b:pots", "b:trike", "b:acunit"]) if q.randf() < .8 else ""; if nm3 != "": var p4: Vector3 = P.call(nx, .55 if nm3 != "b:bbq" else 1.3); put(nm3, p4, back if nm3 != "b:bike" else side); soft(p4, 1.0)
 	if q.randf() < .35: put("b:football", P.call(q.randf_range(-1.5, 1.5), pd + room * .75))
 	if not paved:
